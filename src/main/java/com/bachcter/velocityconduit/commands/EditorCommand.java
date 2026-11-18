@@ -80,6 +80,9 @@ public final class EditorCommand {
     */
    private final OperationRegistry operations = new OperationRegistry();
 
+   /** M12b: the chat backup browser, carved out of the main dispatch (chat twin of {@code WebServer.BackupRestoreRoutes}). */
+   private final BackupBrowserRoutes backupRoutes = new BackupBrowserRoutes();
+
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
       this.browser = browser;
       this.proxy = proxy;
@@ -280,7 +283,7 @@ public final class EditorCommand {
             this.kindArg()
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
-                     .executes(context -> this.backupSnapshots(
+                     .executes(context -> this.backupRoutes.backupSnapshots(
                         context.getSource(),
                         parseKind(context.getSource(), StringArgumentType.getString(context, "kind")),
                         StringArgumentType.getString(context, "file"),
@@ -288,7 +291,7 @@ public final class EditorCommand {
                      ))
                      .then(
                         RequiredArgumentBuilder.<CommandSource, Integer>argument("page", IntegerArgumentType.integer(1))
-                           .executes(context -> this.backupSnapshots(
+                           .executes(context -> this.backupRoutes.backupSnapshots(
                               context.getSource(),
                               parseKind(context.getSource(), StringArgumentType.getString(context, "kind")),
                               StringArgumentType.getString(context, "file"),
@@ -299,21 +302,21 @@ public final class EditorCommand {
          );
 
       return LiteralArgumentBuilder.<CommandSource>literal("backups")
-         .executes(context -> this.backupUsage(context.getSource()))
+         .executes(context -> this.backupRoutes.backupUsage(context.getSource()))
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("commands")
-               .executes(context -> this.backupGroups(context.getSource(), DraftTarget.Kind.COMMAND, 1))
+               .executes(context -> this.backupRoutes.backupGroups(context.getSource(), DraftTarget.Kind.COMMAND, 1))
                .then(
                   RequiredArgumentBuilder.<CommandSource, Integer>argument("page", IntegerArgumentType.integer(1))
-                     .executes(context -> this.backupGroups(context.getSource(), DraftTarget.Kind.COMMAND, IntegerArgumentType.getInteger(context, "page")))
+                     .executes(context -> this.backupRoutes.backupGroups(context.getSource(), DraftTarget.Kind.COMMAND, IntegerArgumentType.getInteger(context, "page")))
                )
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("triggers")
-               .executes(context -> this.backupGroups(context.getSource(), DraftTarget.Kind.TRIGGER, 1))
+               .executes(context -> this.backupRoutes.backupGroups(context.getSource(), DraftTarget.Kind.TRIGGER, 1))
                .then(
                   RequiredArgumentBuilder.<CommandSource, Integer>argument("page", IntegerArgumentType.integer(1))
-                     .executes(context -> this.backupGroups(context.getSource(), DraftTarget.Kind.TRIGGER, IntegerArgumentType.getInteger(context, "page")))
+                     .executes(context -> this.backupRoutes.backupGroups(context.getSource(), DraftTarget.Kind.TRIGGER, IntegerArgumentType.getInteger(context, "page")))
                )
          )
          .then(snapshots)
@@ -321,28 +324,28 @@ public final class EditorCommand {
             LiteralArgumentBuilder.<CommandSource>literal("show")
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
-                     .executes(context -> this.backupShow(context.getSource(), StringArgumentType.getString(context, "id")))
+                     .executes(context -> this.backupRoutes.backupShow(context.getSource(), StringArgumentType.getString(context, "id")))
                )
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("restore")
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
-                      .executes(context -> this.backupRestore(context.getSource(), StringArgumentType.getString(context, "id")))
+                      .executes(context -> this.backupRoutes.backupRestore(context.getSource(), StringArgumentType.getString(context, "id")))
                 )
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("confirm")
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
-                     .executes(context -> this.backupConfirm(context.getSource(), StringArgumentType.getString(context, "token")))
+                     .executes(context -> this.backupRoutes.backupConfirm(context.getSource(), StringArgumentType.getString(context, "token")))
                )
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("cancel")
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
-                     .executes(context -> this.backupCancel(context.getSource(), StringArgumentType.getString(context, "token")))
+                     .executes(context -> this.backupRoutes.backupCancel(context.getSource(), StringArgumentType.getString(context, "token")))
                )
          );
    }
@@ -2990,517 +2993,523 @@ public final class EditorCommand {
 
    // ---- M12b: chat backup browser ---------------------------------------------------------------
 
-   private static final DateTimeFormatter BACKUP_TIME =
-      DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
+   /** Routes carved out of the main chat dispatch for the M12b backup browser (chat twin of {@code WebServer.BackupRestoreRoutes}). */
+   private final class BackupBrowserRoutes {
 
-   private static final DateTimeFormatter BACKUP_TIME_SHORT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+      private static final DateTimeFormatter BACKUP_TIME =
+         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
 
-   private static String backupTimeShort(CommandSource source, Instant instant) {
-      return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME_SHORT.format(instant);
-   }
+      private static final DateTimeFormatter BACKUP_TIME_SHORT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
-   private static String backupTime(CommandSource source, Instant instant) {
-      return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME.format(instant);
-   }
-
-   /** The shared M12a backup service, or null (with a visible message) when this editor context has no data directory. */
-   private BackupService backupService(CommandSource source) {
-      BackupService backups = this.browser.service().backups();
-      if (backups == null) {
-         this.error(source, tr(source, "chat.backups.unavailable"));
+      private static String backupTimeShort(CommandSource source, Instant instant) {
+         return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME_SHORT.format(instant);
       }
 
-      return backups;
-   }
+      private static String backupTime(CommandSource source, Instant instant) {
+         return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME.format(instant);
+      }
 
-   private int backupUsage(CommandSource source) {
-      String root = this.commandRoot(source);
-      source.sendMessage(
-         Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.title"), NamedTextColor.GOLD))
-            .append(Component.text(" (" + tr(source, "chat.backups.subtitle") + ")", NamedTextColor.GRAY))
-      );
-      if (!(source instanceof ConsoleCommandSource)) {
+      /** The shared M12a backup service, or null (with a visible message) when this editor context has no data directory. */
+      private BackupService backupService(CommandSource source) {
+         BackupService backups = EditorCommand.this.browser.service().backups();
+         if (backups == null) {
+            EditorCommand.this.error(source, tr(source, "chat.backups.unavailable"));
+         }
+
+         return backups;
+      }
+
+      private int backupUsage(CommandSource source) {
+         String root = EditorCommand.this.commandRoot(source);
          source.sendMessage(
-            Component.text("  ")
-               .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " backups commands", tr(source, "chat.backups.usage.commands")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " backups triggers", tr(source, "chat.backups.usage.triggers")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+            Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.title"), NamedTextColor.GOLD))
+               .append(Component.text(" (" + tr(source, "chat.backups.subtitle") + ")", NamedTextColor.GRAY))
          );
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY));
-         return 1;
-      }
-
-      for (String line : List.of(
-         root + " backups commands [page]  - " + tr(source, "chat.backups.usage.commands"),
-         root + " backups triggers [page]  - " + tr(source, "chat.backups.usage.triggers"),
-         root + " backups snapshots <command|trigger> <file> [page]  - " + tr(source, "chat.backups.usage.snapshots"),
-         root + " backups show <id>  - " + tr(source, "chat.backups.usage.show"),
-         root + " backups restore <id>  - " + tr(source, "chat.backups.usage.restore"),
-         root + " backups confirm <token> | cancel <token>  - " + tr(source, "chat.backups.usage.confirm")
-      )) {
-         source.sendMessage(Component.text(line, NamedTextColor.GRAY));
-      }
-
-      source.sendMessage(
-         Component.text(tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY)
-      );
-      return 1;
-   }
-
-   /** {@code editor backups commands|triggers [page]}: the backed-up files of one kind, paginated. */
-   private int backupGroups(CommandSource source, DraftTarget.Kind kind, int page) {
-      if (kind == null) {
-         return 1;
-      }
-
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
-         return 1;
-      }
-
-      EditorBrowser.View view;
-      try {
-         view = this.browser.backupGroups(actor(source), kind, page, Page.DEFAULT_PAGE_SIZE);
-      } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-         return this.error(source, Messages.render(source, e));
-      }
-
-      if (!(view instanceof EditorBrowser.BackupGroups groups)) {
-         return this.failure(source, view);
-      }
-
-      Page<BackupService.Group> window = groups.page();
-      source.sendMessage(
-         Usefuls.PREFIX.append(Component.text(
-            tr(source, "chat.backups.groups.heading", "kinds", kindTitle(source, groups.kind()), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
-            NamedTextColor.GOLD
-         ))
-      );
-      if (window.isEmpty()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
-      }
-
-      for (int i = 0; i < window.items().size(); i++) {
-         BackupService.Group group = window.items().get(i);
          if (!(source instanceof ConsoleCommandSource)) {
-            // One line: the file, how many snapshots, and the button. Newest time and file state are in the hover.
-            Component name = Component.text(group.targetName(), group.targetExists() ? NamedTextColor.GOLD : NamedTextColor.YELLOW)
-               .hoverEvent(HoverEvent.showText(Component.text(
-                  tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())) + "\n" + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
-                  NamedTextColor.GRAY
-               )));
             source.sendMessage(
-               Component.text("  ", NamedTextColor.WHITE).append(name)
-                  .append(Component.text(" " + tr(source, "chat.backups.groups.count", "count", group.count()) + (group.targetExists() ? "" : " (" + tr(source, "chat.backups.groups.deleted") + ")"), NamedTextColor.GRAY))
+               Component.text("  ")
+                  .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " backups commands", tr(source, "chat.backups.usage.commands")))
                   .append(Component.text(" "))
-                  .append(control(source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")))
+                  .append(control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " backups triggers", tr(source, "chat.backups.usage.triggers")))
+                  .append(Component.text(" "))
+                  .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
             );
-            continue;
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY));
+            return 1;
+         }
+
+         for (String line : List.of(
+            root + " backups commands [page]  - " + tr(source, "chat.backups.usage.commands"),
+            root + " backups triggers [page]  - " + tr(source, "chat.backups.usage.triggers"),
+            root + " backups snapshots <command|trigger> <file> [page]  - " + tr(source, "chat.backups.usage.snapshots"),
+            root + " backups show <id>  - " + tr(source, "chat.backups.usage.show"),
+            root + " backups restore <id>  - " + tr(source, "chat.backups.usage.restore"),
+            root + " backups confirm <token> | cancel <token>  - " + tr(source, "chat.backups.usage.confirm")
+         )) {
+            source.sendMessage(Component.text(line, NamedTextColor.GRAY));
          }
 
          source.sendMessage(
-            Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
-               .append(Component.text(group.targetName(), NamedTextColor.GOLD))
-               .append(Component.text("  |  " + tr(source, "chat.backups.groups.count", "count", group.count()) + "  |  " + tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())), NamedTextColor.GRAY))
-               .append(
-                  Component.text(
-                     "  |  " + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
-                     group.targetExists() ? NamedTextColor.GREEN : NamedTextColor.YELLOW
-                  )
-               )
+            Component.text(tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY)
          );
+         return 1;
+      }
+
+      /** {@code editor backups commands|triggers [page]}: the backed-up files of one kind, paginated. */
+      private int backupGroups(CommandSource source, DraftTarget.Kind kind, int page) {
+         if (kind == null) {
+            return 1;
+         }
+
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
+         }
+
+         EditorBrowser.View view;
+         try {
+            view = EditorCommand.this.browser.backupGroups(actor(source), kind, page, Page.DEFAULT_PAGE_SIZE);
+         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
+            return EditorCommand.this.error(source, Messages.render(source, e));
+         }
+
+         if (!(view instanceof EditorBrowser.BackupGroups groups)) {
+            return EditorCommand.this.failure(source, view);
+         }
+
+         Page<BackupService.Group> window = groups.page();
          source.sendMessage(
-            Component.text("      ", NamedTextColor.WHITE)
-               .append(control(
-                  source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")
-               ))
+            Usefuls.PREFIX.append(Component.text(
+               tr(source, "chat.backups.groups.heading", "kinds", kindTitle(source, groups.kind()), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
+               NamedTextColor.GOLD
+            ))
          );
-      }
+         if (window.isEmpty()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
+         }
 
-      this.backupPager(source, () -> ROOT + " backups " + pluralPath(kind), window);
-      if (!(source instanceof ConsoleCommandSource)) {
-         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover"))));
-         return 1;
-      }
+         for (int i = 0; i < window.items().size(); i++) {
+            BackupService.Group group = window.items().get(i);
+            if (!(source instanceof ConsoleCommandSource)) {
+               // One line: the file, how many snapshots, and the button. Newest time and file state are in the hover.
+               Component name = Component.text(group.targetName(), group.targetExists() ? NamedTextColor.GOLD : NamedTextColor.YELLOW)
+                  .hoverEvent(HoverEvent.showText(Component.text(
+                     tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())) + "\n" + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
+                     NamedTextColor.GRAY
+                  )));
+               source.sendMessage(
+                  Component.text("  ", NamedTextColor.WHITE).append(name)
+                     .append(Component.text(" " + tr(source, "chat.backups.groups.count", "count", group.count()) + (group.targetExists() ? "" : " (" + tr(source, "chat.backups.groups.deleted") + ")"), NamedTextColor.GRAY))
+                     .append(Component.text(" "))
+                     .append(control(source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")))
+               );
+               continue;
+            }
 
-      source.sendMessage(Component.text(tr(source, "chat.backups.groups.hint"), NamedTextColor.DARK_GRAY));
-      return 1;
-   }
+            source.sendMessage(
+               Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
+                  .append(Component.text(group.targetName(), NamedTextColor.GOLD))
+                  .append(Component.text("  |  " + tr(source, "chat.backups.groups.count", "count", group.count()) + "  |  " + tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())), NamedTextColor.GRAY))
+                  .append(
+                     Component.text(
+                        "  |  " + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
+                        group.targetExists() ? NamedTextColor.GREEN : NamedTextColor.YELLOW
+                     )
+                  )
+            );
+            source.sendMessage(
+               Component.text("      ", NamedTextColor.WHITE)
+                  .append(control(
+                     source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")
+                  ))
+            );
+         }
 
-   /** {@code editor backups snapshots <kind> <file> [page]}: the retained snapshots of one file, newest first. */
-   private int backupSnapshots(CommandSource source, DraftTarget.Kind kind, String targetName, int page) {
-      if (kind == null) {
-         return 1;
-      }
-
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
-         return 1;
-      }
-
-      EditorBrowser.View view;
-      try {
-         view = this.browser.backupSnapshots(actor(source), kind, targetName, page, Page.DEFAULT_PAGE_SIZE);
-      } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-         return this.error(source, Messages.render(source, e));
-      }
-
-      if (!(view instanceof EditorBrowser.BackupSnapshots snapshots)) {
-         return this.failure(source, view);
-      }
-
-      Page<BackupService.Backup> window = snapshots.page();
-      source.sendMessage(
-         Usefuls.PREFIX.append(Component.text(
-            tr(source, "chat.backups.list.heading", "file", snapshots.targetName(), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
-            NamedTextColor.GOLD
-         ))
-      );
-      if (window.isEmpty()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
-      }
-
-      for (int i = 0; i < window.items().size(); i++) {
-         BackupService.Backup backup = window.items().get(i);
-         String status = tr(source, backup.targetExists() ? "chat.backups.list.overwrite" : "chat.backups.list.recreate");
+         this.backupPager(source, () -> ROOT + " backups " + pluralPath(kind), window);
          if (!(source instanceof ConsoleCommandSource)) {
-            Component time = Component.text(backupTimeShort(source, backup.timestamp()), NamedTextColor.WHITE)
-               .hoverEvent(HoverEvent.showText(Component.text(backupTime(source, backup.timestamp()) + "\n" + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "\n" + status, NamedTextColor.GRAY)));
-            Component row = Component.text("  ", NamedTextColor.WHITE).append(time).append(Component.text(" "))
+            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover"))));
+            return 1;
+         }
+
+         source.sendMessage(Component.text(tr(source, "chat.backups.groups.hint"), NamedTextColor.DARK_GRAY));
+         return 1;
+      }
+
+      /** {@code editor backups snapshots <kind> <file> [page]}: the retained snapshots of one file, newest first. */
+      private int backupSnapshots(CommandSource source, DraftTarget.Kind kind, String targetName, int page) {
+         if (kind == null) {
+            return 1;
+         }
+
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
+         }
+
+         EditorBrowser.View view;
+         try {
+            view = EditorCommand.this.browser.backupSnapshots(actor(source), kind, targetName, page, Page.DEFAULT_PAGE_SIZE);
+         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
+            return EditorCommand.this.error(source, Messages.render(source, e));
+         }
+
+         if (!(view instanceof EditorBrowser.BackupSnapshots snapshots)) {
+            return EditorCommand.this.failure(source, view);
+         }
+
+         Page<BackupService.Backup> window = snapshots.page();
+         source.sendMessage(
+            Usefuls.PREFIX.append(Component.text(
+               tr(source, "chat.backups.list.heading", "file", snapshots.targetName(), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
+               NamedTextColor.GOLD
+            ))
+         );
+         if (window.isEmpty()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
+         }
+
+         for (int i = 0; i < window.items().size(); i++) {
+            BackupService.Backup backup = window.items().get(i);
+            String status = tr(source, backup.targetExists() ? "chat.backups.list.overwrite" : "chat.backups.list.recreate");
+            if (!(source instanceof ConsoleCommandSource)) {
+               Component time = Component.text(backupTimeShort(source, backup.timestamp()), NamedTextColor.WHITE)
+                  .hoverEvent(HoverEvent.showText(Component.text(backupTime(source, backup.timestamp()) + "\n" + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "\n" + status, NamedTextColor.GRAY)));
+               Component row = Component.text("  ", NamedTextColor.WHITE).append(time).append(Component.text(" "))
+                  .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
+               if (snapshots.canEdit() && backup.restorable()) {
+                  row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
+               }
+
+               source.sendMessage(row);
+               if (!backup.restorable()) {
+                  source.sendMessage(Component.text("    " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
+               }
+
+               continue;
+            }
+
+            source.sendMessage(
+               Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
+                  .append(Component.text(backupTime(source, backup.timestamp()), NamedTextColor.WHITE))
+                  .append(Component.text("  |  " + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "  |  " + status, NamedTextColor.GRAY))
+            );
+            if (!backup.restorable()) {
+               source.sendMessage(Component.text("      " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
+            }
+
+            Component actions = Component.text("      ", NamedTextColor.WHITE)
                .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
             if (snapshots.canEdit() && backup.restorable()) {
-               row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
+               actions = actions
+                  .append(Component.text("  ", NamedTextColor.WHITE))
+                  .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
             }
 
-            source.sendMessage(row);
-            if (!backup.restorable()) {
-               source.sendMessage(Component.text("    " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
-            }
-
-            continue;
+            source.sendMessage(actions);
          }
 
+         this.backupPager(source, () -> ROOT + " backups snapshots " + singular(kind) + " " + targetName, window);
+         if (!(source instanceof ConsoleCommandSource)) {
+            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups " + pluralPath(kind), tr(source, "chat.backups.backFilesHover"))));
+         }
+
+         return 1;
+      }
+
+      /** {@code editor backups show <id>}: inspect one snapshot without writing anything. */
+      private int backupShow(CommandSource source, String id) {
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
+         }
+
+         EditorBrowser.View view;
+         try {
+            view = EditorCommand.this.browser.backupInspect(actor(source), id);
+         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
+            return EditorCommand.this.error(source, Messages.render(source, e));
+         }
+
+         if (!(view instanceof EditorBrowser.BackupInspect inspect)) {
+            return EditorCommand.this.failure(source, view);
+         }
+
+         BackupService.Preview preview = inspect.preview();
+         BackupService.Backup backup = preview.backup();
          source.sendMessage(
-            Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
-               .append(Component.text(backupTime(source, backup.timestamp()), NamedTextColor.WHITE))
-               .append(Component.text("  |  " + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "  |  " + status, NamedTextColor.GRAY))
+            Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.show.heading", "id", backup.id()), NamedTextColor.GOLD))
+               .append(Component.text("  (" + backup.snapshotName() + ")", NamedTextColor.GRAY))
          );
-         if (!backup.restorable()) {
-            source.sendMessage(Component.text("      " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
+         source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.target", "path", backup.targetPath()), NamedTextColor.AQUA));
+         source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.time", "time", backupTime(source, backup.timestamp()), "size", backup.sizeBytes()), NamedTextColor.AQUA));
+         source.sendMessage(
+            Component.text("  " + tr(source, "chat.backups.effect") + " ", NamedTextColor.AQUA).append(Component.text(
+               preview.operation() == BackupService.Operation.RECREATE
+                  ? tr(source, "chat.backups.show.recreate", "path", backup.targetPath())
+                  : tr(source, "chat.backups.show.overwrite"),
+               NamedTextColor.WHITE
+            ))
+         );
+         if (preview.privileged()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
          }
 
-         Component actions = Component.text("      ", NamedTextColor.WHITE)
-            .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
-         if (snapshots.canEdit() && backup.restorable()) {
+         if (!backup.restorable()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.notRestorable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
+         }
+
+         source.sendMessage(Component.text(
+            "  " + tr(source, preview.wouldBeAccepted() ? "chat.backups.show.valid" : "chat.backups.show.invalid"),
+            preview.wouldBeAccepted() ? NamedTextColor.GREEN : NamedTextColor.RED
+         ));
+         if (!preview.wouldBeAccepted()) {
+            this.sendProblems(source, preview.validation());
+         }
+
+         this.sendBackupDiff(source, preview);
+         Component actions = Component.text("  ", NamedTextColor.WHITE)
+            .append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups snapshots " + singular(backup.kind()) + " " + backup.targetName(), tr(source, "chat.backups.backHover")));
+         if (inspect.canEdit() && backup.restorable() && preview.wouldBeAccepted()) {
             actions = actions
                .append(Component.text("  ", NamedTextColor.WHITE))
                .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
          }
 
          source.sendMessage(actions);
-      }
-
-      this.backupPager(source, () -> ROOT + " backups snapshots " + singular(kind) + " " + targetName, window);
-      if (!(source instanceof ConsoleCommandSource)) {
-         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups " + pluralPath(kind), tr(source, "chat.backups.backFilesHover"))));
-      }
-
-      return 1;
-   }
-
-   /** {@code editor backups show <id>}: inspect one snapshot without writing anything. */
-   private int backupShow(CommandSource source, String id) {
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
          return 1;
       }
 
-      EditorBrowser.View view;
-      try {
-         view = this.browser.backupInspect(actor(source), id);
-      } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-         return this.error(source, Messages.render(source, e));
-      }
-
-      if (!(view instanceof EditorBrowser.BackupInspect inspect)) {
-         return this.failure(source, view);
-      }
-
-      BackupService.Preview preview = inspect.preview();
-      BackupService.Backup backup = preview.backup();
-      source.sendMessage(
-         Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.show.heading", "id", backup.id()), NamedTextColor.GOLD))
-            .append(Component.text("  (" + backup.snapshotName() + ")", NamedTextColor.GRAY))
-      );
-      source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.target", "path", backup.targetPath()), NamedTextColor.AQUA));
-      source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.time", "time", backupTime(source, backup.timestamp()), "size", backup.sizeBytes()), NamedTextColor.AQUA));
-      source.sendMessage(
-         Component.text("  " + tr(source, "chat.backups.effect") + " ", NamedTextColor.AQUA).append(Component.text(
-            preview.operation() == BackupService.Operation.RECREATE
-               ? tr(source, "chat.backups.show.recreate", "path", backup.targetPath())
-               : tr(source, "chat.backups.show.overwrite"),
-            NamedTextColor.WHITE
-         ))
-      );
-      if (preview.privileged()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
-      }
-
-      if (!backup.restorable()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.notRestorable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
-      }
-
-      source.sendMessage(Component.text(
-         "  " + tr(source, preview.wouldBeAccepted() ? "chat.backups.show.valid" : "chat.backups.show.invalid"),
-         preview.wouldBeAccepted() ? NamedTextColor.GREEN : NamedTextColor.RED
-      ));
-      if (!preview.wouldBeAccepted()) {
-         this.sendProblems(source, preview.validation());
-      }
-
-      this.sendBackupDiff(source, preview);
-      Component actions = Component.text("  ", NamedTextColor.WHITE)
-         .append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups snapshots " + singular(backup.kind()) + " " + backup.targetName(), tr(source, "chat.backups.backHover")));
-      if (inspect.canEdit() && backup.restorable() && preview.wouldBeAccepted()) {
-         actions = actions
-            .append(Component.text("  ", NamedTextColor.WHITE))
-            .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
-      }
-
-      source.sendMessage(actions);
-      return 1;
-   }
-
-   /** {@code editor backups restore <id>}: deliberately start a restore and show the destructive review. */
-   private int backupRestore(CommandSource source, String id) {
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
-         return 1;
-      }
-
-      BackupService.TicketResult result;
-      try {
-         result = backups.beginRestore(actor(source), id);
-      } catch (EditorService.EditorPermissionException e) {
-         return this.error(source, Messages.render(source, e));
-      }
-
-      if (result instanceof BackupService.Refused refused) {
-         return this.error(source, Messages.render(source, refused.text()));
-      }
-
-      BackupService.Issued issued = (BackupService.Issued) result;
-      this.sendRestoreReview(source, issued.preview(), issued.ticket(), false);
-      return 1;
-   }
-
-   /**
-    * {@code editor backups confirm <token>}: the first press advances the review token to the confirmation stage and
-    * re-shows the destructive summary; the confirmation token then performs the restore. A replayed, expired,
-    * cross-admin or wrong-stage token is refused by the shared service.
-    */
-   private int backupConfirm(CommandSource source, String token) {
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
-         return 1;
-      }
-
-      EditorActor actor = actor(source);
-      boolean atConfirmStage = backups.pending(actor)
-         .filter(pending -> pending.token().equals(token) && pending.stage() == BackupService.Stage.CONFIRM)
-         .isPresent();
-      if (atConfirmStage) {
-         BackupService.RestoreResult result;
-         try {
-            result = backups.restore(actor, token);
-         } catch (EditorService.EditorPermissionException e) {
-            return this.error(source, Messages.render(source, e));
+      /** {@code editor backups restore <id>}: deliberately start a restore and show the destructive review. */
+      private int backupRestore(CommandSource source, String id) {
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
          }
 
-         return this.renderRestoreResult(source, result);
-      }
+         BackupService.TicketResult result;
+         try {
+            result = backups.beginRestore(actor(source), id);
+         } catch (EditorService.EditorPermissionException e) {
+            return EditorCommand.this.error(source, Messages.render(source, e));
+         }
 
-      BackupService.TicketResult advanced;
-      try {
-         advanced = backups.advance(actor, token);
-      } catch (EditorService.EditorPermissionException e) {
-         return this.error(source, Messages.render(source, e));
-      }
+         if (result instanceof BackupService.Refused refused) {
+            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
+         }
 
-      if (advanced instanceof BackupService.Refused refused) {
-         return this.error(source, Messages.render(source, refused.text()));
-      }
-
-      BackupService.Ticket ticket = ((BackupService.Issued) advanced).ticket();
-      Optional<BackupService.Preview> preview;
-      try {
-         preview = backups.preview(actor, ticket.backupId());
-      } catch (Exception e) {
-         return this.error(source, tr(source, "chat.backups.reread", "reason", Messages.render(source, e)));
-      }
-
-      if (preview.isEmpty()) {
-         return this.error(source, tr(source, "chat.backups.gone"));
-      }
-
-      this.sendRestoreReview(source, preview.get(), ticket, true);
-      return 1;
-   }
-
-   /** {@code editor backups cancel <token>}: discard exactly the pending restore this token names. */
-   private int backupCancel(CommandSource source, String token) {
-      BackupService backups = this.backupService(source);
-      if (backups == null) {
+         BackupService.Issued issued = (BackupService.Issued) result;
+         this.sendRestoreReview(source, issued.preview(), issued.ticket(), false);
          return 1;
       }
 
-      boolean cancelled = backups.cancel(actor(source), token);
-      source.sendMessage(
-         Usefuls.PREFIX.append(
-            cancelled
-               ? Component.text(tr(source, "chat.backups.cancelled"), NamedTextColor.WHITE)
-               : Component.text(tr(source, "chat.backups.noPending"), NamedTextColor.GRAY)
-         )
-      );
-      return 1;
-   }
+      /**
+       * {@code editor backups confirm <token>}: the first press advances the review token to the confirmation stage and
+       * re-shows the destructive summary; the confirmation token then performs the restore. A replayed, expired,
+       * cross-admin or wrong-stage token is refused by the shared service.
+       */
+      private int backupConfirm(CommandSource source, String token) {
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
+         }
 
-   private void sendRestoreReview(CommandSource source, BackupService.Preview preview, BackupService.Ticket ticket, boolean confirmed) {
-      BackupService.Backup backup = preview.backup();
-      source.sendMessage(
-         Usefuls.PREFIX.append(Component.text(
-            tr(source, confirmed ? "chat.backups.review.confirmHeading" : "chat.backups.review.heading", "path", backup.targetPath(), "time", backupTime(source, backup.timestamp())),
-            confirmed ? NamedTextColor.YELLOW : NamedTextColor.GOLD
-         ))
-      );
-      source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.snapshot", "name", backup.snapshotName(), "size", backup.sizeBytes(), "id", backup.id()), NamedTextColor.GRAY));
-      source.sendMessage(
-         Component.text("  " + tr(source, "chat.backups.effect") + " " + (preview.operation() == BackupService.Operation.RECREATE
-            ? tr(source, "chat.backups.review.recreate", "path", backup.targetPath())
-            : tr(source, "chat.backups.review.overwrite")), NamedTextColor.GRAY)
-      );
-      if (preview.privileged()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
+         EditorActor actor = actor(source);
+         boolean atConfirmStage = backups.pending(actor)
+            .filter(pending -> pending.token().equals(token) && pending.stage() == BackupService.Stage.CONFIRM)
+            .isPresent();
+         if (atConfirmStage) {
+            BackupService.RestoreResult result;
+            try {
+               result = backups.restore(actor, token);
+            } catch (EditorService.EditorPermissionException e) {
+               return EditorCommand.this.error(source, Messages.render(source, e));
+            }
+
+            return this.renderRestoreResult(source, result);
+         }
+
+         BackupService.TicketResult advanced;
+         try {
+            advanced = backups.advance(actor, token);
+         } catch (EditorService.EditorPermissionException e) {
+            return EditorCommand.this.error(source, Messages.render(source, e));
+         }
+
+         if (advanced instanceof BackupService.Refused refused) {
+            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
+         }
+
+         BackupService.Ticket ticket = ((BackupService.Issued) advanced).ticket();
+         Optional<BackupService.Preview> preview;
+         try {
+            preview = backups.preview(actor, ticket.backupId());
+         } catch (Exception e) {
+            return EditorCommand.this.error(source, tr(source, "chat.backups.reread", "reason", Messages.render(source, e)));
+         }
+
+         if (preview.isEmpty()) {
+            return EditorCommand.this.error(source, tr(source, "chat.backups.gone"));
+         }
+
+         this.sendRestoreReview(source, preview.get(), ticket, true);
+         return 1;
       }
 
-      if (!preview.wouldBeAccepted()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.revalidated"), NamedTextColor.RED));
-         this.sendProblems(source, preview.validation());
+      /** {@code editor backups cancel <token>}: discard exactly the pending restore this token names. */
+      private int backupCancel(CommandSource source, String token) {
+         BackupService backups = this.backupService(source);
+         if (backups == null) {
+            return 1;
+         }
+
+         boolean cancelled = backups.cancel(actor(source), token);
+         source.sendMessage(
+            Usefuls.PREFIX.append(
+               cancelled
+                  ? Component.text(tr(source, "chat.backups.cancelled"), NamedTextColor.WHITE)
+                  : Component.text(tr(source, "chat.backups.noPending"), NamedTextColor.GRAY)
+            )
+         );
+         return 1;
       }
 
-      this.sendBackupDiff(source, preview);
-      Component controls = Component.text("  ", NamedTextColor.WHITE)
-         .append(control(
-            source,
-            "[" + tr(source, confirmed ? "chat.button.confirmRestore" : "chat.button.review") + "]",
-            ROOT + " backups confirm " + ticket.token(),
-            tr(source, confirmed ? "chat.backups.review.confirmHover" : "chat.backups.review.reviewHover")
-         ))
-         .append(Component.text("  ", NamedTextColor.WHITE))
-         .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " backups cancel " + ticket.token(), tr(source, "chat.backups.review.cancelHover")).color(source instanceof ConsoleCommandSource ? NamedTextColor.AQUA : NamedTextColor.RED));
-      source.sendMessage(controls);
-      if (!confirmed) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.second"), NamedTextColor.DARK_GRAY));
-      }
-   }
-
-   private void sendBackupDiff(CommandSource source, BackupService.Preview preview) {
-      if (preview.operation() == BackupService.Operation.RECREATE) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.missing"), NamedTextColor.AQUA));
-         return;
-      }
-
-      if (preview.diffUnavailable()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.tooLarge"), NamedTextColor.AQUA));
-         return;
-      }
-
-      if (preview.diff().isEmpty()) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.none"), NamedTextColor.AQUA));
-         return;
-      }
-
-      source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.heading", "added", preview.added(), "removed", preview.removed()), NamedTextColor.AQUA));
-      for (BackupService.DiffLine line : preview.diff()) {
-         NamedTextColor colour = line.op() == '+' ? NamedTextColor.GREEN : line.op() == '-' ? NamedTextColor.RED : NamedTextColor.GRAY;
-         source.sendMessage(Component.text("    " + line.op() + " " + line.text(), colour));
-      }
-
-      if (preview.diffTruncated()) {
-         source.sendMessage(Component.text("    ... (" + tr(source, "chat.backups.diff.truncated") + ")", NamedTextColor.DARK_GRAY));
-      }
-   }
-
-   private int renderRestoreResult(CommandSource source, BackupService.RestoreResult result) {
-      if (result.restored()) {
-         String recovery = result.recoveryBackup() == null ? tr(source, "chat.backups.result.noPrevious") : tr(source, "chat.backups.result.safety", "backup", result.recoveryBackup());
+      private void sendRestoreReview(CommandSource source, BackupService.Preview preview, BackupService.Ticket ticket, boolean confirmed) {
+         BackupService.Backup backup = preview.backup();
          source.sendMessage(
             Usefuls.PREFIX.append(Component.text(
-               tr(source, result.recreated() ? "chat.backups.result.recreated" : "chat.backups.result.restored", "path", result.targetPath(), "time", backupTime(source, result.snapshotTimestamp())),
-               NamedTextColor.GREEN
-            )).append(Component.text("  " + recovery + ".", NamedTextColor.GRAY))
+               tr(source, confirmed ? "chat.backups.review.confirmHeading" : "chat.backups.review.heading", "path", backup.targetPath(), "time", backupTime(source, backup.timestamp())),
+               confirmed ? NamedTextColor.YELLOW : NamedTextColor.GOLD
+            ))
          );
-         this.backupNav(source);
-         return 1;
-      }
-
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.result.refused", "status", result.status(), "reason", Messages.render(source, result.text())), NamedTextColor.RED)));
-      this.sendProblems(source, result.problems());
-      if (!(source instanceof ConsoleCommandSource)) {
-         this.backupNav(source);
-         return 1;
-      }
-
-      source.sendMessage(Component.text("  " + tr(source, "chat.backups.result.unchanged", "command", this.commandRoot(source) + " backups commands | triggers"), NamedTextColor.DARK_GRAY));
-      return 1;
-   }
-
-   /** Back to the backup list and to the menu, after a restore finished or was refused. */
-   private void backupNav(CommandSource source) {
-      if (source instanceof ConsoleCommandSource) {
-         return;
-      }
-
-      source.sendMessage(
-         Component.text("  ")
-            .append(control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover")))
-            .append(Component.text(" "))
-            .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
-      );
-   }
-
-   private void sendProblems(CommandSource source, Problems problems) {
-      if (problems == null) {
-         return;
-      }
-
-      int shown = 0;
-      for (var entry : problems.entries()) {
-         if (shown++ >= 8) {
-            source.sendMessage(Component.text("    " + tr(source, "chat.editor.andMore"), NamedTextColor.GRAY));
-            break;
+         source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.snapshot", "name", backup.snapshotName(), "size", backup.sizeBytes(), "id", backup.id()), NamedTextColor.GRAY));
+         source.sendMessage(
+            Component.text("  " + tr(source, "chat.backups.effect") + " " + (preview.operation() == BackupService.Operation.RECREATE
+               ? tr(source, "chat.backups.review.recreate", "path", backup.targetPath())
+               : tr(source, "chat.backups.review.overwrite")), NamedTextColor.GRAY)
+         );
+         if (preview.privileged()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
          }
 
-         boolean isError = entry.level() == Problems.Level.ERROR;
-         source.sendMessage(Component.text("    " + (isError ? "ERROR " : "WARN ") + Messages.render(source, entry), isError ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         if (!preview.wouldBeAccepted()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.revalidated"), NamedTextColor.RED));
+            this.sendProblems(source, preview.validation());
+         }
+
+         this.sendBackupDiff(source, preview);
+         Component controls = Component.text("  ", NamedTextColor.WHITE)
+            .append(control(
+               source,
+               "[" + tr(source, confirmed ? "chat.button.confirmRestore" : "chat.button.review") + "]",
+               ROOT + " backups confirm " + ticket.token(),
+               tr(source, confirmed ? "chat.backups.review.confirmHover" : "chat.backups.review.reviewHover")
+            ))
+            .append(Component.text("  ", NamedTextColor.WHITE))
+            .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " backups cancel " + ticket.token(), tr(source, "chat.backups.review.cancelHover")).color(source instanceof ConsoleCommandSource ? NamedTextColor.AQUA : NamedTextColor.RED));
+         source.sendMessage(controls);
+         if (!confirmed) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.second"), NamedTextColor.DARK_GRAY));
+         }
       }
+
+      private void sendBackupDiff(CommandSource source, BackupService.Preview preview) {
+         if (preview.operation() == BackupService.Operation.RECREATE) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.missing"), NamedTextColor.AQUA));
+            return;
+         }
+
+         if (preview.diffUnavailable()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.tooLarge"), NamedTextColor.AQUA));
+            return;
+         }
+
+         if (preview.diff().isEmpty()) {
+            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.none"), NamedTextColor.AQUA));
+            return;
+         }
+
+         source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.heading", "added", preview.added(), "removed", preview.removed()), NamedTextColor.AQUA));
+         for (BackupService.DiffLine line : preview.diff()) {
+            NamedTextColor colour = line.op() == '+' ? NamedTextColor.GREEN : line.op() == '-' ? NamedTextColor.RED : NamedTextColor.GRAY;
+            source.sendMessage(Component.text("    " + line.op() + " " + line.text(), colour));
+         }
+
+         if (preview.diffTruncated()) {
+            source.sendMessage(Component.text("    ... (" + tr(source, "chat.backups.diff.truncated") + ")", NamedTextColor.DARK_GRAY));
+         }
+      }
+
+      private int renderRestoreResult(CommandSource source, BackupService.RestoreResult result) {
+         if (result.restored()) {
+            String recovery = result.recoveryBackup() == null ? tr(source, "chat.backups.result.noPrevious") : tr(source, "chat.backups.result.safety", "backup", result.recoveryBackup());
+            source.sendMessage(
+               Usefuls.PREFIX.append(Component.text(
+                  tr(source, result.recreated() ? "chat.backups.result.recreated" : "chat.backups.result.restored", "path", result.targetPath(), "time", backupTime(source, result.snapshotTimestamp())),
+                  NamedTextColor.GREEN
+               )).append(Component.text("  " + recovery + ".", NamedTextColor.GRAY))
+            );
+            this.backupNav(source);
+            return 1;
+         }
+
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.result.refused", "status", result.status(), "reason", Messages.render(source, result.text())), NamedTextColor.RED)));
+         this.sendProblems(source, result.problems());
+         if (!(source instanceof ConsoleCommandSource)) {
+            this.backupNav(source);
+            return 1;
+         }
+
+         source.sendMessage(Component.text("  " + tr(source, "chat.backups.result.unchanged", "command", EditorCommand.this.commandRoot(source) + " backups commands | triggers"), NamedTextColor.DARK_GRAY));
+         return 1;
+      }
+
+      /** Back to the backup list and to the menu, after a restore finished or was refused. */
+      private void backupNav(CommandSource source) {
+         if (source instanceof ConsoleCommandSource) {
+            return;
+         }
+
+         source.sendMessage(
+            Component.text("  ")
+               .append(control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover")))
+               .append(Component.text(" "))
+               .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+         );
+      }
+
+      private void sendProblems(CommandSource source, Problems problems) {
+         if (problems == null) {
+            return;
+         }
+
+         int shown = 0;
+         for (var entry : problems.entries()) {
+            if (shown++ >= 8) {
+               source.sendMessage(Component.text("    " + tr(source, "chat.editor.andMore"), NamedTextColor.GRAY));
+               break;
+            }
+
+            boolean isError = entry.level() == Problems.Level.ERROR;
+            source.sendMessage(Component.text("    " + (isError ? "ERROR " : "WARN ") + Messages.render(source, entry), isError ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         }
+      }
+
+      private void backupPager(CommandSource source, java.util.function.Supplier<String> base, Page<?> window) {
+         Component footer = Component.text("");
+         if (window.hasPrevious()) {
+            footer = footer.append(control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", base.get() + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
+         }
+
+         footer = footer.append(Component.text("  " + tr(source, "chat.editor.list.page", "page", window.page(), "pages", window.pages()) + "  ", NamedTextColor.DARK_GRAY));
+         if (window.hasNext()) {
+            footer = footer.append(control(source, "[" + tr(source, "chat.editor.list.next") + " >]", base.get() + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
+         }
+
+         source.sendMessage(footer);
+      }
+
    }
 
-   private void backupPager(CommandSource source, java.util.function.Supplier<String> base, Page<?> window) {
-      Component footer = Component.text("");
-      if (window.hasPrevious()) {
-         footer = footer.append(control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", base.get() + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
-      }
-
-      footer = footer.append(Component.text("  " + tr(source, "chat.editor.list.page", "page", window.page(), "pages", window.pages()) + "  ", NamedTextColor.DARK_GRAY));
-      if (window.hasNext()) {
-         footer = footer.append(control(source, "[" + tr(source, "chat.editor.list.next") + " >]", base.get() + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
-      }
-
-      source.sendMessage(footer);
-   }
 
    // ---- M8d trigger editor ----
 

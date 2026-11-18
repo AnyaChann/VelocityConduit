@@ -95,10 +95,8 @@ public final class WebServer {
    private final ApplyCodes applyCodes = new ApplyCodes(System::currentTimeMillis);
    private final SecureRandom deleteCodeRandom = new SecureRandom();
    private final Map<String, PendingFileDelete> pendingFileDeletes = new HashMap<>();
-   /** M12c: browser-started restores awaiting console/chat confirmation, and their authoritative outcomes. */
-   private final Map<String, PendingRestore> pendingRestores = new HashMap<>();
-   private final Map<String, RestoreOutcome> restoreOutcomes = new HashMap<>();
-   private final Object restoreLock = new Object();
+   /** M12c: the backup browser and restore confirmation handoff; see the nested {@code BackupRestoreRoutes}. */
+   private final BackupRestoreRoutes backupRoutes = new BackupRestoreRoutes();
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    private final String instanceId = java.util.UUID.randomUUID().toString();
    private static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -364,10 +362,7 @@ public final class WebServer {
          this.importOutcomes.clear();
       }
       synchronized (this.pendingFileDeletes) { this.pendingFileDeletes.clear(); }
-      synchronized (this.restoreLock) {
-         this.pendingRestores.clear();
-         this.restoreOutcomes.clear();
-      }
+      this.backupRoutes.clear();
    }
 
    /**
@@ -1002,7 +997,7 @@ public final class WebServer {
       }
 
       if (path.equals("/api/backups") || path.startsWith("/api/backups/")) {
-         this.handleBackups(exchange, method, path, session, actor);
+         this.backupRoutes.handleBackups(exchange, method, path, session, actor);
          return;
       }
 
@@ -1977,457 +1972,477 @@ public final class WebServer {
 
    // ---- M12c: backup browser and restore handoff -------------------------------------------------------
 
-   private BackupService backupService() {
-      return this.browser.service().backups();
-   }
-
-   /** Routes the M12c backup API; every route re-resolves the actor and the backup service never trusts a client path. */
-   private void handleBackups(
-      HttpExchange exchange, String method, String path, WebSessions.Session session, EditorActor actor
-   ) throws IOException {
-      if (path.equals("/api/backups")) {
-         this.requireMethod(exchange, method, "GET");
-         this.handleBackupGroups(exchange, actor);
-         return;
-      }
-
-      if (path.equals("/api/backups/history")) {
-         this.requireMethod(exchange, method, "GET");
-         this.handleBackupHistory(exchange, actor);
-         return;
-      }
-
-      if (path.equals("/api/backups/delete")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleBackupDelete(exchange, actor);
-         return;
-      }
-
-      if (path.equals("/api/backups/protect")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleBackupProtection(exchange, actor);
-         return;
-      }
-
-      if (path.equals("/api/backups/restore")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleBackupRestoreStart(exchange, session, actor);
-         return;
-      }
-
-      if (path.startsWith("/api/backups/restore/")) {
-         this.requireMethod(exchange, method, "GET");
-         this.handleBackupRestoreStatus(exchange, actor, decodePathSegment(path.substring("/api/backups/restore/".length())));
-         return;
-      }
-
-      if (path.startsWith("/api/backups/preview/")) {
-         this.requireMethod(exchange, method, "GET");
-         this.handleBackupPreview(exchange, actor, decodePathSegment(path.substring("/api/backups/preview/".length())));
-         return;
-      }
-
-      String rest = path.substring("/api/backups/".length());
-      int slash = rest.indexOf('/');
-      if (slash < 0 || rest.indexOf('/', slash + 1) >= 0) {
-         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
-         return;
-      }
-
-      this.requireMethod(exchange, method, "GET");
-      this.handleBackupList(exchange, actor, kindFromDirectory(rest.substring(0, slash)), decodePathSegment(rest.substring(slash + 1)));
-   }
-
-   /** Deletes one selected retained snapshot. The service resolves the opaque ID and never accepts a client path. */
-   private void handleBackupDelete(HttpExchange exchange, EditorActor actor) throws IOException {
-      if (!EditorPermission.canEdit(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionDelete", "edit", EditorPermission.EDIT));
-         return;
-      }
-      if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-         return;
-      }
-
-      Map<String, Object> body = this.objectBody(exchange);
-      String id = string(body.get("id"));
-      if (id == null || id.isBlank()) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdRequired"));
-         return;
-      }
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-      try {
-         Optional<BackupService.Backup> deleted = service.delete(actor, id);
-         if (deleted.isEmpty()) {
-            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
-            return;
-         }
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("deleted", true);
-         out.put("targetPath", deleted.get().targetPath());
-         out.put("timestamp", deleted.get().timestamp() == null ? null : deleted.get().timestamp().toEpochMilli());
-         this.send(exchange, 200, out, null);
-      } catch (EditorService.EditorPermissionException e) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of(e));
-      } catch (IllegalStateException e) {
-         this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of(e));
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldDeleted"));
-      }
-   }
-
-   /** Protect or unprotect a retained snapshot from automatic pruning. */
-   private void handleBackupProtection(HttpExchange exchange, EditorActor actor) throws IOException {
-      if (!EditorPermission.canEdit(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionProtect", "edit", EditorPermission.EDIT));
-         return;
-      }
-      if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-         return;
-      }
-
-      Map<String, Object> body = this.objectBody(exchange);
-      String id = string(body.get("id"));
-      if (id == null || id.isBlank() || !(body.get("protected") instanceof Boolean protect)) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdProtectedBooleanRequired"));
-         return;
-      }
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-      try {
-         Optional<BackupService.Backup> updated = service.setProtected(actor, id, protect);
-         if (updated.isEmpty()) {
-            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
-            return;
-         }
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("protected", updated.get().protectedSnapshot());
-         out.put("targetPath", updated.get().targetPath());
-         out.put("timestamp", updated.get().timestamp() == null ? null : updated.get().timestamp().toEpochMilli());
-         this.send(exchange, 200, out, null);
-      } catch (EditorService.EditorPermissionException e) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of(e));
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupProtectionCouldChanged"));
-      }
-   }
-
-   /** One page of backed-up sources for the global recovery view. Requires the browse permission (enforced by the service). */
-   private void handleBackupGroups(HttpExchange exchange, EditorActor actor) throws IOException {
-      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      DraftTarget.Kind kind = kindFromDirectory(query.get("kind"));
-      if (kind == null) {
-         kind = DraftTarget.Kind.COMMAND;
-      }
-
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-
-      int page = parseInt(query.get("page"), 1);
-      int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
-      this.send(exchange, 200, WebViews.backupGroups(kind.directory(), service.groups(actor, kind, page, pageSize)), null);
-   }
-
-   /** One page of retained snapshots across all targets of a kind, newest first. */
-   private void handleBackupHistory(HttpExchange exchange, EditorActor actor) throws IOException {
-      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      DraftTarget.Kind kind = kindFromDirectory(query.get("kind"));
-      if (kind == null) {
-         kind = DraftTarget.Kind.COMMAND;
-      }
-
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-
-      int page = parseInt(query.get("page"), 1);
-      int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
-      this.send(exchange, 200, WebViews.backupHistory(kind.directory(), service.history(actor, kind, page, pageSize)), null);
-   }
-
-   /** The retained snapshots of one source, newest first. */
-   private void handleBackupList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String targetName) throws IOException {
-      if (kind == null || targetName.isEmpty() || targetName.contains("/")) {
-         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownBackupSource"));
-         return;
-      }
-
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-
-      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      int page = parseInt(query.get("page"), 1);
-      int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
-      this.send(exchange, 200, WebViews.backupPage(kind.directory(), targetName, service.backups(actor, kind, targetName, page, pageSize)), null);
-   }
-
-   /** The read-only preview (operation, fingerprints and bounded diff) of one snapshot. Selecting never writes. */
-   private void handleBackupPreview(HttpExchange exchange, EditorActor actor, String id) throws IOException {
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-
-      Optional<BackupService.Preview> preview;
-      try {
-         preview = service.preview(actor, id);
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldRead"));
-         return;
-      }
-
-      if (preview.isEmpty()) {
-         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
-         return;
-      }
-
-      this.send(exchange, 200, WebViews.backupPreview(preview.get()), null);
-   }
-
-   /**
-    * Starts a restore: previews the selected snapshot and mints a one-time code for the console/chat confirmation gate.
-    * Nothing is written here and the browser never supplies a target path or a {@code confirmed} flag.
-    */
-   private void handleBackupRestoreStart(HttpExchange exchange, WebSessions.Session session, EditorActor actor) throws IOException {
-      if (!EditorPermission.canEdit(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionRestore", "edit", EditorPermission.EDIT));
-         return;
-      }
-
-      if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-         return;
-      }
-
-      Map<String, Object> body = this.objectBody(exchange);
-      String id = string(body.get("id"));
-      if (id == null || id.isBlank()) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdRequired"));
-         return;
-      }
-
-      BackupService service = this.backupService();
-      if (service == null) {
-         this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
-         return;
-      }
-
-      Optional<BackupService.Preview> preview;
-      try {
-         preview = service.preview(actor, id);
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldRead"));
-         return;
-      }
-
-      if (preview.isEmpty()) {
-         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
-         return;
-      }
-
-      BackupService.Preview reviewed = preview.get();
-      if (!reviewed.backup().restorable()) {
-         this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCannotRestored", "unavailableReason", reviewed.backup().unavailableText()));
-         return;
-      }
-
-      if (reviewed.privileged() && !EditorPermission.canUsePrivileged(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.snapshotContainsPrivilegedConsoleAction", "privileged", EditorPermission.PRIVILEGED));
-         return;
-      }
-
-      String code = this.mintRestoreCode(session, actor, reviewed);
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("confirmationRequired", true);
-      out.put("code", code);
-      out.put("command", "/velocityconduit weditor restore " + code + " confirm");
-      out.put("kind", reviewed.backup().kind().directory());
-      out.put("targetName", reviewed.backup().targetName());
-      out.put("targetPath", reviewed.backup().targetPath());
-      out.put("operation", reviewed.operation() == null ? null : reviewed.operation().name().toLowerCase(Locale.ROOT));
-      out.put("snapshotTimestamp", reviewed.backup().timestamp() == null ? null : reviewed.backup().timestamp().toEpochMilli());
-      out.put("snapshotFingerprint", reviewed.snapshotFingerprint());
-      out.put("targetFingerprint", reviewed.targetFingerprint());
-      out.put("privileged", reviewed.privileged());
-      out.put("expiresAt", this.clock.getAsLong() + RESTORE_CODE_TTL_MILLIS);
-      com.bachcter.velocityconduit.i18n.Text restoreMessage = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreConfirm", "path", reviewed.backup().targetPath());
-      out.put("message", restoreMessage.english());
-      out.put("text", restoreMessage.toJson());
-      this.send(exchange, 409, out, null);
-   }
-
-   /** Reports whether a browser-started restore is still waiting for confirmation or has an authoritative outcome. */
-   private void handleBackupRestoreStatus(HttpExchange exchange, EditorActor actor, String code) throws IOException {
-      if (!EditorPermission.canBrowse(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionBrowse", "browse", EditorPermission.BROWSE));
-         return;
-      }
-
-      RestoreOutcome outcome;
-      boolean waiting;
-      synchronized (this.restoreLock) {
-         long now = this.clock.getAsLong();
-         this.pendingRestores.values().removeIf(entry -> entry.expiresAt() <= now);
-         outcome = this.restoreOutcomes.get(code);
-         if (outcome != null && outcome.at() + RESTORE_OUTCOME_TTL_MILLIS <= now) {
-            this.restoreOutcomes.remove(code);
-            outcome = null;
-         }
-
-         waiting = this.pendingRestores.containsKey(code);
-      }
-
-      Map<String, Object> out = new LinkedHashMap<>();
-      if (outcome != null) {
-         out.put("status", "confirmed");
-         out.put("restored", outcome.restored());
-         out.put("targetPath", outcome.targetPath());
-         out.put("message", outcome.text() == null ? null : outcome.text().english());
-         out.put("text", outcome.text() == null ? null : outcome.text().toJson());
-         out.put("recoveryBackup", outcome.recoveryBackup());
-         out.put("snapshotTimestamp", outcome.snapshotTimestamp());
-      } else if (waiting) {
-         out.put("status", "pending");
-      } else {
-         out.put("status", "unknown");
-      }
-
-      this.send(exchange, 200, out, null);
-   }
-
-   private String mintRestoreCode(WebSessions.Session session, EditorActor actor, BackupService.Preview preview) {
-      synchronized (this.restoreLock) {
-         long now = this.clock.getAsLong();
-         this.pendingRestores.values().removeIf(entry -> entry.expiresAt() <= now);
-         this.restoreOutcomes.values().removeIf(entry -> entry.at() + RESTORE_OUTCOME_TTL_MILLIS <= now);
-         String code;
-         do {
-            StringBuilder value = new StringBuilder(32);
-            for (int i = 0; i < 32; i++) value.append(DELETE_CODE_ALPHABET[this.deleteCodeRandom.nextInt(DELETE_CODE_ALPHABET.length)]);
-            code = value.toString();
-         } while (this.pendingRestores.containsKey(code) || this.restoreOutcomes.containsKey(code));
-
-         this.pendingRestores.put(code, new PendingRestore(
-            code, this.instanceId, session.id(), actor.id(), preview.backup().id(), preview.backup().kind(),
-            preview.backup().targetName(), preview.backup().targetPath(), preview.snapshotFingerprint(),
-            preview.targetFingerprint(), preview.backup().timestamp() == null ? 0L : preview.backup().timestamp().toEpochMilli(),
-            now + RESTORE_CODE_TTL_MILLIS
-         ));
-         return code;
-      }
-   }
-
-   /**
-    * Confirms a browser-started restore from the proxy console (or from the admin who started it) and performs it
-    * through the shared {@link BackupService}: re-check permission and the reviewed fingerprints, then restore via the
-    * safe writer with recovery backup and rollback. The browser never supplies a {@code confirmed} flag.
-    */
+   /** Confirms a browser-started restore from the console or chat; delegates to {@link BackupRestoreRoutes}. */
    public BackupRestoreResult confirmBackupRestore(EditorActor actor, String code) {
-      if (actor == null) {
-         return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreConfirmedByProxyConsole"), null);
+      return this.backupRoutes.confirmBackupRestore(actor, code);
+   }
+
+   /** Routes carved out of the main HTTP dispatch for the M12c backup browser and the restore confirmation handoff. */
+   private final class BackupRestoreRoutes {
+      /** M12c: browser-started restores awaiting console/chat confirmation, and their authoritative outcomes. */
+      private final Map<String, PendingRestore> pendingRestores = new HashMap<>();
+      private final Map<String, RestoreOutcome> restoreOutcomes = new HashMap<>();
+      private final Object restoreLock = new Object();
+
+      private void clear() {
+         synchronized (this.restoreLock) {
+            this.pendingRestores.clear();
+            this.restoreOutcomes.clear();
+         }
       }
 
-      PendingRestore pending;
-      synchronized (this.restoreLock) {
-         pending = this.pendingRestores.get(code);
-         if (pending == null) {
-            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeInvalidExpiredAlready"), null);
+      private BackupService backupService() {
+         return WebServer.this.browser.service().backups();
+      }
+
+      /** Routes the M12c backup API; every route re-resolves the actor and the backup service never trusts a client path. */
+      private void handleBackups(
+         HttpExchange exchange, String method, String path, WebSessions.Session session, EditorActor actor
+      ) throws IOException {
+         if (path.equals("/api/backups")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            this.handleBackupGroups(exchange, actor);
+            return;
          }
 
-         if (pending.expiresAt() <= this.clock.getAsLong()) {
+         if (path.equals("/api/backups/history")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            this.handleBackupHistory(exchange, actor);
+            return;
+         }
+
+         if (path.equals("/api/backups/delete")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            this.handleBackupDelete(exchange, actor);
+            return;
+         }
+
+         if (path.equals("/api/backups/protect")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            this.handleBackupProtection(exchange, actor);
+            return;
+         }
+
+         if (path.equals("/api/backups/restore")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            this.handleBackupRestoreStart(exchange, session, actor);
+            return;
+         }
+
+         if (path.startsWith("/api/backups/restore/")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            this.handleBackupRestoreStatus(exchange, actor, decodePathSegment(path.substring("/api/backups/restore/".length())));
+            return;
+         }
+
+         if (path.startsWith("/api/backups/preview/")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            this.handleBackupPreview(exchange, actor, decodePathSegment(path.substring("/api/backups/preview/".length())));
+            return;
+         }
+
+         String rest = path.substring("/api/backups/".length());
+         int slash = rest.indexOf('/');
+         if (slash < 0 || rest.indexOf('/', slash + 1) >= 0) {
+            WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+            return;
+         }
+
+         WebServer.this.requireMethod(exchange, method, "GET");
+         this.handleBackupList(exchange, actor, kindFromDirectory(rest.substring(0, slash)), decodePathSegment(rest.substring(slash + 1)));
+      }
+
+      /** Deletes one selected retained snapshot. The service resolves the opaque ID and never accepts a client path. */
+      private void handleBackupDelete(HttpExchange exchange, EditorActor actor) throws IOException {
+         if (!EditorPermission.canEdit(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionDelete", "edit", EditorPermission.EDIT));
+            return;
+         }
+         if (!WebServer.this.applyLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+            WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+            return;
+         }
+
+         Map<String, Object> body = WebServer.this.objectBody(exchange);
+         String id = string(body.get("id"));
+         if (id == null || id.isBlank()) {
+            WebServer.this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdRequired"));
+            return;
+         }
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+         try {
+            Optional<BackupService.Backup> deleted = service.delete(actor, id);
+            if (deleted.isEmpty()) {
+               WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
+               return;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("deleted", true);
+            out.put("targetPath", deleted.get().targetPath());
+            out.put("timestamp", deleted.get().timestamp() == null ? null : deleted.get().timestamp().toEpochMilli());
+            WebServer.this.send(exchange, 200, out, null);
+         } catch (EditorService.EditorPermissionException e) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of(e));
+         } catch (IllegalStateException e) {
+            WebServer.this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of(e));
+         } catch (IOException e) {
+            WebServer.this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldDeleted"));
+         }
+      }
+
+      /** Protect or unprotect a retained snapshot from automatic pruning. */
+      private void handleBackupProtection(HttpExchange exchange, EditorActor actor) throws IOException {
+         if (!EditorPermission.canEdit(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionProtect", "edit", EditorPermission.EDIT));
+            return;
+         }
+         if (!WebServer.this.applyLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+            WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+            return;
+         }
+
+         Map<String, Object> body = WebServer.this.objectBody(exchange);
+         String id = string(body.get("id"));
+         if (id == null || id.isBlank() || !(body.get("protected") instanceof Boolean protect)) {
+            WebServer.this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdProtectedBooleanRequired"));
+            return;
+         }
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+         try {
+            Optional<BackupService.Backup> updated = service.setProtected(actor, id, protect);
+            if (updated.isEmpty()) {
+               WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
+               return;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("protected", updated.get().protectedSnapshot());
+            out.put("targetPath", updated.get().targetPath());
+            out.put("timestamp", updated.get().timestamp() == null ? null : updated.get().timestamp().toEpochMilli());
+            WebServer.this.send(exchange, 200, out, null);
+         } catch (EditorService.EditorPermissionException e) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of(e));
+         } catch (IOException e) {
+            WebServer.this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupProtectionCouldChanged"));
+         }
+      }
+
+      /** One page of backed-up sources for the global recovery view. Requires the browse permission (enforced by the service). */
+      private void handleBackupGroups(HttpExchange exchange, EditorActor actor) throws IOException {
+         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+         DraftTarget.Kind kind = kindFromDirectory(query.get("kind"));
+         if (kind == null) {
+            kind = DraftTarget.Kind.COMMAND;
+         }
+
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+
+         int page = parseInt(query.get("page"), 1);
+         int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
+         WebServer.this.send(exchange, 200, WebViews.backupGroups(kind.directory(), service.groups(actor, kind, page, pageSize)), null);
+      }
+
+      /** One page of retained snapshots across all targets of a kind, newest first. */
+      private void handleBackupHistory(HttpExchange exchange, EditorActor actor) throws IOException {
+         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+         DraftTarget.Kind kind = kindFromDirectory(query.get("kind"));
+         if (kind == null) {
+            kind = DraftTarget.Kind.COMMAND;
+         }
+
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+
+         int page = parseInt(query.get("page"), 1);
+         int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
+         WebServer.this.send(exchange, 200, WebViews.backupHistory(kind.directory(), service.history(actor, kind, page, pageSize)), null);
+      }
+
+      /** The retained snapshots of one source, newest first. */
+      private void handleBackupList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String targetName) throws IOException {
+         if (kind == null || targetName.isEmpty() || targetName.contains("/")) {
+            WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownBackupSource"));
+            return;
+         }
+
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+
+         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+         int page = parseInt(query.get("page"), 1);
+         int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
+         WebServer.this.send(exchange, 200, WebViews.backupPage(kind.directory(), targetName, service.backups(actor, kind, targetName, page, pageSize)), null);
+      }
+
+      /** The read-only preview (operation, fingerprints and bounded diff) of one snapshot. Selecting never writes. */
+      private void handleBackupPreview(HttpExchange exchange, EditorActor actor, String id) throws IOException {
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+
+         Optional<BackupService.Preview> preview;
+         try {
+            preview = service.preview(actor, id);
+         } catch (IOException e) {
+            WebServer.this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldRead"));
+            return;
+         }
+
+         if (preview.isEmpty()) {
+            WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
+            return;
+         }
+
+         WebServer.this.send(exchange, 200, WebViews.backupPreview(preview.get()), null);
+      }
+
+      /**
+       * Starts a restore: previews the selected snapshot and mints a one-time code for the console/chat confirmation gate.
+       * Nothing is written here and the browser never supplies a target path or a {@code confirmed} flag.
+       */
+      private void handleBackupRestoreStart(HttpExchange exchange, WebSessions.Session session, EditorActor actor) throws IOException {
+         if (!EditorPermission.canEdit(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionRestore", "edit", EditorPermission.EDIT));
+            return;
+         }
+
+         if (!WebServer.this.applyLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+            WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+            return;
+         }
+
+         Map<String, Object> body = WebServer.this.objectBody(exchange);
+         String id = string(body.get("id"));
+         if (id == null || id.isBlank()) {
+            WebServer.this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupIdRequired"));
+            return;
+         }
+
+         BackupService service = this.backupService();
+         if (service == null) {
+            WebServer.this.error(exchange, 503, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupRecoveryUnavailable"));
+            return;
+         }
+
+         Optional<BackupService.Preview> preview;
+         try {
+            preview = service.preview(actor, id);
+         } catch (IOException e) {
+            WebServer.this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCouldRead"));
+            return;
+         }
+
+         if (preview.isEmpty()) {
+            WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupNoLongerExistsRefresh"));
+            return;
+         }
+
+         BackupService.Preview reviewed = preview.get();
+         if (!reviewed.backup().restorable()) {
+            WebServer.this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.backupCannotRestored", "unavailableReason", reviewed.backup().unavailableText()));
+            return;
+         }
+
+         if (reviewed.privileged() && !EditorPermission.canUsePrivileged(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.snapshotContainsPrivilegedConsoleAction", "privileged", EditorPermission.PRIVILEGED));
+            return;
+         }
+
+         String code = this.mintRestoreCode(session, actor, reviewed);
+         Map<String, Object> out = new LinkedHashMap<>();
+         out.put("confirmationRequired", true);
+         out.put("code", code);
+         out.put("command", "/velocityconduit weditor restore " + code + " confirm");
+         out.put("kind", reviewed.backup().kind().directory());
+         out.put("targetName", reviewed.backup().targetName());
+         out.put("targetPath", reviewed.backup().targetPath());
+         out.put("operation", reviewed.operation() == null ? null : reviewed.operation().name().toLowerCase(Locale.ROOT));
+         out.put("snapshotTimestamp", reviewed.backup().timestamp() == null ? null : reviewed.backup().timestamp().toEpochMilli());
+         out.put("snapshotFingerprint", reviewed.snapshotFingerprint());
+         out.put("targetFingerprint", reviewed.targetFingerprint());
+         out.put("privileged", reviewed.privileged());
+         out.put("expiresAt", WebServer.this.clock.getAsLong() + RESTORE_CODE_TTL_MILLIS);
+         com.bachcter.velocityconduit.i18n.Text restoreMessage = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreConfirm", "path", reviewed.backup().targetPath());
+         out.put("message", restoreMessage.english());
+         out.put("text", restoreMessage.toJson());
+         WebServer.this.send(exchange, 409, out, null);
+      }
+
+      /** Reports whether a browser-started restore is still waiting for confirmation or has an authoritative outcome. */
+      private void handleBackupRestoreStatus(HttpExchange exchange, EditorActor actor, String code) throws IOException {
+         if (!EditorPermission.canBrowse(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionBrowse", "browse", EditorPermission.BROWSE));
+            return;
+         }
+
+         RestoreOutcome outcome;
+         boolean waiting;
+         synchronized (this.restoreLock) {
+            long now = WebServer.this.clock.getAsLong();
+            this.pendingRestores.values().removeIf(entry -> entry.expiresAt() <= now);
+            outcome = this.restoreOutcomes.get(code);
+            if (outcome != null && outcome.at() + RESTORE_OUTCOME_TTL_MILLIS <= now) {
+               this.restoreOutcomes.remove(code);
+               outcome = null;
+            }
+
+            waiting = this.pendingRestores.containsKey(code);
+         }
+
+         Map<String, Object> out = new LinkedHashMap<>();
+         if (outcome != null) {
+            out.put("status", "confirmed");
+            out.put("restored", outcome.restored());
+            out.put("targetPath", outcome.targetPath());
+            out.put("message", outcome.text() == null ? null : outcome.text().english());
+            out.put("text", outcome.text() == null ? null : outcome.text().toJson());
+            out.put("recoveryBackup", outcome.recoveryBackup());
+            out.put("snapshotTimestamp", outcome.snapshotTimestamp());
+         } else if (waiting) {
+            out.put("status", "pending");
+         } else {
+            out.put("status", "unknown");
+         }
+
+         WebServer.this.send(exchange, 200, out, null);
+      }
+
+      private String mintRestoreCode(WebSessions.Session session, EditorActor actor, BackupService.Preview preview) {
+         synchronized (this.restoreLock) {
+            long now = WebServer.this.clock.getAsLong();
+            this.pendingRestores.values().removeIf(entry -> entry.expiresAt() <= now);
+            this.restoreOutcomes.values().removeIf(entry -> entry.at() + RESTORE_OUTCOME_TTL_MILLIS <= now);
+            String code;
+            do {
+               StringBuilder value = new StringBuilder(32);
+               for (int i = 0; i < 32; i++) value.append(DELETE_CODE_ALPHABET[WebServer.this.deleteCodeRandom.nextInt(DELETE_CODE_ALPHABET.length)]);
+               code = value.toString();
+            } while (this.pendingRestores.containsKey(code) || this.restoreOutcomes.containsKey(code));
+
+            this.pendingRestores.put(code, new PendingRestore(
+               code, WebServer.this.instanceId, session.id(), actor.id(), preview.backup().id(), preview.backup().kind(),
+               preview.backup().targetName(), preview.backup().targetPath(), preview.snapshotFingerprint(),
+               preview.targetFingerprint(), preview.backup().timestamp() == null ? 0L : preview.backup().timestamp().toEpochMilli(),
+               now + RESTORE_CODE_TTL_MILLIS
+            ));
+            return code;
+         }
+      }
+
+      /**
+       * Confirms a browser-started restore from the proxy console (or from the admin who started it) and performs it
+       * through the shared {@link BackupService}: re-check permission and the reviewed fingerprints, then restore via the
+       * safe writer with recovery backup and rollback. The browser never supplies a {@code confirmed} flag.
+       */
+      BackupRestoreResult confirmBackupRestore(EditorActor actor, String code) {
+         if (actor == null) {
+            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreConfirmedByProxyConsole"), null);
+         }
+
+         PendingRestore pending;
+         synchronized (this.restoreLock) {
+            pending = this.pendingRestores.get(code);
+            if (pending == null) {
+               return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeInvalidExpiredAlready"), null);
+            }
+
+            if (pending.expiresAt() <= WebServer.this.clock.getAsLong()) {
+               this.pendingRestores.remove(code);
+               return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeInvalidExpiredAlready"), null);
+            }
+
+            // Check who may consume the one-time code before removing it. A foreign admin must not be able to
+            // invalidate the initiating admin's pending restore merely by submitting a copied/leaked code.
+            boolean console = WebActors.CONSOLE_ID.equals(actor.id());
+            if (!console && !actor.id().equals(pending.actorId())) {
+               return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeBelongsAnotherAdmin"), null);
+            }
+
+            // Claim the code atomically only after actor and expiry checks, so concurrent replay is still single-use.
             this.pendingRestores.remove(code);
-            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeInvalidExpiredAlready"), null);
          }
 
-         // Check who may consume the one-time code before removing it. A foreign admin must not be able to
-         // invalidate the initiating admin's pending restore merely by submitting a copied/leaked code.
-         boolean console = WebActors.CONSOLE_ID.equals(actor.id());
-         if (!console && !actor.id().equals(pending.actorId())) {
-            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.restoreCodeBelongsAnotherAdmin"), null);
+         if (!WebServer.this.instanceId.equals(pending.instanceId()) || WebServer.this.sessions.find(pending.sessionId()).isEmpty()) {
+            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.browserSessionProxyRunIssued"), null);
          }
 
-         // Claim the code atomically only after actor and expiry checks, so concurrent replay is still single-use.
-         this.pendingRestores.remove(code);
+         EditorActor initiating = WebServer.this.actors.resolve(pending.actorId());
+         if (initiating == null || !EditorPermission.canEdit(initiating)) {
+            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.initiatingOperatorNoLongerHas"), null);
+         }
+
+         BackupService service = this.backupService();
+         if (service == null) {
+            return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.backupRecoveryUnavailable"), null);
+         }
+
+         BackupService.TicketResult started = service.beginRestore(initiating, pending.backupId());
+         if (started instanceof BackupService.Refused refused) {
+            return this.recordRestoreOutcome(pending, false, null, refused.text(), null);
+         }
+
+         BackupService.Issued issued = (BackupService.Issued) started;
+         BackupService.Preview current = issued.preview();
+         if (current == null
+            || !Objects.equals(current.snapshotFingerprint(), pending.snapshotFingerprint())
+            || !Objects.equals(current.targetFingerprint(), pending.targetFingerprint())) {
+            service.cancel(initiating, issued.ticket().token());
+            return this.recordRestoreOutcome(pending, false, pending.targetPath(),
+               com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.backupTargetChangedSinceWas"), null);
+         }
+
+         BackupService.TicketResult advanced = service.advance(initiating, issued.ticket().token());
+         if (advanced instanceof BackupService.Refused refused) {
+            return this.recordRestoreOutcome(pending, false, pending.targetPath(), refused.text(), null);
+         }
+
+         BackupService.RestoreResult result = service.restore(initiating, ((BackupService.Issued) advanced).ticket().token());
+         return this.recordRestoreOutcome(
+            pending, result.restored(), result.targetPath() == null ? pending.targetPath() : result.targetPath(),
+            result.text(), result.recoveryBackup()
+         );
       }
 
-      if (!this.instanceId.equals(pending.instanceId()) || this.sessions.find(pending.sessionId()).isEmpty()) {
-         return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.browserSessionProxyRunIssued"), null);
+      private BackupRestoreResult recordRestoreOutcome(PendingRestore pending, boolean restored, String targetPath, com.bachcter.velocityconduit.i18n.Text message, String recoveryBackup) {
+         synchronized (this.restoreLock) {
+            this.restoreOutcomes.put(pending.code(), new RestoreOutcome(
+               restored, targetPath, message, recoveryBackup, pending.snapshotTimestamp(), WebServer.this.clock.getAsLong()
+            ));
+         }
+
+         return new BackupRestoreResult(restored, targetPath, message, recoveryBackup);
       }
 
-      EditorActor initiating = this.actors.resolve(pending.actorId());
-      if (initiating == null || !EditorPermission.canEdit(initiating)) {
-         return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.initiatingOperatorNoLongerHas"), null);
+      private static DraftTarget.Kind kindFromDirectory(String value) {
+         if (value == null) {
+            return null;
+         }
+
+         if (DraftTarget.Kind.COMMAND.directory().equalsIgnoreCase(value)) {
+            return DraftTarget.Kind.COMMAND;
+         }
+
+         return DraftTarget.Kind.TRIGGER.directory().equalsIgnoreCase(value) ? DraftTarget.Kind.TRIGGER : null;
       }
-
-      BackupService service = this.backupService();
-      if (service == null) {
-         return new BackupRestoreResult(false, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.backupRecoveryUnavailable"), null);
-      }
-
-      BackupService.TicketResult started = service.beginRestore(initiating, pending.backupId());
-      if (started instanceof BackupService.Refused refused) {
-         return this.recordRestoreOutcome(pending, false, null, refused.text(), null);
-      }
-
-      BackupService.Issued issued = (BackupService.Issued) started;
-      BackupService.Preview current = issued.preview();
-      if (current == null
-         || !Objects.equals(current.snapshotFingerprint(), pending.snapshotFingerprint())
-         || !Objects.equals(current.targetFingerprint(), pending.targetFingerprint())) {
-         service.cancel(initiating, issued.ticket().token());
-         return this.recordRestoreOutcome(pending, false, pending.targetPath(),
-            com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.backupTargetChangedSinceWas"), null);
-      }
-
-      BackupService.TicketResult advanced = service.advance(initiating, issued.ticket().token());
-      if (advanced instanceof BackupService.Refused refused) {
-         return this.recordRestoreOutcome(pending, false, pending.targetPath(), refused.text(), null);
-      }
-
-      BackupService.RestoreResult result = service.restore(initiating, ((BackupService.Issued) advanced).ticket().token());
-      return this.recordRestoreOutcome(
-         pending, result.restored(), result.targetPath() == null ? pending.targetPath() : result.targetPath(),
-         result.text(), result.recoveryBackup()
-      );
-   }
-
-   private BackupRestoreResult recordRestoreOutcome(PendingRestore pending, boolean restored, String targetPath, com.bachcter.velocityconduit.i18n.Text message, String recoveryBackup) {
-      synchronized (this.restoreLock) {
-         this.restoreOutcomes.put(pending.code(), new RestoreOutcome(
-            restored, targetPath, message, recoveryBackup, pending.snapshotTimestamp(), this.clock.getAsLong()
-         ));
-      }
-
-      return new BackupRestoreResult(restored, targetPath, message, recoveryBackup);
-   }
-
-   private static DraftTarget.Kind kindFromDirectory(String value) {
-      if (value == null) {
-         return null;
-      }
-
-      if (DraftTarget.Kind.COMMAND.directory().equalsIgnoreCase(value)) {
-         return DraftTarget.Kind.COMMAND;
-      }
-
-      return DraftTarget.Kind.TRIGGER.directory().equalsIgnoreCase(value) ? DraftTarget.Kind.TRIGGER : null;
    }
 
    private void handleListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
