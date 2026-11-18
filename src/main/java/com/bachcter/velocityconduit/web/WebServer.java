@@ -97,6 +97,10 @@ public final class WebServer {
    private final Map<String, PendingFileDelete> pendingFileDeletes = new HashMap<>();
    /** M12c: the backup browser and restore confirmation handoff; see the nested {@code BackupRestoreRoutes}. */
    private final BackupRestoreRoutes backupRoutes = new BackupRestoreRoutes();
+   /** M15b: the import flow; see the nested {@code ImportRoutes}. */
+   private final ImportRoutes importRoutes = new ImportRoutes();
+   /** M15a: the read-only export flow; see the nested {@code ExportRoutes}. */
+   private final ExportRoutes exportRoutes = new ExportRoutes();
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    private final String instanceId = java.util.UUID.randomUUID().toString();
    private static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -357,10 +361,7 @@ public final class WebServer {
       this.listeningConfiguredPort = -1;
       this.sessions.clear();
       this.applyCodes.clear();
-      synchronized (this.importLock) {
-         this.pendingImports.clear();
-         this.importOutcomes.clear();
-      }
+      this.importRoutes.clear();
       synchronized (this.pendingFileDeletes) { this.pendingFileDeletes.clear(); }
       this.backupRoutes.clear();
    }
@@ -981,13 +982,13 @@ public final class WebServer {
       }
 
       if (path.equals("/api/import/plan") || path.startsWith("/api/import/")) {
-         this.handleImport(exchange, method, path, session, actor);
+         this.importRoutes.handleImport(exchange, method, path, session, actor);
          return;
       }
 
       if (path.equals("/api/export") || path.equals("/api/export/plan")) {
          this.requireMethod(exchange, method, "GET");
-         this.handleExport(exchange, actor, path.endsWith("/plan"));
+         this.exportRoutes.handleExport(exchange, actor, path.endsWith("/plan"));
          return;
       }
 
@@ -1425,419 +1426,439 @@ public final class WebServer {
     */
    // ---- M15b: import --------------------------------------------------------------------------------
 
-   private record PendingImport(String code, String instanceId, String sessionId, UUID actorId, String planId, String hash, long expiresAt) {
-   }
-
-   private record ImportOutcome(boolean applied, com.bachcter.velocityconduit.i18n.Text text, List<String> created, List<String> replaced, long at) {
-   }
-
-   private final Object importLock = new Object();
-   private final Map<String, PendingImport> pendingImports = new HashMap<>();
-   private final Map<String, ImportOutcome> importOutcomes = new HashMap<>();
-
    /** The result of confirming an import code from the console or chat. */
    public record ImportConfirmResult(boolean applied, com.bachcter.velocityconduit.i18n.Text text, List<String> created, List<String> replaced) {
    }
 
-   private void handleImport(HttpExchange exchange, String method, String path, WebSessions.Session session, EditorActor actor) throws IOException {
-      ImportService service = this.browser.imports();
-      if (path.equals("/api/import/plan")) {
-         if (method.equals("GET")) {
-            Map<String, Object> out = new LinkedHashMap<>();
-            Optional<ImportService.Plan> plan = service.current(actor);
-            out.put("plan", plan.map(WebViews::importPlan).orElse(null));
-            this.send(exchange, 200, out, null);
-            return;
-         }
-         this.requireMethod(exchange, method, "POST");
-         if (!this.importLimiter.allow(this.rateLimitKey(exchange))) {
-            this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-            return;
-         }
-         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-         DraftTarget.Kind forced = query.get("kind") == null || query.get("kind").isBlank() ? null : EditorBrowser.parseKind(query.get("kind"));
-         if (query.get("kind") != null && !query.get("kind").isBlank() && forced == null) {
-            throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownKind", "kind", query.get("kind")));
-         }
-         byte[] body = this.readBytes(exchange, ImportService_MAX_BODY);
-         String label = query.get("name") == null ? "upload" : query.get("name").replaceAll("[^A-Za-z0-9._ -]", "_");
-         if (label.length() > 100) label = label.substring(0, 100);
-         ImportService.Plan plan = service.create(actor, body, label, forced);
-         this.send(exchange, 200, WebViews.importPlan(plan), null);
-         return;
-      }
-
-      if (path.equals("/api/import/resolve")) {
-         this.requireMethod(exchange, method, "POST");
-         Map<String, Object> body = this.objectBody(exchange);
-         Map<Integer, ImportService.Choice> choices = new LinkedHashMap<>();
-         if (body.get("items") instanceof List<?> list) {
-            for (Object entry : list) {
-               if (!(entry instanceof Map<?, ?> row) || !(row.get("id") instanceof Number id)) continue;
-               String action = row.get("action") == null ? "" : String.valueOf(row.get("action")).trim().toUpperCase(Locale.ROOT);
-               ImportService.Action parsed;
-               try {
-                  parsed = ImportService.Action.valueOf(action);
-               } catch (IllegalArgumentException e) {
-                  throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.import.badChoice", "item", id.intValue()));
-               }
-               choices.put(id.intValue(), new ImportService.Choice(parsed, row.get("name") == null ? null : String.valueOf(row.get("name"))));
-            }
-         }
-         this.send(exchange, 200, WebViews.importPlan(service.resolve(actor, string(body.get("planId")), choices)), null);
-         return;
-      }
-
-      if (path.equals("/api/import/diff")) {
-         this.requireMethod(exchange, method, "GET");
-         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-         int item = parseInt(query.get("item"), -1);
-         Optional<List<ImportService.DiffLine>> diff = service.diff(actor, query.get("planId"), item);
-         Map<String, Object> out = new LinkedHashMap<>();
-         List<Map<String, Object>> lines = new ArrayList<>();
-         for (ImportService.DiffLine line : diff.orElse(List.of())) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("op", String.valueOf(line.op()));
-            row.put("text", line.text());
-            lines.add(row);
-         }
-         out.put("available", diff.isPresent());
-         out.put("lines", lines);
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (path.equals("/api/import/cancel")) {
-         this.requireMethod(exchange, method, "POST");
-         this.objectBody(exchange);
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("cancelled", service.cancel(actor));
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (path.equals("/api/import/review")) {
-         this.requireMethod(exchange, method, "POST");
-         Map<String, Object> body = this.objectBody(exchange);
-         ImportService.TicketResult result = service.review(actor, string(body.get("planId")));
-         if (result instanceof ImportService.Refused refused) {
-            this.error(exchange, refused.status(), refused.text());
-            return;
-         }
-         ImportService.Issued issued = (ImportService.Issued) result;
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("token", issued.ticket().token());
-         out.put("privileged", issued.plan().privileged());
-         out.put("expiresInMs", Math.max(0L, issued.ticket().expiresAt() - this.clock.getAsLong()));
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (path.equals("/api/import/apply")) {
-         this.requireMethod(exchange, method, "POST");
-         Map<String, Object> body = this.objectBody(exchange);
-         String planId = string(body.get("planId"));
-         Optional<ImportService.Plan> current = service.current(actor);
-         if (current.isPresent() && current.get().id().equals(planId) && current.get().privileged()) {
-            // Privileged plans are never applied from the browser: the review token stays unspent and the page offers a code.
-            Map<String, Object> out = WebViews.failure(com.bachcter.velocityconduit.i18n.Text.of("diag.import.needsConsole"));
-            out.put("code", "NEEDS_CONSOLE");
-            this.send(exchange, 409, out, null);
-            return;
-         }
-         ImportService.TicketResult advanced = service.advance(actor, planId, string(body.get("token")));
-         if (advanced instanceof ImportService.Refused refused) {
-            this.error(exchange, refused.status(), refused.text());
-            return;
-         }
-         ImportService.ApplyResult result = service.apply(actor, planId, ((ImportService.Issued) advanced).ticket().token(), true);
-         this.touchActivity();
-         if (!result.applied()) {
-            this.error(exchange, result.status(), result.text());
-            return;
-         }
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("applied", true);
-         out.put("message", result.text().english());
-         out.put("text", result.text().toJson());
-         out.put("created", result.created());
-         out.put("replaced", result.replaced());
-         out.put("backups", result.backups());
-         out.put("warning", result.warning() == null ? null : result.warning().english());
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (path.equals("/api/import/apply-code")) {
-         this.requireMethod(exchange, method, "POST");
-         if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-            this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-            return;
-         }
-         Map<String, Object> body = this.objectBody(exchange);
-         String planId = string(body.get("planId"));
-         Optional<ImportService.Plan> current = service.current(actor);
-         if (current.isEmpty() || !current.get().id().equals(planId)) {
-            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.import.noPlan"));
-            return;
-         }
-         ImportService.Plan plan = current.get();
-         if (!plan.canReview()) {
-            this.error(exchange, 409, plan.block() != null ? plan.block() : com.bachcter.velocityconduit.i18n.Text.of("diag.import.notReady"));
-            return;
-         }
-         if (!plan.privileged()) {
-            this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.import.notReady"));
-            return;
-         }
-         if (!EditorPermission.canUsePrivileged(actor)) {
-            this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.import.privilegedBlocked", "permission", EditorPermission.PRIVILEGED));
-            return;
-         }
-         String code = this.mintImportCode(session, actor, plan);
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("code", code);
-         out.put("command", "/velocityconduit weditor import " + code + " confirm");
-         out.put("expiresAt", this.clock.getAsLong() + RESTORE_CODE_TTL_MILLIS);
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (path.startsWith("/api/import/apply-code/")) {
-         this.requireMethod(exchange, method, "GET");
-         String code = decodePathSegment(path.substring("/api/import/apply-code/".length()));
-         ImportOutcome outcome;
-         boolean waiting;
-         synchronized (this.importLock) {
-            long now = this.clock.getAsLong();
-            this.pendingImports.values().removeIf(entry -> entry.expiresAt() <= now);
-            outcome = this.importOutcomes.get(code);
-            if (outcome != null && outcome.at() + RESTORE_OUTCOME_TTL_MILLIS <= now) {
-               this.importOutcomes.remove(code);
-               outcome = null;
-            }
-            waiting = this.pendingImports.containsKey(code);
-         }
-         Map<String, Object> out = new LinkedHashMap<>();
-         if (outcome != null) {
-            out.put("status", "confirmed");
-            out.put("applied", outcome.applied());
-            out.put("message", outcome.text().english());
-            out.put("text", outcome.text().toJson());
-            out.put("created", outcome.created());
-            out.put("replaced", outcome.replaced());
-         } else {
-            out.put("status", waiting ? "waiting" : "expired");
-         }
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
-   }
-
-   private String mintImportCode(WebSessions.Session session, EditorActor actor, ImportService.Plan plan) {
-      synchronized (this.importLock) {
-         long now = this.clock.getAsLong();
-         this.pendingImports.values().removeIf(entry -> entry.expiresAt() <= now);
-         this.importOutcomes.values().removeIf(entry -> entry.at() + RESTORE_OUTCOME_TTL_MILLIS <= now);
-         String code;
-         do {
-            StringBuilder value = new StringBuilder(32);
-            for (int i = 0; i < 32; i++) value.append(DELETE_CODE_ALPHABET[this.deleteCodeRandom.nextInt(DELETE_CODE_ALPHABET.length)]);
-            code = value.toString();
-         } while (this.pendingImports.containsKey(code) || this.importOutcomes.containsKey(code));
-         this.pendingImports.put(code, new PendingImport(code, this.instanceId, session.id(), actor.id(), plan.id(), plan.hash(), now + RESTORE_CODE_TTL_MILLIS));
-         return code;
-      }
-   }
-
-   /**
-    * Confirms a browser-started import of a privileged plan from the proxy console (or the admin who started it): the
-    * plan must still be exactly the one the browser showed, the initiating admin must still hold the permissions, and the
-    * write goes through the same two-stage service as every other import. The browser never applies it itself.
-    */
+   /** Confirms a browser-started import of a privileged plan; delegates to {@link ImportRoutes}. */
    public ImportConfirmResult confirmImport(EditorActor actor, String code) {
-      com.bachcter.velocityconduit.i18n.Text invalid = com.bachcter.velocityconduit.i18n.Text.of("diag.web.importCodeInvalid");
-      if (actor == null) return new ImportConfirmResult(false, invalid, List.of(), List.of());
-      PendingImport pending;
-      synchronized (this.importLock) {
-         pending = this.pendingImports.get(code);
-         if (pending == null || pending.expiresAt() <= this.clock.getAsLong()) {
+      return this.importRoutes.confirmImport(actor, code);
+   }
+
+   /** Routes carved out of the main HTTP dispatch for the M15b import flow. */
+   private final class ImportRoutes {
+      private record PendingImport(String code, String instanceId, String sessionId, UUID actorId, String planId, String hash, long expiresAt) {
+      }
+
+      private record ImportOutcome(boolean applied, com.bachcter.velocityconduit.i18n.Text text, List<String> created, List<String> replaced, long at) {
+      }
+
+      private final Object importLock = new Object();
+      private final Map<String, PendingImport> pendingImports = new HashMap<>();
+      private final Map<String, ImportOutcome> importOutcomes = new HashMap<>();
+
+      private void handleImport(HttpExchange exchange, String method, String path, WebSessions.Session session, EditorActor actor) throws IOException {
+         ImportService service = WebServer.this.browser.imports();
+         if (path.equals("/api/import/plan")) {
+            if (method.equals("GET")) {
+               Map<String, Object> out = new LinkedHashMap<>();
+               Optional<ImportService.Plan> plan = service.current(actor);
+               out.put("plan", plan.map(WebViews::importPlan).orElse(null));
+               WebServer.this.send(exchange, 200, out, null);
+               return;
+            }
+            WebServer.this.requireMethod(exchange, method, "POST");
+            if (!WebServer.this.importLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+               WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+               return;
+            }
+            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+            DraftTarget.Kind forced = query.get("kind") == null || query.get("kind").isBlank() ? null : EditorBrowser.parseKind(query.get("kind"));
+            if (query.get("kind") != null && !query.get("kind").isBlank() && forced == null) {
+               throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownKind", "kind", query.get("kind")));
+            }
+            byte[] body = this.readBytes(exchange, ImportService_MAX_BODY);
+            String label = query.get("name") == null ? "upload" : query.get("name").replaceAll("[^A-Za-z0-9._ -]", "_");
+            if (label.length() > 100) label = label.substring(0, 100);
+            ImportService.Plan plan = service.create(actor, body, label, forced);
+            WebServer.this.send(exchange, 200, WebViews.importPlan(plan), null);
+            return;
+         }
+
+         if (path.equals("/api/import/resolve")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            Map<String, Object> body = WebServer.this.objectBody(exchange);
+            Map<Integer, ImportService.Choice> choices = new LinkedHashMap<>();
+            if (body.get("items") instanceof List<?> list) {
+               for (Object entry : list) {
+                  if (!(entry instanceof Map<?, ?> row) || !(row.get("id") instanceof Number id)) continue;
+                  String action = row.get("action") == null ? "" : String.valueOf(row.get("action")).trim().toUpperCase(Locale.ROOT);
+                  ImportService.Action parsed;
+                  try {
+                     parsed = ImportService.Action.valueOf(action);
+                  } catch (IllegalArgumentException e) {
+                     throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.import.badChoice", "item", id.intValue()));
+                  }
+                  choices.put(id.intValue(), new ImportService.Choice(parsed, row.get("name") == null ? null : String.valueOf(row.get("name"))));
+               }
+            }
+            WebServer.this.send(exchange, 200, WebViews.importPlan(service.resolve(actor, string(body.get("planId")), choices)), null);
+            return;
+         }
+
+         if (path.equals("/api/import/diff")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+            int item = parseInt(query.get("item"), -1);
+            Optional<List<ImportService.DiffLine>> diff = service.diff(actor, query.get("planId"), item);
+            Map<String, Object> out = new LinkedHashMap<>();
+            List<Map<String, Object>> lines = new ArrayList<>();
+            for (ImportService.DiffLine line : diff.orElse(List.of())) {
+               Map<String, Object> row = new LinkedHashMap<>();
+               row.put("op", String.valueOf(line.op()));
+               row.put("text", line.text());
+               lines.add(row);
+            }
+            out.put("available", diff.isPresent());
+            out.put("lines", lines);
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         if (path.equals("/api/import/cancel")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            WebServer.this.objectBody(exchange);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("cancelled", service.cancel(actor));
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         if (path.equals("/api/import/review")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            Map<String, Object> body = WebServer.this.objectBody(exchange);
+            ImportService.TicketResult result = service.review(actor, string(body.get("planId")));
+            if (result instanceof ImportService.Refused refused) {
+               WebServer.this.error(exchange, refused.status(), refused.text());
+               return;
+            }
+            ImportService.Issued issued = (ImportService.Issued) result;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("token", issued.ticket().token());
+            out.put("privileged", issued.plan().privileged());
+            out.put("expiresInMs", Math.max(0L, issued.ticket().expiresAt() - WebServer.this.clock.getAsLong()));
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         if (path.equals("/api/import/apply")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            Map<String, Object> body = WebServer.this.objectBody(exchange);
+            String planId = string(body.get("planId"));
+            Optional<ImportService.Plan> current = service.current(actor);
+            if (current.isPresent() && current.get().id().equals(planId) && current.get().privileged()) {
+               // Privileged plans are never applied from the browser: the review token stays unspent and the page offers a code.
+               Map<String, Object> out = WebViews.failure(com.bachcter.velocityconduit.i18n.Text.of("diag.import.needsConsole"));
+               out.put("code", "NEEDS_CONSOLE");
+               WebServer.this.send(exchange, 409, out, null);
+               return;
+            }
+            ImportService.TicketResult advanced = service.advance(actor, planId, string(body.get("token")));
+            if (advanced instanceof ImportService.Refused refused) {
+               WebServer.this.error(exchange, refused.status(), refused.text());
+               return;
+            }
+            ImportService.ApplyResult result = service.apply(actor, planId, ((ImportService.Issued) advanced).ticket().token(), true);
+            WebServer.this.touchActivity();
+            if (!result.applied()) {
+               WebServer.this.error(exchange, result.status(), result.text());
+               return;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("applied", true);
+            out.put("message", result.text().english());
+            out.put("text", result.text().toJson());
+            out.put("created", result.created());
+            out.put("replaced", result.replaced());
+            out.put("backups", result.backups());
+            out.put("warning", result.warning() == null ? null : result.warning().english());
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         if (path.equals("/api/import/apply-code")) {
+            WebServer.this.requireMethod(exchange, method, "POST");
+            if (!WebServer.this.applyLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+               WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+               return;
+            }
+            Map<String, Object> body = WebServer.this.objectBody(exchange);
+            String planId = string(body.get("planId"));
+            Optional<ImportService.Plan> current = service.current(actor);
+            if (current.isEmpty() || !current.get().id().equals(planId)) {
+               WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.import.noPlan"));
+               return;
+            }
+            ImportService.Plan plan = current.get();
+            if (!plan.canReview()) {
+               WebServer.this.error(exchange, 409, plan.block() != null ? plan.block() : com.bachcter.velocityconduit.i18n.Text.of("diag.import.notReady"));
+               return;
+            }
+            if (!plan.privileged()) {
+               WebServer.this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.import.notReady"));
+               return;
+            }
+            if (!EditorPermission.canUsePrivileged(actor)) {
+               WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.import.privilegedBlocked", "permission", EditorPermission.PRIVILEGED));
+               return;
+            }
+            String code = this.mintImportCode(session, actor, plan);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("code", code);
+            out.put("command", "/velocityconduit weditor import " + code + " confirm");
+            out.put("expiresAt", WebServer.this.clock.getAsLong() + RESTORE_CODE_TTL_MILLIS);
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         if (path.startsWith("/api/import/apply-code/")) {
+            WebServer.this.requireMethod(exchange, method, "GET");
+            String code = decodePathSegment(path.substring("/api/import/apply-code/".length()));
+            ImportOutcome outcome;
+            boolean waiting;
+            synchronized (this.importLock) {
+               long now = WebServer.this.clock.getAsLong();
+               this.pendingImports.values().removeIf(entry -> entry.expiresAt() <= now);
+               outcome = this.importOutcomes.get(code);
+               if (outcome != null && outcome.at() + RESTORE_OUTCOME_TTL_MILLIS <= now) {
+                  this.importOutcomes.remove(code);
+                  outcome = null;
+               }
+               waiting = this.pendingImports.containsKey(code);
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            if (outcome != null) {
+               out.put("status", "confirmed");
+               out.put("applied", outcome.applied());
+               out.put("message", outcome.text().english());
+               out.put("text", outcome.text().toJson());
+               out.put("created", outcome.created());
+               out.put("replaced", outcome.replaced());
+            } else {
+               out.put("status", waiting ? "waiting" : "expired");
+            }
+            WebServer.this.send(exchange, 200, out, null);
+            return;
+         }
+
+         WebServer.this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+      }
+
+      private String mintImportCode(WebSessions.Session session, EditorActor actor, ImportService.Plan plan) {
+         synchronized (this.importLock) {
+            long now = WebServer.this.clock.getAsLong();
+            this.pendingImports.values().removeIf(entry -> entry.expiresAt() <= now);
+            this.importOutcomes.values().removeIf(entry -> entry.at() + RESTORE_OUTCOME_TTL_MILLIS <= now);
+            String code;
+            do {
+               StringBuilder value = new StringBuilder(32);
+               for (int i = 0; i < 32; i++) value.append(DELETE_CODE_ALPHABET[WebServer.this.deleteCodeRandom.nextInt(DELETE_CODE_ALPHABET.length)]);
+               code = value.toString();
+            } while (this.pendingImports.containsKey(code) || this.importOutcomes.containsKey(code));
+            this.pendingImports.put(code, new PendingImport(code, WebServer.this.instanceId, session.id(), actor.id(), plan.id(), plan.hash(), now + RESTORE_CODE_TTL_MILLIS));
+            return code;
+         }
+      }
+
+      /**
+       * Confirms a browser-started import of a privileged plan from the proxy console (or the admin who started it): the
+       * plan must still be exactly the one the browser showed, the initiating admin must still hold the permissions, and the
+       * write goes through the same two-stage service as every other import. The browser never applies it itself.
+       */
+      ImportConfirmResult confirmImport(EditorActor actor, String code) {
+         com.bachcter.velocityconduit.i18n.Text invalid = com.bachcter.velocityconduit.i18n.Text.of("diag.web.importCodeInvalid");
+         if (actor == null) return new ImportConfirmResult(false, invalid, List.of(), List.of());
+         PendingImport pending;
+         synchronized (this.importLock) {
+            pending = this.pendingImports.get(code);
+            if (pending == null || pending.expiresAt() <= WebServer.this.clock.getAsLong()) {
+               this.pendingImports.remove(code);
+               return new ImportConfirmResult(false, invalid, List.of(), List.of());
+            }
+            boolean console = WebActors.CONSOLE_ID.equals(actor.id());
+            if (!console && !actor.id().equals(pending.actorId())) {
+               return new ImportConfirmResult(false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importCodeOtherAdmin"), List.of(), List.of());
+            }
+            if (!EditorPermission.canUsePrivileged(actor)) {
+               return new ImportConfirmResult(false, com.bachcter.velocityconduit.i18n.Text.of("diag.import.privilegedBlocked", "permission", EditorPermission.PRIVILEGED), List.of(), List.of());
+            }
             this.pendingImports.remove(code);
-            return new ImportConfirmResult(false, invalid, List.of(), List.of());
          }
-         boolean console = WebActors.CONSOLE_ID.equals(actor.id());
-         if (!console && !actor.id().equals(pending.actorId())) {
-            return new ImportConfirmResult(false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importCodeOtherAdmin"), List.of(), List.of());
+
+         if (!WebServer.this.instanceId.equals(pending.instanceId()) || WebServer.this.sessions.find(pending.sessionId()).isEmpty()) {
+            return this.recordImportOutcome(pending, false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importSessionGone"), List.of(), List.of());
          }
-         if (!EditorPermission.canUsePrivileged(actor)) {
-            return new ImportConfirmResult(false, com.bachcter.velocityconduit.i18n.Text.of("diag.import.privilegedBlocked", "permission", EditorPermission.PRIVILEGED), List.of(), List.of());
+
+         EditorActor initiating = WebServer.this.actors.resolve(pending.actorId());
+         if (initiating == null || !EditorPermission.canEdit(initiating) || !EditorPermission.canUsePrivileged(initiating)) {
+            return this.recordImportOutcome(pending, false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importInitiatorLostPermission"), List.of(), List.of());
          }
-         this.pendingImports.remove(code);
+
+         ImportService.ApplyResult result = WebServer.this.browser.imports().applyReviewed(initiating, pending.planId(), pending.hash());
+         WebServer.this.touchActivity();
+         return this.recordImportOutcome(pending, result.applied(), result.text(), result.created(), result.replaced());
       }
 
-      if (!this.instanceId.equals(pending.instanceId()) || this.sessions.find(pending.sessionId()).isEmpty()) {
-         return this.recordImportOutcome(pending, false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importSessionGone"), List.of(), List.of());
+      private ImportConfirmResult recordImportOutcome(PendingImport pending, boolean applied, com.bachcter.velocityconduit.i18n.Text text, List<String> created, List<String> replaced) {
+         synchronized (this.importLock) {
+            this.importOutcomes.put(pending.code(), new ImportOutcome(applied, text, created, replaced, WebServer.this.clock.getAsLong()));
+         }
+         return new ImportConfirmResult(applied, text, created, replaced);
       }
 
-      EditorActor initiating = this.actors.resolve(pending.actorId());
-      if (initiating == null || !EditorPermission.canEdit(initiating) || !EditorPermission.canUsePrivileged(initiating)) {
-         return this.recordImportOutcome(pending, false, com.bachcter.velocityconduit.i18n.Text.of("diag.web.importInitiatorLostPermission"), List.of(), List.of());
-      }
+      private static final int ImportService_MAX_BODY = com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES;
 
-      ImportService.ApplyResult result = this.browser.imports().applyReviewed(initiating, pending.planId(), pending.hash());
-      this.touchActivity();
-      return this.recordImportOutcome(pending, result.applied(), result.text(), result.created(), result.replaced());
-   }
-
-   private ImportConfirmResult recordImportOutcome(PendingImport pending, boolean applied, com.bachcter.velocityconduit.i18n.Text text, List<String> created, List<String> replaced) {
-      synchronized (this.importLock) {
-         this.importOutcomes.put(pending.code(), new ImportOutcome(applied, text, created, replaced, this.clock.getAsLong()));
-      }
-      return new ImportConfirmResult(applied, text, created, replaced);
-   }
-
-   private static final int ImportService_MAX_BODY = com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES;
-
-   /** A raw request body up to {@code limit} bytes (the import route's own limit; the global JSON limit stays 64 KiB). */
-   private byte[] readBytes(HttpExchange exchange, int limit) throws IOException {
-      String length = firstHeader(exchange.getRequestHeaders(), "Content-Length");
-      if (length != null) {
-         try {
-            if (Long.parseLong(length.trim()) > limit) {
-               // Drain past this route's own limit (2 MiB for imports), not only the JSON routes' bound: a body just
-               // over the limit must be read to the end, or the client is reset mid-upload and never sees the 413.
-               discardBody(exchange.getRequestBody(), (long) limit + MAX_DRAIN_BYTES);
-               throw new BodyTooLargeException();
+      /** A raw request body up to {@code limit} bytes (the import route's own limit; the global JSON limit stays 64 KiB). */
+      private byte[] readBytes(HttpExchange exchange, int limit) throws IOException {
+         String length = firstHeader(exchange.getRequestHeaders(), "Content-Length");
+         if (length != null) {
+            try {
+               if (Long.parseLong(length.trim()) > limit) {
+                  // Drain past this route's own limit (2 MiB for imports), not only the JSON routes' bound: a body just
+                  // over the limit must be read to the end, or the client is reset mid-upload and never sees the 413.
+                  discardBody(exchange.getRequestBody(), (long) limit + MAX_DRAIN_BYTES);
+                  throw new BodyTooLargeException();
+               }
+            } catch (NumberFormatException ignored) {
             }
-         } catch (NumberFormatException ignored) {
+         }
+
+         try (InputStream in = exchange.getRequestBody(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+            byte[] chunk = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = in.read(chunk)) != -1) {
+               total += read;
+               if (total > limit) {
+                  discardBody(in, (long) limit + MAX_DRAIN_BYTES);
+                  throw new BodyTooLargeException();
+               }
+               buffer.write(chunk, 0, read);
+            }
+            return buffer.toByteArray();
          }
       }
 
-      try (InputStream in = exchange.getRequestBody(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
-         byte[] chunk = new byte[8192];
-         int total = 0;
-         int read;
-         while ((read = in.read(chunk)) != -1) {
-            total += read;
-            if (total > limit) {
-               discardBody(in, (long) limit + MAX_DRAIN_BYTES);
-               throw new BodyTooLargeException();
-            }
-            buffer.write(chunk, 0, read);
+
+      private void clear() {
+         synchronized (this.importLock) {
+            this.pendingImports.clear();
+            this.importOutcomes.clear();
          }
-         return buffer.toByteArray();
       }
    }
+
 
    // ---- M15a: read-only export ------------------------------------------------------------------------
 
-   /**
-    * Builds an export of the STORED files (never the actor's draft) and returns it as an attachment, or as a JSON summary
-    * for the plan route. Nothing is written on the server; every parameter is validated and none is used as a path.
-    */
-   private void handleExport(HttpExchange exchange, EditorActor actor, boolean plan) throws IOException {
-      if (!EditorPermission.canBrowse(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
-         return;
-      }
+   /** Routes carved out of the main HTTP dispatch for the M15a read-only export. */
+   private final class ExportRoutes {
+      /**
+       * Builds an export of the STORED files (never the actor's draft) and returns it as an attachment, or as a JSON summary
+       * for the plan route. Nothing is written on the server; every parameter is validated and none is used as a path.
+       */
+      private void handleExport(HttpExchange exchange, EditorActor actor, boolean plan) throws IOException {
+         if (!EditorPermission.canBrowse(actor)) {
+            WebServer.this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+            return;
+         }
 
-      if (!this.exportLimiter.allow(this.rateLimitKey(exchange))) {
-         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-         return;
-      }
+         if (!WebServer.this.exportLimiter.allow(WebServer.this.rateLimitKey(exchange))) {
+            WebServer.this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+            return;
+         }
 
-      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      ExportService.Scope scope = ExportService.Scope.parse(query.get("scope"));
-      if (scope == null) {
-         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownScope", "scope", String.valueOf(query.get("scope"))));
-      }
+         Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+         ExportService.Scope scope = ExportService.Scope.parse(query.get("scope"));
+         if (scope == null) {
+            throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownScope", "scope", String.valueOf(query.get("scope"))));
+         }
 
-      String kindText = query.get("kind");
-      DraftTarget.Kind kind = EditorBrowser.parseKind(kindText);
-      if (kind == null && scope != ExportService.Scope.CHAIN && scope != ExportService.Scope.ALL) {
-         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownKind", "kind", String.valueOf(kindText)));
-      }
+         String kindText = query.get("kind");
+         DraftTarget.Kind kind = EditorBrowser.parseKind(kindText);
+         if (kind == null && scope != ExportService.Scope.CHAIN && scope != ExportService.Scope.ALL) {
+            throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownKind", "kind", String.valueOf(kindText)));
+         }
 
-      ExportService.Request request;
-      switch (scope) {
-         case FILE -> request = ExportService.Request.file(kind, query.get("file"));
-         case DEFINITION -> request = ExportService.Request.definition(kind, query.get("name"));
-         case CHAIN -> {
-            Set<String> include = null;
-            String list = query.get("include");
-            if (list != null && !list.isBlank()) {
-               include = new LinkedHashSet<>();
-               for (String item : list.split(",")) {
-                  if (!item.isBlank() && include.size() < 100) include.add(item.trim());
+         ExportService.Request request;
+         switch (scope) {
+            case FILE -> request = ExportService.Request.file(kind, query.get("file"));
+            case DEFINITION -> request = ExportService.Request.definition(kind, query.get("name"));
+            case CHAIN -> {
+               Set<String> include = null;
+               String list = query.get("include");
+               if (list != null && !list.isBlank()) {
+                  include = new LinkedHashSet<>();
+                  for (String item : list.split(",")) {
+                     if (!item.isBlank() && include.size() < 100) include.add(item.trim());
+                  }
                }
+               request = ExportService.Request.chain(query.get("name"), ExportService.Direction.parse(query.get("direction")), include);
             }
-            request = ExportService.Request.chain(query.get("name"), ExportService.Direction.parse(query.get("direction")), include);
+            default -> {
+               String which = kindText == null ? "both" : kindText.trim().toLowerCase(Locale.ROOT);
+               boolean commands = which.equals("both") || which.equals("commands") || which.equals("command");
+               boolean triggers = which.equals("both") || which.equals("triggers") || which.equals("trigger");
+               request = ExportService.Request.all(commands, triggers);
+            }
          }
-         default -> {
-            String which = kindText == null ? "both" : kindText.trim().toLowerCase(Locale.ROOT);
-            boolean commands = which.equals("both") || which.equals("commands") || which.equals("command");
-            boolean triggers = which.equals("both") || which.equals("triggers") || which.equals("trigger");
-            request = ExportService.Request.all(commands, triggers);
+
+         ExportService.Export export = WebServer.this.browser.exports().export(request);
+         ExportService.Summary summary = export.summary();
+         if (plan) {
+            WebServer.this.send(exchange, 200, this.exportPlan(summary, actor, request), null);
+            return;
+         }
+
+         Headers headers = exchange.getResponseHeaders();
+         headers.set("Content-Type", summary.contentType());
+         headers.set("Content-Disposition", "attachment; filename=\"" + summary.filename().replaceAll("[^A-Za-z0-9._-]", "_") + "\"");
+         headers.set("Cache-Control", "no-store, max-age=0");
+         headers.set("Pragma", "no-cache");
+         exchange.sendResponseHeaders(200, export.bytes().length);
+         try (OutputStream out = exchange.getResponseBody()) {
+            out.write(export.bytes());
          }
       }
 
-      ExportService.Export export = this.browser.exports().export(request);
-      ExportService.Summary summary = export.summary();
-      if (plan) {
-         this.send(exchange, 200, this.exportPlan(summary, actor, request), null);
-         return;
+      private Map<String, Object> exportPlan(ExportService.Summary summary, EditorActor actor, ExportService.Request request) {
+         Map<String, Object> out = new LinkedHashMap<>();
+         out.put("scope", summary.scope().name().toLowerCase(Locale.ROOT));
+         out.put("filename", summary.filename());
+         out.put("contentType", summary.contentType());
+         out.put("size", summary.size());
+         out.put("definitions", summary.definitions());
+         out.put("privileged", summary.privileged());
+         out.put("commentsKept", summary.commentsKept());
+         List<Map<String, Object>> members = new ArrayList<>();
+         boolean draftOpen = false;
+         var draft = WebServer.this.browser.currentDraft(actor).orElse(null);
+         for (ExportService.Member member : summary.members()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("kind", member.kind() == DraftTarget.Kind.COMMAND ? "command" : "trigger");
+            row.put("name", member.name());
+            row.put("file", member.file());
+            row.put("enabled", member.enabled());
+            row.put("privileged", member.privileged());
+            members.add(row);
+            if (draft != null && draft.kind() == member.kind() && draft.name().equalsIgnoreCase(member.name())) draftOpen = true;
+         }
+         if (draft != null && request.scope() == ExportService.Scope.FILE && request.file() != null && draft.file() != null && draft.file().endsWith("/" + request.file())) {
+            draftOpen = true;
+         }
+         out.put("members", members);
+         out.put("dangling", summary.dangling());
+         List<Map<String, Object>> notes = new ArrayList<>();
+         for (com.bachcter.velocityconduit.i18n.Text note : summary.notes()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("message", note.english());
+            row.put("text", note.toJson());
+            notes.add(row);
+         }
+         out.put("notes", notes);
+         out.put("draftOpen", draftOpen);
+         return out;
       }
-
-      Headers headers = exchange.getResponseHeaders();
-      headers.set("Content-Type", summary.contentType());
-      headers.set("Content-Disposition", "attachment; filename=\"" + summary.filename().replaceAll("[^A-Za-z0-9._-]", "_") + "\"");
-      headers.set("Cache-Control", "no-store, max-age=0");
-      headers.set("Pragma", "no-cache");
-      exchange.sendResponseHeaders(200, export.bytes().length);
-      try (OutputStream out = exchange.getResponseBody()) {
-         out.write(export.bytes());
-      }
-   }
-
-   private Map<String, Object> exportPlan(ExportService.Summary summary, EditorActor actor, ExportService.Request request) {
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("scope", summary.scope().name().toLowerCase(Locale.ROOT));
-      out.put("filename", summary.filename());
-      out.put("contentType", summary.contentType());
-      out.put("size", summary.size());
-      out.put("definitions", summary.definitions());
-      out.put("privileged", summary.privileged());
-      out.put("commentsKept", summary.commentsKept());
-      List<Map<String, Object>> members = new ArrayList<>();
-      boolean draftOpen = false;
-      var draft = this.browser.currentDraft(actor).orElse(null);
-      for (ExportService.Member member : summary.members()) {
-         Map<String, Object> row = new LinkedHashMap<>();
-         row.put("kind", member.kind() == DraftTarget.Kind.COMMAND ? "command" : "trigger");
-         row.put("name", member.name());
-         row.put("file", member.file());
-         row.put("enabled", member.enabled());
-         row.put("privileged", member.privileged());
-         members.add(row);
-         if (draft != null && draft.kind() == member.kind() && draft.name().equalsIgnoreCase(member.name())) draftOpen = true;
-      }
-      if (draft != null && request.scope() == ExportService.Scope.FILE && request.file() != null && draft.file() != null && draft.file().endsWith("/" + request.file())) {
-         draftOpen = true;
-      }
-      out.put("members", members);
-      out.put("dangling", summary.dangling());
-      List<Map<String, Object>> notes = new ArrayList<>();
-      for (com.bachcter.velocityconduit.i18n.Text note : summary.notes()) {
-         Map<String, Object> row = new LinkedHashMap<>();
-         row.put("message", note.english());
-         row.put("text", note.toJson());
-         notes.add(row);
-      }
-      out.put("notes", notes);
-      out.put("draftOpen", draftOpen);
-      return out;
    }
 
    private void handleSessionView(HttpExchange exchange, WebSessions.Session session, EditorActor actor) throws IOException {
