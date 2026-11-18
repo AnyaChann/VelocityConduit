@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.2.0-beta.9 — Per-source login events, safe limits & editor polish (Pre-release, 2026-11-18)
+
+A breaking change to how logins are reported (M18's safe limits on conditions/actions/steps), plus trigger-editor polish: a chip-based event picker, events grouped by source, a "back to top" button and a foldable Explorer.
+
+### Upgrade notes (from 1.2.0-beta.8)
+
+- **Breaking:** a trigger with `on: auth_success` no longer loads — see "one login event per source" below for the three replacements and how to pick one.
+- **Safe limits:** definitions that already exceed the new condition/action/step limits (see "Safe limits on conditions, groups and actions" below) report a load error naming the limit until they are trimmed; everything under the limits is unaffected.
+- Nothing else has to change: the event picker, grouping, back-to-top button and Explorer fold are editor-only and do not touch `config.yaml`, command/trigger files or `state.json`.
+- **Build:** `velocity-api` is now pinned to the `3.4.0` release (was `3.4.0-SNAPSHOT`), so a clean build no longer depends on what happened to be published to the snapshot repository that day. No code changes were needed; the full regression suite still passes.
+- Checks: `M18LimitsCheck`, `web-browser-acceptance.cjs` (173).
 
 ### Breaking: one login event per source (replaces `auth_success`)
 

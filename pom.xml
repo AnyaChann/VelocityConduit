@@ -6,7 +6,7 @@
 
     <groupId>com.bachcter</groupId>
     <artifactId>velocity-conduit</artifactId>
-    <version>1.2.0-beta.8</version>
+    <version>1.2.0-beta.9</version>
     <packaging>jar</packaging>
     <name>VelocityConduit</name>
     <licenses>
@@ -39,7 +39,7 @@
         <dependency>
             <groupId>com.velocitypowered</groupId>
             <artifactId>velocity-api</artifactId>
-            <version>3.4.0-SNAPSHOT</version>
+            <version>3.4.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -98,7 +98,7 @@
                         <path>
                             <groupId>com.velocitypowered</groupId>
                             <artifactId>velocity-api</artifactId>
-                            <version>3.4.0-SNAPSHOT</version>
+                            <version>3.4.0</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
