@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>VelocityConduit — Web Editor</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="net-banner" class="net-banner hidden" role="status" data-i18n="shell.offline">You are offline. Changes cannot be loaded or saved until the connection returns.</div>
+<div id="session-banner" class="session-banner hidden" role="region" aria-label="Session" data-i18n-attr="aria-label:ui.expiry.region"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>VelocityConduit <span class="muted" data-i18n="shell.brandSuffix">/ Web Editor</span></div>
+  <div class="topbar-tools">
+    <label class="locale-picker" for="locale-select"><svg class="locale-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14C6.2 12.3 5.3 10.3 5.3 8S6.2 3.7 8 2z"/></svg><span class="offscreen" data-i18n="shell.language">Language</span><select id="locale-select" class="locale-select" data-i18n-attr="aria-label:shell.language;title:shell.language" aria-label="Language" title="Language"><option value="en" lang="en">English</option></select></label>
+    <div class="session" id="session"></div>
+  </div>
+</header>
+
+<main>
+  <section id="gate" class="gate hidden">
+    <h1 data-i18n="gate.title">Not signed in</h1>
+    <p id="gate-message" class="muted" data-i18n="gate.hint">Run /velocityconduit weditor in the proxy and open the one-time link it prints.</p>
+    <div id="gate-actions" class="gate-actions"></div>
+    <p id="gate-retry-note" class="muted small" role="status" aria-live="polite"></p>
+    <div id="gate-reconnect" class="reconnect-host"></div>
+  </section>
+
+  <section id="workspace" class="workspace hidden">
+    <nav class="tabs" aria-label="Definition type" data-i18n-attr="aria-label:nav.definitionType">
+      <button type="button" class="tab active" data-kind="commands" data-i18n="nav.commands">Commands</button>
+      <button type="button" class="tab" data-kind="triggers" data-i18n="nav.triggers">Triggers</button>
+      <button type="button" class="tab-configs" id="configs-tab" aria-controls="configs-host" data-i18n="nav.configs">Configs</button>
+      <button type="button" class="tab-recovery" id="backups-tab" aria-controls="backups-host" data-i18n="nav.backups">Backups</button>
+      <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n="nav.wiki" data-i18n-attr="title:nav.wikiTitle">Wiki</button>
+    </nav>
+    <div class="searchbar">
+      <div class="search-field">
+        <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Search by name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <span id="count" class="muted" aria-live="polite"></span>
+    </div>
+    <div id="draft-panel" class="draft-panel hidden"></div>
+    <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
+    <section id="backups-host" class="backups hidden"></section>
+    <section id="configs-host" class="configs hidden"></section>
+    <section id="review-host" class="review hidden"></section>
+    <div class="columns">
+      <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
+      <div id="explorer-resizer" class="explorer-resizer" role="separator" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
+      <article id="detail" class="detail">
+        <p class="muted" data-i18n="detail.empty">Select a definition from the list to preview or edit it.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="foot muted"><span data-i18n="shell.footer">Edits stay in a draft until Review &amp; apply. Creating, renaming or deleting a YAML file applies at once (backed up, then reloaded). Nothing is sent, played or run from this page.</span></footer>
+
+<button type="button" id="back-to-top" class="back-to-top" title="Back to top" aria-label="Back to top" data-i18n-attr="aria-label:shell.backToTop;title:shell.backToTop">
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+</button>
+
+<noscript><p class="muted" style="text-align:center">This page needs JavaScript.</p></noscript>
+<script src="/app.js"></script>
+</body>
+</html>

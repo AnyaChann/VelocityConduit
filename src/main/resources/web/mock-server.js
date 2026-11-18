@@ -1,0 +1,1103 @@
+"use strict";
+// Local mock for the VelocityConduit Web Editor. No dependencies: `node mock-server.js [port]`.
+// Serves index.html/app.js/style.css from this folder and fakes the /api surface in memory, so nothing real is touched.
+//
+//   Fake login : http://localhost:8080/dev-login          (or http://localhost:8080/#pair=dev)
+//   Read-only  : http://localhost:8080/dev-login?role=viewer
+//   Fault mode : http://localhost:8080/__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth>
+
+var http = require("http");
+var fs = require("fs");
+var path = require("path");
+var crypto = require("crypto");
+
+var PORT = Number(process.argv[2]) || 8080;
+var MODE = "ok";
+var sessions = {}; // sid -> { csrf, role }
+var draft = null;
+var draftTouchedAt = 0;   // M15c.4: when the draft was last renewed (opened, edited or touched)
+var pendingApply = null;  // M15c.7: the code handed out for the draft's current revision, waiting for the console
+var applyCounter = 0;
+var mockShort = null;        // M15d.6: the outstanding short sign-in code, if any
+var mockShortFailures = 0;
+
+var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", command: "command", trigger: "trigger" };
+var SCHEMAS = {
+  message: [{ key: "message", required: true, help: "Chat text. MiniMessage tags or &-codes." }],
+  title: [{ key: "title", required: true, help: "Main title line." }, { key: "subtitle", help: "Optional subtitle." }],
+  sound: [{ key: "sound", required: true, help: "Sound key, e.g. entity.player.levelup." }, { key: "volume" }, { key: "pitch" }],
+  delay: [{ key: "delay", required: true, help: "Duration such as 20t, 2s or 500ms." }],
+  command: [{ key: "command", required: true, help: "Command run by the proxy. Not executed in the browser." }],
+  trigger: [{ key: "trigger", required: true, help: "Name of another trigger." }]
+};
+
+// M17c: action type names and sentences from the exported real catalogue, for the types the mock shares with the plugin.
+function mockTypeInfo() {
+  var info = {};
+  try {
+    var catalogue = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json"), "utf8"));
+    (catalogue.actionTypes || []).forEach(function (type) { info[type.id] = { label: type.label, description: type.description }; });
+  } catch (ignored) { /* no fixture: the form shows its generic hint */ }
+  return info;
+}
+
+function act(type, fields, foreign) { return { type: type, fields: fields, foreign: foreign || [] }; }
+
+var store = {
+  commands: {
+    welcome: { type: "sequence", enabled: true, origin: "editor", file: "commands/welcome.yml", actions: [
+      act("message", { message: "<gold>Welcome to <bold>CTER Network</bold>!</gold>" }),
+      act("title", { title: "&bWelcome", subtitle: "&7have fun" }, ["legacy-id"]),
+      act("sound", { sound: "entity.player.levelup", volume: "1", pitch: "1.2" }),
+      act("delay", { delay: "2s" }),
+      act("command", { command: "server lobby" }),
+      act("trigger", { trigger: "on-join" })
+    ] },
+    broadcast: { type: "sequence", enabled: true, origin: "default", file: "commands/default.yaml", actions: [
+      act("message", { message: "&c[Broadcast] &fRestart in 5 minutes" })
+    ] },
+    reload_all: { type: "console_command", enabled: true, origin: "editor", file: "commands/reload_all.yml", form: {}, steps: [
+      { key: "1", fields: { "executes-on": "console", "runs-on": "velocity", command: "say reloading" }, foreign: [] },
+      { key: "first", fields: { "executes-on": "player", "runs-on": "velocity", command: "say hello" }, foreign: ["note"] }
+    ], children: [
+      { name: "quick", type: "message_self", fields: { command: "/reload_all quick", message: "quick reload" }, inactive: ["aliases"], foreign: [] }
+    ] },
+    empty_seq: { type: "sequence", enabled: true, origin: "manual", file: "commands/empty_seq.yml", actions: [] },
+    spawn: { type: "alias", enabled: true, origin: "editor", file: "commands/spawn.yml", form: { target: "lobby", permission: "" } },
+    maintenance: { type: "sequence", enabled: false, origin: "manual", file: "commands/maintenance.yml", actions: [
+      act("message", { message: "&eServer is under <red>maintenance</red>" }),
+      act("command", { command: "kickall maintenance" })
+    ] }
+  },
+  triggers: {
+    "on-join": { type: "join", enabled: true, on: ["join"], then: ["after-welcome"], origin: "editor", file: "triggers/on-join.yml", actions: [act("message", { message: "&aWelcome back" }), act("trigger", { trigger: "on-first-join" })] },
+    "on-first-join": { type: "join", enabled: true, on: ["first_join", "chain"], origin: "default", file: "triggers/default.yaml", actions: [act("title", { title: "First time?" })] },
+    "after-welcome": { type: "join", enabled: true, on: ["chain"], origin: "editor", file: "triggers/after-welcome.yml", actions: [act("message", { message: "&ePlease read the rules." })] },
+    "on-leave": { type: "leave", enabled: false, on: ["disconnect"], origin: "manual", file: "triggers/on-leave.yml", actions: [act("message", { message: "&7bye" })] },
+    "on-interval": { type: "interval", enabled: false, on: ["interval"], every: "10m", start: "after", once: false,
+      conditions: [{ server: "lobby" }], origin: "editor", file: "triggers/on-interval.yml", actions: [act("message", { message: "&aInterval tick" })] },
+    "on-schedule": { type: "schedule", enabled: false, on: ["schedule"], at: ["09:00", "18:30"], days: ["weekdays"],
+      timezone: "Asia/Ho_Chi_Minh", proxy_conditions: [{ online_players: { min: 1 } }],
+      origin: "editor", file: "triggers/on-schedule.yml", actions: [act("broadcast", { message: "&eScheduled broadcast" })] },
+    "on-command": { type: "command", enabled: true, on: ["command"], commands: ["spawn"], cancel: true, origin: "editor", file: "triggers/on-command.yml",
+      actions: [act("message", { message: "&c/%command% is disabled here" })] }
+  }
+};
+var fileRegistry = { commands: Object.create(null), triggers: Object.create(null) };
+Object.keys(store).forEach(function (kind) {
+  Object.keys(store[kind]).forEach(function (name) {
+    var entry = store[kind][name];
+    var filename = path.basename(entry.file);
+    fileRegistry[kind][filename] = { origin: entry.origin };
+  });
+});
+var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "chain"];
+var FORM_TYPES = ["alias", "redirect", "sequence", "console_command"];
+var FORM_SPECS = { alias: [{ key: "target", required: true, help: "Server to send the player to." }, { key: "permission", help: "Optional permission node." }], redirect: [{ key: "url", required: true }], sequence: [], console_command: [] };
+
+function summary(a) { return Object.keys(a.fields).map(function (k) { return a.fields[k]; }).join(" | "); }
+var SLOT_KEYS = ["actions", "on_failure", "on_error"];
+var ACTION_SLOTS = [
+  { id: "trigger_actions", key: "actions", label: "Actions", help: "what the trigger runs", required: true },
+  { id: "trigger_on_failure", key: "on_failure", label: "On failure", help: "optional: runs when an action of the list fails", required: false },
+  { id: "trigger_on_error", key: "on_error", label: "On error", help: "optional: runs when an action throws", required: false }
+];
+// The list a slot key names: the primary actions, or an optional handler list (absent until it has an action).
+function listOf(entry, slot) {
+  if (!slot || slot === "actions") return entry.actions;
+  entry.handlers = entry.handlers || {};
+  return entry.handlers[slot] || (entry.handlers[slot] = []);
+}
+function alist(entry, slot) {
+  var list = listOf(entry, slot);
+  var key = slot || "actions";
+  return {
+    slot: entry.actions && entry.on ? "trigger_" + (key === "actions" ? "actions" : key) : "command_actions",
+    maxActions: 100, types: Object.keys(SCHEMAS), schemas: SCHEMAS, typeInfo: mockTypeInfo(),
+    items: list.map(function (a, i) {
+      var effect = EFFECT[a.type] || "other";
+      var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0;
+      return { index: i, type: a.type, effect: effect, summary: summary(a), fields: a.fields, foreignFields: a.foreign,
+        result: renderable ? "STATIC" : "NOT_SIMULATED", previewMode: renderable ? "rendered" : "raw" };
+    })
+  };
+}
+function preview(entry) {
+  return entry.actions.map(function (a, i) {
+    var eff = EFFECT[a.type] || "other";
+    return { index: i, type: a.type, effect: eff, result: eff === "command" || eff === "trigger" ? "NOT_SIMULATED" : "STATIC",
+      previewMode: eff === "message" || eff === "title" ? "rendered" : "raw", fields: a.fields };
+  });
+}
+function isBlank(value) { return value == null || String(value).trim() === ""; }
+function missingRequired(type, fields) {
+  return (SCHEMAS[type] || []).filter(function (spec) { return spec.required && isBlank(fields && fields[spec.key]); }).map(function (spec) { return spec.key; });
+}
+function validate(entry) {
+  var feedback = [];
+  if (!entry.actions) {
+    (FORM_SPECS[entry.type] || []).forEach(function (s) {
+      if (s.required && isBlank(entry.form[s.key])) feedback.push({ level: "ERROR", detail: "missing required field '" + s.key + "'" });
+    });
+    return { ok: feedback.length === 0, warnings: 0, feedback: feedback };
+  }
+  entry.actions.forEach(function (a, i) {
+    (SCHEMAS[a.type] || []).forEach(function (s) {
+      if (s.required && isBlank(a.fields[s.key])) feedback.push({ level: "ERROR", detail: "missing required field '" + s.key + "'", definition: a.type, where: "action " + (i + 1) });
+    });
+  });
+  if (!entry.actions.length) feedback.push({ level: "WARN", detail: "sequence has no actions" });
+  var errors = feedback.filter(function (f) { return f.level === "ERROR"; }).length;
+  return { ok: errors === 0, warnings: feedback.length - errors, feedback: errors || feedback.length ? feedback : [] };
+}
+function touch(kind, name, previousEnabled) {
+  var e = store[kind][name];
+  var sameTarget = draft && draft.kind === kind && draft.name === name;
+  var baseEnabled = sameTarget ? draft.baseEnabled : (typeof previousEnabled === "boolean" ? previousEnabled : e.enabled);
+  draft = {
+    file: e.file, revision: (draft ? draft.revision : 0) + 1, state: "modified",
+    kind: kind, name: name, baseEnabled: baseEnabled
+  };
+  draftTouchedAt = Date.now();
+}
+// M15c.4: like DraftSessionManager.remainingMillis (10 minutes of idle time). Mode "draftshort" leaves 90 s.
+function draftRemaining() {
+  if (!draft) return undefined;
+  var total = MODE === "draftshort" ? 90000 : 600000;
+  return Math.max(0, total - (Date.now() - draftTouchedAt));
+}
+function pendingFor(d) {
+  return d && pendingApply && pendingApply.revision === d.revision && pendingApply.kind === d.kind && pendingApply.name === d.name ? pendingApply : null;
+}
+function pub(d) {
+  if (!d) return null;
+  var e = store[d.kind] && store[d.kind][d.name];
+  return {
+    file: d.file, revision: d.revision, state: d.state, kind: d.kind === "commands" ? "command" : "trigger", name: d.name,
+    enabled: e ? e.enabled : d.baseEnabled === true,
+    enabledChanged: !!e && e.enabled !== d.baseEnabled,
+    restored: d.restored === true
+  };
+}
+
+function item(name, e) { return { name: name, type: e.type, enabled: e.enabled, state: e.enabled ? "enabled" : "disabled", origin: e.origin, file: e.file }; }
+
+function listFor(kind, query) {
+  if (MODE === "empty") return { total: 0, items: [], message: "Mock mode: empty" };
+  if (MODE === "bad") {
+    return { items: [null, { name: "" }, { name: "no-origin" }, { name: "weird origin", type: 5, state: null, origin: "<x y>" }, item("welcome", store.commands.welcome)] };
+  }
+  var q = (query || "").toLowerCase();
+  var items = Object.keys(store[kind]).filter(function (n) {
+    var e = store[kind][n];
+    return !q || [n, e.type, e.file].join(" ").toLowerCase().indexOf(q) >= 0;
+  }).map(function (n) { return item(n, store[kind][n]); });
+  return { total: items.length, items: items, files: fileRows(kind) };
+}
+
+function sourceForName(name) {
+  if (/^default\.(?:yml|yaml)$/i.test(name)) return "default";
+  // Editor ownership is stored in fileRegistry; a filename prefix alone never grants it.
+  return "manual";
+}
+
+function fileRows(kind) {
+  var rows = Object.create(null);
+  Object.keys(fileRegistry[kind]).forEach(function (name) {
+    rows[name] = { name: name, path: kind + "/" + name, origin: fileRegistry[kind][name].origin, definitions: 0 };
+  });
+  Object.keys(store[kind]).forEach(function (definitionName) {
+    var entry = store[kind][definitionName];
+    var name = path.basename(entry.file);
+    if (!rows[name]) rows[name] = { name: name, path: kind + "/" + name, origin: entry.origin || sourceForName(name), definitions: 0 };
+    rows[name].definitions++;
+  });
+  return Object.keys(rows).sort().map(function (name) {
+    var row = rows[name];
+    var definitions = Object.keys(store[kind]).filter(function (definitionName) {
+      return path.basename(store[kind][definitionName].file) === name;
+    }).map(function (definitionName) {
+      return definitionName + ":" + JSON.stringify(store[kind][definitionName]);
+    }).join("|");
+    row.fingerprint = crypto.createHash("sha256").update(name + "|" + definitions).digest("hex");
+    row.sizeBytes = definitions.length;
+    return row;
+  });
+}
+
+function validYamlFilename(name, reserveDefault) {
+  return typeof name === "string" && /^[A-Za-z0-9_-]{1,64}\.(?:yml|yaml)$/i.test(name)
+    && !(reserveDefault && /^default\.(?:yml|yaml)$/i.test(name));
+}
+
+function detail(kind, name, role) {
+  var e = store[kind][name];
+  if (!e) return null;
+  if (MODE === "bad") return { name: name, fields: [null, { key: "x" }, { key: "y", value: null }, { key: 3, value: 4 }], actions: [null, {}] };
+  var canEdit = role === "editor"; // YAML source origin never disables editing; sensitive writes use the apply-token flow.
+  var d = Object.assign(item(name, e), {
+    file: e.file, canEditHere: canEdit,
+    fields: [{ key: "type", value: e.type }, { key: "enabled", value: String(e.enabled) }, { key: "permission", value: "" }, { key: "actions", value: String((e.actions || []).length) }],
+    extraFields: e.origin === "manual" ? [{ key: "custom-note", value: "kept as-is" }] : []
+  });
+  if (e.actions) d.actions = preview(e);
+  if (kind === "triggers" && canEdit) d.trigger = triggerForm(name, e);
+  if (kind === "commands" && e.actions) {
+    // A sequence command: its invocation fields; the type registry says it owns an action list.
+    d.form = { type: e.type, types: FORM_TYPES, capabilities: ["action_list"],
+      fields: [{ key: "command", required: true, help: "the command line", value: "/" + name }], extraFields: [], inactiveFields: [], parameters: [], canEditHere: canEdit };
+  }
+  if (kind === "commands" && !e.actions) {
+    d.form = { type: e.type, types: FORM_TYPES, capabilities: e.type === "console_command" ? ["step_list"] : [], fields: (FORM_SPECS[e.type] || []).map(function (s) { return Object.assign({ value: e.form[s.key] || "" }, s); }) };
+  }
+  return d;
+}
+
+function triggerForm(name, e) {
+  var events = (e.on || []).slice();
+  var interval = events.indexOf("interval") >= 0;
+  var schedule = events.indexOf("schedule") >= 0;
+  var serverSwitch = events.indexOf("server_switch") >= 0;
+  var proxyWide = schedule || (interval && e.scope === "proxy");
+  var shown = ["on_failure", "on_error"];
+  var hidden = ["scope", "every", "start", "at", "days", "timezone", "from", "to",
+    "conditions", "proxy_conditions", "once", "max_times", "cooldown", "then"];
+  if (interval) {
+    shown.push("scope", "every");
+    hidden = hidden.filter(function (f) { return f !== "scope" && f !== "every"; });
+    if (!proxyWide) shown.push("start", "conditions", "once", "max_times", "cooldown", "then");
+    else shown.push("proxy_conditions");
+  } else if (schedule) {
+    shown.push("at", "days", "timezone", "proxy_conditions");
+  } else if (serverSwitch) {
+    shown.push("from", "to", "conditions", "once", "max_times", "cooldown", "then");
+  } else if (!proxyWide) {
+    shown.push("conditions", "once", "max_times", "cooldown", "then");
+  }
+  if ((e.on || []).indexOf("command") >= 0 || e.on === "command") shown.push("commands", "cancel", "arguments");
+  if (!proxyWide && !interval && !serverSwitch && !schedule) {
+    hidden = hidden.filter(function (f) { return f !== "conditions" && f !== "once" && f !== "max_times" && f !== "cooldown" && f !== "then"; });
+  }
+  var values = {};
+  ["scope", "every", "start", "at", "days", "timezone", "from", "to", "conditions", "proxy_conditions",
+    "once", "max_times", "cooldown", "then", "on_failure", "on_error", "commands", "cancel", "arguments"].forEach(function (key) {
+    if (Object.prototype.hasOwnProperty.call(e, key)) values[key] = e[key];
+  });
+  var SPEC = {
+    from: ["From servers", "list", "Optional source servers for a server_switch trigger.", "Where it runs"],
+    commands: ["Commands", "list", "The commands this trigger reacts to, without '/'.", "Where it runs", "spawn, warp *"],
+    cancel: ["Stop the command", "boolean", "When the trigger runs, the command does not.", "Where it runs"],
+    arguments: ["Pass the arguments", "boolean", "The command's arguments reach the actions as %command_args%.", "Where it runs"],
+    to: ["To servers", "list", "Optional destination servers for a server_switch trigger.", "Where it runs"],
+    every: ["Run interval", "text", "How often the trigger runs.", "Timing"],
+    start: ["First run", "text", "Controls when the first per-player interval run is scheduled.", "Timing"],
+    at: ["Times of day", "list", "One or more 24-hour times.", "Timing"],
+    days: ["Days", "list", "Optional: mon-sun, weekdays, or weekend.", "Timing"],
+    timezone: ["Timezone", "text", "Optional IANA timezone.", "Timing"],
+    once: ["Run once per player", "boolean", "When enabled, the trigger runs only once for each player.", "Per-player limits"],
+    max_times: ["Maximum runs per player", "number", "Optional positive whole-number limit.", "Per-player limits", "3"],
+    cooldown: ["Cooldown", "text", "Optional per-player cooldown duration.", "Per-player limits", "30m"],
+    conditions: ["Player conditions", "condition-tree", "Build player filters.", "Only when"],
+    proxy_conditions: ["Proxy conditions", "condition-tree", "Filter proxy-wide runs by online player count.", "Only when"],
+    then: ["Then trigger(s)", "list", "Optional trigger names to start after this trigger's actions.", "After it runs"]
+  };
+  var GROUP_HELP = {
+    "Where it runs": "Limit a server_switch trigger to the servers a player leaves or enters.",
+    "Per-player limits": "Stop a trigger from firing too often for the same player.",
+    "Timing": "When an interval or schedule trigger fires.",
+    "Only when": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
+    "After it runs": "Other triggers to start once this trigger's actions have finished."
+  };
+  // as the plugin's TriggerFieldRegistry says it, so the page decides what applies to which event
+  var WHEN = { from: "capability:server_switch", to: "capability:server_switch", commands: "capability:command", cancel: "capability:command", arguments: "capability:command",
+    every: "capability:interval", start: "capability:interval&context:player", at: "capability:schedule", days: "capability:schedule", timezone: "capability:schedule" };
+  var ORDER = ["Where it runs", "Timing", "Per-player limits", "Only when", "After it runs"];
+  var fieldSpecs = Object.keys(SPEC).filter(function (k) { return shown.indexOf(k) >= 0; }).map(function (k) {
+    var v = SPEC[k];
+    return { key: k, label: v[0], kind: v[1], placeholder: v[4] || "", help: v[2], group: v[3], groupHelp: GROUP_HELP[v[3]],
+      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Where it runs" ? "event" : "settings"), advanced: v[3] === "Only when" || v[3] === "Per-player limits", required: false, when: WHEN[k] || "", options: [] };
+  }).sort(function (x, y) { return ORDER.indexOf(x.group) - ORDER.indexOf(y.group); });
+  return {
+    fieldSpecs: fieldSpecs,
+    scopeWhen: "capability:scope",
+    conditionSchema: {
+      player: { groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [
+        { id: "first_join", kind: "boolean", default: true, help: "", label: "is joining for the first time", negLabel: "is not joining for the first time" },
+        { id: "server", kind: "text_or_list", default: "", help: "Server name", label: "is on server", negLabel: "is not on server", suggest: "servers" },
+        { id: "permission", kind: "text_or_list", default: "", help: "Permission node", label: "has permission", negLabel: "does not have permission" },
+        { id: "auth_method", kind: "text_or_list", default: "", help: "how VeloAuth authenticated the player", label: "logged in with", negLabel: "did not log in with", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
+        { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }], subject: "the player" },
+      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "" }] }
+    },
+    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"] },
+    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", chain: "player" },
+    eventInfo: {
+      join: { source: "Velocity proxy", label: "A player joins", description: "Every time a player connects to the network.", group: "Joining and leaving" },
+      first_join: { source: "Velocity proxy", label: "A player joins for the first time", description: "Only the first time a player ever connects.", group: "Joining and leaving" },
+      server_switch: { source: "Velocity proxy", label: "A player changes server", description: "When a player moves to another backend server.", group: "While playing" },
+      disconnect: { source: "Velocity proxy", label: "A player leaves", description: "When a player disconnects from the network.", group: "Joining and leaving" },
+      veloauth_auth_success: { label: "A player logs in with VeloAuth", description: "After a successful VeloAuth login, once the player can play. Needs VeloAuth.", group: "Logins", source: "VeloAuth", note: "Needs VeloAuth.", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
+      online_mode_auth_success: { label: "A player is verified by Mojang", description: "When the proxy runs in online mode and Mojang has verified the player's account, as the player joins.", group: "Joining and leaving", source: "Velocity proxy" },
+      external_auth_success: { label: "A login plugin reports a login", description: "When any other login plugin runs the console command /velocityconduit auth after a login.", group: "Logins", source: "Other login plugins" },
+      kicked: { source: "Velocity proxy", label: "A server kicks a player", description: "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.", group: "While playing", provides: "kicked_from,kick_reason" },
+      command: { source: "Velocity proxy", label: "A player runs a command", description: "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.", group: "While playing", provides: "command,command_args" },
+      resource_pack: { source: "Velocity proxy", label: "A player answers a resource pack", description: "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.", group: "While playing", provides: "pack_status" },
+      locale_change: { source: "Velocity proxy", label: "A player changes language", description: "When a player switches their client to another language while online. %player_locale% is the new one, %previous_locale% the old one.", group: "While playing", provides: "previous_locale" },
+      server_registered: { source: "Velocity proxy", label: "A server is added", description: "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
+      server_unregistered: { source: "Velocity proxy", label: "A server is removed", description: "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
+      interval: { source: "Velocity proxy", label: "Repeatedly", description: "Again and again after a fixed time, for each player or once for the whole proxy.", group: "On a timer" },
+      schedule: { source: "Velocity proxy", label: "At set times", description: "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", group: "On a timer" },
+      chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" }
+    },
+    name: name, events: events, scope: e.scope || null, proxyWide: proxyWide, options: TRIGGER_EVENTS,
+    shownFields: shown, hiddenFields: hidden, values: values, actionSlots: ACTION_SLOTS, dedicatedFields: ["on", "scope", "enabled", "actions", "on_failure", "on_error"]
+  };
+}
+
+function send(res, status, body, headers) {
+  var json = typeof body !== "string";
+  res.writeHead(status, Object.assign({ "Content-Type": json ? "application/json" : "text/plain; charset=utf-8" }, headers || {}));
+  res.end(json ? JSON.stringify(body) : body);
+}
+// Live facts for value suggestions and the condition test (the plugin reads them from the proxy).
+var LIVE_PLAYERS = { Alex: { server: "survival", permissions: [] }, Steve: { server: "lobby", permissions: ["vip.join"] } };
+function mockTest(node, facts) {
+  var type = Object.keys(node)[0], value = node[type];
+  var list = Array.isArray(value) ? value : [value];
+  if (type === "all") return list.every(function (n) { return mockTest(n, facts); });
+  if (type === "any") return list.some(function (n) { return mockTest(n, facts); });
+  if (type === "not") return !list.every(function (n) { return mockTest(n, facts); });
+  if (type === "server") return list.map(String).map(function (v) { return v.toLowerCase(); }).indexOf(facts.server) >= 0;
+  if (type === "permission") return list.some(function (v) { return facts.permissions.indexOf(String(v)) >= 0; });
+  if (type === "first_join") return String(value) === String(!!facts.firstJoin);
+  if (type === "auth_method") return list.map(String).indexOf(facts.authMethod || "") >= 0;
+  if (type === "username") { try { return new RegExp("^(?:" + value + ")$").test(facts.username); } catch (e) { return false; } }
+  if (type === "online_players") {
+    if (value && typeof value === "object") return (value.min === undefined || facts.online >= value.min) && (value.max === undefined || facts.online <= value.max);
+    return facts.online === Number(value);
+  }
+  return false;
+}
+function mockConditionTest(res, body) {
+  var tree = Array.isArray(body.value) ? body.value : [];
+  var rows = tree.length === 1 && tree[0].any && Array.isArray(tree[0].any) ? tree[0].any : tree;
+  var facts;
+  if (body.field === "proxy_conditions") facts = { online: Object.keys(LIVE_PLAYERS).length };
+  else {
+    var who = LIVE_PLAYERS[body.player];
+    if (!who) return send(res, 404, { message: body.player ? "'" + body.player + "' is not online" : "choose an online player to test with" });
+    facts = { username: body.player, server: who.server, permissions: who.permissions, firstJoin: body.firstJoin === true, authMethod: body.authMethod || "" };
+  }
+  var out = { pass: tree.every(function (n) { return mockTest(n, facts); }), rows: rows.map(function (n) { return mockTest(n, facts); }) };
+  if (facts.online !== undefined) out.onlinePlayers = facts.online; else { out.player = body.player; out.server = facts.server; }
+  return send(res, 200, out);
+}
+
+function readBody(req, cb) {
+  var chunks = [];
+  req.on("data", function (c) { chunks.push(c); });
+  req.on("end", function () { var t = Buffer.concat(chunks).toString(); try { cb(t ? JSON.parse(t) : {}, t); } catch (e) { cb({}, t); } });
+}
+// M15d: relative lifetimes like WebServer.handleSessionView. Modes: "warn" (125 s window, so the banner appears after ~5 s),
+// "limit" (the sign-in cap is 90 s away), "short" (20 s window), "notiming" (an older server that sends none).
+function sessionTiming(session) {
+  if (MODE === "notiming") return undefined;
+  var ttl = MODE === "warn" ? 125000 : MODE === "short" ? 20000 : 600000;
+  var hard = MODE === "limit" ? 90000 : 8 * 60 * 60 * 1000 - (Date.now() - (session.created || Date.now()));
+  // "+" (M15d): time added to this session, at most an hour ahead in all, like WebSessions.extend.
+  var extra = Math.min(session.extraMs || 0, 3600000 - ttl);
+  var timing = { sessionTtlMs: ttl, idleTimeoutMs: 900000, sessionRemainingMs: Math.min(ttl + Math.max(0, extra), Math.max(0, hard)), idleRemainingMs: 900000 + Math.max(0, extra), hardRemainingMs: Math.max(0, hard) };
+  if (draft && MODE !== "nodrafttiming") timing.draftRemainingMs = draftRemaining();
+  return timing;
+}
+// M15a: stand-ins for GET /api/export and /api/export/plan (the real ones are WebServer.handleExport).
+function exportMember(kindKey, name, entry) {
+  return { kind: kindKey === "triggers" ? "trigger" : "command", name: name, file: entry.file, enabled: entry.enabled !== false, privileged: entry.type === "console_command" };
+}
+function mockExport(res, url, plan) {
+  var q = url.searchParams;
+  var scope = q.get("scope");
+  var kindRaw = String(q.get("kind") || "").replace(/s$/, "");
+  var kindKey = kindRaw === "trigger" ? "triggers" : "commands";
+  var members = [], dangling = [], filename = "export.yml", contentType = "application/x-yaml; charset=utf-8", body = "";
+  function yamlOf(list) {
+    return list.map(function (m) { var e = store[m.kind === "trigger" ? "triggers" : "commands"][m.name]; return "  " + m.name + ":\n    type: " + e.type + "\n"; }).join("");
+  }
+  if (scope === "definition") {
+    var entry = store[kindKey][q.get("name")];
+    if (!entry) return send(res, 404, { message: "There is no " + kindRaw + " named '" + q.get("name") + "'." });
+    members = [exportMember(kindKey, q.get("name"), entry)];
+    filename = kindRaw + "-" + q.get("name") + ".yml";
+    body = "# Exported (mock)\n" + kindKey + ":\n" + yamlOf(members);
+  } else if (scope === "file") {
+    Object.keys(store[kindKey]).forEach(function (name) { if (path.basename(store[kindKey][name].file) === q.get("file")) members.push(exportMember(kindKey, name, store[kindKey][name])); });
+    if (!members.length) return send(res, 404, { message: "There is no file '" + q.get("file") + "' in " + kindKey + "." });
+    filename = q.get("file");
+    body = kindKey + ":\n" + yamlOf(members);
+  } else if (scope === "chain") {
+    var start = q.get("name");
+    if (!store.triggers[start]) return send(res, 404, { message: "There is no trigger named '" + start + "'." });
+    var direction = q.get("direction") || "down";
+    var order = [start], seen = {}; seen[start] = true;
+    for (var i = 0; i < order.length; i++) {
+      var e = store.triggers[order[i]];
+      var next = [];
+      if (direction !== "up") next = next.concat(e.then || [], e.actions.filter(function (a) { return a.type === "trigger"; }).map(function (a) { return a.fields.trigger; }));
+      if (direction !== "down") Object.keys(store.triggers).forEach(function (other) {
+        var o = store.triggers[other];
+        if ((o.then || []).indexOf(order[i]) >= 0 || o.actions.some(function (a) { return a.type === "trigger" && a.fields.trigger === order[i]; })) next.push(other);
+      });
+      next.forEach(function (n) { if (store.triggers[n] && !seen[n]) { seen[n] = true; order.push(n); } });
+    }
+    var include = q.get("include") ? q.get("include").split(",") : null;
+    var kept = order.filter(function (n) { return !include || include.indexOf(n) >= 0 || n === start; });
+    members = kept.map(function (n) { return exportMember("triggers", n, store.triggers[n]); });
+    kept.forEach(function (n) {
+      (store.triggers[n].then || []).forEach(function (t) { if (kept.indexOf(t) < 0) dangling.push(n + " -> " + t); });
+    });
+    filename = "triggers-chain-" + start + ".yml";
+    body = "triggers:\n" + yamlOf(members);
+  } else if (scope === "all") {
+    contentType = "application/zip";
+    filename = "velocityconduit-export-both-mock.zip";
+    Object.keys(store.commands).forEach(function (n) { members.push(exportMember("commands", n, store.commands[n])); });
+    Object.keys(store.triggers).forEach(function (n) { members.push(exportMember("triggers", n, store.triggers[n])); });
+    body = "PK-mock";
+  } else {
+    return send(res, 400, { message: "Unknown export scope '" + scope + "' (use definition, file, chain or all)." });
+  }
+  if (plan) {
+    return send(res, 200, { scope: scope, filename: filename, contentType: contentType, size: body.length, definitions: members.length,
+      privileged: members.filter(function (m) { return m.privileged; }).length, commentsKept: true, members: members, dangling: dangling,
+      notes: MODE === "exportnote" ? [{ message: "The command 'x' was re-formatted and its comments were not kept." }] : [],
+      draftOpen: !!(draft && members.some(function (m) { return draft.name === m.name; })) });
+  }
+  res.writeHead(200, { "Content-Type": contentType, "Content-Disposition": 'attachment; filename="' + filename + '"' });
+  res.end(body);
+}
+// M15b: stand-ins for the /api/import/* routes (the real ones are WebServer.handleImport and ImportService).
+var importPlan = null;
+var importConfirmed = null;
+var importCounter = 0;
+function importJson() {
+  if (!importPlan) return null;
+  var items = importPlan.items;
+  var accepted = items.filter(function (i) { return i.action !== "skip"; });
+  var files = [];
+  var created = accepted.filter(function (i) { return i.action === "import" || i.action === "rename"; }).length;
+  var replaced = accepted.filter(function (i) { return i.action === "replace"; }).length;
+  if (created) files.push({ path: "commands/_imported-mock.yml", created: true, definitions: created });
+  if (replaced) files.push({ path: "commands/welcome.yml", created: false, definitions: replaced });
+  return { planId: importPlan.id, counts: { imported: created, replaced: replaced, skipped: items.length - accepted.length, privileged: importPlan.privileged ? accepted.length : 0, warnings: 0, invalid: 0 },
+    privileged: importPlan.privileged, hasErrors: false, canReview: accepted.length > 0, block: null, files: files, notes: [], problems: [], items: items.map(function (i) {
+      return { id: i.id, kind: "command", name: i.name, source: "upload", status: i.status, action: i.action, targetName: i.target, privileged: importPlan.privileged, accepted: i.action !== "skip", summary: "sequence", reasons: [], errors: [], problems: [] };
+    }) };
+}
+function applyImportPlan() {
+  var created = [], replaced = [];
+  importPlan.items.forEach(function (i) {
+    if (i.action === "import" || i.action === "rename") {
+      store.commands[i.target] = { type: "sequence", enabled: true, origin: "editor", file: "commands/_imported-mock.yml", actions: [act("message", { message: "imported" })] };
+      if (created.indexOf("commands/_imported-mock.yml") < 0) created.push("commands/_imported-mock.yml");
+      fileRegistry.commands["_imported-mock.yml"] = { origin: "editor" };
+    } else if (i.action === "replace") {
+      store.commands[i.name].actions = [act("message", { message: "replaced" })];
+      if (replaced.indexOf("commands/welcome.yml") < 0) replaced.push("commands/welcome.yml");
+    }
+  });
+  importPlan = null;
+  return { created: created, replaced: replaced };
+}
+function mockImport(req, res, url, p, body, raw) {
+  if (p === "/api/import/plan" && req.method === "GET") return send(res, 200, { plan: importJson() });
+  if (p === "/api/import/plan" && req.method === "POST") {
+    if (/HOSTILE/.test(raw)) return send(res, 400, { message: "The archive contains an entry name that is not allowed ('../x'), so none of it was read." });
+    var names = [];
+    String(raw).replace(/^(?:  )?([A-Za-z0-9_-]+):\s*$/gm, function (m, name) { if (["commands", "triggers", "actions", "then", "conditions"].indexOf(name) < 0 && names.indexOf(name) < 0) names.push(name); return m; });
+    if (!names.length) return send(res, 400, { message: "No definitions were found in the upload." });
+    importPlan = { id: "plan" + (++importCounter), privileged: /console_command/.test(raw), token: null, items: names.map(function (name, index) {
+      var exists = !!store.commands[name];
+      return { id: index + 1, name: name, status: exists ? "conflict" : "new", action: exists ? "skip" : "import", target: name };
+    }) };
+    return send(res, 200, importJson());
+  }
+  if (p.indexOf("/api/import/apply-code/") === 0) {
+    if (importConfirmed) return send(res, 200, { status: "confirmed", applied: true, created: importConfirmed.created, replaced: importConfirmed.replaced, message: "Imported" });
+    return send(res, 200, { status: "waiting" });
+  }
+  if (!importPlan) return send(res, 404, { message: "There is no import plan (it may have expired). Upload the file again." });
+  if (p === "/api/import/resolve") {
+    var bad = null;
+    (body.items || []).forEach(function (row) {
+      var item = importPlan.items.filter(function (i) { return i.id === row.id; })[0];
+      if (!item) { bad = "There is no item " + row.id + " in the plan."; return; }
+      if (["skip", "import", "replace", "rename"].indexOf(row.action) < 0) { bad = "Item " + row.id + " needs a valid choice."; return; }
+      if (row.action === "rename" && (!/^[A-Za-z0-9_-]{1,64}$/.test(row.name || "") || store.commands[row.name])) { bad = "'" + row.name + "' is not available as a name."; return; }
+      item.action = row.action;
+      item.target = row.action === "rename" ? row.name : item.name;
+    });
+    if (bad) return send(res, 400, { message: bad });
+    return send(res, 200, importJson());
+  }
+  if (p === "/api/import/diff") return send(res, 200, { available: true, lines: [{ op: "-", text: "    message: old" }, { op: "+", text: "    message: new" }] });
+  if (p === "/api/import/cancel") { importPlan = null; return send(res, 200, { cancelled: true }); }
+  if (p === "/api/import/review") { importPlan.token = "review-" + (++importCounter); return send(res, 200, { token: importPlan.token, privileged: importPlan.privileged, expiresInMs: 120000 }); }
+  if (p === "/api/import/apply") {
+    if (importPlan.privileged) return send(res, 409, { message: "This plan contains console or backend actions. Confirm it from the proxy console or in chat with the one-time code.", code: "NEEDS_CONSOLE" });
+    if (body.token !== importPlan.token) return send(res, 409, { message: "That confirmation is out of date. Review the plan again." });
+    var result = applyImportPlan();
+    return send(res, 200, { applied: true, message: "Imported", created: result.created, replaced: result.replaced, backups: {} });
+  }
+  if (p === "/api/import/apply-code") {
+    importConfirmed = null;
+    return send(res, 200, { code: "MOCKIMPORTCODE00000000000000000000", command: "/velocityconduit weditor import MOCKIMPORTCODE00000000000000000000 confirm", expiresAt: Date.now() + 300000 });
+  }
+  return send(res, 404, { message: "Unknown route." });
+}
+function cookieSid(req) { var m = /(?:^|;\s*)vc_session=([a-f0-9]+)/.exec(req.headers.cookie || ""); return m ? m[1] : null; }
+function newSession(res, role) {
+  var sid = crypto.randomBytes(16).toString("hex");
+  sessions[sid] = { sid: sid, csrf: crypto.randomBytes(12).toString("hex"), role: role, created: Date.now() };
+  return { sid: sid, headers: { "Set-Cookie": "vc_session=" + sid + "; HttpOnly; Path=/; SameSite=Strict" } };
+}
+
+var STATIC = { "/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css" };
+var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8" };
+// M13a/M13b: the same narrow shapes WebServer.localizedResource accepts. Locale bundles live next to this file; Wiki pages are
+// authored in docs/wiki and copied into the JAR by Maven, so the mock reads them from the source folder.
+var WIKI_SOURCE = path.join(__dirname, "..", "..", "..", "..", "docs", "wiki");
+// Interface languages: the bundled src/main/resources/lang/*.yml plus, like the plugin's plugins/velocityconduit/lang/
+// folder, an optional server folder given as VC_MOCK_LANG_DIR (files <code>.yml and wiki/<code>/<page>.md).
+var LANG_SOURCE = path.join(__dirname, "..", "lang");
+var LANG_SERVER = process.env.VC_MOCK_LANG_DIR || null;
+var langYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "lang-yaml.cjs"));
+function languagePayload(p) {
+  if (p === "/i18n/index.json") return JSON.stringify(langYaml.loadLanguages(LANG_SOURCE, LANG_SERVER).index);
+  var bundle = /^\/i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(p);
+  if (bundle) {
+    var messages = langYaml.loadLanguages(LANG_SOURCE, LANG_SERVER).messages[bundle[1]];
+    return messages ? JSON.stringify(messages) : null;
+  }
+  return null;
+}
+function localizedFile(p) {
+  if (p === "/wiki/index.json") return path.join(WIKI_SOURCE, "index.json");
+  var page = /^\/wiki\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\/([a-z0-9]+(?:-[a-z0-9]+){0,7})\.md$/.exec(p);
+  if (page) {
+    var own = LANG_SERVER ? path.join(LANG_SERVER, "wiki", page[1], page[2] + ".md") : null;
+    return own && fs.existsSync(own) ? own : path.join(WIKI_SOURCE, page[1], page[2] + ".md");
+  }
+  return null;
+}
+
+function matchesIfNoneMatch(header, etag) {
+  if (!header) return false;
+  return header.split(",").some(function (candidate) {
+    var tag = candidate.trim();
+    if (tag === "*") return true;
+    if (tag.indexOf("W/") === 0) tag = tag.slice(2).trim();
+    return tag === etag;
+  });
+}
+
+function api(req, res, url, session, body) {
+  var parts = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent); // drop "api"
+  var method = req.method;
+  var head = parts[0];
+
+  if (head === "help") return send(res, 200, {
+    quickStart: ["Open the one-time link printed by /velocityconduit weditor.", "Pick a command or trigger on the left.", "Edit blocks, then Review & apply."],
+    sourceLegend: [{ label: "default", text: "built-in file" }, { label: "editor", text: "created by this editor" }, { label: "manual", text: "hand-written file" }],
+    previewLegend: [{ label: "STATIC", text: "read from the parsed configuration" }, { label: "NOT_SIMULATED", text: "would run something; not executed here" }],
+    safety: ["Normal edits change a detached draft only. Enable/Disable applies immediately through validation, backup and reload.", "A hot toggle is refused while a draft is open against the same YAML file."]
+  });
+
+  if (head === "draft") {
+    if (parts[1] === "discard" && method === "POST") { draft = null; pendingApply = null; return send(res, 200, {}); }
+    if (parts[1] === "touch" && method === "POST") {
+      // M15c.4: the activity heartbeat keeps the actor's own draft alive.
+      if (draft) draftTouchedAt = Date.now();
+      var touched = { draft: pub(draft) };
+      if (draft) touched.draftRemainingMs = draftRemaining();
+      return send(res, 200, touched);
+    }
+    if (parts[1] === "pending-apply" && method === "GET") {
+      var waiting = pendingFor(draft);
+      if (!waiting) return send(res, 200, { pending: false });
+      return send(res, 200, { pending: true, applied: false, needsConfirmation: true, code: waiting.code, target: waiting.target, revision: waiting.revision,
+        message: "This source requires a one-time console/chat apply token: /velocityconduit weditor apply " + waiting.code + " confirm" });
+    }
+    if (!draft) return send(res, 404, { message: "No pending draft." });
+    var entry = store[draft.kind][draft.name];
+    if (parts[1] === "review") {
+      var v = validate(entry);
+      return send(res, 200, { kind: draft.kind === "commands" ? "command" : "trigger", name: draft.name, origin: entry.origin, revision: draft.revision, file: draft.file,
+        defaultTarget: entry.origin === "default",
+        needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; }),
+        validation: v,
+        diff: { summary: "(1 changed)", changes: [{ kind: "CHANGED", path: draft.name + ".actions", before: "…", after: entry.actions ? entry.actions.length + " actions" : JSON.stringify(entry.form) }], lines: ["--- " + draft.file, "+++ " + draft.file, "@@ mock @@", "-old line", "+new line"] } });
+    }
+    if (parts[1] === "apply" && method === "POST") {
+      if (body.confirmed !== true) return send(res, 400, { message: "Explicit confirmation is required." });
+      if (body.revision !== draft.revision || body.kind !== (draft.kind === "commands" ? "command" : "trigger") || body.name !== draft.name || body.target !== draft.file) {
+        return send(res, 409, { message: "The draft changed since Review; review it again before applying." });
+      }
+      var validation = validate(entry);
+      if (!validation.ok) return send(res, 400, { message: "Draft has validation errors.", validation: validation });
+      var target = draft.file;
+      var needsConsoleConfirmation = entry.origin === "default" || entry.origin === "manual"
+        || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; });
+      if (needsConsoleConfirmation) {
+        applyCounter++;
+        var token = "MOCK" + applyCounter + "X";
+        pendingApply = { code: token, kind: draft.kind, name: draft.name, revision: draft.revision, target: target };
+        return send(res, 409, {
+          applied: false, needsConfirmation: true, code: token, target: target, revision: draft.revision,
+          message: "This source requires a one-time console/chat apply token: /velocityconduit weditor apply " + token + " confirm"
+        });
+      }
+      draft = null;
+      // Match production: consume the draft/apply request but keep this browser login available for another edit.
+      return send(res, 200, { applied: true, target: target, backup: "mock-backup/" + target, message: "applied" });
+    }
+    if (parts[1] === "apply-code" && method === "POST") {
+      if (!validate(entry).ok) return send(res, 400, { message: "Draft has errors." });
+      applyCounter++;
+      return send(res, 200, { code: "MOCK" + applyCounter + "X", needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; }), target: draft.file, revision: draft.revision });
+    }
+  }
+
+  var kind = head === "commands" || head === "triggers" ? head : null;
+  if (!kind) return send(res, 404, { message: "Unknown route." });
+
+  if (parts[1] === "files") {
+    if (parts.length === 2) {
+      if (method === "GET") return send(res, 200, { kind: kind === "commands" ? "command" : "trigger", files: fileRows(kind) });
+      if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+      if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+      var newFileName = body.name;
+      if (!validYamlFilename(newFileName, true)) return send(res, 400, { message: "Invalid YAML filename; use a basename ending in .yml or .yaml." });
+      if (fileRows(kind).some(function (file) { return file.name === newFileName; })) return send(res, 409, { message: "A YAML file with that name already exists." });
+      // Match production's persistent provenance registry: keep the entered filename, but mark this source editor-owned.
+      fileRegistry[kind][newFileName] = { origin: "editor" };
+      return send(res, 201, { changed: true, path: kind + "/" + newFileName, origin: fileRegistry[kind][newFileName].origin, message: "Created YAML file." });
+    }
+    if (parts.length !== 3) return send(res, 400, { message: "Exactly one YAML filename is required." });
+    var oldFileName = parts[2];
+    var oldFile = fileRows(kind).filter(function (file) { return file.name === oldFileName; })[0];
+    if (!oldFile) return send(res, 404, { message: "YAML file not found." });
+    if (method === "GET") return send(res, 200, oldFile);
+    if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+    if (method === "PATCH") {
+      if (draft && draft.file === oldFile.path) return send(res, 409, { message: "Discard or apply the open draft for this file before renaming it." });
+      if ((oldFile.origin === "default" || oldFile.origin === "manual") && body.confirmed !== true) {
+        return send(res, 409, { confirmationRequired: true, message: "Explicit confirmation is required to rename this source." });
+      }
+      if (body.fingerprint !== oldFile.fingerprint) return send(res, 409, { message: "The YAML file changed; refresh and try again." });
+      var newName = body.name;
+      if (!validYamlFilename(newName, true)) return send(res, 400, { message: "Invalid destination filename." });
+      if (fileRows(kind).some(function (file) { return file.name === newName; })) return send(res, 409, { message: "A YAML file with that name already exists." });
+      delete fileRegistry[kind][oldFileName];
+      // Preserve editor ownership when renaming; other sources become manual unless they retain the default name.
+      fileRegistry[kind][newName] = { origin: oldFile.origin === "editor" ? "editor" : sourceForName(newName) };
+      Object.keys(store[kind]).forEach(function (definitionName) {
+        var entry = store[kind][definitionName];
+        if (path.basename(entry.file) === oldFileName) {
+          entry.file = kind + "/" + newName;
+          entry.origin = fileRegistry[kind][newName].origin;
+        }
+      });
+      return send(res, 200, { changed: true, path: kind + "/" + newName, origin: fileRegistry[kind][newName].origin, backup: "mock-backup/" + kind + "/" + oldFileName, message: "Renamed YAML file." });
+    }
+    if (method === "DELETE") {
+      if (draft && draft.file === oldFile.path) return send(res, 409, { message: "Discard or apply the open draft for this file before deleting it." });
+      if ((oldFile.origin === "default" || oldFile.origin === "manual") && body.confirmed !== true) {
+        return send(res, 409, { confirmationRequired: true, message: "Explicit confirmation is required to delete this source." });
+      }
+      if (body.fingerprint !== oldFile.fingerprint) return send(res, 409, { message: "The YAML file changed; refresh and try again." });
+      delete fileRegistry[kind][oldFileName];
+      Object.keys(store[kind]).forEach(function (definitionName) {
+        if (path.basename(store[kind][definitionName].file) === oldFileName) delete store[kind][definitionName];
+      });
+      return send(res, 200, {
+        changed: true, path: oldFile.path, origin: oldFile.origin, backup: "mock-backup/" + oldFile.path,
+        defaultRecreated: false,
+        message: fileRows(kind).length === 0
+          ? "Deleted YAML file. The directory is intentionally empty until another YAML source is created."
+          : "Deleted YAML file."
+      });
+    }
+    return send(res, 405, { message: "method not allowed" });
+  }
+
+  if (parts.length === 1) {
+    if (method === "POST") {
+      if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+      var newName = body.name;
+      if (!newName || !/^[A-Za-z0-9_-]+$/.test(newName)) return send(res, 400, { message: "Invalid name (use letters, digits, '_' or '-')." });
+      if (newName.length > 64) return send(res, 400, { message: "The name is too long (maximum 64 characters)." });
+      if (store[kind][newName]) return send(res, 400, { message: "A definition named '" + newName + "' already exists." });
+      if (kind === "triggers" && TRIGGER_EVENTS.indexOf(body.event) < 0) return send(res, 400, { message: "A trigger needs a known starting event." });
+      var targetFileName = body.targetFile || "_editor.yml";
+      var targetFile = fileRows(kind).filter(function (file) { return file.name === targetFileName; })[0];
+      if (body.targetFile && !targetFile) return send(res, 400, { message: "The selected YAML file no longer exists." });
+      var targetPath = kind + "/" + targetFileName;
+      var targetOrigin = targetFile ? targetFile.origin : "editor";
+      if (!targetFile) fileRegistry[kind][targetFileName] = { origin: targetOrigin };
+      var created = kind === "triggers"
+        ? { type: body.event, enabled: false, origin: targetOrigin, file: targetPath, on: [body.event], actions: [] }
+        : { type: body.type || "sequence", enabled: false, origin: targetOrigin, file: targetPath,
+            actions: body.type === "sequence" ? [] : [], form: body.type && body.type !== "sequence" ? {} : undefined };
+      store[kind][newName] = created;
+      touch(kind, newName);
+      return send(res, 200, { name: newName, kind: kind === "commands" ? "command" : "trigger", draft: pub(draft), validation: validate(created) });
+    }
+    return send(res, 200, listFor(kind, url.searchParams.get("query")));
+  }
+
+  var name = parts[1];
+  var e = store[kind][name];
+  if (!e) return send(res, 404, { message: "Definition '" + name + "' not found." });
+  if (parts.length === 2) return send(res, 200, detail(kind, name, session.role));
+  if (session.role !== "editor" && method !== "GET") return send(res, 403, { message: "Read-only session." });
+
+  // M13F F2: mirror the real server's guarded mutation routes: compare-and-set revision, and no implicit Draft switch.
+  if (method === "POST" && ["form", "field", "actions", "trigger", "steps", "subcommands"].indexOf(parts[2]) >= 0) {
+    var targetDraft = draft && draft.kind === kind && draft.name === name ? draft : null;
+    if (body.revision !== undefined && body.revision !== null) {
+      if (typeof body.revision !== "number" || Math.floor(body.revision) !== body.revision) return send(res, 400, { message: "'revision' must be a whole number" });
+      var currentRevision = targetDraft ? targetDraft.revision : 0;
+      if (body.revision !== currentRevision) {
+        return send(res, 409, { message: "the draft changed (you saw revision " + body.revision + ", it is now revision " + currentRevision + "); refresh before editing again",
+          code: "REVISION_CONFLICT", expectedRevision: body.revision, revision: currentRevision, draft: pub(draft) });
+      }
+    }
+    if (draft && !targetDraft) {
+      var heldKind = draft.kind === "commands" ? "command" : "trigger";
+      var wantedKind = kind === "commands" ? "command" : "trigger";
+      return send(res, 409, { message: "you have unsaved changes to " + heldKind + " '" + draft.name + "'; apply or discard them before opening " + wantedKind + " '" + name + "'",
+        code: "DRAFT_SWITCH_REQUIRED", current: { kind: heldKind, name: draft.name }, requested: { kind: wantedKind, name: name } });
+    }
+  }
+
+  if (parts[2] === "enabled") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    if (typeof body.enabled !== "boolean") return send(res, 400, { message: "'enabled' must be a boolean" });
+    if (draft && draft.file === e.file) {
+      return send(res, 400, { message: "There is an unapplied draft for this YAML file; apply or discard it before hot Enable/Disable." });
+    }
+    var previousEnabled = e.enabled;
+    var changed = previousEnabled !== body.enabled;
+    if (changed) {
+      e.enabled = body.enabled;
+      var toggleValidation = validate(e);
+      if (!toggleValidation.ok) {
+        e.enabled = previousEnabled;
+        return send(res, 422, { message: "The enabled state was not changed because validation failed.", validation: toggleValidation });
+      }
+    }
+    return send(res, 200, {
+      enabled: e.enabled, changed: changed,
+      backup: changed ? "mock-backup/" + e.file : null,
+      message: changed ? ((e.enabled ? "Enabled " : "Disabled ") + kind.slice(0, -1) + " '" + name + "' immediately.") :
+        ((e.enabled ? "Already enabled: " : "Already disabled: ") + name + ".")
+    });
+  }
+
+  if (parts[2] === "actions") {
+    var slot = method === "GET" ? url.searchParams.get("slot") : body.slot;
+    if (slot && (SLOT_KEYS.indexOf(slot) < 0 || (slot !== "actions" && kind !== "triggers"))) {
+      return send(res, method === "GET" ? 404 : 400, { message: "a " + kind.slice(0, -1) + " has no action list '" + slot + "'" });
+    }
+    var list = listOf(e, slot);
+    if (method === "GET") return send(res, 200, { actions: alist(e, slot) });
+    var b = body, i = b.index;
+    if (b.op === "add" || b.op === "edit") {
+      var currentType = b.type || (list[i] && list[i].type);
+      var missing = missingRequired(currentType, b.fields || {});
+      if (missing.length) return send(res, 400, { message: "Required field(s) must not be blank: " + missing.join(", ") + "." });
+    }
+    if (b.op === "add") list.push(act(b.type, b.fields || {}));
+    else if (b.op === "copy" && list[i]) list.splice(i + 1, 0, JSON.parse(JSON.stringify(list[i])));
+    else if (b.op === "remove" && list[i]) list.splice(i, 1);
+    else if (b.op === "move" && list[i] && list[i + b.delta]) { var t = list[i]; list[i] = list[i + b.delta]; list[i + b.delta] = t; }
+    else if (b.op === "edit" && list[i]) list[i] = act(b.type, b.fields || {}, list[i].foreign);
+    else return send(res, 400, { message: "Invalid operation '" + b.op + "'." });
+    touch(kind, name);
+    return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(e, slot) });
+  }
+
+  // M13F F4.2/F4.3: the console step list and the one-level subcommand builder, in the shape the real routes answer.
+  if (kind === "commands" && parts[2] === "steps") {
+    if (e.type !== "console_command") return send(res, 404, { message: "'" + name + "' is not a console_command, so it has no steps" });
+    var stepsView = function () {
+      return { canEdit: session.role === "editor", steps: e.steps, maxSteps: 50, fieldKeys: ["executes-on", "runs-on", "command"], executesOn: ["console", "player"], runsOn: ["velocity", "backend"] };
+    };
+    if (method === "GET") return send(res, 200, { draft: pub(draft), steps: stepsView() });
+    var sb = body;
+    var at = e.steps.findIndex(function (step) { return step.key === sb.key; });
+    if (sb.op === "add" || sb.op === "edit") {
+      var f = Object.assign({}, sb.op === "edit" && at >= 0 ? e.steps[at].fields : {}, sb.fields || {});
+      var bad = ["executes-on", "runs-on", "command"].filter(function (k) { return isBlank(f[k]); });
+      if (bad.length) return send(res, 400, { message: "required field '" + bad[0] + "' must not be blank for a to-run step" });
+      if (f["executes-on"] === "console" && f["runs-on"] === "backend") return send(res, 400, { message: "console commands may only run on the proxy; set runs-on to \"velocity\"" });
+    }
+    if (sb.op === "add") {
+      var highest = e.steps.reduce(function (max, step) { return /^\d+$/.test(step.key) ? Math.max(max, Number(step.key)) : max; }, 0);
+      e.steps.push({ key: String(highest + 1), fields: sb.fields, foreign: [] });
+    } else if (at < 0) {
+      return send(res, 400, { message: "no step '" + sb.key + "' in to-run" });
+    } else if (sb.op === "edit") e.steps[at].fields = Object.assign({}, e.steps[at].fields, sb.fields);
+    else if (sb.op === "remove") e.steps.splice(at, 1);
+    else if (sb.op === "copy") {
+      var highestCopy = e.steps.reduce(function (max, step) { return /^\d+$/.test(step.key) ? Math.max(max, Number(step.key)) : max; }, 0);
+      e.steps.splice(at + 1, 0, JSON.parse(JSON.stringify(Object.assign({}, e.steps[at], { key: String(highestCopy + 1) }))));
+    } else if (sb.op === "move" && e.steps[at + sb.delta]) { var st = e.steps[at]; e.steps[at] = e.steps[at + sb.delta]; e.steps[at + sb.delta] = st; }
+    else return send(res, 400, { message: "unknown op '" + sb.op + "'" });
+    touch(kind, name);
+    return send(res, 200, { draft: pub(draft), validation: validate(e), steps: stepsView() });
+  }
+
+  if (kind === "commands" && parts[2] === "subcommands") {
+    e.children = e.children || [];
+    var CHILD_SCHEMAS = {};
+    FORM_TYPES.forEach(function (type) { CHILD_SCHEMAS[type] = [{ key: "command", required: true, help: "the command line", structured: false }, { key: "permission", required: false, help: "", structured: false }]; });
+    CHILD_SCHEMAS.message_self = CHILD_SCHEMAS.message_self || [{ key: "command", required: true, help: "the command line", structured: false }, { key: "message", required: true, help: "text sent to the player", structured: false }];
+    var childTypes = ["broadcast", "message_self", "message_other_player", "sequence", "console_command"];
+    childTypes.forEach(function (type) {
+      CHILD_SCHEMAS[type] = [{ key: "command", required: true, help: "the command line", structured: false }, { key: "permission", required: false, help: "", structured: false }, { key: "sound", required: false, help: "", structured: false }, { key: "enabled", required: false, help: "", structured: false }]
+        .concat(type === "broadcast" || type === "message_self" || type === "message_other_player" ? [{ key: "message", required: true, help: "text", structured: false }] : [])
+        .concat(type === "broadcast" ? [{ key: "view_permission", required: false, help: "", structured: false }] : [])
+        .concat(type === "sequence" ? [{ key: "actions", required: true, help: "", structured: true }] : [])
+        .concat(type === "console_command" ? [{ key: "to-run", required: true, help: "", structured: true }] : []);
+    });
+    var childView = function () {
+      return { canEdit: session.role === "editor", malformed: false, types: childTypes, schemas: CHILD_SCHEMAS, children: e.children };
+    };
+    if (method === "GET") return send(res, 200, { draft: pub(draft), subcommands: childView() });
+    var cb = body;
+    var ci = e.children.findIndex(function (c) { return c.name === cb.child; });
+    var clash = function (candidate, except) {
+      return e.children.some(function (c) { return c.name !== except && c.name.toLowerCase() === String(candidate).toLowerCase(); });
+    };
+    if (cb.op === "add") {
+      if (!/^[A-Za-z0-9_-]+$/.test(cb.child || "")) return send(res, 400, { message: "invalid subcommand name '" + cb.child + "' (use letters, digits, '_' or '-')" });
+      if (clash(cb.child, null)) return send(res, 400, { message: "a subcommand named '" + cb.child + "' already exists (names are not case sensitive)" });
+      if (isBlank((cb.fields || {}).command)) return send(res, 400, { message: "a subcommand needs a 'command' line" });
+      if ((cb.fields || {}).aliases !== undefined) return send(res, 400, { message: "aliases are not supported on subcommands; the parser ignores them, so the builder does not write them" });
+      e.children.push({ name: cb.child, type: cb.type, fields: cb.fields || {}, inactive: [], foreign: [] });
+    } else if (ci < 0) {
+      return send(res, 400, { message: "no subcommand '" + cb.child + "'" });
+    } else if (cb.op === "edit") {
+      if ((cb.fields || {}).aliases !== undefined) return send(res, 400, { message: "aliases are not supported on subcommands; the parser ignores them, so the builder does not write them" });
+      e.children[ci].type = cb.type || e.children[ci].type;
+      e.children[ci].fields = Object.assign({}, e.children[ci].fields, cb.fields || {});
+    } else if (cb.op === "rename") {
+      if (!/^[A-Za-z0-9_-]+$/.test(cb.to || "")) return send(res, 400, { message: "invalid subcommand name '" + cb.to + "' (use letters, digits, '_' or '-')" });
+      if (clash(cb.to, cb.child)) return send(res, 400, { message: "a subcommand named '" + cb.to + "' already exists (names are not case sensitive)" });
+      e.children[ci].name = cb.to;
+    } else if (cb.op === "remove") e.children.splice(ci, 1);
+    else if (cb.op === "move" && e.children[ci + cb.delta]) { var ct = e.children[ci]; e.children[ci] = e.children[ci + cb.delta]; e.children[ci + cb.delta] = ct; }
+    else return send(res, 400, { message: "unknown op '" + cb.op + "'" });
+    touch(kind, name);
+    return send(res, 200, { draft: pub(draft), validation: validate(e), subcommands: childView() });
+  }
+
+  if (kind === "triggers" && parts[2] === "trigger") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    if (body.op === "settings") {
+      if (!Array.isArray(body.events) || !body.events.length) return send(res, 400, { message: "A trigger needs at least one event." });
+      e.on = body.events;
+      if (body.scope && e.on.indexOf("interval") >= 0) e.scope = body.scope; else delete e.scope;
+    } else if (body.op === "field") {
+      var key = body.field;
+      var editable = ["scope", "from", "to", "once", "max_times", "cooldown", "every", "start", "at",
+        "days", "timezone", "conditions", "proxy_conditions", "then", "on_failure", "on_error"];
+      if (editable.indexOf(key) < 0) return send(res, 400, { message: "Unknown trigger field '" + key + "'." });
+      if (body.clear === true) delete e[key];
+      else {
+        if (key === "every" && (typeof body.value !== "string" || !/^\d+(?:ms|s|m|h|d)$/.test(body.value))) {
+          return send(res, 400, { message: "Enter an interval such as 10m." });
+        }
+        e[key] = body.value;
+      }
+    } else return send(res, 400, { message: "Unknown trigger settings op." });
+    touch(kind, name);
+    return send(res, 200, { draft: pub(draft), validation: validate(e), trigger: triggerForm(name, e) });
+  }
+
+  if (kind === "commands" && e.form && (parts[2] === "form" || parts[2] === "field")) {
+    if (parts[2] === "form") { e.type = body.type || e.type; e.form = body.fields || {}; }
+    else {
+      if (!(FORM_SPECS[e.type] || []).some(function (s) { return s.key === body.field; })) return send(res, 400, { message: "Field '" + body.field + "' is not valid for type " + e.type + "." });
+      e.form[body.field] = body.value;
+    }
+    touch(kind, name);
+    var missing = (FORM_SPECS[e.type] || []).filter(function (s) { return s.required && !e.form[s.key]; }).map(function (s) { return { level: "ERROR", detail: "missing required field '" + s.key + "'" }; });
+    return send(res, 200, { draft: pub(draft), validation: { ok: !missing.length, warnings: 0, feedback: missing },
+      form: { type: e.type, types: FORM_TYPES, fields: (FORM_SPECS[e.type] || []).map(function (s) { return Object.assign({ value: e.form[s.key] || "" }, s); }) } });
+  }
+  return send(res, 404, { message: "Unknown route." });
+}
+
+http.createServer(function (req, res) {
+  var url = new URL(req.url, "http://localhost");
+  var p = url.pathname;
+
+  if (p === "/__mock/confirm-import") {
+    // A test hook standing in for the operator running "weditor import <code> confirm" in the console.
+    if (importPlan) importConfirmed = applyImportPlan();
+    return send(res, 200, "confirmed\n");
+  }
+  if (p === "/__mock/restore-draft") {
+    // A test hook standing in for a proxy restart with editor.drafts.journal on: a draft is there that the page did not make.
+    touch("commands", "broadcast");
+    draft.revision = 3;
+    draft.restored = true;
+    return send(res, 200, "restored\n");
+  }
+  if (p === "/__mock/short-code") {
+    // A test hook standing in for the operator running "weditor code" in the console.
+    mockShort = "K7M2QX9R";
+    mockShortFailures = 0;
+    return send(res, 200, mockShort + "\n");
+  }
+  if (p === "/__mock/console-apply") {
+    // A test hook standing in for the operator running "weditor apply <code> confirm" in the console.
+    if (pendingFor(draft)) { draft = null; pendingApply = null; }
+    return send(res, 200, "applied\n");
+  }
+  if (p.indexOf("/__mock/mode/") === 0) {
+    MODE = p.slice("/__mock/mode/".length);
+    return send(res, 200, "mock mode: " + MODE + "\n");
+  }
+  if (p === "/dev-login") {
+    var s = newSession(res, url.searchParams.get("role") === "viewer" ? "viewer" : "editor");
+    res.writeHead(302, Object.assign({ Location: "/" }, s.headers));
+    return res.end();
+  }
+  if (/^\/i18n\//.test(p)) {
+    var payload = languagePayload(p);
+    if (payload === null) return send(res, 404, "not found");
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache, must-revalidate" });
+    return res.end(payload);
+  }
+  var localized = localizedFile(p);
+  if (STATIC[p] || localized) {
+    var file = localized || path.join(__dirname, STATIC[p]);
+    if (MODE === "nowiki" && p.indexOf("/wiki/") === 0) return send(res, 404, "not found");
+    return fs.readFile(file, function (err, data) {
+      if (err) return send(res, 404, localized ? "not found" : "missing " + STATIC[p]);
+      var etag = '"' + crypto.createHash("sha256").update(data).digest("hex") + '"';
+      var headers = {
+        "Content-Type": TYPES[path.extname(file)] || "text/plain",
+        // The same policy WebServer sends, so the page is tried under it here: an inline style attribute or script that the
+        // real server would refuse shows up as a console error in the browser acceptance run.
+        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "Cache-Control": "no-cache, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+        "ETag": etag
+      };
+      if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
+        res.writeHead(304, headers);
+        return res.end();
+      }
+      res.writeHead(200, headers);
+      res.end(data);
+    });
+  }
+  if (p.indexOf("/api/") !== 0) return send(res, 404, "not found");
+
+  readBody(req, function (body, raw) {
+    var go = function () {
+      if (MODE === "offline") return req.socket.destroy();
+      if (MODE === "html") return send(res, 502, "<html><body>Bad Gateway</body></html>", { "Content-Type": "text/html" });
+      if (MODE === "error" && p !== "/api/session/redeem") return send(res, 500, { message: "Mock internal error" });
+
+      if (p === "/api/session/redeem" && req.method === "POST") {
+        // "dev" is the documented token; the longer one lets tests exercise the paste-a-link path (tokens are >= 8 characters).
+        if (typeof body.shortCode === "string") {
+          // M15d.6: a stand-in for WebSessions.redeemShort: single use, five wrong guesses burn the code.
+          if (!mockShort) return send(res, 401, { message: "invalid or expired pairing link" });
+          if (body.shortCode !== mockShort) {
+            mockShortFailures++;
+            if (mockShortFailures >= 5) mockShort = null;
+            return send(res, 401, { message: "invalid or expired pairing link" });
+          }
+          mockShort = null;
+          var cs = newSession(res, "editor");
+          return send(res, 200, { csrfToken: sessions[cs.sid].csrf }, cs.headers);
+        }
+        if (body.pairingToken !== "dev" && body.pairingToken !== "dev-pairing-token") return send(res, 401, { message: "invalid pairing token" });
+        var ns = newSession(res, "editor");
+        return send(res, 200, { csrfToken: sessions[ns.sid].csrf }, ns.headers);
+      }
+      if (p === "/api/help" && req.method === "GET") {
+        // A short stand-in for WebServer.handleHelp: the Wiki's "Step-by-step workflows" page renders it.
+        return send(res, 200, {
+          quickStart: ["In the proxy, run /velocityconduit weditor start to get a one-time link.", "Open the link to start a short-lived browser session."],
+          workflows: [{ title: "Create a Command", description: "A new command starts as a disabled placeholder in your draft.", steps: ["Open the Commands tab and select Add command.", "Enter a unique name."] }],
+          troubleshooting: [{ label: "Review cannot be applied", text: "Read the validation feedback and fix errors first." }],
+          sourceLegend: [{ label: "managed", text: "Editor-managed file; writable." }],
+          previewLegend: [{ label: "STATIC", text: "Rendered from the parsed configuration; nothing runs." }],
+          safety: ["The preview never sends messages, plays sounds, runs commands or changes server state."]
+        });
+      }
+      var sid = cookieSid(req);
+      var session = sid && sessions[sid];
+      if (MODE === "expire" || MODE === "noauth") { if (sid) delete sessions[sid]; session = null; }
+      if (!session) return send(res, 401, { message: "not signed in" });
+
+      if (req.method !== "GET" && req.headers["x-csrf-token"] !== session.csrf) return send(res, 403, { message: "bad CSRF token" });
+      if (p === "/api/session") {
+        return send(res, 200, { actor: { console: false, id: "069f3c1a-0000-0000-0000-000000000000" }, csrfToken: session.csrf,
+          permissions: session.role === "editor" ? ["velocityconduit.editor.edit"] : [], draft: pub(draft), triggerEvents: TRIGGER_EVENTS,
+          timing: sessionTiming(session) });
+      }
+      if (p === "/api/session/extend" && req.method === "POST") {
+        // A stand-in for WebServer.handleExtend: +15 minutes, never more than an hour in total, nothing at the sign-in cap.
+        var beforeExtra = Math.max(0, session.extraMs || 0);
+        var baseTtl = MODE === "warn" ? 125000 : MODE === "short" ? 20000 : 600000;
+        session.extraMs = MODE === "limit" ? beforeExtra : Math.min(beforeExtra + 900000, 3600000 - baseTtl);
+        return send(res, 200, { timing: sessionTiming(session), addedMs: Math.max(0, session.extraMs - beforeExtra), csrfToken: session.csrf });
+      }
+      if ((p === "/api/export" || p === "/api/export/plan") && req.method === "GET") return mockExport(res, url, p === "/api/export/plan");
+      if (p.indexOf("/api/import/") === 0 && session) return mockImport(req, res, url, p, body, raw);
+      if (p === "/api/backups" && req.method === "GET") {
+        // Stand-in for WebServer.handleBackupGroups so the Backups tab can be previewed: two files, one with history.
+        var bkind = url.searchParams.get("kind") === "triggers" ? "triggers" : "commands";
+        var bnow = Date.now();
+        return send(res, 200, { kind: bkind, page: 1, pageSize: 20, pages: 1, total: 2, groups: [
+          { kind: bkind, targetName: "default.yaml", targetPath: bkind + "/default.yaml", targetExists: true, count: 3, newest: bnow - 3600000 },
+          { kind: bkind, targetName: "old.yml", targetPath: bkind + "/old.yml", targetExists: false, count: 1, newest: bnow - 86400000 }
+        ] });
+      }
+      if (p === "/api/reference" && req.method === "GET") {
+        // M17c: the real catalogue, exported by M17ReferenceCheck into tools/check/fixtures, not a hand-written copy.
+        var catalogue = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json");
+        if (!fs.existsSync(catalogue)) return send(res, 404, { message: "Mock: run M17ReferenceCheck to export the reference catalogue" });
+        return send(res, 200, JSON.parse(fs.readFileSync(catalogue, "utf8")));
+      }
+      if (p === "/api/configs" && req.method === "GET") {
+        // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
+        var cfg = { "state.prune-after": "off", "chain.max-depth": 8, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true };
+        var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
+        return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor", canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: false, hasErrors: false, diagnostics: [],
+          fields: cfg, defaults: cfg, effective: cfg, explicit: all, editable: all, draft: null, web: {},
+          integrations: [
+            { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },
+            { id: "veloauth", name: "VeloAuth", kind: "plugin", state: "absent", version: "", reason: "Not installed; veloauth_auth_success triggers will not run", errors: 0, provides: ["on: veloauth_auth_success", "auth_method"], dependents: 1, dependentNames: ["welcome-login"] }
+          ] });
+      }
+      if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
+      if (p === "/api/live") return send(res, 200, { available: true, servers: ["lobby", "minigames", "survival"], players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
+      if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
+      api(req, res, url, session, body);
+    };
+    MODE === "slow" ? setTimeout(go, 1800) : go();
+  });
+}).listen(PORT, function () {
+  console.log("mock server on http://localhost:" + PORT + "/dev-login   (viewer: ?role=viewer, pair token: #pair=dev)");
+  console.log("fault modes: /__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|nowiki>");
+});

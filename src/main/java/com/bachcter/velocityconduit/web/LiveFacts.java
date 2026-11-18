@@ -1,0 +1,57 @@
+package com.bachcter.velocityconduit.web;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+
+/**
+ * Read-only facts about the running proxy that the editor shows as suggestions and uses to test conditions: the
+ * registered servers, who is online and what a given player can see. The plugin supplies a proxy-backed
+ * implementation; without one (tests, a stopped proxy) nothing is known.
+ */
+public interface LiveFacts {
+   /** What a condition can ask about one online player. */
+   /**
+    * @param id       M17F: lets the condition test read the player's variables
+    * @param protocol M17F: the client's protocol number, for client_version; -1 when unknown
+    */
+   record OnlinePlayer(String username, String server, Predicate<String> permission, java.util.UUID id, int protocol, String locale, String brand) {
+      public OnlinePlayer(String username, String server, Predicate<String> permission, java.util.UUID id) {
+         this(username, server, permission, id, -1, null, null);
+      }
+
+      public OnlinePlayer(String username, String server, Predicate<String> permission, java.util.UUID id, int protocol) {
+         this(username, server, permission, id, protocol, null, null);
+      }
+   }
+
+   List<String> servers();
+
+   List<String> players();
+
+   Optional<OnlinePlayer> player(String name);
+
+   int onlinePlayers();
+
+   LiveFacts NONE = new LiveFacts() {
+      @Override
+      public List<String> servers() {
+         return List.of();
+      }
+
+      @Override
+      public List<String> players() {
+         return List.of();
+      }
+
+      @Override
+      public Optional<OnlinePlayer> player(String name) {
+         return Optional.empty();
+      }
+
+      @Override
+      public int onlinePlayers() {
+         return 0;
+      }
+   };
+}

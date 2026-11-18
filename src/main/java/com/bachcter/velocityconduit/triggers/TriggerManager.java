@@ -1,0 +1,1132 @@
+package com.bachcter.velocityconduit.triggers;
+
+import com.velocitypowered.api.proxy.Player;
+import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.actions.ChainSettings;
+import com.bachcter.velocityconduit.actions.CommandAction;
+import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.configs.ConfigManager;
+import com.bachcter.velocityconduit.state.StateStore;
+import com.bachcter.velocityconduit.util.Problems;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.LongSupplier;
+
+/**
+ * Holds the live triggers and runs them when the listener reports an event. The trigger set (with the chain limits
+ * that belong to it) is replaced as a whole (one volatile write), so a reload never leaves a half-updated state.
+ * Nothing here throws into the event system.
+ *
+ * <p>For every trigger that listens to the event: the server filters (server_switch) come first, then the
+ * conditions, then the limits (cooldown, max_times, once). A run is counted only when everything before it passed,
+ * and it is counted when the trigger starts, not when its actions finish, so a player leaving during a delay does
+ * not get a second chance.
+ *
+ * <p><b>Chains.</b> A trigger started by an event may start others ('then', 'run_trigger'); together they form one
+ * chain with one {@link ChainRun}. A called trigger must listen to 'chain' and goes through the same checks as an
+ * event-started one (conditions, then limits), against the facts of the original event:
+ * <ul>
+ *   <li>A call to a trigger that does not exist, is disabled or does not listen to 'chain' stops the whole chain.</li>
+ *   <li>A call that is refused for a reason that can pass (conditions, cooldown) is tried again up to chain.retries
+ *       times, chain.retry-delay apart. A refusal that can never pass (once / max_times used up) is final at once.</li>
+ *   <li>A final refusal stops the whole chain, except inside a loop: the call to the loop's first trigger is then made
+ *       again, and when that trigger itself refuses to start again, the loop simply ends.</li>
+ *   <li>chain.max-runs (calls per event) and chain.max-depth (levels, a loop counts as one) stop a branch.</li>
+ * </ul>
+ *
+ * <p><b>interval.</b> A trigger with 'on: interval' runs every 'every' for each player who is online and on a server.
+ * {@link #tick} is called about once a second by a repeating task; it keeps one timer per player and trigger, in
+ * memory only. A timer starts when the player joins (and is dropped when they leave), a late tick runs a trigger once
+ * and does not make up for the missed runs, and a reload that changes or removes a trigger needs no rescheduling,
+ * because the live set is read on every tick. Every run is the root of its own chain, like an event.
+ *
+ * <p><b>Triggers without a player.</b> A trigger with 'on: schedule', or 'on: interval' with 'scope: proxy', runs for
+ * the proxy: it has no player, so no conditions, no per-player limits and no chain, and only actions that need nothing
+ * from a player (broadcast, console_command, delay). {@link #tick} also drives them. An interval of this kind runs once
+ * every 'every' counted from when the trigger was loaded. A schedule runs when the clock enters a minute that its 'at',
+ * 'days' and 'timezone' name, while the proxy is running and the trigger is loaded: a minute during which the proxy was
+ * off, or the one in which the trigger was loaded, is not made up for. Like an interval, a late tick runs once.
+ *
+ * <p><b>Login events.</b> Each source of a login has an event of its own ({@code veloauth_auth_success},
+ * {@code online_mode_auth_success}, {@code external_auth_success}). A source reports that a player is authenticated
+ * and which server they can play on ({@link #authenticated}); each source counts once per visit, independently of the others. That event can arrive before Velocity has finished moving the player there, and the
+ * triggers' conditions and placeholders must see the server the player is really on, so the report waits until the
+ * player is on that server (the next {@link #connected} call finishes it). It is dropped after 30 seconds.
+ */
+public final class TriggerManager {
+   /** The trigger set and the chain limits that go with it. */
+   private record Live(TriggerSet set, ChainSettings chain) {
+   }
+
+   /** Why a trigger was not allowed to start. */
+   private enum Refusal {
+      CONDITIONS(true, "log.trigger.refusedConditions"),
+      COOLDOWN(true, "log.trigger.refusedCooldown"),
+      MAX_TIMES(false, "log.trigger.refusedMaxTimes");
+
+      /** Whether trying again later can help. */
+      final boolean mayChange;
+      /** The message key of the reason, shown in the server's language. */
+      final String reason;
+
+      Refusal(boolean mayChange, String reason) {
+         this.mayChange = mayChange;
+         this.reason = reason;
+      }
+   }
+
+   /**
+    * After this many triggers started inside one another on one thread, the next one continues on a fresh stack.
+    *
+    * <p>The value is deliberately far below the depth a small stack (a 160 KB worker, as the regression checks use)
+    * can take: each nested trigger run also nests the action sequence and its handlers, and JIT-compiled frames are
+    * larger than interpreted ones. Measured on JDK 21 a 160 KB stack survives around 24 nesting levels only
+    * non-deterministically, so 12 leaves a wide margin and the fresh-stack handoff happens well before any overflow.
+    */
+   private static final int MAX_NESTING = 12;
+   private static final ThreadLocal<int[]> NESTING = ThreadLocal.withInitial(() -> new int[1]);
+
+   private final StateStore store;
+   private final BiConsumer<String, Throwable> onError;
+   private final ActionSequence.Scheduler scheduler;
+   private final LongSupplier clock;
+   /** Interval timers per player: trigger key to {next run, every}. */
+   private final Map<UUID, Map<String, long[]>> intervals = new ConcurrentHashMap<>();
+   /** Timers of the interval triggers that run for the proxy: trigger key to {next run, every}. */
+   private final Map<String, long[]> proxyTimers = new ConcurrentHashMap<>();
+   /** The last minute (epoch minutes) each schedule trigger has looked at; a run needs the minute to change. */
+   private final Map<String, Long> scheduleMinutes = new ConcurrentHashMap<>();
+   /** The local minute each schedule trigger last ran in, so the repeated hour when daylight saving time ends runs it once. */
+   private final Map<String, LocalDateTime> scheduleFired = new ConcurrentHashMap<>();
+   /** How long an authentication report waits for the player to arrive on the server it names. */
+   private static final long PENDING_AUTH_MILLIS = 30_000L;
+
+   /** An authentication report waiting for its player. Compared by identity on purpose (see {@link #pendingAuth}). */
+   private static final class PendingAuth {
+      final String method;
+      final String server;
+
+      PendingAuth(String method, String server) {
+         this.method = method;
+         this.server = server;
+      }
+   }
+
+   /** One source's login of one player: what is pending, and what has already run, is kept per source. */
+   private record AuthKey(UUID player, TriggerType source) {
+   }
+
+   /** The login events, one per source. */
+   private static final Set<TriggerType> LOGIN_EVENTS = java.util.EnumSet.of(
+      TriggerType.VELOAUTH_AUTH_SUCCESS, TriggerType.ONLINE_MODE_AUTH_SUCCESS, TriggerType.EXTERNAL_AUTH_SUCCESS);
+
+   private volatile Live live = new Live(TriggerSet.EMPTY, ChainSettings.DEFAULTS);
+   /** Players whose current connection to the proxy was their first ever; lets a login event know about first_join. */
+   private final Set<UUID> firstJoinConnections = ConcurrentHashMap.newKeySet();
+   /** Authentication reports whose player has not reached the named server yet. */
+   private final Map<AuthKey, PendingAuth> pendingAuth = new ConcurrentHashMap<>();
+   /** What the integrations look like right now; used to warn about triggers whose integration is not active. */
+   private volatile java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrationView = viewOfVeloAuth(false);
+   private final RegistrySet registries;
+
+   public TriggerManager(StateStore store, BiConsumer<String, Throwable> onError) {
+      this(store, onError, ActionSequence.proxyScheduler());
+   }
+
+   /** @param scheduler used for chain retries and to continue very long chains; the proxy scheduler in production */
+   public TriggerManager(StateStore store, BiConsumer<String, Throwable> onError, ActionSequence.Scheduler scheduler) {
+      this(store, onError, scheduler, System::currentTimeMillis);
+   }
+
+   /** @param clock milliseconds, for the interval timers; the system clock in production, a virtual one in tests */
+   public TriggerManager(StateStore store, BiConsumer<String, Throwable> onError, ActionSequence.Scheduler scheduler, LongSupplier clock) {
+      this(store, onError, scheduler, clock, RegistrySet.builtIns().build());
+   }
+
+   /** Production composition: the plugin's own registries decide which action types a trigger may use. */
+   public TriggerManager(StateStore store, BiConsumer<String, Throwable> onError, RegistrySet registries) {
+      this(store, onError, ActionSequence.proxyScheduler(), System::currentTimeMillis, registries);
+   }
+
+   public TriggerManager(
+      StateStore store, BiConsumer<String, Throwable> onError, ActionSequence.Scheduler scheduler, LongSupplier clock, RegistrySet registries
+   ) {
+      this.registries = registries;
+      this.store = store;
+      this.onError = onError;
+      this.scheduler = scheduler;
+      this.clock = clock;
+   }
+
+   /** Validates the trigger files of a load without applying anything, with the default chain limits. */
+   public TriggerSet parse(List<ConfigManager.Source> sources, Problems problems) {
+      return this.parse(sources, problems, ChainSettings.DEFAULTS);
+   }
+
+   /** Validates the trigger files of a load without applying anything. */
+   public TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain) {
+      TriggerSet set = TriggerFactory.parse(sources, problems, chain, this.registries);
+      this.warnAboutInactiveIntegrations(set, problems);
+      return set;
+   }
+
+   /**
+    * Warns once per trigger and event whose integration (see {@code Event.requires}) is not ACTIVE. The trigger stays
+    * valid and editable; it simply never fires.
+    */
+   private void warnAboutInactiveIntegrations(TriggerSet set, Problems problems) {
+      com.bachcter.velocityconduit.integration.IntegrationDependencies.warnEvents(set, this.registries, this.integrationView, problems);
+   }
+
+   /** Lets load warnings see the integrations' current state (the manager's reports). */
+   public void integrations(java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> view) {
+      this.integrationView = view;
+   }
+
+   /**
+    * Compatibility shortcut kept for tests and callers that only know "can VeloAuth's login event arrive": VeloAuth active or not.
+    * Production code passes the manager's reports through {@link #integrations}.
+    */
+   public void authEvents(boolean available) {
+      this.integrationView = viewOfVeloAuth(available);
+   }
+
+   private static java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> viewOfVeloAuth(boolean available) {
+      com.bachcter.velocityconduit.integration.IntegrationState state = available
+         ? com.bachcter.velocityconduit.integration.IntegrationState.ACTIVE : com.bachcter.velocityconduit.integration.IntegrationState.ABSENT;
+      return id -> java.util.Optional.of(new com.bachcter.velocityconduit.integration.IntegrationReport(
+         id, "VeloAuth", com.bachcter.velocityconduit.integration.Integration.Kind.PLUGIN, state, "", "", 0, ""));
+   }
+
+   /** Makes the given set the live one; the chain limits stay as they are. */
+   public void apply(TriggerSet set) {
+      this.live = new Live(set, this.live.chain());
+   }
+
+   /** Makes the given set and chain limits the live ones, together. */
+   public void apply(TriggerSet set, ChainSettings chain) {
+      this.live = new Live(set, chain);
+   }
+
+   public TriggerSet current() {
+      return this.live.set();
+   }
+
+   /** The chain limits that apply to events arriving now. */
+   public ChainSettings chainSettings() {
+      return this.live.chain();
+   }
+
+   public StateStore store() {
+      return this.store;
+   }
+
+   /**
+    * The player is now connected to a server.
+    *
+    * @param previousServer name of the server they came from, or null when they just joined the proxy
+    */
+   public void connected(Player player, String previousServer) {
+      try {
+         if (previousServer == null) {
+            // M17F.3: last_seen compares with the visit before this one, which touch() is about to overwrite
+            com.bachcter.velocityconduit.state.Visits.joined(player.getUniqueId(), this.store.lastSeen(player.getUniqueId()));
+            // markSeen is atomic, so two joins racing for the same player cannot both count as the first one
+            boolean first = this.store.markSeen(player.getUniqueId());
+            if (!first) {
+               this.store.touch(player.getUniqueId());
+            }
+
+            if (first) {
+               this.firstJoinConnections.add(player.getUniqueId());
+            } else {
+               this.firstJoinConnections.remove(player.getUniqueId());
+            }
+
+            // lets an admin name an offline player in /velocityconduit state ...
+            this.store.rememberName(player.getUniqueId(), player.getUsername());
+
+            if (first) {
+               this.fire(TriggerType.FIRST_JOIN, player, null, true);
+            }
+
+            this.fire(TriggerType.JOIN, player, null, first);
+            this.startIntervals(player);
+            // M17i: on an online-mode proxy Mojang has already checked the account; the option makes that the login
+            if (this.onlineModeAuth.getAsBoolean() && onlineMode(player)) {
+               this.authenticated(player, TriggerType.ONLINE_MODE_AUTH_SUCCESS, "premium", null);
+            }
+         } else {
+            this.fire(TriggerType.SERVER_SWITCH, player, previousServer, false);
+         }
+
+         // after join / server_switch, so a welcome that waited for this server runs after them
+         this.releasePendingAuth(player);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /** The player left the proxy. */
+   public void disconnected(Player player) {
+      try {
+         this.firstJoinConnections.remove(player.getUniqueId());
+         this.pendingAuth.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
+         this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
+         this.intervals.remove(player.getUniqueId());
+         this.store.touch(player.getUniqueId());
+         this.store.rememberName(player.getUniqueId(), player.getUsername());
+         this.fire(TriggerType.DISCONNECT, player, null, false);
+         com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId());
+         this.locales.remove(player.getUniqueId());
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /**
+    * A login source reports that the player is authenticated and can play.
+    *
+    * @param source one of the login events ({@code veloauth_auth_success}, {@code online_mode_auth_success},
+    *               {@code external_auth_success}); only that event's triggers run
+    * @param method one of login, register, totp, premium, session (lower-cased here; unknown values pass through)
+    * @param server the server the player can play on, or null/blank when the report does not say. When it names a
+    *               server the player is not on yet, the triggers run once they arrive there; otherwise at once.
+    */
+   public void authenticated(Player player, TriggerType source, String method, String server) {
+      try {
+         if (!LOGIN_EVENTS.contains(source)) {
+            throw new IllegalArgumentException(source + " is not a login event");
+         }
+
+         // One login per source per visit; a newer report from the same source may still replace one that waits for its server
+         AuthKey key = new AuthKey(player.getUniqueId(), source);
+         if (this.authenticatedVisits.contains(key)) {
+            return;
+         }
+
+         String how = method == null ? "" : method.trim().toLowerCase(Locale.ROOT);
+         String target = server == null ? "" : server.trim();
+         if (target.isEmpty() || this.isOn(player, target)) {
+            this.fireAuth(player, source, how);
+            return;
+         }
+
+         PendingAuth pending = new PendingAuth(how, target);
+         this.pendingAuth.put(key, pending);
+         // the player may have arrived between the check above and the put; whoever removes the entry runs it, once
+         if (this.isOn(player, pending.server) && this.pendingAuth.remove(key, pending)) {
+            this.fireAuth(player, source, how);
+            return;
+         }
+
+         this.scheduler.schedule(PENDING_AUTH_MILLIS, () -> this.pendingAuth.remove(key, pending));
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   private void releasePendingAuth(Player player) {
+      for (TriggerType source : LOGIN_EVENTS) {
+         AuthKey key = new AuthKey(player.getUniqueId(), source);
+         PendingAuth pending = this.pendingAuth.get(key);
+         if (pending != null && this.isOn(player, pending.server) && this.pendingAuth.remove(key, pending)) {
+            this.fireAuth(player, source, pending.method);
+         }
+      }
+   }
+
+   private void fireAuth(Player player, TriggerType source, String method) {
+      if (!this.authenticatedVisits.add(new AuthKey(player.getUniqueId(), source))) {
+         return;
+      }
+
+      this.fire(source, player, null, this.firstJoinConnections.contains(player.getUniqueId()), method);
+   }
+
+   private boolean isOn(Player player, String server) {
+      return player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).filter(server::equalsIgnoreCase).isPresent();
+   }
+
+   private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin) {
+      this.fire(type, player, previousServer, firstJoin, "");
+   }
+
+   private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod) {
+      this.fire(type, player, previousServer, firstJoin, authMethod, Map.of());
+   }
+
+   /**
+    * M17F: a backend server kicked the player or refused them. {@code reason} is the server's message as plain text
+    * (cut to 256 characters); it exists only for this run.
+    */
+   public void kicked(Player player, String server, String reason) {
+      try {
+         String text = reason == null ? "" : reason.replaceAll("[\\r\\n]+", " ").trim();
+         if (text.length() > 256) {
+            text = text.substring(0, 256);
+         }
+
+         this.fire(TriggerType.KICKED, player, null, false, "", Map.of("kicked_from", server == null ? "" : server, "kick_reason", text));
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /**
+    * M17F.2: a player answered a resource pack offer. {@code status} is loaded, declined, failed or discarded; only the
+    * triggers whose {@code pack_status} lists it (or that list none) run.
+    */
+   /** The logins already reported during this visit, per source (each login event runs once per visit). */
+   private final Set<AuthKey> authenticatedVisits = java.util.concurrent.ConcurrentHashMap.newKeySet();
+   /** M17i: integrations.online-mode-auth: an online-mode player counts as logged in on join. */
+   private volatile java.util.function.BooleanSupplier onlineModeAuth = () -> false;
+
+   /** M17i: where the online-mode-auth setting is read from (read on every join, so a reload applies a change). */
+   public void onlineModeAuth(java.util.function.BooleanSupplier setting) {
+      this.onlineModeAuth = setting == null ? () -> false : setting;
+   }
+
+   /** M17i: whether a player is online-mode as far as the proxy can tell; false when it cannot be read. */
+   static boolean onlineMode(Player player) {
+      try {
+         return player.isOnlineMode();
+      } catch (RuntimeException e) {
+         return false;
+      }
+   }
+
+   /** M17F.3: the language each online player's client last reported, to tell a real change from a repeat. */
+   private final Map<UUID, String> locales = new java.util.concurrent.ConcurrentHashMap<>();
+
+   /**
+    * M17F.3: a player's client sent its settings. Runs {@code locale_change} triggers only when the language differs
+    * from the one it reported before during this visit; the first report (on join) only notes it.
+    */
+   public void localeChanged(Player player, java.util.Locale locale) {
+      try {
+         String now = locale == null ? "" : locale.toString().toLowerCase(Locale.ROOT);
+         String before = this.locales.put(player.getUniqueId(), now);
+         // the client sends its settings on join and whenever any setting changes: only a new language counts
+         if (before == null || before.equals(now) || now.isEmpty()) {
+            return;
+         }
+
+         this.fire(TriggerType.LOCALE_CHANGE, player, null, false, "", Map.of("previous_locale", before));
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   public void resourcePack(Player player, String status) {
+      try {
+         this.fire(TriggerType.RESOURCE_PACK, player, null, false, "", Map.of("pack_status", status), trigger -> trigger.matchesPackStatus(status));
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /**
+    * M17F.2: a backend server was added ({@code added}) or removed. Runs the proxy-wide triggers of that event with
+    * {@code %server%}; their proxy conditions see {@code onlinePlayers}.
+    */
+   public void serverChanged(String server, boolean added, int onlinePlayers) {
+      this.proxyEvent(added ? TriggerType.SERVER_REGISTERED : TriggerType.SERVER_UNREGISTERED, onlinePlayers, Map.of("server", server == null ? "" : server));
+   }
+
+   /** M17i: an event of the proxy itself (start, reload, shutdown): runs its proxy-wide triggers. */
+   public void proxyEvent(TriggerType type, int onlinePlayers, Map<String, String> values) {
+      try {
+         for (Trigger trigger : this.live.set().get(type)) {
+            try {
+               this.runProxyWide(trigger, type, Math.max(0, onlinePlayers), values == null ? Map.of() : values);
+            } catch (Exception e) {
+               this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+            }
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.proxyClockFailed"), e);
+      }
+   }
+
+   /** M17i: the player's client reported its brand. */
+   public void brandReceived(Player player) {
+      try {
+         this.fire(TriggerType.BRAND_RECEIVED, player, null, false, "", Map.of());
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /**
+    * M17i: a player who is on {@code previous} is about to move to {@code target}. Every matching server_connect trigger
+    * runs (its conditions see the server the player is still on); the names of those with {@code cancel: true} are
+    * returned, and the caller stops the move. The first server of a visit is not a move and runs nothing.
+    */
+   public List<String> serverConnecting(Player player, String target, String previous) {
+      Live current = this.live;
+      List<Trigger> listening = current.set().get(TriggerType.SERVER_CONNECT);
+      if (listening.isEmpty() || player == null || previous == null || target == null) {
+         return List.of();
+      }
+
+      Map<String, String> variables = Map.of("trigger", TriggerType.SERVER_CONNECT.id, "first_join", "false", "previous_server", previous,
+         "auth_method", "", "target_server", target);
+      ExecutionContext context = new ExecutionContext(player, variables::get);
+      ConditionContext conditionContext = new ConditionContext(player.getUsername(), lower(previous), null, false, player::hasPermission, "",
+         player.getUniqueId(), protocol(player), locale(player), brand(player));
+      List<String> cancelling = new ArrayList<>();
+      for (Trigger trigger : listening) {
+         ChainRun run = null;
+         try {
+            if (!trigger.matchesServers(previous, target) || this.evaluate(trigger, player, conditionContext) != null) {
+               continue;
+            }
+
+            if (trigger.cancel()) {
+               cancelling.add(trigger.name());
+            }
+
+            run = new ChainRun(current.chain(), trigger, conditionContext);
+            run.takeRun();
+            this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+         } catch (StackOverflowError overflow) {
+            if (run != null) {
+               this.outOfStack(run, trigger);
+            }
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         }
+      }
+
+      return cancelling;
+   }
+
+   private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra) {
+      this.fire(type, player, previousServer, firstJoin, authMethod, extra, trigger -> true);
+   }
+
+   private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
+                     java.util.function.Predicate<Trigger> wanted) {
+      Live current = this.live;
+      List<Trigger> listening = current.set().get(type);
+      if (listening.isEmpty()) {
+         return;
+      }
+
+      String currentServer = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+      Map<String, String> variables = new java.util.HashMap<>(Map.of(
+         "trigger", type.id, "first_join", String.valueOf(firstJoin), "previous_server", previousServer == null ? "" : previousServer,
+         "auth_method", authMethod
+      ));
+      variables.putAll(extra);
+      ExecutionContext context = new ExecutionContext(player, variables::get);
+      ConditionContext conditionContext = new ConditionContext(
+         player.getUsername(), lower(currentServer), lower(previousServer), firstJoin, player::hasPermission, authMethod,
+         player.getUniqueId(), protocol(player), locale(player), brand(player)
+      );
+
+      for (Trigger trigger : listening) {
+         ChainRun run = null;
+         try {
+            if (type == TriggerType.SERVER_SWITCH && !trigger.matchesServers(previousServer, currentServer)) {
+               continue;
+            }
+
+            if (!wanted.test(trigger)) {
+               continue;
+            }
+
+            if (this.evaluate(trigger, player, conditionContext) != null) {
+               continue;
+            }
+
+            // each trigger an event starts is the root of its own chain, with its own run budget and stop flag
+            run = new ChainRun(current.chain(), trigger, conditionContext);
+            run.takeRun();
+            this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+         } catch (StackOverflowError overflow) {
+            if (run != null) {
+               this.outOfStack(run, trigger);
+            }
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         }
+      }
+   }
+
+   /**
+    * M17F: a player is about to run a command ({@code line} without its leading '/'). Every {@code on: command} trigger
+    * whose patterns match and whose conditions and limits pass runs, as for any other event; the decision is made here,
+    * synchronously, before the command runs.
+    *
+    * @return the names of the triggers that ran with {@code cancel: true}; the caller stops the command when it may
+    */
+   public List<String> command(Player player, String line) {
+      Live current = this.live;
+      List<Trigger> listening = current.set().get(TriggerType.COMMAND);
+      if (listening.isEmpty() || player == null) {
+         return List.of();
+      }
+
+      String text = line == null ? "" : line.trim().replaceFirst("^/+", "");
+      String name = (text.contains(" ") ? text.substring(0, text.indexOf(' ')) : text).toLowerCase(Locale.ROOT);
+      String currentServer = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+      // Only the command's name reaches the actions; its arguments are matched against and then forgotten.
+      Map<String, String> variables = Map.of(
+         "trigger", TriggerType.COMMAND.id, "first_join", "false", "previous_server", "", "auth_method", "", "command", name
+      );
+      ExecutionContext context = new ExecutionContext(player, variables::get);
+      ConditionContext conditionContext = new ConditionContext(
+         player.getUsername(), lower(currentServer), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player)
+      );
+      // decision 4: the arguments reach the actions only for a trigger that asks for them, as plain text
+      String args = text.contains(" ") ? text.substring(text.indexOf(' ') + 1).trim() : "";
+      if (args.length() > 256) {
+         args = args.substring(0, 256);
+      }
+
+      ExecutionContext withArguments = context.withValues(Map.of("command_args", args));
+      List<String> cancelling = new ArrayList<>();
+      for (Trigger trigger : listening) {
+         ChainRun run = null;
+         try {
+            if (!trigger.matchesCommand(text) || this.evaluate(trigger, player, conditionContext) != null) {
+               continue;
+            }
+
+            if (trigger.cancel()) {
+               cancelling.add(trigger.name());
+            }
+
+            run = new ChainRun(current.chain(), trigger, conditionContext);
+            run.takeRun();
+            this.runActions(trigger, (trigger.arguments() ? withArguments : context).withChain(new ChainContext(run, this, List.of(trigger.name()))));
+         } catch (StackOverflowError overflow) {
+            if (run != null) {
+               this.outOfStack(run, trigger);
+            }
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         }
+      }
+
+      return cancelling;
+   }
+
+   private final java.util.Set<String> warnedNotStopped = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+   /**
+    * M17F: a command that triggers asked to stop ran anyway. Said once per trigger and reason, so a busy command cannot
+    * flood the console. {@code messageKey} names the reason (signed arguments, the plugin's own command, unknown).
+    */
+   public void commandNotStopped(List<String> triggers, String command, String messageKey) {
+      for (String trigger : triggers) {
+         if (this.warnedNotStopped.add(trigger + "\u0000" + messageKey)) {
+            this.onError.accept(Messages.server(messageKey, "trigger", trigger, "command", command), null);
+         }
+      }
+   }
+
+   /** The conditions first, then the limits, the same for an event and for a call. @return null when it may start */
+   private Refusal evaluate(Trigger trigger, Player player, ConditionContext conditions) {
+      if (!trigger.condition().test(conditions)) {
+         return Refusal.CONDITIONS;
+      }
+
+      if (trigger.limited() && !this.store.tryClaim(player.getUniqueId(), trigger.stateKey(), trigger.cooldownMillis(), trigger.maxTimes())) {
+         boolean spent = trigger.maxTimes() > 0 && this.store.runCount(player.getUniqueId(), trigger.stateKey()) >= trigger.maxTimes();
+         return spent ? Refusal.MAX_TIMES : Refusal.COOLDOWN;
+      }
+
+      return null;
+   }
+
+   private void runActions(Trigger trigger, ExecutionContext context) {
+      int[] nesting = NESTING.get();
+      nesting[0]++;
+      try {
+         trigger.actions().runWithHandlers(
+            context,
+            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onFailure()),
+            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onError())
+         );
+      } finally {
+         nesting[0]--;
+      }
+   }
+
+   private boolean handleIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue, ActionSequence handler) {
+      if (handler == null) {
+         // Keep the legacy ActionSequence fallback logging path when no trigger-local handler exists.
+         return false;
+      }
+
+      Map<String, String> values = Map.of(
+         "failed_action", actionName(issue.action()),
+         "failed_command", issue.action() instanceof CommandAction command ? command.command() : "",
+         "failure_reason", failureReason(context, issue.outcome()),
+         "error", formatError(context, issue.outcome().error())
+      );
+      try {
+         handler.run(context.withValues(values));
+      } catch (Exception e) {
+         this.onError.accept(
+            Messages.server("log.trigger.handlerFailed", "trigger", trigger.name(), "file", trigger.file()),
+            e
+         );
+      }
+      return true;
+   }
+
+   private static String actionName(com.bachcter.velocityconduit.actions.Action action) {
+      if (action instanceof CommandAction command) {
+         return switch (command.mode()) {
+            case CONSOLE -> "console_command";
+            case PLAYER_PROXY, PLAYER_BACKEND -> "player_command";
+         };
+      }
+      if (action instanceof com.bachcter.velocityconduit.actions.RunTriggerAction) {
+         return "run_trigger";
+      }
+
+      if (action instanceof com.bachcter.velocityconduit.actions.RunRandomAction) {
+         return "run_random";
+      }
+      String name = action.getClass().getSimpleName();
+      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
+   }
+
+   /** The failure reason in the language of the player the handler runs for (the server's language without one). */
+   private static String failureReason(ExecutionContext context, com.bachcter.velocityconduit.actions.ActionOutcome outcome) {
+      if (outcome.text() == null) {
+         return outcome.message() == null ? "" : outcome.message();
+      }
+
+      Player player = context == null ? null : context.player();
+      return player == null ? com.bachcter.velocityconduit.i18n.Messages.server(outcome.text())
+         : com.bachcter.velocityconduit.i18n.Messages.render(player, outcome.text());
+   }
+
+   private static String formatError(ExecutionContext context, Throwable error) {
+      if (error == null) {
+         return "";
+      }
+      // A translatable runtime error is named by the standard exception it extends (IllegalStateException...).
+      String type = error instanceof com.bachcter.velocityconduit.i18n.Text.Localized
+         ? error.getClass().getSuperclass().getSimpleName() : error.getClass().getSimpleName();
+      String message = error.getMessage();
+      if (message != null && !message.isBlank() && error instanceof com.bachcter.velocityconduit.i18n.Text.Localized) {
+         Player player = context == null ? null : context.player();
+         com.bachcter.velocityconduit.i18n.Text text = com.bachcter.velocityconduit.i18n.Text.of(error);
+         message = player == null ? com.bachcter.velocityconduit.i18n.Messages.server(text) : com.bachcter.velocityconduit.i18n.Messages.render(player, text);
+      }
+      return message == null || message.isBlank() ? type : type + ": " + message;
+   }
+
+   // ---------------------------------------------------------------- interval
+
+   /** The player joined the proxy: starts their timers (one 'every' from now, or at once with 'start: join'). */
+   private void startIntervals(Player player) {
+      List<Trigger> list = this.live.set().playerIntervals();
+      if (list.isEmpty()) {
+         return;
+      }
+
+      long now = this.clock.getAsLong();
+      Map<String, long[]> timers = new ConcurrentHashMap<>();
+      for (Trigger trigger : list) {
+         timers.put(trigger.stateKey(), new long[]{trigger.startOnJoin() ? now : now + trigger.everyMillis(), trigger.everyMillis()});
+      }
+
+      this.intervals.put(player.getUniqueId(), timers);
+   }
+
+   /** One tick of the interval clock, with the system clock. Call about once a second. */
+   public void tick(Collection<? extends Player> players) {
+      this.tick(players, this.clock.getAsLong());
+   }
+
+   /**
+    * One tick of the interval clock: runs every interval trigger that is due for a player who is online and on a
+    * server. A player or trigger the timers do not know yet (a reload added the trigger) starts counting from now.
+    * Never throws.
+    */
+   public void tick(Collection<? extends Player> players, long now) {
+      Live current = this.live;
+      List<Player> online = new ArrayList<>(players);
+      this.tickProxyWide(current, now, online.size());
+
+      try {
+         List<Trigger> list = current.set().playerIntervals();
+         if (list.isEmpty()) {
+            this.intervals.clear();
+            return;
+         }
+
+         Set<UUID> ids = new java.util.HashSet<>();
+         Set<String> keys = new java.util.HashSet<>();
+         for (Trigger trigger : list) {
+            keys.add(trigger.stateKey());
+         }
+
+         for (Player player : online) {
+            ids.add(player.getUniqueId());
+            try {
+               this.tickPlayer(current, list, keys, player, now);
+            } catch (Exception e) {
+               this.onError.accept(Messages.server("log.trigger.intervalFailed", "username", player.getUsername()), e);
+            }
+         }
+
+         this.intervals.keySet().removeIf(id -> !ids.contains(id));
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.intervalClockFailed"), e);
+      }
+   }
+
+   private void tickPlayer(Live current, List<Trigger> list, Set<String> keys, Player player, long now) {
+      if (!player.isActive()) {
+         return;
+      }
+
+      String server = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+      if (server == null) {
+         return;
+      }
+
+      Map<String, long[]> timers = this.intervals.computeIfAbsent(player.getUniqueId(), id -> new ConcurrentHashMap<>());
+      timers.keySet().removeIf(key -> !keys.contains(key));
+
+      for (Trigger trigger : list) {
+         long[] timer = timers.get(trigger.stateKey());
+         if (timer == null || timer[1] != trigger.everyMillis()) {
+            timers.put(trigger.stateKey(), new long[]{now + trigger.everyMillis(), trigger.everyMillis()});
+            continue;
+         }
+
+         if (now < timer[0]) {
+            continue;
+         }
+
+         timer[0] = now + trigger.everyMillis();
+         this.runInterval(current, trigger, player, server);
+      }
+   }
+
+   private void runInterval(Live current, Trigger trigger, Player player, String server) {
+      ChainRun run = null;
+      try {
+         Map<String, String> variables = Map.of("trigger", TriggerType.INTERVAL.id, "first_join", "false", "previous_server", "", "auth_method", "");
+         ExecutionContext context = new ExecutionContext(player, variables::get);
+         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(server), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
+         if (this.evaluate(trigger, player, conditions) != null) {
+            return;
+         }
+
+         run = new ChainRun(current.chain(), trigger, conditions);
+         run.takeRun();
+         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+      } catch (StackOverflowError overflow) {
+         if (run != null) {
+            this.outOfStack(run, trigger);
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+      }
+   }
+
+   // ---------------------------------------------------------------- triggers without a player
+
+   /** Runs the schedule triggers and the proxy-wide interval triggers that are due. Never throws. */
+   private void tickProxyWide(Live current, long now, int onlinePlayers) {
+      try {
+         List<Trigger> list = current.set().proxyWide();
+         Set<String> scheduleKeys = new java.util.HashSet<>();
+         Set<String> intervalKeys = new java.util.HashSet<>();
+         for (Trigger trigger : list) {
+            if (trigger.schedule() != null) {
+               scheduleKeys.add(trigger.stateKey());
+            } else if (trigger.listensToInterval()) {
+               intervalKeys.add(trigger.stateKey());
+            }
+         }
+
+         // a trigger that was removed, or changed to the other kind, starts from scratch if it comes back
+         this.scheduleMinutes.keySet().removeIf(key -> !scheduleKeys.contains(key));
+         this.scheduleFired.keySet().removeIf(key -> !scheduleKeys.contains(key));
+         this.proxyTimers.keySet().removeIf(key -> !intervalKeys.contains(key));
+
+         long minute = Math.floorDiv(now, 60_000L);
+         for (Trigger trigger : list) {
+            try {
+               if (trigger.schedule() != null) {
+                  this.tickSchedule(trigger, now, minute, onlinePlayers);
+               } else if (trigger.listensToInterval()) {
+                  // M17F.2: proxy-wide event triggers (server_registered …) have no clock; their event runs them
+                  this.tickProxyInterval(trigger, now, onlinePlayers);
+               }
+            } catch (Exception e) {
+               this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+            }
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.proxyClockFailed"), e);
+      }
+   }
+
+   private void tickSchedule(Trigger trigger, long now, long minute, int onlinePlayers) {
+      Long last = this.scheduleMinutes.put(trigger.stateKey(), minute);
+      // the first look only notes the minute: a trigger loaded during 21:30 does not run for that minute
+      if (last == null || last == minute) {
+         return;
+      }
+
+      ZonedDateTime moment = Instant.ofEpochMilli(now).atZone(trigger.schedule().zone());
+      if (!trigger.schedule().matches(moment)) {
+         return;
+      }
+
+      // when daylight saving time ends, the same local minute comes twice; the second one does not run it again
+      LocalDateTime local = moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES);
+      if (!local.equals(this.scheduleFired.put(trigger.stateKey(), local))) {
+         this.runProxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers);
+      }
+   }
+
+   private void tickProxyInterval(Trigger trigger, long now, int onlinePlayers) {
+      long[] timer = this.proxyTimers.get(trigger.stateKey());
+      if (timer == null || timer[1] != trigger.everyMillis()) {
+         this.proxyTimers.put(trigger.stateKey(), new long[]{now + trigger.everyMillis(), trigger.everyMillis()});
+         return;
+      }
+
+      if (now < timer[0]) {
+         return;
+      }
+
+      timer[0] = now + trigger.everyMillis();
+      this.runProxyWide(trigger, TriggerType.INTERVAL, onlinePlayers);
+   }
+
+   private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers) {
+      this.runProxyWide(trigger, type, onlinePlayers, Map.of());
+   }
+
+   private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers, Map<String, String> extra) {
+      if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers))) {
+         return;
+      }
+
+      Map<String, String> variables = new java.util.HashMap<>(extra);
+      variables.put("trigger", type.id);
+      this.runActions(trigger, ExecutionContext.forProxy(variables::get));
+   }
+   // ---------------------------------------------------------------- chains
+   /** A 'run_trigger' step or a 'then' entry of the trigger whose link is given. */
+   void call(ChainContext from, String targetName, ExecutionContext context) {
+      try {
+         this.attempt(from, targetName, context, 0);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.chainCallFailed", "targetName", targetName), e);
+      }
+   }
+
+   /**
+    * One try to start the called trigger.
+    *
+    * @param tried 0 for the call itself, then 1, 2, ... for each retry; only the call counts against chain.max-runs
+    */
+   private void attempt(ChainContext from, String targetName, ExecutionContext context, int tried) {
+      ChainRun run = from.run();
+      if (run.aborted()) {
+         return;
+      }
+
+      // waiting for a retry is like a delay: when the player left meanwhile, the rest is dropped
+      if (tried > 0 && !context.player().isActive()) {
+         return;
+      }
+
+      // looked up now, in the live set, so a reload between the call and a retry is honoured
+      TriggerSet set = this.live.set();
+      String caller = from.path().get(from.path().size() - 1);
+      Trigger target = set.find(targetName);
+      if (target == null) {
+         this.abort(run, Messages.server("log.trigger.chainMissing", "target", targetName, "caller", caller));
+         return;
+      }
+
+      if (!target.listensToChain()) {
+         this.abort(run, Messages.server("log.trigger.chainNoEvent", "target", target.name(), "caller", caller));
+         return;
+      }
+
+      if (tried == 0 && !run.takeRun()) {
+         this.limit(run, Messages.server("log.trigger.limitRuns", "count", run.settings().maxRuns()));
+         return;
+      }
+
+      List<String> path = extend(from.path(), target.name());
+      if (set.graph().depthOf(path) > run.settings().maxDepth()) {
+         this.limit(run, Messages.server("log.trigger.limitDepth", "count", run.settings().maxDepth()));
+         return;
+      }
+
+      Refusal refusal = this.evaluate(target, context.player(), run.conditions());
+      if (refusal == null) {
+         this.start(run, target, path, context);
+      } else if (refusal.mayChange && tried < run.settings().retries()) {
+         this.scheduler.schedule(run.settings().retryDelayMillis(), () -> {
+            try {
+               this.attempt(from, targetName, context, tried + 1);
+            } catch (StackOverflowError overflow) {
+               this.outOfStack(run, target);
+            } catch (Exception e) {
+               this.onError.accept(Messages.server("log.trigger.chainRetryFailed", "targetName", targetName), e);
+            }
+         });
+      } else {
+         this.refused(from, target, context, refusal);
+      }
+   }
+
+   private void start(ChainRun run, Trigger target, List<String> path, ExecutionContext context) {
+      ExecutionContext inner = context.withChain(new ChainContext(run, this, path));
+      if (NESTING.get()[0] >= MAX_NESTING) {
+         // many triggers started inside one another without a pause: go on with a fresh stack instead of a deeper one
+         this.scheduler.schedule(0L, () -> {
+            try {
+               this.runActions(target, inner);
+            } catch (StackOverflowError overflow) {
+               this.outOfStack(run, target);
+            } catch (Exception e) {
+               this.onError.accept(Messages.server("log.trigger.failedTarget", "target", target.name(), "file", target.file()), e);
+            }
+         });
+         return;
+      }
+
+      try {
+         this.runActions(target, inner);
+      } catch (StackOverflowError overflow) {
+         this.outOfStack(run, target);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.failedTarget", "target", target.name(), "file", target.file()), e);
+      }
+   }
+
+   /** The call was refused for good (no retry left, or one that cannot help). */
+   private void refused(ChainContext from, Trigger target, ExecutionContext context, Refusal refusal) {
+      ChainRun run = from.run();
+      ChainGraph graph = this.live.set().graph();
+      String head = null;
+
+      // inside a loop, the first trigger of that loop on the way here is where the loop starts over
+      if (graph.inLoop(target.name())) {
+         for (String name : from.path()) {
+            if (graph.group(name) == graph.group(target.name())) {
+               head = name;
+               break;
+            }
+         }
+      }
+
+      String caller = from.path().get(from.path().size() - 1);
+      if (head == null) {
+         this.abort(run, Messages.server("log.trigger.chainRefused", "target", target.name(), "caller", caller, "reason", Messages.server(refusal.reason)));
+      } else if (!ChainGraph.key(head).equals(ChainGraph.key(target.name()))) {
+         // a later trigger of the loop was refused: start over at the first one (a new call, so it counts and is checked)
+         this.attempt(from, head, context, 0);
+      }
+      // else: the first trigger of the loop does not want to start again, which is how a loop ends
+   }
+
+   /** Stops the whole chain, once, with the reason in the log. */
+   private void abort(ChainRun run, String reason) {
+      if (run.abort()) {
+         this.onError.accept(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(), "reason", reason), null);
+      }
+   }
+
+   /**
+    * A chain used up the Java stack instead of reaching one of its own limits. It is reported as a stopped chain
+    * (once) so a chain is never truncated silently, and the caller continues; the message is built before the stop
+    * flag is set, so when the stack is still too tight to build it the overflow reaches a shallower handler that
+    * reports it there.
+    */
+   private void outOfStack(ChainRun run, Trigger trigger) {
+      String message = Messages.server("log.trigger.outOfStack", "rootLabel", run.rootLabel(), "target", trigger.name(), "file", trigger.file());
+      if (run.abort()) {
+         this.onError.accept(message, null);
+      }
+   }
+
+   /** A limit was reached; that branch ends and the log says so once per event. */
+   private void limit(ChainRun run, String limit) {
+      if (run.firstLimitReport()) {
+         this.onError.accept(Messages.server("log.trigger.chainLimit", "rootLabel", run.rootLabel(), "limit", limit), null);
+      }
+   }
+
+   /** The path with the trigger added; when it is already on the path (a loop turning), the path goes back to it. */
+   private static List<String> extend(List<String> path, String name) {
+      String key = ChainGraph.key(name);
+
+      for (int index = 0; index < path.size(); index++) {
+         if (ChainGraph.key(path.get(index)).equals(key)) {
+            return new ArrayList<>(path.subList(0, index + 1));
+         }
+      }
+
+      List<String> longer = new ArrayList<>(path);
+      longer.add(name);
+      return longer;
+   }
+
+   /** M17F.2: the client's language as conditions read it ({@code vi_vn}), or null. */
+   public static String locale(Player player) {
+      try {
+         java.util.Locale locale = player.getEffectiveLocale();
+         return locale == null ? null : locale.toString().toLowerCase(Locale.ROOT);
+      } catch (RuntimeException e) {
+         return null;
+      }
+   }
+
+   /** M17F.2: the client's brand, lower case, or null before the client has sent it. */
+   public static String brand(Player player) {
+      try {
+         String brand = player.getClientBrand();
+         return brand == null ? null : brand.trim().toLowerCase(Locale.ROOT);
+      } catch (RuntimeException e) {
+         return null;
+      }
+   }
+
+   /** M17F: the protocol number of the player's client, or -1 when it cannot be read. */
+   public static int protocol(Player player) {
+      try {
+         return player.getProtocolVersion() == null ? -1 : player.getProtocolVersion().getProtocol();
+      } catch (RuntimeException e) {
+         return -1;
+      }
+   }
+
+   private static String lower(String text) {
+      return text == null ? null : text.toLowerCase(Locale.ROOT);
+   }
+}

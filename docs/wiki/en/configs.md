@@ -1,0 +1,39 @@
+# Configs tab
+
+The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`. It exists only in Weditor; the in-game chat editor and the console do not offer it.
+
+## Supported settings
+
+| YAML path | Allowed values | Default |
+|---|---|---|
+| `state.prune-after` | `off`, or a duration of at least `1d` | `off` |
+| `chain.max-depth` | 1–32 | 8 |
+| `chain.max-runs` | 1–500 | 32 |
+| `chain.retries` | 0–10 | 3 |
+| `chain.retry-delay` | 100ms–5m | 1s |
+| `editor.backups.max-per-file` | 1–100 (zero is not allowed) | 20 |
+
+Each field shows its description, the current value, the default and the allowed range. A key that is absent from the file uses its default; the tab says so instead of pretending the default is written in the file.
+
+## How a change is saved
+
+1. Type a new value. The change stays in the page until you press **Review & apply**.
+2. Review lists every changed path with its old and new value.
+3. **Confirm & apply** patches only those values. Comments, key order and unknown keys are kept. A backup is created first, the configuration is reloaded, and a rejected reload restores the previous file.
+
+If `config.yaml` changed on disk after you opened the tab, the review is refused. Refresh and repeat the edit.
+
+## Why editor.web.* is read-only
+
+The **Web editor connection & security** group shows every `editor.web.*` value for reference only. Changing the bind address, port, public URL, session timings or trusted proxies from the browser could cut off the very session making the change or weaken its security. The server rejects such changes even when the request does not come from this page.
+
+To change these values:
+
+1. Edit `config.yaml` directly on the server.
+2. Run `/velocityconduit reload`. A change to the bind address or port stops the running listener.
+3. Run `/velocityconduit weditor start` for a new link.
+
+## Not here on purpose
+
+- `settings.useLegacyColours` is deprecated and ignored. Message format is detected per message; see [Message formats](text-formats).
+- Commands and triggers are edited in their own tabs, never from Configs.

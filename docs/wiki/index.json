@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "start"
+    },
+    {
+      "id": "editor"
+    },
+    {
+      "id": "reference"
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "group": "start",
+      "status": "ready"
+    },
+    {
+      "id": "connecting",
+      "group": "start",
+      "status": "ready"
+    },
+    {
+      "id": "editor",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "workflows",
+      "group": "editor",
+      "status": "ready",
+      "source": "builtin-help"
+    },
+    {
+      "id": "configs",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "text-formats",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "import-export",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "backups",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "integrations",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "language",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
+      "id": "command-types",
+      "group": "reference",
+      "status": "ready",
+      "source": "registry",
+      "kind": "commandTypes"
+    },
+    {
+      "id": "action-types",
+      "group": "reference",
+      "status": "ready",
+      "source": "registry",
+      "kind": "actionTypes"
+    },
+    {
+      "id": "trigger-events",
+      "group": "reference",
+      "status": "ready",
+      "source": "registry",
+      "kind": "events"
+    },
+    {
+      "id": "conditions",
+      "group": "reference",
+      "status": "ready",
+      "source": "registry",
+      "kind": "conditions"
+    },
+    {
+      "id": "chains",
+      "group": "reference",
+      "status": "ready"
+    },
+    {
+      "id": "placeholders",
+      "group": "reference",
+      "status": "ready",
+      "source": "registry",
+      "kind": "placeholders"
+    },
+    {
+      "id": "examples",
+      "group": "reference",
+      "status": "ready"
+    }
+  ]
+}

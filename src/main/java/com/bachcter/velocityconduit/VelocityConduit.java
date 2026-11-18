@@ -1,0 +1,468 @@
+package com.bachcter.velocityconduit;
+
+import com.google.inject.Inject;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.velocitypowered.api.command.BrigadierCommand;
+import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.plugin.Dependency;
+import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import com.velocitypowered.api.proxy.ProxyServer;
+import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.commands.EditorCommand;
+import com.bachcter.velocityconduit.commands.IntegrationsCommand;
+import com.bachcter.velocityconduit.commands.ReloadCommand;
+import com.bachcter.velocityconduit.commands.StateCommand;
+import com.bachcter.velocityconduit.commands.WebCommand;
+import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.configs.ConfigManager;
+import com.bachcter.velocityconduit.editor.DefinitionCatalog;
+import com.bachcter.velocityconduit.editor.DraftTarget;
+import com.bachcter.velocityconduit.editor.DraftValidator;
+import com.bachcter.velocityconduit.editor.EditorActor;
+import com.bachcter.velocityconduit.editor.EditorBrowser;
+import com.bachcter.velocityconduit.editor.EditorService;
+import com.bachcter.velocityconduit.integration.Integration;
+import com.bachcter.velocityconduit.integration.IntegrationManager;
+import com.bachcter.velocityconduit.state.JsonStateStore;
+import com.bachcter.velocityconduit.state.PruneTask;
+import com.bachcter.velocityconduit.state.StateStore;
+import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.triggers.TriggerListener;
+import com.bachcter.velocityconduit.triggers.TriggerManager;
+import com.bachcter.velocityconduit.util.StartupConsole;
+import com.bachcter.velocityconduit.util.Usefuls;
+import com.bachcter.velocityconduit.web.WebActors;
+import com.bachcter.velocityconduit.web.WebServer;
+import com.bachcter.velocityconduit.web.WebSessions;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.slf4j.Logger;
+
+@Plugin(
+   id = "velocityconduit",
+   name = "VelocityConduit",
+   version = "1.2.0-beta.8",
+   description = "Configurable commands and event-driven triggers for the Velocity proxy. Originally inspired by VelocityCommands by Daniel Banks (Dann).",
+   url = "https://github.com/AnyaChann/VelocityConduit",
+   authors = {"BachCter"},
+   dependencies = {@Dependency(id = "veloauth", optional = true)}
+)
+public class VelocityConduit {
+   public static final String VERSION = "1.2.0-beta.8";
+   public static VelocityConduit instance;
+   ConfigManager configManager;
+   /** The short alias of {@code /velocityconduit}. */
+   static final String SHORT_ALIAS = "vc";
+   CommandsManager commandsManager;
+   TriggerManager triggerManager;
+   StateStore stateStore;
+   EditorService editorService;
+   private com.bachcter.velocityconduit.editor.DraftJournal draftJournal;
+   EditorBrowser editorBrowser;
+   WebServer webServer;
+   private EditorCommand editorCommand;
+   @Inject
+   private Logger logger;
+   private final DebugLog debugLog = new DebugLog(message -> {
+      if (this.logger != null) {
+         this.logger.info(message);
+      }
+   });
+   @Inject
+   private ProxyServer proxy;
+   @DataDirectory
+   @Inject
+   private Path dataDirectory;
+   private RegistrySet registries;
+   private IntegrationManager integrations;
+
+   @Subscribe
+   public void onProxyInitialization(ProxyInitializeEvent event) {
+      instance = this;
+      Messages.preload(this.dataDirectory);
+      StartupConsole.begin(VERSION);
+      StartupConsole.section(Messages.server("log.startup.configuration"));
+      this.configManager = new ConfigManager(this);
+      com.bachcter.velocityconduit.i18n.Messages.install(this.configManager::getLanguages, this.configManager::getLanguageSettings);
+      // The trigger manager must exist before the commands manager: loading validates both kinds together.
+      this.stateStore = JsonStateStore.open(InternalFiles.resolve(this.dataDirectory, "state.json"), ActionSequence.proxyScheduler(), (message, error) -> this.logger.error(message, error));
+      com.bachcter.velocityconduit.state.PlayerVars.install(this.stateStore);
+      // Gate A: one immutable RegistrySet, built here and handed to everything that needs a domain vocabulary.
+      // M16a: integrations are discovered before the registries are built (so later parts can contribute vocabulary) and
+      // started once the trigger runtime exists. Discovery never throws; a broken integration is reported and left unbound.
+      StartupConsole.section(Messages.server("log.startup.integrations"));
+      this.integrations = IntegrationManager.builtIns(new Integration.Context(this, this.proxy, this.logger), this.configManager::getIntegrationSettings);
+      this.integrations.discover();
+      RegistrySet.Builder vocabulary = RegistrySet.coreBuilder();
+      this.integrations.contribute(vocabulary);
+      this.registries = vocabulary.build();
+      this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
+      com.bachcter.velocityconduit.registry.Clocks.markStarted();
+      // M17i: integrations.online-mode-auth, read on every join so a reload applies it
+      this.triggerManager.onlineModeAuth(() -> this.configManager.getIntegrationSettings().onlineModeAuth());
+      this.proxy.getEventManager().register(this, new TriggerListener(this.triggerManager));
+      try {
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ServerEventsListener(this.triggerManager, this.proxy::getPlayerCount));
+      } catch (LinkageError | RuntimeException old) {
+         // M17F.2: a Velocity without ServerRegisteredEvent: server_registered / server_unregistered triggers never run
+         Usefuls.log(Messages.server("log.trigger.serverEventsUnavailable"));
+      }
+
+      // M17i: newer events, each in a listener of its own so an older Velocity only loses that one
+      try {
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.LifecycleListener(this.triggerManager, this.proxy::getPlayerCount));
+      } catch (LinkageError | RuntimeException old) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "proxy_reload, proxy_shutdown"));
+      }
+
+      try {
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.BrandListener(this.triggerManager));
+      } catch (LinkageError | RuntimeException old) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "brand_received"));
+      }
+      // Before the first load below, so triggers that listen to veloauth_auth_success only get the "VeloAuth missing" warning when it is true.
+      this.triggerManager.integrations(this.integrations::report);
+      this.integrations.start(new Integration.Services((player, method, server) -> this.triggerManager.authenticated(player, com.bachcter.velocityconduit.triggers.TriggerType.VELOAUTH_AUTH_SUCCESS, method, server)));
+      this.announceIntegrations();
+      this.commandsManager = new CommandsManager(this, this.registries);
+      // M8a-2 foundation: sessions, permissions, draft validation and the safe writer. The chat browser/CRUD (M8b)
+      // drives it; nothing here registers commands or executes actions.
+      this.editorService = new EditorService(
+         this.dataDirectory,
+         () -> new DraftValidator.Context(
+            this.configManager.getSources(), this.configManager.getTriggerSources(), this.configManager.getChainSettings(), this.registries, this.integrations::report
+         ),
+         this.commandsManager::reload,
+         this.configManager::getBackupRetention
+      );
+      // M16f: Weditor's Configs page lists the integrations (read-only).
+      this.editorService.integrationsView(() -> com.bachcter.velocityconduit.integration.IntegrationView.describeAll(
+         this.integrations, this.registries, this.triggerManager.current().all()));
+      // M15c.5: optional draft journal (editor.drafts.journal, off by default). Restores drafts left by the previous run,
+      // then reconciles every few seconds; the setting is read on every pass, so a reload that turns it off deletes the files.
+      this.draftJournal = new com.bachcter.velocityconduit.editor.DraftJournal(
+         this.dataDirectory, this.editorService.sessions(), this.configManager::isDraftJournalEnabled, System::currentTimeMillis,
+         text -> this.logger.warn(Messages.server(text))
+      );
+      int restoredDrafts = this.draftJournal.restoreAll();
+      if (restoredDrafts > 0) {
+         this.logger.info(Messages.server("log.draftJournal.restored", "count", restoredDrafts));
+      }
+
+      this.proxy.getScheduler().buildTask(this, this.draftJournal::tick).delay(5, TimeUnit.SECONDS).repeat(5, TimeUnit.SECONDS).schedule();
+      // The web catalog re-reads YAML on disk for accurate Explorer counts; this is display-only and does not apply runtime config.
+      this.editorBrowser = new EditorBrowser(
+         this.editorService,
+         () -> new DefinitionCatalog(
+            this.configManager.readSourcesForEditor(DraftTarget.Kind.COMMAND),
+            this.configManager.readSourcesForEditor(DraftTarget.Kind.TRIGGER),
+            this.editorService.sources()
+         ),
+         this.registries
+      );
+      // M16: the event and condition pickers say when something needs an integration that is not active.
+      this.editorBrowser.integrationView(this.integrations::report);
+      // M10b: the web session and read-only visual browser. Off by default; a thin adapter over editorBrowser.
+      this.webServer = new WebServer(
+         this.editorBrowser,
+         new WebSessions(
+            this.configManager.getWebConfig().sessionTtlMillis(), this.configManager.getWebConfig().pairingTtlMillis(), System::currentTimeMillis
+         ),
+         this::resolveWebActor,
+         this.configManager::getWebConfig,
+         this.logger::info,
+         this.logger::warn
+      );
+      this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
+      this.webServer.setLanguages(this.configManager::getLanguages);
+      // Removes long-gone players from the trigger state when state.prune-after is set. The setting is read on every
+      // run, so a reload that changes it needs no rescheduling; with the default (off) a run does nothing.
+      PruneTask pruneTask = new PruneTask(
+         this.stateStore,
+         this.configManager::getPruneAfter,
+         id -> this.proxy.getPlayer(id).isPresent(),
+         System::currentTimeMillis,
+         message -> this.logger.info(message),
+         (message, error) -> this.logger.warn(message, error)
+      );
+      this.proxy.getScheduler().buildTask(this, pruneTask).delay(1, TimeUnit.MINUTES).repeat(6, TimeUnit.HOURS).schedule();
+      // Drives the interval and schedule triggers: one tick a second. The live trigger set is read on every tick, so a
+      // reload needs no rescheduling; with no such trigger a tick does nothing.
+      this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.tick(this.proxy.getAllPlayers())).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
+      // M17i: proxy_start, now that the triggers are loaded (the plugin starts inside the proxy's own start event)
+      this.triggerManager.proxyEvent(com.bachcter.velocityconduit.triggers.TriggerType.PROXY_START, this.proxy.getPlayerCount(), java.util.Map.of());
+      // Discards idle editor drafts. The sweep is thread-safe with command callbacks and disconnects, and any
+      // confirm/cancel token bound to a swept draft is dropped with it (M8 hardening, issue #7 item 4).
+      this.proxy.getScheduler().buildTask(this, () -> {
+         for (UUID expired : this.editorService.sessions().sweep(this.editorService.sessions().now())) {
+            if (this.editorCommand != null) {
+               this.editorCommand.clearOperation(expired);
+            }
+         }
+      }).delay(1, TimeUnit.MINUTES).repeat(1, TimeUnit.MINUTES).schedule();
+      LiteralArgumentBuilder<CommandSource> baseCommands = BrigadierCommand.literalArgumentBuilder("velocityconduit")
+         .requires(source -> source.hasPermission("velocityconduit.admin"))
+         .executes(context -> {
+            context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.available", "commands", "<info | commands | triggers | reload | state | auth | editor | weditor (alias web) | debug>"))));
+            return 1;
+         })
+         .then(
+            LiteralArgumentBuilder.<CommandSource>literal("info")
+               .executes(context -> {
+                  context.getSource().sendMessage(
+                     Usefuls.PREFIX
+                        .append(
+                           Component.text("VelocityConduit", NamedTextColor.GOLD)
+                              .append(Component.newline())
+                              .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.version", "version", VERSION), NamedTextColor.WHITE))
+                              .append(Component.newline())
+                              .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.maintainer", "name", "BachCter"), NamedTextColor.AQUA))
+                        )
+                  );
+                  return 1;
+               })
+         )
+         .then(
+            LiteralArgumentBuilder.<CommandSource>literal("commands")
+               .executes(context -> {
+                  List<TextComponent> commandOutput = this.commandsManager
+                     .getCommands()
+                     .stream()
+                     .map(
+                        cmd -> (TextComponent)Component.text(cmd.name, NamedTextColor.GOLD)
+                           .hoverEvent(HoverEvent.showText(Component.text(cmd.command, NamedTextColor.GRAY)))
+                     )
+                     .toList();
+                  Component base = Usefuls.PREFIX
+                     .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.loadedCommands", "count", this.commandsManager.getCommands().size()) + " ", NamedTextColor.WHITE));
+
+                  for (int index = 0; index < commandOutput.size(); index++) {
+                     base = base.append(commandOutput.get(index));
+                     if (index < commandOutput.size() - 1) {
+                        base = base.append(Component.text(", ", NamedTextColor.GRAY));
+                     }
+                  }
+
+                  context.getSource().sendMessage(base);
+                  return 1;
+               })
+         )
+         .then(LiteralArgumentBuilder.<CommandSource>literal("reload").executes(new ReloadCommand()))
+         .then(this.debugCommand())
+         .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> {
+            List<Trigger> loadedTriggers = this.triggerManager.current().all();
+            Component message = Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.loadedTriggers", "count", loadedTriggers.size()) + " ", NamedTextColor.WHITE));
+
+            for (int index = 0; index < loadedTriggers.size(); index++) {
+               Trigger trigger = loadedTriggers.get(index);
+               String events = trigger.on().stream().map(type -> type.id).collect(java.util.stream.Collectors.joining(", "));
+               message = message.append(Component.text(trigger.name(), NamedTextColor.GOLD).hoverEvent(HoverEvent.showText(Component.text("on: " + events, NamedTextColor.GRAY))));
+               if (index < loadedTriggers.size() - 1) {
+                  message = message.append(Component.text(", ", NamedTextColor.GRAY));
+               }
+            }
+
+            context.getSource().sendMessage(message);
+            return 1;
+         }))
+         .then(new IntegrationsCommand(this.integrations, () -> this.triggerManager.current().all(), () -> this.registries).build())
+         .then(new StateCommand(this.proxy, this.stateStore, () -> this.triggerManager.current().all()).build())
+         .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
+         .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
+         .then(new WebCommand(this.webServer).build())
+         .then(new WebCommand(this.webServer).buildLegacy());
+      // /vc is a short alias of the root command. Definitions of this plugin cannot use the names "velocityconduit" or
+      // "vc" (CommandValidator.RESERVED_COMMAND_NAMES), but another plugin may already own "vc": it keeps it, the alias
+      // is skipped and the root command still works.
+      if (this.proxy.getCommandManager().hasCommand(SHORT_ALIAS)) {
+         StartupConsole.warning(Messages.server("log.label.commands"), Messages.server("log.startup.aliasTaken", "alias", SHORT_ALIAS));
+         this.proxy.getCommandManager().register(new BrigadierCommand(baseCommands));
+      } else {
+         this.proxy.getCommandManager().register("velocityconduit", new BrigadierCommand(baseCommands), SHORT_ALIAS);
+      }
+      StartupConsole.section(Messages.server("log.startup.webEditor"));
+      if (this.configManager.getWebConfig().enabled()) {
+         StartupConsole.success(Messages.server("log.startup.webEnabled"));
+         StartupConsole.info(Messages.server("log.label.start"), Messages.server("log.startup.webStart"));
+         StartupConsole.info(Messages.server("log.label.stop"), Messages.server("log.startup.webStop"));
+      } else {
+         StartupConsole.info(Messages.server("log.label.status"), Messages.server("log.startup.webDisabled"));
+      }
+      StartupConsole.finish();
+   }
+
+   /** One start-up console line per integration, from the manager's reports. */
+   private void announceIntegrations() {
+      for (com.bachcter.velocityconduit.integration.IntegrationReport report : this.integrations.reports()) {
+         String name = report.displayName();
+         switch (report.state()) {
+            case ACTIVE -> StartupConsole.success(Messages.server("log.integration.line.active", "name", name, "version", report.version().isEmpty() ? "-" : report.version()));
+            case ABSENT -> StartupConsole.info(name, report.reason());
+            case DISABLED -> StartupConsole.info(name, Messages.server("log.integration.line.disabled", "id", report.id()));
+            default -> StartupConsole.warning(name, report.reason());
+         }
+      }
+   }
+
+   private LiteralArgumentBuilder<CommandSource> debugCommand() {
+      return LiteralArgumentBuilder.<CommandSource>literal("debug")
+         .executes(context -> this.showDebugStatus(context.getSource()))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("on").executes(context -> this.setDebugEnabled(context.getSource(), true)))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.setDebugEnabled(context.getSource(), false)));
+   }
+
+   private int showDebugStatus(CommandSource source) {
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         com.bachcter.velocityconduit.i18n.Messages.tr(source, this.debugLog.isEnabled() ? "chat.debug.statusOn" : "chat.debug.statusOff", "command", "/velocityconduit debug on|off"),
+         NamedTextColor.GRAY
+      )));
+      return 1;
+   }
+
+   private int setDebugEnabled(CommandSource source, boolean enabled) {
+      boolean changed = this.debugLog.setEnabled(enabled);
+      String key = changed
+         ? (enabled ? "chat.debug.enabled" : "chat.debug.disabled")
+         : (enabled ? "chat.debug.alreadyEnabled" : "chat.debug.alreadyDisabled");
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         com.bachcter.velocityconduit.i18n.Messages.tr(source, key),
+         enabled ? NamedTextColor.GREEN : NamedTextColor.YELLOW
+      )));
+      return 1;
+   }
+
+   /** Emits diagnostics only when debug logging is enabled. Never pass confirmation tokens here. */
+   public void debug(String message) {
+      this.debugLog.log(message);
+   }
+
+   /** Saves the trigger state when the proxy stops. */
+   @Subscribe
+   public void onProxyShutdown(ProxyShutdownEvent event) {
+      // First, before anything else can disconnect players: write the open drafts and stop the journal deleting anything.
+      if (this.draftJournal != null) {
+         this.draftJournal.flushAndFreeze();
+      }
+
+      if (this.webServer != null) {
+         this.webServer.stop();
+      }
+
+      if (this.integrations != null) {
+         this.integrations.stop();
+      }
+
+      if (this.stateStore != null) {
+         this.stateStore.close();
+      }
+   }
+
+   /**
+    * Resolves the live actor behind a web session (M10a design D4): the console id always maps to an all-permission
+    * console actor, a player id maps to the online player so a permission change or disconnect takes effect on the
+    * next request, and an absent player resolves to null (the session is refused).
+    */
+   private EditorActor resolveWebActor(UUID actorId) {
+      if (WebActors.CONSOLE_ID.equals(actorId)) {
+         return new EditorActor() {
+            @Override
+            public UUID id() {
+               return WebActors.CONSOLE_ID;
+            }
+
+            @Override
+            public boolean hasPermission(String node) {
+               return true;
+            }
+         };
+      }
+
+      return this.proxy.getPlayer(actorId).<EditorActor>map(player -> new EditorActor() {
+         @Override
+         public UUID id() {
+            return actorId;
+         }
+
+         @Override
+         public boolean hasPermission(String node) {
+            return player.hasPermission(node);
+         }
+      }).orElse(null);
+   }
+
+   /**
+    * Discards a player's open editor draft and any operation waiting confirmation when they disconnect. The session
+    * manager and the operation registry are thread-safe, so this cannot race a save started from a command callback
+    * (M8 hardening, issue #7 item 4).
+    */
+   @Subscribe
+   public void onPlayerDisconnect(com.velocitypowered.api.event.connection.DisconnectEvent event) {
+      if (this.editorService == null) {
+         return;
+      }
+
+      UUID id = event.getPlayer().getUniqueId();
+      this.editorService.sessions().disconnect(id);
+      if (this.editorCommand != null) {
+         this.editorCommand.clearOperation(id);
+      }
+   }
+
+   public TriggerManager getTriggerManager() {
+      return this.triggerManager;
+   }
+
+   public ConfigManager getConfigManager() {
+      return this.configManager;
+   }
+
+   /** The integration manager; null before start-up has created it. */
+   public IntegrationManager getIntegrations() {
+      return this.integrations;
+   }
+
+   /** The frozen registries; null before start-up has built them. */
+   public RegistrySet getRegistries() {
+      return this.registries;
+   }
+
+   public CommandsManager getCommandsManager() {
+      return this.commandsManager;
+   }
+
+   public EditorService getEditorService() {
+      return this.editorService;
+   }
+
+   public EditorBrowser getEditorBrowser() {
+      return this.editorBrowser;
+   }
+
+   /** The web editor listener, so a reload can reconcile it with the freshly parsed {@code editor.web} config. */
+   public WebServer getWebServer() {
+      return this.webServer;
+   }
+
+   public Logger getLogger() {
+      return this.logger;
+   }
+
+   public ProxyServer getProxy() {
+      return this.proxy;
+   }
+
+   public Path getDataDirectory() {
+      return this.dataDirectory;
+   }
+}

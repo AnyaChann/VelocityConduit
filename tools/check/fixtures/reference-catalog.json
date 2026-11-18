@@ -1,0 +1,1835 @@
+{
+  "version": 1,
+  "commandTypes": [
+    {
+      "id": "broadcast",
+      "label": "Broadcast",
+      "description": "Sends one message to every player online, or only to players with a permission.",
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text shown to everyone, MiniMessage accepted"
+        },
+        {
+          "key": "view_permission",
+          "required": false,
+          "kind": "string",
+          "help": "only players with this permission see the broadcast"
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "alert:\n  type: broadcast\n  command: /alert [message:greedy_string]\n  message: \"<red>[Alert]</red> %message%\"\n  permission: network.alert"
+    },
+    {
+      "id": "message_self",
+      "label": "Reply to the player",
+      "description": "Sends a message back to the player who typed the command.",
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text sent to the player"
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "ping:\n  type: message_self\n  command: /ping\n  message: \"<gray>Your ping is <green>%player_ping%ms\""
+    },
+    {
+      "id": "message_other_player",
+      "label": "Message another player",
+      "description": "Sends a message to the player named by the command's otherPlayer parameter.",
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text sent to the target player; needs a parameter named 'otherPlayer'"
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "poke:\n  type: message_other_player\n  command: /poke [otherPlayer:player]\n  message: \"<yellow>%player_name% poked you!\""
+    },
+    {
+      "id": "sequence",
+      "label": "Sequence of actions",
+      "description": "Runs a list of actions in order, with delays between them where you want.",
+      "fields": [
+        {
+          "key": "actions",
+          "required": true,
+          "kind": "ordered_list",
+          "help": "the ordered action list (see the action builder)"
+        }
+      ],
+      "capabilities": [
+        "action_list"
+      ],
+      "privileged": "never",
+      "example": "welcome:\n  type: sequence\n  command: /welcome\n  actions:\n    - type: title\n      title: \"<gold>Welcome %player_name%\"\n    - delay: 2s\n    - type: message\n      message: \"<gray>Type /help to get started.\""
+    },
+    {
+      "id": "console_command",
+      "label": "Console steps",
+      "description": "Runs numbered command steps, as the console or as the player, on the proxy or on the backend.",
+      "fields": [
+        {
+          "key": "to-run",
+          "required": true,
+          "kind": "keyed_step_map",
+          "help": "numbered console steps (executes-on/runs-on/command)"
+        }
+      ],
+      "capabilities": [
+        "step_list"
+      ],
+      "privileged": "always",
+      "example": "hub:\n  type: console_command\n  command: /hub\n  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: send %player_name% lobby"
+    },
+    {
+      "id": "server",
+      "label": "Server shortcut",
+      "description": "Sends the player to a backend server, such as /lobby. If the move fails, the player is told why.",
+      "fields": [
+        {
+          "key": "server",
+          "required": true,
+          "kind": "string",
+          "help": "the backend server to send the player to"
+        },
+        {
+          "key": "message",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "text shown after the player arrives"
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "lobby:\n  type: server\n  command: /lobby\n  aliases: [hub]\n  server: lobby\n  message: \"<green>Welcome back to the lobby\""
+    },
+    {
+      "id": "alias",
+      "label": "Alias",
+      "description": "Another name for a command: it runs the command you name as the player, with their own permissions, and passes its arguments on.",
+      "fields": [
+        {
+          "key": "runs",
+          "required": true,
+          "kind": "string",
+          "help": "the command it stands for, without '/'; %parameters% pass the arguments on"
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "h:\n  type: alias\n  command: /h [home:word?]\n  runs: \"home %home%\""
+    }
+  ],
+  "commonCommandFields": [
+    {
+      "key": "command",
+      "required": true,
+      "kind": "string",
+      "help": "the command line, e.g. /alert [message:greedy_string]"
+    },
+    {
+      "key": "aliases",
+      "required": false,
+      "kind": "string_list",
+      "help": "extra names the command also answers to (comma separated)"
+    },
+    {
+      "key": "permission",
+      "required": false,
+      "kind": "string",
+      "help": "permission a player needs to run the command"
+    },
+    {
+      "key": "sound",
+      "required": false,
+      "kind": "string",
+      "help": "sound played for the player after the command runs"
+    },
+    {
+      "key": "enabled",
+      "required": false,
+      "kind": "boolean",
+      "help": "whether the command is active (default: true)"
+    }
+  ],
+  "actionTypes": [
+    {
+      "id": "message",
+      "label": "Chat message",
+      "description": "Sends a chat message to the player the action runs for.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text sent to the player",
+          "formatted": true
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: message\n  message: \"<green>Welcome back, %player_name%!\""
+    },
+    {
+      "id": "broadcast",
+      "label": "Broadcast",
+      "description": "Sends a chat message to every player online, or only to players with a permission.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text shown to everyone",
+          "formatted": true
+        },
+        {
+          "key": "view_permission",
+          "required": false,
+          "kind": "string",
+          "help": "only players with this permission see it",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: broadcast\n  message: \"<gold>%player_name% joined the network\"\n  view_permission: network.staff"
+    },
+    {
+      "id": "title",
+      "label": "Title",
+      "description": "Shows a big title and a subtitle in the middle of the player's screen.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "title",
+          "required": false,
+          "kind": "string",
+          "help": "big title line",
+          "formatted": true
+        },
+        {
+          "key": "subtitle",
+          "required": false,
+          "kind": "string",
+          "help": "second line",
+          "formatted": true
+        },
+        {
+          "key": "fade-in",
+          "required": false,
+          "kind": "number",
+          "help": "ticks to fade in (default 10)",
+          "formatted": false
+        },
+        {
+          "key": "stay",
+          "required": false,
+          "kind": "number",
+          "help": "ticks to stay (default 70)",
+          "formatted": false
+        },
+        {
+          "key": "fade-out",
+          "required": false,
+          "kind": "number",
+          "help": "ticks to fade out (default 20)",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: title\n  title: \"<gold>Welcome\"\n  subtitle: \"<gray>to the network\"\n  stay: 60"
+    },
+    {
+      "id": "actionbar",
+      "label": "Action bar",
+      "description": "Shows a short line above the player's hotbar.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text shown on the action bar",
+          "formatted": true
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: actionbar\n  message: \"<aqua>Ping: %player_ping%ms\""
+    },
+    {
+      "id": "bossbar",
+      "label": "Boss bar",
+      "description": "Shows a bar with a label at the top of the player's screen for a while.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "boss bar label",
+          "formatted": true
+        },
+        {
+          "key": "color",
+          "required": false,
+          "kind": "string",
+          "help": "pink, blue, red, green, yellow, purple or white",
+          "formatted": false
+        },
+        {
+          "key": "overlay",
+          "required": false,
+          "kind": "string",
+          "help": "progress or notched_6, notched_10, notched_12, notched_20",
+          "formatted": false
+        },
+        {
+          "key": "progress",
+          "required": false,
+          "kind": "number",
+          "help": "0.0 to 1.0 (default 1.0)",
+          "formatted": false
+        },
+        {
+          "key": "duration",
+          "required": false,
+          "kind": "string",
+          "help": "how long the bar stays, e.g. 8s",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s"
+    },
+    {
+      "id": "sound",
+      "label": "Sound",
+      "description": "Plays a Minecraft sound to the player.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "sound",
+          "required": true,
+          "kind": "string",
+          "help": "Minecraft sound id, e.g. ui.toast.in",
+          "formatted": false
+        },
+        {
+          "key": "volume",
+          "required": false,
+          "kind": "number",
+          "help": "0.0 to 10.0 (default 1.0)",
+          "formatted": false
+        },
+        {
+          "key": "pitch",
+          "required": false,
+          "kind": "number",
+          "help": "0.0 to 4.0 (default 1.0)",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: sound\n  sound: entity.player.levelup\n  volume: 0.8\n  pitch: 1.2"
+    },
+    {
+      "id": "set_var",
+      "label": "Set a variable",
+      "description": "Stores a value for the player under a name, adds to a number, or removes it. Conditions and placeholders can read it later.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "required": true,
+          "kind": "string",
+          "help": "the variable: lower case letters, digits and _",
+          "formatted": false
+        },
+        {
+          "key": "value",
+          "required": false,
+          "kind": "string",
+          "help": "the value to store, or the number to add (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "op",
+          "required": false,
+          "kind": "string",
+          "help": "set (default), add or remove",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: set_var\n  name: visits\n  op: add\n  value: 1"
+    },
+    {
+      "id": "connect",
+      "label": "Send to a server",
+      "description": "Sends the player to a backend server. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "server",
+          "required": true,
+          "kind": "string",
+          "help": "the backend server to send the player to (placeholders allowed)",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: connect\n  server: lobby"
+    },
+    {
+      "id": "tablist",
+      "label": "Tab list",
+      "description": "Sets the text above and below the player list (Tab), or removes it. A side you leave out stays as it is.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "header",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "text above the player list",
+          "formatted": true
+        },
+        {
+          "key": "footer",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "text below the player list",
+          "formatted": true
+        },
+        {
+          "key": "clear",
+          "required": false,
+          "kind": "boolean",
+          "help": "true removes the header and footer",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: tablist\n  header: \"<gold>My Network\"\n  footer: \"<gray>You are on %server_name%\""
+    },
+    {
+      "id": "clear_title",
+      "label": "Clear the title",
+      "description": "Removes the title the player sees now.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "reset",
+          "required": false,
+          "kind": "boolean",
+          "help": "true also forgets the fade times of earlier titles",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: clear_title"
+    },
+    {
+      "id": "kick",
+      "label": "Kick",
+      "description": "Disconnects the player from the network with a message on their disconnect screen.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "shown on the player's disconnect screen",
+          "formatted": true
+        }
+      ],
+      "privileged": "always",
+      "example": "- type: kick\n  message: \"<red>The network is closed for maintenance\""
+    },
+    {
+      "id": "resource_pack",
+      "label": "Resource pack",
+      "description": "Offers the player a resource pack. Their answer starts an 'A player answers a resource pack' trigger.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "url",
+          "required": true,
+          "kind": "string",
+          "help": "http(s) address of the pack's .zip",
+          "formatted": false
+        },
+        {
+          "key": "hash",
+          "required": false,
+          "kind": "string",
+          "help": "the pack's SHA-1, 40 hex characters (lets the client cache it)",
+          "formatted": false
+        },
+        {
+          "key": "required",
+          "required": false,
+          "kind": "boolean",
+          "help": "true: a player who declines is disconnected (privileged)",
+          "formatted": false
+        },
+        {
+          "key": "prompt",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "text shown with the offer",
+          "formatted": true
+        }
+      ],
+      "privileged": "when_required",
+      "example": "- type: resource_pack\n  url: \"https://example.com/packs/network.zip\"\n  hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12\n  prompt: \"<gold>Our pack adds the custom items\""
+    },
+    {
+      "id": "transfer",
+      "label": "Transfer to another address",
+      "description": "Moves the player to a server outside this proxy (Minecraft 1.20.5 and newer). The other server must accept transfers.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "host",
+          "required": true,
+          "kind": "string",
+          "help": "the address of the other server (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "port",
+          "required": false,
+          "kind": "number",
+          "help": "its port (default 25565)",
+          "formatted": false
+        }
+      ],
+      "privileged": "always",
+      "example": "- type: transfer\n  host: play.example.net\n  port: 25565"
+    },
+    {
+      "id": "run_trigger",
+      "label": "Start a trigger",
+      "description": "Starts another trigger, one that listens to the chain event, for the same player.",
+      "scopes": [
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "trigger",
+          "required": true,
+          "kind": "string",
+          "help": "the name of the trigger to start",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: run_trigger\n  trigger: show-rules"
+    },
+    {
+      "id": "run_random",
+      "label": "Start a random trigger",
+      "description": "Starts one of several triggers that listen to the chain event, picked at random each time; weights make some more likely.",
+      "scopes": [
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "triggers",
+          "required": true,
+          "kind": "string_list",
+          "help": "2 to 20 trigger names; one of them is started",
+          "formatted": false
+        },
+        {
+          "key": "weights",
+          "required": false,
+          "kind": "string_list",
+          "help": "one whole number per trigger: how likely each is (default: all equal)",
+          "formatted": false
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"
+    },
+    {
+      "id": "console_command",
+      "label": "Console command",
+      "description": "Runs a command as the proxy console.",
+      "scopes": [
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "command",
+          "required": true,
+          "kind": "string",
+          "help": "console command text (no leading '/')",
+          "formatted": false
+        }
+      ],
+      "privileged": "always",
+      "example": "- type: console_command\n  command: \"send %player_name% lobby\""
+    },
+    {
+      "id": "player_command",
+      "label": "Player command",
+      "description": "Makes the player run a command, on the proxy or on the backend server they are on.",
+      "scopes": [
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "command",
+          "required": true,
+          "kind": "string",
+          "help": "command the player runs",
+          "formatted": false
+        },
+        {
+          "key": "runs-on",
+          "required": false,
+          "kind": "string",
+          "help": "velocity (default) or backend",
+          "formatted": false
+        }
+      ],
+      "privileged": "on_backend",
+      "example": "- type: player_command\n  command: \"spawn\"\n  runs-on: velocity"
+    }
+  ],
+  "events": [
+    {
+      "id": "join",
+      "label": "A player joins",
+      "description": "Every time a player connects to the network.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "welcome-back:\n  on: join\n  actions:\n    - type: message\n      message: \"<green>Welcome back, %player_name%!\""
+    },
+    {
+      "id": "first_join",
+      "label": "A player joins for the first time",
+      "description": "Only the first time a player ever connects.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "first-welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome to the network\""
+    },
+    {
+      "id": "server_switch",
+      "label": "A player changes server",
+      "description": "When a player moves to another backend server.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "from",
+        "to",
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "switch-notice:\n  on: server_switch\n  from: lobby\n  to: [survival, creative]\n  actions:\n    - type: actionbar\n      message: \"<aqua>Now on %server_name%\""
+    },
+    {
+      "id": "server_connect",
+      "label": "A player is about to change server",
+      "description": "Before a player moves to another server, while they are still on the old one. With 'cancel: true' the trigger can stop the move. Not for the first server of a visit.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "from",
+        "to",
+        "cancel",
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "target_server"
+      ],
+      "requires": "",
+      "example": "vip-only:\n  on: server_connect\n  to: vip\n  cancel: true\n  conditions:\n    - not:\n        - permission: network.vip\n  actions:\n    - type: message\n      message: \"<red>%target_server% is for VIP players.\""
+    },
+    {
+      "id": "disconnect",
+      "label": "A player leaves",
+      "description": "When a player disconnects from the network.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "goodbye:\n  on: disconnect\n  actions:\n    - type: broadcast\n      message: \"<gray>%player_name% left the network\""
+    },
+    {
+      "id": "veloauth_auth_success",
+      "label": "A player logs in with VeloAuth",
+      "description": "After a successful VeloAuth login, once the player can play. %auth_method% is how they logged in (login, register, totp, premium, session). Needs VeloAuth.",
+      "group": "Logins",
+      "source": "VeloAuth",
+      "note": "Needs VeloAuth; without it the trigger is valid but never fires.",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "veloauth",
+      "requiresName": "VeloAuth",
+      "needsName": "VeloAuth",
+      "needsState": "absent",
+      "example": "login-welcome:\n  on: veloauth_auth_success\n  actions:\n    - type: message\n      message: \"<green>Signed in with %auth_method%\""
+    },
+    {
+      "id": "online_mode_auth_success",
+      "label": "A player is verified by Mojang",
+      "description": "When the proxy runs in online mode and Mojang has verified the player's account, as the player joins. Needs integrations.online-mode-auth: true; %auth_method% is premium.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "premium-welcome:\n  on: online_mode_auth_success\n  actions:\n    - type: message\n      message: \"<green>Verified account, welcome %player_name%\""
+    },
+    {
+      "id": "external_auth_success",
+      "label": "A login plugin reports a login",
+      "description": "When any other login plugin runs the console command /velocityconduit auth after a player logs in, naming the player and optionally a method and a server. %auth_method% is what the command named (external by default).",
+      "group": "Logins",
+      "source": "Other login plugins",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "login-welcome:\n  on: external_auth_success\n  actions:\n    - type: message\n      message: \"<green>Signed in with %auth_method%\""
+    },
+    {
+      "id": "kicked",
+      "label": "A server kicks a player",
+      "description": "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "kicked_from",
+        "kick_reason"
+      ],
+      "requires": "",
+      "example": "kicked-notice:\n  on: kicked\n  conditions:\n    - not:\n        - server: lobby\n  actions:\n    - type: message\n      message: \"<red>%kicked_from% sent you away: %kick_reason%\""
+    },
+    {
+      "id": "command",
+      "label": "A player runs a command",
+      "description": "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "commands",
+        "cancel",
+        "arguments",
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "command",
+        "command_args"
+      ],
+      "requires": "",
+      "example": "no-spawn-in-arena:\n  on: command\n  commands: [spawn]\n  cancel: true\n  conditions:\n    - server: arena\n  actions:\n    - type: message\n      message: \"<red>/spawn is disabled in the arena.\""
+    },
+    {
+      "id": "resource_pack",
+      "label": "A player answers a resource pack",
+      "description": "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "pack_status",
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "pack_status"
+      ],
+      "requires": "",
+      "example": "pack-declined:\n  on: resource_pack\n  pack_status: [declined, failed]\n  actions:\n    - type: message\n      message: \"<yellow>Without the pack some items look wrong (%pack_status%).\""
+    },
+    {
+      "id": "locale_change",
+      "label": "A player changes language",
+      "description": "When a player switches their client to another language while online. %player_locale% is the new one, %previous_locale% the old one.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "previous_locale"
+      ],
+      "requires": "",
+      "example": "language-hint:\n  on: locale_change\n  conditions:\n    - locale: vi\n  actions:\n    - type: message\n      message: \"<green>Plugin messages now follow your language (%previous_locale% -> %player_locale%)\""
+    },
+    {
+      "id": "brand_received",
+      "label": "A player's client says what it is",
+      "description": "When the player's client reports its brand (vanilla, fabric, forge …), usually just after the join. Use it with the client_brand condition, which may still be empty at join.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "fabric-hint:\n  on: brand_received\n  conditions:\n    - client_brand: fabric\n  actions:\n    - type: message\n      message: \"<gray>Fabric detected: %proxy_client_brand%\""
+    },
+    {
+      "id": "server_registered",
+      "label": "A server is added",
+      "description": "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "server"
+      ],
+      "requires": "",
+      "example": "server-added:\n  on: server_registered\n  actions:\n    - type: console_command\n      command: \"alert New server online: %server%\""
+    },
+    {
+      "id": "server_unregistered",
+      "label": "A server is removed",
+      "description": "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "server"
+      ],
+      "requires": "",
+      "example": "server-removed:\n  on: server_unregistered\n  actions:\n    - type: broadcast\n      message: \"<gray>%server% is no longer part of the network\""
+    },
+    {
+      "id": "proxy_start",
+      "label": "The proxy starts",
+      "description": "Once, when the proxy has started and this plugin is ready. Runs once for the whole proxy.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "started:\n  on: proxy_start\n  actions:\n    - type: console_command\n      command: \"alert The network is up\""
+    },
+    {
+      "id": "proxy_reload",
+      "label": "The proxy reloads",
+      "description": "When the proxy reloads its own configuration (velocity reload). Runs once for the whole proxy.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "reloaded:\n  on: proxy_reload\n  actions:\n    - type: broadcast\n      message: \"<gray>The proxy configuration was reloaded\"\n      view_permission: network.staff"
+    },
+    {
+      "id": "proxy_shutdown",
+      "label": "The proxy is shutting down",
+      "description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "goodbye-all:\n  on: proxy_shutdown\n  actions:\n    - type: broadcast\n      message: \"<red>The network is restarting, see you in a minute!\""
+    },
+    {
+      "id": "interval",
+      "label": "Repeatedly",
+      "description": "Again and again after a fixed time, for each player or once for the whole proxy.",
+      "group": "On a timer",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "scope",
+      "settings": [
+        "scope",
+        "every",
+        "start",
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "proxy_conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "reminder:\n  on: interval\n  every: 10m\n  actions:\n    - type: actionbar\n      message: \"<aqua>Type /rules to read the rules\""
+    },
+    {
+      "id": "schedule",
+      "label": "At set times",
+      "description": "At chosen times of day, optionally only on some days. Runs once for the whole proxy.",
+      "group": "On a timer",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "at",
+        "days",
+        "timezone",
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "restart-warning:\n  on: schedule\n  at: \"03:55\"\n  days: [mon, thu]\n  actions:\n    - type: broadcast\n      message: \"<red>The network restarts in 5 minutes.\""
+    },
+    {
+      "id": "chain",
+      "label": "Only when another trigger starts it",
+      "description": "Never fires by itself; another trigger starts it with 'After it runs' or a run_trigger action.",
+      "group": "Started by another trigger",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome\"\n  then: [show-rules]\nshow-rules:\n  on: chain\n  actions:\n    - type: message\n      message: \"<white>Please read the rules with /rules.\""
+    }
+  ],
+  "conditions": {
+    "leaves": [
+      {
+        "id": "server",
+        "scope": "player",
+        "label": "is on server",
+        "negLabel": "is not on server",
+        "help": "the player's current server (one name or a list)",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - server: [lobby, hub]"
+      },
+      {
+        "id": "permission",
+        "scope": "player",
+        "label": "has permission",
+        "negLabel": "does not have permission",
+        "help": "a permission node the player has (one or a list)",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - permission: network.vip"
+      },
+      {
+        "id": "first_join",
+        "scope": "player",
+        "label": "is joining for the first time",
+        "negLabel": "is not joining for the first time",
+        "help": "whether this is the player's first ever join",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - first_join: true"
+      },
+      {
+        "id": "auth_method",
+        "scope": "player",
+        "label": "logged in with",
+        "negLabel": "did not log in with",
+        "help": "how the player logged in: login, register, totp, premium, session, or what the auth command named",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [
+          "login",
+          "register",
+          "totp",
+          "premium",
+          "session",
+          "external"
+        ],
+        "requires": "",
+        "example": "conditions:\n  - auth_method: [login, premium]"
+      },
+      {
+        "id": "username",
+        "scope": "player",
+        "label": "has a name matching",
+        "negLabel": "has a name not matching",
+        "help": "a regular expression the player's name matches",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - username: \"^Admin_.*\""
+      },
+      {
+        "id": "var",
+        "scope": "player",
+        "label": "has the variable",
+        "negLabel": "does not have the variable",
+        "help": "a player variable: its name (it is set), or name = value, name > 5, …",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - var: \"visits >= 3\""
+      },
+      {
+        "id": "time",
+        "scope": "player",
+        "label": "it is between",
+        "negLabel": "it is not between",
+        "help": "a time of day: 08:00-22:00, optionally days and a time zone (18:00-23:00 sat,sun Europe/Berlin)",
+        "kind": "text",
+        "default": "08:00-22:00",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - time: \"18:00-23:00 sat,sun\""
+      },
+      {
+        "id": "chance",
+        "scope": "player",
+        "label": "wins a draw of",
+        "negLabel": "does not win a draw of",
+        "help": "a percentage: true about that often (25 or 25%)",
+        "kind": "text",
+        "default": "50%",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - chance: 10%"
+      },
+      {
+        "id": "client_version",
+        "scope": "player",
+        "label": "plays on version",
+        "negLabel": "does not play on version",
+        "help": "the player's Minecraft version: >= 1.20.5, < 1.19, or a range 1.19 - 1.20.4",
+        "kind": "text",
+        "default": ">= 1.20.5",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - client_version: \">= 1.20.5\""
+      },
+      {
+        "id": "run_count",
+        "scope": "player",
+        "label": "ran a trigger",
+        "negLabel": "did not run a trigger",
+        "help": "how often the player ran a trigger with max_times or cooldown: welcome, or welcome >= 3",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - run_count: \"daily-reward < 7\""
+      },
+      {
+        "id": "locale",
+        "scope": "player",
+        "label": "plays in language",
+        "negLabel": "does not play in language",
+        "help": "the client's language: vi_vn, or a language alone (vi) for every country of it; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - locale: [vi, vi_vn]"
+      },
+      {
+        "id": "client_brand",
+        "scope": "player",
+        "label": "uses the client",
+        "negLabel": "does not use the client",
+        "help": "the client's brand starts with: vanilla, fabric, forge, lunarclient …; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - client_brand: [fabric, forge]"
+      },
+      {
+        "id": "server_online",
+        "scope": "player",
+        "label": "players are on server",
+        "negLabel": "players are not on server",
+        "help": "players on a server now: lobby (somebody is there), or lobby >= 5",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - server_online: \"minigames >= 2\""
+      },
+      {
+        "id": "last_seen",
+        "scope": "player",
+        "label": "was last here",
+        "negLabel": "was not last here",
+        "help": "time since the player's previous visit: > 7d, < 1h (>= and <= too); a first visit matches none",
+        "kind": "text",
+        "default": "> 7d",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - last_seen: \"> 7d\""
+      },
+      {
+        "id": "server_up",
+        "scope": "player",
+        "label": "server is up",
+        "negLabel": "server is not up",
+        "help": "a backend server (or every server in a list) answered the last status ping",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "proxy",
+        "requiresName": "Velocity",
+        "example": "conditions:\n  - server_up: survival"
+      },
+      {
+        "id": "online_players",
+        "scope": "proxy",
+        "label": "online players are",
+        "negLabel": "online players are not",
+        "help": "players online: an exact number, or min and/or max",
+        "kind": "count_or_range",
+        "default": 0,
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - online_players:\n      min: 5"
+      },
+      {
+        "id": "time",
+        "scope": "proxy",
+        "label": "it is between",
+        "negLabel": "it is not between",
+        "help": "a time of day: 08:00-22:00, optionally days and a time zone (18:00-23:00 sat,sun Europe/Berlin)",
+        "kind": "text",
+        "default": "08:00-22:00",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - time: \"08:00-22:00 weekdays\""
+      },
+      {
+        "id": "chance",
+        "scope": "proxy",
+        "label": "wins a draw of",
+        "negLabel": "does not win a draw of",
+        "help": "a percentage: true about that often (25 or 25%)",
+        "kind": "text",
+        "default": "50%",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - chance: 25"
+      },
+      {
+        "id": "server_online",
+        "scope": "proxy",
+        "label": "players are on server",
+        "negLabel": "players are not on server",
+        "help": "players on a server now: lobby (somebody is there), or lobby >= 5",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - server_online: \"lobby < 3\""
+      },
+      {
+        "id": "server_up",
+        "scope": "proxy",
+        "label": "server is up",
+        "negLabel": "server is not up",
+        "help": "a backend server (or every server in a list) answered the last status ping",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "proxy",
+        "requiresName": "Velocity",
+        "example": "proxy_conditions:\n  - server_up: [survival, creative]"
+      }
+    ],
+    "groups": [
+      {
+        "id": "all",
+        "label": "All of these",
+        "help": "Every condition inside must be true."
+      },
+      {
+        "id": "any",
+        "label": "Any of these",
+        "help": "At least one condition inside must be true."
+      },
+      {
+        "id": "not",
+        "label": "Not all of these",
+        "help": "True unless every condition inside is true. With one condition inside: that condition must be false."
+      }
+    ],
+    "maxDepth": {
+      "player": 8,
+      "proxy": 8
+    }
+  },
+  "placeholders": [
+    {
+      "id": "player_name",
+      "token": "%player_name%",
+      "scope": "player",
+      "description": "the player's name",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"Hello, %player_name%!\""
+    },
+    {
+      "id": "player_id",
+      "token": "%player_id%",
+      "scope": "player",
+      "description": "the player's UUID",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"Your id is %player_id%\""
+    },
+    {
+      "id": "player_ping",
+      "token": "%player_ping%",
+      "scope": "player",
+      "description": "the player's ping in milliseconds",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"Your ping is %player_ping%ms\""
+    },
+    {
+      "id": "proxy_total_players",
+      "token": "%proxy_total_players%",
+      "scope": "proxy",
+      "description": "players online on the whole proxy",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"%proxy_total_players% players online\""
+    },
+    {
+      "id": "server_name",
+      "token": "%server_name%",
+      "scope": "player",
+      "description": "the server the player is on",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"You are on %server_name%\""
+    },
+    {
+      "id": "server_online_players",
+      "token": "%server_online_players%",
+      "scope": "player",
+      "description": "players online on the player's server",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"%server_online_players% players on this server\""
+    },
+    {
+      "id": "var",
+      "token": "%var:<argument>%",
+      "scope": "player",
+      "description": "a variable of the player, written %var:visits%",
+      "parameterised": true,
+      "requires": "",
+      "example": "message: \"You have been here %var:visits% times\""
+    },
+    {
+      "id": "time",
+      "token": "%time%",
+      "scope": "proxy",
+      "description": "the proxy's time of day, 21:05",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"It is %time% on the server\""
+    },
+    {
+      "id": "date",
+      "token": "%date%",
+      "scope": "proxy",
+      "description": "the proxy's date, 2026-11-10",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"Today is %date%\""
+    },
+    {
+      "id": "datetime",
+      "token": "%datetime:<argument>%",
+      "scope": "proxy",
+      "description": "the proxy's date or time in a style: time, seconds, 12h, date, dmy, mdy or full",
+      "parameterised": true,
+      "requires": "",
+      "example": "message: \"Server time: %datetime:12h%\""
+    },
+    {
+      "id": "random",
+      "token": "%random:<argument>%",
+      "scope": "proxy",
+      "description": "a whole number between two numbers, both included, written %random:1-100%",
+      "parameterised": true,
+      "requires": "",
+      "example": "message: \"You rolled %random:1-6%\""
+    },
+    {
+      "id": "player_locale",
+      "token": "%player_locale%",
+      "scope": "player",
+      "description": "the language the player's client uses, vi_vn",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"Your client language: %player_locale%\""
+    },
+    {
+      "id": "run_count",
+      "token": "%run_count:<argument>%",
+      "scope": "player",
+      "description": "how often the player ran a trigger with max_times or cooldown, written %run_count:daily-reward%",
+      "parameterised": true,
+      "requires": "",
+      "example": "message: \"Daily rewards claimed: %run_count:daily-reward%\""
+    },
+    {
+      "id": "proxy_uptime",
+      "token": "%proxy_uptime%",
+      "scope": "proxy",
+      "description": "how long the proxy has run, 3h 12m",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"The network has been up for %proxy_uptime%\""
+    },
+    {
+      "id": "proxy_server_count",
+      "token": "%proxy_server_count%",
+      "scope": "proxy",
+      "description": "how many backend servers the proxy has registered",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"The network has %proxy_server_count% servers\""
+    },
+    {
+      "id": "proxy_servers",
+      "token": "%proxy_servers%",
+      "scope": "proxy",
+      "description": "the names of the registered backend servers, separated by commas",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Servers: %proxy_servers%\""
+    },
+    {
+      "id": "proxy_max_players",
+      "token": "%proxy_max_players%",
+      "scope": "proxy",
+      "description": "the player limit the proxy shows in the server list (show-max-players)",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"%proxy_total_players%/%proxy_max_players% players online\""
+    },
+    {
+      "id": "proxy_version",
+      "token": "%proxy_version%",
+      "scope": "proxy",
+      "description": "the proxy software and its version, for example Velocity 3.4.0",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Running %proxy_version%\""
+    },
+    {
+      "id": "proxy_default_server",
+      "token": "%proxy_default_server%",
+      "scope": "proxy",
+      "description": "the first server of the proxy's try list, where joining players are sent",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"New players start on %proxy_default_server%\""
+    },
+    {
+      "id": "proxy_server_status",
+      "token": "%proxy_server_status:<argument>%",
+      "scope": "proxy",
+      "description": "online, offline or unknown: the named backend server's answer to the last status ping, written %proxy_server_status:survival%",
+      "parameterised": true,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Survival is %proxy_server_status:survival%\""
+    },
+    {
+      "id": "proxy_server_players",
+      "token": "%proxy_server_players:<argument>%",
+      "scope": "proxy",
+      "description": "players the named backend server reported in the last status ping",
+      "parameterised": true,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Survival: %proxy_server_players:survival%/%proxy_server_max:survival%\""
+    },
+    {
+      "id": "proxy_server_max",
+      "token": "%proxy_server_max:<argument>%",
+      "scope": "proxy",
+      "description": "the player limit the named backend server reported in the last status ping",
+      "parameterised": true,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Survival holds %proxy_server_max:survival% players\""
+    },
+    {
+      "id": "proxy_server_online",
+      "token": "%proxy_server_online:<argument>%",
+      "scope": "proxy",
+      "description": "players on the named backend server, written %proxy_server_online:lobby%",
+      "parameterised": true,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Lobby: %proxy_server_online:lobby% players\""
+    },
+    {
+      "id": "proxy_client_brand",
+      "token": "%proxy_client_brand%",
+      "scope": "player",
+      "description": "the player's client brand, for example vanilla or fabric",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"You play with %proxy_client_brand%\""
+    },
+    {
+      "id": "proxy_client_version",
+      "token": "%proxy_client_version%",
+      "scope": "player",
+      "description": "the newest Minecraft version the player's protocol covers",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Your client speaks %proxy_client_version%\""
+    },
+    {
+      "id": "proxy_protocol",
+      "token": "%proxy_protocol%",
+      "scope": "player",
+      "description": "the player's protocol number",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Protocol %proxy_protocol%\""
+    },
+    {
+      "id": "proxy_virtual_host",
+      "token": "%proxy_virtual_host%",
+      "scope": "player",
+      "description": "the host name the player typed to connect",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"You joined through %proxy_virtual_host%\""
+    },
+    {
+      "id": "proxy_online_mode",
+      "token": "%proxy_online_mode%",
+      "scope": "player",
+      "description": "true when the player signed in with a Mojang/Microsoft account, false for an offline-mode player",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Premium account: %proxy_online_mode%\""
+    },
+    {
+      "id": "proxy_view_distance",
+      "token": "%proxy_view_distance%",
+      "scope": "player",
+      "description": "the view distance set in the player's client, in chunks",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Your view distance is %proxy_view_distance%\""
+    },
+    {
+      "id": "proxy_main_hand",
+      "token": "%proxy_main_hand%",
+      "scope": "player",
+      "description": "the player's main hand: left or right",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Main hand: %proxy_main_hand%\""
+    },
+    {
+      "id": "proxy_chat_mode",
+      "token": "%proxy_chat_mode%",
+      "scope": "player",
+      "description": "the player's chat setting: shown, commands_only or hidden",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Chat: %proxy_chat_mode%\""
+    },
+    {
+      "id": "proxy_mods",
+      "token": "%proxy_mods%",
+      "scope": "player",
+      "description": "the mod ids a Forge client reported, separated by commas; empty for other clients",
+      "parameterised": false,
+      "requires": "proxy",
+      "requiresName": "Velocity",
+      "example": "message: \"Mods: %proxy_mods%\""
+    }
+  ],
+  "values": [
+    {
+      "id": "trigger",
+      "token": "%trigger%",
+      "group": "trigger",
+      "description": "the event that started the run, for example join or server_switch; in a chain, the event that started the chain",
+      "events": [],
+      "example": "message: \"Started by %trigger%\""
+    },
+    {
+      "id": "first_join",
+      "token": "%first_join%",
+      "group": "trigger",
+      "description": "true on the player's first ever visit (first_join, and join on that visit), false otherwise",
+      "events": [],
+      "example": "message: \"First visit: %first_join%\""
+    },
+    {
+      "id": "previous_server",
+      "token": "%previous_server%",
+      "group": "trigger",
+      "description": "the server the player came from on a server switch; empty for other events",
+      "events": [],
+      "example": "message: \"You came from %previous_server%\""
+    },
+    {
+      "id": "auth_method",
+      "token": "%auth_method%",
+      "group": "trigger",
+      "description": "how the player logged in (login, register, totp, premium, session, or what the auth command named; external by default) on the login events (veloauth_auth_success, online_mode_auth_success, external_auth_success) and the chains they start; empty otherwise",
+      "events": [],
+      "example": "message: \"Logged in with %auth_method%\""
+    },
+    {
+      "id": "command",
+      "token": "%command%",
+      "group": "event",
+      "description": "the name of the command the player ran, without / and without its arguments",
+      "events": [
+        "command"
+      ],
+      "example": "message: \"/%command% is disabled here\""
+    },
+    {
+      "id": "command_args",
+      "token": "%command_args%",
+      "group": "event",
+      "description": "the arguments of the command, as plain text, only for a command trigger with arguments: true",
+      "events": [
+        "command"
+      ],
+      "example": "message: \"You asked for %command_args%\""
+    },
+    {
+      "id": "kicked_from",
+      "token": "%kicked_from%",
+      "group": "event",
+      "description": "the backend server that kicked or refused the player",
+      "events": [
+        "kicked"
+      ],
+      "example": "message: \"%kicked_from% sent you away\""
+    },
+    {
+      "id": "kick_reason",
+      "token": "%kick_reason%",
+      "group": "event",
+      "description": "the server's kick message, as plain text on one line",
+      "events": [
+        "kicked"
+      ],
+      "example": "message: \"Reason: %kick_reason%\""
+    },
+    {
+      "id": "pack_status",
+      "token": "%pack_status%",
+      "group": "event",
+      "description": "the player's answer to a resource pack: loaded, declined, failed or discarded",
+      "events": [
+        "resource_pack"
+      ],
+      "example": "message: \"Resource pack: %pack_status%\""
+    },
+    {
+      "id": "previous_locale",
+      "token": "%previous_locale%",
+      "group": "event",
+      "description": "the language the player's client used before the change, for example en_us",
+      "events": [
+        "locale_change"
+      ],
+      "example": "message: \"You switched from %previous_locale% to %player_locale%\""
+    },
+    {
+      "id": "target_server",
+      "token": "%target_server%",
+      "group": "event",
+      "description": "the server the player is about to move to (server_connect)",
+      "events": [
+        "server_connect"
+      ],
+      "example": "message: \"%target_server% is closed right now\""
+    },
+    {
+      "id": "server",
+      "token": "%server%",
+      "group": "event",
+      "description": "the backend server that was added to or removed from the proxy",
+      "events": [
+        "server_registered",
+        "server_unregistered"
+      ],
+      "example": "message: \"%server% joined the network\""
+    },
+    {
+      "id": "failed_action",
+      "token": "%failed_action%",
+      "group": "failure",
+      "description": "the action that failed or threw, for example connect or console_command",
+      "events": [],
+      "example": "message: \"%failed_action% did not work\""
+    },
+    {
+      "id": "failed_command",
+      "token": "%failed_command%",
+      "group": "failure",
+      "description": "the command text of the failed action when it was a command; empty otherwise",
+      "events": [],
+      "example": "message: \"Could not run %failed_command%\""
+    },
+    {
+      "id": "failure_reason",
+      "token": "%failure_reason%",
+      "group": "failure",
+      "description": "why the action failed, in the reader's language",
+      "events": [],
+      "example": "message: \"<red>%failure_reason%\""
+    },
+    {
+      "id": "error",
+      "token": "%error%",
+      "group": "failure",
+      "description": "the error an action threw (on_error); empty for a normal failure",
+      "events": [],
+      "example": "message: \"<red>Error: %error%\""
+    }
+  ]
+}

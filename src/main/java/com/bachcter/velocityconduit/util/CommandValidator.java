@@ -1,0 +1,295 @@
+package com.bachcter.velocityconduit.util;
+
+import com.bachcter.velocityconduit.types.CommandParameter;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import net.kyori.adventure.key.InvalidKeyException;
+import net.kyori.adventure.key.Key;
+
+/**
+ * Null-safe readers and validators for command definitions. Nothing here throws on bad user input and nothing logs:
+ * every problem is added to the {@link Problems} collector instead.
+ */
+public final class CommandValidator {
+   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]+");
+   private static final Pattern PARAMETER_NAME = Pattern.compile("[A-Za-z0-9_]+");
+   private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*\\]");
+
+   private CommandValidator() {
+   }
+
+   /** Command names the plugin keeps for its own root command ({@code /velocityconduit} and its alias {@code /vc}). */
+   public static final Set<String> RESERVED_COMMAND_NAMES = Set.of("velocityconduit", "vc");
+
+   /** true when {@code name} (any letter case, with or without a leading slash) is one of {@link #RESERVED_COMMAND_NAMES}. */
+   public static boolean isReservedCommandName(String name) {
+      if (name == null) {
+         return false;
+      }
+
+      String normalized = name.trim().toLowerCase(Locale.ROOT);
+      return RESERVED_COMMAND_NAMES.contains(normalized.startsWith("/") ? normalized.substring(1) : normalized);
+   }
+
+   public static boolean isValidName(String name) {
+      return name != null && NAME.matcher(name).matches();
+   }
+
+   /** true/yes/on and false/no/off (as a boolean or a string); null for anything else. */
+   public static Boolean toBoolean(Object value) {
+      if (value instanceof Boolean bool) {
+         return bool;
+      }
+
+      if (value instanceof String text) {
+         String normalised = text.trim().toLowerCase(Locale.ROOT);
+         if (normalised.equals("true") || normalised.equals("yes") || normalised.equals("on")) {
+            return Boolean.TRUE;
+         }
+
+         if (normalised.equals("false") || normalised.equals("no") || normalised.equals("off")) {
+            return Boolean.FALSE;
+         }
+      }
+
+      return null;
+   }
+
+   /** A required text field. With allowList, a YAML list is accepted and joined with new lines. */
+   public static String text(Section section, String key, boolean allowList, String where, Problems problems) {
+      Object raw = section.get(key);
+      if (raw == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.missingRequiredField", "key", key), Diagnostic.command(Diagnostic.Codes.FIELD_MISSING, key));
+         return null;
+      }
+
+      String value;
+      if (raw instanceof List<?> list) {
+         if (!allowList) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.fieldTextList", "key", key), Diagnostic.command(Diagnostic.Codes.FIELD_NOT_LIST, key));
+            return null;
+         }
+
+         value = list.stream().map(String::valueOf).collect(Collectors.joining("\n"));
+      } else {
+         if (raw instanceof Section || raw instanceof Map) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.fieldText", "key", key), Diagnostic.command(Diagnostic.Codes.FIELD_NOT_TEXT, key));
+            return null;
+         }
+
+         value = String.valueOf(raw);
+      }
+
+      if (value.isBlank()) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.fieldEmpty", "key", key), Diagnostic.command(Diagnostic.Codes.FIELD_EMPTY, key));
+         return null;
+      }
+
+      return value;
+   }
+
+   /** An optional text field: null if missing, blank or not text. */
+   public static String optionalText(Section section, String key, String where, Problems problems) {
+      Object raw = section.get(key);
+      if (raw == null) {
+         return null;
+      }
+
+      if (raw instanceof Section || raw instanceof Map || raw instanceof List) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.fieldTextIgnored", "key", key), Diagnostic.command(Diagnostic.Codes.FIELD_NOT_TEXT, key));
+         return null;
+      }
+
+      String value = String.valueOf(raw).trim();
+      return value.isEmpty() ? null : value;
+   }
+
+   /** Missing (or empty) means enabled. Returns null, with an error reported, if the value is not a boolean. */
+   public static Boolean enabled(Section section, String where, Problems problems) {
+      Object raw = section.get("enabled");
+      if (raw == null) {
+         return Boolean.TRUE;
+      }
+
+      Boolean parsed = toBoolean(raw);
+      if (parsed == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.fieldEnabledTrueFalseGot", "raw", raw), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_BOOLEAN, "enabled"));
+      }
+
+      return parsed;
+   }
+
+   public static List<String> aliases(Section section, String name, String where, Problems problems) {
+      Object raw = section.get("aliases");
+      if (raw == null) {
+         return List.of();
+      }
+
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      Set<String> result = new LinkedHashSet<>();
+
+      for (Object item : items) {
+         if (item == null) {
+            continue;
+         }
+
+         String alias = String.valueOf(item).trim().toLowerCase(Locale.ROOT);
+         if (alias.startsWith("/")) {
+            alias = alias.substring(1);
+         }
+
+         if (alias.isEmpty() || alias.equalsIgnoreCase(name)) {
+            continue;
+         }
+
+         if (!isValidName(alias)) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidAliasIgnoredUseLetters", "item", item), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_ALIAS, "aliases"));
+            continue;
+         }
+
+         result.add(alias);
+      }
+
+      return List.copyOf(result);
+   }
+
+   public static String sound(Section section, String where, Problems problems) {
+      String sound = optionalText(section, "sound", where, problems);
+      if (sound == null) {
+         return null;
+      }
+
+      try {
+         Key.key(sound.toLowerCase(Locale.ROOT));
+      } catch (InvalidKeyException e) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidSoundIgnored", "sound", sound), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_SOUND, "sound"));
+         return null;
+      }
+
+      if (sound.indexOf('_') >= 0 && sound.indexOf('.') < 0 && sound.indexOf(':') < 0 && sound.indexOf('/') < 0) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.soundLooksLikeBukkitEnum", "sound", sound), Diagnostic.command(Diagnostic.Codes.FIELD_SUSPECT_SOUND, "sound"));
+      }
+
+      return sound;
+   }
+
+   /**
+    * Parses the 'command' text, e.g. "/alert [message:greedy_string]". Only the [name:type] parts matter; the command
+    * itself is registered under its key in the config. Returns null (with errors reported) if the parameters are invalid.
+    */
+   public static List<CommandParameter> parseCommandLine(String name, String command, String where, Problems problems) {
+      int errorsBefore = problems.errors();
+      String literals = BRACKETS.matcher(command).replaceAll(" ").trim();
+      if (literals.startsWith("/")) {
+         literals = literals.substring(1);
+      }
+
+      String[] words = literals.isEmpty() ? new String[0] : literals.split("\\s+");
+      if (words.length == 0 || !words[0].equalsIgnoreCase(name)) {
+         problems.warn(
+            where,
+            com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.commandTextStartsButCommand", "words", (words.length == 0 ? "" : words[0]), "name", name),
+            Diagnostic.command(Diagnostic.Codes.COMMAND_NAME_MISMATCH, "command")
+         );
+      }
+
+      if (words.length > 1) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.extraWordsAfterCommandName", "words", String.join(" ", Arrays.copyOfRange(words, 1, words.length))), Diagnostic.command(Diagnostic.Codes.COMMAND_EXTRA_WORDS, "command"));
+      }
+
+      long opening = command.chars().filter(character -> character == '[').count();
+      long closing = command.chars().filter(character -> character == ']').count();
+      if (opening != closing) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.unbalancedCommandText", "command", command), Diagnostic.command(Diagnostic.Codes.COMMAND_UNBALANCED_BRACKETS, "command"));
+         return null;
+      }
+
+      List<CommandParameter> parameters = new ArrayList<>();
+      Matcher matcher = BRACKETS.matcher(command);
+
+      while (matcher.find()) {
+         String specification = matcher.group();
+         CommandParameter parameter = specification.indexOf('[', 1) >= 0 ? null : CommandParameter.from(specification);
+         if (parameter == null) {
+            problems.error(
+               where,
+               com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidParameterExpectedNameType", "specification", specification, "types", String.join(", ", CommandParameter.TYPES)),
+               Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER, "command")
+            );
+         } else if (!PARAMETER_NAME.matcher(parameter.name).matches()) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidParameterNameUseLetters", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER_NAME, "command"));
+         } else {
+            parameters.add(parameter);
+         }
+      }
+
+      Set<String> seen = new LinkedHashSet<>();
+
+      for (int index = 0; index < parameters.size(); index++) {
+         CommandParameter parameter = parameters.get(index);
+         boolean last = index == parameters.size() - 1;
+         if (!seen.add(parameter.name.toLowerCase(Locale.ROOT))) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.duplicateParameterName", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_DUPLICATE_PARAMETER, "command"));
+         }
+
+         if (parameter.baseType().equalsIgnoreCase("greedy_string") && !last) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.parameterGreedyStringLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, "command"));
+         }
+
+         if (parameter.isOptional() && !last) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.optionalParameterLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, "command"));
+         }
+      }
+
+      return problems.errors() > errorsBefore ? null : parameters;
+   }
+
+   /**
+    * For a trigger that runs for the proxy and has no player: reports as an error every built-in placeholder that needs a
+    * player (%player_name%, %server_name%, ...), because nothing could fill it and it would show up as written.
+    */
+   public static void rejectPlayerPlaceholders(String text, String field, String where, Problems problems) {
+      Set<String> reported = new LinkedHashSet<>();
+      for (com.bachcter.velocityconduit.registry.PlaceholderRegistry.Reference reference : com.bachcter.velocityconduit.registry.PlaceholderRegistry.references(text)) {
+         String placeholder = reference.name();
+         if (Usefuls.placeholders().needsPlayer(placeholder) && reported.add(placeholder)) {
+            problems.error(
+               where,
+               com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.placeholderNeedsPlayerTriggerRuns", "placeholder", placeholder, "field", field),
+               Diagnostic.field(Diagnostic.Codes.PLACEHOLDER_REQUIRES_PLAYER, field)
+            );
+         }
+      }
+   }
+
+   /** Warns about %something% in a text that is neither a parameter of the command nor a built-in placeholder. */
+   public static void warnUnknownPlaceholders(String text, List<CommandParameter> parameters, String field, String where, Problems problems) {
+      Set<String> known = parameters.stream().map(parameter -> parameter.name).collect(Collectors.toSet());
+      Set<String> reported = new LinkedHashSet<>();
+      for (com.bachcter.velocityconduit.registry.PlaceholderRegistry.Reference reference : com.bachcter.velocityconduit.registry.PlaceholderRegistry.references(text)) {
+         String placeholder = reference.name();
+         com.bachcter.velocityconduit.registry.PlaceholderRegistry.Entry entry = Usefuls.placeholders().find(placeholder);
+         if (reference.argument() != null) {
+            continue;
+         }
+
+         if (entry == null) {
+            if (!known.contains(placeholder) && reported.add(placeholder)) {
+               problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.unknownPlaceholderParameterBuiltPlaceholder", "placeholder", placeholder, "field", field), Diagnostic.field(Diagnostic.Codes.PLACEHOLDER_UNKNOWN, field));
+            }
+         } else if (entry.parameterised() && !known.contains(placeholder) && reported.add(placeholder)) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.placeholderNeedsArgument", "placeholder", placeholder, "field", field), Diagnostic.field(Diagnostic.Codes.PLACEHOLDER_UNKNOWN, field));
+         }
+      }
+   }
+
+}

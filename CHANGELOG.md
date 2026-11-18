@@ -1,0 +1,525 @@
+# Changelog
+
+## Unreleased
+
+### Breaking: one login event per source (replaces `auth_success`)
+
+`auth_success` was one event shared by three sources of a login. A plugin added later (another login integration) would have had to share it, so each source now has an event of its own, listed under its own heading in the editor:
+
+- `veloauth_auth_success`: VeloAuth (declared by the VeloAuth integration; needs VeloAuth).
+- `online_mode_auth_success`: the proxy's own online-mode check (`integrations.online-mode-auth: true`), `%auth_method%` is `premium`.
+- `external_auth_success`: any other login plugin, through `/velocityconduit auth <player> [method] [server]`.
+
+**Upgrade:** a trigger with `on: auth_success` no longer loads. The error names the three replacements; use the one for your source (for VeloAuth, `veloauth_auth_success`), or list several in `on`. Each source counts one login per visit on its own (before, the first source to report won and the others were ignored). The `auth_method` condition, `%auth_method%`, the command and the settings are unchanged. The default `auth-welcome` example and the Wiki examples are updated.
+
+### "Starts when": the chip is the picker
+
+- **Click the event to change it.** A chosen event's chip opens the list to put another event in its place: one pick swaps it and closes the list. "+ Add event" sits right beside the chips (it replaces "Change events" at the far right) and opens the same list to add more.
+- **The list floats.** It opens under the chips with a fixed height and its own scroll, so the limits and the actions below stay where they are. Esc, "Done" or a click outside closes it. A trigger without an event still shows the list in the page.
+- **No lock while swapping.** Replacing a trigger's only event offers every event, including those that run once for the whole proxy.
+- **Less repetition.** The open "When it runs" step no longer repeats the event name above its chip, and the folded optional groups (*Per-player limits*, *Only when*) read as one short list without rules between them.
+- Checks: `web-browser-acceptance.cjs` (173).
+
+### Event picker: grouped by source, then by moment
+
+The event list in the trigger editor now has a heading per source (Velocity proxy, VeloAuth, Other login plugins), and inside it the groups it already had. A source with no event matching the search is hidden. Event sources are translated like groups (Vietnamese included).
+
+### Back to top
+
+A trigger, a command or a Wiki page can be very long. A round button at the bottom right now appears once the page is scrolled well past the top and takes you back to it. It sits above the draft bar, is hidden (and skipped by Tab) at the top, follows the reduced-motion setting, and moves focus to the page's start. It is translated (Vietnamese included).
+
+### Explorer: no gap under the top bar, and it can be folded away
+
+- The Explorer (and the Wiki's page list) stuck 56px below the top of the page whatever the top bar's real height, which left a few pixels of page background showing between the two. The page now measures the bar and keeps them flush, including after a language or font change.
+- On a wide screen (above 820px) a new button at the start of the Explorer's header folds it to a slim rail so the editor can use the full width; the same button in the rail brings it back. The choice is remembered in this browser. On a narrow screen the Explorer already stacks above the editor, so the button is not shown.
+- A three-digit action number (the list limit is 100) uses a smaller size so it stays inside its circle.
+- The Preview's step numbers are now joined by one continuous rail even after a tall step, and a title and subtitle in the same text format show that format once.
+
+### Safe limits on conditions, groups and actions
+
+Nothing could stop a trigger from growing without bound: the editor let you keep adding conditions, groups, actions and steps, and the parsers accepted any number. These limits are now enforced on load, by the editor, and in the web page (the add buttons lock and say why).
+
+- **Conditions:** at most 100 conditions and groups together in one `conditions` / `proxy_conditions` tree (at every nesting level), at most 50 values in one list-valued condition (`server: [a, b, ...]`), and at most 256 characters in one value (including a `username` regular expression). Nesting stays limited to 8 levels.
+- **Actions:** at most 100 actions in one list (`actions`, `on_failure`, `on_error`, a command's actions).
+- **Console steps:** at most 50 steps in one `to-run`.
+- A definition over a limit is a load error that names the limit, so an existing file that is over one will report it until it is trimmed. The editor refuses to add or copy past a limit, and reports the same message. Messages are in English and Vietnamese.
+- The web editor reads the numbers from the server, so there is one set of limits. New check: `M18LimitsCheck`.
+
+## 1.2.0-beta.8 — Polish, generated Wiki reference & new trigger vocabulary (Pre-release, 2026-11-11)
+
+All of M17 and M17F in one pre-release: the polished layout, the generated Wiki reference and CI (M17a–d), the "When it runs" step (M17g), every placeholder and value on the Wiki (M17h), logins from any login plugin and more Velocity events (M17i), and the new commands and trigger vocabulary (M17F.1–M17F.3).
+
+### Upgrade notes (from 1.2.0-beta.7)
+
+- **Nothing has to change.** Existing commands, triggers and `state.json` load as before; every addition is optional.
+- **New `config.yaml` keys** (an existing `config.yaml` is never rewritten, so add them by hand if you want them; missing means off): `integrations.server-status` (e.g. `30s`, for `%proxy_server_status:<server>%` and `server_up`) and `integrations.online-mode-auth: true` (an online-mode join counts as a login).
+- **Language files:** many new messages. An unedited `lang/en.yml` / `lang/vi.yml` is refreshed on start; an edited one is kept and the new text is offered beside it as `<code>.yml.new` (missing messages fall back to the bundled text).
+- **`state.json`** gains an optional `vars` object for player variables (still version 2; an older plugin ignores it).
+- **Logins:** `auth_success` and `auth_method` no longer need VeloAuth, so a trigger on them no longer warns at load when VeloAuth is missing. Another login plugin can report logins with the console command `/velocityconduit auth <player> [method] [server]`.
+- **Privileged actions:** drafts that add `kick`, `transfer`, or a `resource_pack` with `required: true` need the privileged editor permission and the console confirmation, like a console command.
+- Wiki: the Reference pages are generated by the plugin itself, so they always match the version you run.
+
+### M17F.1 Command and trigger extensions
+
+- **Player variables.** `set_var` stores a value for a player (`set`, `add` a number, `remove`), the `var` condition compares it (`visits >= 3`) and `%var:visits%` shows it. Kept in `state.json` across restarts; 32 per player, 256 characters each.
+- **Command triggers.** `on: command` with `commands: [spawn, "warp *"]` reacts when a player runs a command, and `cancel: true` stops it. Commands whose arguments the client signs (`/msg`, `/me` …) cannot be stopped without Velocity disconnecting the player, so they run and the console says so once; `/velocityconduit` and `/vc` are never stopped. `%command%` gives the command's name only.
+- **Backend server status.** `integrations.server-status: 30s` (default `off`) pings the backend servers in the background; `%proxy_server_status:survival%`, `%proxy_server_players:survival%`, `%proxy_server_max:survival%` and the `server_up` condition (player and proxy-wide triggers) read the last answer without waiting.
+- **New actions.** `connect` sends the player to a backend server (a failure, with the reason, when the server is unknown, down or refuses them, so `on_failure` can tell them); `tablist` sets the header and/or footer of the player list, or removes them with `clear: true`; `clear_title` removes the current title (`reset: true` also forgets the fade times); `kick` disconnects the player with a message. `kick` is privileged: a draft that adds one needs the privileged permission and the console confirmation, like a console command.
+- **New conditions.** `time: "18:00-23:00 sat,sun Europe/Berlin"` (a time of day, optional days and time zone, past midnight allowed), `chance: 25%`, `client_version: ">= 1.20.5"` (or a range `1.19 - 1.20.4`) and `run_count: "daily-reward < 7"` (runs of a trigger with `max_times` or `cooldown`). `time` and `chance` also work in proxy-wide triggers.
+- **New placeholders.** `%time%`, `%date%`, `%datetime:<style>%` (`time`, `seconds`, `12h`, `date`, `dmy`, `mdy`, `full`), `%random:1-6%` and `%player_locale%`.
+- **New event.** `on: kicked` runs when a backend server kicks or refuses a player, with `%kicked_from%` and `%kick_reason%` (plain text, one line). It only observes: what Velocity does next is unchanged.
+- **New command type.** `type: server` makes a shortcut such as `/lobby` (with the usual `permission` and `aliases`, and an optional `message` after arrival); a player already there, or one the server refuses, is told why in their language.
+- All of it appears in the Weditor and Chat editors and in the Wiki's generated reference, in English and Vietnamese, with new Worked examples. Upgrade: nothing to change; existing `config.yaml` files have no `server-status` key, which means off.
+- Checks: `M17FCheck` (96) runs every addition against real parsers, a real `TriggerManager` and `TriggerListener`, real Velocity events and a recording player; the vocabulary goldens (`M6Check`, `M8cCheck`, `M11cCheck`, `M13F4Check`, `M13F5Check`, `M13F6Check`, `M13F7Check`, `M16cCheck`) are updated for the new names.
+
+### M17F.2 Command and trigger extensions (second wave)
+
+- **Command arguments on request.** `arguments: true` on an `on: command` trigger passes the command's arguments as `%command_args%` (plain text); without it only the name reaches the actions, as before.
+- **Resource packs.** The `resource_pack` action offers a pack (`url`, `hash`, `required`, `prompt`); offering the same URL again replaces it. `on: resource_pack` runs when the player has `loaded`, `declined`, `failed` or `discarded` it (`%pack_status%`), and `pack_status: [declined, failed]` picks the answers. A **required** pack is privileged: a player who declines it is disconnected.
+- **Transfer.** The `transfer` action moves a 1.20.5+ player to another server address (`host`, `port`); an older client is a failure. Always privileged.
+- **Server added or removed.** `on: server_registered` and `on: server_unregistered` run once for the whole proxy with `%server%`.
+- **New conditions.** `locale: [vi, en_us]`, `client_brand: [fabric, forge]` and `server_online: "lobby >= 5"` (also in proxy-wide triggers).
+- **New placeholders.** `%run_count:<trigger>%` and `%proxy_uptime%`.
+- **New command type.** `type: alias` (`/h` → `runs: "home %home%"`) runs another command as the player, with their own permissions: on the proxy when the proxy knows it, otherwise on their backend server.
+- Not yet: the `book` action waits for a test on a real proxy.
+- Checks: `M17FCheck` (128) with real Velocity events for commands, resource packs and server changes; vocabulary goldens updated.
+
+### M17i Logins from any login plugin, and more of Velocity's events
+
+- **`auth_success` no longer needs VeloAuth.** A login can come from VeloAuth (as before), from any other login plugin through the console command `/velocityconduit auth <player> [method] [server]` (put it in that plugin's "commands after login"), or, with `integrations.online-mode-auth: true`, from Mojang's online-mode check at join (`%auth_method%` premium). One login counts per visit, whichever source reports it first. The `auth_method` condition and `%auth_method%` follow. Upgrade: nothing to change; the editors and the Wiki no longer say "Needs VeloAuth" for them.
+- **`on: server_connect`** runs before a player moves to another server; with `cancel: true` (and `from` / `to`, conditions …) it stops the move, for example a VIP-only server. `%target_server%` is where they were going. The first server of a visit is never stopped.
+- **`on: brand_received`** runs when the client reports its brand (just after the join), so `client_brand` is reliable there.
+- **`on: proxy_start`, `on: proxy_reload`, `on: proxy_shutdown`** run once for the whole proxy when it starts, when `velocity reload` runs and just before it stops (players are still online then).
+- An older Velocity without one of these events only loses those triggers, and the console says so once.
+- Checks: new `M17ICheck` (16); the integration-marking checks use the proxy integration as their example now. Scope: `docs/M17I_VELOCITY_EVENTS_SCOPE.md`.
+
+### M17h Placeholders: everything Velocity offers, and every value on the Wiki
+
+- **New proxy placeholders.** `%proxy_max_players%` (the server list's show-max-players), `%proxy_servers%` (the registered servers), `%proxy_version%`, `%proxy_default_server%` (first of the try list); for a player `%proxy_online_mode%` (premium or offline account), `%proxy_view_distance%`, `%proxy_main_hand%`, `%proxy_chat_mode%` and `%proxy_mods%` (Forge mod ids). The player's IP address and the MOTD are left out on purpose (personal data; formatted text).
+- **The Wiki lists every value.** The Placeholders page now also has, generated from the plugin: the values of every trigger run (`%trigger%`, `%first_join%`, `%previous_server%`, `%auth_method%`), the values only some events fill (`%command%`, `%command_args%`, `%kicked_from%`, `%kick_reason%`, `%pack_status%`, `%previous_locale%`, `%server%`, each with the events that fill it), the values in `on_failure` / `on_error` (`%failed_action%`, `%failed_command%`, `%failure_reason%`, `%error%`) and command parameters (`[name:type]` → `%name%`). Each trigger event lists the values it fills.
+- For developers: a value added to an action slot needs an entry in `RunValues` with a sentence, an example and a Vietnamese translation, or `M17ReferenceCheck` fails.
+- Checks: `M17ReferenceCheck` (194), `web-browser-acceptance.cjs` (162).
+
+### M17g "When it runs" in the Web Editor
+
+- **Short when nothing changes.** A trigger's events show as chips with "Change events"; the list of 15 events only opens when asked (and by itself for a new trigger). ✕ on a chip removes an event while another one stays.
+- **Quick to find.** One line per event with a "Find an event" box, the player events split into *Joining and leaving* and *While playing*, and the Wiki link on the chosen and hovered rows only.
+- **Less noise.** Events that cannot be combined with the choice are hidden behind one note ("3 events run once for the whole proxy…  Show").
+- **What an event gives.** Under the chips: "Values for the actions: `%command%` `%command_args%`", each one copyable. A trigger that uses a value none of its events fills (`%kick_reason%` in a `join` trigger) now gets a warning that names the event that fills it; `chain` triggers are exempt.
+- An event's own settings (`commands`, `cancel`, `pack_status`, `every`, …) sit right under its chip; two events say "Runs when any of these happens", and `join` + `first_join` warn right there. Empty limits read "e.g. 3" instead of looking set.
+- With several events, settings that only one of them reads (From/To of a server switch) say so; many chips stay on one row.
+- Fixed: Review & apply opened while the Wiki was shown drew the review inside the Wiki page.
+- Fixed: the recovery offer could keep the event search text (nothing to restore), and a restored event tick stayed hidden in the folded list; now the search is never kept and a restored tick shows as a chip and is saved.
+- *Per-player limits* is now an optional, folded group like *Only when*: closed while a trigger has no limit, open when it has one.
+- Fixed: a folded group's title listed the values of the other optional group too ("Only when · Cooldown: 10s").
+- Checks: `M17GCheck` (17), `web-browser-acceptance.cjs` (159). Scope: `docs/M17G_WHEN_IT_RUNS_SCOPE.md`.
+
+### M17F.3 Command and trigger extensions (third wave)
+
+- **`run_random`.** Starts one of several chain triggers, picked at random each time: `triggers: [gift-coins, gift-key, gift-title]`, optionally `weights: [6, 3, 1]`. The picked trigger follows every chain rule (conditions, limits), and each possible target is checked when loading.
+- **`last_seen`.** `last_seen: "> 7d"` compares with the player's previous visit (when they left last time), so a "welcome back after a week" works in a join trigger. A first visit matches none.
+- **`on: locale_change`.** Runs when a player switches their client to another language while online, with `%player_locale%` and `%previous_locale%`; other setting changes run nothing.
+- Not built: a `chat` event (only if a server needs it) and the `book` action (waits for a real-proxy test).
+- Checks: `M17FCheck` (140).
+
+### M17 Polishing (M17b)
+
+- **Phones:** the top bar scrolls away again instead of staying pinned (it is two rows tall on a phone); all five tabs fit at 390px (they drop their icons below 560px), and on a narrower screen the tab row fades on the side that hides more tabs.
+- **Wiki on a narrow screen:** the page list folds behind one "Pages" button that names the open page, so a page opens on its title instead of a screen of links. Choosing a page folds the list again.
+- **Configs:** on a wide screen a setting's row is at most 980px wide, so its control stays near its name; the section lines still run the full width.
+- **Search box:** on a wide screen it is as wide as the Explorer it filters, instead of running into the detail pane.
+- **Import:** the file picker and the per-definition choices look like the other buttons and selects instead of the browser's defaults.
+- **Review:** a change is labelled `added`, `changed` or `removed` in the page's language (it showed the server's `ADDED`/`CHANGED`/`REMOVED` in every language).
+- The Explorer and detail pane no longer cast the old card shadow; the Configs bar no longer reaches 6px past the screen edges on a phone.
+- Dev mock server: the Configs tab is read-only for a viewer, as on the plugin.
+- Checks: `web-browser-acceptance.cjs` (118, with axe-core on the folded Wiki and the Import dialog on a phone).
+
+### M17 Wiki reference (M17c)
+
+- **The Wiki's Reference section is complete.** Command types, Action types, Trigger events, Conditions and Placeholders and limits are generated from the plugin itself: every entry with its name, what it does, its fields or settings, where it can be used, whether it is privileged, the integration it needs (and "Needs VeloAuth: Not installed" when that integration is not active) and a copyable example. A type, event, condition or placeholder added in a later version, or by an integration, appears without a documentation change. The pages read in English and Vietnamese, have an "On this page" list and are searchable; a search hit opens the matching entry.
+- **Trigger chains** and **Worked examples** are new written pages (English and Vietnamese). Every example on them is loaded by the plugin's checks, so it works as written.
+- **Links from the editors.** Each event card and the action type picker link to their Wiki entry; the picker names the chosen type ("Chat message") and says what it does.
+- New read-only `GET /api/reference` (browse permission, ETag, nothing but what the editors already show).
+- The proxy's placeholders (`%proxy_server_count%` and the others) now have Vietnamese descriptions; the Wiki's code blocks no longer draw a box around every line.
+- For developers: a new command type, action type, event, condition or placeholder needs `.shown(...)` / `.withExample(...)` and its translations, or `M17ReferenceCheck` fails; see `docs/EXTENDING.md`.
+- Checks: `M17ReferenceCheck` (99), `web-validation-runtime.cjs` (170), `web-browser-acceptance.cjs` (130).
+
+### M17 Tooling (M17d)
+
+- **Continuous integration.** GitHub Actions runs the whole regression suite on every push to `main` and every pull request: build, every Java check, the jsdom and Chromium (axe-core) checks of the web editor, and the runtime checks on Adventure 4.26.1 and 5.2.0. A browser check that could not run fails the build instead of being skipped.
+- **`tools/check/run.sh` runs every check.** It had left out 13 checks that only `run.ps1` ran (`M10iCheck`, `M13GateBCheck`, `M13F2Check`–`M13F9Check`); all pass. Both runners now keep one list in the same order and refuse to start when a check file is missing from it. Downloads of the Adventure 5.2.0 jars are retried.
+- **Fixed: an import upload just over the 2 MiB limit could get a connection reset instead of the 413.** The server drained only 1 MiB of an oversized body before answering, which is enough for the 64 KiB JSON routes but not for the import route; it now drains past that route's own limit. Found by the first CI run of this release, where `M15bCheck` saw the reset.
+
+## 1.2.0-beta.7 — Integrations, Quality of Life & Web Editor polish (Pre-release, 2026-11-09)
+
+### Upgrade notes (from 1.2.0-beta.6)
+
+- **Language files are now real files.** The plugin keeps `lang/en.yml` and `lang/vi.yml` in `plugins/velocityconduit/lang/` (no more `.yml.example`; obsolete `.example` copies are removed). On upgrade a file is refreshed only while you have not edited it (the plugin remembers what it installed in `lang/.bundled-hashes`); an edited file is kept and the new text is offered beside it as `<code>.yml.new`, which is never loaded. A file that lacks a message still falls back to the bundled text.
+- **New defaults for new installs** (an existing `config.yaml` is never rewritten): `editor.web.session-ttl` and `editor.web.idle-timeout` are `30m` (were `10m` and `15m`), and `editor.web.bind` is `auto`.
+- **`editor.web.bind: auto`** binds `127.0.0.1` on a normal machine and `0.0.0.0` inside a container (Docker, Podman, Kubernetes), where a published port cannot reach a loopback-only listener. In that case no `public-base-url` is required, the printed URL is `http://localhost:<port>`, and Host/Origin checks still accept only loopback names and the configured public URL. Publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`). An explicit `0.0.0.0` still needs an https `public-base-url`. `-Dvelocityconduit.container=true|false` overrides the detection.
+- The Weditor top bar and page title now say **Web Editor** (was "configuration browser").
+
+### Web Editor polish
+
+- **Configs on a phone is readable again.** Each setting's name, description and control are stacked in one column below 640px; the seamless layout had forced two columns, so the control overlapped the description.
+- **The draft bar is fully on screen.** Since the seamless layout it sat half its width off the left edge, hiding "Pending draft" and the file name. It is now docked to the bottom edge across the whole width.
+- **One layout.** The seamless layout is no longer an experimental block that overrides the old card layout; its rules are part of the stylesheet. Nothing else moves, except that on narrow screens the Backups file list uses the same padding as the Explorer, so its search box lines up with the rows. Checks: `web-browser-acceptance.cjs` (no page wider than the window at 390 and 1440px, Configs controls below their description on a phone, the draft bar docked and on screen).
+- **Search boxes are protected against long input.** The definition, Wiki and Backups search boxes accept at most 80 characters, and a query echoed in a "No match" message is clipped to 40 characters, so pasted text cannot stretch a panel.
+- **Language in the Configs tab.** `language.default` (chosen from the available languages, including ones added in `lang/`) and `language.follow-client` are editable like the other Configs fields, with the same review, backup and rollback.
+- **Startup text follows `language.default` from the first line.** The banner, "Configuration:" and the file lines used to be printed before the language was known and were always English.
+- **New top bar.** The language picker (with a globe icon), the countdown and **Sign out** (with an icon) share one height and style; the signed-in person is shown as an avatar, the name and the role under it. On a phone the bar fits the screen (icon-only Sign out) and the page can no longer grow wider than the viewport.
+
+### M15 Quality of Life, M16 Integration Overhaul
+
+- **VeloAuth's vocabulary is declared by its integration.** The `auth_success` event and the `auth_method` condition are no longer part of the core registries: `VeloAuthIntegration` declares them and the integration manager adds them while the registries are built, in the same position as before and with the same words, so nothing changes for definitions, parsers, the chain or the editors. A new `RegistrySet.coreBuilder()` is the core alone; `builtIns()` is unchanged. They stay declared when VeloAuth is missing or switched off. Check: `M16VocabularyCheck` (production composition equals the full set).
+- **"Needs X" badges in Weditor's pickers.** An event card and a condition option whose integration is not active now say so (`Needs VeloAuth: Not installed`, or incompatible / switched off after errors / off in config.yaml). Nothing is added for active integrations or for events and conditions that need none. The server adds `needsName` / `needsState` to the trigger settings; presentation only, nothing is blocked. Checks: `M10hCheck`, `web-m16-acceptance.cjs`.
+- **Warnings for conditions and placeholders of an inactive integration.** Loading and reloading (and, since the follow-up, validating a draft in Review) now also warn, once per definition and item, when a command or trigger uses the `auth_method` condition or an integration's `%placeholder%` while that integration is not installed, incompatible, switched off after errors or off in `config.yaml`. The definition stays valid and editable; the warning says why the condition has no data or the placeholder shows nothing. Stable codes `integration.unavailable` / `integration.incompatible` / `integration.failed`. Check: `M16DependencyCheck`.
+- **Integrations visible and documented (M16f).** Weditor's **Configs** tab has a read-only **Integrations** section (state, version, reason, what each provides, which loaded triggers depend on it, error count; nothing to edit). The start-up console shows one uniform line per integration instead of ad-hoc VeloAuth lines. New Wiki page *Integrations* (English and Vietnamese), an "Add an integration" checklist in `docs/EXTENDING.md`, parity-matrix rows, and `docs/M16_ACCEPTANCE.md` separating automated results from the real-proxy checks still to do. Note: [M16F](docs/M16F_VISIBILITY_AND_DOCS_NOTE.md). Check: `web-m16-acceptance.cjs`.
+- **Proxy facts as placeholders (M16d.1).** `%proxy_server_count%`, `%proxy_server_online:<server>%`, `%proxy_client_brand%`, `%proxy_client_version%`, `%proxy_protocol%` and `%proxy_virtual_host%`, offered by the always-on proxy integration. Placeholders can now take an argument (`%name:argument%`, 1-64 of letters, digits, `_`, `.`, `-`); a missing or unexpected argument leaves the text as written, and the validator warns when a parameterised placeholder has none. Server facts work in proxy-wide triggers, client facts need a player. Values are plain text and read from memory, never blocking. Other plugins (permissions/groups, placeholder bridges) remain candidates and are not included. Design: [M16D](docs/M16D_PROXY_FACTS_DESIGN.md). Check: `M16dCheck`.
+- **Placeholder registry and integration contributions (M16c).** The built-in `%placeholders%` are now an immutable `PlaceholderRegistry` (same six names, scopes and output; proven by a golden check written before the refactor). Values are resolved only for names a text uses, cut to 256 characters, empty if a provider fails, and replaced in one pass. Integrations can declare placeholders (`%<id>_<name>%`, prefix enforced) and registry vocabulary; the manager trial-builds each contribution and skips one that clashes (marking it incompatible) instead of failing start-up. A text that uses an inactive integration's placeholder stays valid and shows an empty value. `auth_success` and `auth_method` now declare which integration they need, and `/velocityconduit integrations info` lists what an integration provides. Design: [M16C](docs/M16C_PLACEHOLDERS_AND_CONTRIBUTIONS_DESIGN.md). Checks: `M16cCheck`, `M16cGoldenCheck`.
+- **Integrations: configuration, command, isolation (M16b).** New `integrations:` section in `config.yaml` (`veloauth: auto|off`, `call-timeout`, `failure-threshold`; defaults keep today's behaviour). `/velocityconduit integrations` lists every integration with its state; `info <id>` adds version, errors and the triggers that depend on it; `check` re-detects, re-arms an integration that was switched off after too many errors, and says when a restart is needed. A failing integration is isolated: its events are guarded, more than `failure-threshold` errors in a minute switch only it off, and its log lines are limited to one a minute. Triggers that use an event of an inactive integration now get a warning that names the state (not installed, unreadable, switched off after errors, off in config) with a stable diagnostic code. Design: [M16B](docs/M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md). Checks: `M16bCheck`.
+- **Integration Manager foundation (M16a).** VeloAuth is now one `Integration` among others behind an `IntegrationManager` that discovers (before the registries are built), starts, guards and reports each integration (states `DISABLED`, `ABSENT`, `INCOMPATIBLE`, `ACTIVE`, `FAILED`); the Velocity proxy is modelled as an always-active integration. No change for admins or trigger authors: same VeloAuth detection, console lines, warnings and `auth_success` behaviour. A broken integration is reported and left unbound without affecting the rest. Config, commands and Weditor view follow in M16b/M16f. Design: [M16A](docs/M16A_INTEGRATION_MANAGER_DESIGN.md); scope: [M16](docs/M16_INTEGRATION_OVERHAUL_SCOPE.md). Check: `M16aCheck`.
+
+- **Weditor warns before the session ends and lets you sign in again in place (M15d.1–2).** `GET /api/session` now carries a read-only `timing` object. A countdown beside the language picker always shows how long is left if nothing happens (amber in the last two minutes, red in the last half minute); the **+** button beside it adds 15 minutes (`POST /api/session/extend`: to the session and to the listener's idle shutdown, at most one hour ahead, never past the 8-hour cap, never cut back by ordinary renewal). At the 8-hour sign-in cap, which cannot be extended, there is no **+** and a banner offers **Sign in again**. When the session has ended, the page shows the command to run with a **Copy** button and a box that takes the printed link (or just the token): pasting it signs in again in the same tab and returns to where you were. A tab also resumes by itself when another tab signed in. Lifetimes are unchanged. Design: [M15D](docs/M15D_RECONNECT_AND_EXPIRY_DESIGN.md).
+- **Weditor remembers more across a reload (M15c.1–2).** The trigger action list in view, the action being edited, open folds and the Explorer's collapsed files are restored. Text you typed but did not save is kept in the tab (never the draft or any credential) and offered back with **Restore** / **Discard** after a reload, a crash or signing in again; a field whose saved value changed meanwhile is not overwritten and its text can be copied. Signing in again no longer interrupts with a discard dialog. Design: [M15C](docs/M15C_WORKSPACE_AND_INPUT_RECOVERY_DESIGN.md).
+- **Short sign-in code (M15d.6, opt-in).** With `editor.web.short-code: true`, `/velocityconduit weditor code` prints a code like `K7M2-QX9R` for "console here, browser on another device"; type it into the sign-in box. 39 bits, single use, at most 2 minutes, the 5th wrong guess revokes every outstanding code, plus its own rate limit, and every failure looks like a bad link. Off by default. Security review: [M15D_SHORT_CODE_DESIGN.md](docs/M15D_SHORT_CODE_DESIGN.md).
+- **Draft journal (M15c.5, opt-in).** With `editor.drafts.journal: true`, open drafts are kept in `.editor-drafts/` and come back after a proxy restart as ordinary pending drafts (flagged "restored", still reviewed and validated, refused if the file changed). Off by default; entries expire after 24 hours and when the draft ends. Design: [M15C_DRAFT_JOURNAL_DESIGN.md](docs/M15C_DRAFT_JOURNAL_DESIGN.md). Docs corrected: stopping the listener never discarded a draft.
+- **Draft survival, second tab, reload while waiting for the console (M15c.4, 6, 7).** An actively used page now keeps its own draft alive (a new `POST /api/draft/touch` from the existing activity heartbeat; a hidden or idle tab still keeps nothing alive; previously only the session was renewed, so a person reading Review for ten minutes could lose the draft). After signing in again the page says the draft is still open and for how many minutes. Two tabs of one browser warn each other that they share one draft. If you reload while waiting for the console, the page shows the same one-time code again (`GET /api/draft/pending-apply`, same browser session only, never a new code) and notices when the console confirms. Design: [M15c.4/6/7](docs/M15C_DRAFT_TABS_APPLY_DESIGN.md).
+- **Easier connecting (M15d.3–5, 7).** A failed `/velocityconduit weditor` start now says why and which setting to change (port in use, no permission to listen, address not on this machine, remote bind without an https `public-base-url`, feature off) instead of one generic line. New `/velocityconduit weditor check` lists the connection settings, explains known bad combinations (LAN address with `allow-lan-http: false`, loopback bind behind a proxy, https without `trusted-proxies`) and tests that the listener answers; it prints no token and needs the permission to open the listener. The link line has a **Copy link** button for players and states how long the link lasts. When the page cannot reach the server it retries by itself (2, 4, 8, 15, then 30 s; twelve attempts), resumes into the saved workspace, or offers the reconnect form. Design: [M15D connection](docs/M15D_CONNECTION_DESIGN.md).
+- **Export YAML (M15a).** One definition (with its comments), one file (byte for byte), a trigger with its chain, or everything as a `.zip` with a manifest and checksums, from Weditor (download or copy, browse permission) or `/velocityconduit editor export definition|file|chain|all` (writes into `plugins/velocityconduit/exports/`, edit permission). Export reads stored files only and never changes them. Design: [M15A](docs/M15A_EXPORT_DESIGN.md).
+- **Import YAML (M15b).** Upload or paste a `.yml` file or an export `.zip` in Weditor (**Import**, edit permission), or put a file in `plugins/velocityconduit/imports/` and use `/velocityconduit editor import <file>`. Every definition gets a status (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip and can be replaced (with a diff) or renamed. New definitions go into a new `_imported-<date>-<time>.yml` per kind; replacements patch the file that holds the definition. The combined result is validated, then Review and Apply with one-time tokens; the write is all-or-nothing with backups, one reload and rollback. Privileged plans are applied only from the console with a one-time code (`weditor import <code> confirm`). Inputs are bounded (512 KiB YAML, 2 MiB zip, 400 entries, 8 MiB expanded, 200 definitions) and a hostile archive is refused whole. Not atomic if the proxy dies between two file writes (backups remain). Design: [M15B](docs/M15B_IMPORT_DESIGN.md).
+- **Documentation (M15e).** New Wiki pages *Connecting and staying connected* and *Export and import* (English and Vietnamese); `CONFIGURATION_REFERENCE.md` documents `weditor check`, `weditor import`, the export/import commands, folders and limits; the parity matrix lists the connection features; [M15_ACCEPTANCE.md](docs/M15_ACCEPTANCE.md) separates automated results from the real-browser and real-proxy checks that are still to do.
+- Checks: `M15dCheck`, `M15aCheck`, `M15bCheck`, `M15cCheck`, `M15d6Check`, `M15c5Check`, `web-m15-acceptance.cjs` (now with axe-core on the recovery conflict panel, retry, import review and console-wait screens), and new jsdom checks.
+
+## 1.2.0-beta.6 — Unified Editors & UX Overhaul (Pre-release, 2026-11-07)
+
+### Upgrade notes (from 1.2.0-beta.5)
+
+- **Message format is detected per template.** `settings.useLegacyColours` is deprecated and ignored: a file that still contains it loads without error, but the old global switch no longer decides how text is parsed. Each message (message, broadcast, action bar, title, boss bar...) is classified on its own as MiniMessage (a valid tag), Legacy (a valid `&`/`§` code) or Raw (neither, shown literally). A single template that mixes Legacy codes and MiniMessage tags is now a validation problem (Weditor refuses to apply it); write `\&a`, `\§a` or `\<gold>` to show a marker literally. New `config.yaml` files no longer contain the key; existing files are never rewritten.
+- **The Chat editor looks different for players** (the console is unchanged): `/velocityconduit editor` opens a menu and the syntax list is `/velocityconduit editor help`; lists, forms and the review screen are buttons; Rename, Copy and Delete are on a definition's detail screen. Screens drawn for players count actions from 1, while the typed `action ...` commands and the console still count from 0.
+- Existing YAML files keep working unchanged; bundled defaults only change for new installs.
+- **`/vc` is a short alias of `/velocityconduit`** (same permission, same subcommands). Both names are reserved for the plugin: a command definition named `velocityconduit` or `vc`, or with either as an alias, is refused with an error (Weditor and the Chat editor refuse the name when it is typed). If another plugin already owns `vc`, the alias is skipped with a warning at startup and `/velocityconduit` still works.
+- Weditor gains a language selector (English / Vietnamese; the first visit follows the browser), an offline Wiki and a Configs tab. Add a language by copying the `<code>.yml` files the plugin keeps in `plugins/velocityconduit/lang/` to a new `<code>.yml`.
+
+### M14: Chat editor overhaul
+
+- `/velocityconduit editor` now opens a menu of buttons (Commands, Triggers, Backups, Drafts, Help) instead of the syntax list; the full list moved to `/velocityconduit editor help`.
+- The command and trigger lists show one short row per definition: the name (click to view it), the muted type, `[Edit]` and an `[ON]`/`[OFF]` switch that toggles it. File and origin are in the hover. `[Edit]` opens the command form or the trigger editor, which previously had to be typed.
+- Rename, Copy and Delete moved to the detail screen (click the name), so the destructive buttons are not repeated on every row. The console still prints every control as a command.
+- The command form shows `key: value` lines only: the field help is the hover, the field name is a click target that pre-fills the `set` command, and `[Actions]` / `[Steps]` buttons replace the typed hint.
+- New `/velocityconduit editor flow <command|trigger> <name>` (and a `[Flow]` button on the detail screen, the command form and the trigger screen): a simple visualised flow like Weditor's. A trigger reads `WHEN -> IF -> DO`, with `FROM` (triggers that start it) above and `NEXT` (its `then` names and `run_trigger` actions) below; each linked name is clickable and a link that would not carry a run says why (missing, disabled, not listening to `chain`). A command reads `TYPES -> DO`. It reads the stored YAML only, opens no draft and runs nothing. The console gets plain ASCII and prints the command that opens a linked flow.
+- Every clickable control now looks the same and unlike plain text: green and underlined, inside dark-grey brackets (red for Delete and the OFF switch). Clickable names are underlined. Aqua stays the colour of plain labels and information, so a button is no longer mistaken for a field name.
+- The trigger editor (`/velocityconduit editor trigger <name>`) follows the same style for players: one `key: value` line per setting that applies (an unset one shows as `(unset)`), the help in the hover and the name as a click target that pre-fills `set`. A boolean has a `[Toggle]`, `scope` a switch to the other scope, and conditions are a numbered list with `[Remove]` on each plus `[Add]` and `[Clear]`. `[Actions]`, `[On fail]`, `[On error]`, `[Flow]` and `[Show]` replace the three lines of typed syntax, and the settings that do not apply are a count with the names in the hover. The console keeps the typed syntax.
+- The action list (`/velocityconduit editor actions <command|trigger[.on_failure|.on_error]> <name>`) is buttons for players: a short numbered row per action (counted from 1) with `[Edit]` and `[↑]`/`[↓]`, a switch between a trigger's lists (`Actions`, `On fail`, `On error`), and an `Add:` row with one button per action type that pre-fills `action add ... <type> <first required field>=`. `[Edit]` opens the new `/velocityconduit editor action show <kind> <name> <index>`: the action as `key: value` lines (a click pre-fills `action edit`) with `[Copy]`, `[Delete]` and move buttons. The console keeps the typed list and 0-based indexes.
+- Fixed: the action list of a trigger no longer says "This command is 'untyped'; set type to sequence" (that warning is for commands only).
+- The review and apply screen. After any edit a player no longer gets about 45 lines (the diff, then the whole flow preview). The screen is the change's name, the diff summary, at most six changed lines (green `+`, red `-`) with a "+N more" note, either `No problems found.` or the warnings, and the buttons `[Apply] [Discard]` and `[Keep editing] [Flow]` (plus `[Diff]` when lines were left out). `[Keep editing]` returns to the definition so several changes can be made before one Apply. A destructive or privileged change still asks twice: `[Review]` first, then a second screen with `[Apply]` and a new token. After a save the player gets `[Commands]`/`[Triggers]` and `[Menu]`. The operation tokens, validation, backup and rollback are unchanged, and the console keeps the long text.
+- The secondary screens follow the same style for players (the console keeps the typed text and indexes):
+  - **Drafts** (`editor drafts`): the open draft's target and state, with `[Review] [Keep editing] [Discard]` and `[Diff] [Flow] [Dry run] [Menu]`. New `editor review` re-validates a draft left open and offers Apply / Discard, so a draft no longer needs another edit to be applied.
+  - **Diff, flow preview and dry run** end with buttons (`[Review] [Keep editing]` and the other views) instead of a typed hint; diff lines are coloured. The dry run offers `[join] [first_join] [server_switch] [disconnect]` and `[More facts]`, and shows no event buttons for a command.
+  - **Steps** and **Subcommands**: a short row per entry with `[Edit]` and `[↑]`/`[↓]`, `[Add step]` / `[Add subcommand]`, and new `editor step show <name> <key>` and `editor sub show <name> <child>` screens (fields as `key: value`, Copy / Rename / Set field / Delete and move buttons).
+  - **Backups**: the root is `[Commands] [Triggers] [Menu]`; a backed-up file is one line with `[Snapshots]`; a snapshot is its time with `[Inspect] [Restore]` (size, status and the full time in the hover); `[Back]` buttons and, after a restore, `[Backups] [Menu]`. Cancel of a pending restore is red.
+- Scope and UI principles: [M14 scope](docs/M14_CHAT_EDITOR_OVERHAUL_SCOPE.md).
+
+### M13c–M13e: Configs tab and automatic text-format detection
+
+- Weditor has a **Configs** tab: a typed form over a fixed allow-list of `config.yaml` settings, not a YAML editor. Editable: `state.prune-after`, `chain.max-depth` (1–32), `chain.max-runs` (1–500), `chain.retries` (0–10), `chain.retry-delay` (100ms–5m) and `editor.backups.max-per-file` (1–100). Each field shows its description, the current effective value, the default and the allowed range. The whole `editor.web.*` group is shown read-only, and the server refuses a request that tries to change it, an unknown key or any other path, however the request is made.
+- Changes go through the same Review, apply, backup, reload and rollback path as Commands and Triggers; comments, key order and unknown keys in `config.yaml` are preserved.
+- Message format is detected per template, by one classifier shared by the runtime, validation and Weditor's format label (**Legacy**, **Raw** or **MiniMessage**). Detection happens before placeholders are substituted and values are inserted as literal text, so a player name or command argument cannot inject formatting. A template that mixes Legacy and MiniMessage is reported as a validation problem, and a backslash (`\&a`, `\<gold>`) shows a marker literally. `settings.useLegacyColours` is deprecated and ignored (see the upgrade notes).
+- Checks: `M13ConfigsCheck` and `M13FormatDetectionCheck`.
+
+### M13a/M13b: Weditor languages and the built-in Wiki
+
+- Weditor speaks English and Vietnamese. A language selector sits in the top bar; the first visit follows the browser language, an explicit choice is remembered (only the language code is stored), and anything untranslated falls back to English, never to a raw key. Switching language re-renders in place: it keeps the Configs values being edited and the Commands/Triggers draft, and sends nothing to the server. Interface text lives in one YAML file per language (`src/main/resources/lang/<code>.yml`), served by the plugin (`/i18n/index.json`, `/i18n/<code>.json`). Translated now: the shell and navigation, sign-in screen, session area, Configs tab and Wiki; the Commands/Triggers/Backups editor bodies are still English.
+- The Help tab is now the **Wiki**: an offline, searchable set of short guides authored in `docs/wiki/` and packaged into the JAR (`/wiki/index.json`, `/wiki/<locale>/<page>.md`). Pages: overview and sign-in, Commands and Triggers, the step-by-step workflows, Configs (and why `editor.web.*` is read-only), message formats and escapes, backups, and languages. The detailed reference for command types, actions, events, conditions, chains and placeholders is listed as "Coming later". Pages are rendered by a small allow-listed Markdown renderer that never inserts HTML; only in-Wiki and http(s) links become links.
+- Languages are added as files, without code changes: drop `plugins/velocityconduit/lang/<code>.yml` (a translated copy of `en.yml` with `meta.name`) and run `/velocityconduit reload`; the language shows up in the picker with English for anything untranslated. A file named `en.yml` or `vi.yml` there overrides only the texts it contains, and `lang/wiki/<code>/<page>.md` adds translated Wiki pages. Bundled languages are discovered by listing `lang/` in the JAR, and the page no longer has a language list of its own. Broken files, unknown keys and messages whose `{placeholders}` differ from English are reload warnings and fall back to English. `LanguageCatalog` is the one catalog for the whole plugin.
+- The chat editor and console speak the reader's language: every reply of `/velocityconduit` and its `editor`, `weditor`, `reload`, `state` and `debug` commands (about 300 messages) is now a message key with English and Vietnamese text. Players see their Minecraft client language when it is available; the console uses the new `language.default` in `config.yaml` (`en` by default), and `language.follow-client: false` shows that language to everyone. Command syntax, names and YAML keys are never translated. Validation and other messages produced by the editor core are still English (next step). A check now fails if a chat sentence is written into the Java code again.
+- Event, condition, action and trigger-setting text is translatable: every label, phrase and help text a registry declares gets a key derived from its id (`registry.event.join.label`, `registry.condition.server.negLabel`, `registry.action.sound.volume.help`, ...), with the English kept in the registration and 124 Vietnamese translations in `vi.yml`. Weditor and the chat editor show it in the reader's language; a new registration shows its English until a language file translates its key. See "Translations of registry text" in `docs/EXTENDING.md`.
+- Validation problems, editor refusals and web API errors are translatable: 383 core messages now carry a stable key and named parameters (`Text`), with English rebuilt exactly as before (logs and checks unchanged) and Vietnamese translations. The chat editor, `/velocityconduit reload` and Weditor (API errors, Review and toast validation rows, backups, Configs diagnostics) show them in the reader's language. Diff/flow/dry-run line bodies and server logs followed in a later step (below). A check now fails on a literal sentence in a problem, refusal or API error.
+- Weditor's Commands, Triggers and Backups screens are translated: about 620 `ui.*` messages in English and Vietnamese (Explorer, detail and flow view, chain map, forms, steps, subcommands, action lists and previews, trigger settings and condition builder, dependency tree, Review & apply, dialogs, backups and restore), with real plural forms for counts. Switching language redraws the Explorer and draft banner and re-reads the open definition when no typed input is pending. A check fails when a sentence is written into a display position of `app.js` again.
+- The rest of the plugin's English is translatable: the diff, flow-preview and dry-run lines (`preview.*`), `%failure_reason%` (in the player's language), the server log (`log.*`, in `language.default`), the language loader's own warnings, file create/rename/delete and toggle results, console apply/restore/delete confirmations, backup restore results, the writer's and JSON parser's errors, trigger-setting conflicts and the step-by-step guides of the Wiki (`help.api.*`), about 475 new messages in English and Vietnamese. English output is unchanged. Command syntax, YAML terms, debug lines and library exception messages stay as they are.
+- Checks: new `M13I18nWikiCheck` (bundle and placeholder parity, used/unused keys, Wiki completeness and links, allow-listed routes, packaging); the jsdom runtime check covers translation fallback and the Markdown renderer; the browser acceptance covers the Wiki, search, language switching and axe-core on the Wiki in both languages. See `docs/M13AB_I18N_WIKI.md`.
+
+M13F (Editor Core Unification) is complete and merged into `main` (pull request #71), including phases F1–F9 and the
+UI/UX rework that followed them. The full `tools/check/run.ps1` suite passes. The project owner also reports that
+the integrated build passed a real Velocity proxy smoke test on 2026-11-07 with no issues observed. Detailed
+scenario-by-scenario coverage remains in `docs/M13F_ACCEPTANCE.md`. Existing YAML files keep working unchanged;
+bundled defaults only change for new installs.
+
+### Post-M13F UI polish
+
+- Fix: the Content-Security-Policy blocked the inline `data:` SVG used for the search-field and folder icons (`img-src 'self'`), so the search icon never showed on a real deployment. `img-src` is now `'self' data:`; images cannot run script and remote image sources stay blocked. `M10eCheck` asserts it.
+- Weditor flow, after M13F added many panels: the Edit, Review, Apply explanation lives in the Help tab ("How editing works") instead of taking room on every definition. The trigger and sequence screens follow the work order: settings, then the action list tabs and block editor, then a collapsible preview of the selected list (the preview used to sit above the tabs that change it). The subcommand type picker uses the same styled select as the other forms instead of the browser default.
+- `docs/EXTENDING.md`: the developer checklist for adding a command type, action, condition (with or without a new fact), trigger event or trigger setting. For each it lists what to write, with code, what the registries give for free, what stays hand-written on purpose (`DraftInspector`'s privileged list, runtime behaviour) and which check proves it. Linked from the README; `docs/M11D_INTEGRATION_AND_EXTENSION.md` now points to it for the how-to.
+- Adding an action type or a condition needs only its registration:
+  - Action fields declare what they are: `Field.playerText()` (text a player sees) and `Field.inSummary(prefix)` (shown in the one-line summary). The MiniMessage / legacy format check in `ActionParser`, the editor's row summary (`ActionLists.describe`, now `ActionTypeRegistry.summarise`) and the rendered fields of a web row (`ActionRow.textFields`, `formattedKeys`) read them instead of switching on `message` / `broadcast` / `actionbar` / `bossbar` / `title`. A multi-line text field accepts a list of lines by its kind, not by type id.
+  - Each condition carries its runtime check and the one fact it reads (`Leaf.checkedBy(handler, Fact)`). `ConditionParser` and `ProxyConditionParser` call the leaf's handler instead of a switch; `DryRunConditions` no longer has its own copy of every condition: it runs the same check against the imagined facts and answers UNKNOWN when the declared fact is missing. A leaf registered without a handler is still reported as unhandled.
+  - `M13F9Check` registers a synthetic action and a synthetic condition and requires the parser, the editor summary, the web rows, the runtime, the preview and the live test to handle them with no other code.
+- Bundled defaults brought up to date (new installs, or a commands/triggers folder left empty; existing files are never rewritten):
+  - Fix: the `messageother` example had no `otherPlayer` parameter, so `message_other_player` refused it as soon as it was switched on. It is now `/messageother [otherPlayer:player] [message:greedy_string]`. `M1Check` now loads every default command switched on, subcommands included, so an example that only works while disabled fails the check.
+  - New `info` command showing subcommands (`/info rules`, `/info discord`). New examples of the M13 features in the triggers: `reminder` uses a `not` condition, `announcement` uses `proxy_conditions` (at least 5 online), `welcome-kit` uses `on_failure` with `%failure_reason%`.
+  - The long manuals at the top of both files are replaced by a short key reference and a pointer to the editor and `docs/CONFIGURATION_REFERENCE.md`, which already holds the full text; the reference gains the missing Subcommands and `message_other_player` sections. Comments say what each example shows. Empty `aliases:` keys are gone and the sound ids are consistent.
+  - The eleven `chain-explorer-*` / `chain-loop-*` triggers were test scaffolding for the dependency tree, not examples; they moved to `tools/check/fixtures/chain-explorer.yaml`, which `M4Check` reads. Example names that existed before are kept.
+  - New showcase in the default triggers, "welcome journey" (`journey-start`, `journey-kit`, `journey-rules`, `journey-tip`, `journey-staff-note`): one connected chain that uses `once`, a `not` condition, `run_trigger` in the middle of the actions, two `then` targets with a second hop, and both `on_failure` and `on_error`, so the editor's Chain map and path view have something real to draw. `lobby-greeting` shows one trigger for two events with an `any` group, `cooldown` and `max_times`. Like every default trigger they ship switched off, and `M2Check` still loads them all switched on without warnings. Unlike the removed `chain-explorer-*` scaffolding they are meant to be read: each carries a comment that says what it shows.
+- Conditions get help from the running proxy:
+  - Value suggestions: the server condition offers the proxy's registered servers as one-click chips, and the VeloAuth method offers its known methods. The condition declares where its suggestions come from (`Builder.leafSuggestions`, `suggest` in the browser schema); `GET /api/live` returns the servers and online players.
+  - "Would it run for [player]?": test the conditions as they are on screen, saved or not, against an online player, optionally as their first join or with a login method. Proxy conditions test against the current player count ("Test now"). The answer and a ✓/✗ per row come from the runtime parsers (`ConditionProbe`, `POST /api/conditions/test`), so it is the same answer the trigger would give. Testing saves nothing and runs no action.
+  - The plugin supplies the live facts through `LiveFacts` (`ProxyLiveFacts` reads Velocity); without a proxy nothing is suggested and the test says no player is online. `M13F6Check` covers the probe; the browser acceptance runs a test (48 checks).
+- "Only when" reads as a sentence:
+  - A summary above the conditions says what they mean, built from the tree: "Runs only if the player is on server lobby and does not have permission vip.join." With none: "No conditions: the actions run every time."
+  - Each row reads "The player [is on server] [lobby]". One select names the check and whether it must hold ("is on server" / "is not on server"), so a single negation needs no group. A negated condition is stored as `not: [condition]`; a yes/no condition stores `false`.
+  - "All of these must be true" / "Any one of these is enough" choose how the rows combine (`any` around the rows in YAML). Nested groups moved behind "Use groups (advanced)"; a tree the simple list cannot show opens there, and the choice survives redraws. Switching views saves nothing.
+  - The phrases live in the Condition Registry (`Builder.leafLabel`, `leafLabel(id, negated)`, `label` / `negLabel` / `subject` in the browser schema). YAML is unchanged. `M13F6Check` and the browser acceptance (45 checks) cover it.
+- A draft exists only when something changed. `DraftSession.changed()` compares the draft with the file as it was opened (not the number of edits), so saving a value that is already there, or changing a value and then changing it back, leaves no pending draft: it is released (`DraftSessionManager.releaseIfUnchanged`) instead of showing the draft banner and asking for Review & apply. An unchanged draft no longer blocks opening another definition or the hot Enable/Disable switch. The page now clears the draft banner when the server answers `draft: null` (it used to keep the old one). `M13F2Check` covers same-value saves, undo-to-original and switching away.
+- Condition groups are named for a person: "All of these", "Any of these" and "Not all of these", each with one line on what it means. `not` is labelled "Not all of these" because the parser negates the AND of its children (with one condition inside, that condition must be false). The labels live in the Condition Registry (`Builder.groupLabel`, `groupLabel(id)`, `groupInfo` in the browser schema); a group without one is shown by its id. YAML keeps `all`, `any` and `not`. `M13F6Check` covers it.
+- Condition builder: each condition is one line (what is checked, its value, a remove icon), with the same styled selects as the rest of the page and quiet "+ Condition" / "+ Group" links instead of four grey buttons. It saves itself shortly after a change once every value is filled in ("Fill in every value to save." until then); only a hand-written value the builder cannot show keeps a Save button. An empty list says "No conditions: the actions always run." Checkboxes and the condition builder take the full width of their group, so "Per-player limits" no longer leaves a hole beside the checkbox; group explanations are a tooltip on the heading only. The dev mock serves the condition schema.
+- Trigger events read as what happens instead of a grid of ids. Each event has a label, one sentence on when it fires and a group (Player activity, On a timer, Started by another trigger), declared in the Trigger Event Registry (`Event.shown(...)`, `presentations()`); an event registered without one is listed by its id under "Other". The id stays visible, small, beside the label.
+  - Scope is a choice between "Each online player" and "Once for the whole proxy", shown only for events that support it.
+  - Settings that exist only for the chosen event (servers for a server change, timing for a timer) sit right under the picker (`placement: "event"`, `TriggerSchema.EVENT_GROUPS`).
+  - An event that runs once for the whole proxy must be alone, so the picker locks the other choices while one is picked instead of letting the save fail.
+  - `M13F5Check` requires a label, description and group for every built-in event; the browser acceptance checks the labels and the lock (40 checks).
+- Simplification pass after the overhaul, aimed at fewer controls rather than more explanation:
+  - Settings and command fields save to the draft when a value is committed (Enter, leaving the field, a click). The per-field Save and Clear buttons, "Save fields" and "Save events / scope" are gone; emptying an optional field removes it. Ticking several events waits half a second before saving. A condition is still saved with one "Save conditions" button, because it is built in several clicks. The draft and Review & apply are unchanged, so nothing reaches the server configuration without Apply.
+  - The redraw after a save keeps the caret in the field the user moved to.
+  - "Add action", "Add step" and "Add subcommand" are folded behind one button each; the fold remembers being open, opens to edit an item and opens by itself when it holds unsaved text.
+  - Removed per-page text: the source notice, the section and group explanations (now tooltips), the field help under each setting (now the placeholder and tooltip), the list descriptions, the footer note. The preview starts folded. The read-only key list is hidden when the definition has an editor.
+  - Fix: a player or proxy condition that was not set yet opened as a raw JSON box (`[]`) instead of the condition builder.
+- Overhaul of the Commands and Triggers screens around three questions, each with a numbered heading: 1 "When this trigger runs" / "The command", 2 "What it does" (the action list with its failure tabs, or the console steps), and then the preview. Trigger settings are ordered where, timing, per-player limits, conditions; the then-trigger setting moves under the action lists as "After it runs" because it describes what follows them (`placement` in the field specs, `TriggerSchema.GROUP_AFTER_ACTIONS`). Subcommands are an optional fold that opens itself when the command has any. Unsaved text in the moved setting is kept like any other field. The dev mock now serves field specs so the page can be checked in a browser; `web-browser-acceptance.cjs` checks the order (35 checks).
+- Trigger settings read in the order of the question they answer: "When it runs" (events and scope, with its own Save directly under them instead of at the bottom of the page), "Where it runs", "Per-player limits", "Timing", "Only when" (conditions) and "After it runs" (then-triggers). Each group says in one line what it is for (`TriggerSchema.groupHelp`, sent to the page as `groupHelp`), and a line above the settings explains that each Save puts only its own setting into the draft. Setting keys and YAML are unchanged; `M13F5Check` requires every group to have an explanation.
+- The built-in Help (`/api/help`) now documents what M13F added: the three trigger action lists (primary, `on_failure`, `on_error`), console steps and one-level subcommands with inactive-field preservation, and troubleshooting for "changed elsewhere", "another definition is being edited" and unsaved-input marking.
+
+### Integration and acceptance (M13F F9)
+
+- Drift suite (`M13F9Check`): what a Command Type owns (an action list, a numbered step list) is now declared by the Command Type registry as capabilities, and how an Action Type is previewed (card kind, rendered or described only) by the Action Type registry. Weditor, Chat and the web views read that metadata; none of them compares a command type id or keeps a list of registry ids any more (`app.js` had one list of action types and several `"sequence"` / `"console_command"` comparisons). The trigger settings also name the keys that have their own control. Behaviour is unchanged.
+- Real-browser acceptance (`tools/check/web-browser-acceptance.cjs`, optional like the jsdom check): 33 interaction checks and an axe-core WCAG 2 A/AA scan in Chromium against the dev mock server, wired into `run.ps1` as step 4c. It found and F9 fixed: the mock reported the Draft kind as `commands`, so the page sent a stale revision; untouched selects of the step form counted as unsaved edits; the step and subcommand forms had no layout; the faint text colour and the type hint failed AA contrast.
+- `docs/M13F_ACCEPTANCE.md` separates automated, browser and proxy verification and gives the scenario list to run on a real Velocity proxy, which has not been run.
+
+### Parity and interaction (M13F F8)
+
+- `docs/M13F_PARITY_MATRIX.md` lists every Command, Trigger, Condition and Action List operation with its Chat command and its Weditor route, and marks what is read-only in both adapters. `M8hCheck` runs equivalent operation sequences through the Chat commands and through the browser operations the Web adapter calls, from identical files, and requires the same Draft tree for command forms, sequence actions, trigger action lists, console steps, subcommands, trigger settings and conditions.
+- Closed the gaps the matrix exposed: Chat can copy an action block (`action copy`), replace a condition in place (`condition set`, `proxy set`) and change several command fields in one draft revision (`change command <name> [type] key=value ...`); Weditor can rename a subcommand in place, as Chat can (`sub rename`), keeping its position and every key.
+- Weditor sends the Draft revision with step and subcommand writes too. Before, those two routes were unguarded, so a stale page could overwrite a newer Draft without a conflict.
+- Diagnostics from an `on_failure` or `on_error` list now carry that list's key (`on_failure.2.message`) instead of `actions.2.message`, and Weditor points a diagnostic about another list at that list's tab instead of marking a block of the wrong list.
+- Problems inside a console step or a subcommand are addressed: `to-run.<key>[.<field>]` and `subcommands.<name>[.<field>]` (a nested action list as `subcommands.<name>.actions.N.<field>`, without a top-level action index). Messages are unchanged; Weditor marks and focuses the step or child row, or the field of its edit form while that step or child is open, and never falls back to a block of the top-level definition. The ignored-alias warning of a subcommand now points at that child's aliases.
+- The dev mock server answers the step, subcommand and action-slot routes in the shape of the real ones.
+- The jsdom runtime check was out of date with the backup dialog (it looked for buttons that no longer exist) and is repaired; it also covers the F8 behaviour. It only runs when `jsdom` is installed (`NODE_PATH` or `JSDOM_MODULE`); otherwise `run.ps1` prints SKIP.
+- Text typed into a command form, trigger settings, step or subcommand form and not yet saved is kept when the form is redrawn (after another field is saved, after a type change, after a conflict reload) and is marked as unsaved. A form that was just submitted is reset.
+
+### Action types and slots (M13F F7)
+
+- An action type's registered fields are now a full contract: key, required, help and value kind (`message` is multi-line text, `fade-in`, `stay`, `volume` and similar are numbers). That contract is also the parser's accepted-key list: `ActionParser` warns `unknown field 'x' ignored` centrally from it, and the per-method allow-lists are gone. `delay` has its own contract (one required field, no `type`), and a step is a delay or a typed action, never both.
+- The four places that hold an action list are now Action List Slots in an immutable `ActionSlotRegistry` (part of the `RegistrySet`): command actions, trigger actions, `on_failure` and `on_error`. A slot names its owner and YAML key, whether it is required, whether `run_trigger` is allowed and whether `then` follows, and its placeholders. The loaders parse each list bound to its slot, so the trigger and failure placeholders now have a single definition. Behaviour is unchanged.
+- A trigger's `on_failure` and `on_error` lists are edited with the same block editor as `actions`, in Weditor (a tab per list, listed from the slot registry) and in Chat (`actions trigger.on_failure <name>`, `action add|edit|delete|move trigger.on_error <name> ...`). Each list is offered only the action types the parser accepts in that list's context, so a proxy-wide trigger's handlers offer only the player-less actions; deleting the last action of an optional list removes the key instead of leaving an empty list, which the parser rejects. The raw JSON text boxes for the two handlers are gone.
+- `M13F7Check` requires, for every slot and for player and proxy context, that the action types the slot offers are exactly the ones the real parser accepts there, that the failure placeholders are readable only in the handlers, and that unknown keys are reported from the contract for every type.
+
+### Conditions (M13F F6)
+
+- Trigger conditions now live in an immutable `ConditionRegistry` (part of the `RegistrySet`): the PLAYER leaves (`server`, `permission`, `first_join`, `auth_method`, `username`), the PROXY leaf (`online_players`), the shared `all`/`any`/`not` groups, each leaf's value shape, and the nesting limit per scope. `ConditionParser` and `ProxyConditionParser` stay separate runtime parsers with their own typed handlers, but they ask the registry which names exist, so their "valid conditions" text, the unknown-condition error and the depth limit come from it. A leaf the registry lists without a parser handler is reported as such instead of being silently honoured.
+- The editor reads conditions through the registry: a tree containing an unknown condition, a condition of the other scope (a player condition under `proxy_conditions`) or a malformed node is shown as unsupported and is never edited by node, so Weditor and Chat can no longer write a partial tree over it. Proxy conditions have the same add/remove/group operations as player conditions.
+- Chat parses condition values with the registry's grammar per value shape (boolean, one-or-list text, text, exact-or-range count) with the same messages as before. Weditor builds its condition controls from the vocabulary the server sends instead of hard-coded lists; a leaf is edited by its value shape.
+- Fix: the Weditor condition builder refused to open a `proxy_conditions` tree whose `online_players` was a plain number, because its whole-number check used an escaped `\\d` inside a regular-expression literal.
+- `M13F6Check` pins registry/parser agreement for every leaf and scope, nested group handling, value-shape round trips, unknown nodes and depth limits. The editor now counts nested groups exactly like the parser (it used to count a leaf as a level, so it refused a tree with 8 nested groups that the parser and the Weditor builder accept, which also blocked every edit of such an existing config).
+
+### Trigger events and fields (M13F F5)
+
+- Trigger events now live in an immutable `TriggerEventRegistry` (id, display order, execution context, capabilities, availability note) and the top-level trigger fields in an immutable `TriggerFieldRegistry` (key, required, applicability expression). Both are part of the plugin's `RegistrySet`; `TriggerType` stays the runtime tag the listeners use but no longer carries context or capability data.
+- `TriggerFactory` reads the same registries as the editor: the `on` vocabulary and its error text, the known-field set, and the interval/schedule/scope/`server_switch` checks are driven by capabilities instead of event ids. Parser messages and rules are unchanged.
+- `TriggerSchema` is built over the registries, so the editor can only offer a setting through a capability the parser also uses. A selected event set resolves to one explicit context, or the editor reports the conflict (for example `schedule` with `join`, or `schedule` with `scope: player`) and never guesses which event wins.
+- The event-specific parser warnings and the chain rules now come from capabilities too: `CHAIN_TARGET`, `EVENT_SOURCE`, `AUTH_METHOD_VALUE`, `PLAYER_LEAVING` and `SHARED_JOIN_MOMENT` replace the event-id comparisons for the `join` + `first_join`, `auth_method` and `disconnect` warnings, the chain-depth start check and the "only listens to chain" warning. Warning texts are unchanged. The built `Trigger` answers `listensToChain()`, `startsFromEvent()` and `listensToInterval()` for the runtime, the chain graph and the previews, and `M13F5Check` requires those answers to equal the registry's for every event combination.
+- `M13F5Check` sweeps every combination of the eight events and scopes and requires that a field the editor offers is honoured by the real parser and a field it hides is ignored or rejected.
+
+### Editor command domain (M13F F4)
+
+- Command Types now live in one immutable `CommandTypeRegistry` (id, form order, fields, handler), and action types in an immutable `ActionTypeRegistry`, both composed into a `RegistrySet` that the plugin builds once and passes through constructors. There is no static registry, `register`, `unregister` or `reset`; a duplicate id fails when the set is built. The error text `invalid type ... (valid types: ...)` is unchanged.
+- `console_command.to-run` has a Step List editor in Weditor and Chat (`steps`, `step add|edit|delete|copy|move`). It reads and writes the YAML mapping only: stored keys and their order are kept, a new step gets the next free number and never overwrites a key, unknown keys inside a step are kept, and step values are checked with the parser's own rules.
+- Commands have a one-level subcommand builder in Weditor and Chat (`subcommands`, `sub add|edit|delete|move`). Names follow the parser and collide case-insensitively. Aliases on a subcommand stay in the file and show as inactive; the builder never writes or removes them.
+- Behaviour change: switching a command's Type no longer deletes fields the new Type does not use. They stay in the file, the form lists them as inactive, and `unset` / the Remove button removes one explicitly.
+- The command form shows the parameters read from the `command` text; the text stays the only thing written.
+- Fix: reordering, duplicating or removing a `to-run` step left the old entries in place, because the edit merged into the existing section. A new replace operation rewrites the mapping.
+
+### Editor value codec (M13F F3, command form)
+
+- Saving the Weditor command form no longer rewrites fields the person did not change. Previously every non-empty field was written back as the text it displayed, so `aliases: [a, b]` became the string `a, b`, a list-of-lines `message` became one comma-joined string, and a boolean `enabled` became text. A new `FieldCodec` decodes and encodes each field by its `FieldKind` against the stored node: unchanged text is a no-op, a List or scalar keeps its stored shape, `enabled` text becomes a boolean, and text can never overwrite a structured field such as a sequence's `actions`.
+- A line-list `message` is now shown one line per row in the form instead of comma-joined.
+
+- The same codec now drives action blocks. Saving a block no longer rewrites unchanged fields: a list-of-lines `message` stays a List (and shows one line per row), numbers such as `stay` or `volume` stay numbers instead of becoming strings, and a number typed over a stored decimal stays a decimal.
+- Fix: editing `fade-in` or `fade-out` on a title block through the form or Chat failed with 'not valid for a title action', because the field name was folded like a type id (`fade_in`) before matching.
+
+- Trigger fields that the parser accepts as a scalar or a List (`from`, `to`, `at`, `days`, `then`) keep their stored shape: re-submitting the same content no longer rewrites `then: other` as `then: [other]`, one item over a scalar stays a scalar, and several items become a List.
+- Regression gate: `M13F3Check` now submits every shipped default command, sequence action block and trigger exactly as the editor shows it and requires the Draft to stay untouched.
+
+### Editor Draft boundary (M13F F2)
+
+- Opening another target while the Draft holds unsaved edits is refused instead of silently discarding them: Web answers `409 DRAFT_SWITCH_REQUIRED` naming the held and requested targets, and Chat shows the same message. A Draft that was only opened is replaced as before, and a newer chat operation still supersedes a chat operation whose Confirm/Cancel is unanswered.
+- Web mutations (command form/field/actions, trigger settings) accept an optional `revision`. A stale value answers `409 REVISION_CONFLICT` with the current revision and Draft summary and changes nothing; requests without `revision` stay unconditional.
+- Weditor sends the Draft revision it last saw with every Draft-mutating request (command form/field/actions, trigger settings) and runs those requests one at a time. After a `REVISION_CONFLICT` it adopts the server Draft and reloads the definition so the change can be reviewed and repeated; a blocked target switch names the held and requested targets. The mock server mirrors both responses.
+
+- Chat's `form` and `actions` views now read the actor's open Draft (falling back to the live configuration when there is none), matching Weditor, so an edit is visible in Chat before it is applied. `draftCommandForm` and `draftActionList` remain as aliases of the single Draft-aware read.
+
+### Editor reliability (M13F Gate B)
+
+- Commit a multi-operation form save (Trigger event/scope settings, Command whole-form save) as one atomic Draft batch: one revision, one cancel-token rotation and one validation invalidation. A rejected operation now leaves the Draft untouched, and a semantic no-op no longer advances the revision.
+- Restore the `proxy_conditions` hint when player `conditions` are refused on a proxy-wide trigger, and align the stale Weditor trigger-settings assertions in `M10eCheck` with the schema-driven `app.js`. The full regression suite is green again.
+
+## 1.2.0-beta.5 — Backup Recovery, Editor Reliability, and Explorer Polish (Pre-release, 2026-10-29)
+
+**Controlled pre-release for testing, not a production-validated stable release.** The project owner reports 100% pass for the full regression suite on merged code revision `22efa503` (2026-10-29). Re-run the build and full suite on the exact versioned beta.5 candidate. Broader real-browser/proxy acceptance for M10–M12 and real VeloAuth integration remain outstanding.
+
+### Editor follow-up from live QA (verification pending)
+
+- Make web and in-game `Enable`/`Disable` hot toggles: write the single enabled flag immediately without opening a draft or requiring `Review & apply`. Each real change uses the shared backup, validation, atomic write, reload and rollback path; repeating the current state is a no-op.
+- Refuse a hot toggle when any admin has an unapplied draft targeting the same YAML file, avoiding stale draft fingerprints and lost work. Add regression coverage for immediate persistence, backups, no-op requests and same-source draft conflict.
+- Preserve existing YAML presentation when hot toggle needs to add a previously missing `enabled` field: insert only the field into block-style source when the node marks are unambiguous, otherwise use the existing serializer fallback. Existing scalar-only edit formatting preservation remains unchanged.
+- Preserve existing YAML presentation for scalar-only edits: patch the changed scalar tokens in the original source only when the document shape/order is unchanged and the patched node tree matches the validated draft. Structural edits still fall back to the normal serializer.
+- Fix the active Commands/Triggers tab so it closes the Backups overlay even when the selected kind is unchanged, and ignore stale navigation callbacks when switching tabs quickly.
+- Apply subtle press/hover feedback to Recovery controls and respect reduced-motion preferences. Added YAML-source and web-navigation regression checks. The project owner reports the full regression suite passed on merged revision `22efa503`; rerun the build and runtime/browser checks against the exact versioned candidate before publishing.
+
+### M12 — Backup Browser and Safe Restore (QA in progress)
+
+- After a confirmed restore, refresh the open command/trigger detail and preview from the authoritative server data, clear a matching stale enabled override, and discard a detached draft only when it targets the restored YAML file.
+- Add explicit, confirmation-gated deletion of individual retained backup snapshots. Deletion uses an opaque backup ID, checks edit permission on the server, only deletes an inventoried regular snapshot inside the expected backup directory, and never modifies the live YAML target. Unrestorable snapshots can still be selected for deletion.
+- Added backend regression coverage for permission denial, single-snapshot deletion, live-target isolation and replay refusal, plus web runtime coverage for the delete button and irreversible-action confirmation.
+- Added a shared backup inventory and restore service for retained `commands/` and `triggers/` YAML snapshots.
+- Added paginated backup browsing, snapshot inspection with bounded diffs, and token-bound review/confirmation flows in the in-game Chat editor and Weditor.
+- Restores use opaque server-issued IDs and the shared validation, write/reload, pre-restore recovery-backup, and rollback path; clients cannot choose filesystem paths or confirm a restore by setting a browser flag.
+- Integrated `M12aCheck`–`M12dCheck` into the full regression runner. The project owner reports the full regression suite passed 100% on merged revision `22efa503` (2026-10-29), including the foreign-actor restore-code regression. `M12cCheck` now covers foreign-attempt/owner-success/replay-refusal. A further web helper fix limits empty-attribute presence semantics to actual HTML Boolean attributes and preserves explicit ARIA true/false strings; the updated runtime harness covers both. The full suite, updated runtime harness, and Maven build must be rerun against the exact versioned beta.5 candidate. Broader real-browser and real-proxy QA remains in progress.
+
+### Explorer source fidelity and startup/editor polish
+
+- Preserve command and trigger definition order from the source YAML in the Explorer while keeping file/folder navigation predictable.
+- Refresh YAML source metadata for Explorer requests, fetch all definition pages before calculating per-file counts, and log distinct source-scan problems so unreadable files are diagnosable.
+- Use a terminal icon for Commands and a lightning-bolt icon for Triggers in both Explorer and backup file groups instead of the ambiguous `Y` marker.
+- Add the cyan/blue VC startup banner with a clear V shape, editor-accent branding, and terminal-aware ANSI colour fallback.
+- Keep startup output as independent log lines so interleaved plugin logs cannot break a framed banner.
+## 1.2.0-beta.4 — Editor Safety and Visual Configuration Improvements (Pre-release, 2026-10-26)
+
+### Highlights
+
+- Web editor sessions now slide: `session-ttl` is an inactivity window renewed by every authenticated request (hard cap 8 hours after sign-in), so active editing is no longer interrupted. Idle listener shutdown is unchanged and still counts browser activity.
+- Move plugin-owned bookkeeping (`state.json`, `.editor-owned-sources`) into `.internal/` in the data folder; legacy files are migrated automatically on first start, and future temp/generated files should use `InternalFiles`.
+- Embed safety warnings directly in the persistent `.internal/state.json` and `.internal/.editor-owned-sources` files; older state files are rewritten with the warning while preserving player history, and existing v2 manifests are upgraded on startup.
+- Disable web-editor apply when the server's semantic diff contains no effective changes.
+- Render Commands and Triggers in a VS Code-style directory/YAML/definition Explorer, with compact tags and independent scrolling panes.
+- Expand the shipped trigger examples from 10 to 21, adding disabled-only nested `run_trigger`/`then` trees, multiple targets, and a bounded loop for safe Explorer testing.
+- Keep static descendant links visible beneath disabled or non-chain targets while marking where the runtime path stops, so disabled default examples still demonstrate the full configured graph.
+- Show trigger chains in a top-down, collapsible Explorer tree, distinguish `run_trigger` action steps from `then` links, explain their different timing, and stop following branches that cannot accept `on: chain` calls.
+- Pass `then` targets and trigger events as structured data to the Explorer, so collection-count summaries such as `2 item(s)` are never mistaken for trigger names.
+- Add allow-listed YAML file management for commands and triggers: list/read metadata, create empty source files, rename files, and delete them with a backup plus reload rollback. The bundled `default.yaml` can be renamed or deleted after explicit confirmation; manual files also require confirmation for destructive operations.
+- Recreate bundled `default.yaml` only when the corresponding YAML directory is empty after an allowed file operation; deleting a custom file does not reseed the default while another YAML source remains.
+- Keep `DefinitionFileManager` usable in read-only dry-run fixtures without a write engine; list operations remain available and file mutations fail cleanly. Require explicit confirmation for default-file rename/delete in both the UI and backend, while keeping unconfirmed requests refused.
+- Let Add command/trigger select the destination YAML file in the Explorer or Add form; resolve the basename against the server's allow-listed file list and keep the new definition in the draft until Review & apply. All allowed YAML sources remain editable; source provenance determines whether an additional console/chat confirmation is required.
+- Verify editor-owned YAML provenance with a versioned manifest containing a source UUID, SHA-256 content hash and filesystem identity. Never infer editor ownership from an underscore prefix; stale fingerprints, missing identities and legacy filename-only records fall back to manual confirmation. Draft fingerprints also include filesystem identity to catch same-content replacements between Review and apply.
+
+### Field-specific validation feedback
+
+- Validation errors now mark the matching input invalid immediately, without requiring a click on **Locate**.
+- Field targeting uses the parser's explicit field name and the active editor context; it no longer searches arbitrary words in the diagnostic or picks the first input as a fallback.
+- Editing a field clears only that field's stale highlight/toast. Other fields that remain invalid stay marked until edited or a new validation result arrives.
+- Required action-field errors are shown per field, and the static asset versions were bumped so browsers fetch the corrected UI.
+
+### Persistent web-editor session after console apply
+
+- A successful `/velocityconduit weditor apply <code> confirm` now consumes the one-time code and closes the draft without logging out the browser session. The existing tab detects the closed draft and refreshes when the operator returns, so another edit can start without a new pairing link; normal session expiry, logout and web-listener shutdown still apply.
+
+### Contextual validation toasts
+
+- Replaced persistent inline validation messages in the interactive command/action/trigger editors with automatically dismissed toasts that include the definition and field/action context where available.
+- Added a **Locate** action to validation toasts. It scrolls to and highlights the matching field or action block when the parser feedback can be mapped; generic or numerous diagnostics offer a route to Review & apply.
+- Validation toasts clear when the user edits the relevant form or a new validation result arrives. Required action fields are reported on submit rather than leaving a permanent message under the form; full validation details remain visible in Review for safe decision-making.
+
+### M10 add-definition workflow (GH #35)
+
+- Added **Add Command** and **Add Trigger** entry points to the web editor. A new definition is created as a disabled placeholder in the authenticated user's detached draft only: no file is written and no reload happens until the shared Review & apply path runs.
+- A new Trigger must name a starting event; the new definition then opens directly in the command form / trigger settings and the action block editor. The trigger settings form edits events and (for interval triggers) scope through the shared `TriggerEditor`, so the vocabulary cannot drift from the parser.
+- Names are validated server-side for charset and length (max 64), and a name that already exists in any loaded source — built-in default, editor-managed, or hand-written — is refused before any draft is opened, so a failed Add never replaces or corrupts the open draft.
+- The web routes reuse the existing permission checks, target allow-list, and detached-draft lifecycle; there is no separate validator, permission model, or write path. Client-supplied filesystem paths are never accepted.
+- Added `M10hCheck` (wired into `run.sh` / `run.ps1`): draft-only creation for commands and triggers, draft-aware detail/form/action/settings views, name charset/length/duplicate rejection, permission and CSRF refusals, discard-leaves-no-trace, a successful apply to the managed target, and rollback on a rejected reload for a never-written target.
+- Updated `docs/M10_WEB_EDITOR_SCOPE.md`, the README, and the built-in help/quick-start to distinguish definition-level Add from adding an action block. The local mock server (`mock-server.js`) supports the add and trigger-settings routes for demos.
+
+### M10 web-editor security hardening (M10g)
+
+- The web apply route no longer applies a privileged change. A built-in default target or a draft containing a privileged console action returns `409` with a one-time apply code; the operator confirms it with `/velocityconduit weditor apply <code> confirm` in the console or chat. Ordinary managed edits still apply directly from the browser. Browser-supplied `confirmed` is never the authority.
+- Added `editor.web.allow-lan-http` (default `false`). With the default, a wildcard bind accepts only loopback and the configured `public-base-url`; the local-IPv4 Host/Origin allowances are disabled, so the plain-HTTP path that would send the session cookie in the clear is off unless the operator explicitly opts in.
+- Added `editor.web.trusted-proxies` (default empty). The rate-limit key is the direct TCP peer unless the peer is listed, in which case the first `X-Forwarded-For` hop is used; a client can no longer raise its own budget by spoofing the header.
+- Opening the listener (`/velocityconduit weditor start`) now requires edit permission (`velocityconduit.editor.edit`) or the console; browse permission alone no longer opens a port.
+- The web UI pauses its listener-activity heartbeat while the tab is hidden, so a backgrounded tab cannot keep the listener alive indefinitely.
+- Note: the editor's default local HTTP port is `38123` (the M10a design example showed the earlier `8123`). Existing `config.yaml` files are preserved on upgrade, so set `editor.web.port` there manually if needed.
+
+### Validation status and limitations
+
+- The complete regression script has not been run against this exact beta.4 candidate. Run `tools/check/run.ps1` on Windows or `bash tools/check/run.sh` on POSIX and require `ALL CHECKS PASSED` before publishing a release artifact.
+- Real Velocity-proxy validation remains outstanding; automated checks and the owner-reported browser smoke test are not substitutes for a real-proxy pass. Real VeloAuth integration testing also remains outstanding.
+- This is a controlled pre-release, not a production-validated stable version. Keep a backup of the proxy configuration before upgrading.
+
+## 1.2.0-beta.3 — Contextual Dry Run Pre-release
+
+This is a controlled pre-release built on the M8 editor baseline. It includes the optional F2 contextual dry-run extension merged after beta.2; it is not a stable release.
+
+### Highlights
+
+- Added `editor dryrun` tracing for hypothetical trigger context, including event matching, conditions, and bounded `run_trigger` chains.
+- Made predictions conservative: actions are only marked `WOULD_EXECUTE` when the modeled trigger path is known to pass; unknown or non-simulatable conditions do not produce definite action predictions.
+- Corrected chain-path reporting so missing, disabled, or non-chain targets stop caller prediction, and documented simulation boundaries.
+- Added M9a–M9d pure-logic regression checks for the contextual dry run and review fixes.
+- Synchronized the Maven artifact version and the version displayed by `/velocityconduit info` to `1.2.0-beta.3`.
+
+### Validation status and limitations
+
+- The full regression script (`tools/check/run.ps1` on Windows or `bash tools/check/run.sh` on POSIX) has **not been verified on this exact beta.3 source revision**. Run it before relying on the artifact.
+- F2 still needs a real Velocity-proxy click-through; pure-logic checks do not replace this release gate.
+- The project owner reported the M8 editor real-proxy click pass complete on 2026-10-20. M7 real-proxy validation and real VeloAuth integration testing remain outstanding.
+- F3 live execution trace is not included. Dialog support remains deferred.
+- Backend command success/failure cannot be observed for `player_command` with `runs-on: backend`.
+
+This is a pre-release for controlled testing. Back up the proxy configuration before upgrading; do not treat it as production-validated.
+
+## 1.2.0-beta.2 — M8 Editor Pre-release
+
+This pre-release completes the M8 chat-first in-game configuration editor milestone and prepares it for broader real-server testing.
+
+### Highlights
+
+- Added the chat-first Commands/Triggers browser with search, pagination, details, and safe CRUD workflows.
+- Added schema-aware command forms, action-list editing, trigger/condition editing, chains, and failure/error handlers.
+- Added detached drafts, parser-backed validation, safe writes, backups/rollback, stale-draft protection, and preservation of unknown YAML fields.
+- Added semantic configuration diffs and a static Execution Flow Preview that does not execute actions.
+- Hardened confirmations with per-operation tokens, permission/ownership checks, and concurrency-safe draft transitions.
+- Improved Rename/Copy prompts, multi-word action-field parsing, Show/search routing, and chat listing readability.
+- Kept hand-written YAML supported and backward-compatible; no backend plugin/mod is required for the chat-first editor.
+
+### Validation and limitations
+
+- Automated editor and runtime regression checks are included under `tools/check/`; run `tools/check/run.ps1` (Windows) or `tools/check/run.sh` (POSIX) on the exact release commit before treating the artifact as production-ready.
+- The project owner reported completing the M8 real-proxy click pass on 2026-10-20 with no further issues observed.
+- F2 contextual dry run and F3 live execution trace are not included in this release; both remain optional extensions under consideration and do not block the M8 F1 baseline.
+- Real-proxy validation for M7 and real VeloAuth integration testing remain separate outstanding validation items.
+- Dialog support remains deferred because the required API was unavailable.
+- Backend command success/failure cannot be observed for `player_command` with `runs-on: backend`.
+
+This is a pre-release, not a stable release. Use it for controlled testing and retain a backup of the proxy configuration before upgrading.
+
+## 1.2.0-beta.1 — First Beta
+
+First beta release of VelocityConduit after the M0–M7 implementation cycle.
+
+### Highlights
+
+- Refactored execution through the shared Action/ExecutionContext layer.
+- Added sequence actions, delays, titles, action bars, boss bars, and sounds.
+- Added join, first-join, server-switch, disconnect, and auth-success triggers.
+- Added trigger conditions, persistent limits/state, reload safety, pruning, and /velocityconduit state administration.
+- Added trigger chains, retries, loops, and runtime chain limits.
+- Added optional VeloAuth integration and %auth_method%.
+- Added console_command and player_command actions.
+- Added player-scoped and proxy-scoped intervals plus scheduled proxy-wide triggers.
+- Added on_failure and on_error handlers with explicit action outcomes.
+- Added proxy_conditions for proxy-wide trigger execution based on online_players.
+- Expanded automated regression coverage through M7 and Adventure 4.26.1 / 5.2.0 compatibility checks.
+
+### Known Limitations / Beta Status
+
+- Real-proxy validation is still pending for M7 (M4–M6 validated by the project owner, 2026-10-19).
+- Real VeloAuth integration testing is still pending.
+- Dialog support is deferred because the required API was unavailable.
+- Backend command success/failure cannot be observed from player_command with runs-on: backend.
+
+This beta is intended for controlled testing before a stable release.

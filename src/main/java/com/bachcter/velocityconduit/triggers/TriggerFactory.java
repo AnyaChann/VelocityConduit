@@ -1,0 +1,926 @@
+package com.bachcter.velocityconduit.triggers;
+
+import com.bachcter.velocityconduit.actions.ActionParser;
+import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
+import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ChainSettings;
+import com.bachcter.velocityconduit.actions.RunTriggerAction;
+import com.bachcter.velocityconduit.configs.ConfigManager;
+import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.util.CommandValidator;
+import com.bachcter.velocityconduit.util.Diagnostic;
+import com.bachcter.velocityconduit.util.DurationParser;
+import com.bachcter.velocityconduit.util.Problems;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.time.DateTimeException;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Turns the trigger sections of the config files into a {@link TriggerSet}. Pure, like the command loading: it does
+ * not touch Velocity, never throws on bad input and never logs; every problem goes into the {@link Problems}
+ * collector (with the file and trigger name), and the caller decides whether the result is applied.
+ */
+public final class TriggerFactory {
+   /**
+    * Placeholders every trigger action can use besides the built-in ones. They are modelled as command parameters
+    * so the existing action code and placeholder validation work unchanged; {@link TriggerManager} supplies the values.
+    */
+   public static final List<CommandParameter> VARIABLES = ActionSlotRegistry.TRIGGER_VARIABLES;
+   /** The only placeholder a trigger that runs for the proxy can use besides %proxy_total_players%: it has no player. */
+   public static final List<CommandParameter> PROXY_VARIABLES = ActionSlotRegistry.PROXY_TRIGGER_VARIABLES;
+   private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})");
+   /** Longest cooldown accepted: ten years, which is "practically never again" and stays far from overflow. */
+   private static final long MAX_COOLDOWN_MILLIS = 3650L * 24 * 60 * 60 * 1000;
+   public static final int MAX_TIMES_LIMIT = 1_000_000;
+   /** Shortest and longest 'every' of an interval trigger. */
+   public static final long MIN_EVERY_MILLIS = 5_000L;
+   public static final long MAX_EVERY_MILLIS = 7L * 24 * 60 * 60 * 1000;
+
+   private TriggerFactory() {
+   }
+
+   /** Validates every trigger of every file, with the default chain limits. */
+   public static TriggerSet parse(List<ConfigManager.Source> sources, Problems problems) {
+      return parse(sources, problems, ChainSettings.DEFAULTS);
+   }
+
+   /**
+    * Validates every trigger of every file. Triggers with errors are left out and counted as skipped. When all files
+    * are read, the calls between triggers are checked: a chain deeper than chain.max-depth is an error (the trigger
+    * that starts it is left out); a call that cannot work is a warning. Loops are allowed.
+    *
+    * @param chain the limits of this load, so chain.max-depth is the one that was just read from config.yaml
+    */
+   public static TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain) {
+      return parse(sources, problems, chain, RegistrySet.builtIns().build());
+   }
+
+   /** Like the chain flavour, against explicit registries (production passes the plugin's own set). */
+   public static TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain, RegistrySet registries) {
+      List<Trigger> loaded = new ArrayList<>();
+      Map<String, String> definedIn = new HashMap<>();
+      Set<String> disabledNames = new HashSet<>();
+      Set<String> skippedNames = new HashSet<>();
+      int disabled = 0;
+      int skipped = 0;
+
+      for (ConfigManager.Source source : sources) {
+         Section root = source.definitions();
+
+         for (String key : root.getRoutesAsStrings(false)) {
+            String where = source.file() + " > " + key;
+            if (!CommandValidator.isValidName(key)) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidTriggerNameUseLetters"));
+               skipped++;
+               continue;
+            }
+
+            String lower = key.toLowerCase(Locale.ROOT);
+            if (!root.isSection(key)) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.triggerDefinitionExpectedSection"));
+               skipped++;
+               skippedNames.add(lower);
+               continue;
+            }
+
+            String previousFile = definedIn.putIfAbsent(lower, source.file());
+            if (previousFile != null) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.duplicateTriggerNameAlreadyDefined", "previousFile", previousFile));
+               skipped++;
+               continue;
+            }
+
+            Section section = root.getSection(key);
+            Boolean enabled = CommandValidator.enabled(section, where, problems);
+            if (enabled == null) {
+               skipped++;
+               skippedNames.add(lower);
+            } else if (!enabled) {
+               disabled++;
+               disabledNames.add(lower);
+            } else {
+               Trigger trigger = create(key, source.file(), section, where, problems, registries);
+               if (trigger == null) {
+                  skipped++;
+                  skippedNames.add(lower);
+               } else {
+                  loaded.add(trigger);
+               }
+            }
+         }
+      }
+
+      ChainGraph graph = new ChainGraph(loaded);
+      List<Trigger> kept = new ArrayList<>();
+
+      for (Trigger trigger : loaded) {
+         // Only a trigger that an event can start matters: it is where every chain begins, and its depth covers
+         // everything it can reach. A trigger that only listens to 'chain' is no deeper than the one calling it.
+         if (startsFromEvent(trigger) && graph.depth(trigger.name()) > chain.maxDepth()) {
+            problems.error(
+               trigger.file() + " > " + trigger.name(),
+               com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.chainLevelsDeepMoreThan", "depth", graph.depth(trigger.name()), "maxDepth", chain.maxDepth(), "path", String.join(" -> ", graph.longestPath(trigger.name()))));
+            skipped++;
+            skippedNames.add(ChainGraph.key(trigger.name()));
+         } else {
+            kept.add(trigger);
+         }
+      }
+
+      warnAboutCalls(kept, disabledNames, skippedNames, problems);
+      return new TriggerSet(kept, disabled, skipped);
+   }
+
+   private static boolean startsFromEvent(Trigger trigger) {
+      return trigger.startsFromEvent();
+   }
+
+   /**
+    * Warns about calls that cannot work: the called trigger is missing, disabled, was skipped because of errors, or
+    * does not listen to 'chain'. These are not errors, so one broken trigger never blocks a reload; at run time such a
+    * call stops the chain. Also warns about a chain-only trigger that nobody calls.
+    */
+   private static void warnAboutCalls(List<Trigger> triggers, Set<String> disabledNames, Set<String> skippedNames, Problems problems) {
+      Map<String, Trigger> byName = new HashMap<>();
+      for (Trigger trigger : triggers) {
+         byName.put(ChainGraph.key(trigger.name()), trigger);
+      }
+
+      Set<String> called = new HashSet<>();
+
+      for (Trigger trigger : triggers) {
+         for (RunTriggerAction call : ChainGraph.calls(trigger)) {
+            String name = ChainGraph.key(call.target());
+            Trigger target = byName.get(name);
+            com.bachcter.velocityconduit.i18n.Text reason;
+            if (target == null) {
+               reason = com.bachcter.velocityconduit.i18n.Text.of(disabledNames.contains(name) ? "diag.triggerFactory.targetDisabled"
+                  : skippedNames.contains(name) ? "diag.triggerFactory.targetSkipped" : "diag.triggerFactory.targetMissing");
+            } else if (!target.listensToChain()) {
+               reason = com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.targetNoChain");
+            } else {
+               called.add(name);
+               continue;
+            }
+
+            problems.warn(call.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.callsTriggerWhichChainStops", "target", call.target(), "reason", reason));
+         }
+      }
+
+      for (Trigger trigger : triggers) {
+         if (!trigger.startsFromEvent() && !called.contains(ChainGraph.key(trigger.name()))) {
+            problems.warn(trigger.file() + " > " + trigger.name(), com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.onlyListensChainButNo"));
+         }
+      }
+   }
+
+   /** @return null if the trigger is invalid (errors reported) */
+   static Trigger create(String name, String file, Section section, String where, Problems problems) {
+      return create(name, file, section, where, problems, RegistrySet.builtIns().build());
+   }
+
+   static Trigger create(String name, String file, Section section, String where, Problems problems, RegistrySet registries) {
+      ActionTypeRegistry actionTypes = registries.actions();
+      TriggerEventRegistry events = registries.events();
+      int errorsBefore = problems.errors();
+      Set<TriggerType> on = readOn(section, events, where, problems);
+      Set<String> from = names(section, "from", where, problems);
+      Set<String> to = names(section, "to", where, problems);
+      boolean proxyWide = readScope(section, on, events, where, problems);
+
+      if (on != null) {
+         if (!events.hasCapabilityOf(on, TriggerEventRegistry.Capability.SERVER_SWITCH) && (!from.isEmpty() || !to.isEmpty())) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fromOnlyApplyServerSwitch"));
+         }
+
+         List<String> sharedMoment = events.withCapabilityOf(on, TriggerEventRegistry.Capability.SHARED_JOIN_MOMENT);
+         if (sharedMoment.size() > 1) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.listingBothRunsActionsTwice", "first", sharedMoment.get(0), "second", sharedMoment.get(1)));
+         }
+      }
+
+      Object rawConditions = section.get("conditions");
+      Condition condition = proxyWide ? Condition.ALWAYS : ConditionParser.parse(rawConditions, where, problems, registries.conditions());
+      Object rawProxyConditions = section.get("proxy_conditions");
+      ProxyCondition proxyCondition;
+      if (proxyWide) {
+         proxyCondition = ProxyConditionParser.parse(rawProxyConditions, where, problems, registries.conditions());
+      } else {
+         if (rawProxyConditions != null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.proxyConditionsOnlyAppliesTriggers"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_PROXY_CONDITIONS_SCOPE, "proxy_conditions"));
+         }
+         proxyCondition = ProxyCondition.ALWAYS;
+      }
+
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.AUTH_METHOD_VALUE) && mentions(rawConditions, "auth_method")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.authMethodConditionOnlyHas"));
+      }
+
+      if (on != null && events.hasCapabilityOf(on, TriggerEventRegistry.Capability.PLAYER_LEAVING)) {
+         if (mentions(rawConditions, "permission")) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.permissionConditionDisconnectTriggerMay"));
+         }
+
+         if (mentions(rawConditions, "server")) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.serverConditionDisconnectTriggerMay"));
+         }
+      }
+
+      int maxTimes = readMaxTimes(section, where, problems);
+      long cooldownMillis = readCooldown(section, where, problems);
+      long everyMillis = readEvery(section, on, events, where, problems);
+      boolean startOnJoin = readStart(section, on, events, proxyWide, where, problems);
+      TriggerSchedule schedule = readSchedule(section, on, events, where, problems);
+      if (proxyWide) {
+         checkProxyWide(section, on, rawConditions, where, problems);
+      }
+
+      List<RunTriggerAction> thenCalls = readThen(section, where, problems);
+      List<String> commands = readCommands(section, where, problems);
+      boolean cancel = readCancel(section, where, problems);
+      boolean arguments = readFlag(section, "arguments", where, problems);
+      List<String> packStatuses = readPackStatuses(section, where, problems);
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.COMMAND) && section.contains("arguments")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.argumentsOnlyCommand"));
+      }
+
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.RESOURCE_PACK) && section.contains("pack_status")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.packStatusOnlyResourcePack"));
+      }
+
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.COMMAND) && section.contains("commands")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.commandsOnlyApplyCommand"));
+      }
+
+      // M17i: 'cancel' stops a command or a server move
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.CANCELLABLE) && section.contains("cancel")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cancelOnlyCancellable"));
+      }
+
+      if (cancel && commands.isEmpty() && on != null && events.hasCapabilityOf(on, TriggerEventRegistry.Capability.COMMAND)) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cancelEveryCommand"));
+      }
+
+      ActionSequence onFailure = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_FAILURE), name, proxyWide, where, problems, actionTypes);
+      ActionSequence onError = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_ERROR), name, proxyWide, where, problems, actionTypes);
+
+      ActionSequence actions = null;
+      Object rawActions = section.get("actions");
+      if (rawActions == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.missingRequiredFieldActions"), Diagnostic.trigger(Diagnostic.Codes.FIELD_MISSING, "actions"));
+      } else if (!(rawActions instanceof List<?> entries)) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldActionsListActions"), Diagnostic.trigger(Diagnostic.Codes.FIELD_NOT_LIST, "actions"));
+      } else {
+         // The slot names the scope, the placeholders and whether 'then' calls follow; ActionParser is bound to it.
+         ActionSlotRegistry.Slot slot = registries.slots().find(ActionSlotRegistry.TRIGGER_ACTIONS);
+         actions = ActionParser.parse(
+            "trigger " + name, entries, slot.variables(proxyWide), where, problems, slot.allowRunTrigger(),
+            proxyWide || !slot.withThen() ? List.of() : thenCalls, proxyWide, actionTypes, slot.key()
+         );
+      }
+
+      if (on != null) {
+         warnValuesFromOtherEvents(section, on, events, registries.slots().find(ActionSlotRegistry.TRIGGER_ACTIONS).variables(proxyWide), where, problems);
+      }
+
+      for (String key : section.getRoutesAsStrings(false)) {
+         if (!registries.triggerFields().keys().contains(key)) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.unknownFieldIgnored", "key", key), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_UNKNOWN_FIELD, key));
+         }
+      }
+
+      if (problems.errors() > errorsBefore || on == null || actions == null || condition == null) {
+         return null;
+      }
+
+      return new Trigger(
+         name, file, Collections.unmodifiableSet(on), from, to, condition, cooldownMillis, maxTimes, actions, everyMillis,
+         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses
+      );
+   }
+
+   /** M17F: the command names or patterns of a {@code command} trigger, without a leading '/', lower case. */
+   private static List<String> readCommands(Section section, String where, Problems problems) {
+      Object raw = section.get("commands");
+      if (raw == null) {
+         return List.of();
+      }
+
+      List<String> patterns = new ArrayList<>();
+      for (Object item : raw instanceof List<?> list ? list : List.of(raw)) {
+         String text = scalar(item);
+         String pattern = text == null ? "" : text.trim().replaceFirst("^/+", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+         if (pattern.isEmpty() || pattern.length() > 100) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.commandPatternInvalid", "value", String.valueOf(item)), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_VALUE, "commands"));
+            return List.of();
+         }
+
+         if (!patterns.contains(pattern)) {
+            patterns.add(pattern);
+         }
+      }
+
+      return List.copyOf(patterns);
+   }
+
+   /**
+    * M17g: warns once per value when an action list uses a value that only some events fill (%kick_reason%,
+    * %command_args%, …) and none of this trigger's events fills it, so it would always be empty. A trigger that a chain
+    * can start is left alone: a chain carries the values of the event that started it. Values the generic placeholder
+    * check already reports (not known in this context at all) are left to it.
+    */
+   private static void warnValuesFromOtherEvents(Section section, Set<TriggerType> on, TriggerEventRegistry events,
+                                                 List<com.bachcter.velocityconduit.types.CommandParameter> known, String where, Problems problems) {
+      if (events.hasCapabilityOf(on, TriggerEventRegistry.Capability.CHAIN_TARGET)) {
+         return;
+      }
+
+      Set<String> eventValues = events.eventValues();
+      Set<String> provided = events.valuesOf(on);
+      Set<String> inContext = new java.util.HashSet<>();
+      known.forEach(parameter -> inContext.add(parameter.name));
+      Set<String> reported = new java.util.LinkedHashSet<>();
+      List<String> texts = new ArrayList<>();
+      for (String key : List.of("actions", "on_failure", "on_error")) {
+         collectTexts(section.get(key), texts);
+      }
+
+      for (String text : texts) {
+         for (com.bachcter.velocityconduit.registry.PlaceholderRegistry.Reference reference : com.bachcter.velocityconduit.registry.PlaceholderRegistry.references(text)) {
+            String name = reference.name();
+            if (reference.argument() == null && eventValues.contains(name) && !provided.contains(name) && inContext.contains(name) && reported.add(name)) {
+               problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.valueFromOtherEvent", "value", name, "event", String.valueOf(events.providerOf(name))),
+                  Diagnostic.trigger(Diagnostic.Codes.PLACEHOLDER_WRONG_EVENT, "actions"));
+            }
+         }
+      }
+   }
+
+   private static void collectTexts(Object node, List<String> out) {
+      if (node instanceof String text) {
+         out.add(text);
+      } else if (node instanceof List<?> list) {
+         list.forEach(item -> collectTexts(item, out));
+      } else if (node instanceof Map<?, ?> map) {
+         map.values().forEach(value -> collectTexts(value, out));
+      } else if (node instanceof Section nested) {
+         nested.getStringRouteMappedValues(false).values().forEach(value -> collectTexts(value, out));
+      }
+   }
+
+   /** M17F.2: the answers a {@code resource_pack} trigger reacts to. */
+   public static final List<String> PACK_STATUSES = List.of("loaded", "declined", "failed", "discarded");
+
+   private static List<String> readPackStatuses(Section section, String where, Problems problems) {
+      Object raw = section.get("pack_status");
+      if (raw == null) {
+         return List.of();
+      }
+
+      List<String> statuses = new ArrayList<>();
+      for (Object item : raw instanceof List<?> list ? list : List.of(raw)) {
+         String text = scalar(item);
+         String status = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+         if (!PACK_STATUSES.contains(status)) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.packStatusInvalid", "value", String.valueOf(item), "valid", String.join(", ", PACK_STATUSES)), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_VALUE, "pack_status"));
+            return List.of();
+         }
+
+         if (!statuses.contains(status)) {
+            statuses.add(status);
+         }
+      }
+
+      return List.copyOf(statuses);
+   }
+
+   /** M17F.2: a true/false trigger field; false when absent or after reporting an error. */
+   private static boolean readFlag(Section section, String key, String where, Problems problems) {
+      Object raw = section.get(key);
+      if (raw == null) {
+         return false;
+      }
+
+      if (raw instanceof Boolean value) {
+         return value;
+      }
+
+      problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldTrueFalse", "key", key, "value", String.valueOf(raw)), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_BOOLEAN, key));
+      return false;
+   }
+
+   /** M17F: {@code cancel: true} stops the command a {@code command} trigger runs for. */
+   private static boolean readCancel(Section section, String where, Problems problems) {
+      Object raw = section.get("cancel");
+      if (raw == null) {
+         return false;
+      }
+
+      if (raw instanceof Boolean value) {
+         return value;
+      }
+
+      problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldCancelTrueFalse", "value", String.valueOf(raw)), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_BOOLEAN, "cancel"));
+      return false;
+   }
+
+   /**
+    * Parses an optional failure/error handler. Handler actions reuse the trigger action syntax but have no nested
+    * handler of their own; errors inside a handler are logged by ActionSequence instead of recursing forever.
+    */
+   private static ActionSequence readHandler(
+      Section section,
+      ActionSlotRegistry.Slot slot,
+      String name,
+      boolean proxyWide,
+      String where,
+      Problems problems,
+      ActionTypeRegistry actionTypes
+   ) {
+      String key = slot.key();
+      Object raw = section.get(key);
+      if (raw == null) {
+         return null;
+      }
+
+      String at = where + " > " + key;
+      if (!(raw instanceof List<?> entries)) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldListActions", "key", key), Diagnostic.trigger(Diagnostic.Codes.FIELD_NOT_LIST, key));
+         return null;
+      }
+
+      return ActionParser.parse("trigger " + name + " > " + key, entries, slot.variables(proxyWide), at, problems, slot.allowRunTrigger(), List.of(), proxyWide, actionTypes, slot.key());
+   }
+
+   /**
+    * The run limit from 'once' and 'max_times' (once means 1). 0 means unlimited. Errors are reported; the value is
+    * then meaningless because the trigger is dropped.
+    */
+   private static int readMaxTimes(Section section, String where, Problems problems) {
+      Object rawOnce = section.get("once");
+      Object rawMax = section.get("max_times");
+      boolean once = false;
+
+      if (rawOnce != null) {
+         Boolean parsed = CommandValidator.toBoolean(rawOnce);
+         if (parsed == null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldOnceTrueFalseGot", "rawOnce", rawOnce), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_BOOLEAN, "once"));
+         } else {
+            once = parsed;
+         }
+      }
+
+      if (rawMax == null) {
+         return once ? 1 : 0;
+      }
+
+      if (once) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.onceMaxTimesCannotCombined"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_ONCE_AND_MAX_TIMES, "max_times"));
+         return 0;
+      }
+
+      Integer value = wholeNumber(rawMax);
+      if (value == null || value < 1 || value > MAX_TIMES_LIMIT) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldMaxTimesWholeNumber", "maxTimesLimit", MAX_TIMES_LIMIT, "rawMax", rawMax), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_MAX_TIMES, "max_times"));
+         return 0;
+      }
+
+      return value;
+   }
+
+   /**
+    * The 'then' field: one trigger name or a list of names. They run after every action (delays included), one after
+    * the other, which is why they are returned as calls to add at the end of the actions. Empty when absent or after
+    * reporting an error.
+    */
+   private static List<RunTriggerAction> readThen(Section section, String where, Problems problems) {
+      Object raw = section.get("then");
+      if (raw == null) {
+         return List.of();
+      }
+
+      String at = where + " > then";
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      List<RunTriggerAction> calls = new ArrayList<>();
+
+      for (Object item : items) {
+         String text = scalar(item);
+         if (text == null || !CommandValidator.isValidName(text)) {
+            problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.thenNameTriggerListTrigger", "item", item), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_NAME, "then"));
+            return List.of();
+         }
+
+         calls.add(new RunTriggerAction(text, at));
+      }
+
+      return calls;
+   }
+
+   /**
+    * Whether the trigger runs for the proxy (no player) instead of for each player: always for 'schedule', and for
+    * 'interval' when 'scope: proxy'. 'scope' is 'player' (the default) or 'proxy'.
+    */
+   private static boolean readScope(Section section, Set<TriggerType> on, TriggerEventRegistry events, String where, Problems problems) {
+      Object raw = section.get("scope");
+      // A fixed proxy context (schedule) is always proxy-wide; a selectable one (interval) follows 'scope'.
+      boolean schedule = on != null && events.hasFixedProxyContextOf(on);
+      boolean interval = on != null && events.hasCapabilityOf(on, TriggerEventRegistry.Capability.SCOPE);
+      if (raw == null) {
+         return schedule;
+      }
+
+      if (on != null && !schedule && !interval) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.scopeOnlyAppliesIntervalTriggers"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_SCOPE_IGNORED, "scope"));
+         return false;
+      }
+
+      String text = scalar(raw);
+      boolean proxy;
+      if (text != null && text.equalsIgnoreCase("proxy")) {
+         proxy = true;
+      } else if (text != null && text.equalsIgnoreCase("player")) {
+         proxy = false;
+      } else {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidScopeValidValuesPlayer", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_SCOPE, "scope"));
+         return schedule;
+      }
+
+      if (schedule && !proxy) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.scheduleTriggerAlwaysRunsProxy"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_SCOPE_SCHEDULE, "scope"));
+      }
+
+      return schedule || proxy;
+   }
+
+   /**
+    * What a trigger that runs for the proxy cannot have, because it has no player: conditions, the per-player run
+    * limits, chains, and more than one trigger type.
+    */
+   private static void checkProxyWide(Section section, Set<TriggerType> on, Object rawConditions, String where, Problems problems) {
+      if (on != null && on.size() > 1) {
+         String ids = on.stream().map(type -> type.id).sorted().collect(java.util.stream.Collectors.joining(", "));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.triggerRunsProxyListensExactly", "ids", ids), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_PROXY_SINGLE_EVENT, "on"));
+      }
+
+      if (rawConditions != null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.conditionsNeedPlayerTriggerRuns"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_CONDITIONS_REQUIRE_PLAYER, "conditions"));
+      }
+
+      for (String key : List.of("once", "max_times", "cooldown")) {
+         if (section.get(key) != null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.countsRunsPerPlayerTrigger", "key", key), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_PER_PLAYER_FIELD, key));
+         }
+      }
+
+      if (section.get("then") != null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.thenStartsOtherTriggersWhich"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_THEN_REQUIRES_PLAYER, "then"));
+      }
+   }
+
+   /**
+    * The 'at', 'days' and 'timezone' fields of a schedule trigger. Null for any other trigger (where the fields only
+    * earn a warning) and after reporting an error.
+    */
+   private static TriggerSchedule readSchedule(Section section, Set<TriggerType> on, TriggerEventRegistry events, String where, Problems problems) {
+      if (on == null || !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.SCHEDULE)) {
+         if (on != null) {
+            for (String key : List.of("at", "days", "timezone")) {
+               if (section.get(key) != null) {
+                  problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.onlyAppliesScheduleTriggersIgnored", "key", key), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_FIELD_IGNORED, key));
+               }
+            }
+         }
+
+         return null;
+      }
+
+      List<LocalTime> times = readTimes(section.get("at"), where, problems);
+      Set<DayOfWeek> days = readDays(section.get("days"), where, problems);
+      ZoneId zone = readZone(section.get("timezone"), where, problems);
+      return times == null || days == null || zone == null ? null : new TriggerSchedule(times, days, zone);
+   }
+
+   /** The times of day of 'at', sorted and without duplicates; null after reporting an error. */
+   private static List<LocalTime> readTimes(Object raw, String where, Problems problems) {
+      if (raw == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.scheduleTriggerNeedsAtTime"), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_MISSING_AT, "at"));
+         return null;
+      }
+
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      if (items.isEmpty()) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldAtEmptyGiveAt"), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_EMPTY_AT, "at"));
+         return null;
+      }
+
+      java.util.TreeSet<LocalTime> times = new java.util.TreeSet<>();
+      boolean valid = true;
+
+      for (Object item : items) {
+         if (item instanceof Number) {
+            problems.error(
+               where,
+               com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.timeAtNumberTimeDay", "item", item),
+               Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_INVALID_TIME, "at")
+            );
+            valid = false;
+            continue;
+         }
+
+         String text = scalar(item);
+         Matcher matcher = text == null ? null : TIME.matcher(text);
+         if (matcher == null || !matcher.matches() || Integer.parseInt(matcher.group(1)) > 23 || Integer.parseInt(matcher.group(2)) > 59) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidTimeAtWriteHh", "item", item), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_INVALID_TIME, "at"));
+            valid = false;
+            continue;
+         }
+
+         if (!times.add(LocalTime.of(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2))))) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.timeListedTwiceAt", "text", text), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_DUPLICATE_TIME, "at"));
+         }
+      }
+
+      return valid ? List.copyOf(times) : null;
+   }
+
+   /** The weekdays of 'days'; empty (every day) when absent; null after reporting an error. */
+   private static Set<DayOfWeek> readDays(Object raw, String where, Problems problems) {
+      if (raw == null) {
+         return Set.of();
+      }
+
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      if (items.isEmpty()) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldDaysEmptyLeaveOut"), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_EMPTY_DAYS, "days"));
+         return null;
+      }
+
+      Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
+      boolean valid = true;
+
+      for (Object item : items) {
+         String text = scalar(item);
+         Set<DayOfWeek> named = text == null ? null : dayNames(text.toLowerCase(Locale.ROOT));
+         if (named == null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidDayDaysValidMon", "item", item), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_INVALID_DAY, "days"));
+            valid = false;
+         } else {
+            days.addAll(named);
+         }
+      }
+
+      return valid ? days : null;
+   }
+
+   static Set<DayOfWeek> dayNames(String name) {
+      return switch (name) {
+         case "mon", "monday" -> EnumSet.of(DayOfWeek.MONDAY);
+         case "tue", "tuesday" -> EnumSet.of(DayOfWeek.TUESDAY);
+         case "wed", "wednesday" -> EnumSet.of(DayOfWeek.WEDNESDAY);
+         case "thu", "thursday" -> EnumSet.of(DayOfWeek.THURSDAY);
+         case "fri", "friday" -> EnumSet.of(DayOfWeek.FRIDAY);
+         case "sat", "saturday" -> EnumSet.of(DayOfWeek.SATURDAY);
+         case "sun", "sunday" -> EnumSet.of(DayOfWeek.SUNDAY);
+         case "weekdays" -> EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
+         case "weekend", "weekends" -> EnumSet.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
+         default -> null;
+      };
+   }
+
+   /** The time zone of 'timezone'; the proxy machine's own zone when absent; null after reporting an error. */
+   private static ZoneId readZone(Object raw, String where, Problems problems) {
+      if (raw == null) {
+         return ZoneId.systemDefault();
+      }
+
+      String text = scalar(raw);
+      if (text == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.timezoneTimeZoneIdSuch"), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_INVALID_TIMEZONE, "timezone"));
+         return null;
+      }
+
+      try {
+         return ZoneId.of(text);
+      } catch (DateTimeException e) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.unknownTimeZoneUseId", "text", text), Diagnostic.trigger(Diagnostic.Codes.SCHEDULE_UNKNOWN_TIMEZONE, "timezone"));
+         return null;
+      }
+   }
+   /**
+    * The 'every' field of an interval trigger, in milliseconds: required for it, 5s to 7d. 0 for any other trigger
+    * (where the field only earns a warning) and after reporting an error.
+    */
+   private static long readEvery(Section section, Set<TriggerType> on, TriggerEventRegistry events, String where, Problems problems) {
+      Object raw = section.get("every");
+      boolean interval = on != null && events.hasCapabilityOf(on, TriggerEventRegistry.Capability.INTERVAL);
+      if (!interval) {
+         if (raw != null && on != null) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.everyOnlyAppliesIntervalTriggers"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EVERY_IGNORED, "every"));
+         }
+
+         return 0L;
+      }
+
+      if (raw == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.intervalTriggerNeedsEveryHow"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_MISSING_EVERY, "every"));
+         return 0L;
+      }
+
+      String text = scalar(raw);
+      Duration duration = text == null ? null : DurationParser.parse(text);
+      if (duration == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidEveryWriteNumberUnit", "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_EVERY, "every"));
+         return 0L;
+      }
+
+      if (duration.toMillis() < MIN_EVERY_MILLIS || duration.toMillis() > MAX_EVERY_MILLIS) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.everyBetweenSDGot", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EVERY_RANGE, "every"));
+         return 0L;
+      }
+
+      return duration.toMillis();
+   }
+
+   /**
+    * The 'start' field of an interval trigger: 'after' (the default, the first run comes one 'every' after the player
+    * joins) or 'join' (it also runs at once when they join). Returns true for join.
+    */
+   private static boolean readStart(
+      Section section, Set<TriggerType> on, TriggerEventRegistry events, boolean proxyWide, String where, Problems problems
+   ) {
+      Object raw = section.get("start");
+      if (raw == null) {
+         return false;
+      }
+
+      if (proxyWide) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.startOnlyAppliesIntervalTriggers"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_START_IGNORED, "start"));
+         return false;
+      }
+
+      if (on == null || !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.INTERVAL)) {
+         if (on != null) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.startOnlyAppliesIntervalTriggers2"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_START_IGNORED, "start"));
+         }
+
+         return false;
+      }
+
+      String text = scalar(raw);
+      if (text != null && text.equalsIgnoreCase("after")) {
+         return false;
+      }
+
+      if (text != null && text.equalsIgnoreCase("join")) {
+         return true;
+      }
+
+      problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidStartValidValuesAfter", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_START, "start"));
+      return false;
+   }
+
+   /** The cooldown in milliseconds, 0 when absent. */
+   private static long readCooldown(Section section, String where, Problems problems) {
+      Object raw = section.get("cooldown");
+      if (raw == null) {
+         return 0L;
+      }
+
+      String text = scalar(raw);
+      Duration duration = text == null ? null : DurationParser.parse(text);
+      if (duration == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidCooldownWriteNumberUnit", "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_COOLDOWN, "cooldown"));
+         return 0L;
+      }
+
+      if (duration.isZero() || duration.toMillis() > MAX_COOLDOWN_MILLIS) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cooldownAboveAtMostD", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_COOLDOWN, "cooldown"));
+         return 0L;
+      }
+
+      return duration.toMillis();
+   }
+
+   private static Integer wholeNumber(Object raw) {
+      if (raw instanceof Number number) {
+         double value = number.doubleValue();
+         return value == Math.rint(value) && Math.abs(value) <= Integer.MAX_VALUE ? (int)value : null;
+      }
+
+      String text = scalar(raw);
+      if (text == null) {
+         return null;
+      }
+
+      try {
+         return Integer.parseInt(text);
+      } catch (NumberFormatException e) {
+         return null;
+      }
+   }
+
+   /** Whether a condition with this name appears anywhere in the (possibly nested) conditions. */
+   private static boolean mentions(Object raw, String name) {
+      if (raw instanceof List<?> list) {
+         for (Object item : list) {
+            if (mentions(item, name)) {
+               return true;
+            }
+         }
+      } else if (raw instanceof Map<?, ?> map) {
+         for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (name.equals(String.valueOf(entry.getKey()).trim().toLowerCase(Locale.ROOT)) || mentions(entry.getValue(), name)) {
+               return true;
+            }
+         }
+      }
+
+      return false;
+   }
+
+   /** The 'on' field: one trigger name or a list of them. Returns null after reporting an error. */
+   private static Set<TriggerType> readOn(Section section, TriggerEventRegistry events, String where, Problems problems) {
+      Object raw = section.get("on");
+      if (raw == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.missingRequiredFieldValidTriggers", "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_MISSING_ON, "on"));
+         return null;
+      }
+
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      if (items.isEmpty()) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldEmptyValidTriggers", "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EMPTY_ON, "on"));
+         return null;
+      }
+
+      Set<TriggerType> result = EnumSet.noneOf(TriggerType.class);
+      boolean valid = true;
+
+      for (Object item : items) {
+         String text = scalar(item);
+         TriggerType type = text == null ? null : events.parse(text);
+         if (type == null) {
+            List<String> replacements = TriggerEventRegistry.replacedBy(text);
+            if (replacements.isEmpty()) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidTriggerValidTriggers", "item", item, "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_ON, "on"));
+            } else {
+               // an event that was split by source: name the ones that replace it instead of only "invalid"
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.eventRenamed", "item", item, "replacements", String.join(", ", replacements)), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_ON, "on"));
+            }
+            valid = false;
+         } else {
+            result.add(type);
+         }
+      }
+
+      return valid ? result : null;
+   }
+
+   /** A server name or a list of server names, lower-cased. Empty when absent or after reporting an error. */
+   private static Set<String> names(Section section, String key, String where, Problems problems) {
+      Object raw = section.get(key);
+      if (raw == null) {
+         return Set.of();
+      }
+
+      List<?> items = raw instanceof List<?> list ? list : List.of(raw);
+      Set<String> result = new LinkedHashSet<>();
+
+      for (Object item : items) {
+         String text = scalar(item);
+         if (text == null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldServerNameListServer", "key", key), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_NAME, key));
+            return Set.of();
+         }
+
+         result.add(text.toLowerCase(Locale.ROOT));
+      }
+
+      return Collections.unmodifiableSet(result);
+   }
+
+   private static String scalar(Object raw) {
+      if (raw == null || raw instanceof Section || raw instanceof Map || raw instanceof List) {
+         return null;
+      }
+
+      String text = String.valueOf(raw).trim();
+      return text.isEmpty() ? null : text;
+   }
+}

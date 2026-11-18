@@ -1,0 +1,1873 @@
+package com.bachcter.velocityconduit.editor;
+
+import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
+import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.editor.schema.ActionSchema;
+import com.bachcter.velocityconduit.editor.schema.CommandSchema;
+import com.bachcter.velocityconduit.editor.schema.FieldSpec;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.types.CommandTypeRegistry;
+import com.bachcter.velocityconduit.util.CommandValidator;
+import com.bachcter.velocityconduit.util.Problems;
+import dev.dejvokep.boostedyaml.YamlDocument;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+
+/**
+ * The chat browser and basic CRUD of M8b, layered on the M8a foundation. It is deliberately free of any Velocity or
+ * Adventure type so the whole browsing/CRUD logic is testable on its own; the {@code EditorCommand} in the commands
+ * package only renders what this returns and turns clicks into calls.
+ *
+ * <p>Guarantees:
+ * <ul>
+ *   <li>every entry point checks the browse permission, every state-changing operation the edit permission;</li>
+ *   <li>any server-resolved YAML source within the commands/triggers allow-list can be edited; default and manual
+ *       sources retain their origin labels and require the web apply-token confirmation policy;</li>
+ *   <li>a new or copied definition starts disabled, so a half-filled draft can never take effect accidentally;</li>
+ *   <li>name conflicts are detected before any file is touched, with a pointer at the file already using the name.</li>
+ * </ul>
+ *
+ * <p>Each operation produces a {@link DraftSession} that has already been validated through the real parsers. Nothing
+ * is written until {@link EditorService#save} runs with a fresh confirmation token, so cancel and timeout simply
+ * discard the draft.
+ */
+public final class EditorBrowser {
+   /** Presentation-only sets used to tell "fields" from "extra fields (kept)" in the detail view. */
+   private static final Set<String> KNOWN_COMMAND_FIELDS = Set.of(
+      "type", "command", "aliases", "enabled", "permission", "sound", "message", "view_permission", "to-run", "actions", "subcommands"
+   );
+   private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
+      "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
+      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status"
+   );
+
+   /**
+    * The longest accepted definition name (M10 add). The parser only fixes the allowed characters, so the editor adds a
+    * sane upper bound of its own: a name becomes a YAML key and an apply-code target, so an unbounded value is refused
+    * before any draft or file is touched.
+    */
+   public static final int MAX_NAME_LENGTH = 64;
+
+   private final EditorService service;
+   private final Supplier<DefinitionCatalog> catalog;
+
+   private volatile java.util.function.BiPredicate<java.util.UUID, DraftSession> replaceableDraft = (actor, session) -> false;
+
+   private final RegistrySet registries;
+   private final TriggerSchema triggerSchema;
+
+   /** Uses a fresh built-in {@link RegistrySet}; the plugin composes its own and passes it to the constructor below. */
+   public EditorBrowser(EditorService service, Supplier<DefinitionCatalog> catalog) {
+      this(service, catalog, RegistrySet.builtIns().build());
+   }
+
+   public EditorBrowser(EditorService service, Supplier<DefinitionCatalog> catalog, RegistrySet registries) {
+      this.service = service;
+      this.catalog = catalog;
+      this.registries = registries;
+      this.triggerSchema = new TriggerSchema(registries);
+   }
+
+   /** The trigger schema over this browser's registries, for adapters that offer event vocabulary. */
+   public TriggerSchema triggerSchema() {
+      return this.triggerSchema;
+   }
+
+   /** The registries this browser offers its vocabulary from; adapters render with the same set. */
+   public RegistrySet registries() {
+      return this.registries;
+   }
+
+   /**
+    * M13F F2: declares which Drafts an adapter itself is waiting on and may therefore be superseded by opening another
+    * target (for example a chat operation whose Confirm/Cancel buttons are still unanswered). Every other Draft with
+    * unsaved edits is protected by {@link DraftSwitchRequiredException}.
+    */
+   public void replaceableDrafts(java.util.function.BiPredicate<java.util.UUID, DraftSession> policy) {
+      this.replaceableDraft = policy == null ? (actor, session) -> false : policy;
+   }
+
+   /** A view the chat layer can render. */
+   public sealed interface View permits Listing, Detail, DraftView, CommandForm, ActionList, StepList, SubcommandList, DiffView, FlowView, FlowMapView, DryRunView, BackupGroups, BackupSnapshots, BackupInspect, Failure {
+   }
+
+   /** A page of definitions of one kind, already filtered by the query. */
+   public record Listing(DraftTarget.Kind kind, String query, Page<DefinitionEntry> page, boolean canEdit) implements View {
+   }
+
+   /** One definition's readable detail, with the fields the editor knows and the extra fields it keeps untouched. */
+   public record Detail(
+      DefinitionEntry entry, List<Field> fields, List<Field> extraFields, boolean canEdit, boolean canEditHere
+   ) implements View {
+   }
+
+   public record Field(String key, String value) {
+   }
+
+   /** The admin's own live draft, for the Drafts section. */
+   public record DraftView(DraftTarget.Kind kind, String name, String file, int revision, String state, boolean enabled, boolean enabledChanged, boolean restored) implements View {
+   }
+
+   /**
+    * A type-specific command form (M8c): only the fields valid for the selected type are offered. Foreign fields are
+    * listed separately so the admin can see they are kept.
+    */
+   public record CommandForm(
+      DefinitionEntry entry,
+      String type,
+      List<String> types,
+      List<FormField> fields,
+      List<Field> extraFields,
+      List<Field> inactiveFields,
+      List<ParameterRow> parameters,
+      boolean canEditHere,
+      List<String> capabilities
+   ) implements View {
+      public CommandForm(
+         DefinitionEntry entry, String type, List<String> types, List<FormField> fields, List<Field> extraFields,
+         List<Field> inactiveFields, List<ParameterRow> parameters, boolean canEditHere
+      ) {
+         this(entry, type, types, fields, extraFields, inactiveFields, parameters, canEditHere, List.of());
+      }
+   }
+
+   /** M13F F4.4: one parameter parsed from the {@code command} text, for display only; the text stays canonical. */
+   public record ParameterRow(String name, String type, boolean optional) {
+   }
+
+   /** One form input: its schema, and the definition's current value as text (empty when unset). */
+   public record FormField(String key, boolean required, String help, String value) {
+   }
+
+   /** The ordered action list of a sequence command (M8c), with the entry types valid for a command sequence. */
+   public record ActionList(
+      DefinitionEntry entry, String commandType, String listRoute, List<ActionRow> entries, List<String> types, boolean canEditHere, String slot
+   ) implements View {
+      public ActionList(
+         DefinitionEntry entry, String commandType, String listRoute, List<ActionRow> entries, List<String> types, boolean canEditHere
+      ) {
+         this(entry, commandType, listRoute, entries, types, canEditHere, ActionSlotRegistry.COMMAND_ACTIONS);
+      }
+   }
+
+   /** One action entry: its position, type, a one-line summary, its values, and any foreign keys it keeps. */
+   public record ActionRow(
+      int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable,
+      List<String> textFields
+   ) {
+      public ActionRow {
+         textFields = textFields == null ? List.of() : List.copyOf(textFields);
+      }
+
+      /** A row with preview metadata but no player-visible text fields named. */
+      public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable) {
+         this(index, type, summary, fields, foreignFields, effect, renderable, List.of());
+      }
+
+      /** A row without preview metadata: described, never rendered. */
+      public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields) {
+         this(index, type, summary, fields, foreignFields, ActionTypeRegistry.Preview.OTHER.effect(), false);
+      }
+   }
+
+   /** M13F F4.2: the numbered steps of a console_command, in the order the parser runs them. Keys are the stored keys. */
+   public record StepList(DefinitionEntry entry, List<StepRow> steps, boolean canEditHere) implements View {
+   }
+
+   /** One step: its stored key, its three fields as text, and any unknown keys it keeps untouched. */
+   public record StepRow(String key, Map<String, String> fields, List<String> foreignFields) {
+   }
+
+   /**
+    * M13F F4.3: the children of a command's {@code subcommands} mapping, one level deep. {@code malformed} is true when
+    * the key exists but is not a mapping; the builder then refuses to write it.
+    */
+   public record SubcommandList(
+      DefinitionEntry entry, List<String> types, List<SubcommandRow> children, boolean malformed, boolean canEditHere
+   ) implements View {
+   }
+
+   /**
+    * One child. {@code inactive} lists keys the parser ignores on a child (its aliases); they are shown as
+    * preserved and are never written or removed by the builder.
+    */
+   public record SubcommandRow(
+      String name, String type, Map<String, String> fields, List<String> inactive, List<String> foreignFields
+   ) {
+   }
+
+   public record Failure(String message, com.bachcter.velocityconduit.i18n.Text text) implements View {
+      public Failure(String message) {
+         this(message, com.bachcter.velocityconduit.i18n.Text.raw(message));
+      }
+
+      public Failure(com.bachcter.velocityconduit.i18n.Text text) {
+         this(text.english(), text);
+      }
+
+   }
+
+   /** M8-F1: the configuration diff of an open draft against the file it was opened from. */
+   public record DiffView(
+      DraftTarget.Kind kind, String name, String file, int revision, DraftDiff.Diff diff, List<com.bachcter.velocityconduit.i18n.Text> lineTexts
+   ) implements View {
+      /** The diff lines in English. */
+      public List<String> lines() {
+         return this.lineTexts.stream().map(com.bachcter.velocityconduit.i18n.Text::english).toList();
+      }
+   }
+
+   /** M14: the simple stage-and-chain map of one definition, for the Chat editor. */
+   public record FlowMapView(FlowMap.Flow flow, boolean canEdit) implements View {
+   }
+
+   /** M8-F1: the static, non-executing execution-flow preview of an open draft. */
+   public record FlowView(FlowPreview.Preview preview) implements View {
+   }
+
+   /**
+    * M9-F2 S3: the contextual dry-run trace of an open draft for the hypothetical facts of a {@link DryRunContext}.
+    * Every fact in {@link #context()} is imagined, never read live; {@link #trace()} is a prediction, so it is rendered
+    * apart from live state. Building this view never executes an action, writes a file, mutates a draft or a state.
+    */
+   public record DryRunView(
+      DraftTarget.Kind kind, String name, String file, int revision, DryRunContext context, DryRun.Trace trace
+   ) implements View {
+   }
+
+   /**
+    * M12b: a page of backed-up YAML sources of one kind, each grouped by its original target with the snapshot count
+    * and newest activity. {@code canEdit} only controls whether the chat layer offers Restore controls; browsing
+    * itself is a read-only, browse-permission operation. Fixtures with no backup service never build this record —
+    * the chat layer renders {@link Failure} instead.
+    */
+   public record BackupGroups(DraftTarget.Kind kind, Page<BackupService.Group> page, boolean canEdit) implements View {
+   }
+
+   /** M12b: a page of retained snapshots for one backed-up source file, newest first. */
+   public record BackupSnapshots(
+      DraftTarget.Kind kind, String targetName, Page<BackupService.Backup> page, boolean canEdit
+   ) implements View {
+   }
+
+   /** M12b: the read-only inspection of one snapshot — target, timestamp, fingerprints and a bounded diff. */
+   public record BackupInspect(BackupService.Preview preview, boolean canEdit) implements View {
+   }
+
+   /**
+    * M10 add: the trigger event/scope settings a web form renders for a new or existing trigger. The event vocabulary and
+    * the shown/hidden field rules come straight from {@link TriggerSchema}, so the form offers exactly what the parser
+    * accepts. Read-only: it never mutates the draft.
+    */
+   public record TriggerSettings(
+      DefinitionEntry entry,
+      List<String> events,
+      String scope,
+      boolean proxyWide,
+      List<String> options,
+      List<String> shownFields,
+      List<String> hiddenFields,
+      Map<String, Object> values,
+      List<String> thenTargets,
+      String scopeWhen,
+      Map<String, String> eventContexts,
+      Map<String, List<String>> eventCapabilities,
+      List<TriggerSchema.FieldView> fieldSpecs,
+      Map<String, Object> conditionSchema,
+      List<ActionSlotRegistry.Slot> actionSlots,
+      List<String> dedicatedFields,
+      Map<String, Map<String, String>> eventInfo
+   ) {
+   }
+
+   /** A user-facing refusal (bad name, conflict, permission or source validation); the chat layer shows the message. */
+   public static class EditorOperationException extends RuntimeException implements com.bachcter.velocityconduit.i18n.Text.Localized {
+      private final transient com.bachcter.velocityconduit.i18n.Text text;
+
+      public EditorOperationException(String message) {
+         super(message);
+         this.text = com.bachcter.velocityconduit.i18n.Text.raw(message);
+      }
+
+      public EditorOperationException(com.bachcter.velocityconduit.i18n.Text text) {
+         super(text.english());
+         this.text = text;
+      }
+
+      /** Keeps the translatable text of {@code cause} (a parser refusal, for example) when it has one. */
+      public static EditorOperationException of(Throwable cause) {
+         return new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of(cause));
+      }
+
+      @Override
+      public com.bachcter.velocityconduit.i18n.Text text() {
+         return this.text;
+      }
+   }
+
+   /**
+    * M13F F2: the revision the caller last saw is not the Draft's current revision, so its mutation was NOT applied.
+    * Adapters must not replay a stale operation; they refresh from the current Draft and let the user decide.
+    */
+   public static final class RevisionConflictException extends EditorOperationException {
+      private final int expectedRevision;
+      private final int currentRevision;
+
+      public RevisionConflictException(int expectedRevision, int currentRevision) {
+         super(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.draftChangedYouSawRevision", "expectedRevision", expectedRevision, "currentRevision", currentRevision));
+         this.expectedRevision = expectedRevision;
+         this.currentRevision = currentRevision;
+      }
+
+      public int expectedRevision() {
+         return this.expectedRevision;
+      }
+
+      public int currentRevision() {
+         return this.currentRevision;
+      }
+   }
+
+   /**
+    * M13F F2: the actor holds a Draft with unsaved edits on another target. Opening the requested target would
+    * silently discard that work, so nothing was opened; the adapter offers Apply, Discard or Stay.
+    */
+   public static final class DraftSwitchRequiredException extends EditorOperationException {
+      private final DraftTarget.Kind currentKind;
+      private final String currentName;
+      private final DraftTarget.Kind requestedKind;
+      private final String requestedName;
+
+      public DraftSwitchRequiredException(
+         DraftTarget.Kind currentKind, String currentName, DraftTarget.Kind requestedKind, String requestedName
+      ) {
+         super(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.youHaveUnsavedChangesApply", "currentKind", kindText(currentKind), "currentName", currentName, "requestedKind", kindText(requestedKind), "requestedName", requestedName));
+         this.currentKind = currentKind;
+         this.currentName = currentName;
+         this.requestedKind = requestedKind;
+         this.requestedName = requestedName;
+      }
+
+      public DraftTarget.Kind currentKind() {
+         return this.currentKind;
+      }
+
+      public String currentName() {
+         return this.currentName;
+      }
+
+      public DraftTarget.Kind requestedKind() {
+         return this.requestedKind;
+      }
+
+      public String requestedName() {
+         return this.requestedName;
+      }
+   }
+
+   /**
+    * An operation that has produced a validated draft.
+    *
+    * @param session    the open draft; validate again before save, then confirm
+    * @param validation the result of validating it through the real parsers; {@code ok()} false means show errors
+    * @param entry      the affected definition's pre-operation entry, or null for a brand-new name
+    */
+   public record Operation(DraftSession session, DraftValidator.Result validation, DefinitionEntry entry) {
+   }
+
+   public EditorService service() {
+      return this.service;
+   }
+
+   private ImportService imports;
+
+   /** M15b: the plan-based import of YAML, shared by Weditor and the Chat/console command. */
+   public synchronized ImportService imports() {
+      if (this.imports == null) {
+         this.imports = new ImportService(this.service.files().dataDirectory(), this.catalog, this.service::context, this.service.writer(),
+            this.service.sessions(), this.service.sources(), java.time.Clock.systemDefaultZone());
+      }
+      return this.imports;
+   }
+
+   private ExportService exports;
+
+   /** M15a: the read-only export of stored definitions, shared by Weditor and the Chat/console command. */
+   public synchronized ExportService exports() {
+      if (this.exports == null) {
+         this.exports = new ExportService(this.service.files().dataDirectory(), this.catalog, com.bachcter.velocityconduit.VelocityConduit.VERSION);
+      }
+      return this.exports;
+   }
+
+   public DefinitionCatalog catalog() {
+      return this.catalog.get();
+   }
+
+   public static DraftTarget.Kind parseKind(String text) {
+      if (text == null) {
+         return null;
+      }
+
+      String normalised = text.trim().toLowerCase(Locale.ROOT);
+      return switch (normalised) {
+         case "command", "commands", "cmd" -> DraftTarget.Kind.COMMAND;
+         case "trigger", "triggers", "trg" -> DraftTarget.Kind.TRIGGER;
+         default -> null;
+      };
+   }
+
+   public View listing(EditorActor actor, DraftTarget.Kind kind, String query, int page, int pageSize) {
+      this.requireBrowse(actor);
+      Page<DefinitionEntry> window = Page.of(this.catalog.get().search(kind, query), page, pageSize);
+      return new Listing(kind, query == null ? "" : query, window, EditorPermission.canEdit(actor));
+   }
+
+   /**
+    * M14: the flow map of one definition. It reads the stored YAML (the actor's own draft of that definition when it has
+    * one), never opens a draft and never executes anything.
+    */
+   public View flowMap(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      FlowMap.Definitions definitions = new FlowMap.Definitions() {
+         @Override
+         public List<String> names(DraftTarget.Kind of) {
+            return catalog.get().all(of).stream().map(DefinitionEntry::name).distinct().toList();
+         }
+
+         @Override
+         public Section section(DraftTarget.Kind of, String named) {
+            Optional<Section> draft = of == kind && named.equalsIgnoreCase(entry.name()) ? draftSection(actor, of, named) : Optional.empty();
+            if (draft.isPresent()) {
+               return draft.get();
+            }
+
+            return catalog.get().find(of, named).flatMap(match -> EditorBrowser.this.section(match)).orElse(null);
+         }
+      };
+      return new FlowMapView(FlowMap.build(kind, entry.name(), definitions), EditorPermission.canEdit(actor));
+   }
+
+   public View detail(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      // Prefer the actor's own draft section when it targets this definition, so a brand-new definition that exists
+      // only in the open draft is visible here and a pending edit is shown before it is applied.
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      List<Field> fields = new ArrayList<>();
+      List<Field> extra = new ArrayList<>();
+      if (section != null) {
+         Set<String> known = kind == DraftTarget.Kind.COMMAND ? KNOWN_COMMAND_FIELDS : KNOWN_TRIGGER_FIELDS;
+         for (String key : section.getRoutesAsStrings(false)) {
+            String value = describe(section.get(key));
+            Field field = new Field(key, value);
+            if (known.contains(key)) {
+               fields.add(field);
+            } else {
+               extra.add(field);
+            }
+         }
+      }
+
+      return new Detail(entry, fields, extra, EditorPermission.canEdit(actor), editorWritable(entry, actor));
+   }
+
+   // ---- M8-F1: diff and static flow preview ---------------------------------------------------------
+
+   /** The configuration diff of the admin's open draft, or a Failure view when there is no draft. */
+   public View diff(EditorActor actor) {
+      this.requireBrowse(actor);
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noOpenDraftStartEdit"));
+      }
+
+      DraftDiff.Diff diff = this.diffOf(session);
+      return new DiffView(session.target().kind(), session.target().name(), session.target().sourceName(), session.revision(), diff, DraftDiff.texts(diff, 40));
+   }
+
+   /** The static flow preview of the admin's open draft, or a Failure view when there is no draft. */
+   public View flow(EditorActor actor) {
+      this.requireBrowse(actor);
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noOpenDraftStartEdit2"));
+      }
+
+      return new FlowView(this.previewOf(session));
+   }
+
+   /**
+    * M9-F2 S3: the contextual dry run of the admin's open draft for hypothetical facts, or a Failure view when there
+    * is no draft. This is a read-only trace: it parses the draft in context exactly as a reload would and then
+    * describes the path, never running an action, writing a file, mutating the draft or reading live proxy state.
+    */
+   public View dryRun(EditorActor actor, DryRunContext context) {
+      this.requireBrowse(actor);
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noOpenDraftStartEdit3"));
+      }
+
+      DryRunContext facts = context == null ? DryRunContext.empty() : context;
+      DryRun.Trace trace = DryRun.run(this.service.context(), session.target(), session.document(), session.baseText(), facts);
+      return new DryRunView(session.target().kind(), session.target().name(), session.target().sourceName(), session.revision(), facts, trace);
+   }
+
+   // ---- M12b: backup browser (read-only; restore happens through the shared BackupService) -------------
+
+   /**
+    * M12b: the backed-up sources of one kind, paginated. Delegates to the shared {@link BackupService} so the chat and
+    * web browsers see the same inventory; this never touches disk and never mutates the configuration.
+    */
+   public View backupGroups(EditorActor actor, DraftTarget.Kind kind, int page, int pageSize) {
+      BackupService backups = this.backupService();
+      return new BackupGroups(kind, backups.groups(actor, kind, page, pageSize), EditorPermission.canEdit(actor));
+   }
+
+   /** M12b: the retained snapshots of one backed-up source, newest first, paginated. */
+   public View backupSnapshots(EditorActor actor, DraftTarget.Kind kind, String targetName, int page, int pageSize) {
+      BackupService backups = this.backupService();
+      return new BackupSnapshots(kind, targetName, backups.backups(actor, kind, targetName, page, pageSize), EditorPermission.canEdit(actor));
+   }
+
+   /** M12b: the read-only inspection of one snapshot by opaque ID, or a Failure when it no longer exists. */
+   public View backupInspect(EditorActor actor, String id) {
+      BackupService backups = this.backupService();
+      Optional<BackupService.Preview> preview;
+      try {
+         preview = backups.preview(actor, id);
+      } catch (IOException e) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.backupCouldRead", "error", message(e)));
+      }
+
+      return preview.<View>map(value -> new BackupInspect(value, EditorPermission.canEdit(actor)))
+         .orElseGet(() -> new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noBackupMatchesIdRefresh")));
+   }
+
+   private BackupService backupService() {
+      BackupService backups = this.service.backups();
+      if (backups == null) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.backupBrowsingUnavailableEditorContext"));
+      }
+
+      return backups;
+   }
+
+   /** The semantic diff of a draft against the file text captured when it was opened. */
+   public DraftDiff.Diff diffOf(DraftSession session) {
+      return DraftDiff.between(session.baseText(), session.document());
+   }
+
+   /** The static execution-flow preview of a draft; never executes an action. */
+   public FlowPreview.Preview previewOf(DraftSession session) {
+      return FlowPreview.preview(this.service.context(), session.target(), session.document(), session.revision(), session.baseText());
+   }
+
+   /**
+    * Whether saving this draft needs a second, explicit confirmation: it touches a privileged console action or the
+    * caller flagged the operation as destructive. The editor never treats a single click as enough for these.
+    */
+   public static boolean needsSecondConfirmation(DraftSession session, boolean destructive) {
+      return destructive || DraftInspector.hasPrivilegedActions(session);
+   }
+
+   /** M15c.4: the draft's remaining idle time in milliseconds, empty when there is no live draft. Read-only. */
+   public java.util.OptionalLong draftRemainingMillis(EditorActor actor) {
+      this.requireBrowse(actor);
+      return this.service.sessions().remainingMillis(actor.id());
+   }
+
+   /**
+    * M15c.4: a person is actively using the page, so their own draft is kept alive. Called only from the page's activity
+    * heartbeat (bounded to a visible tab with recent input), never for an idle or hidden tab.
+    */
+   public java.util.OptionalLong keepDraftAlive(EditorActor actor) {
+      this.requireBrowse(actor);
+      this.service.sessions().touch(actor.id());
+      return this.service.sessions().remainingMillis(actor.id());
+   }
+
+   public Optional<DraftView> currentDraft(EditorActor actor) {
+      this.requireBrowse(actor);
+      // A draft that changes nothing is not pending: it is released here, so no banner, review or apply is offered.
+      this.service.sessions().releaseIfUnchanged(actor.id());
+      return this.service.sessions().find(actor.id()).map(session -> {
+         DraftTarget target = session.target();
+         DefinitionEntry live = this.catalog.get().find(target.kind(), target.name())
+            .filter(entry -> entry.file().equals(target.sourceName()))
+            .orElse(null);
+         boolean enabled = live != null && live.enabled();
+         boolean enabledChanged = false;
+         if (live != null) {
+            Section section = DraftRoutes.section(session.document(), target.kind(), target.name());
+            if (section != null) {
+               Object rawEnabled = section.get("enabled");
+               if (rawEnabled instanceof Boolean value) {
+                  enabled = value;
+               } else if (rawEnabled != null) {
+                  String enabledText = String.valueOf(rawEnabled).trim();
+                  if ("true".equalsIgnoreCase(enabledText)) enabled = true;
+                  else if ("false".equalsIgnoreCase(enabledText)) enabled = false;
+               }
+               enabledChanged = enabled != live.enabled();
+            }
+         }
+
+         return new DraftView(target.kind(), target.name(), target.sourceName(), session.revision(), session.state().name(), enabled, enabledChanged, session.restored());
+      });
+   }
+
+   /** Discards the admin's draft (cancel, disconnect, timeout), saving nothing. */
+   public boolean cancel(EditorActor actor) {
+      this.requireBrowse(actor);
+      return this.service.sessions().disconnect(actor.id());
+   }
+
+   /**
+    * Discards exactly {@code session}, and only while it is still the admin's current draft. Used by the
+    * token-bound Cancel callback so a stale cancel can never discard a newer draft (issue #7 item 1).
+    */
+   public boolean discard(EditorActor actor, DraftSession session) {
+      this.requireBrowse(actor);
+      return this.service.cancel(actor, session);
+   }
+
+   /** Opens a disabled placeholder definition in the managed file; M8c fills in the type-specific fields. */
+   public Operation create(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.create(actor, kind, name, Map.of());
+   }
+
+   /**
+    * M10 add: opens a disabled placeholder definition in the managed or selected YAML file and seeds it with
+    * {@code initial} (for example a trigger's {@code on} event or a command's {@code type}). The name is validated and
+    * checked against every loaded source before anything is opened, so an invalid or duplicate name never replaces an
+    * existing draft or touches a file. Nothing is written until the shared apply path.
+    */
+   public Operation create(EditorActor actor, DraftTarget.Kind kind, String name, Map<String, Object> initial) {
+      return this.create(actor, kind, name, initial, null);
+   }
+
+   /**
+    * Creates a definition inside a selected YAML source. The filename is resolved against the server's current
+    * allow-listed directory listing; clients cannot supply a path. The new definition is kept in a detached draft
+    * bound to that source. Manual-origin drafts still require the confirmation token before they can be applied.
+    */
+   public Operation create(EditorActor actor, DraftTarget.Kind kind, String name, Map<String, Object> initial, String targetFileName) {
+      this.requireEdit(actor);
+      this.requireValidName(kind, name);
+      this.requireNameFree(kind, name, null);
+
+      Path targetFile;
+      boolean allowManualAppend = false;
+      boolean editorManagedCreation = targetFileName == null || targetFileName.isBlank();
+      if (editorManagedCreation) {
+         targetFile = managedFile(kind);
+      } else {
+         try {
+            String filename = targetFileName.trim();
+            DefinitionFileManager.FileEntry source = this.service.files().list(kind, this.catalog.get().all(kind)).stream()
+               .filter(file -> file.name().equals(filename))
+               .findFirst()
+               .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.selectedYamlFileNoLonger")));
+            targetFile = Path.of(source.path());
+            allowManualAppend = "manual".equals(source.origin());
+         } catch (EditorOperationException e) {
+            throw e;
+         } catch (Exception e) {
+            throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.couldResolveSelectedYamlFile", "error", message(e)));
+         }
+      }
+
+      Map<String, Object> skeleton = new LinkedHashMap<>();
+      skeleton.put("enabled", false);
+      if (initial != null) {
+         for (Map.Entry<String, Object> field : initial.entrySet()) {
+            if (field.getKey() != null && field.getValue() != null) {
+               skeleton.put(field.getKey(), field.getValue());
+            }
+         }
+      }
+
+      DraftTarget target = new DraftTarget(kind, name, targetFile, allowManualAppend, editorManagedCreation);
+      DraftSession session = this.openIn(actor, target);
+      session.edit(EditOp.create(definitionRoute(session, kind, name), skeleton), this.service.sessions().now());
+      return this.validated(actor, session, null);
+   }
+
+   /** Copies any definition (manual or managed) into the managed file, disabled, preserving every field. */
+   public Operation copy(EditorActor actor, DraftTarget.Kind kind, String source, String newName) {
+      this.requireEdit(actor);
+      this.requireValidName(kind, newName);
+      DefinitionEntry from = this.catalog.get().find(kind, source)
+         .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed", "kind", kindText(kind), "source", source)));
+      this.requireNameFree(kind, newName, null);
+
+      Section section = this.section(from)
+         .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.couldReadCopy", "source", source)));
+      @SuppressWarnings("unchecked")
+      Map<String, Object> fields = (Map<String, Object>)EditOp.deepCopy(section);
+      fields.put("enabled", false);
+
+      DraftSession session = this.open(actor, kind, newName);
+      session.edit(EditOp.create(definitionRoute(session, kind, newName), fields), this.service.sessions().now());
+      return this.validated(actor, session, from);
+   }
+
+   /** Renames a managed definition. The copy keeps every field the editor does not understand. */
+   public Operation rename(EditorActor actor, DraftTarget.Kind kind, String from, String to) {
+      this.requireEdit(actor);
+      this.requireValidName(kind, to);
+      DefinitionEntry entry = this.requireWritable(kind, from);
+      this.requireNameFree(kind, to, from);
+
+      DraftSession session = this.openIn(actor, kind, from, Path.of(entry.file()));
+      session.edit(EditOp.move(definitionRoute(session, kind, from), definitionRoute(session, kind, to)), this.service.sessions().now());
+      return this.validated(actor, session, entry);
+   }
+
+   /**
+    * Hot Enable/Disable for an already-loaded definition. The operation writes through the shared safe-save path and
+    * deliberately refuses to run when this actor has a draft open against the same YAML source, which would become stale.
+    */
+   public EditorService.ImmediateToggleResult setEnabledImmediately(EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled) {
+      this.requireEdit(actor);
+      DefinitionEntry entry = this.requireWritable(kind, name);
+      this.service.sessions().releaseIfUnchanged(actor.id());
+      if (this.service.sessions().findBySource(kind, entry.file()).filter(DraftSession::changed).isPresent()) {
+         throw new EditorOperationException(
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.thereUnappliedDraftYamlFile"));
+      }
+
+      return this.service.setEnabledImmediately(actor, new DraftTarget(kind, name, Path.of(entry.file())), enabled);
+   }
+
+   /** Enables or disables a managed definition. Enabling an incomplete one validates and reports the parser errors. */
+   public Operation setEnabled(EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled) {
+      this.requireEdit(actor);
+      DefinitionEntry entry = this.requireWritable(kind, name);
+      DraftSession session = this.openIn(actor, kind, name, Path.of(entry.file()));
+      session.edit(EditOp.set(definitionRoute(session, kind, name) + ".enabled", enabled), this.service.sessions().now());
+      return this.validated(actor, session, entry);
+   }
+
+   /** Deletes a managed definition. The chat layer must ask for confirmation before saving the returned draft. */
+   public Operation delete(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireEdit(actor);
+      DefinitionEntry entry = this.requireWritable(kind, name);
+      DraftSession session = this.openIn(actor, kind, name, Path.of(entry.file()));
+      session.edit(EditOp.remove(definitionRoute(session, kind, name)), this.service.sessions().now());
+      return this.validated(actor, session, entry);
+   }
+
+   // ---- M8c: type-specific command forms -------------------------------------------------------------
+
+   /**
+    * The guided command form: the type choices, the fields valid for the current type, and the fields kept as extra.
+    *
+    * <p>M13F F-01: this is Draft-aware for every adapter. When the actor's open Draft targets this command the form is
+    * read from that Draft, so an edit is visible before it is applied; with no matching Draft it is the live
+    * configuration. No value is taken from the client.
+    */
+   public View commandForm(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      if (kind != DraftTarget.Kind.COMMAND) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.commandFormsAvailableCommandsTrigger"));
+      }
+
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noCommandNamed", "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      return this.commandFormView(entry, section, actor);
+   }
+
+   /** The same view as {@link #commandForm}; kept so existing Web callers read unchanged. */
+   public View draftCommandForm(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.commandForm(actor, kind, name);
+   }
+
+   private View commandFormView(DefinitionEntry entry, Section section, EditorActor actor) {
+      String type = section == null ? "" : CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE)));
+      List<FormField> fields = new ArrayList<>();
+      for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
+         Object value = section == null ? null : section.get(spec.key());
+         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value)));
+      }
+
+      List<Field> extra = new ArrayList<>();
+      if (section != null) {
+         for (String key : section.getRoutesAsStrings(false)) {
+            if (!CommandSchema.allKnownKeys(this.registries.commands()).contains(key)) {
+               extra.add(new Field(key, describe(section.get(key))));
+            }
+         }
+      }
+
+      // Known fields the current type does not use: shown apart as inactive, kept in the file, removable explicitly.
+      List<Field> inactive = new ArrayList<>();
+      if (section != null && !type.isBlank() && CommandSchema.isKnownType(this.registries.commands(), type)) {
+         for (String key : section.getRoutesAsStrings(false)) {
+            if (CommandSchema.allKnownKeys(this.registries.commands()).contains(key) && !CommandSchema.isAllowed(this.registries.commands(), type, key)) {
+               inactive.add(new Field(key, describe(section.get(key))));
+            }
+         }
+      }
+
+      // M13F F4.4: the parameter DSL lives in the command text; this is a read-only projection of what the parser reads.
+      List<ParameterRow> parameters = new ArrayList<>();
+      String commandText = section == null ? "" : scalar(section.get("command"));
+      if (!commandText.isBlank()) {
+         List<CommandParameter> parsed = CommandValidator.parseCommandLine(entry.name(), commandText, "", new Problems());
+         if (parsed != null) {
+            for (CommandParameter parameter : parsed) {
+               parameters.add(new ParameterRow(parameter.name, parameter.baseType(), parameter.isOptional()));
+            }
+         }
+      }
+
+      List<String> capabilities = new ArrayList<>();
+      for (CommandTypeRegistry.Capability capability : CommandTypeRegistry.Capability.values()) {
+         if (this.registries.commands().has(type, capability)) {
+            capabilities.add(capability.name().toLowerCase(Locale.ROOT));
+         }
+      }
+
+      return new CommandForm(entry, type, this.registries.commands().ids(), fields, extra, inactive, parameters, editorWritable(entry, actor), capabilities);
+   }
+
+   /** Applies a whole-form edit (type plus any fields); the returned draft is validated through the real parsers. */
+   public Operation applyCommandForm(
+      EditorActor actor, DraftTarget.Kind kind, String name, String type, Map<String, Object> fields
+   ) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      String route = definitionRoute(session, kind, name);
+      // A null or blank type keeps the command's current type, so several fields can change in one batch (one revision).
+      String resolved = type == null || type.isBlank() ? CommandForms.currentType(session.document(), route) : type;
+      this.applyOps(session, CommandForms.apply(this.registries.commands(), session.document(), route, resolved, fields));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** Sets one field on a command; a field not valid for its type is refused before the draft changes. */
+   public Operation setCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String field, Object value) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      this.applyOps(session, CommandForms.set(this.registries.commands(), session.document(), definitionRoute(session, kind, name), field, value));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** Clears one known field; a foreign field is refused so it is never dropped implicitly. */
+   public Operation clearCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String field) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      this.applyOps(session, CommandForms.clear(this.registries.commands(), session.document(), definitionRoute(session, kind, name), field));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   // ---- M8c: action-list builder ---------------------------------------------------------------------
+
+   /**
+    * The ordered action list of a command sequence or trigger.
+    *
+    * <p>M13F F-01: this is Draft-aware for every adapter. When the actor's open Draft targets this definition the list
+    * is read from that Draft, so an edit is visible before it is applied; with no matching Draft it is the live
+    * configuration. It never reads a client-supplied value.
+    */
+   public View actionList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.actionList(actor, kind, name, null);
+   }
+
+   /**
+    * The action list of one slot of a definition: {@code actions}, or for a trigger also {@code on_failure} and
+    * {@code on_error} (null or blank means {@code actions}). Each slot is parsed, offered and validated in its own
+    * context but edited by the same engine.
+    */
+   public View actionList(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey) {
+      this.requireBrowse(actor);
+      ActionSlotRegistry.Slot slot;
+      try {
+         slot = this.slot(kind, slotKey);
+      } catch (EditorOperationException e) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of(e));
+      }
+
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      return this.buildActionList(entry, section, actor, slot);
+   }
+
+   /** The same view as {@link #actionList}; kept so existing Web callers read unchanged. */
+   public View draftActionList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.actionList(actor, kind, name);
+   }
+
+   public View draftActionList(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey) {
+      return this.actionList(actor, kind, name, slotKey);
+   }
+
+   /** The slot of a definition kind by its YAML key; null or blank is {@code actions}. */
+   private ActionSlotRegistry.Slot slot(DraftTarget.Kind kind, String key) {
+      String wanted = key == null || key.isBlank() ? "actions" : key.trim().toLowerCase(Locale.ROOT);
+      ActionSlotRegistry.Owner owner = kind == DraftTarget.Kind.COMMAND ? ActionSlotRegistry.Owner.COMMAND : ActionSlotRegistry.Owner.TRIGGER;
+      ActionSlotRegistry.Slot slot = this.registries.slots().ofKey(owner, wanted);
+      if (slot == null) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasNoActionListLists", "kind", kindText(kind), "wanted", wanted, "lists", this.registries.slots().of(owner).stream().map(ActionSlotRegistry.Slot::key).collect(java.util.stream.Collectors.joining(", "))));
+      }
+
+      return slot;
+   }
+
+   /** The action slots a definition kind offers, in display order. */
+   public List<ActionSlotRegistry.Slot> slotsOf(DraftTarget.Kind kind) {
+      return this.registries.slots().of(kind == DraftTarget.Kind.COMMAND ? ActionSlotRegistry.Owner.COMMAND : ActionSlotRegistry.Owner.TRIGGER);
+   }
+
+   private ActionList buildActionList(DefinitionEntry entry, Section section, EditorActor actor, ActionSlotRegistry.Slot slot) {
+      String type = section == null ? "" : CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE)));
+      String route = entry.name() + "." + slot.key();
+      List<ActionRow> rows = new ArrayList<>();
+      List<Map<String, Object>> entries = ActionLists.readList(section == null ? null : section.get(slot.key()));
+      for (int index = 0; index < entries.size(); index++) {
+         Map<String, Object> item = entries.get(index);
+         Map<String, String> values = new LinkedHashMap<>();
+         for (Map.Entry<String, Object> field : item.entrySet()) {
+            values.put(field.getKey(), FieldCodec.display(ActionSchema.kindOf(this.registries.actions(), field.getKey()), field.getValue()));
+         }
+
+         String rowType = ActionLists.typeOf(item);
+         ActionTypeRegistry.Preview preview = this.registries.actions().previewOf(rowType);
+         rows.add(new ActionRow(index, rowType, ActionLists.describe(item, this.registries.actions()), values, ActionLists.foreignKeys(this.registries.actions(), item), preview.effect(), preview.renderable(), this.registries.actions().formattedKeys(rowType)));
+      }
+
+      return new ActionList(
+         entry, type, route, rows, ActionSchema.types(this.registries.actions(), this.slotScope(slot, section)), editorWritable(entry, actor), slot.id()
+      );
+   }
+
+   /**
+    * The action vocabulary for a list, from where it lives: a typed command sequence offers the player-facing actions,
+    * a trigger additionally the trigger/command actions, and a proxy-wide trigger only the player-less ones.
+    */
+   private ActionTypeRegistry.Scope slotScope(ActionSlotRegistry.Slot slot, Section section) {
+      if (slot.owner() != ActionSlotRegistry.Owner.TRIGGER) {
+         return slot.scope(false);
+      }
+
+      Set<String> events = eventIds(section == null ? null : section.get("on"));
+      String scope = section == null ? null : scalar(section.get("scope"));
+      return slot.scope(this.triggerSchema.isProxyWide(events, scope));
+   }
+
+   private static Set<String> eventIds(Object raw) {
+      Set<String> ids = new LinkedHashSet<>();
+      if (raw instanceof List<?> list) {
+         for (Object item : list) {
+            if (item != null) {
+               ids.add(normaliseEvent(String.valueOf(item)));
+            }
+         }
+      } else if (raw != null) {
+         ids.add(normaliseEvent(String.valueOf(raw)));
+      }
+
+      return ids;
+   }
+
+   private static String normaliseEvent(String value) {
+      return value.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+   }
+
+   /** The actor's open draft section for {@code name}, when the draft targets the same definition. */
+   private Optional<Section> draftSection(EditorActor actor, DraftTarget.Kind kind, String name) {
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         return Optional.empty();
+      }
+
+      DraftTarget target = session.target();
+      if (target.kind() != kind || !target.name().equalsIgnoreCase(name)) {
+         return Optional.empty();
+      }
+
+      YamlDocument document = session.document();
+      return Optional.ofNullable(DraftRoutes.section(document, kind, name));
+   }
+
+   /**
+    * The definition's dotted route in the draft, resolved through the file's wrapper. A wrapped shipped default
+    * ({@code commands/default.yaml}) puts its definitions under {@code commands:}, so the route is
+    * {@code commands.<name>}; an editor-managed file keeps them at the root. See {@link DraftRoutes}.
+    */
+   private static String definitionRoute(DraftSession session, DraftTarget.Kind kind, String name) {
+      return DraftRoutes.definition(session.document(), kind, name);
+   }
+
+   /** The draft route of a definition's action list, resolved through the file's wrapper. */
+   private static String listRoute(DraftSession session, DraftTarget.Kind kind, String name, ActionSlotRegistry.Slot slot) {
+      return definitionRoute(session, kind, name) + "." + slot.key();
+   }
+
+   /** Appends an action; only a valid type/field set for the list's scope is accepted. */
+   public Operation addAction(EditorActor actor, DraftTarget.Kind kind, String name, String type, Map<String, Object> fields) {
+      return this.addAction(actor, kind, name, null, type, fields);
+   }
+
+   public Operation addAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, String type, Map<String, Object> fields) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      this.applyOps(
+         session, List.of(ActionLists.add(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), type, fields, this.sessionScope(slot, kind, session, name)))
+      );
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** M10c: copies one action block, preserving every field including foreign ones, directly after the original. */
+   public Operation duplicateAction(EditorActor actor, DraftTarget.Kind kind, String name, int index) {
+      return this.duplicateAction(actor, kind, name, null, index);
+   }
+
+   public Operation duplicateAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      this.applyOps(session, List.of(ActionLists.duplicate(session.document(), listRoute(session, kind, name, slot), index)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** Edits one action, preserving its foreign fields; {@code type} null keeps the entry's type. */
+   public Operation editAction(
+      EditorActor actor, DraftTarget.Kind kind, String name, int index, String type, Map<String, Object> fields
+   ) {
+      return this.editAction(actor, kind, name, null, index, type, fields);
+   }
+
+   public Operation editAction(
+      EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, String type, Map<String, Object> fields
+   ) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      this.applyOps(
+         session, List.of(ActionLists.update(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), index, type, fields, this.sessionScope(slot, kind, session, name)))
+      );
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** Deletes one action. The chat layer should confirm before saving (a delete is destructive). */
+   public Operation deleteAction(EditorActor actor, DraftTarget.Kind kind, String name, int index) {
+      return this.deleteAction(actor, kind, name, null, index);
+   }
+
+   public Operation deleteAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      String route = listRoute(session, kind, name, slot);
+      // An optional slot with no actions is simply absent: an empty 'on_failure: []' is a parser error, so removing
+      // the last handler action removes the key instead of leaving an invalid empty list.
+      if (!slot.required() && ActionLists.read(session.document(), route).size() == 1) {
+         ActionLists.remove(session.document(), route, index);
+         this.applyOps(session, List.of(EditOp.remove(route)));
+      } else {
+         this.applyOps(session, List.of(ActionLists.remove(session.document(), route, index)));
+      }
+
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** Moves one action by {@code delta} (-1 up, +1 down). */
+   public Operation moveAction(EditorActor actor, DraftTarget.Kind kind, String name, int index, int delta) {
+      return this.moveAction(actor, kind, name, null, index, delta);
+   }
+
+   public Operation moveAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, int delta) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      this.applyOps(session, List.of(ActionLists.move(session.document(), listRoute(session, kind, name, slot), index, delta)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   // ---- M13F F4.2: console_command step list -----------------------------------------------------------
+
+   /** The draft-aware step list of a console_command, or a Failure when the command has another type. */
+   public View stepList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      if (kind != DraftTarget.Kind.COMMAND) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.stepsBelongConsoleCommandCommands"));
+      }
+
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noCommandNamed", "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      if (section == null || !this.registries.commands().has(CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE))), CommandTypeRegistry.Capability.STEP_LIST)) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasTypeWithoutStepList2", "name", name));
+      }
+
+      List<StepRow> rows = new ArrayList<>();
+      Map<String, Object> steps = section.isSection("to-run") ? StepLists.readMapping(section.get("to-run")) : Map.of();
+      for (Map.Entry<String, Object> step : steps.entrySet()) {
+         Map<String, String> values = new LinkedHashMap<>();
+         List<String> foreign = new ArrayList<>();
+         if (step.getValue() instanceof Map<?, ?> map) {
+            for (String key : StepLists.FIELDS) {
+               values.put(key, scalar(map.get(key)));
+            }
+
+            for (Object key : map.keySet()) {
+               if (!StepLists.FIELDS.contains(String.valueOf(key))) {
+                  foreign.add(String.valueOf(key));
+               }
+            }
+         }
+
+         rows.add(new StepRow(step.getKey(), values, foreign));
+      }
+
+      return new StepList(entry, rows, editorWritable(entry, actor));
+   }
+
+   public Operation addStep(EditorActor actor, DraftTarget.Kind kind, String name, Map<String, Object> fields) {
+      DraftSession session = this.stepDraft(actor, kind, name);
+      this.applyOps(session, List.of(StepLists.add(session.document(), stepRoute(session, kind, name), fields)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation editStep(EditorActor actor, DraftTarget.Kind kind, String name, String key, Map<String, Object> fields) {
+      DraftSession session = this.stepDraft(actor, kind, name);
+      this.applyOps(session, List.of(StepLists.update(session.document(), stepRoute(session, kind, name), key, fields)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation deleteStep(EditorActor actor, DraftTarget.Kind kind, String name, String key) {
+      DraftSession session = this.stepDraft(actor, kind, name);
+      this.applyOps(session, List.of(StepLists.remove(session.document(), stepRoute(session, kind, name), key)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation copyStep(EditorActor actor, DraftTarget.Kind kind, String name, String key) {
+      DraftSession session = this.stepDraft(actor, kind, name);
+      this.applyOps(session, List.of(StepLists.duplicate(session.document(), stepRoute(session, kind, name), key)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation moveStep(EditorActor actor, DraftTarget.Kind kind, String name, String key, int delta) {
+      DraftSession session = this.stepDraft(actor, kind, name);
+      this.applyOps(session, List.of(StepLists.move(session.document(), stepRoute(session, kind, name), key, delta)));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   private static String stepRoute(DraftSession session, DraftTarget.Kind kind, String name) {
+      return definitionRoute(session, kind, name) + ".to-run";
+   }
+
+   private DraftSession stepDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      String type = CommandForms.currentType(session.document(), definitionRoute(session, kind, name));
+      if (!this.registries.commands().has(type, CommandTypeRegistry.Capability.STEP_LIST)) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasTypeWithoutStepList", "name", name, "stepList", String.join(", ", this.registries.commands().withCapability(CommandTypeRegistry.Capability.STEP_LIST))));
+      }
+
+      return session;
+   }
+
+   // ---- M13F F4.3: one-level subcommands ---------------------------------------------------------------
+
+   /** The draft-aware subcommand list of a command. */
+   public View subcommandList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      if (kind != DraftTarget.Kind.COMMAND) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.subcommandsBelongCommands"));
+      }
+
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noCommandNamed", "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      boolean malformed = section != null && section.contains(SubcommandForms.KEY) && !section.isSection(SubcommandForms.KEY);
+      List<SubcommandRow> rows = new ArrayList<>();
+      if (section != null && section.isSection(SubcommandForms.KEY)) {
+         Section subs = section.getSection(SubcommandForms.KEY);
+         for (String childName : subs.getRoutesAsStrings(false)) {
+            if (!subs.isSection(childName)) {
+               continue;
+            }
+
+            Section child = subs.getSection(childName);
+            String type = CommandSchema.normalise(scalar(child.get(CommandSchema.TYPE)));
+            Map<String, String> values = new LinkedHashMap<>();
+            for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
+               if (spec.key().equals(CommandSchema.TYPE) || spec.key().equals("aliases")) {
+                  continue;
+               }
+
+               values.put(spec.key(), FieldCodec.display(spec.kind(), child.get(spec.key())));
+            }
+
+            List<String> inactive = new ArrayList<>();
+            List<String> foreign = new ArrayList<>();
+            for (String key : child.getRoutesAsStrings(false)) {
+               if (SubcommandForms.INACTIVE_KEYS.contains(key)) {
+                  inactive.add(key);
+               } else if (!CommandSchema.allKnownKeys(this.registries.commands()).contains(key)) {
+                  foreign.add(key);
+               } else if (!type.isBlank() && CommandSchema.isKnownType(this.registries.commands(), type)
+                  && !CommandSchema.isAllowed(this.registries.commands(), type, key)) {
+                  // Known, but the child's current type does not use it: inactive, kept.
+                  inactive.add(key);
+               }
+            }
+
+            rows.add(new SubcommandRow(childName, type, values, inactive, foreign));
+         }
+      }
+
+      return new SubcommandList(entry, this.registries.commands().ids(), rows, malformed, editorWritable(entry, actor));
+   }
+
+   public Operation addSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String type, Map<String, Object> fields) {
+      DraftSession session = this.subcommandDraft(actor, kind, name);
+      this.applyOps(session, SubcommandForms.add(this.registries.commands(), session.document(), definitionRoute(session, kind, name), child, type, fields));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation editSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String type, Map<String, Object> fields) {
+      DraftSession session = this.subcommandDraft(actor, kind, name);
+      this.applyOps(session, SubcommandForms.update(this.registries.commands(), session.document(), definitionRoute(session, kind, name), child, type, fields));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation deleteSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child) {
+      DraftSession session = this.subcommandDraft(actor, kind, name);
+      this.applyOps(session, SubcommandForms.remove(session.document(), definitionRoute(session, kind, name), child));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation renameSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String newName) {
+      DraftSession session = this.subcommandDraft(actor, kind, name);
+      this.applyOps(session, SubcommandForms.rename(session.document(), definitionRoute(session, kind, name), child, newName));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   public Operation moveSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, int delta) {
+      DraftSession session = this.subcommandDraft(actor, kind, name);
+      this.applyOps(session, SubcommandForms.move(session.document(), definitionRoute(session, kind, name), child, delta));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   private DraftSession subcommandDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      return this.writableDraft(actor, kind, name);
+   }
+
+   /** The draft route of a command's action list. */
+   public static String listRoute(String name) {
+      return name + ".actions";
+   }
+
+   /** Opens (or reuses) the managed draft; a command must be a sequence, a trigger always has an action list. */
+   private DraftSession actionDraft(EditorActor actor, DraftTarget.Kind kind, String name, ActionSlotRegistry.Slot slot) {
+      this.requireEdit(actor);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      if (kind == DraftTarget.Kind.COMMAND) {
+         String type = CommandForms.currentType(session.document(), definitionRoute(session, kind, name));
+         if (!this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
+            throw new EditorOperationException(
+               com.bachcter.velocityconduit.i18n.Text.of(type.isBlank() ? "diag.editorBrowser.commandSetTypeUntyped" : "diag.editorBrowser.commandSetTypeBeforeEditing", "name", name, "type", type, "listType", this.registries.commands().withCapability(CommandTypeRegistry.Capability.ACTION_LIST).stream().findFirst().orElse("sequence")));
+         }
+      }
+
+      return session;
+   }
+
+   /** The action scope of an open draft's section, so a trigger edit uses its own vocabulary. */
+   private ActionTypeRegistry.Scope sessionScope(ActionSlotRegistry.Slot slot, DraftTarget.Kind kind, DraftSession session, String name) {
+      Section section = DraftRoutes.section(session.document(), kind, name);
+      return this.slotScope(slot, section);
+   }
+
+   private void requireCommandForm(DraftTarget.Kind kind) {
+      if (kind != DraftTarget.Kind.COMMAND) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.commandFormsAvailableCommandsTrigger"));
+      }
+   }
+
+   /**
+    * The writable draft for a definition: the admin's live draft when it already targets the same writable definition
+    * (so a builder session accumulates edits and saves once), otherwise a fresh draft opened from the resolved,
+    * allow-listed source file. A brand-new definition that exists only in the open draft therefore keeps working.
+    */
+   private DraftSession writableDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
+      Optional<DraftSession> live = this.service.sessions().find(actor.id());
+      if (live.isPresent()) {
+         DraftSession session = live.get();
+         DraftTarget target = session.target();
+         if (target.kind() == kind && target.name().equalsIgnoreCase(name) && TargetPolicy.writable(target)) {
+            this.service.sessions().touch(actor.id());
+            return session;
+         }
+      }
+
+      DefinitionEntry entry = this.requireWritable(kind, name);
+      return this.openIn(actor, kind, name, Path.of(entry.file()));
+   }
+
+   /** The catalog entry for a definition, or null for a brand-new name that lives only in the open draft. */
+   private DefinitionEntry entryOf(DraftTarget.Kind kind, String name) {
+      return this.catalog.get().find(kind, name).orElse(null);
+   }
+
+   private void applyOps(DraftSession session, List<EditOp> ops) {
+      session.editBatch(ops, this.service.sessions().now());
+   }
+
+   private static String scalar(Object value) {
+      if (value == null) {
+         return "";
+      }
+
+      if (value instanceof Section || value instanceof Map || value instanceof List) {
+         return "";
+      }
+
+      return String.valueOf(value).trim();
+   }
+
+   /**
+    * M14: re-validates the actor's open draft and returns it as an operation, so a draft left open can be reviewed and
+    * applied without making another edit. Fails when there is no draft with changes.
+    */
+   public Operation reviewOpenDraft(EditorActor actor) {
+      this.requireEdit(actor);
+      this.service.sessions().releaseIfUnchanged(actor.id());
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noOpenDraftStartEdit"));
+      }
+
+      return this.validated(actor, session, this.entryOf(session.target().kind(), session.target().name()));
+   }
+
+   /** Re-validates the session and returns it; the writer validates the exact bytes again before touching the disk. */
+   Operation validated(EditorActor actor, DraftSession session, DefinitionEntry entry) {
+      DraftValidator.Result result = this.service.validate(actor, session);
+      return new Operation(session, result, entry);
+   }
+
+   /**
+    * Opens the M8d guided trigger editor for a managed trigger. Unlike the one-shot CRUD operations, this reuses the
+    * admin's existing draft when it targets the same trigger, so an admin can fill in several fields across commands
+    * before confirming.
+    */
+   public TriggerEditor trigger(EditorActor actor, String name) {
+      this.requireEdit(actor);
+      DefinitionEntry entry = this.requireWritable(DraftTarget.Kind.TRIGGER, name);
+      return new TriggerEditor(this, actor, entry, this.openTrigger(actor, name, entry));
+   }
+
+   /**
+    * M10 add: the read-only trigger event/scope settings for the web form. It works for a brand-new trigger that exists
+    * only in the actor's open draft as well as for a loaded one, and never mutates the draft.
+    */
+   public TriggerSettings draftTriggerSettings(EditorActor actor, String name) {
+      this.requireBrowse(actor);
+      DefinitionEntry entry = this.resolveEntry(actor, DraftTarget.Kind.TRIGGER, name)
+         .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noTriggerNamed", "name", name)));
+      Section section = this.draftSection(actor, DraftTarget.Kind.TRIGGER, name).orElseGet(() -> this.section(entry).orElse(null));
+      Set<String> events = eventIds(section == null ? null : section.get("on"));
+      Object rawScope = section == null ? null : section.get("scope");
+      String scope = rawScope == null ? null : String.valueOf(rawScope).trim().toLowerCase(Locale.ROOT);
+      boolean proxyWide = this.triggerSchema.isProxyWide(events, scope);
+
+      List<String> shown = new ArrayList<>();
+      List<String> hidden = new ArrayList<>();
+      for (TriggerSchema.Field field : TriggerSchema.Field.values()) {
+         if (field == TriggerSchema.Field.ACTIONS) {
+            continue;
+         }
+
+         String key = field.name().toLowerCase(Locale.ROOT);
+         (this.triggerSchema.rule(field, events, scope).shown() ? shown : hidden).add(key);
+      }
+
+      Map<String, Object> values = new LinkedHashMap<>();
+      if (section != null) {
+         for (String key : section.getRoutesAsStrings(false)) {
+            values.put(key, webValue(section.get(key)));
+         }
+      }
+
+      return new TriggerSettings(
+         entry, new ArrayList<>(events), scope, proxyWide, this.triggerSchema.eventIds(), shown, hidden, values,
+         referenceNames(section == null ? null : section.get("then")),
+         this.triggerSchema.rule(TriggerSchema.Field.SCOPE, events, scope).when(),
+         this.triggerSchema.eventContexts(),
+         this.triggerSchema.eventCapabilities(),
+         this.triggerSchema.fieldViews(events, scope),
+         this.conditionSchemaWithIntegrations(),
+         this.slotsOf(DraftTarget.Kind.TRIGGER),
+         dedicatedFields(),
+         this.eventInfoWithIntegrations()
+      );
+   }
+
+   private volatile java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrationView = id -> java.util.Optional.empty();
+
+   /**
+    * Lets the pickers say when an event or condition needs an integration that is not active (M16). Without a view (the
+    * default) nothing is marked.
+    */
+   public void integrationView(java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> view) {
+      this.integrationView = view == null ? id -> java.util.Optional.empty() : view;
+   }
+
+   /** M17c: the Wiki reference, from these registries and the current integration states. Read-only. */
+   public Map<String, Object> referenceCatalog() {
+      return ReferenceCatalog.build(this.registries(), this.integrationView);
+   }
+
+   /** Adds {@code needsName} / {@code needsState} when {@code requires} names an integration that is not active. */
+   private void markIfInactive(Map<String, ? super String> target, Object requires) {
+      String id = requires == null ? "" : String.valueOf(requires);
+      if (id.isEmpty()) {
+         return;
+      }
+
+      com.bachcter.velocityconduit.integration.IntegrationReport report = this.integrationView.apply(id).orElse(null);
+      if (report != null && !report.active()) {
+         target.put("needsName", report.displayName());
+         target.put("needsState", report.state().name().toLowerCase(Locale.ROOT));
+      }
+   }
+
+   private Map<String, Map<String, String>> eventInfoWithIntegrations() {
+      Map<String, Map<String, String>> out = new LinkedHashMap<>();
+      this.triggerSchema.eventPresentation().forEach((id, info) -> {
+         Map<String, String> copy = new LinkedHashMap<>(info);
+         this.markIfInactive(copy, info.get("requires"));
+         out.put(id, copy);
+      });
+      return out;
+   }
+
+   @SuppressWarnings("unchecked")
+   private Map<String, Object> conditionSchemaWithIntegrations() {
+      Map<String, Object> schema = this.triggerSchema.conditionSchema();
+      for (Object scope : schema.values()) {
+         Object leaves = ((Map<String, Object>)scope).get("leaves");
+         if (leaves instanceof List<?> list) {
+            for (Object leaf : list) {
+               this.markIfInactive((Map<String, Object>)leaf, ((Map<String, Object>)leaf).get("requires"));
+            }
+         }
+      }
+
+      return schema;
+   }
+
+   /**
+    * The trigger keys that have their own control (the events picker, the scope select, the hot enable switch and one
+    * block editor per action list), so the page can leave them out of the plain field summary without a list of its own.
+    */
+   private List<String> dedicatedFields() {
+      List<String> keys = new ArrayList<>(List.of("on", "scope", "enabled"));
+      this.slotsOf(DraftTarget.Kind.TRIGGER).forEach(slot -> keys.add(slot.key()));
+      return keys;
+   }
+
+   /** M10 add: sets a trigger's whole event list through the shared {@link TriggerEditor} (at least one event is required). */
+   public Operation setTriggerEvents(EditorActor actor, String name, List<String> events) {
+      this.requireEdit(actor);
+      return this.triggerDraft(actor, name).setEvents(events);
+   }
+
+   /** M10 add: sets (or clears, with {@code null}) a trigger's scope through the shared {@link TriggerEditor}. */
+   public Operation setTriggerScope(EditorActor actor, String name, String scope) {
+      this.requireEdit(actor);
+      String value = scope == null || scope.isBlank() ? null : scope.trim();
+      return this.triggerDraft(actor, name).setScope(value);
+   }
+
+   /**
+    * M10 add: applies a trigger's events and scope together in one validated edit, so a settings form saves atomically
+    * through the shared trigger editor. At least one event is required.
+    */
+   public Operation setTriggerSettings(EditorActor actor, String name, List<String> events, String scope) {
+      this.requireEdit(actor);
+      TriggerEditor editor = this.triggerDraft(actor, name);
+      // Event and scope must be validated as one final state. Applying them in two steps can partially mutate the draft
+      // when the intermediate state is invalid, or reject a stale scope value from the previously displayed form.
+      return editor.setSettings(events, scope);
+   }
+
+   /** Edits one typed trigger setting through the shared guided editor. */
+   public Operation setTriggerField(EditorActor actor, String name, String field, Object value, boolean clear) {
+      this.requireEdit(actor);
+      TriggerEditor editor = this.triggerDraft(actor, name);
+      return clear ? editor.removeField(field) : editor.setField(field, value);
+   }
+
+   /**
+    * The writable trigger draft for an event/scope edit, resolved the same way as the action editor: the actor's own
+    * draft when it already targets the trigger (including a brand-new trigger that lives only in the draft), otherwise a
+    * fresh draft opened from the resolved allow-listed source.
+    */
+   private TriggerEditor triggerDraft(EditorActor actor, String name) {
+      DraftSession session = this.writableDraft(actor, DraftTarget.Kind.TRIGGER, name);
+      DefinitionEntry entry = this.resolveEntry(actor, DraftTarget.Kind.TRIGGER, name)
+         .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noTriggerNamed", "name", name)));
+      return new TriggerEditor(this, actor, entry, session);
+   }
+
+   private DraftSession openTrigger(EditorActor actor, String name, DefinitionEntry entry) {
+      var existing = this.service.sessions().find(actor.id());
+      if (existing.isPresent()) {
+         DraftSession session = existing.get();
+         if (session.target().kind() == DraftTarget.Kind.TRIGGER
+            && session.target().name().equalsIgnoreCase(name)
+            && session.target().sourceName().equalsIgnoreCase(entry.file())) {
+            session.touch(this.service.sessions().now());
+            return session;
+         }
+      }
+
+      return this.openIn(actor, DraftTarget.Kind.TRIGGER, name, Path.of(entry.file()));
+   }
+
+   private DraftSession open(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.openIn(actor, kind, name, managedFile(kind));
+   }
+
+   DraftSession openIn(EditorActor actor, DraftTarget.Kind kind, String name, Path file) {
+      return this.openIn(actor, new DraftTarget(kind, name, file));
+   }
+
+   private DraftSession openIn(EditorActor actor, DraftTarget target) {
+      this.requireNoUnsavedDraftElsewhere(actor, target);
+      try {
+         return target.allowManualAppend() ? this.service.openForCreate(actor, target) : this.service.open(actor, target);
+      } catch (EditorService.EditorPermissionException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.couldOpenDraft", "error", message(e)));
+      }
+   }
+
+   /**
+    * M13F F2: opening a different target must never implicitly replace a Draft that holds unsaved edits. A Draft with
+    * no recorded operation has nothing to lose and is replaced as before.
+    */
+   private void requireNoUnsavedDraftElsewhere(EditorActor actor, DraftTarget target) {
+      Optional<DraftSession> existing = this.service.sessions().find(actor.id());
+      if (existing.isEmpty() || !existing.get().changed()) {
+         return;
+      }
+
+      if (this.replaceableDraft.test(actor.id(), existing.get())) {
+         return;
+      }
+
+      DraftTarget held = existing.get().target();
+      boolean same = held.kind() == target.kind()
+         && held.name().equalsIgnoreCase(target.name())
+         && held.sourceName().equalsIgnoreCase(target.sourceName());
+      if (!same) {
+         throw new DraftSwitchRequiredException(held.kind(), held.name(), target.kind(), target.name());
+      }
+   }
+
+   /**
+    * M13F F2 compare-and-set: the revision the caller last saw for this definition's Draft. A caller with no open
+    * Draft for the target sees revision 0. {@code null} means "unconditional" (the interactive Chat flow, which always
+    * reads the latest state). A mismatch throws {@link RevisionConflictException} and changes nothing.
+    */
+   public void requireRevision(EditorActor actor, DraftTarget.Kind kind, String name, Integer expectedRevision) {
+      this.requireBrowse(actor);
+      if (expectedRevision == null) {
+         return;
+      }
+
+      int current = this.service.sessions().find(actor.id())
+         .filter(session -> session.target().kind() == kind && session.target().name().equalsIgnoreCase(name))
+         .map(DraftSession::revision)
+         .orElse(0);
+      if (current != expectedRevision) {
+         throw new RevisionConflictException(expectedRevision, current);
+      }
+   }
+
+   /** The editor-managed file for a kind; a definition named {@code name} lives under that key in it. */
+   public static Path managedFile(DraftTarget.Kind kind) {
+      return Path.of(kind.directory() + "/_editor.yml");
+   }
+
+   private void requireBrowse(EditorActor actor) {
+      if (!EditorPermission.canBrowse(actor)) {
+         throw new EditorService.EditorPermissionException(
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.youDoHavePermissionUse", "browse", EditorPermission.BROWSE));
+      }
+   }
+
+   void requireEdit(EditorActor actor) {
+      if (!EditorPermission.canEdit(actor)) {
+         throw new EditorService.EditorPermissionException(
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.youDoHavePermissionEdit", "edit", EditorPermission.EDIT));
+      }
+   }
+
+   private void requireValidName(DraftTarget.Kind kind, String name) {
+      if (!CommandValidator.isValidName(name)) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.validNameUseLettersDigits", "name", name, "kind", kindText(kind)));
+      }
+
+      if (kind == DraftTarget.Kind.COMMAND && CommandValidator.isReservedCommandName(name)) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.reservedCommandName", "name", name));
+      }
+
+      if (name.length() > MAX_NAME_LENGTH) {
+         throw new EditorOperationException(
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.nameTooLongCharactersMaximum", "kind", kindText(kind), "lengthCount", name.length(), "maxNameLength", MAX_NAME_LENGTH));
+      }
+   }
+
+   private void requireNameFree(DraftTarget.Kind kind, String name, String except) {
+      if (except != null && name.equalsIgnoreCase(except)) {
+         return;
+      }
+
+      List<String> files = this.catalog.get().filesDefining(kind, name);
+      if (!files.isEmpty()) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.namedAlreadyExists", "kind", kindText(kind), "name", name, "files", String.join(", ", files)));
+      }
+   }
+
+   /**
+    * The definition must resolve to a source the shared {@link TargetPolicy} allows to be written within the
+    * server-owned commands/triggers directories. All supported source classes are writable; default/manual origin
+    * determines confirmation policy rather than whether the editor can stage a draft.
+    */
+   DefinitionEntry requireWritable(DraftTarget.Kind kind, String name) {
+      DefinitionEntry entry = this.catalog.get().find(kind, name)
+         .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name)));
+      if (!TargetPolicy.writable(entry)) {
+         throw new EditorOperationException(
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.doesResolveWritableYamlSource", "name", name));
+      }
+
+      return entry;
+   }
+
+   private boolean editorWritable(DefinitionEntry entry, EditorActor actor) {
+      if (!EditorPermission.canEdit(actor)) {
+         return false;
+      }
+      if (TargetPolicy.writable(entry)) {
+         return true;
+      }
+
+      // A manual-file Add draft carries a marker for its creation lifecycle; normal manual definitions are also
+      // editable because the source policy now allows all server-resolved YAML files.
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      return session != null
+         && session.target().allowManualAppend()
+         && session.target().kind() == entry.kind()
+         && session.target().name().equalsIgnoreCase(entry.name())
+         && session.target().sourceName().equalsIgnoreCase(entry.file());
+   }
+
+   /**
+    * The definition's entry, from the live catalog when the loader knows it or, for a brand-new definition that exists
+    * only in the actor's open draft, a synthetic entry built from that draft (M10 add). The synthetic entry inherits
+    * the source classification of its server-resolved draft target: an implicit new editor source is MANAGED while it
+    * remains a not-yet-existing target, whereas Add-to-file keeps the selected source's manual/default/managed origin.
+    * No client-supplied path or filename convention establishes provenance.
+    */
+   private Optional<DefinitionEntry> resolveEntry(EditorActor actor, DraftTarget.Kind kind, String name) {
+      Optional<DefinitionEntry> live = this.catalog.get().find(kind, name);
+      if (live.isPresent()) {
+         return live;
+      }
+
+      Optional<Section> draft = this.draftSection(actor, kind, name);
+      if (draft.isEmpty()) {
+         return Optional.empty();
+      }
+
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         return Optional.empty();
+      }
+
+      Section section = draft.get();
+      boolean enabled = DefinitionCatalog.isEnabled(section);
+      String type = kind == DraftTarget.Kind.COMMAND
+         ? DefinitionCatalog.commandType(section)
+         : DefinitionCatalog.triggerEvents(section);
+      String summary = kind == DraftTarget.Kind.COMMAND
+         ? DefinitionCatalog.commandSummary(section)
+         : DefinitionCatalog.triggerSummary(section);
+      TargetPolicy.Source provenance = TargetPolicy.classify(session.target());
+      boolean managed = provenance == TargetPolicy.Source.MANAGED;
+      return Optional.of(
+         new DefinitionEntry(kind, name, session.target().sourceName(), managed, enabled, type, summary, provenance)
+      );
+   }
+
+   private Optional<Section> section(DefinitionEntry entry) {
+      for (var source : entry.kind() == DraftTarget.Kind.COMMAND ? this.commandSources() : this.triggerSources()) {
+         if (!source.file().equals(entry.file())) {
+            continue;
+         }
+
+         Section root = source.definitions();
+         if (root != null && root.isSection(entry.name())) {
+            return Optional.of(root.getSection(entry.name()));
+         }
+      }
+
+      return Optional.empty();
+   }
+
+   private List<com.bachcter.velocityconduit.configs.ConfigManager.Source> commandSources() {
+      return this.service.context().commandSources();
+   }
+
+   private List<com.bachcter.velocityconduit.configs.ConfigManager.Source> triggerSources() {
+      return this.service.context().triggerSources();
+   }
+
+   /** Converts BoostedYAML sections and nested collections into JSON-safe values for the web form. */
+   private static Object webValue(Object value) {
+      if (value instanceof Section section) {
+         Map<String, Object> out = new LinkedHashMap<>();
+         for (Object rawKey : section.getKeys()) {
+            String key = String.valueOf(rawKey);
+            out.put(key, webValue(section.get(key)));
+         }
+         return out;
+      }
+      if (value instanceof Map<?, ?> map) {
+         Map<String, Object> out = new LinkedHashMap<>();
+         for (Map.Entry<?, ?> entry : map.entrySet()) {
+            out.put(String.valueOf(entry.getKey()), webValue(entry.getValue()));
+         }
+         return out;
+      }
+      if (value instanceof List<?> list) {
+         List<Object> out = new ArrayList<>(list.size());
+         for (Object item : list) {
+            out.add(webValue(item));
+         }
+         return out;
+      }
+      return value;
+   }
+
+   private static String describe(Object value) {
+      if (value instanceof Section section) {
+         return section.getKeys().size() + " field(s)";
+      }
+
+      if (value instanceof List<?> list) {
+         return list.size() + " item(s)";
+      }
+
+      if (value instanceof Map<?, ?> map) {
+         return map.size() + " field(s)";
+      }
+
+      return String.valueOf(value);
+   }
+
+   /** Returns the configured then targets as names, never as the display-only "N item(s)" summary. */
+   private static List<String> referenceNames(Object value) {
+      if (value == null || value instanceof Section || value instanceof Map<?, ?>) {
+         return List.of();
+      }
+
+      List<String> names = new ArrayList<>();
+      if (value instanceof List<?> list) {
+         for (Object item : list) {
+            if (item == null || item instanceof Section || item instanceof Map<?, ?>) {
+               continue;
+            }
+
+            String name = String.valueOf(item).trim();
+            if (!name.isEmpty()) {
+               names.add(name);
+            }
+         }
+      } else {
+         String text = String.valueOf(value).trim();
+         if (text.isEmpty()) {
+            return List.of();
+         }
+
+         if (text.startsWith("[") && text.endsWith("]")) {
+            text = text.substring(1, text.length() - 1);
+         }
+
+         for (String part : text.split(",")) {
+            String name = part.trim();
+            if (!name.isEmpty()) {
+               names.add(name);
+            }
+         }
+      }
+
+      return List.copyOf(names);
+   }
+
+   /** "command" / "trigger" as a translatable word inside a message. */
+   private static com.bachcter.velocityconduit.i18n.Text kindText(DraftTarget.Kind kind) {
+      return com.bachcter.velocityconduit.i18n.Text.of(kind == DraftTarget.Kind.COMMAND ? "chat.kind.command" : "chat.kind.trigger");
+   }
+
+   private static String label(DraftTarget.Kind kind) {
+      return kind == DraftTarget.Kind.COMMAND ? "command" : "trigger";
+   }
+
+   private static String message(Exception e) {
+      return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+   }
+}

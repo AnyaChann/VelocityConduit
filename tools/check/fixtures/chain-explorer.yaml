@@ -1,0 +1,108 @@
+# Chain Explorer fixture for M4Check (formerly shipped in default-triggers.yaml): a nested, multi-target chain
+# and a bounded loop. Every trigger is disabled.
+triggers:
+  # Web Editor / Explorer exercise. Every trigger below is disabled, so this adds no live behavior.
+  # To see the whole configured tree, temporarily enable the root and its targets in the editor draft.
+  # Expected shape: root --run_trigger--> immediate --run_trigger--> nested --then--> nested-leaf
+  #                     |                    |--then--> immediate-finish
+  #                     |--then--> after --run_trigger--> leaf
+  #                     |--then--> audit
+  # The root's then targets run only after its actions, including the 1-second delay, have completed.
+  chain-explorer-root:
+    on: join
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: the root starts."
+      - type: run_trigger
+        trigger: chain-explorer-immediate
+      - delay: 1s
+      - type: message
+        message: "Explorer demo: root actions have finished."
+    then: [chain-explorer-after, chain-explorer-audit]
+
+  chain-explorer-immediate:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: immediate child."
+      - type: run_trigger
+        trigger: chain-explorer-nested
+    then: [chain-explorer-immediate-finish]
+
+  chain-explorer-nested:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: nested run_trigger child."
+    then: [chain-explorer-nested-leaf]
+
+  chain-explorer-nested-leaf:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: nested then leaf."
+
+  chain-explorer-immediate-finish:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: then target of the immediate child."
+
+  chain-explorer-after:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: called after the root actions."
+      - type: run_trigger
+        trigger: chain-explorer-leaf
+
+  chain-explorer-leaf:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: run_trigger leaf."
+
+  chain-explorer-audit:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer demo: second target in the root's then list."
+
+  # A separate cycle visual/runtime exercise. The loop is deliberately delayed and bounded by max_times.
+  # Keep all three disabled unless you are explicitly testing chains on a disposable/test proxy.
+  chain-loop-root:
+    on: join
+    enabled: false
+    max_times: 1
+    actions:
+      - type: run_trigger
+        trigger: chain-loop-a
+
+  chain-loop-a:
+    on: chain
+    enabled: false
+    max_times: 3
+    actions:
+      - type: message
+        message: "Explorer loop A."
+      - delay: 1s
+      - type: run_trigger
+        trigger: chain-loop-b
+
+  chain-loop-b:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "Explorer loop B."
+      - delay: 1s
+      - type: run_trigger
+        trigger: chain-loop-a

@@ -1,0 +1,71 @@
+# M17d: the whole regression suite (tools/check/run.sh) on every push to main and every pull request.
+# It is the same run a person starts by hand: Maven build, the sources compiled against Adventure 5.2.0, every Java check,
+# the jsdom and Chromium checks of the web editor against the dev mock server, and the runtime checks on Adventure
+# 4.26.1 and 5.2.0. The Node checks are required here (VC_REQUIRE_NODE_CHECKS=1): a missing tool fails the run instead
+# of skipping silently.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Pinned to the versions the suite is maintained with; update them together.
+      PLAYWRIGHT_VERSION: "1.63.0"
+      AXE_CORE_VERSION: "4.14.0"
+      JSDOM_VERSION: "31.0.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the browser-check tools (outside the repository)
+        run: |
+          tools="$RUNNER_TEMP/node-tools"
+          npm install --prefix "$tools" --no-audit --no-fund \
+            "playwright@$PLAYWRIGHT_VERSION" "axe-core@$AXE_CORE_VERSION" "jsdom@$JSDOM_VERSION"
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
+
+      # The same goals as run.sh's offline build (clean package), so every plugin it needs is in the cache.
+      - name: Fill the Maven cache (run.sh builds offline)
+        run: mvn -B -q clean package
+
+      - name: Run tools/check/run.sh
+        env:
+          VC_REQUIRE_NODE_CHECKS: "1"
+          VC_ACCEPTANCE_DIR: ${{ runner.temp }}/browser-acceptance
+          TMPDIR: ${{ runner.temp }}
+        run: bash tools/check/run.sh
+
+      - name: Keep the browser screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-acceptance
+          path: ${{ runner.temp }}/browser-acceptance
+          if-no-files-found: ignore
+          retention-days: 7

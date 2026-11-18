@@ -1,0 +1,54 @@
+package com.bachcter.velocityconduit;
+
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
+import com.bachcter.velocityconduit.web.LiveFacts;
+import java.util.List;
+import java.util.Optional;
+
+/** {@link LiveFacts} read from the running Velocity proxy at the moment they are asked for. */
+final class ProxyLiveFacts implements LiveFacts {
+   private final ProxyServer proxy;
+
+   ProxyLiveFacts(ProxyServer proxy) {
+      this.proxy = proxy;
+   }
+
+   @Override
+   public List<String> servers() {
+      return this.proxy.getAllServers().stream()
+         .map(server -> server.getServerInfo().getName())
+         .sorted(String.CASE_INSENSITIVE_ORDER)
+         .toList();
+   }
+
+   @Override
+   public List<String> players() {
+      return this.proxy.getAllPlayers().stream()
+         .map(Player::getUsername)
+         .sorted(String.CASE_INSENSITIVE_ORDER)
+         .toList();
+   }
+
+   @Override
+   public Optional<OnlinePlayer> player(String name) {
+      if (name == null || name.isBlank()) {
+         return Optional.empty();
+      }
+
+      return this.proxy.getPlayer(name).map(player -> new OnlinePlayer(
+         player.getUsername(),
+         player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null),
+         player::hasPermission,
+         player.getUniqueId(),
+         com.bachcter.velocityconduit.triggers.TriggerManager.protocol(player),
+         com.bachcter.velocityconduit.triggers.TriggerManager.locale(player),
+         com.bachcter.velocityconduit.triggers.TriggerManager.brand(player)
+      ));
+   }
+
+   @Override
+   public int onlinePlayers() {
+      return this.proxy.getPlayerCount();
+   }
+}

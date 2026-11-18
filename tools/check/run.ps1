@@ -1,0 +1,185 @@
+# Regression checks for VelocityConduit. Run from anywhere:  powershell -File run.ps1
+#
+# 1. mvn -o clean package                         (must build)
+# 2. compile ALL sources against Adventure 5.2.0   (catches removed/changed Adventure API at compile time,
+#                                                   e.g. the ClickEvent.Action.OPEN_URL crash on Velocity 4.2.1)
+# 3. compile the check programs (every *.java next to this script)
+# 4. the pure logic checks, no proxy: M1Check .. M17ReferenceCheck (every *Check.java here; the run refuses to start
+#    when a check file is missing from the list below). run.sh runs the same list in the same order.
+# 4b. web-validation-runtime.cjs: the real app.js in jsdom (optional: node + jsdom)
+# 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs: the real Weditor page in Chromium
+#     against the dev mock server, with axe-core (optional: node + playwright + axe-core)
+# 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
+#                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
+#                            with the same compiled classes
+#
+# Needs: JDK on PATH and Maven. The first run also needs internet to download Adventure 5.2.0 jars
+# and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0.
+
+$ErrorActionPreference = 'Stop'
+# The regression tools live inside the repository, so two levels above this script is the Maven project root.
+$project = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if (-not (Test-Path (Join-Path $project 'pom.xml'))) {
+   throw "Maven project root not found at $project"
+}
+$work = Join-Path $env:TEMP 'vcfork-check'
+$adv = Join-Path $work 'adventure-5.2.0'
+New-Item -ItemType Directory -Force $work, $adv | Out-Null
+
+$advModules = 'adventure-api', 'adventure-key', 'adventure-text-minimessage', 'adventure-text-serializer-legacy',
+   'adventure-text-serializer-commons', 'adventure-text-serializer-plain', 'adventure-text-serializer-json', 'adventure-text-serializer-gson'
+foreach ($module in $advModules) {
+   $jar = Join-Path $adv "$module-5.2.0.jar"
+   if (-not (Test-Path $jar)) {
+      # A busy mirror can answer 429 or drop the connection: try a few times before giving up.
+      for ($attempt = 1; ; $attempt++) {
+         try {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://repo1.maven.org/maven2/net/kyori/$module/5.2.0/$module-5.2.0.jar" -OutFile $jar -TimeoutSec 120
+            break
+         } catch {
+            if ($attempt -ge 6) { throw }
+            Start-Sleep -Seconds 5
+         }
+      }
+   }
+}
+
+function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
+function Fail($text) { Write-Host "FAILED: $text" -ForegroundColor Red; exit 1 }
+
+function Write-TestLine($line, $foreground, $background) {
+   $esc = [char]27
+   if ($Host.UI -and $Host.UI.SupportsVirtualTerminal) {
+      # ANSI true-color avoids Windows console palette remapping.
+      Write-Host "$esc[38;2;$($foreground[0]);$($foreground[1]);$($foreground[2])m$esc[48;2;$($background[0]);$($background[1]);$($background[2])m$line$esc[0m"
+   } else {
+      Write-Host $line -ForegroundColor $foreground[3] -BackgroundColor $background[3]
+   }
+}
+
+function Show-TestOutput($output) {
+   foreach ($item in $output) {
+      $line = [string]$item
+      if ($line -match '^\s*ok\s+') {
+         Write-TestLine $line @(80, 255, 80, 'Green') @(0, 70, 160, 'DarkBlue')
+      } elseif ($line -match '^\s*FAIL\s+') {
+         Write-TestLine $line @(255, 255, 255, 'White') @(180, 0, 0, 'DarkRed')
+      } elseif ($line -match '^\s+at\s+.+\:\d+\)?$') {
+         Write-Host $line -ForegroundColor Yellow
+      } else {
+         Write-Host $line
+      }
+   }
+}
+
+function Run-JavaCheck([string[]]$arguments) {
+   $ErrorActionPreference = 'Continue'
+   $output = & java @arguments 2>&1
+   $exitCode = $LASTEXITCODE
+   $ErrorActionPreference = 'Stop'
+   Show-TestOutput $output
+   return $exitCode
+}
+
+Push-Location $project
+try {
+   Step '1. mvn -o clean package'
+   mvn -o -q clean package
+   if ($LASTEXITCODE -ne 0) { Fail 'maven build' }
+   # This helper goal belongs to Maven Dependency Plugin, which is not guaranteed to be cached.
+   # Pin the version and allow this one bootstrap step to resolve it online; all build/test work stays offline.
+   mvn -q org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath "-DincludeScope=compile" "-Dmdep.outputFile=$work\cp.txt"
+   if ($LASTEXITCODE -ne 0) { Fail 'dependency:build-classpath' }
+
+   $entries = ((Get-Content "$work\cp.txt" -Raw).Trim() -split ';')
+   $without = $entries | Where-Object { (Split-Path $_ -Leaf) -notmatch '^adventure-' }
+   $adventure5 = (Get-ChildItem $adv -Filter *.jar).FullName
+   $cp4 = ($entries -join ';') + ';target\classes'
+   $cp5 = (($without + $adventure5) -join ';') + ';target\classes'
+
+   Step '2. compile all sources against Adventure 5.2.0'
+   $out5 = Join-Path $work 'out-adv5'
+   Remove-Item $out5 -Recurse -Force -ErrorAction SilentlyContinue
+   New-Item -ItemType Directory $out5 | Out-Null
+   $sources = (Get-ChildItem src\main\java -Recurse -Filter *.java).FullName
+   javac -encoding UTF-8 -proc:none -nowarn -cp (($without + $adventure5) -join ';') -d $out5 $sources
+   if ($LASTEXITCODE -ne 0) { Fail 'sources do not compile against Adventure 5.2.0' }
+   Write-Host 'ok'
+
+   Step '3. compile the check programs'
+   $outChecks = Join-Path $work 'out-checks'
+   Remove-Item $outChecks -Recurse -Force -ErrorAction SilentlyContinue
+   New-Item -ItemType Directory $outChecks | Out-Null
+   $checkSources = (Get-ChildItem $PSScriptRoot -Filter *.java).FullName
+   # Run javac as a child process with OS-level stdout/stderr redirection.
+   # Windows PowerShell 5.1 can promote native stderr (e.g. JAVA_TOOL_OPTIONS) to NativeCommandError
+   # before $LASTEXITCODE is inspected, even when the streams are redirected by PowerShell.
+   $javacStdout = Join-Path $work 'compile-checks.stdout.log'
+   $javacStderr = Join-Path $work 'compile-checks.stderr.log'
+   Remove-Item $javacStdout, $javacStderr -Force -ErrorAction SilentlyContinue
+   $javacArguments = @('-encoding', 'UTF-8', '-proc:none', '-nowarn', '-cp', $cp4, '-d', $outChecks) + $checkSources
+   # Quote each argument because this project can live under a path containing spaces.
+   $quotedJavacArguments = $javacArguments | ForEach-Object { '"' + ([string]$_).Replace('"', '\"') + '"' }
+   $javacProcess = Start-Process -FilePath (Get-Command javac -ErrorAction Stop).Path `
+      -ArgumentList ($quotedJavacArguments -join ' ') -NoNewWindow -Wait -PassThru `
+      -RedirectStandardOutput $javacStdout -RedirectStandardError $javacStderr
+   $javacExit = $javacProcess.ExitCode
+   if ($javacExit -ne 0) {
+      if (Test-Path $javacStdout) { Get-Content $javacStdout | ForEach-Object { Write-Host "$_" } }
+      if (Test-Path $javacStderr) { Get-Content $javacStderr | ForEach-Object { Write-Host "$_" } }
+      Fail 'check programs do not compile'
+   }
+
+   Step '4. pure logic checks'
+   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck')
+   foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot '*Check.java')) {
+      if ($pureChecks -notcontains $file.BaseName) { Fail "$($file.BaseName) is not in the check list of run.ps1 (and run.sh)" }
+   }
+   foreach ($check in $pureChecks) {
+      Write-Host "-- $check"
+      $code = Run-JavaCheck @('-cp', "$cp4;$outChecks", $check)
+      if ($code -ne 0) { Fail $check }
+   }
+
+   Step '4b. web runtime validation check (optional: node + jsdom)' 
+   # Drives the real web/app.js in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or
+   # no jsdom the harness prints SKIP and exits 0, so the Java-only path is never blocked.
+   if (Get-Command node -ErrorAction SilentlyContinue) {
+      & node (Join-Path $PSScriptRoot 'web-validation-runtime.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'web validation runtime check' }
+   } else {
+      Write-Host 'SKIP web validation runtime check: node not on PATH'
+   }
+
+   Step '4c. real-browser acceptance (optional: node + playwright + axe-core)'
+   # Drives the real Weditor page in Chromium against the dev mock server and runs an axe-core WCAG scan. Optional
+   # tooling: with no node, playwright, axe-core or Chromium the harness prints SKIP and exits 0. It does not replace a run
+   # against the real plugin on a Velocity proxy (docs/M13F_ACCEPTANCE.md).
+   if (Get-Command node -ErrorAction SilentlyContinue) {
+      & node (Join-Path $PSScriptRoot 'web-browser-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-m15-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'M15 browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-m16-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'M16 browser acceptance' }
+   } else {
+      Write-Host 'SKIP browser acceptance: node not on PATH'
+   }
+
+   Step '5. runtime checks on Adventure 4.26.1'
+   foreach ($check in 'M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime') {
+      Write-Host "-- $check"
+      $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cp4;$outChecks", $check)
+      if ($code -ne 0) { Fail "$check on 4.26.1" }
+   }
+
+   Step '6. runtime checks on Adventure 5.2.0'
+   foreach ($check in 'M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime') {
+      Write-Host "-- $check"
+      $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cp5;$outChecks", $check)
+      if ($code -ne 0) { Fail "$check on 5.2.0" }
+   }
+   Write-Host "`nALL CHECKS PASSED" -ForegroundColor Green
+} finally {
+   Pop-Location
+}

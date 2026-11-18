@@ -1,0 +1,286 @@
+package com.bachcter.velocityconduit.actions;
+
+import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.i18n.Messages;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+
+/**
+ * Runs steps one after another. A step is either an {@link Action} or a delay.
+ *
+ * <p>Actions that finish synchronously preserve the old immediate execution model. An {@link OutcomeAction} may also
+ * return a completion stage; the sequence does not wait for it, but observes the outcome so a trigger can run
+ * {@code on_failure} or {@code on_error}. This keeps command actions fire-and-forget while making their outcome
+ * observable.
+ */
+public final class ActionSequence implements Action {
+   public interface Scheduler {
+      void schedule(long delayMillis, Runnable task);
+   }
+
+   public record Step(Action action, long delayMillis) {
+      public static Step of(Action action) {
+         return new Step(action, 0L);
+      }
+
+      public static Step delay(long millis) {
+         return new Step(null, millis);
+      }
+
+      public boolean isDelay() {
+         return this.action == null;
+      }
+   }
+
+   /** Details about one action outcome, exposed to trigger-level failure/error handlers. */
+   public record Issue(int index, Action action, ActionOutcome outcome) {
+      public Issue {
+         if (index < 1) {
+            throw new IllegalArgumentException("action index must be positive");
+         }
+      }
+   }
+
+   /**
+    * Handles an action issue and reports whether the issue was actually consumed by a trigger handler.
+    * A false result keeps the legacy ActionSequence fallback logging path.
+    */
+   @FunctionalInterface
+   public interface IssueHandler {
+      boolean handle(Issue issue, ExecutionContext context);
+   }
+
+   private final String label;
+   private final List<Step> steps;
+   private final Scheduler scheduler;
+   private final BiConsumer<String, Throwable> onError;
+
+   public ActionSequence(String label, List<Step> steps, Scheduler scheduler, BiConsumer<String, Throwable> onError) {
+      this.label = label;
+      this.steps = List.copyOf(steps);
+      this.scheduler = scheduler;
+      this.onError = onError;
+   }
+
+   public static ActionSequence create(String label, List<Step> steps) {
+      return new ActionSequence(label, steps, proxyScheduler(), (message, error) -> VelocityConduit.instance.getLogger().warn(message, error));
+   }
+
+   public static Scheduler proxyScheduler() {
+      return (delayMillis, task) -> VelocityConduit.instance
+         .getProxy()
+         .getScheduler()
+         .buildTask(VelocityConduit.instance, task)
+         .delay(delayMillis, TimeUnit.MILLISECONDS)
+         .schedule();
+   }
+
+   @Override
+   public void run(ExecutionContext context) {
+      this.run(context,
+         (issue, issueContext) -> this.onError.accept(this.actionMessage(issue), issue.outcome().error()),
+         (issue, issueContext) -> this.onError.accept(this.actionMessage(issue), issue.outcome().error()));
+   }
+
+   /**
+    * Runs the sequence while reporting normal failures and exceptional errors separately.
+    *
+    * <p>The callbacks are deliberately not part of the sequence itself: a handler can run another sequence without
+    * recursively inheriting the parent's handler. The main sequence always continues after a reported issue.
+    */
+   public void run(
+      ExecutionContext context,
+      BiConsumer<Issue, ExecutionContext> onFailure,
+      BiConsumer<Issue, ExecutionContext> onError
+   ) {
+      this.runWithHandlers(
+         context,
+         (issue, issueContext) -> {
+            onFailure.accept(issue, issueContext);
+            return true;
+         },
+         (issue, issueContext) -> {
+            onError.accept(issue, issueContext);
+            return true;
+         }
+      );
+   }
+
+   /**
+    * Runs the sequence with handlers that can explicitly decline an issue.
+    */
+   public void runWithHandlers(
+      ExecutionContext context,
+      IssueHandler onFailure,
+      IssueHandler onError
+   ) {
+      this.runFrom(context, 0, onFailure, onError);
+   }
+
+   public List<Step> steps() {
+      return this.steps;
+   }
+
+   private void runFrom(
+      ExecutionContext context,
+      int start,
+      IssueHandler onFailure,
+      IssueHandler onError
+   ) {
+      for (int index = start; index < this.steps.size(); index++) {
+         if (context.aborted()) {
+            return;
+         }
+
+         Step step = this.steps.get(index);
+         if (step.isDelay()) {
+            int next = index + 1;
+            if (next < this.steps.size()) {
+               this.scheduler.schedule(step.delayMillis(), () -> this.resume(context, next, onFailure, onError));
+            }
+            return;
+         }
+
+         this.observeAction(index + 1, step.action(), context, onFailure, onError);
+      }
+   }
+
+   private void observeAction(
+      int index,
+      Action action,
+      ExecutionContext context,
+      IssueHandler onFailure,
+      IssueHandler onError
+   ) {
+      CompletionStage<ActionOutcome> stage;
+      try {
+         if (action instanceof OutcomeAction outcomeAction) {
+            stage = outcomeAction.runWithOutcome(context);
+         } else {
+            action.run(context);
+            stage = CompletableFuture.completedFuture(ActionOutcome.success());
+         }
+
+         if (stage == null) {
+            this.reportError(index, action, context,
+               new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("runtime.nullStage")), onError);
+            return;
+         }
+
+         stage.whenComplete((outcome, throwable) -> {
+            if (throwable != null) {
+               Throwable cause = unwrap(throwable);
+               this.reportError(index, action, context, cause, onError);
+               return;
+            }
+
+            if (outcome == null) {
+               this.reportError(index, action, context,
+                  new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("runtime.nullOutcome")), onError);
+               return;
+            }
+
+            Issue issue = new Issue(index, action, outcome);
+            try {
+               boolean handled;
+               if (outcome.kind() == ActionOutcome.Kind.FAILURE) {
+                  handled = onFailure.handle(issue, context);
+               } else if (outcome.kind() == ActionOutcome.Kind.ERROR) {
+                  handled = onError.handle(issue, context);
+               } else {
+                  handled = true;
+               }
+               if (!handled) {
+                  this.onError.accept(this.actionMessage(issue), issue.outcome().error());
+               }
+            } catch (Exception callbackError) {
+               this.onError.accept(
+                  Messages.server("log.action.callbackFailed", "label", this.label, "index", index),
+                  callbackError
+               );
+            }
+         });
+      } catch (StackOverflowError overflow) {
+         // A chain that recurses through 'run_trigger'/'then' can exhaust the stack. Swallowing it here would stop
+         // the chain silently (no error, no limit report); let it reach the trigger manager, which reports the chain
+         // as stopped instead of truncating it.
+         throw overflow;
+      } catch (Throwable throwable) {
+         this.reportError(index, action, context, throwable, onError);
+      }
+   }
+
+   private void reportError(
+      int index,
+      Action action,
+      ExecutionContext context,
+      Throwable error,
+      IssueHandler onError
+   ) {
+      Issue issue = new Issue(index, action, ActionOutcome.error(error));
+      try {
+         if (!onError.handle(issue, context)) {
+            this.onError.accept(this.actionMessage(issue), error);
+         }
+      } catch (Exception handlerError) {
+         this.onError.accept(
+            Messages.server("log.action.handlerFailed", "label", this.label, "index", index),
+            handlerError
+         );
+      }
+   }
+
+   private void resume(
+      ExecutionContext context,
+      int index,
+      IssueHandler onFailure,
+      IssueHandler onError
+   ) {
+      if (context.player() == null || context.player().isActive()) {
+         this.runFrom(context, index, onFailure, onError);
+      }
+   }
+
+   private String actionMessage(Issue issue) {
+      String action = actionName(issue.action());
+      if (issue.outcome().message() == null || issue.outcome().message().isBlank()) {
+         return Messages.server("log.action.failed", "label", this.label, "index", issue.index(), "action", action);
+      }
+
+      String reason = issue.outcome().text() == null ? issue.outcome().message() : Messages.server(issue.outcome().text());
+      return Messages.server("log.action.failedReason", "label", this.label, "index", issue.index(), "action", action, "reason", reason);
+   }
+
+   private static String actionName(Action action) {
+      if (action instanceof CommandAction command) {
+         return switch (command.mode()) {
+            case CONSOLE -> "console_command";
+            case PLAYER_PROXY -> "player_command";
+            case PLAYER_BACKEND -> "player_command (backend)";
+         };
+      }
+
+      if (action instanceof RunTriggerAction) {
+         return "run_trigger";
+      }
+
+      if (action instanceof com.bachcter.velocityconduit.actions.RunRandomAction) {
+         return "run_random";
+      }
+
+      String name = action.getClass().getSimpleName();
+      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase() : name;
+   }
+
+   private static Throwable unwrap(Throwable throwable) {
+      if (throwable instanceof CompletionException && throwable.getCause() != null) {
+         return throwable.getCause();
+      }
+
+      return throwable;
+   }
+}

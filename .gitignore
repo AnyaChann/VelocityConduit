@@ -1,0 +1,7 @@
+target/
+.idea/
+*.iml
+.vscode/
+.mvn/maven.config
+work.md
+/cleanup.ps1

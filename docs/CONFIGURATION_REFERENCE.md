@@ -1,0 +1,606 @@
+# Configuration and Administration Reference
+
+This document contains the detailed YAML, trigger, command, and editor reference. For a short project overview and build instructions, see the [main README](../README.md).
+
+Inside Weditor, the Wiki's **Reference** pages (Command types, Action types, Trigger events, Conditions, Placeholders and limits) are generated from the running plugin's registries, with an example for every entry; they are the authoritative list of what a definition can use. This document stays the reference for reading outside the plugin.
+
+## Configuration
+
+The data directory `plugins/velocityconduit/` contains:
+
+| Path | Contents |
+|---|---|
+| `config.yaml` | Plugin settings for player-state retention, trigger-chain limits, editor backup retention, and web-editor connection/security. Existing `settings.useLegacyColours` values are tolerated but deprecated and ignored; message format is selected per template. |
+| `commands/*.yml` / `*.yaml` | Commands entered by players. Each file is loaded separately; command names must be unique across files |
+| `triggers/*.yml` / `*.yaml` | Triggers: run automatically when an event occurs, without anyone entering a command. Same rules as `commands/` |
+| `.internal/` | Plugin-owned bookkeeping: `state.json` (trigger memory) and `.editor-owned-sources` (editor provenance). Moved here automatically from older installs; do not edit while the proxy is running. `state.json` holds players seen and `once` / `cooldown` / `max_times` counters |
+
+On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with examples that are **disabled** (`enabled: false`). Read the comments in those two files; they are the most complete documentation for each field.
+Each file can wrap its contents in a `commands:` or `triggers:` section (recommended).
+
+`/velocityconduit reload` reloads everything. **If any file contains an error, the entire reload is aborted** and the currently running commands and triggers are kept unchanged. Startup behaves differently: valid parts are still used, invalid parts are skipped and reported to the console (with `file > name > ...`).
+An entry with `enabled: false` is not validated in detail.
+
+## Commands (`commands/`)
+
+`type`: `message_self`, `message_other_player`, `broadcast`, `console_command` (multiple `to-run` steps), and `sequence`.
+Command arguments use the form `/command [name:type]`; reuse them in text with `%name%`. Each message template automatically detects its format: valid MiniMessage tags use MiniMessage, valid legacy `&`/`§` colour codes use Legacy, and text without recognized formatting is treated as literal Raw text. A single template must not mix Legacy codes and MiniMessage tags; Weditor validation reports this before apply. Prefix a marker with a backslash to show it literally, for example `\\&a`, `\\§a`, or `\\<gold>`. The former `settings.useLegacyColours` key is deprecated and ignored; existing files containing it still load, and new `config.yaml` templates omit it.
+Available placeholders: `%player_name%`, `%player_id%`, `%player_ping%`, `%server_name%`, `%server_online_players%`, `%proxy_total_players%`, plus the proxy facts `%proxy_server_count%`, `%proxy_server_online:<server>%` (players on that server, `Unknown` for an unknown name), `%proxy_client_brand%`, `%proxy_client_version%`, `%proxy_protocol%` and `%proxy_virtual_host%` (client facts say `Unknown` when the proxy does not know them). Only the first two proxy facts work in a proxy-wide trigger, where there is no player. See [M16d](M16D_PROXY_FACTS_DESIGN.md).
+
+### `type: sequence` and the `actions` list
+
+Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h`; each `delay` is limited to 10 minutes) and then continues without blocking the proxy. If the player leaves while waiting, the remaining steps are dropped.
+
+| `type` | Fields |
+|---|---|
+| `message` | `message` (one line or a list of lines) |
+| `broadcast` | `message`, optional `view_permission` |
+| `title` | `title` and/or `subtitle`, `fade-in` / `stay` / `fade-out` (ticks, 20 ticks = 1 second) |
+| `actionbar` | `message` |
+| `bossbar` | `message`, `color`, `overlay`, `progress`, `duration` (5s by default) |
+| `sound` | `sound` (Minecraft ID such as `ui.toast.in`), `volume`, `pitch` |
+
+A step that reports a normal failure or an execution error is logged by default; when the enclosing trigger defines `on_failure` or `on_error`, the corresponding handler is run as well. The main sequence still continues with subsequent steps.
+The following actions are only available **inside triggers**: `run_trigger`, `console_command`, `player_command` (see below).
+
+### Subcommands
+
+A command can have one level of child commands under `subcommands`. Each child is written like a command, with its
+own `type`, message, permission and parameters, and is named by its key: its `command` starts with that name. With the
+parent `/info`, the child `rules` is run as `/info rules`.
+
+```yaml
+info:
+  type: message_self
+  command: /info
+  message: "<gold>Server info</gold>"
+  subcommands:
+    rules:
+      type: message_self
+      command: /rules
+      message: "<white>1. Be kind."
+```
+
+Children cannot have children of their own, and `aliases` on a child are ignored (a warning says so). Switching the
+parent off switches its children off too.
+
+### `type: message_other_player`
+
+Sends the message to another player, who must be named by a parameter called exactly `otherPlayer`, for example
+`/msg [otherPlayer:player] [message:greedy_string]`. Without that parameter the command is refused when it loads.
+
+## Triggers (`triggers/`)
+
+```yaml
+triggers:
+  welcome:
+    on: first_join            # one event, or a list: [join, server_switch]
+    conditions:               # optional; all must match
+      - server: lobby
+    cooldown: 10s             # optional
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+      - delay: 3s
+      - type: message
+        message: "<white>Enjoy your stay on %server_name%!"
+```
+
+| `on` | When |
+|---|---|
+| `join` | Player joins the proxy (after reaching the first server) |
+| `first_join` | First time this UUID joins the proxy; runs before `join` |
+| `server_switch` | Server change; use `from` / `to` (a name or list) to filter |
+| `disconnect` | Player disconnects |
+| `veloauth_auth_success` | VeloAuth reports the player has authenticated and is on a playable server (see below) |
+| `online_mode_auth_success` | The proxy is in online mode and Mojang verified the player's account, as they join (needs `integrations.online-mode-auth: true`; see below) |
+| `external_auth_success` | Another login plugin reported a login through `/velocityconduit auth` (see below) |
+| `interval` | Repeats according to `every`: per player by default, or once for the whole proxy with `scope: proxy` (see below) |
+| `schedule` | Runs at fixed times of day (`at`, `days`, `timezone`), once for the whole proxy (see below) |
+| `chain` | Runs only when called by another trigger (see below) |
+
+Additional trigger placeholders: `%previous_server%` (empty when the player just joined the proxy), `%trigger%` (the event that activated it, e.g. `join`, `interval`, `schedule`), `%first_join%` (`true`/`false`), `%auth_method%` (only for the login events; empty for other events).
+
+### Conditions (`conditions`)
+
+A list, with exactly one key per entry; a list used as a value means "any of these values":
+
+- `server: [lobby, survival]`: the player is on one of these servers
+- `permission: some.permission`
+- `first_join: true|false`
+- `username: "^Admin_.*"`: regex matching the **entire** name, case-sensitive
+- `auth_method: [login, session]`: authentication method (case-insensitive)
+- `all: [...]`, `any: [...]`, `not: [...]`: combine conditions, nested up to 8 levels
+
+When a condition fails, the trigger does not run and **does not** count as a run. On `disconnect` triggers, `server` and `permission` may be unreliable (data may already be gone when the player leaves), so a warning is emitted during load.
+
+### Rate limits
+
+- `once: true`: once per player (equivalent to `max_times: 1`; cannot be combined with `max_times`)
+- `max_times: N`: at most N times per player (1 to 1,000,000)
+- `cooldown: 10s`: minimum time between two runs for the same player (up to `3650d`)
+
+Counters are tracked by **(player, trigger name)** and are shared across all `on` values of that trigger; **renaming a trigger resets its counter**. A run is counted when the trigger starts, even if the player disconnects during a `delay`.
+
+### Chain: `then`, `run_trigger`, `on: chain`
+
+A trigger can call another trigger for the same player:
+
+```yaml
+triggers:
+  welcome:
+    on: first_join
+    actions:
+      - type: run_trigger       # runs immediately at this step; does not wait for the target to finish
+        trigger: sound-fx
+    then: [show-rules]          # runs after all actions (including delays) finish
+  show-rules:
+    on: chain                   # required to be called; can be combined, e.g. [join, chain]
+    actions: [...]
+```
+
+- The target trigger must still satisfy its own conditions and limits, evaluated against the original event; `from` / `to` only apply to real events. Variables such as `%trigger%`, `%first_join%`, etc. belong to the original event.
+- **If the target does not exist, is disabled, was discarded because of an error, or does not include `chain` in `on`**: the entire chain stops and a warning is written to the console (also warned about during load).
+- **If the target is rejected** because of a condition or cooldown: retry it `chain.retries` times, waiting `chain.retry-delay` between attempts; when retries are exhausted, the chain stops. If the target has already exhausted `once` / `max_times`, stop immediately without retrying. Therefore, place `once` / `max_times` on the root trigger or on the first trigger of a loop, not on a target in the middle of a chain.
+- **Loops are allowed** (a trigger may call itself or create a cycle). When a trigger in the loop is fully rejected, the loop returns to the first trigger; when that first trigger refuses to run again (for example, because `max_times` is exhausted), the loop ends silently. A loop with nothing to stop it runs until `chain.max-runs`; add a `delay` inside the loop if you want a slower pace.
+- Safe size limits, fixed in the plugin (not configurable): 100 conditions and groups per `conditions` / `proxy_conditions` tree, 50 values per list-valued condition, 256 characters per condition value, 8 levels of condition nesting, 100 actions per action list, 50 steps per `to-run`. A definition over a limit is a load error that names the limit.
+- Limits in `config.yaml`, under `chain`: `max-depth` (1-32, default 8; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-500, default 32), `retries` (0-10, default 3), `retry-delay` (100ms-5m, default 1s).
+
+### Action failure/error handlers: `on_failure` and `on_error`
+
+A trigger can define an optional action list for a normal action failure and a separate list for an exceptional action error:
+
+```yaml
+triggers:
+  notify-failure:
+    on: join
+    actions:
+      - type: console_command
+        command: "some-command"
+    on_failure:
+      - type: message
+        message: "Command failed: %failed_command% (%failure_reason%)"
+    on_error:
+      - type: message
+        message: "Action error: %failed_action% — %error%"
+```
+
+- `on_failure` handles an action explicitly classified as **FAILURE**.
+- `on_error` handles an action that throws or completes exceptionally (**ERROR**).
+- The main action sequence is not stopped by either outcome.
+- Handlers inherit the original execution context and chain and do not count as an additional `once` / `max_times` trigger run.
+- Handler placeholders: `%failed_action%`, `%failed_command%`, `%failure_reason%`, and `%error%`.
+- A handler does not recursively invoke the parent trigger's handler if the handler itself fails.
+- For `player_command` sent through Velocity, a `false` completion can mean forwarding and is therefore treated as success. Backend execution success/failure remains unobservable.
+
+See [the detailed M7 design notes](ERROR_HANDLING_PROXY_CONDITIONS.md) for the outcome semantics.
+
+### Commands in actions: `console_command`, `player_command`
+
+Only available in triggers; commands use placeholders just like a `message`.
+
+```yaml
+actions:
+  - type: console_command          # runs from the proxy console
+    command: "send %player_name% lobby"
+  - type: player_command           # player runs it; runs-on: velocity (default) | backend
+    command: "server lobby"
+    runs-on: velocity              # backend = sends it as a chat line to the player's server, requiring '/' at the beginning
+```
+
+Write proxy commands **without** a leading `/` (it is stripped and a warning is issued if present). These actions run with full permissions, like `console` commands: only people trusted to edit these files should have access. `player_command` is skipped if the player has left; `console_command` still runs.
+
+### `on: interval`
+
+```yaml
+triggers:
+  reminder:
+    on: interval
+    every: 10m                     # 5s to 7d; runs for EVERY online player
+    start: after                   # after (default) | join
+    conditions:
+      - server: lobby
+    actions:
+      - type: actionbar
+        message: "<aqua>Type /rules"
+```
+
+- Each player has a separate timer, starting when they join the proxy: the first run occurs after one `every` (`start: join` runs immediately on join). Timers are in memory, so they **restart when the proxy restarts**.
+- It checks about once per second, so it may be delayed by up to one second; a late tick runs once and is not backfilled.
+- It runs only for players who are online and on a server. Conditions, `once` / `max_times` / `cooldown` are checked on every run; rejected runs are silently skipped. An `interval` trigger starts its own chain.
+- Reloads that change `every` or remove a trigger take effect within one second; newly added triggers start counting from the reload.
+- This trigger runs **once per player**, so a `broadcast` inside it sends N times to N players. For one server-wide message, use `scope: proxy` below; for a personalized message per player, use `message` or `actionbar`.
+- With login plugins that hold players in a waiting server (limbo), the trigger also runs for players who have not logged in yet; add a `server` condition to restrict it.
+
+### Proxy-wide triggers: `scope: proxy` and `on: schedule`
+
+These two modes run **once for the whole proxy**, not for a particular player: use them for announcements, restart warnings, and periodic console commands.
+
+```yaml
+triggers:
+  announcement:
+    on: interval
+    scope: proxy                   # default is player
+    every: 30m                     # 5s to 7d
+    actions:
+      - type: broadcast
+        message: "<aqua>%proxy_total_players% players online. Type /rules"
+  restart-warning:
+    on: schedule
+    at: ["03:55"]                  # HH:mm (24-hour), one time or a list
+    days: [mon, thu]               # optional; empty means every day
+    timezone: Asia/Ho_Chi_Minh     # optional; defaults to the timezone of the proxy host
+    actions:
+      - type: broadcast
+        message: "<red>Restart in 5 minutes"
+      - delay: 5m
+      - type: broadcast
+        message: "<red>Restarting now."
+```
+
+- `days`: `mon`..`sun`, full names (`monday`), `weekdays`, `weekend`, case-insensitive, and can be combined. `timezone` uses an IANA time zone name. An invalid name or invalid `at` format (`24:00`, `9:5`, `21:30:00`) is a **load-time error**.
+- **`proxy_conditions`** is optional on proxy-wide `schedule` and `interval` triggers and evaluates proxy-wide facts without a player context. The supported fact is `online_players`, either as an exact value or with `min` / `max`; nested `all`, `any`, and `not` groups are supported up to 8 levels. A failed proxy condition skips that occurrence; interval timers still advance and schedule occurrences are not backfilled.
+- **Only** `broadcast`, `console_command`, and `delay` actions are allowed; `message`, `title`, `player_command`, `run_trigger`, etc. require a player and therefore are errors. `%player_*%` and `%server_*%` placeholders are also errors, while `%proxy_total_players%`, `%proxy_server_count%`, `%proxy_server_online:<server>%` and `%trigger%` are allowed. The following are also errors: `conditions`, `once`, `max_times`, `cooldown`, `then`, and multiple `on` values. Proxy-wide triggers therefore do not use player-based limits.
+- `start` only applies to player-scoped `interval`; `every` only applies to `interval`; `at`, `days`, and `timezone` only apply to `schedule`. Putting them in the wrong place only produces a warning.
+- **`schedule`** runs when the clock **enters** a minute matching `at` (and `days` in the selected `timezone`); it checks every second, so it may be delayed by about one second, and a delayed tick that still occurs within the matching minute runs once. A trigger loaded during the matching minute **does not** run for that minute; a minute completely missed while the proxy was offline is not backfilled. During a daylight-saving transition that skips a local time, the trigger does not run that day; when the clock moves backward and repeats an hour, the trigger runs **only once**.
+- **`interval` with `scope: proxy`** counts from when the trigger is loaded (the first run is after one `every` from the first tick that sees it); a late tick runs once and is not backfilled; changing `every` or removing the trigger resets the timer. The timer is in memory and therefore restarts when the proxy restarts.
+- When no one is online, `broadcast` has no recipients (no error), while `console_command` and `delay` continue to run normally.
+- Each run is its own chain, but `run_trigger`/`then` are not available, so a proxy-wide trigger cannot call another trigger.
+
+### Integrations (`integrations`, M16b)
+
+```yaml
+integrations:
+  veloauth: auto          # auto | off. off: never bind VeloAuth; veloauth_auth_success triggers load with a warning and never run
+  call-timeout: 1s        # 100ms-10s, a bounded call into another plugin that takes longer is abandoned and counted as an error
+  failure-threshold: 20   # errors within one minute that switch an integration off until `integrations check` (0-1000; 0 = never)
+```
+
+Missing keys keep these defaults. A wrong value is a warning and the default is used. `veloauth` is read at start-up (changing it needs a restart, because the events and conditions an integration provides are fixed at start-up); `call-timeout` and `failure-threshold` apply on reload. The proxy integration is always on. A trigger or command that uses an event, a condition (`auth_method`) or a placeholder of an integration that is not active still loads and stays editable, with one warning per item naming the state (`integration.unavailable`, `integration.incompatible`, `integration.failed`). Design: [M16b](M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md).
+
+### Player variables: `set_var`, `var`, `%var:<name>%` (M17F)
+
+```yaml
+actions:
+  - type: set_var
+    name: visits          # 1-32 of a-z, 0-9 and _
+    op: add               # set (default) | add | remove
+    value: 1              # text for set, a number for add (default 1); placeholders allowed
+conditions:
+  - var: "visits >= 3"    # a name alone means "is set"; = != > >= < <= compare
+```
+
+- Kept per player in `state.json` (an optional `vars` object), across restarts; removed with the player when pruned or forgotten.
+- Up to 32 variables per player and 256 characters per value. A change that breaks a limit, or `add` on a text, is a *failure* outcome (`on_failure`).
+- `%var:<name>%` is empty while the variable is unset. Available in commands and player triggers; not in proxy-wide triggers.
+
+### `on: command`: react to, or stop, a player's command (M17F)
+
+```yaml
+triggers:
+  no-spawn-in-arena:
+    on: command
+    commands: [spawn, "warp *"]   # a name matches with any arguments; a pattern with a space matches the whole line
+    cancel: true                  # stop the command when the trigger runs
+    conditions:
+      - server: arena
+    actions:
+      - type: message
+        message: "<red>/%command% is disabled here."
+```
+
+- Conditions and limits decide before the command runs. Without `commands` the trigger reacts to every command (a warning says so when `cancel: true`).
+- A command whose arguments the client signs (`/msg`, `/me` …, 1.19.1+) cannot be stopped: Velocity would disconnect the player. It runs, the trigger still runs, and the console says so once per trigger. `/velocityconduit` and `/vc` are never stopped.
+- `%command%` is the command's name; its arguments are never passed to actions.
+
+### Backend status: `integrations.server-status` (M17F)
+
+`server-status: 30s` (5s-10m; default `off`) makes the proxy ping every backend server on that interval. `%proxy_server_status:<server>%` (online / offline / unknown), `%proxy_server_players:<server>%`, `%proxy_server_max:<server>%` and the `server_up` condition (one name or a list; in `conditions` and in `proxy_conditions`) read the last answer and never wait. While the ping is off, servers are unknown and `server_up` is false. A reload applies a change.
+
+### Send, show and kick: `connect`, `tablist`, `clear_title`, `kick` (M17F)
+
+```yaml
+actions:
+  - type: connect
+    server: lobby                 # placeholders allowed; failure when unknown, down or refused
+  - type: tablist
+    header: "<gold>My Network"    # either side may be left out: it keeps what the player sees
+    footer: "<gray>You are on %server_name%"
+  - type: tablist
+    clear: true                   # removes both (not together with header/footer)
+  - type: clear_title             # reset: true also forgets the fade times
+  - type: kick
+    message: "<red>Maintenance"   # optional; privileged
+```
+
+- All four need a player: commands and player triggers, not proxy-wide triggers.
+- `connect` does not show Velocity's own "connecting…" messages; its failure reason (`%failure_reason%` in `on_failure`) says what went wrong.
+- `kick` is **privileged**: saving a draft that adds one needs the privileged editor permission and the one-time console confirmation.
+
+### Time, chance, client version, run count: conditions (M17F)
+
+```yaml
+conditions:
+  - time: "18:00-23:00 sat,sun Europe/Berlin"  # range, optional days and zone; past midnight allowed
+  - chance: 25%                                # 25 or "25%"
+  - client_version: ">= 1.20.5"                # > >= < <= =, or a range "1.19 - 1.20.4"
+  - run_count: "daily-reward < 7"              # a trigger name, optionally compared
+```
+
+- `time` excludes its end (`08:00-22:00` is false at 22:00); without a zone the proxy machine's zone is used. `time` and `chance` also work in `proxy_conditions`.
+- `client_version` compares the protocol the client speaks, using Velocity's own version list; a version that Velocity does not know is a load error, and a bare version (`1.20.5`) is refused because it could mean "exactly" or "at least".
+- `run_count` counts only the runs of triggers with `max_times` or `cooldown` (the ones the state file keeps).
+
+### Clock, random and locale placeholders (M17F)
+
+| Placeholder | Value |
+|---|---|
+| `%time%`, `%date%` | the proxy's time (`21:05`) and date (`2026-11-10`) |
+| `%datetime:<style>%` | `time`, `seconds` (`21:05:09`), `12h` (`9:05 PM`), `date`, `dmy` (`10/11/2026`), `mdy` (`11/10/2026`), `full` (`2026-11-10 21:05`); another style is empty |
+| `%random:<min>-<max>%` | a whole number, both ends included (`%random:1-6%`); a backwards or wider-than-10⁹ range is empty |
+| `%player_locale%` | the client's language, `vi_vn` (needs a player) |
+
+### `on: kicked` (M17F)
+
+Runs when a backend server kicks a player or refuses their connection. `%kicked_from%` is that server and `%kick_reason%` its message as plain text on one line (at most 256 characters). The trigger only observes: Velocity still decides whether the player is sent to another server or disconnected, so a message action reaches them only if they stay connected.
+
+### `type: server`: server shortcuts (M17F)
+
+```yaml
+lobby:
+  type: server
+  command: /lobby
+  aliases: [hub]
+  server: lobby
+  message: "<green>Welcome back to the lobby"   # optional, shown after arrival
+```
+
+A player already on that server is told so; if the move fails, the player is told why, in their language.
+
+### Command arguments: `arguments: true` (M17F.2)
+
+On an `on: command` trigger, `arguments: true` passes everything after the command's name as `%command_args%` (plain text, at most 256 characters). Without it the actions see only `%command%`.
+
+### Resource packs: `resource_pack` action and `on: resource_pack` (M17F.2)
+
+```yaml
+actions:
+  - type: resource_pack
+    url: "https://example.com/packs/network.zip"   # http or https
+    hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12  # SHA-1, 40 hex characters (recommended)
+    required: false                                  # true: declining disconnects the player (privileged)
+    prompt: "<gold>Our pack adds the custom items"
+triggers:
+  pack-declined:
+    on: resource_pack
+    pack_status: [declined, failed]   # loaded | declined | failed | discarded; empty: all
+    actions:
+      - type: message
+        message: "<yellow>Without the pack some items look wrong (%pack_status%)."
+```
+
+The same URL is always offered under the same id, so offering it again replaces it. `on: resource_pack` also runs for packs a backend server offers.
+
+### `transfer` (M17F.2)
+
+`- type: transfer` with `host` (placeholders allowed) and `port` (default 25565) moves the player to a server outside this proxy. It needs a 1.20.5+ client (an older one is a failure, nothing is sent) and a target server that accepts transfers. **Privileged.**
+
+### `on: server_registered` / `on: server_unregistered` (M17F.2)
+
+Run once for the whole proxy, like `schedule`, when a backend server is added or removed while the proxy runs; `%server%` is its name and `proxy_conditions` apply. On a Velocity without these events the console says so once and the triggers never run.
+
+### `locale`, `client_brand`, `server_online` conditions (M17F.2)
+
+```yaml
+conditions:
+  - locale: [vi, en_us]            # a language alone matches all its countries
+  - client_brand: [fabric, forge]  # the client's brand starts with one of them
+  - server_online: "lobby >= 5"    # or just "lobby": somebody is there (also in proxy_conditions)
+```
+
+### `%run_count:<trigger>%`, `%proxy_uptime%` (M17F.2)
+
+`%run_count:daily-reward%` is how often the player ran that trigger (only triggers with `max_times` or `cooldown` are counted). `%proxy_uptime%` is how long the proxy has run: `40s`, `12m`, `3h 12m`, `2d 4h`.
+
+### `type: alias` (M17F.2)
+
+```yaml
+h:
+  type: alias
+  command: /h [home:word?]
+  runs: "home %home%"
+```
+
+Runs the named command as the player, with their permissions: on the proxy when the proxy knows it, otherwise on the player's backend server as if they had typed it. An alias that runs itself is refused.
+
+### `run_random`, `last_seen`, `on: locale_change` (M17F.3)
+
+```yaml
+triggers:
+  daily-gift:
+    on: join
+    cooldown: 1d
+    conditions:
+      - last_seen: "> 7d"          # since the previous visit; > >= < <=; a first visit matches none
+    actions:
+      - type: run_random
+        triggers: [gift-coins, gift-key, gift-title]   # 2-20 triggers with on: chain
+        weights: [6, 3, 1]                             # optional, one per trigger
+  language-hint:
+    on: locale_change              # only a new language, not other setting changes
+    actions:
+      - type: message
+        message: "<gray>%previous_locale% -> %player_locale%"
+```
+
+### More proxy placeholders (M17h)
+
+| Placeholder | Value |
+|---|---|
+| `%proxy_max_players%` | the player limit shown in the server list (`show-max-players`) |
+| `%proxy_servers%` | the registered backend servers, comma separated |
+| `%proxy_version%` | the proxy software and version, e.g. `Velocity 3.4.0` |
+| `%proxy_default_server%` | the first server of the try list |
+| `%proxy_online_mode%` | `true` for a Mojang/Microsoft account, `false` for an offline-mode player |
+| `%proxy_view_distance%`, `%proxy_main_hand%`, `%proxy_chat_mode%` | the player's client settings |
+| `%proxy_mods%` | the mod ids a Forge client reported; empty otherwise |
+
+The Wiki's Placeholders page lists these with every value a trigger run fills (trigger, event and failure values) and explains command parameters.
+
+### Login events: one per source
+
+Every source of a login has an event of its own, so a trigger names the source it trusts and a plugin added later gets an event of its own instead of sharing one. Each runs once per visit, when the player **has logged in**, and sets `%auth_method%` (and the `auth_method` condition) for its triggers.
+
+| Event | Source | `%auth_method%` |
+|---|---|---|
+| `veloauth_auth_success` | **VeloAuth** (the forked build with `PlayerAuthenticatedEvent`), on its own; needs VeloAuth | `login`, `register`, `totp`, `premium` or `session` |
+| `online_mode_auth_success` | **The proxy's online mode**: with `integrations.online-mode-auth: true`, an online-mode player counts as logged in when they join | `premium` |
+| `external_auth_success` | **Any other login plugin** through the console command `/velocityconduit auth <player> [method] [server]`: put it in the plugin's "commands after login" setting. With a server, the triggers wait until the player is there. Only the console may run it | what the command named (letters, digits, `_`, `-`; `external` by default) |
+
+List several in `on` to react to more than one source (`on: [veloauth_auth_success, external_auth_success]`); a visit then runs the trigger once per source that reports. `join` / `first_join` still mean "just connected" (before login). Without a source, a login trigger is valid and simply never runs.
+
+**Upgrade from 1.2.0-beta.8 or earlier:** the single `auth_success` event no longer exists. A trigger that still has `on: auth_success` fails to load with a message that names the three events above; replace it with the source you use (`veloauth_auth_success` for what `auth_success` did with VeloAuth). Nothing else changed: the `auth_method` condition and `%auth_method%` are the same.
+
+### `on: server_connect`: before a server move, and stopping it (M17i)
+
+```yaml
+vip-only:
+  on: server_connect
+  to: vip                 # from / to filter like server_switch
+  cancel: true            # stop the move; the player stays where they are
+  conditions:
+    - not:
+        - permission: network.vip
+  actions:
+    - type: message
+      message: "<red>%target_server% is for VIP players."
+```
+
+Runs before a player moves to another server, while their conditions still see the server they are on (`%previous_server%`); `%target_server%` is where they were going. The first server of a visit is never stopped and starts nothing (use `join`).
+
+### `brand_received`, `proxy_start`, `proxy_reload`, `proxy_shutdown` (M17i)
+
+- `on: brand_received` runs when the client reports its brand, usually just after the join; `client_brand` and `%proxy_client_brand%` are known then (they may still be empty at `join`).
+- `on: proxy_start` (once, when the proxy has started and the plugin is ready), `on: proxy_reload` (`velocity reload`) and `on: proxy_shutdown` (just before the proxy stops, while players are still online; delays after it may not finish) run once for the whole proxy, like `schedule`.
+
+## Administration Commands
+
+Permission: `velocityconduit.admin`
+
+- `/velocityconduit reload`: reload configuration, commands, and triggers
+- `/velocityconduit triggers`: list active triggers
+- `/velocityconduit state reset <player | UUID> [trigger]`: reset `once` / `cooldown` / `max_times` counters for one or all triggers
+- `/velocityconduit state forget <player | UUID>`: treat the player as never seen (`first_join` runs again). Best used after they have disconnected, because an online player is recorded again when they leave
+- `/velocityconduit integrations [info <id> | check]`: list the integrations (the proxy itself and other plugins such as VeloAuth) with their state and reason; `info` adds version, error count and the triggers that depend on it; `check` re-detects, re-arms an integration the error limit switched off, and says whether a restart is needed. See *Integrations* below.
+- `/velocityconduit debug`: show whether runtime debug logging is on or off.
+- `/velocityconduit debug on|off`: temporarily enable or disable editor-operation diagnostics. Debug defaults to off and resets to off after a proxy restart; confirmation tokens are never logged.
+- `/velocityconduit weditor start` (or `/velocityconduit weditor`): start the listener and print a one-time pairing link (requires `editor.web.enabled: true` and edit permission, `velocityconduit.editor.edit`; the console always qualifies). Browsing alone does not open the port.
+- `/velocityconduit weditor code`: with `editor.web.short-code: true`, print a short single-use sign-in code and the address to enter it at (same permission as `start`).
+- `/velocityconduit weditor stop`: stop the listener and revoke its sessions, pairing tokens, and apply codes immediately.
+- `/velocityconduit weditor status`: show the listener state, address, session count, and time remaining before idle shutdown.
+- `/velocityconduit weditor check`: print a read-only checklist of the connection settings (enabled, effective URL, bind class, port, listener state, time left), hints for known bad combinations and a one-request self-check of the running listener. It needs the permission to open the listener and never prints a token. Players also get a **Check** button on `status`.
+- `/velocityconduit weditor import <code> confirm`: the console or chat step that applies an **import plan** containing privileged console or backend actions (see *Import and export* below). Like `weditor apply`, the code is one-time and the person running it needs `velocityconduit.editor.privileged`.
+- `/velocityconduit weditor apply <code> [confirm]`: the **only** path that writes a web edit to disk. An ordinary managed edit
+  applies directly from the browser, but a built-in default target or a draft with a privileged console action is never applied
+  from the browser: the UI returns a one-time code and the operator runs `/velocityconduit weditor apply <code> confirm` in the console or chat.
+
+### In-game (chat) editor
+
+`/velocityconduit editor` edits Commands and Triggers from chat or the proxy console. It needs `velocityconduit.admin` for the root command plus an editor permission:
+
+| Permission | Allows |
+|---|---|
+| `velocityconduit.editor` | Open the editor and browse (read-only). |
+| `velocityconduit.editor.edit` | Create and change definitions, and Apply them. |
+| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged `console_command` / backend `player_command`. |
+
+**Players** get buttons; the **console** gets the same screens as plain text with the typed command printed beside each control. `/velocityconduit editor help` lists every typed command, so everything a button does can also be typed (for scripts and the console).
+
+- **Menu**: `/velocityconduit editor` opens `[Commands] [Triggers] [Backups] [Drafts] [Help]`.
+- **Lists**: one row per definition: the name (click to view it), its type, `[Edit]` and an `[ON]`/`[OFF]` switch. Enable and Disable apply immediately, with a backup and a reload. Rename, Copy and Delete are on the detail screen (click the name).
+- **Forms**: a Command or Trigger is a list of `key: value` lines. Hover a line for its help, click it to fill the chat box with the command that sets it. Only the settings that apply to the chosen type or event are shown. Conditions are a numbered list with `[Remove]`, `[Add]` and `[Clear]`.
+- **Action lists, steps and subcommands**: a short row per entry with `[Edit]` and `[↑]`/`[↓]`; an `Add:` row has a button per action type. One entry opens its own screen with its fields and Copy / Delete buttons. Screens drawn for players count from 1; the typed commands and the console count actions from 0.
+- **Flow**: `/velocityconduit editor flow <command|trigger> <name>` (or a `[Flow]` button) draws the stages of a definition (`WHEN → IF → DO` for a trigger, `TYPES → DO` for a command), the triggers that start it (`FROM`) and the ones it starts (`NEXT`, from `then` and `run_trigger`). A link that would not carry a run says why. It reads the saved YAML, opens no draft and runs nothing.
+- **Review and apply**: every change goes into one **draft** per admin (discarded after 10 idle minutes or on disconnect). After an edit the screen shows what changes, `No problems found.` or the warnings, and `[Apply] [Discard]`; `[Keep editing]` returns to the definition so several changes can be made before one Apply. `[Diff]`, `[Flow]` and, for triggers, `[Dry run]` show the draft without executing anything. A destructive change, or one with a privileged action, asks twice (`[Review]` then `[Apply]`). `/velocityconduit editor review` re-checks a draft that was left open.
+- **Safety**: nothing is written until Apply. Apply validates the exact bytes, copies the file into `.editor-backups/`, reloads and rolls back if the reload is rejected. Every Apply, Discard and Review button carries a one-time token bound to the admin, the draft and its revision, and permissions are re-checked on every click.
+- **Backups**: `/velocityconduit editor backups` browses retained snapshots per file and restores one through the same checks.
+
+### Web editor (`editor.web`)
+
+The web editor is **off by default** and binds to loopback (`127.0.0.1`). Setting `editor.web.enabled: true` permits its use but
+does not open a port automatically: the listener starts only when an authorized actor runs `/velocityconduit weditor start`.
+It automatically closes after `editor.web.idle-timeout` (default `30m`) without authenticated browser activity, or earlier
+when `/velocityconduit weditor stop` is run, `editor.web.enabled: false` is loaded, the active bind/port changes, or the proxy shuts down.
+The former `/velocityconduit web` root remains as a backwards-compatible alias (including `off` as an alias for `stop`).
+`editor.web.bind` is `auto` by default: `127.0.0.1` on a normal machine, and `0.0.0.0` when the proxy runs inside a container (Docker, Podman, Kubernetes; detected from `/.dockerenv`, `/run/.containerenv`, `KUBERNETES_SERVICE_HOST` and `/proc/1/cgroup`, overridable with `-Dvelocityconduit.container=true|false`), because a published container port cannot reach a loopback-only listener. In that case no `public-base-url` is required, the printed URL is `http://localhost:<port>`, and Host/Origin checks still accept only loopback names and the configured public URL. Publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`) so it is not exposed on the network. `weditor check` says when this applies.
+
+For direct LAN access, bind to the server's LAN IP or `0.0.0.0`; wildcard binding listens on every IPv4 interface, so restrict inbound port
+`38123` with the host firewall. By default (`editor.web.allow-lan-http: false`) a wildcard bind answers only loopback and the configured
+`public-base-url` hostname; to accept cleartext `http://<local-ip>` Host/Origin values you must set `editor.web.allow-lan-http: true`,
+which is discouraged because the session cookie is **not** marked `Secure` on a plain-HTTP path and therefore travels in the clear. Prefer a
+non-loopback bind with an HTTPS `public-base-url`. Optional `editor.web.trusted-proxies` lists reverse-proxy TCP peer IPs whose
+`X-Forwarded-For` header may be used as the rate-limit key; by default the header is ignored and the direct client address is used, so a
+client cannot raise its own rate-limit budget by spoofing it.
+A browser session begins only when an authorized actor opens the one-time link printed by `/velocityconduit weditor`; the link is single-use and expires, and the browser
+session is short-lived. The UI lists Commands and Triggers with an inert visual preview, edits action blocks in a
+detached draft, and never writes a file or reloads config by itself — changes reach disk only through
+`/velocityconduit weditor apply <code>`. The block editor covers both sequence Commands and Trigger Actions; a non-sequence
+Command is edited through its type-aware field form (the `/form` and `/field` routes). A permitted editor can also start a
+new Command or Trigger with the **Add** button: the definition is created in the detached draft (never written), a new
+trigger must name a starting event, and the new definition then opens in its editor for the usual Review & apply flow. Preview cards are labelled `raw`
+(the exact configured text) or `rendered` (an approximate, display-only view of recognized formatting). Where applicable, Weditor also shows the server-detected **Legacy**, **Raw**, or **MiniMessage** format. A preview never runs an action. The **Wiki** tab holds short, offline guides packaged with the plugin, and the language selector in the top bar switches the Weditor language (see [M13a/M13b](M13AB_I18N_WIKI.md)). English and Vietnamese are bundled; to add a language, place `lang/<code>.yml` (a translated copy of the bundled `en.yml`, with `meta.name`) in the plugin data folder and run `/velocityconduit reload`. A file named like a bundled language overrides only the keys it contains, untranslated messages fall back to English, and problems in these files are reload warnings. Translated Wiki pages go to `lang/wiki/<code>/<page>.md`. The same language files translate the plugin's own chat and console replies (`/velocityconduit`, the chat editor, `weditor`, `reload`, `state`, `debug`): `language.default` in `config.yaml` (default `en`) is the console's language and the fallback, and with `language.follow-client: true` (the default) each player sees their Minecraft client language when it is available. Your own command and trigger messages are never translated. The service refuses a non-loopback bind unless `editor.web.public-base-url` is set
+and HTTPS; that URL must be a root URL with no path (e.g. `https://mc.example.com`), because the UI loads root-absolute
+assets and `/api` from the site root — a URL with a path is refused with a warning and the default loopback URL is used.
+It validates the HTTP `Host` header against the addresses it actually serves. State-changing API calls
+require a same-origin request and a CSRF token, request bodies are size-limited, and the pairing and apply-code
+endpoints are rate-limited. See [M10b](M10B_WEB_SESSIONS.md), [M10d](M10D_APPLY.md), and
+[M10e](M10E_HARDENING.md) for the session/apply model and the exact security boundary. The integrated build
+passed a real Velocity proxy smoke test on 2026-11-07 with no issues observed, per the project owner; detailed
+M10-specific proxy scenarios and current real-browser acceptance are not documented. The default local HTTP port is
+`38123`; on existing installations, edit `editor.web.port` manually because plugin upgrades preserve the current
+`config.yaml`.
+
+`state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
+
+Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`); the oldest backups for that file are pruned first and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
+
+### Connecting, session lifetime and recovery (M15c, M15d)
+
+Two opt-in settings, both described under *Short sign-in code* and *Draft journal* below; the existing ones decide the rest of the behaviour: `editor.web.idle-timeout` (default `30m`, the listener), the browser session lifetime (30 idle minutes, 8 hours at most) and the pairing-link lifetime are unchanged. Weditor always shows a countdown next to the language picker (amber in the last two minutes, red in the last half minute; the **+** beside it calls `POST /api/session/extend` (authenticated, CSRF, rate limited), which adds 15 minutes to the browser session and to the listener's idle shutdown, never leaving more than one hour ahead and never past the 8-hour cap, and ordinary renewal never cuts the added time back; at the 8-hour cap there is no **+** and a banner offers **Sign in again**); after it ended, the page takes a pasted link or token and returns to the saved workspace. A failed `weditor start` names its cause (feature off, refused config, port in use, no permission to listen, address not on this machine) and `weditor check` explains the settings (`bind`, `port`, `public-base-url`, `allow-lan-http`, `trusted-proxies`). There is no automatic port change. In the browser, where you were and unsaved field text are kept in the tab's `sessionStorage` only (at most 5 scopes, 40 fields, 16 KiB per value, 128 KiB in all, 4 hours; never the draft, a token or a cookie), offered back with Restore / Discard, and cleared on sign-out, Apply or Discard. An unsaved Draft lives in memory and survives a listener stop and start, but is lost after 10 idle minutes, on a player's disconnect and on a proxy restart (unless `editor.drafts.journal` is on, see below); the page's activity heartbeat (visible tab, input in the last minute) renews the person's own draft through `POST /api/draft/touch`, an abandoned tab does not, and `GET /api/session` reports `timing.draftRemainingMs`. After a reload during "waiting for the console" the page reads the same one-time code back through `GET /api/draft/pending-apply` (same browser session only, never a new code). Tabs of one browser warn each other through a `BroadcastChannel` that carries only a random tab id. See [M15c](M15C_WORKSPACE_AND_INPUT_RECOVERY_DESIGN.md), [M15c.4/6/7](M15C_DRAFT_TABS_APPLY_DESIGN.md), [M15d](M15D_RECONNECT_AND_EXPIRY_DESIGN.md), [M15d connection](M15D_CONNECTION_DESIGN.md).
+
+#### Short sign-in code (`editor.web.short-code`, default `false`)
+
+With it on, `/velocityconduit weditor code` (same permission as `start`) prints a code like `K7M2-QX9R` and the address to open, for "console on the server, browser on another device". 8 symbols from a 30-symbol alphabet (no `0 O 1 I L U`), about 39 bits, drawn with `SecureRandom`. It works once, lives at most 2 minutes (or `pairing-ttl` if shorter), one outstanding code per actor and at most 3 at a time. The 5th wrong guess while codes are outstanding revokes every outstanding code (logged, never naming a code), so one minted code faces at most 5 guesses out of 6.6 × 10¹¹; each client is also limited to 5 short-code attempts a minute. The sign-in box takes the code as `shortCode`; every failure gets the same generic 401 as a bad link. With the setting off, the command says which setting to change and a `shortCode` sent to the sign-in route is refused. A code is far weaker than a link, so leave it off unless you need it. Review: [M15D_SHORT_CODE_DESIGN.md](M15D_SHORT_CODE_DESIGN.md).
+
+#### Draft journal (`editor.drafts.journal`, default `false`)
+
+With it on, open editor drafts are also written to `plugins/velocityconduit/.editor-drafts/<admin-uuid>.json` (owner-only, atomic, within about 5 seconds of a change and on an orderly shutdown) and brought back after a proxy restart as ordinary pending drafts, with a fresh 10-minute idle window. The file holds the target, the fingerprint it was opened against, the file text as opened and the edited text, never a session, cookie or token. A restored draft is still reviewed, validated, permission-checked and, when privileged, confirmed from the console, and the save is refused if the file changed meanwhile. Entries are deleted when the draft ends (apply, discard, disconnect, idle expiry), after 24 hours, when malformed or hostile, and when the setting is turned off. Review: [M15C_DRAFT_JOURNAL_DESIGN.md](M15C_DRAFT_JOURNAL_DESIGN.md).
+
+### Import and export (M15a, M15b)
+
+Both move only Commands and Triggers YAML; no new setting and no new permission.
+
+| | Export | Import |
+|---|---|---|
+| Permission | `velocityconduit.editor` (browse); the chat/console form writes a file and needs `velocityconduit.editor.edit` | `velocityconduit.editor.edit`; privileged content also needs `velocityconduit.editor.privileged` and is applied only with a console code |
+| Weditor | Export on a definition, a trigger with its chain, a file, or everything (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import** in the Explorer header: file, pasted YAML or `.zip` |
+| Chat / console | `/velocityconduit editor export definition|file|chain|all …` writes into `plugins/velocityconduit/exports/` (newest 20 kept) | put the file in `plugins/velocityconduit/imports/`, then `editor import <file>`, `show [n]`, `resolve <n> skip|import|replace|rename [name]`, `review`, `confirm <token>`, `cancel` |
+| Reads / writes | stored files only; never changes them | nothing is written before Review and Apply |
+
+Import limits (constants): YAML 512 KiB; zip 2 MiB, 400 entries, 1 MiB per entry, 8 MiB expanded; 200 definitions of at most 64 KiB each; nesting depth 64. A hostile archive (a name that leaves its folder, an encrypted or damaged zip, a bomb, bad UTF-8, control characters) is refused whole. Every definition is classified (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip. New definitions go to a new `_imported-<date>-<time>.yml` per kind, a replacement patches the file that holds the definition. The combined result is validated, then written all-or-nothing through the backup/reload/rollback path. The write is not atomic if the proxy dies between two file writes; the backups remain. See [M15a](M15A_EXPORT_DESIGN.md) and [M15b](M15B_IMPORT_DESIGN.md).
+
+## Related design and implementation notes
+
+- [M7: Action Failure Handling and Proxy Conditions](ERROR_HANDLING_PROXY_CONDITIONS.md)
+- [M8: Admin-Friendly In-Game Configuration Editor](M8_ADMIN_CONFIG_EDITOR.md)
+- [M10: Visual Configuration Studio](M10_WEB_EDITOR_SCOPE.md)
+- [M10b: Web Sessions and Read-only Visual Browser](M10B_WEB_SESSIONS.md)
+- [M10c: Block Editor and Shared-Core Writes](M10C_BLOCK_EDITOR.md)
+- [M10d: Review, Apply, and Safe Persistence](M10D_APPLY.md)
+- [M10e: Hardening, UX, and Release Readiness](M10E_HARDENING.md)
+- [M12: Backup Browser and Safe Restore](M12_BACKUP_RESTORE_SCOPE.md)
+- [M15: Quality of Life: Import/Export, State Recovery and Connection](M15_QOL_IMPORT_EXPORT_SESSION_SCOPE.md)
+- [M15c.5 draft journal](M15C_DRAFT_JOURNAL_DESIGN.md) and [M15d.6 short sign-in code](M15D_SHORT_CODE_DESIGN.md)
+- [M13: Built-in Wiki, i18n, and Configs](M13_BUILTIN_WIKI_CONFIGS_SCOPE.md)
+- [M13F: Editor Core Unification](M13F_EDITOR_CORE_UNIFICATION_SCOPE.md)
+- [M14: Chat Editor Overhaul](M14_CHAT_EDITOR_OVERHAUL_SCOPE.md)

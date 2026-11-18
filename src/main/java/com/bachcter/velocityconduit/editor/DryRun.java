@@ -1,0 +1,595 @@
+package com.bachcter.velocityconduit.editor;
+
+import com.bachcter.velocityconduit.actions.Action;
+import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ChainSettings;
+import com.bachcter.velocityconduit.actions.CommandAction;
+import com.bachcter.velocityconduit.actions.RunTriggerAction;
+import com.bachcter.velocityconduit.i18n.LanguageCatalog;
+import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.triggers.Condition;
+import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.triggers.TriggerSet;
+import com.bachcter.velocityconduit.triggers.TriggerType;
+import com.bachcter.velocityconduit.util.Problems;
+import dev.dejvokep.boostedyaml.YamlDocument;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * M9-F2 S2: a <b>contextual dry run</b> of a trigger. It traces the path the trigger would take for the hypothetical
+ * facts of a {@link DryRunContext} and describes every step <b>without executing anything</b>.
+ *
+ * <p>It reuses only pure models: {@link DryRunConditions} for the tri-state condition result, the parsed
+ * {@link TriggerSet} the real loader builds, and the project's {@link ChainSettings} to bound a {@code run_trigger}
+ * chain. It never calls an {@link Action}'s {@code run}, never touches a scheduler, never reads or writes a
+ * {@code StateStore}, and never reaches for the proxy. Stateful limits ({@code cooldown}, {@code max_times}, a loop
+ * counter) are only <em>described</em>; the dry run does not evaluate them and changes no counter.
+ *
+ * <p>The root trigger's hypothetical event is matched against its {@code on} first: a trigger that cannot fire for the
+ * event is {@link State#FAIL} and traces no action, and an absent event is {@link State#UNDETERMINED} so the dry run
+ * <em>concludes nothing</em>. The event {@code chain} is {@link State#NOT_SIMULATED}: it is a trigger type, not an
+ * event that starts a trigger ({@code TriggerType.CHAIN}), and the runtime only enters a {@code chain} trigger through
+ * a parent's {@code run_trigger}/{@code then} call, which the root dry run does not model. A {@code server_switch}
+ * trigger with {@code from}/{@code to} filters is {@link State#NOT_SIMULATED} because the dry run models no server move.
+ *
+ * <p>An action is labelled {@link State#WOULD_EXECUTE} only after its trigger's conditions are known to pass.
+ * If conditions are {@code UNKNOWN} or {@code NOT_SIMULATED}, action prediction stops rather than presenting a
+ * conditional path as certain. Command actions are {@link State#NOT_SIMULATED} because the proxy cannot simulate them
+ * (a {@code player_command} with {@code runs-on: backend} is called out specifically). A chained trigger is traced
+ * recursively, bounded by
+ * {@code chain.max-depth} and {@code chain.max-runs}. Cycle detection uses only the triggers on the current recursion
+ * path (added on entry, removed on exit), so a real cycle is reported and stopped while two calls that converge on the
+ * same trigger are not mistaken for one.
+ */
+public final class DryRun {
+   /** A step outcome. {@code PASS}/{@code FAIL}/{@code UNKNOWN}/{@code NOT_SIMULATED} mirror the condition evaluator. */
+   public enum State {
+      PASS,
+      FAIL,
+      UNKNOWN,
+      NOT_SIMULATED,
+      /** The dry run cannot conclude: no hypothetical event was supplied, so whether the trigger fires is unknown. */
+      UNDETERMINED,
+      /** An action that would run for these hypothetical facts (it is never actually run). */
+      WOULD_EXECUTE,
+      /** A descriptive step with no pass/fail claim. */
+      INFO
+   }
+
+   /** One rendered line of the trace. {@code depth} is an indentation level for the chat renderer. */
+   public record Line(int depth, State state, Text message) {
+      public Line(int depth, Text message) {
+         this(depth, State.INFO, message);
+      }
+
+      /** The line's text in English. */
+      public String text() {
+         return this.message.english();
+      }
+
+      public String render() {
+         return this.render(LanguageCatalog.DEFAULT_LANGUAGE);
+      }
+
+      public String render(String language) {
+         String indent = "  ".repeat(Math.max(0, this.depth));
+         String text = this.message.render(language);
+         return this.state == State.INFO ? indent + text : indent + "[" + Messages.format(language, "preview.state." + this.state.name()) + "] " + text;
+      }
+   }
+
+   /**
+    * The whole trace.
+    *
+    * @param name   the trigger traced
+    * @param match  the root trigger's outcome: the hypothetical event must match its {@code on}, then its conditions and
+    *               any modeled server filters must pass. {@code PASS} means the modeled root checks pass; {@code FAIL}
+    *               means a modeled check refuses it; {@code UNKNOWN}, {@code NOT_SIMULATED}, or {@code UNDETERMINED}
+    *               means the dry run cannot make a definite action prediction
+    * @param lines  the ordered path
+    * @param notes  unresolved references, loops and limit notes, in the order they were found
+    */
+   public record Trace(String name, State match, List<Line> lines, List<Text> noteTexts) {
+      public Trace {
+         lines = List.copyOf(lines);
+         noteTexts = List.copyOf(noteTexts);
+      }
+
+      /** The notes in English. */
+      public List<String> notes() {
+         return this.noteTexts.stream().map(Text::english).toList();
+      }
+
+      /** Whether the root trigger would fire for these facts (the event matched and the conditions passed). */
+      public boolean matched() {
+         return this.match == State.PASS;
+      }
+
+      public List<String> render() {
+         return this.render(LanguageCatalog.DEFAULT_LANGUAGE);
+      }
+
+      public List<String> render(String language) {
+         List<String> out = new ArrayList<>();
+         out.add(this.name);
+         for (Line line : this.lines) {
+            out.add(line.render(language));
+         }
+
+         if (!this.noteTexts.isEmpty()) {
+            out.add(Messages.format(language, "preview.notes"));
+            for (Text note : this.noteTexts) {
+               out.add("  ! " + note.render(language));
+            }
+         }
+
+         return out;
+      }
+   }
+
+   /** Supplies the raw {@code conditions}/{@code proxy_conditions} tree for a trigger the dry run may trace. */
+   public interface Conditions {
+      Conditions NONE = new Conditions() {
+         @Override
+         public boolean applies(String triggerName) {
+            return false;
+         }
+
+         @Override
+         public Object raw(String triggerName, boolean proxyWide) {
+            return null;
+         }
+      };
+
+      /** Whether this source can read the trigger's raw condition tree. */
+      boolean applies(String triggerName);
+
+      /** The raw conditions value (null when the trigger has none); only called when {@link #applies} is true. */
+      Object raw(String triggerName, boolean proxyWide);
+   }
+
+   private static final Object UNAVAILABLE = new Object();
+
+   private DryRun() {
+   }
+
+   /**
+    * Traces a trigger the real loader built. The chain settings bound the {@code run_trigger} walk; {@code conditions}
+    * lets the caller pass the raw condition trees (from the draft YAML), or {@link Conditions#NONE} to fall back to the
+    * parsed {@link Trigger#condition()} (a trigger with conditions then reports UNKNOWN, never a guess).
+    */
+   public static Trace run(TriggerSet set, ChainSettings chain, Trigger root, DryRunContext context, Conditions conditions) {
+      Walk walk = new Walk(set, chain, context, conditions);
+      walk.trigger(root, 0, 1);
+      return new Trace(root.name(), walk.rootMatch, walk.lines, walk.notes);
+   }
+
+   /**
+    * Dry-runs the trigger a draft produces. This parses the draft in context exactly as a reload would (using the real
+    * loader as the only authority) and then traces the resulting trigger.
+    *
+    * @param baseText the file text captured at open (used only to name a brand-new/renamed definition); may be null
+    */
+   public static Trace run(
+      DraftValidator.Context context, DraftTarget target, YamlDocument document, String baseText, DryRunContext dry
+   ) {
+      DraftValidator.Parsed parsed = DraftValidator.parse(context, target, document);
+      if (parsed.problems().hasErrors()) {
+         List<Line> lines = new ArrayList<>();
+         lines.add(new Line(0, State.FAIL, Text.of("preview.dry.notValid")));
+         for (var entry : parsed.problems().entries()) {
+            lines.add(new Line(1, entry.level() == Problems.Level.ERROR ? State.FAIL : State.UNKNOWN, Messages.text(entry)));
+         }
+
+         return new Trace(target.name(), State.FAIL, lines, List.of());
+      }
+
+      if (target.kind() != DraftTarget.Kind.TRIGGER) {
+         List<Line> lines = new ArrayList<>();
+         lines.add(new Line(0, State.INFO, Text.of("preview.dry.commandTarget")));
+         return new Trace(target.name(), State.NOT_SIMULATED, lines, List.of());
+      }
+
+      String name = resolveName(document, baseText, target);
+      Trigger root = name == null ? null : parsed.triggers().find(name);
+      if (root == null) {
+         List<Line> lines = new ArrayList<>();
+         lines.add(new Line(0, State.FAIL, Text.of("preview.dry.triggerDisabled", "name", name)));
+         return new Trace(name, State.FAIL, lines, List.of());
+      }
+
+      return run(parsed.triggers(), context.chain(), root, dry, documentConditions(document, target.kind()));
+   }
+
+   // ---- trace ----------------------------------------------------------------------------------------
+
+   private static final class Walk {
+      /** Result of the path walk, used to avoid predicting caller actions after an unresolved chain branch. */
+      private enum PathOutcome {
+         CONTINUE,
+         STOPPED,
+         NOT_PREDICTED
+      }
+
+      private final TriggerSet set;
+      private final ChainSettings chain;
+      private final DryRunContext context;
+      private final Conditions conditions;
+      private final List<Line> lines = new ArrayList<>();
+      private final List<Text> notes = new ArrayList<>();
+      /** The triggers on the current recursion path only (added on entry, removed on exit), so a real cycle is told
+       * apart from two separate calls that converge on the same trigger. */
+      private final Set<String> onPath = new LinkedHashSet<>();
+      private State rootMatch = State.PASS;
+      private int budget;
+
+      private Walk(TriggerSet set, ChainSettings chain, DryRunContext context, Conditions conditions) {
+         this.set = set;
+         this.chain = chain;
+         this.context = context;
+         this.conditions = conditions;
+         this.budget = Math.max(0, chain.maxRuns());
+      }
+
+      private PathOutcome trigger(Trigger trigger, int depth, int level) {
+         String key = triggerKey(trigger.name());
+         this.onPath.add(key);
+         try {
+            if (level == 1) {
+               // the run the event itself starts is counted too, exactly like the runtime's ChainRun.takeRun()
+               takeRun();
+            }
+
+            this.lines.add(new Line(depth, Text.of("preview.flow.triggerHeader", "name", trigger.name())));
+
+            List<String> events = new ArrayList<>();
+            for (TriggerType type : trigger.on()) {
+               events.add(type.id);
+            }
+
+            String eventList = String.join(", ", events);
+            // 'chain' is a trigger type but not an event that starts a trigger: it is shown, but marked so a reader does
+            // not take it for one of the events an event-started root can match (the runtime only enters it via a caller).
+            this.lines.add(new Line(depth, trigger.listensToChain()
+               ? Text.of("preview.dry.eventsChain", "list", eventList)
+               : Text.of("preview.flow.events", "list", eventList)));
+            this.lines.add(new Line(depth, Text.of("preview.flow.scope", "scope", Text.of(trigger.proxyWide() ? "preview.scope.proxy" : "preview.scope.player"))));
+            addLimits(trigger, depth);
+
+            // P0: the hypothetical event must be one of the events the trigger listens to. Only the root trigger is
+            // event-started; a trigger reached through run_trigger is started by the chain instead (checked in chain()).
+            if (level == 1) {
+               State gate = eventGate(trigger, eventList, depth);
+               if (gate == State.FAIL) {
+                  this.rootMatch = State.FAIL;
+                  this.lines.add(new Line(depth, Text.of("preview.dry.actionsEventMismatch")));
+                  return PathOutcome.STOPPED;
+               }
+
+               if (gate == State.UNDETERMINED) {
+                  this.rootMatch = State.UNDETERMINED;
+                  this.lines.add(new Line(depth, State.UNDETERMINED,
+                     Text.of("preview.dry.actionsUndetermined")));
+                  return PathOutcome.NOT_PREDICTED;
+               }
+
+               if (gate == State.NOT_SIMULATED) {
+                  this.rootMatch = State.NOT_SIMULATED;
+                  this.lines.add(new Line(depth, State.NOT_SIMULATED,
+                     Text.of("preview.dry.actionsChainRoot")));
+                  return PathOutcome.NOT_PREDICTED;
+               }
+            }
+
+            Object raw = this.conditions.applies(trigger.name())
+               ? this.conditions.raw(trigger.name(), trigger.proxyWide())
+               : UNAVAILABLE;
+            FlowPreview.Result result = raw == UNAVAILABLE
+               ? (trigger.condition() == Condition.ALWAYS ? FlowPreview.Result.PASS : FlowPreview.Result.UNKNOWN)
+               : DryRunConditions.evaluate(raw, this.context);
+
+            Object shape = raw == UNAVAILABLE ? Text.of("preview.dry.conditionUnavailable") : describeConditions(raw);
+            this.lines.add(new Line(depth, state(result), Text.of("preview.dry.conditions", "shape", shape, "result", Text.of("preview.state." + result.name()))));
+
+            if (result == FlowPreview.Result.FAIL) {
+               if (level == 1) {
+                  this.rootMatch = State.FAIL;
+               }
+
+               this.lines.add(new Line(depth, Text.of("preview.dry.actionsConditionsFail")));
+               // A refused child may end a loop differently from an ordinary broken chain. Do not predict the
+               // caller's later actions when that branch has not started.
+               return level == 1 ? PathOutcome.STOPPED : PathOutcome.NOT_PREDICTED;
+            }
+
+            // If the conditions are not known to PASS, no action in this trigger is labelled WOULD_EXECUTE.
+            // This is deliberately conservative: a dry run must not turn missing facts into a definite prediction.
+            if (result != FlowPreview.Result.PASS) {
+               if (level == 1) {
+                  this.rootMatch = state(result);
+               }
+
+               this.lines.add(new Line(depth, state(result),
+                  Text.of("preview.dry.actionsConditionsUnknown", "result", Text.of("preview.state." + result.name()))));
+               this.notes.add(Text.of("preview.dry.noteConditions", "name", trigger.name()));
+               return PathOutcome.NOT_PREDICTED;
+            }
+
+            if (level == 1) {
+               // P1: a server_switch trigger with from/to filters cannot be verified by the dry run (it simulates no
+               // previous/current server), so the overall outcome is NOT_SIMULATED, never an implied PASS.
+               if (serverFilters(trigger)) {
+                  this.rootMatch = State.NOT_SIMULATED;
+                  this.lines.add(new Line(depth, State.NOT_SIMULATED,
+                     Text.of("preview.dry.serverSwitch")));
+                  this.notes.add(Text.of("preview.dry.noteServerSwitch", "name", trigger.name()));
+                  this.lines.add(new Line(depth, State.NOT_SIMULATED,
+                     Text.of("preview.dry.actionsServerSwitch")));
+                  return PathOutcome.NOT_PREDICTED;
+               } else {
+                  this.rootMatch = state(result);
+               }
+            }
+
+            this.lines.add(new Line(depth, Text.of("preview.dry.actions")));
+            return steps(trigger, depth + 1, level);
+         } finally {
+            this.onPath.remove(key);
+         }
+      }
+
+      /**
+       * Matches the hypothetical event against the root trigger's {@code on}. Returns {@link State#UNDETERMINED} when no
+       * event was supplied (the dry run must not conclude), {@link State#FAIL} when it cannot fire for the event, and
+       * {@link State#PASS} when it can.
+       */
+      private State eventGate(Trigger trigger, String eventList, int depth) {
+         String event = this.context == null ? null : this.context.event();
+         if (event == null || event.isBlank()) {
+            this.lines.add(new Line(depth, State.UNDETERMINED,
+               Text.of("preview.dry.eventMissing")));
+            this.notes.add(Text.of("preview.dry.noteEventMissing"));
+            return State.UNDETERMINED;
+         }
+
+         TriggerType type = TriggerType.parse(event);
+         if (type == null) {
+            this.lines.add(new Line(depth, State.UNDETERMINED,
+               Text.of("preview.dry.eventUnknown", "event", event)));
+            this.notes.add(Text.of("preview.dry.noteEventUnknown", "event", event, "valid", TriggerType.validValues()));
+            return State.UNDETERMINED;
+         }
+
+         // 'chain' is a valid trigger type, but not an event: the runtime never starts a trigger with it, only a
+         // run_trigger/then call from a parent trigger (TriggerManager.attempt). The root dry run models no caller, so it
+         // cannot conclude whether the trigger would run; it says so instead of marking the actions WOULD_EXECUTE.
+         if (type == TriggerType.CHAIN) {
+            this.lines.add(new Line(depth, State.NOT_SIMULATED,
+               Text.of("preview.dry.eventChain")));
+            this.notes.add(Text.of("preview.dry.noteEventChain"));
+            return State.NOT_SIMULATED;
+         }
+
+         boolean matches = trigger.on().contains(type);
+         this.lines.add(new Line(depth, matches ? State.PASS : State.FAIL,
+            Text.of(matches ? "preview.dry.eventMatches" : "preview.dry.eventNoMatch", "event", event, "list", eventList)));
+         if (!matches) {
+            this.notes.add(Text.of("preview.dry.noteEventNoMatch", "event", event, "list", eventList));
+         }
+
+         return matches ? State.PASS : State.FAIL;
+      }
+
+      /** Whether this hypothetical server_switch event uses from/to filters the dry run does not model. */
+      private boolean serverFilters(Trigger trigger) {
+         String event = this.context == null ? null : this.context.event();
+         return TriggerType.parse(event) == TriggerType.SERVER_SWITCH
+            && trigger.on().contains(TriggerType.SERVER_SWITCH)
+            && (!trigger.from().isEmpty() || !trigger.to().isEmpty());
+      }
+
+      private PathOutcome steps(Trigger trigger, int depth, int level) {
+         ActionSequence sequence = trigger.actions();
+         if (sequence == null || sequence.steps().isEmpty()) {
+            this.lines.add(new Line(depth, Text.of("preview.none")));
+            return PathOutcome.CONTINUE;
+         }
+
+         int number = 0;
+         for (ActionSequence.Step step : sequence.steps()) {
+            number++;
+            if (step.isDelay()) {
+               this.lines.add(new Line(depth, Text.of("preview.dry.stepDelay", "number", number, "delay", FlowPreview.formatDelay(step.delayMillis()))));
+               continue;
+            }
+
+            Action action = step.action();
+            if (action instanceof RunTriggerAction call) {
+               this.lines.add(new Line(depth, Text.of("preview.flow.stepRunTrigger", "number", number, "target", call.target())));
+               PathOutcome called = chain(call.target(), depth + 1, level + 1);
+               if (called == PathOutcome.STOPPED) {
+                  this.lines.add(new Line(depth, State.FAIL,
+                     Text.of("preview.dry.remainingStopped")));
+                  return PathOutcome.STOPPED;
+               }
+
+               if (called == PathOutcome.NOT_PREDICTED) {
+                  this.lines.add(new Line(depth, State.UNKNOWN,
+                     Text.of("preview.dry.remainingUnknown")));
+                  return PathOutcome.NOT_PREDICTED;
+               }
+            } else if (action instanceof CommandAction command) {
+               this.lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.flow.stepAction", "number", number, "name", commandLabel(command))));
+            } else {
+               this.lines.add(new Line(depth, State.WOULD_EXECUTE, Text.of("preview.flow.stepAction", "number", number, "name", actionName(action))));
+            }
+         }
+
+         return PathOutcome.CONTINUE;
+      }
+
+      private PathOutcome chain(String targetName, int depth, int level) {
+         Trigger target = this.set.find(targetName);
+         if (target == null || !target.listensToChain()) {
+            Text reason = Text.of(target == null ? "preview.chain.missing" : "preview.chain.noChainEvent");
+            this.lines.add(new Line(depth, State.FAIL, Text.of("preview.chain.unresolved", "target", targetName, "reason", reason)));
+            this.notes.add(Text.of("preview.dry.noteUnresolved", "target", targetName, "reason", reason));
+            return PathOutcome.STOPPED;
+         }
+
+         if (level > this.chain.maxDepth()) {
+            this.lines.add(new Line(depth, State.FAIL,
+               Text.of("preview.chain.beyondDepth", "target", targetName, "maxDepth", this.chain.maxDepth())));
+            this.notes.add(Text.of("preview.dry.noteDepth", "maxDepth", this.chain.maxDepth()));
+            return PathOutcome.CONTINUE;
+         }
+
+         // P1: only a trigger already on the current recursion path is a real cycle. Two sibling calls that converge on
+         // the same trigger (a diamond) are traced twice, not mistaken for a loop.
+         String key = triggerKey(target.name());
+         if (this.onPath.contains(key)) {
+            this.lines.add(new Line(depth, State.UNKNOWN,
+               Text.of("preview.dry.cycle", "target", targetName)));
+            this.notes.add(Text.of("preview.dry.noteCycle", "target", targetName));
+            return PathOutcome.NOT_PREDICTED;
+         }
+
+         // P1: the run budget is managed separately from the cycle set and the depth bound.
+         if (!takeRun()) {
+            this.lines.add(new Line(depth, State.UNKNOWN,
+               Text.of("preview.chain.stoppedRuns", "target", targetName, "maxRuns", this.chain.maxRuns())));
+            this.notes.add(Text.of("preview.chain.warnRuns", "maxRuns", this.chain.maxRuns()));
+            return PathOutcome.CONTINUE;
+         }
+
+         return trigger(target, depth, level);
+      }
+
+      /** Counts one run against {@code chain.max-runs}; false once the budget is used up. */
+      private boolean takeRun() {
+         if (this.budget <= 0) {
+            return false;
+         }
+
+         this.budget--;
+         return true;
+      }
+
+      private void addLimits(Trigger trigger, int depth) {
+         List<Object> parts = new ArrayList<>();
+         if (trigger.everyMillis() > 0) {
+            parts.add("every " + FlowPreview.formatDelay(trigger.everyMillis()));
+         }
+
+         if (trigger.schedule() != null) {
+            parts.add("schedule");
+         }
+
+         if (trigger.cooldownMillis() > 0) {
+            parts.add("cooldown " + FlowPreview.formatDelay(trigger.cooldownMillis()));
+         }
+
+         if (trigger.maxTimes() > 0) {
+            parts.add(trigger.maxTimes() == 1 ? Text.of("preview.dry.maxTimesOnce") : "max_times " + trigger.maxTimes());
+         }
+
+         if (!parts.isEmpty()) {
+            this.lines.add(new Line(depth, Text.of("preview.dry.limits", "list", Text.join(", ", parts))));
+         }
+      }
+   }
+
+   // ---- helpers --------------------------------------------------------------------------------------
+
+   private static State state(FlowPreview.Result result) {
+      return switch (result) {
+         case PASS -> State.PASS;
+         case FAIL -> State.FAIL;
+         case UNKNOWN -> State.UNKNOWN;
+         case NOT_SIMULATED -> State.NOT_SIMULATED;
+      };
+   }
+
+   private static Text commandLabel(CommandAction command) {
+      return switch (command.mode()) {
+         case CONSOLE -> Text.of("preview.dry.command", "mode", "console_command", "command", command.command());
+         case PLAYER_PROXY -> Text.of("preview.dry.command", "mode", "player_command (velocity)", "command", command.command());
+         case PLAYER_BACKEND -> Text.of("preview.dry.commandBackend", "mode", "player_command (backend)", "command", command.command());
+      };
+   }
+
+   private static String actionName(Action action) {
+      if (action instanceof RunTriggerAction run) {
+         return "run_trigger -> '" + run.target() + "'";
+      }
+
+      String name = action.getClass().getSimpleName();
+      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
+   }
+
+   private static Object describeConditions(Object raw) {
+      List<ConditionTree> nodes = ConditionTree.fromList(raw);
+      return nodes == null ? Text.of("preview.dry.unrecognisedShape") : ConditionTree.describe(nodes);
+   }
+
+   private static Conditions documentConditions(YamlDocument document, DraftTarget.Kind kind) {
+      Map<String, Section> sections = new LinkedHashMap<>();
+      Section definitions = DraftRoutes.definitions(document, kind);
+      for (String route : definitions.getRoutesAsStrings(false)) {
+         if (definitions.isSection(route)) {
+            sections.put(triggerKey(route), definitions.getSection(route));
+         }
+      }
+
+      return new Conditions() {
+         @Override
+         public boolean applies(String triggerName) {
+            return sections.containsKey(triggerKey(triggerName));
+         }
+
+         @Override
+         public Object raw(String triggerName, boolean proxyWide) {
+            Section section = sections.get(triggerKey(triggerName));
+            return section == null ? null : section.get(proxyWide ? "proxy_conditions" : "conditions");
+         }
+      };
+   }
+
+   private static String resolveName(YamlDocument document, String baseText, DraftTarget target) {
+      String targetName = target.name();
+      Section definitions = DraftRoutes.definitions(document, target.kind());
+      if (targetName != null && definitions.isSection(targetName)) {
+         return targetName;
+      }
+
+      Set<String> base = new LinkedHashSet<>();
+      if (baseText != null && !baseText.isBlank()) {
+         try {
+            base.addAll(DraftRoutes.definitions(DraftDocuments.load(baseText), target.kind()).getRoutesAsStrings(false));
+         } catch (Exception ignored) {
+            // treated as no base
+         }
+      }
+
+      List<String> candidates = new ArrayList<>();
+      for (String key : definitions.getRoutesAsStrings(false)) {
+         if (definitions.isSection(key) && !base.contains(key)) {
+            candidates.add(key);
+         }
+      }
+
+      return candidates.size() == 1 ? candidates.get(0) : targetName;
+   }
+
+   private static String triggerKey(String name) {
+      return name == null ? "" : name.toLowerCase(Locale.ROOT);
+   }
+}

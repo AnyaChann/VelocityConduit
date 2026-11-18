@@ -1,0 +1,852 @@
+"use strict";
+
+// M13F F9 browser acceptance (optional tool, like web-validation-runtime.cjs): drives the real Weditor page
+// (src/main/resources/web) in a real Chromium against the dev mock server, which answers the same routes in the same
+// shapes as the plugin's web adapter. It covers the interaction contract of F8 (action list tabs, steps and
+// subcommand builders, unsaved-input preservation, revision conflicts, Draft switching) and runs an axe-core WCAG 2
+// A/AA scan on the screens F4 to F8 added.
+//
+// M17a adds layout checks at 390 and 1440px: no page wider than the window, Configs controls below their description on
+// a phone and beside it on a desktop, and the draft bar docked to the bottom edge and fully on screen.
+// M17b adds: a static top bar and fully visible tabs on a phone, the folded Wiki page list, the styled Import picker,
+// the search box within the Explorer, 980px Configs rows, no pane shadows, translated Review change kinds, and axe-core
+// on the folded Wiki and the Import dialog.
+//
+// It is NOT a substitute for a run against the real plugin on a real Velocity proxy (see docs/M13F_ACCEPTANCE.md).
+//
+// Needs `playwright` (with a Chromium) and `axe-core`, found through NODE_PATH or node_modules. When either is
+// missing it prints SKIP and exits 0, so the Java-only path never fails. Screenshots and results.json go to
+// $VC_ACCEPTANCE_DIR (default: <tmp>/vc-browser-acceptance).
+
+var path = require("path");
+var fs = require("fs");
+var os = require("os");
+var cp = require("child_process");
+var http = require("http");
+
+function skip(reason) { console.log("SKIP browser acceptance: " + reason); process.exit(0); }
+
+var playwright;
+try { playwright = require("playwright"); } catch (e) { skip("playwright is not installed (set NODE_PATH to a folder that has it)"); }
+var axePath;
+try { axePath = require.resolve("axe-core/axe.min.js"); } catch (e) { skip("axe-core is not installed (set NODE_PATH to a folder that has it)"); }
+
+var root = path.resolve(__dirname, "..", "..");
+var out = process.env.VC_ACCEPTANCE_DIR || path.join(os.tmpdir(), "vc-browser-acceptance");
+fs.mkdirSync(out, { recursive: true });
+var axeSource = fs.readFileSync(axePath, "utf8");
+var port = 18000 + Math.floor(Math.random() * 1500);
+var base = "http://localhost:" + port;
+// A server language folder like plugins/velocityconduit/lang/: one partial German file and one German Wiki page, added
+// with no code change. The mock serves it the way WebServer serves the real folder.
+var langDir = fs.mkdtempSync(path.join(os.tmpdir(), "vc-lang-"));
+fs.writeFileSync(path.join(langDir, "de.yml"), 'meta:\n  name: "Deutsch"\nnav:\n  commands: "Befehle"\nwiki:\n  page:\n    overview:\n      title: "Überblick"\n');
+fs.mkdirSync(path.join(langDir, "wiki", "de"), { recursive: true });
+fs.writeFileSync(path.join(langDir, "wiki", "de", "overview.md"), "# Überblick\n\nDiese Seite kommt aus dem Sprachordner des Servers.\n");
+var server = cp.spawn(process.execPath, [path.join(root, "src", "main", "resources", "web", "mock-server.js"), String(port)], { stdio: "ignore", env: Object.assign({}, process.env, { VC_MOCK_LANG_DIR: langDir }) });
+function stopServer() {
+  try { server.kill(); } catch (e) { /* already gone */ }
+  try { fs.rmSync(langDir, { recursive: true, force: true }); } catch (e) { /* best effort */ }
+}
+process.on("exit", stopServer);
+
+function waitForServer(done, attempts) {
+  http.get(base + "/", function (res) { res.resume(); done(); }).on("error", function () {
+    if (attempts <= 0) { stopServer(); skip("the mock server did not start"); }
+    setTimeout(function () { waitForServer(done, attempts - 1); }, 150);
+  });
+}
+
+const results = [];
+function check(ok, name, extra) { results.push({ ok: !!ok, name, extra }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra && !ok ? '  -> ' + extra : '')); }
+
+const { chromium } = playwright;
+waitForServer(function () { (async () => {
+  let browser;
+  try { browser = await chromium.launch(); } catch (e) { stopServer(); skip('no Chromium for playwright (' + String(e.message).split('\n')[0] + ')'); }
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const requests = [];
+  page.on('request', r => { if (r.url().includes('/api/') && r.method() === 'POST') requests.push({ url: r.url(), body: r.postData() }); });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+  await page.goto(base + '/dev-login');
+  await page.waitForSelector('#list li, #list .item, #list button', { timeout: 8000 }).catch(() => {});
+  async function open(name) {
+    const row = page.locator('#list').getByText(name, { exact: true }).first();
+    await row.click();
+    await page.waitForSelector('#detail h2:has-text("' + name + '")', { timeout: 8000 });
+  }
+  // "Add …" forms are folded behind one button; open one before filling it.
+  async function openFold(id) {
+    if (!(await page.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await page.click('#' + id + ' > summary');
+  }
+  async function violations(label) {
+    await page.evaluate(axeSource);
+    const res = await page.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    const rows = res.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' e.g. ' + v.nodes[0].target.join(' '));
+    fs.writeFileSync(out + '/axe-' + label + '.json', JSON.stringify(res.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => n.target.join(' ') + ' :: ' + n.failureSummary.split('\n').slice(0, 3).join(' | ')) })), null, 1));
+    return rows;
+  }
+
+  // ---- 1. a sequence command: action list, no slot tabs ----
+  await page.click('.tab[data-kind="commands"]');
+  await open('welcome');
+  await page.waitForSelector('#action-editor .block-editor');
+  check(await page.locator('#action-slot-tabs').count() === 0, 'sequence command shows no action-list tabs');
+  check(await page.locator('#nested-steps').count() === 0, 'a sequence has no step list (decided by the form capabilities, not the type id)');
+  check(await page.locator('#nested-subcommands').count() === 1, 'every command has the subcommand builder');
+
+  // ---- 2. a trigger: tabs for actions, on_failure, on_error ----
+  await page.click('.tab[data-kind="triggers"]');
+  await page.waitForTimeout(300);
+  await open('on-join');
+  await page.waitForSelector('#action-slot-tabs');
+  const tabs = await page.locator('#action-slot-tabs button').allTextContents();
+  check(tabs.length === 3 && /Actions/.test(tabs[0]) && /On failure/.test(tabs[1]) && /On error/.test(tabs[2]), 'trigger shows the three action lists as tabs', tabs.join(' | '));
+  check(await page.locator('#action-slot-tab-actions').getAttribute('aria-pressed') === 'true', 'the primary tab is pressed');
+  const order = await page.evaluate(() => {
+    const pos = id => { const n = document.getElementById(id); return n ? n.getBoundingClientRect().top : -1; };
+    return { events: pos('trigger-events'), editor: pos('action-editor'), after: pos('trigger-field-then'), preview: pos('preview-fold') };
+  });
+  check(order.events >= 0 && order.events < order.editor && order.editor < order.preview && order.preview < order.after,
+    'the trigger reads in order: when it runs, what it does with its preview, then what follows the actions', JSON.stringify(order));
+  check(/^Preview · \d+ steps?$/.test(await page.locator('#preview-fold > summary').innerText()), 'the closed Preview says how many steps it holds');
+  await page.locator('#preview-fold > summary').click();
+  check(await page.locator('#preview-fold .sim-step').count() >= 1, 'the Preview lists what the player gets, one row per step');
+  check(await page.locator('#preview-fold .sim-rendered').first().isVisible() && !(await page.locator('#preview-fold .sim-raw').first().isVisible()), 'the Preview shows rendered text by default');
+  await page.locator('#preview-fold .preview-sim-toggle button:text-is("Raw")').click();
+  check(await page.locator('#preview-fold .sim-raw').first().isVisible() && !(await page.locator('#preview-fold .sim-rendered').first().isVisible()), 'Raw shows the exact configured text');
+  check(await page.locator('#preview-fold .preview-sim-toggle button:text-is("Raw")').getAttribute('aria-pressed') === 'true', 'the chosen display is exposed as a pressed state');
+  await page.locator('#preview-fold .preview-sim-toggle button:text-is("Rendered")').click();
+  await page.locator('#preview-fold > summary').click();
+  check(await page.locator('#trigger-settings #trigger-field-then').count() === 0, 'the then-trigger setting is not mixed into the run conditions');
+  check(await page.locator('#trigger-settings button:text-is("Save"), #trigger-settings button:has-text("Save events")').count() === 0, 'settings have no per-field Save buttons');
+  check(/A player joins/.test(await page.locator('#trigger-events').innerText()), 'events are listed by what happens, not only by id');
+  check(await page.locator('#trigger-event-schedule').isDisabled(), 'an event that runs once for the whole proxy is locked while another event is picked');
+  check(await page.locator('#trigger-settings button:has-text("Save conditions")').count() === 0, 'the condition builder has no Save button');
+  const onlyWhen = page.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
+  check(await onlyWhen.count() === 1 && /^Only when \(optional\)/.test(await onlyWhen.locator('summary').innerText()), 'Only when is marked optional');
+  check(await onlyWhen.evaluate(d => !d.open), 'Only when stays folded while the trigger has no condition');
+  await onlyWhen.locator('summary').click();
+  check(await onlyWhen.evaluate(d => d.open), 'Only when opens on demand');
+  const beforeCond = requests.length;
+  await page.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
+  await page.waitForTimeout(900);
+  const condPost = requests.slice(beforeCond).find(r => r.url.endsWith('/trigger') && JSON.parse(r.body).field === 'conditions');
+  check(condPost && Array.isArray(JSON.parse(condPost.body).value) && JSON.parse(condPost.body).value.length === 1, 'a complete condition saves itself to the draft', condPost && condPost.body);
+  check(/^Runs only if the player /.test(await page.locator('#trigger-field-conditions .trigger-condition-summary').innerText()), 'the conditions are summed up as one sentence');
+  // One path: every editable part is a stage on the same rail, its header saying what it is set to.
+  const stageCount = await page.locator('#stages > .stage').count();
+  check(stageCount >= 3, 'the editable parts sit on one rail as stages: when it runs, what it does, after it runs', String(stageCount));
+  check(/A player joins/.test(await page.locator('#stage-when .stage-title').innerText()), 'the first stage names the picked event by its readable name');
+  check(/\d+ actions?, in order/.test(await page.locator('#stage-run .stage-title').innerText()), 'the actions stage says how many actions run, in order');
+  check(/only if/i.test(await page.locator('#stage-when .stage-detail').innerText()) && /1 rule/.test(await page.locator('#stage-when .stage-detail').innerText()), 'a saved condition is summed up in the header of the stage it belongs to');
+  check(await page.evaluate(() => { const t = id => document.getElementById(id).getBoundingClientRect().top; return t('stage-when') < t('stage-run') && t('stage-run') < t('stage-after'); }), 'the stages follow the order of a run');
+  check(await page.locator('#stage-run').evaluate(n => !n.classList.contains('is-collapsed')) && await page.locator('#stage-run .stage-head').getAttribute('aria-expanded') === 'true', 'a stage starts open and exposes that state');
+  await page.locator('#stage-run .stage-head').click();
+  check(await page.locator('#stage-body-run').evaluate(n => n.hidden) && await page.locator('#stage-run .stage-head').getAttribute('aria-expanded') === 'false', 'a stage folds down to its summary');
+  check(await page.locator('#stage-run .flow-branch').count() === 2, 'a folded actions stage still shows the failure and error lists as branches off the actions');
+  await page.locator('#stage-run .flow-branch').first().click();
+  check(await page.locator('#stage-body-run').evaluate(n => !n.hidden), 'selecting a branch opens the stage that holds it');
+  check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true', 'and switches the editor to that action list');
+  check(/failure|fails/i.test(await page.locator('#action-slot-help').innerText()), 'the selected action list says when it runs');
+  await page.locator('#action-slot-tab-actions').click();
+  await page.locator('#stage-when .stage-head').click();
+  check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too');
+  await page.locator('#stage-when .stage-head').click();
+  // Chain map: the links between triggers, from the ones that start this one to the ones it starts.
+  await page.waitForSelector('#chain-map-host .chain-node', { timeout: 8000 });
+  const chainNodes = await page.locator('#chain-map-host .chain-node').count();
+  check(chainNodes >= 3 && await page.locator('#chain-map-host .chain-node.is-current').count() === 1, 'the chain map draws the linked triggers and marks the open one', String(chainNodes));
+  const chainLabels = await page.locator('#chain-map-host .chain-edge-label').allTextContents();
+  check(chainLabels.includes('then') && chainLabels.some(t => /^action \d+$/.test(t)), 'each link says how it starts the next trigger: after the actions (then) or at an action step', chainLabels.join(' | '));
+  check(await page.locator('#chain-map-host .chain-edges path[marker-end]').count() === chainLabels.length, 'every link is drawn with an arrow toward the trigger it starts');
+  check(/left to right/i.test(await page.locator('#chain-map-host .chain-lead').innerText()), 'the map says how to read it');
+
+  const beforeNeg = requests.length;
+  await page.locator('#trigger-field-conditions select.trigger-condition-type').first().selectOption('first_join:no');
+  await page.waitForTimeout(900);
+  const negPost = requests.slice(beforeNeg).find(r => r.url.endsWith('/trigger') && JSON.parse(r.body).field === 'conditions');
+  check(negPost && JSON.stringify(JSON.parse(negPost.body).value) === '[{"first_join":false}]', 'choosing "is not" on a yes/no condition stores its false value', negPost && negPost.body);
+  check(/is not joining for the first time/.test(await page.locator('#trigger-field-conditions .trigger-condition-summary').innerText()), 'and the sentence reads the negation');
+  await page.waitForSelector('#condition-test-player-conditions option', { state: 'attached' });
+  await page.selectOption('#condition-test-player-conditions', 'Steve');
+  const beforeTest = requests.length;
+  await page.locator('#trigger-field-conditions .condition-test-run').click();
+  await page.waitForFunction(() => /Would (not )?run for Steve/.test(document.querySelector('#trigger-field-conditions .trigger-condition-test-result')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  check(/Would run for Steve/.test(await page.locator('#trigger-field-conditions .trigger-condition-test-result').innerText()), 'the conditions can be tested against an online player', await page.locator('#trigger-field-conditions .trigger-condition-test-result').innerText());
+  check(!requests.slice(beforeTest).some(r => /\/trigger$/.test(r.url)), 'testing saves nothing');
+  check(await page.locator('#trigger-field-conditions .test-mark').count() === 1, 'each row shows whether it held for that player');
+  await page.waitForSelector('#action-slot-tabs');
+  await page.waitForSelector('#action-slot-tabs');
+  await page.waitForSelector('#action-slot-tabs');
+  // Per-player limits is folded while the trigger has none of its own (M17g R5); open it to type a cooldown
+  const limitsFold = page.locator('details[data-flow-group="Per-player limits"]');
+  if (await limitsFold.evaluate(d => !d.open)) await limitsFold.locator('summary').click();
+  const beforeAuto = requests.length;
+  await page.fill('#trigger-field-cooldown', '45s');
+  await page.press('#trigger-field-cooldown', 'Tab');
+  await page.waitForTimeout(600);
+  const auto = requests.slice(beforeAuto).find(r => r.url.endsWith('/trigger'));
+  check(auto && JSON.parse(auto.body).op === 'field' && JSON.parse(auto.body).field === 'cooldown' && JSON.parse(auto.body).value === '45s', 'leaving a changed setting saves it to the draft', auto && auto.body);
+  await page.waitForSelector('#action-slot-tabs');
+  const primaryCount = await page.locator('#action-editor li.block, #action-editor .block[id^="action-block-"]').count();
+  await page.screenshot({ path: out + '/01-trigger-tabs.png' });
+  await page.click('#action-slot-tab-on_failure');
+  await page.waitForFunction(() => /On failure \(0\)/.test(document.querySelector('#action-editor h3')?.textContent || ''));
+  check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true' && await page.locator('#action-slot-tab-actions').getAttribute('aria-pressed') === 'false', 'switching tabs moves the pressed state');
+  check(/No actions yet/.test(await page.locator('#action-editor').innerText()), 'an absent handler list is shown empty');
+
+  // add a message action to on_failure through the real form
+  check(await page.evaluate(() => document.getElementById('action-add-fold') && !document.getElementById('action-add-fold').open), 'the Add action form starts folded behind one button');
+  await openFold('action-add-fold');
+  const typeSelect = page.locator('#action-editor select').first();
+  await typeSelect.selectOption('message').catch(() => {});
+  const messageField = page.locator('#action-fields input, #action-fields textarea').first();
+  await messageField.fill('handler says hi');
+  const before = requests.length;
+  await page.locator('#action-editor button:has-text("Add action"), #action-editor button.primary').first().click();
+  await page.waitForFunction(() => /On failure \(1\)/.test(document.querySelector('#action-editor h3')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  const post = requests.slice(before).find(r => r.url.endsWith('/actions'));
+  check(post && JSON.parse(post.body).slot === 'on_failure' && typeof JSON.parse(post.body).revision === 'number', 'the add request names the on_failure slot and carries the Draft revision', post && post.body);
+  check(/On failure \(1\)/.test(await page.locator('#action-editor h3').first().textContent()), 'the handler list now has one action');
+  await page.click('#action-slot-tab-actions');
+  await page.waitForFunction(() => /Actions \((\d+)\)/.test(document.querySelector('#action-editor h3')?.textContent || ''));
+  const after = await page.locator('#action-editor li.block, #action-editor .block[id^="action-block-"]').count();
+  check(after === primaryCount, 'the primary list is untouched by a handler edit', primaryCount + ' vs ' + after);
+  await page.screenshot({ path: out + '/02-trigger-handler-added.png' });
+
+  // keyboard: Tab onto the tabs and activate with Enter / Space
+  await page.focus('#action-slot-tab-actions');
+  await page.keyboard.press('Tab');
+  const focusedId = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  check(focusedId === 'action-slot-tab-on_failure', 'Tab moves focus to the next list tab', focusedId);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true');
+  check(true, 'Enter activates the focused tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => document.getElementById('action-slot-tab-on_error').getAttribute('aria-pressed') === 'true');
+  check(true, 'Space activates the next tab');
+  check(await page.evaluate(() => { const el = document.activeElement; const s = getComputedStyle(el); return el.id === 'action-slot-tab-on_error' && (s.outlineStyle !== 'none' || s.boxShadow !== 'none'); }), 'the focused tab has a visible focus indicator');
+  const axeTrigger = await violations('trigger');
+  console.log('axe (trigger):', axeTrigger.length ? axeTrigger.join('\n  ') : 'no violations');
+
+  // ---- 3. a console_command: steps and subcommands ----
+  await page.click('.tab[data-kind="commands"]');
+  await page.waitForTimeout(300);
+  await open('reload_all');
+  await page.waitForSelector('#nested-steps .block-editor');
+  await page.waitForSelector('#nested-subcommands .block-editor');
+  // The trigger above holds unsaved edits: editing another definition is refused until Discard or apply is chosen.
+  await page.locator('#nested-steps li.block').nth(1).locator('button[aria-label^="Move step"]').first().click();
+  await page.waitForFunction(() => /unsaved changes to trigger 'on-join'/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  check(/unsaved changes to trigger 'on-join'/.test(await page.evaluate(() => document.body.innerText)), 'editing another definition while a Draft holds edits is refused with the held and requested targets named');
+  check(await page.locator('#nested-steps li.block').count() === 2, 'and nothing was applied');
+  await page.locator('.draft-actions button:has-text("Discard")').click();
+  await page.locator('button:has-text("Discard draft")').click();
+  await page.waitForFunction(() => !document.querySelector('.draft-actions'), null, { timeout: 8000 });
+  check(true, 'Discard is the explicit decision that releases the held Draft');
+  await page.waitForSelector('#nested-steps .block-editor');
+  check(await page.locator('#nested-steps li.block').count() === 2, 'the step list shows the stored steps');
+  const stepKeys = await page.locator('#nested-steps li.block .step-key').allTextContents();
+  check(stepKeys.join(',') === '1,first', 'step keys are shown as stored', stepKeys.join(','));
+  check(await page.locator('#form-fields #field-to-run').count() === 0, 'to-run is not a text field of the command form');
+  await page.screenshot({ path: out + '/03-console-command.png' });
+
+  // an invalid step is refused by the server and nothing changes
+  await openFold('step-add-fold');
+  await page.selectOption('#step-executes-on', 'console');
+  await page.selectOption('#step-runs-on', 'velocity');
+  await page.fill('#step-command', '');
+  await page.locator('#nested-steps button:has-text("Add step")').click();
+  await page.waitForTimeout(400);
+  check(await page.locator('#nested-steps li.block').count() === 2, 'a step with a blank command is refused and the list is unchanged');
+
+  // dirty input preservation: type, then re-render the same panel by moving a step
+  await page.fill('#step-command', 'say typed but not saved');
+  await page.locator('#nested-steps li.block').nth(1).locator('button[aria-label^="Move step"]').first().click();
+  await page.waitForTimeout(500);
+  const kept = await page.inputValue('#step-command');
+  check(kept === 'say typed but not saved', 'text typed in the step form survives a redraw of the panel', kept);
+  check(await page.locator('#step-command.unsaved-input').count() === 1, 'and is marked as unsaved');
+  check(await page.locator('#nested-steps select.unsaved-input').count() === 0 && /^1 field keeps/.test(await page.locator('#toasts').innerText().catch(() => '')), 'only the field that was typed in is reported as unsaved, not the untouched selects');
+  await page.screenshot({ path: out + '/04-dirty-preserved.png' });
+  // submitting the form resets it instead of bringing the text back
+  await page.selectOption('#step-executes-on', 'player');
+  await page.locator('#nested-steps button:has-text("Add step")').click();
+  await page.waitForFunction(() => document.querySelectorAll('#nested-steps li.block').length === 3);
+  check(await page.inputValue('#step-command') === '' && await page.locator('#step-command.unsaved-input').count() === 0, 'a submitted step form is reset, its text does not come back as unsaved');
+
+  // subcommand rename in place
+  await page.locator('#nested-subcommands li.block').first().locator('button[aria-label^="Edit"]').click();
+  await page.waitForSelector('#sub-rename');
+  await page.fill('#sub-rename', 'fast');
+  await page.locator('#nested-subcommands button:has-text("Rename")').click();
+  await page.waitForSelector('#sub-row-fast');
+  check(await page.locator('#sub-row-quick').count() === 0, 'a subcommand is renamed in place');
+  check(/inactive, kept: aliases/.test(await page.locator('#sub-row-fast').innerText()), 'its ignored aliases are shown as inactive, kept');
+  const guarded = requests.filter(r => /\/(steps|subcommands)$/.test(r.url)).every(r => typeof JSON.parse(r.body).revision === 'number');
+  check(guarded, 'every step and subcommand write carries the Draft revision');
+
+  // revision conflict: another client changes the Draft, then this page writes with its old revision
+  const cookies = await context.cookies();
+  const sid = cookies.find(c => c.name === 'vc_session').value;
+  const session = await (await fetch(base + '/api/session', { headers: { cookie: 'vc_session=' + sid } })).json();
+  const bump = await fetch(base + '/api/commands/reload_all/steps', { method: 'POST', headers: { cookie: 'vc_session=' + sid, 'content-type': 'application/json', 'x-csrf-token': session.csrfToken }, body: JSON.stringify({ op: 'copy', key: '1' }) });
+  check(bump.status === 200, 'another client edits the same Draft');
+  const rowsBefore = await page.locator('#nested-steps li.block').count();
+  await page.locator('#nested-steps li.block').first().locator('button[aria-label^="Copy"]').click();
+  await page.waitForFunction(() => /changed elsewhere/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  check(/changed elsewhere/.test(await page.evaluate(() => document.body.innerText)), 'a stale write is refused with the "changed elsewhere" message and nothing is applied');
+  await page.waitForTimeout(600);
+  const rowsAfter = await page.locator('#nested-steps li.block').count();
+  check(rowsAfter === rowsBefore + 1, 'the page reloads the other client\'s version (one extra step) instead of overwriting it', rowsBefore + ' -> ' + rowsAfter);
+  await page.screenshot({ path: out + '/05-conflict.png' });
+  const axeConsole = await violations('console');
+  console.log('axe (console command):', axeConsole.length ? axeConsole.join('\n  ') : 'no violations');
+
+  // ---- M13a/M13b: offline Wiki and language switching ----
+  await page.click('#help-tab');
+  await page.waitForSelector('#wiki-article h2');
+  check(await page.locator('#help-tab').innerText() === 'Wiki' && await page.evaluate(() => document.documentElement.lang) === 'en', 'the shell starts in English and names the Wiki tab');
+  check(await page.locator('#wiki-article h2').first().innerText() === 'Overview and getting started', 'the Wiki opens on its overview page');
+  check(await page.locator('.wiki-nav-item').count() >= 15 && await page.locator('.wiki-nav .badge:has-text("Coming later")').count() === 0, 'the index lists every page, and none is still coming later (M17c)');
+  await page.screenshot({ path: out + '/06-wiki.png' });
+  const axeWiki = await violations('wiki');
+  console.log('axe (wiki):', axeWiki.length ? axeWiki.join('\n  ') : 'no violations');
+  await page.click('.wiki-nav-item[data-wiki-page="configs"]');
+  await page.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(await page.locator('#wiki-article table.wiki-table').count() === 1 && await page.locator('#wiki-article .wiki-page-toc a').count() >= 3, 'a page renders its table and an on-this-page list');
+  await page.locator('#wiki-article a.wiki-link:has-text("Message formats")').first().click();
+  await page.waitForFunction(() => /Message formats/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(await page.locator('.wiki-nav-item.active').getAttribute('data-wiki-page') === 'text-formats', 'an in-page link opens the linked page and marks it in the index');
+  await page.fill('#wiki-query', 'useLegacyColours');
+  await page.waitForFunction(() => /result/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(await page.locator('#wiki-article .wiki-index-list li').count() >= 1, 'local search finds pages by their text');
+  await page.fill('#wiki-query', 'zzqqxxnothing');
+  await page.waitForFunction(() => /0 results/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(/No page matches/.test(await page.locator('#wiki-article').innerText()), 'a search without hits shows a no-results state');
+  await page.fill('#wiki-query', '');
+  // ---- M17c: reference pages generated from the registries ----
+  await page.click('.wiki-nav-item[data-wiki-page="conditions"]');
+  await page.waitForSelector('#wiki-article .wiki-reference');
+  check(await page.locator('#wiki-article .wiki-ref-entry').count() >= 9 && await page.locator('#wiki-h-server').count() === 1 && await page.locator('#wiki-h-group-not').count() === 1,
+    'the Conditions page lists every condition and group from the registries, each under its own anchor');
+  check(/logged in with/.test(await page.locator('#wiki-article').innerText()) && /Provided by Velocity/.test(await page.locator('#wiki-article').innerText()),
+    'a condition reads with the editor\'s words, and one an integration provides says which (M17i: auth_method is core now)');
+  check(await page.locator('#wiki-article .wiki-ref-example .wiki-code').count() >= 6, 'every condition shows its example');
+  const axeReference = await violations('wiki-reference');
+  check(axeReference.length === 0, 'axe: no WCAG A/AA violation on a generated reference page', axeReference.join(' ; '));
+  for (const [id, title, count] of [['command-types', 'Command types', 6], ['action-types', 'Action types', 9], ['trigger-events', 'Trigger events', 8], ['placeholders', 'Placeholders and limits', 12]]) {
+    await page.click('.wiki-nav-item[data-wiki-page="' + id + '"]');
+    await page.waitForFunction(t => (document.querySelector('#wiki-article .wiki-reference h2') || {}).textContent === t, title);
+    check(await page.locator('#wiki-article .wiki-ref-entry').count() >= count, 'the ' + id + ' page is generated (' + count + ' entries or more)');
+  }
+  // M17h: the Placeholders page also lists every value a trigger run fills and the command parameters; events list theirs
+  {
+    const text = await page.locator('#wiki-article').innerText();
+    const want = ['%proxy_max_players%', '%proxy_online_mode%', '%proxy_mods%', '%previous_server%', '%command_args%', '%failure_reason%',
+      'Values of every trigger run', 'Values only some events fill', 'Values in on_failure and on_error', 'Command parameters'];
+    const missing = want.filter(w => text.indexOf(w) < 0);
+    check(missing.length === 0, 'M17h: the Placeholders page lists the proxy placeholders, the trigger, event and failure values and command parameters', missing.join(', '));
+    check(/Filled by on: kicked/.test(await page.locator('#wiki-article .wiki-ref-entry', { has: page.locator('.wiki-heading', { hasText: '%kick_reason%' }) }).first().innerText()), 'M17h: an event value names the event that fills it');
+    await page.click('.wiki-nav-item[data-wiki-page="trigger-events"]');
+    await page.waitForSelector('#wiki-h-kicked');
+    check(/Values for the actions: %kicked_from%, %kick_reason%/.test(await page.locator('#wiki-article .wiki-ref-entry', { has: page.locator('#wiki-h-kicked') }).first().innerText()), 'M17h: a trigger event lists the values it fills');
+  }
+  await page.fill('#wiki-query', 'bossbar');
+  await page.waitForFunction(() => /result/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  await page.locator('#wiki-article .wiki-index-list a.wiki-link', { hasText: 'Action types' }).first().click();
+  await page.waitForSelector('#wiki-h-bossbar');
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'wiki-h-bossbar', 'a search hit on a generated page opens it at the matching entry');
+  await page.fill('#wiki-query', '');
+  await page.click('.wiki-nav-item[data-wiki-page="conditions"]');
+  await page.waitForFunction(() => /Conditions/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+
+  const postsBeforeLocale = requests.length;
+  await page.selectOption('#locale-select', 'vi');
+  await page.waitForFunction(() => document.documentElement.lang === 'vi' && /Điều kiện/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Lệnh' && await page.locator('.wiki-nav-group').first().innerText() !== 'GETTING STARTED', 'switching to Vietnamese relabels the shell and the open Wiki page');
+  check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server');
+  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
+  await page.click('.wiki-nav-item[data-wiki-page="text-formats"]');
+  await page.waitForFunction(() => /Định dạng tin nhắn/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(true, 'Vietnamese Wiki pages load from the bundle');
+  const axeWikiVi = await violations('wiki-vi');
+  console.log('axe (wiki, vi):', axeWikiVi.length ? axeWikiVi.join('\n  ') : 'no violations');
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.lang === 'vi' && document.querySelector('#wiki-article h2'));
+  check(await page.inputValue('#locale-select') === 'vi' && /Định dạng tin nhắn/.test(await page.locator('#wiki-article h2').first().innerText()), 'the language and the open Wiki page survive a reload');
+  await page.click('.wiki-nav-item[data-wiki-page="trigger-events"]');
+  await page.waitForSelector('#wiki-h-join');
+  check(/Người chơi vào mạng/.test(await page.locator('#wiki-article').innerText()) && /Chạy cho người chơi/.test(await page.locator('#wiki-article').innerText()),
+    'a generated page reads in Vietnamese: registry text by key, page text from the language file');
+  // Step 3: registry text (event labels, settings groups, condition phrases) follows the language too.
+  await page.click('.tab[data-kind="triggers"]');
+  await open('on-join');
+  // M17g: an existing trigger shows its events as chips; the list is folded but still holds every event.
+  await page.waitForSelector('#trigger-event-chips .event-chip');
+  const eventLabels = await page.locator('#trigger-settings .event-card-label strong').allTextContents();
+  check(eventLabels.indexOf('Người chơi vào mạng') >= 0, 'event labels from the registry are Vietnamese', eventLabels.join(' | '));
+  check(await page.locator('#trigger-settings .event-card-id', { hasText: 'join' }).first().textContent() === 'join', 'event ids stay untranslated');
+  const settingsText = await page.locator('#trigger-settings').innerText();
+  check(/Giới hạn theo người chơi/.test(settingsText), 'settings group names from the registry are Vietnamese');
+  // Step 5: the screen's own text (stage headings, buttons, flow summary) is Vietnamese too.
+  const detailText = await page.locator('#detail').innerText();
+  check(/Khi nào chạy/i.test(detailText) && /Làm gì/i.test(detailText), "the trigger screen's own headings are Vietnamese", detailText.slice(0, 200));
+  check(!/When it runs|What it does|Nothing happens when this runs/i.test(detailText), 'no English heading is left on the trigger screen');
+  await page.click('#help-tab');
+  await page.selectOption('#locale-select', 'en');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Commands', 'switching back restores English');
+
+  // A language added only as a file in the server's lang/ folder.
+  check(await page.locator('#locale-select option[value="de"]').innerText() === 'Deutsch', 'a language file dropped into lang/ appears in the picker under its own name');
+  await page.click('#help-tab');
+  await page.click('.wiki-nav-item[data-wiki-page="overview"]');
+  await page.selectOption('#locale-select', 'de');
+  await page.waitForFunction(() => document.documentElement.lang === 'de' && /Überblick/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Befehle' && await page.locator('.tab[data-kind="triggers"]').innerText() === 'Triggers',
+    'its translated messages are used and the untranslated ones fall back to English');
+  check(/Sprachordner des Servers/.test(await page.locator('#wiki-article').innerText()), 'a Wiki page from lang/wiki/<code>/ is shown');
+  await page.click('.wiki-nav-item[data-wiki-page="configs"]');
+  await page.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+  check(/not translated yet/.test(await page.locator('#wiki-article').innerText()), 'a Wiki page it does not have falls back to English with a note');
+  await page.selectOption('#locale-select', 'en');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+
+  await fetch(base + '/__mock/mode/nowiki');
+  await page.reload();
+  await page.waitForSelector('#help-host .error, #help-host [role="alert"], #help-host button', { timeout: 8000 }).catch(() => {});
+  check(/could not be loaded/.test(await page.locator('#help-host').innerText()), 'a missing Wiki shows a clear message');
+  await page.click('.tab[data-kind="commands"]');
+  await page.waitForSelector('#list li');
+  check(await page.locator('#list li').count() > 0, 'the rest of Weditor keeps working without the Wiki');
+  await fetch(base + '/__mock/mode/ok');
+
+  // ---- M17a: the seamless layout fits a phone and a desktop ----
+  for (const width of [390, 1440]) {
+    const lctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const lp = await lctx.newPage();
+    lp.on('pageerror', e => errors.push(String(e)));
+    await lp.goto(base + '/dev-login');
+    await lp.waitForSelector('#workspace:not(.hidden)');
+    const tabs = [['commands', '.tab[data-kind="commands"]'], ['triggers', '.tab[data-kind="triggers"]'], ['configs', '#configs-tab'], ['backups', '#backups-tab'], ['wiki', '#help-tab']];
+    const wide = [];
+    for (const [name, selector] of tabs) {
+      await lp.click(selector);
+      await lp.waitForTimeout(500);
+      const overflow = await lp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) wide.push(name + ' +' + overflow + 'px');
+    }
+    check(wide.length === 0, 'at ' + width + 'px no tab makes the page wider than the window', wide.join(', '));
+
+    await lp.click('#configs-tab');
+    await lp.waitForSelector('.config-field');
+    const fields = await lp.evaluate(() => Array.from(document.querySelectorAll('.config-field')).map(field => {
+      const copy = field.querySelector('.config-field-copy').getBoundingClientRect();
+      const control = field.querySelector('.config-field-control').getBoundingClientRect();
+      return { name: (field.querySelector('label') || {}).textContent, copyBottom: copy.bottom, copyRight: copy.right, controlTop: control.top, controlLeft: control.left };
+    }));
+    if (width === 390) {
+      const squeezed = fields.filter(f => f.controlTop < f.copyBottom - 0.5);
+      check(fields.length > 0 && squeezed.length === 0, 'on a phone each Configs control sits below its description, not over it', squeezed.map(f => f.name).join(', '));
+    } else {
+      const stacked = fields.filter(f => f.controlLeft < f.copyRight - 0.5);
+      check(fields.length > 0 && stacked.length === 0, 'on a desktop each Configs control sits beside its description', stacked.map(f => f.name).join(', '));
+    }
+
+    await lp.click('.tab[data-kind="commands"]');
+    await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await lp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }));
+    await lp.evaluate(() => loadSession());
+    await lp.waitForSelector('#draft-panel:not(.hidden)');
+    await lp.waitForTimeout(400);
+    const bar = await lp.evaluate(() => {
+      const r = document.getElementById('draft-panel').getBoundingClientRect();
+      const info = document.querySelector('#draft-panel .draft-info').getBoundingClientRect();
+      return { left: r.left, right: r.right, bottom: r.bottom, infoLeft: info.left, w: window.innerWidth, h: window.innerHeight };
+    });
+    check(bar.left === 0 && bar.right === bar.w && bar.bottom === bar.h && bar.infoLeft >= 0, 'at ' + width + 'px the draft bar is docked to the bottom edge and fully on screen', JSON.stringify(bar));
+    await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+
+    // ---- M17b ----
+    const openFoldIn = async (pg, id) => {
+      if (!(await pg.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await pg.click('#' + id + ' > summary');
+    };
+    const lviolations = async (label) => {
+      await lp.waitForTimeout(700);
+      await lp.evaluate(axeSource);
+      const res = await lp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+      return res.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ') + ' @' + label);
+    };
+    if (width === 390) {
+      check(await lp.evaluate(() => getComputedStyle(document.querySelector('.topbar')).position) === 'static', 'on a phone the top bar scrolls away with the page');
+      for (const locale of ['en', 'vi']) {
+        await lp.selectOption('#locale-select', locale);
+        await lp.waitForFunction(l => document.documentElement.lang === l, locale);
+        const cut = await lp.evaluate(() => {
+          const row = document.querySelector('.tabs').getBoundingClientRect();
+          return Array.from(document.querySelectorAll('.tabs > button')).filter(b => { const r = b.getBoundingClientRect(); return r.left < row.left - 0.5 || r.right > row.right + 0.5; }).map(b => b.textContent);
+        });
+        check(cut.length === 0, 'on a phone every tab is fully visible (' + locale + ')', cut.join(', '));
+      }
+      await lp.selectOption('#locale-select', 'en');
+      await lp.waitForFunction(() => document.documentElement.lang === 'en');
+      await lp.evaluate(() => { const t = document.querySelector('.tabs'); t.style.width = '300px'; syncTabsOverflow(); });
+      check(await lp.evaluate(() => document.querySelector('.tabs').classList.contains('more-after')), 'a tab row that does not fit fades on the side that hides more tabs');
+      await lp.evaluate(() => { const t = document.querySelector('.tabs'); t.style.width = ''; syncTabsOverflow(); });
+
+      await lp.click('#help-tab');
+      await lp.waitForSelector('#wiki-article h2');
+      const folded = await lp.evaluate(() => ({
+        toggle: getComputedStyle(document.getElementById('wiki-pages-toggle')).display !== 'none',
+        expanded: document.getElementById('wiki-pages-toggle').getAttribute('aria-expanded'),
+        listHidden: getComputedStyle(document.getElementById('wiki-pages')).display === 'none',
+        current: document.getElementById('wiki-pages-current').textContent,
+        titleBottom: document.querySelector('#wiki-article h2').getBoundingClientRect().bottom,
+        h: window.innerHeight
+      }));
+      check(folded.toggle && folded.expanded === 'false' && folded.listHidden && folded.current.length > 0, 'on a phone the Wiki page list is folded behind a button that names the open page', JSON.stringify(folded));
+      check(folded.titleBottom <= folded.h, 'on a phone the Wiki page title is on the first screen', JSON.stringify(folded));
+      const axeWikiPhone = await lviolations('wiki-phone');
+      await lp.click('#wiki-pages-toggle');
+      check(await lp.evaluate(() => getComputedStyle(document.getElementById('wiki-pages')).display !== 'none' && document.getElementById('wiki-pages-toggle').getAttribute('aria-expanded') === 'true'), 'the button opens the page list');
+      await lp.click('.wiki-nav-item[data-wiki-page="configs"]');
+      await lp.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
+      check(await lp.evaluate(() => getComputedStyle(document.getElementById('wiki-pages')).display === 'none' && /Configs tab/.test(document.getElementById('wiki-pages-current').textContent)), 'choosing a page folds the list again and the button names the new page');
+
+      await lp.click('.tab[data-kind="commands"]');
+      await lp.click('.explorer-header-actions button[aria-label="Import YAML"]');
+      await lp.waitForSelector('#import-paste');
+      const fileButton = await lp.evaluate(() => getComputedStyle(document.getElementById('import-file'), '::file-selector-button').backgroundColor);
+      check(fileButton !== 'rgb(239, 239, 239)' && fileButton !== 'rgba(0, 0, 0, 0)', 'the Import file picker is styled like the other buttons', fileButton);
+      const axeImportPhone = await lviolations('import-phone');
+      check(axeWikiPhone.length === 0 && axeImportPhone.length === 0, 'axe: no WCAG A/AA violation on the folded Wiki and the Import dialog on a phone', [...axeWikiPhone, ...axeImportPhone].join(' ; '));
+      await lp.evaluate(() => api('/api/import/cancel', { method: 'POST', body: {} }).catch(() => {}));
+    } else {
+      await lp.click('.tab[data-kind="commands"]');
+      const edges = await lp.evaluate(() => {
+        const search = document.querySelector('.workspace > .searchbar .search-field').getBoundingClientRect();
+        const list = document.getElementById('list').getBoundingClientRect();
+        return { searchRight: search.right, listRight: list.right };
+      });
+      check(edges.searchRight <= edges.listRight, 'on a desktop the search box stays within the Explorer it filters', JSON.stringify(edges));
+      // M17c: the editors link to the reference and show the same registry text.
+      await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
+      await lp.waitForSelector('#detail h2:has-text("welcome")');
+      await openFoldIn(lp, 'action-add-fold');
+      await lp.waitForSelector('#action-form .type-hint, .add-form .type-hint');
+      const hint = await lp.locator('.add-form .type-hint').first().innerText();
+      check(/Chat message/.test(hint) && /In the Wiki/.test(hint), 'the action type picker names the chosen type as the Wiki does, with a link to it', hint);
+      await lp.click('.tab[data-kind="triggers"]');
+      await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
+      await lp.waitForSelector('.event-chip[data-event="join"] .wiki-ref-link');
+      await lp.click('.event-chip[data-event="join"] .wiki-ref-link');
+      await lp.waitForSelector('#wiki-h-join');
+      await lp.waitForTimeout(300);
+      check(await lp.evaluate(() => document.activeElement && document.activeElement.id) === 'wiki-h-join' && await lp.locator('#help-tab.active').count() === 1,
+        'a chosen event links to its entry in the Wiki');
+      check(!(await lp.evaluate(() => document.getElementById('trigger-event-join') && document.getElementById('trigger-event-join').checked === false)), 'following the link does not change the event choice');
+      await lp.click('.tab[data-kind="commands"]');
+      await lp.click('#configs-tab');
+      await lp.waitForSelector('.config-field');
+      const widest = await lp.evaluate(() => Math.max.apply(null, Array.from(document.querySelectorAll('.config-field')).map(f => f.getBoundingClientRect().width)));
+      check(widest <= 980, 'on a wide screen a Configs row stays within 980px', String(widest));
+      check(await lp.evaluate(() => { const shadow = el => getComputedStyle(el).boxShadow; return shadow(document.getElementById('list')) === 'none' && shadow(document.getElementById('detail')) === 'none'; }), 'the Explorer and detail panes are split by a hairline, without a card shadow');
+    }
+    await lp.selectOption('#locale-select', 'vi');
+    await lp.waitForFunction(() => document.documentElement.lang === 'vi');
+    check(await lp.evaluate(() => [reviewChangeKind('ADDED'), reviewChangeKind('CHANGED'), reviewChangeKind('REMOVED')].join(',')) === 'thêm,sửa,xoá', 'the Review change kind is shown in the page language, not as the server enum');
+    await lp.selectOption('#locale-select', 'en');
+    await lctx.close();
+  }
+
+  // ---- the Explorer: smart fold-all, drag/keyboard width, the slim rail and Ctrl+B ----
+  {
+    const ectx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const ep = await ectx.newPage();
+    ep.on('pageerror', e => errors.push(String(e)));
+    await ep.goto(base + '/dev-login');
+    await ep.waitForSelector('#workspace:not(.hidden)');
+    await ep.waitForSelector('#list .explorer-file-toggle');
+    const openFiles = () => ep.locator('#list .explorer-file-toggle[aria-expanded="true"]').count();
+    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: one button folds every file while some are open');
+    await ep.click('#list .explorer-fold-all');
+    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Expand all files' && (await openFiles()) === 0, 'Explorer: after folding, the same button offers to unfold all');
+    await ep.click('#list .explorer-fold-all');
+    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: unfolding opens the files again');
+    // the file holding the open definition stays open when everything else folds
+    await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await ep.waitForSelector('#detail h2:has-text("welcome")');
+    await ep.waitForTimeout(300);
+    await ep.click('#list .explorer-fold-all');
+    check((await openFiles()) === 1, 'Explorer: folding keeps the file of the open definition unfolded', String(await openFiles()));
+
+    const listWidth = () => ep.evaluate(() => Math.round(document.getElementById('list').getBoundingClientRect().width));
+    const before = await listWidth();
+    await ep.focus('#explorer-resizer');
+    await ep.keyboard.press('ArrowRight');
+    await ep.waitForTimeout(250);
+    const grown = await listWidth();
+    check(grown === before + 16 && await ep.getAttribute('#explorer-resizer', 'aria-valuenow') === String(grown), 'Explorer: the arrow keys widen it by 16px and the separator reports the width', before + ' -> ' + grown);
+    const box = await ep.locator('#explorer-resizer').boundingBox();
+    await ep.mouse.move(box.x + box.width / 2, box.y + 200);
+    await ep.mouse.down();
+    await ep.mouse.move(430, box.y + 200, { steps: 5 });
+    await ep.mouse.up();
+    await ep.waitForTimeout(250);
+    const dragged = await listWidth();
+    check(Math.abs(dragged - 430) <= 24, 'Explorer: dragging the edge sets the width', String(dragged));
+    await ep.reload();
+    await ep.waitForSelector('#list .explorer-file-toggle');
+    check(Math.abs((await listWidth()) - dragged) <= 2, 'Explorer: the dragged width is remembered after a reload');
+    await ep.focus('#explorer-resizer');
+    await ep.keyboard.press('Enter');
+    await ep.waitForTimeout(250);
+    check((await listWidth()) <= 310 && (await listWidth()) >= 260, 'Explorer: Enter on the separator restores the default width', String(await listWidth()));
+
+    // dragging it shut folds it into the rail, which keeps the Commands / Triggers switch
+    const box2 = await ep.locator('#explorer-resizer').boundingBox();
+    await ep.mouse.move(box2.x + box2.width / 2, box2.y + 200);
+    await ep.mouse.down();
+    await ep.mouse.move(40, box2.y + 200, { steps: 6 });
+    await ep.mouse.up();
+    await ep.waitForTimeout(300);
+    check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 46, 'Explorer: dragging it narrow folds it into the slim rail', String(await listWidth()));
+    const kindButtons = ep.locator('#list .explorer-rail-kind');
+    check(await kindButtons.count() === 2 && await kindButtons.first().isVisible() && await ep.locator('#list .explorer-fold-all').isHidden(), 'Explorer: the rail shows the Commands / Triggers switch and hides the file tools');
+    const railBox = await ep.locator('#explorer-resizer').boundingBox();
+    check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - 44) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
+    await ep.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
+    await ep.mouse.down();
+    await ep.mouse.move(380, railBox.y + 200, { steps: 8 });
+    await ep.mouse.up();
+    await ep.waitForTimeout(300);
+    check(await ep.locator('.columns.explorer-collapsed').count() === 0 && Math.abs((await listWidth()) - 380) <= 24, 'Explorer: dragging the rail edge out opens it to that width', String(await listWidth()));
+    await ep.keyboard.press('Control+b');
+    await ep.waitForTimeout(300);
+    await kindButtons.nth(1).click();
+    await ep.waitForTimeout(400);
+    check(await ep.locator('#list .explorer-rail-kind[aria-pressed="true"]').getAttribute('aria-label') === 'Triggers' && await ep.locator('.tab[data-kind="triggers"].active').count() === 1, 'Explorer: a rail button switches between Commands and Triggers');
+    await ep.keyboard.press('Control+b');
+    await ep.waitForTimeout(300);
+    check(await ep.locator('.columns.explorer-collapsed').count() === 0 && (await listWidth()) >= 220, 'Explorer: Ctrl+B shows it again');
+    await ep.keyboard.press('Control+b');
+    await ep.waitForTimeout(300);
+    check(await ep.locator('.columns.explorer-collapsed').count() === 1, 'Explorer: Ctrl+B hides it');
+    await ep.locator('#list').click({ position: { x: 22, y: 400 } });
+    await ep.waitForTimeout(300);
+    check(await ep.locator('.columns.explorer-collapsed').count() === 0, 'Explorer: the empty part of the rail brings it back');
+    await ectx.close();
+  }
+
+  // ---- M17g: "When it runs" — chips, a searchable list, hidden locked events, values, the event's own settings ----
+  {
+    const gctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const gp = await gctx.newPage();
+    gp.on('pageerror', e => errors.push(String(e)));
+    await gp.goto(base + '/dev-login');
+    await gp.waitForSelector('#workspace:not(.hidden)');
+    await gp.click('.tab[data-kind="triggers"]');
+    await gp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
+    check(!(await gp.locator('#trigger-event-picker').isVisible()) && /Add event/.test(await gp.locator('#trigger-events-toggle').innerText()),
+      'M17g A: a trigger with an event shows it as a chip, with the list closed and "Add event" beside it');
+    const folded = await gp.evaluate(() => document.querySelector('.trigger-when').getBoundingClientRect().height);
+    check(folded < 400, 'M17g A: the folded "When it runs" step is short', String(Math.round(folded)) + 'px');
+    check(await gp.locator('#trigger-event-chips .event-chip-remove').first().isHidden(), 'M17g A: the only chosen event cannot be removed from its chip');
+
+    // the chip is the picker: it opens a floating list to swap its event; "Add event" sits right beside the chips
+    const joinPick = gp.locator('#trigger-event-chips .event-chip[data-event="join"] .event-chip-pick');
+    const beside = await gp.evaluate(() => {
+      const chip = document.querySelector('#trigger-event-chips .event-chip:last-child').getBoundingClientRect();
+      const add = document.getElementById('trigger-events-toggle').getBoundingClientRect();
+      return { gap: Math.round(add.left - chip.right), sameRow: Math.abs((add.top + add.bottom) / 2 - (chip.top + chip.bottom) / 2) < 6 };
+    });
+    check(beside.sameRow && beside.gap >= 0 && beside.gap <= 24, 'picker: "Add event" sits right beside the last chip', JSON.stringify(beside));
+    check(await gp.locator('#stage-when .stage-title').isHidden() && await gp.locator('#stage-when .stage-detail').isVisible(),
+      'picker: the open step does not repeat the event name above its chip');
+    const limitsTop = () => gp.evaluate(() => Math.round(document.querySelector('details[data-flow-group="Per-player limits"] > summary').getBoundingClientRect().top + window.scrollY));
+    // let the redraw that follows the last tick settle first, so only the opening of the list is measured
+    await gp.waitForTimeout(800);
+    const topBefore = await limitsTop();
+    await joinPick.click();
+    check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search'
+          && /Replace "A player joins"/.test(await gp.locator('#trigger-event-picker-title').innerText()) && await joinPick.getAttribute('aria-expanded') === 'true',
+      'picker: a chip opens the list to replace its event, with the cursor in the search box');
+    check(await limitsTop() === topBefore, 'picker: the open list floats, so the settings below do not move', topBefore + ' -> ' + await limitsTop());
+    const listBox = await gp.evaluate(() => { const scroll = document.querySelector('.event-picker-scroll'); return { h: Math.round(document.getElementById('trigger-event-picker').getBoundingClientRect().height), scrolls: scroll.scrollHeight > scroll.clientHeight }; });
+    check(listBox.h <= 460 && listBox.scrolls, 'picker: the list has a fixed height and scrolls inside', JSON.stringify(listBox));
+    check(await gp.locator('#trigger-event-schedule').isEnabled(), 'picker: while the only event is being replaced, no event is locked out');
+    await gp.keyboard.press('Escape');
+    check(await gp.locator('#trigger-event-picker').isHidden() && await gp.evaluate(() => document.activeElement && document.activeElement.classList.contains('event-chip-pick')),
+      'picker: Esc closes the list and returns to the chip');
+    await joinPick.click();
+    await gp.locator('#detail h2').first().click();
+    check(await gp.locator('#trigger-event-picker').isHidden(), 'picker: a click outside closes the list');
+    await joinPick.click();
+    await gp.click('label[for="trigger-event-first_join"]');
+    check(await gp.locator('#trigger-event-picker').isHidden() && (await gp.locator('#trigger-event-chips .event-chip').evaluateAll(c => c.map(x => x.dataset.event))).join() === 'first_join',
+      'picker: picking another event swaps the chip and closes the list');
+    await gp.waitForTimeout(1500);
+    check(await gp.locator('#trigger-event-picker').isHidden() && await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"]').count() === 1, 'picker: the swap is saved and the list stays closed');
+    await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"] .event-chip-pick').click();
+    await gp.click('label[for="trigger-event-join"]');
+    await gp.waitForTimeout(1500);
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
+
+    await gp.click('#trigger-events-toggle');
+    check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search',
+      'M17g B: "Add event" opens the list and puts the cursor in the search box');
+    const families = await gp.locator('#trigger-events .event-family-title').allInnerTexts();
+    check(families.indexOf('Joining and leaving') >= 0 && families.indexOf('While playing') >= 0, 'M17g B: player events are split into two groups', families.join(' | '));
+    await gp.fill('#trigger-event-search', 'kick');
+    const visibleRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
+    check(visibleRows.length === 1 && visibleRows[0] === 'kicked', 'M17g B: searching "kick" leaves only the kicked event', visibleRows.join(','));
+    await gp.fill('#trigger-event-search', 'zzzz');
+    check(await gp.locator('#trigger-events-nomatch').isVisible(), 'M17g B: a search with no match says so');
+    await gp.fill('#trigger-event-search', '');
+    const kickedDesc = gp.locator('.event-row[data-event="kicked"] .event-card-desc');
+    check((await kickedDesc.locator('code').count()) === 0 && !/%kicked_from%/.test(await kickedDesc.innerText()), 'M17g F: a row shows one short sentence, the details stay in its tooltip');
+    check(await gp.locator('.event-row[data-event="command"] .event-card-desc').count() === 1, 'M17g F: every event has its sentence');
+
+    check(await gp.locator('.event-row[data-event="schedule"]').isHidden() && await gp.locator('#trigger-event-schedule').isDisabled(),
+      'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
+    const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
+    check(/^3 event\(s\) run once for the whole proxy/.test(lockedNote) && /A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and why', lockedNote);
+    await gp.click('.event-show-locked');
+    check(await gp.locator('.event-row[data-event="schedule"]').isVisible(), 'M17g C: "Show" lists them, locked');
+    await gp.click('.event-show-locked');
+
+    await gp.click('label[for="trigger-event-first_join"]');
+    await gp.waitForTimeout(150);
+    check(await gp.locator('#trigger-events-any').isVisible() && /any of these/.test(await gp.locator('#trigger-events-any').innerText()), 'M17g H: two events say the trigger runs on any of them');
+    check(await gp.locator('#trigger-events-moment').isVisible() && /same moment/.test(await gp.locator('#trigger-events-moment').innerText()), 'M17g H: join with first_join warns right there');
+    check(await gp.locator('#trigger-event-chips .event-chip-remove').first().isVisible(), 'M17g A: with two events each chip can remove its event');
+    await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"] .event-chip-remove').click();
+    await gp.waitForTimeout(150);
+    check(!(await gp.locator('#trigger-event-first_join').isChecked()) && await gp.locator('#trigger-events-moment').isHidden(), 'M17g A: the chip\'s × removes the event');
+    await gp.waitForTimeout(900);
+    let found = [];
+    if (axeSource) { await gp.evaluate(axeSource); found = (await gp.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations.map(v => v.id + ': ' + v.nodes.slice(0, 4).map(n => n.target.join(' ') + ' ' + (n.any[0] && n.any[0].message || '')).join(' ;; ')))); }
+    check(found.length === 0, 'M17g: no accessibility violations with the event list open' + (axeSource ? '' : ' (axe-core not installed, skipped)'), found.join(' | '));
+
+    // follow-up: the search box is never unsaved text; a recovered event tick is applied, not left in the folded list
+    await gp.fill('#trigger-event-search', 'kick');
+    check(await gp.locator('#trigger-event-search').getAttribute('data-unsaved-input') === null
+          && await gp.evaluate(() => !collectDirtyInputs().hosts['trigger-settings']), 'M17g: text in the event search box is not unsaved input and is never offered for recovery');
+    await gp.fill('#trigger-event-search', '');
+    await gp.click('#trigger-events-toggle');
+    const restored = await gp.evaluate(() => {
+      const box = document.getElementById('trigger-event-first_join');
+      return applyRecoveredItem({ host: 'trigger-settings', id: box.id, v: true, b: baselineToken(box) }, null);
+    });
+    await gp.waitForTimeout(200);
+    check(restored === 'ok' && await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"]').count() === 1,
+      'M17g: Restore of an event tick shows it as a chip at once, with the list folded');
+    await gp.waitForTimeout(1500);
+    await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"] .event-chip-remove').click();
+    await gp.waitForTimeout(1500);
+    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
+
+    // follow-up: a setting only one of the chosen events reads says so; many chips stay compact
+    await gp.click('label[for="trigger-event-server_switch"]');
+    await gp.waitForTimeout(1500);
+    await gp.waitForSelector('#trigger-field-from');
+    // the tick was recorded for recovery before the save made it the baseline; that stale copy must not come back as a banner
+    check(await gp.locator('#recovery-banner').count() === 0 && !/Unsaved text from before the reload/.test(await gp.evaluate(() => document.body.innerText))
+      && await gp.evaluate(() => document.querySelectorAll('[data-unsaved-input=true]').length === 0),
+      'adding an event does not offer a recovery banner for a tick that was saved');
+    const scopeNote = gp.locator('.trigger-settings-group:has(#trigger-field-from) .event-scope-note');
+    check(await scopeNote.isVisible() && /^Only for A player changes server\. A player joins: these settings are ignored\./.test(await scopeNote.innerText()),
+      'M17g: From/To say they only apply to the server switch, and that the join ignores them', await scopeNote.count() ? await scopeNote.innerText() : 'none');
+    check(await gp.locator('#trigger-event-chips.event-chips-many').count() === 1 && await gp.locator('#trigger-event-chips .event-chip .event-card-id').first().isHidden(),
+      'M17g: with several events the chips drop the id and the Wiki link (shown on hover)');
+    const chipRows = await gp.evaluate(() => { const tops = new Set(Array.from(document.querySelectorAll('#trigger-event-chips .event-chip')).map(c => Math.round(c.getBoundingClientRect().top))); return tops.size; });
+    check(chipRows === 1, 'M17g: two chosen events fit on one row', String(chipRows));
+
+    // follow-up: Review & apply opened while the Wiki is shown replaces the Wiki instead of sharing the screen with it
+    await gp.click('#help-tab');
+    await gp.waitForSelector('#help-host:not(.hidden)');
+    await gp.locator('#draft-panel button.primary').click();
+    await gp.waitForSelector('#review-host:not(.hidden) h2');
+    check(await gp.locator('#help-host').isHidden() && await gp.locator('#help-tab.active').count() === 0, 'M17g: Review & apply from the Wiki closes the Wiki first');
+    await gp.locator('#draft-panel button:has-text("Discard")').click();
+    const confirmDiscard = gp.locator('.confirm-dialog button:has-text("Discard"), dialog button:has-text("Discard")');
+    if (await confirmDiscard.count()) await confirmDiscard.first().click();
+    await gp.waitForTimeout(500);
+
+    // a disabled trigger dims its cards; the floating event list must still sit above the cards below it
+    const wasOn = await gp.getAttribute('#enabled-toggle', 'aria-checked') === 'true';
+    if (wasOn) await gp.click('#enabled-toggle');
+    await gp.waitForSelector('.stages.is-off', { timeout: 6000 }).catch(() => {});
+    await gp.waitForTimeout(500);
+    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
+    await gp.waitForTimeout(400);
+    const pickerTop = await gp.evaluate(() => {
+      const p = document.getElementById('trigger-event-picker'); p.scrollIntoView({ block: 'start' });
+      const r = p.getBoundingClientRect();
+      const hits = [0.5, 0.9, 0.98].map(f => { const h = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height * f, window.innerHeight - 2)); return !!h && p.contains(h); });
+      const card = p.closest('.stage-card');
+      // a dimmed card is a stacking context that would trap the list under the next card, so the open one must not be dimmed
+      return { inside: hits.every(Boolean) && !!card && getComputedStyle(card).opacity === '1', hits: hits, off: !!document.querySelector('.stages.is-off') };
+    });
+    check(pickerTop.off && pickerTop.inside, 'a disabled trigger: the floating event list stays above the cards below it', JSON.stringify(pickerTop));
+    if (wasOn) { await gp.click('#enabled-toggle'); await gp.waitForTimeout(1200); }
+    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
+
+    await gp.locator('#list').getByText('on-command', { exact: true }).first().click();
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="command"]');
+    const values = await gp.locator('#trigger-event-values code').allInnerTexts();
+    check(values.join(' ') === '%command% %command_args%', 'M17g E: the values the chosen event fills are listed', values.join(' '));
+    const spots = await gp.evaluate(() => {
+      const top = sel => { const n = document.querySelector(sel); return n ? n.getBoundingClientRect().top : -1; };
+      return { chips: top('#trigger-event-chips'), commands: top('#trigger-field-commands'), limits: top('details[data-flow-group="Per-player limits"] > summary') };
+    });
+    check(spots.chips >= 0 && spots.commands > spots.chips && spots.commands < spots.limits && spots.commands - spots.chips < 260,
+      "M17g D: the event's own settings sit right under its chip, before the limits", JSON.stringify(spots));
+    const limits = gp.locator('details[data-flow-group="Per-player limits"]');
+    check(await limits.count() === 1 && await limits.evaluate(d => !d.open) && /^Per-player limits \(optional\)$/.test(await limits.locator('summary').innerText()),
+      'M17g: Per-player limits is optional and folded while the trigger has no limit', await limits.count() ? await limits.locator('summary').innerText() : 'none');
+    await limits.locator('summary').click();
+    check(await gp.locator('#trigger-field-max_times').isVisible(), 'M17g: Per-player limits opens on demand');
+    // a set limit is listed on the limits' own summary, and only there
+    await gp.fill('#trigger-field-cooldown', '10s');
+    await gp.locator('#trigger-field-cooldown').press('Tab');
+    await gp.waitForTimeout(1500);
+    const limitsSummary = await gp.locator('details[data-flow-group="Per-player limits"] > summary').innerText();
+    const onlyWhenSummary = await gp.locator('details[data-flow-group="Only when"] > summary').innerText();
+    check(/Cooldown: 10s/.test(limitsSummary) && !/Cooldown/.test(onlyWhenSummary),
+      'M17g: a group\'s summary lists only its own settings (the cooldown is not shown on Only when)', limitsSummary + ' | ' + onlyWhenSummary);
+    await gp.fill('#trigger-field-cooldown', '');
+    await gp.locator('#trigger-field-cooldown').press('Tab');
+    await gp.waitForTimeout(1500);
+    const example = await gp.locator('#trigger-field-max_times').getAttribute('placeholder');
+    check(example === 'e.g. 3', 'M17g G: an empty limit reads "e.g. 3", not as a value', String(example));
+
+    await gp.setViewportSize({ width: 390, height: 844 });
+    await gp.click('#trigger-events-toggle');
+    await gp.waitForTimeout(200);
+    const overflow = await gp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const searchBox = await gp.locator('#trigger-event-search').boundingBox();
+    check(overflow <= 0 && searchBox && searchBox.x >= 0 && searchBox.x + searchBox.width <= 390, 'M17g: on a phone the open list and its search box fit the screen', 'overflow ' + overflow);
+    await gctx.close();
+  }
+
+  // Chromium logs every 4xx answer as a console error; the run makes some on purpose (refused writes), so only
+  // script errors and other console errors count.
+  const unexpected = errors.filter(e => !/Failed to load resource: the server responded with a status of 4\d\d/.test(e));
+  check(unexpected.length === 0, 'no script errors or unexpected console errors during the run', unexpected.slice(0, 3).join(' || '));
+  check(results.length > 0 && axeTrigger.length === 0 && axeConsole.length === 0 && axeWiki.length === 0 && axeWikiVi.length === 0, 'no WCAG 2 A/AA violations (axe-core) on the trigger, console command and Wiki screens', [...axeTrigger, ...axeConsole, ...axeWiki, ...axeWikiVi].join('; '));
+  await browser.close();
+  const failed = results.filter(r => !r.ok).length;
+  fs.writeFileSync(out + '/results.json', JSON.stringify({ results, axe: { trigger: axeTrigger, console: axeConsole, wiki: axeWiki, wikiVi: axeWikiVi } }, null, 1));
+  console.log('\nbrowser acceptance: ' + (results.length - failed) + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error('HARNESS ERROR', e); stopServer(); process.exit(2); }); }, 40);

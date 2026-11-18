@@ -1,0 +1,313 @@
+package com.bachcter.velocityconduit;
+
+import com.velocitypowered.api.command.CommandManager;
+import com.bachcter.velocityconduit.actions.ChainSettings;
+import com.bachcter.velocityconduit.configs.ConfigManager;
+import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.triggers.TriggerManager;
+import com.bachcter.velocityconduit.triggers.TriggerSet;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.types.BaseCommand;
+import com.bachcter.velocityconduit.types.CommandFactory;
+import com.bachcter.velocityconduit.util.CommandRegisterer;
+import com.bachcter.velocityconduit.util.CommandValidator;
+import com.bachcter.velocityconduit.util.Problems;
+import com.bachcter.velocityconduit.util.StartupConsole;
+import com.bachcter.velocityconduit.util.Usefuls;
+import com.bachcter.velocityconduit.web.WebServer;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+public class CommandsManager {
+   VelocityConduit plugin;
+   List<BaseCommand> commands;
+   private final Map<String, List<BaseCommand>> subcommands = new LinkedHashMap<>();
+
+   private final RegistrySet registries;
+
+   public CommandsManager(VelocityConduit plugin, RegistrySet registries) {
+      this.registries = registries;
+      this.commands = new ArrayList<>();
+      this.plugin = plugin;
+      StartupConsole.section(Messages.server("log.load.definitionLoading"));
+      StartupConsole.progress(Messages.server("log.load.loading"));
+      Problems problems = new Problems();
+      plugin.getConfigManager().reload(problems, true);
+      LoadReport report = this.load(true, problems);
+      this.register(true);
+      this.logStartupReport(report);
+   }
+
+   /**
+    * Validates the command and trigger definitions of every config file that was read. Nothing is registered here.
+    * When the result is applied it replaces the current commands and triggers; otherwise both are left untouched.
+    *
+    * @param initial true on startup: valid commands are used even if others have errors. On a reload any error
+    *                aborts the whole reload, so a typo never removes commands that were working.
+    */
+   private LoadReport load(boolean initial, Problems problems) {
+      ConfigManager configManager = this.plugin.getConfigManager();
+      ParsedCommands parsed = parseCommands(configManager.getSources(), problems, this.registries);
+      int disabled = parsed.disabled();
+      int skipped = parsed.skipped();
+
+      // Triggers are validated in the same pass so an error in either kind cancels the whole reload.
+      TriggerManager triggerManager = this.plugin.getTriggerManager();
+      // The chain limits just read are used for this load's depth check, but only go live together with the triggers.
+      ChainSettings chain = configManager.getChainSettings();
+      TriggerSet triggerSet = triggerManager.parse(configManager.getTriggerSources(), problems, chain);
+      // M16: conditions and placeholders that need an integration which is not active are valid, but say so.
+      if (this.plugin.getIntegrations() != null) {
+         com.bachcter.velocityconduit.integration.IntegrationDependencies.warn(configManager.getSources(), this.registries, this.plugin.getIntegrations()::report, problems);
+         com.bachcter.velocityconduit.integration.IntegrationDependencies.warn(configManager.getTriggerSources(), this.registries, this.plugin.getIntegrations()::report, problems);
+      }
+
+      boolean applied = initial || !problems.hasErrors();
+      if (applied) {
+         this.commands = parsed.commands();
+         this.subcommands.clear();
+         this.subcommands.putAll(parsed.subcommands());
+         triggerManager.apply(triggerSet, chain);
+      }
+
+      return new LoadReport(
+         applied,
+         this.commands.size(),
+         triggerManager.current().all().size(),
+         disabled + triggerSet.disabled(),
+         skipped + triggerSet.skipped(),
+         configManager.getSourceFileCount() + configManager.getTriggerFileCount(),
+         problems
+      );
+   }
+
+   /**
+    * Parses and validates every command definition of the given sources without registering or applying anything.
+    * Pure: it touches no Velocity state, so the editor can validate a draft through the very same code the loader
+    * uses. This is the extracted body of {@link #load}, kept here so both callers stay in step.
+    */
+   public static ParsedCommands parseCommands(List<ConfigManager.Source> sources, Problems problems) {
+      return parseCommands(sources, problems, RegistrySet.builtIns().build());
+   }
+
+   /** Like {@link #parseCommands(List, Problems)} against the given registries (production passes the plugin's own). */
+   public static ParsedCommands parseCommands(List<ConfigManager.Source> sources, Problems problems, RegistrySet registries) {
+      List<BaseCommand> loaded = new ArrayList<>();
+      Map<String, List<BaseCommand>> loadedSubcommands = new LinkedHashMap<>();
+      Map<String, String> definedIn = new HashMap<>();
+      int disabled = 0;
+      int skipped = 0;
+
+      for (ConfigManager.Source source : sources) {
+         Section root = source.definitions();
+
+         for (String key : root.getRoutesAsStrings(false)) {
+            String where = source.file() + " > " + key;
+            if (!CommandValidator.isValidName(key)) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.invalidCommandNameUseLetters"));
+               skipped++;
+               continue;
+            }
+
+            if (CommandValidator.isReservedCommandName(key)) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.reservedCommandName", "name", key));
+               skipped++;
+               continue;
+            }
+
+            if (!root.isSection(key)) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.commandDefinitionExpectedSection"));
+               skipped++;
+               continue;
+            }
+
+            String previousFile = definedIn.putIfAbsent(key.toLowerCase(Locale.ROOT), source.file());
+            if (previousFile != null) {
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.duplicateCommandNameAlreadyDefined", "previousFile", previousFile));
+               skipped++;
+               continue;
+            }
+
+            Section section = root.getSection(key);
+            BaseCommand command = CommandFactory.create(registries, key, section, where, problems);
+            if (command == null) {
+               skipped++;
+            } else if (!command.isEnabled()) {
+               disabled++;
+            } else {
+               boolean aliasConflict = false;
+               for (String alias : command.aliases) {
+                  if (CommandValidator.isReservedCommandName(alias)) {
+                     problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.reservedAlias", "alias", alias));
+                     aliasConflict = true;
+                     continue;
+                  }
+
+                  String aliasKey = alias.toLowerCase(Locale.ROOT);
+                  String conflict = definedIn.putIfAbsent(aliasKey, source.file());
+                  if (conflict != null) {
+                     problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.duplicateAliasAlreadyUsedBy", "alias", alias, "conflict", conflict));
+                     aliasConflict = true;
+                  }
+               }
+               if (aliasConflict) {
+                  skipped++;
+                  continue;
+               }
+
+               loaded.add(command);
+               List<BaseCommand> children = CommandFactory.createSubcommands(registries, section, where, problems);
+               if (!children.isEmpty()) {
+                  loadedSubcommands.put(key, children);
+               }
+            }
+         }
+      }
+
+      return new ParsedCommands(List.copyOf(loaded), Map.copyOf(loadedSubcommands), disabled, skipped);
+   }
+
+   /** Result of parsing the command definitions of a load. */
+   public record ParsedCommands(List<BaseCommand> commands, Map<String, List<BaseCommand>> subcommands, int disabled, int skipped) {
+   }
+
+   public void register() {
+      this.register(false);
+   }
+
+   private void register(boolean startup) {
+      if (startup) {
+         StartupConsole.section(Messages.server("log.load.commandRegistration"));
+      }
+      if (this.commands.isEmpty()) {
+         if (startup) {
+            StartupConsole.success(Messages.server("log.load.registeredNone"));
+         } else {
+            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredNoneLegacy"));
+         }
+      } else {
+         if (startup) {
+            StartupConsole.progress(Messages.server("log.load.registeringCommands"));
+         } else {
+            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeringLegacy"));
+         }
+         int registered = 0;
+
+         for (BaseCommand command : this.commands) {
+            try {
+               List<BaseCommand> children = this.subcommands.getOrDefault(command.name, List.of());
+               if (children.isEmpty()) {
+                  CommandRegisterer.registerCommand(command);
+               } else {
+                  CommandRegisterer.registerCommand(command, children);
+               }
+
+               registered++;
+            } catch (Exception e) {
+               if (startup) {
+                  StartupConsole.warning(Messages.server("log.label.registration"), Messages.server("log.load.failedRegister", "command", command.name, "message", e.getMessage()));
+               } else {
+                  Usefuls.log("\u001b[91m--> " + Messages.server("log.load.failedRegister", "command", command.name, "message", e.getMessage()));
+               }
+            }
+         }
+
+         if (startup) {
+            StartupConsole.success(Messages.server("log.load.registered", "registered", registered));
+         } else {
+            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredLegacy", "registered", registered));
+         }
+      }
+   }
+
+   /**
+    * Re-reads the config files and swaps in the new commands. If anything is wrong the reload is aborted and the
+    * commands that are currently registered stay exactly as they were.
+    */
+   public LoadReport reload() {
+      Problems problems = new Problems();
+      ConfigManager configManager = this.plugin.getConfigManager();
+      if (!configManager.reload(problems, false)) {
+         return new LoadReport(
+            false,
+            this.commands.size(),
+            this.plugin.getTriggerManager().current().all().size(),
+            0,
+            0,
+            configManager.getSourceFileCount() + configManager.getTriggerFileCount(),
+            problems
+         );
+      }
+
+      // The config is now swapped in. A disabled feature stops and revokes the listener; an enabled but idle listener
+      // stays stopped, while a listener that was already active is reconciled with updated bind/port settings.
+      this.reconcileWeb();
+
+      List<BaseCommand> previous = new ArrayList<>(this.commands);
+      LoadReport report = this.load(false, problems);
+      if (report.applied()) {
+         CommandManager commandManager = this.plugin.getProxy().getCommandManager();
+
+         for (BaseCommand command : previous) {
+            commandManager.unregister(command.name);
+            if (command.aliases != null) {
+               for (String alias : command.aliases) {
+                  commandManager.unregister(alias);
+               }
+            }
+         }
+
+         this.register();
+      }
+
+      return report;
+   }
+
+   /** Reconciles the web listener after a successful config reload; a no-op before the listener exists. */
+   private void reconcileWeb() {
+      WebServer web = this.plugin.getWebServer();
+      if (web != null) {
+         web.reconcile();
+      }
+   }
+
+   /** Startup-only report; reloads keep the concise existing diagnostic format. */
+   private void logStartupReport(LoadReport report) {
+      StartupConsole.section(Messages.server("log.load.configurationReport"));
+      for (Problems.Entry entry : report.problems().entries()) {
+         StartupConsole.issue(entry.level() == Problems.Level.ERROR, entry.where(), entry.text() == null ? entry.message() : Messages.server(entry.text()));
+      }
+
+      if (report.applied()) {
+         StartupConsole.success(
+            Messages.server("log.load.loaded", "loaded", report.loaded(), "triggers", report.triggers(), "files", report.files()));
+         StartupConsole.info(Messages.server("log.label.skipped"), Messages.server("log.load.skipped", "disabled", report.disabled(), "skipped", report.skipped()));
+      } else {
+         StartupConsole.error(
+            Messages.server("log.load.notApplied", "loaded", report.loaded(), "triggers", report.triggers()));
+      }
+   }
+
+   /** Prints every problem and a one-line summary for an ordinary config reload. */
+   public void logReport(LoadReport report) {
+      for (Problems.Entry entry : report.problems().entries()) {
+         Usefuls.log((entry.level() == Problems.Level.ERROR ? "\u001b[91m--> ERROR " : "\u001b[93m--> WARN ") + Messages.server(Messages.text(entry)));
+      }
+
+      if (report.applied()) {
+         Usefuls.log(
+            "\u001b[93m--> " + Messages.server("log.load.loadedLegacy", "loaded", report.loaded(), "triggers", report.triggers(), "files", report.files(), "disabled", report.disabled(), "skipped", report.skipped()));
+      } else {
+         Usefuls.log("\u001b[91m--> " + Messages.server("log.load.notAppliedLegacy", "loaded", report.loaded(), "triggers", report.triggers()));
+      }
+   }
+
+   public List<BaseCommand> getCommands() {
+      return this.commands;
+   }
+}

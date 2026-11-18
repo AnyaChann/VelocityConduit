@@ -1,0 +1,358 @@
+package com.bachcter.velocityconduit.triggers;
+
+import com.bachcter.velocityconduit.util.CommandValidator;
+import com.bachcter.velocityconduit.util.Problems;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+/**
+ * Turns the 'conditions' list of a trigger into a {@link Condition}. Pure, like the rest of the loading code: it
+ * never throws on bad input and never logs; every problem goes into the {@link Problems} collector.
+ *
+ * <p>The list is an implicit AND. Each entry is a one-key map:
+ * <ul>
+ *   <li>{@code server: lobby} or {@code server: [lobby, survival]}: the player is on one of these servers
+ *   <li>{@code permission: some.node} (or a list): the player has one of these permissions
+ *   <li>{@code first_join: true|false}: it is (or is not) the player's first join
+ *   <li>{@code auth_method: login} or {@code [login, register]}: VeloAuth authenticated the player this way (only
+ *       login-event triggers, and chains started by one, ever have a method)
+ *   <li>{@code username: "^Admin"}: the whole name matches the regular expression (case-sensitive)
+ *   <li>{@code all: [...]}, {@code any: [...]}, {@code not: [...]}: combine other conditions ({@code not} negates their AND)
+ * </ul>
+ * A list value of a simple condition always means "any of these"; use {@code all} for "every one of these".
+ */
+public final class ConditionParser {
+   public static final List<String> NAMES = List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "all", "any", "not");
+   /** The methods VeloAuth reports today; another value is allowed (a newer VeloAuth may add one) but draws a warning. */
+   public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "external");
+   /**
+    * How deeply conditions may nest. Public so the editor's condition-tree builder enforces the same limit instead of
+    * inventing a second one (M8d); the parser stays the authority.
+    */
+   public static final int MAX_DEPTH = 8;
+
+   private ConditionParser() {
+   }
+
+   /**
+    * @param raw the value of 'conditions' (null when the trigger has none)
+    * @return the condition ({@link Condition#ALWAYS} when there are none), or null after reporting an error
+    */
+   public static Condition parse(Object raw, String where, Problems problems) {
+      return parse(raw, where, problems, ConditionRegistry.builtIn());
+   }
+
+   /** Like {@link #parse(Object, String, Problems)} against the given registry (production passes the plugin's own). */
+   public static Condition parse(Object raw, String where, Problems problems, ConditionRegistry registry) {
+      if (raw == null) {
+         return Condition.ALWAYS;
+      }
+
+      if (!(raw instanceof List<?> entries)) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.fieldConditionsListConditions"));
+         return null;
+      }
+
+      if (entries.isEmpty()) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.fieldConditionsEmptyHasNo"));
+         return Condition.ALWAYS;
+      }
+
+      com.bachcter.velocityconduit.i18n.Text tooBig = ConditionLimits.violation(entries);
+      if (tooBig != null) {
+         problems.error(where, tooBig);
+         return null;
+      }
+
+      return allOf(entries, where, problems, 1, registry);
+   }
+
+   private static Condition allOf(List<?> entries, String where, Problems problems, int depth, ConditionRegistry registry) {
+      int errorsBefore = problems.errors();
+      List<Condition> parts = new ArrayList<>();
+
+      for (int index = 0; index < entries.size(); index++) {
+         Condition part = parseEntry(entries.get(index), where + " > condition " + (index + 1), problems, depth, registry);
+         if (part != null) {
+            parts.add(part);
+         }
+      }
+
+      if (problems.errors() > errorsBefore) {
+         return null;
+      }
+
+      List<Condition> all = List.copyOf(parts);
+      return context -> {
+         for (Condition condition : all) {
+            if (!condition.test(context)) {
+               return false;
+            }
+         }
+
+         return true;
+      };
+   }
+
+   private static Condition parseEntry(Object entry, String at, Problems problems, int depth, ConditionRegistry registry) {
+      String validNames = String.join(", ", registry.names(ConditionRegistry.Scope.PLAYER));
+      if (!(entry instanceof Map<?, ?> map)) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionSuchAsServerLobby", "validNames", validNames));
+         return null;
+      }
+
+      if (map.size() != 1) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionHasExactlyOneKey", "count", map.size()));
+         return null;
+      }
+
+      Map.Entry<?, ?> only = map.entrySet().iterator().next();
+      String key = String.valueOf(only.getKey()).trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+      Object value = only.getValue();
+
+      // The registry decides which names exist; this parser supplies the typed handler for each.
+      if (!registry.isKnown(ConditionRegistry.Scope.PLAYER, key)) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.unknownConditionValidConditions", "key", only.getKey(), "validNames", validNames));
+         return null;
+      }
+
+      if (registry.isGroup(key)) {
+         return group(key, value, at, problems, depth, registry);
+      }
+
+      // Each leaf brings its own runtime check (ConditionRegistry.Leaf#player); this parser only walks the tree.
+      ConditionRegistry.Leaf leaf = registry.find(ConditionRegistry.Scope.PLAYER, key);
+      if (leaf == null || leaf.player() == null) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionRegisteredButParserHas", "key", only.getKey()));
+         return null;
+      }
+
+      return leaf.player().parse(value, at, problems);
+   }
+
+   static Condition server(Object value, String at, Problems problems) {
+      Set<String> names = texts(value, "server", at, problems);
+      if (names == null) {
+         return null;
+      }
+
+      Set<String> allowed = lowerCase(names);
+      return context -> context.server() != null && allowed.contains(context.server().toLowerCase(Locale.ROOT));
+   }
+
+   static Condition permission(Object value, String at, Problems problems) {
+      Set<String> nodes = texts(value, "permission", at, problems);
+      if (nodes == null) {
+         return null;
+      }
+
+      return context -> {
+         for (String node : nodes) {
+            if (context.permission().test(node)) {
+               return true;
+            }
+         }
+
+         return false;
+      };
+   }
+
+   static Condition firstJoin(Object value, String at, Problems problems) {
+      Boolean expected = CommandValidator.toBoolean(value);
+      if (expected == null) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.firstJoinTrueFalseGot", "value", value));
+         return null;
+      }
+
+      boolean wanted = expected;
+      return context -> context.firstJoin() == wanted;
+   }
+
+   /** The runtime check of the {@code auth_method} condition; declared by the VeloAuth integration. */
+   public static Condition authMethod(Object value, String at, Problems problems) {
+      Set<String> methods = texts(value, "auth_method", at, problems);
+      if (methods == null) {
+         return null;
+      }
+
+      Set<String> allowed = lowerCase(methods);
+      for (String method : allowed) {
+         if (!AUTH_METHODS.contains(method)) {
+            problems.warn(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.authMethodValueOneVeloauth", "method", method, "authMethods", String.join(", ", AUTH_METHODS)));
+         }
+      }
+
+      return context -> context.authMethod() != null && allowed.contains(context.authMethod().toLowerCase(Locale.ROOT));
+   }
+
+   static Condition username(Object value, String at, Problems problems) {
+      String text = scalar(value);
+      if (text == null) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.usernameRegularExpression"));
+         return null;
+      }
+
+      try {
+         Pattern pattern = Pattern.compile(text);
+         return context -> context.username() != null && pattern.matcher(context.username()).matches();
+      } catch (PatternSyntaxException e) {
+         String reason = e.getDescription() == null ? "invalid pattern" : e.getDescription();
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.usernameValidRegularExpressionAt", "reason", reason, "index", e.getIndex(), "text", text));
+         return null;
+      }
+   }
+
+   /** M17F: one comparison of a player variable. */
+   private static final Pattern VAR = Pattern.compile("\\s*([a-z0-9_]{1,32})\\s*(?:(==|=|!=|>=|<=|>|<)\\s*(.*?))?\\s*");
+
+   /**
+    * M17F: {@code var}: {@code name} (the variable is set), or {@code name <op> value} with = != > >= < <=. The order
+    * comparisons are numeric and false when either side is not a number; = and != compare numbers as numbers and
+    * anything else as text, ignoring case.
+    */
+   static Condition var(Object value, String at, Problems problems) {
+      String text = scalar(value);
+      Matcher matcher = text == null ? null : VAR.matcher(text);
+      if (matcher == null || !matcher.matches() || (matcher.group(2) != null && matcher.group(3).isEmpty())) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.playerVars.badCondition", "value", String.valueOf(text)));
+         return null;
+      }
+
+      String name = matcher.group(1);
+      String op = matcher.group(2);
+      String expected = matcher.group(3) == null ? null : matcher.group(3).replaceAll("^\"(.*)\"$", "$1");
+      if (op != null && !"=".equals(op) && !"==".equals(op) && !"!=".equals(op) && com.bachcter.velocityconduit.state.PlayerVars.number(expected, false) == null) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.playerVars.compareNeedsNumber", "value", text));
+         return null;
+      }
+
+      return context -> {
+         String actual = com.bachcter.velocityconduit.state.PlayerVars.get(context.playerId(), name);
+         if (op == null) {
+            return actual != null;
+         }
+
+         if (actual == null) {
+            return "!=".equals(op);
+         }
+
+         java.math.BigDecimal left = com.bachcter.velocityconduit.state.PlayerVars.number(actual, false);
+         java.math.BigDecimal right = com.bachcter.velocityconduit.state.PlayerVars.number(expected, false);
+         return switch (op) {
+            case "=", "==" -> left != null && right != null ? left.compareTo(right) == 0 : actual.equalsIgnoreCase(expected);
+            case "!=" -> left != null && right != null ? left.compareTo(right) != 0 : !actual.equalsIgnoreCase(expected);
+            case ">" -> left != null && left.compareTo(right) > 0;
+            case ">=" -> left != null && left.compareTo(right) >= 0;
+            case "<" -> left != null && left.compareTo(right) < 0;
+            default -> left != null && left.compareTo(right) <= 0;
+         };
+      };
+   }
+
+   private static Condition group(String kind, Object value, String at, Problems problems, int depth, ConditionRegistry registry) {
+      int maxDepth = registry.maxDepth(ConditionRegistry.Scope.PLAYER);
+      if (depth > maxDepth) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionsNestedMoreThanLevels", "maxDepth", maxDepth));
+         return null;
+      }
+
+      List<?> entries;
+      if (value instanceof List<?> list) {
+         entries = list;
+      } else if (value instanceof Map<?, ?>) {
+         entries = List.of(value);
+      } else {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.containListConditions", "kind", kind));
+         return null;
+      }
+
+      if (entries.isEmpty()) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.hasNoConditions", "kind", kind));
+         return null;
+      }
+
+      if (kind.equals("any")) {
+         int errorsBefore = problems.errors();
+         List<Condition> parts = new ArrayList<>();
+
+         for (int index = 0; index < entries.size(); index++) {
+            Condition part = parseEntry(entries.get(index), at + " > condition " + (index + 1), problems, depth + 1, registry);
+            if (part != null) {
+               parts.add(part);
+            }
+         }
+
+         if (problems.errors() > errorsBefore) {
+            return null;
+         }
+
+         List<Condition> any = List.copyOf(parts);
+         return context -> {
+            for (Condition condition : any) {
+               if (condition.test(context)) {
+                  return true;
+               }
+            }
+
+            return false;
+         };
+      }
+
+      Condition inner = allOf(entries, at, problems, depth + 1, registry);
+      if (inner == null) {
+         return null;
+      }
+
+      return kind.equals("not") ? context -> !inner.test(context) : inner;
+   }
+
+   /** One text or a list of texts; null after reporting an error. */
+   private static Set<String> texts(Object value, String name, String at, Problems problems) {
+      List<?> items = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
+      if (items.isEmpty()) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.needsAtLeastOneValue", "name", name));
+         return null;
+      }
+
+      Set<String> result = new LinkedHashSet<>();
+
+      for (Object item : items) {
+         String text = scalar(item);
+         if (text == null) {
+            problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.nameListNamesGot", "name", name, "item", item));
+            return null;
+         }
+
+         result.add(text);
+      }
+
+      return Collections.unmodifiableSet(result);
+   }
+
+   private static Set<String> lowerCase(Set<String> values) {
+      Set<String> result = new LinkedHashSet<>();
+
+      for (String value : values) {
+         result.add(value.toLowerCase(Locale.ROOT));
+      }
+
+      return result;
+   }
+
+   private static String scalar(Object raw) {
+      if (raw == null || raw instanceof Map || raw instanceof List) {
+         return null;
+      }
+
+      String text = String.valueOf(raw).trim();
+      return text.isEmpty() ? null : text;
+   }
+}
