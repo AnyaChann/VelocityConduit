@@ -3,6 +3,7 @@ package com.bachcter.velocityconduit;
 import com.google.inject.Inject;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.velocitypowered.api.command.BrigadierCommand;
+import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
@@ -285,11 +286,13 @@ public class VelocityConduit {
       // /vc is a short alias of the root command. Definitions of this plugin cannot use the names "velocityconduit" or
       // "vc" (CommandValidator.RESERVED_COMMAND_NAMES), but another plugin may already own "vc": it keeps it, the alias
       // is skipped and the root command still works.
-      if (this.proxy.getCommandManager().hasCommand(SHORT_ALIAS)) {
+      BrigadierCommand rootCommand = new BrigadierCommand(baseCommands);
+      CommandManager commandManager = this.proxy.getCommandManager();
+      if (commandManager.hasCommand(SHORT_ALIAS)) {
          StartupConsole.warning(Messages.server("log.label.commands"), Messages.server("log.startup.aliasTaken", "alias", SHORT_ALIAS));
-         this.proxy.getCommandManager().register(new BrigadierCommand(baseCommands));
+         commandManager.register(commandManager.metaBuilder(rootCommand).build(), rootCommand);
       } else {
-         this.proxy.getCommandManager().register("velocityconduit", new BrigadierCommand(baseCommands), SHORT_ALIAS);
+         commandManager.register(commandManager.metaBuilder(rootCommand).aliases(SHORT_ALIAS).build(), rootCommand);
       }
       StartupConsole.section(Messages.server("log.startup.webEditor"));
       if (this.configManager.getWebConfig().enabled()) {

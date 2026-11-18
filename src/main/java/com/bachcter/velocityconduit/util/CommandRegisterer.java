@@ -20,7 +20,7 @@ public class CommandRegisterer {
    }
 
    public static void registerCommand(BaseCommand var0, List<BaseCommand> var1) {
-      LiteralArgumentBuilder var2 = BrigadierCommand.literalArgumentBuilder(var0.name);
+      LiteralArgumentBuilder<CommandSource> var2 = BrigadierCommand.literalArgumentBuilder(var0.name);
       boolean var3 = hasParameters(var0);
       if (!var3 || firstParameterOptional(var0)) {
          var2.executes(var1x -> executeWithPermission(var0, var1x));
@@ -42,11 +42,12 @@ public class CommandRegisterer {
 
       CommandManager var6 = VelocityConduit.instance.getProxy().getCommandManager();
       String[] var7 = var0.aliases == null ? new String[0] : var0.aliases.toArray(new String[0]);
-      var6.register(var0.name, new BrigadierCommand(var2), var7);
+      BrigadierCommand var8 = new BrigadierCommand(var2);
+      var6.register(var6.metaBuilder(var8).aliases(var7).build(), var8);
    }
 
    private static LiteralArgumentBuilder<CommandSource> buildSubcommand(BaseCommand var0) {
-      LiteralArgumentBuilder var1 = BrigadierCommand.literalArgumentBuilder(var0.name);
+      LiteralArgumentBuilder<CommandSource> var1 = BrigadierCommand.literalArgumentBuilder(var0.name);
       boolean var2 = hasParameters(var0);
       if (!var2 || firstParameterOptional(var0)) {
          var1.executes(var1x -> executeWithPermission(var0, var1x));
@@ -65,7 +66,7 @@ public class CommandRegisterer {
 
    static RequiredArgumentBuilder<CommandSource, ?> buildParameterChain(BaseCommand var0, int var1) {
       CommandParameter var2 = var0.parameters.get(var1);
-      RequiredArgumentBuilder var3 = var2.createArgumentBuilder();
+      RequiredArgumentBuilder<CommandSource, String> var3 = var2.createArgumentBuilder();
       boolean var4 = var1 == var0.parameters.size() - 1;
       if (var4 || var2.isOptional()) {
          var3.executes(var1x -> executeWithPermission(var0, var1x));
