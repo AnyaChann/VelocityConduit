@@ -7,12 +7,10 @@ import com.bachcter.velocityconduit.triggers.TriggerFactory;
 import com.bachcter.velocityconduit.triggers.TriggerFieldRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.LinkedHashMap;
 import java.util.Set;
 
 /**

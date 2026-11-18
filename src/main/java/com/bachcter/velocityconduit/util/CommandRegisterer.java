@@ -88,10 +88,10 @@ public class CommandRegisterer {
    }
 
    private static boolean validateParameters(BaseCommand var0) {
-      List var1 = var0.parameters;
+      List<CommandParameter> var1 = var0.parameters;
 
       for (int var2 = 0; var2 < var1.size(); var2++) {
-         CommandParameter var3 = (CommandParameter)var1.get(var2);
+         CommandParameter var3 = var1.get(var2);
          String var4 = var3.type == null ? "" : var3.type.replace("?", "");
          if ("greedy_string".equalsIgnoreCase(var4) && var2 != var1.size() - 1) {
             Usefuls.log(Messages.server("log.register.greedyLast", "parameter", var3.name));

@@ -13,7 +13,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,11 +45,8 @@ public final class EditorService {
    private volatile Supplier<List<Map<String, Object>>> integrationsView = List::of;
 
    private static final class ConfigDraft {
-      final UUID owner;
       final String fingerprint;
-      final String originalText;
       final String candidateText;
-      final Map<String, Object> changes;
       final List<Map<String, Object>> reviewChanges;
       final int revision;
       long lastTouch;
@@ -58,11 +54,8 @@ public final class EditorService {
 
       ConfigDraft(UUID owner, String fingerprint, String originalText, String candidateText,
          Map<String, Object> changes, List<Map<String, Object>> reviewChanges, int revision, long now) {
-         this.owner = owner;
          this.fingerprint = fingerprint;
-         this.originalText = originalText;
          this.candidateText = candidateText;
-         this.changes = Collections.unmodifiableMap(new LinkedHashMap<>(changes));
          this.reviewChanges = List.copyOf(reviewChanges);
          this.revision = revision;
          this.lastTouch = now;

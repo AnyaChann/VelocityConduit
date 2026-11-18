@@ -22,7 +22,6 @@ import com.bachcter.velocityconduit.editor.DraftInspector;
 import com.bachcter.velocityconduit.editor.DraftSession;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.DryRun;
-import com.bachcter.velocityconduit.editor.DryRunContext;
 import com.bachcter.velocityconduit.editor.DryRunInput;
 import com.bachcter.velocityconduit.editor.FlowMap;
 import com.bachcter.velocityconduit.editor.FlowPreview;
@@ -647,8 +646,8 @@ public final class EditorCommand {
       }
       String command = ROOT + " import confirm " + issued.ticket().token();
       source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.reviewed"), NamedTextColor.GREEN)).append(Component.text(" "))
-         .append(this.control(source, "[" + tr(source, "chat.editor.import.apply") + "]", command, tr(source, "chat.editor.import.applyHover")))
-         .append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.editor.import.cancel") + "]", ROOT + " import cancel", tr(source, "chat.editor.import.cancelHover"))));
+         .append(control(source, "[" + tr(source, "chat.editor.import.apply") + "]", command, tr(source, "chat.editor.import.applyHover")))
+         .append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.editor.import.cancel") + "]", ROOT + " import cancel", tr(source, "chat.editor.import.cancelHover"))));
       return 1;
    }
 
@@ -708,7 +707,7 @@ public final class EditorCommand {
          source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
       }
       if (plan.canReview()) {
-         source.sendMessage(Component.text("  ").append(this.control(source, "[" + tr(source, "chat.editor.import.review") + "]", ROOT + " import review", tr(source, "chat.editor.import.reviewHover"))));
+         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.editor.import.review") + "]", ROOT + " import review", tr(source, "chat.editor.import.reviewHover"))));
       } else {
          source.sendMessage(Component.text(tr(source, "chat.editor.import.notReady", "command", this.commandRoot(source) + " import resolve <n> skip"), NamedTextColor.YELLOW));
       }
@@ -911,15 +910,15 @@ public final class EditorCommand {
 
       Component footer = Component.text("");
       if (window.hasPrevious()) {
-         footer = footer.append(this.control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", ROOT + " " + pluralPath(listing.kind()) + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
+         footer = footer.append(control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", ROOT + " " + pluralPath(listing.kind()) + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
       }
 
       footer = footer.append(Component.text("  " + tr(source, "chat.editor.list.page", "page", window.page(), "pages", window.pages()) + "  ", NamedTextColor.DARK_GRAY));
       if (window.hasNext()) {
-         footer = footer.append(this.control(source, "[" + tr(source, "chat.editor.list.next") + " >]", ROOT + " " + pluralPath(listing.kind()) + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
+         footer = footer.append(control(source, "[" + tr(source, "chat.editor.list.next") + " >]", ROOT + " " + pluralPath(listing.kind()) + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
       }
 
-      footer = footer.append(Component.text("  ")).append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")));
+      footer = footer.append(Component.text("  ")).append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")));
       source.sendMessage(footer);
       return 1;
    }
@@ -958,7 +957,7 @@ public final class EditorCommand {
       String kind = singular(entry.kind());
       String show = ROOT + " show " + kind + " " + entry.name();
       if (!canEdit) {
-         return full ? this.flowButton(source, entry) : this.control(source, "[" + tr(source, "chat.button.show") + "]", show, entry.file());
+         return full ? this.flowButton(source, entry) : control(source, "[" + tr(source, "chat.button.show") + "]", show, entry.file());
       }
 
       String edit = entry.kind() == DraftTarget.Kind.COMMAND ? ROOT + " form command " + entry.name() : ROOT + " trigger " + entry.name();
@@ -969,10 +968,10 @@ public final class EditorCommand {
 
       if (!full && source instanceof ConsoleCommandSource) {
          // A player clicks the name to view; the console has no click, so it needs the command printed.
-         controls.add(this.control(source, "[" + tr(source, "chat.button.show") + "]", show, entry.file()));
+         controls.add(control(source, "[" + tr(source, "chat.button.show") + "]", show, entry.file()));
       }
 
-      controls.add(this.control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
+      controls.add(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
       if (full) {
          controls.add(this.flowButton(source, entry));
       }
@@ -981,21 +980,21 @@ public final class EditorCommand {
          // Rename and Copy open a prompt: the click suggests the command with the name still to be typed, so a
          // literal placeholder is never executed.
          if (full || source instanceof ConsoleCommandSource) {
-            controls.add(this.promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
+            controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
          }
 
-         controls.add(this.promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, "chat.editor.row.copyHover")));
+         controls.add(promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, "chat.editor.row.copyHover")));
          controls.add(
-            this.control(source,
+            control(source,
                "[" + tr(source, entry.enabled() ? "chat.button.off" : "chat.button.on") + "]",
                ROOT + " " + (entry.enabled() ? "disable" : "enable") + " " + kind + " " + entry.name(),
                tr(source, entry.enabled() ? "chat.editor.row.disableHover" : "chat.editor.row.enableHover")
             )
          );
-         controls.add(this.control(source, "[" + tr(source, "chat.button.delete") + "]", ROOT + " delete " + kind + " " + entry.name(), tr(source, "chat.editor.row.deleteHover")).color(NamedTextColor.RED));
+         controls.add(control(source, "[" + tr(source, "chat.button.delete") + "]", ROOT + " delete " + kind + " " + entry.name(), tr(source, "chat.editor.row.deleteHover")).color(NamedTextColor.RED));
       } else {
          // A source the central policy does not write directly: copying it into an editor file is the way to change it.
-         controls.add(this.promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, "chat.editor.row.copyToEditorHover")));
+         controls.add(promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, "chat.editor.row.copyToEditorHover")));
       }
 
       Component line = Component.empty();
@@ -1017,22 +1016,22 @@ public final class EditorCommand {
    private Component playerControls(CommandSource source, DefinitionEntry entry, String edit, boolean full) {
       String kind = singular(entry.kind());
       List<Component> controls = new ArrayList<>();
-      controls.add(this.control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
+      controls.add(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
       boolean writable = TargetPolicy.writable(entry);
       if (full) {
          controls.add(this.flowButton(source, entry));
          if (writable) {
-            controls.add(this.promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
+            controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
          }
 
-         controls.add(this.promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, writable ? "chat.editor.row.copyHover" : "chat.editor.row.copyToEditorHover")));
+         controls.add(promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, writable ? "chat.editor.row.copyHover" : "chat.editor.row.copyToEditorHover")));
       }
 
       NamedTextColor stateColour = entry.enabled() ? NamedTextColor.GREEN : NamedTextColor.RED;
       String stateLabel = "[" + tr(source, entry.enabled() ? "chat.button.stateOn" : "chat.button.stateOff") + "]";
       if (writable) {
          controls.add(
-            this.control(source, stateLabel,
+            control(source, stateLabel,
                ROOT + " " + (entry.enabled() ? "disable" : "enable") + " " + kind + " " + entry.name(),
                tr(source, entry.enabled() ? "chat.editor.row.toggleOnHover" : "chat.editor.row.toggleOffHover")
             ).color(stateColour)
@@ -1043,7 +1042,7 @@ public final class EditorCommand {
       }
 
       if (full && writable) {
-         controls.add(this.control(source, "[" + tr(source, "chat.button.delete") + "]", ROOT + " delete " + kind + " " + entry.name(), tr(source, "chat.editor.row.deleteHover")).color(NamedTextColor.RED));
+         controls.add(control(source, "[" + tr(source, "chat.button.delete") + "]", ROOT + " delete " + kind + " " + entry.name(), tr(source, "chat.editor.row.deleteHover")).color(NamedTextColor.RED));
       }
 
       Component line = Component.empty();
@@ -1058,7 +1057,7 @@ public final class EditorCommand {
    }
 
    private Component flowButton(CommandSource source, DefinitionEntry entry) {
-      return this.control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow " + singular(entry.kind()) + " " + entry.name(), tr(source, "chat.editor.flowmap.buttonHover"));
+      return control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow " + singular(entry.kind()) + " " + entry.name(), tr(source, "chat.editor.flowmap.buttonHover"));
    }
 
    private int show(CommandSource source, DraftTarget.Kind kind, String name) {
@@ -1094,7 +1093,7 @@ public final class EditorCommand {
 
       source.sendMessage(Component.text("  ").append(this.entryActions(source, entry, EditorPermission.canEdit(actor(source)), true)));
       source.sendMessage(
-         Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY).append(this.control(source, "[" + kindTitle(source, kind) + "]", ROOT + " " + pluralPath(kind), tr(source, "chat.editor.backHover")))
+         Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY).append(control(source, "[" + kindTitle(source, kind) + "]", ROOT + " " + pluralPath(kind), tr(source, "chat.editor.backHover")))
       );
       return 1;
    }
@@ -1176,7 +1175,7 @@ public final class EditorCommand {
                Component.text("  ")
                   .append(this.keepEditingButton(source, operation.session()))
                   .append(Component.text(" "))
-                  .append(this.control(source, "[" + tr(source, "chat.editor.menu.drafts") + "]", ROOT + " drafts", tr(source, "chat.editor.menu.draftsHover")))
+                  .append(control(source, "[" + tr(source, "chat.editor.menu.drafts") + "]", ROOT + " drafts", tr(source, "chat.editor.menu.draftsHover")))
             );
             return 1;
          }
@@ -1217,18 +1216,18 @@ public final class EditorCommand {
          );
          source.sendMessage(
             Component.text("  " + tr(source, "chat.editor.op.confirmStep1") + " ", NamedTextColor.WHITE)
-               .append(this.control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " confirm " + token, tr(source, "chat.editor.op.reviewHover")))
+               .append(control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " confirm " + token, tr(source, "chat.editor.op.reviewHover")))
                .append(Component.text("  ", NamedTextColor.WHITE))
-               .append(this.control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")))
+               .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")))
          );
          return 1;
       }
 
       source.sendMessage(
          Component.text("  " + tr(source, "chat.editor.op.confirm") + " ", NamedTextColor.WHITE)
-            .append(this.control(source, "[" + tr(source, "chat.button.confirm") + "]", ROOT + " confirm " + token, tr(source, "chat.editor.op.confirmHover")))
+            .append(control(source, "[" + tr(source, "chat.button.confirm") + "]", ROOT + " confirm " + token, tr(source, "chat.editor.op.confirmHover")))
             .append(Component.text("  ", NamedTextColor.WHITE))
-            .append(this.control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")))
+            .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")))
       );
       return 1;
    }
@@ -1528,13 +1527,13 @@ public final class EditorCommand {
    /** Edit, move-up and move-down buttons for one row of a list the admin can change. */
    private Component rowButtons(CommandSource source, String showCommand, String moveBase, boolean canEdit, boolean first, boolean last) {
       Component line = Component.text(" ")
-         .append(this.control(source, "[" + tr(source, "chat.button.edit") + "]", showCommand, tr(source, "chat.editor.items.editHover")));
+         .append(control(source, "[" + tr(source, "chat.button.edit") + "]", showCommand, tr(source, "chat.editor.items.editHover")));
       if (canEdit && !first) {
-         line = line.append(Component.text(" ")).append(this.control(source, "[\u2191]", moveBase + " up", tr(source, "chat.editor.items.upHover")));
+         line = line.append(Component.text(" ")).append(control(source, "[\u2191]", moveBase + " up", tr(source, "chat.editor.items.upHover")));
       }
 
       if (canEdit && !last) {
-         line = line.append(Component.text(" ")).append(this.control(source, "[\u2193]", moveBase + " down", tr(source, "chat.editor.items.downHover")));
+         line = line.append(Component.text(" ")).append(control(source, "[\u2193]", moveBase + " down", tr(source, "chat.editor.items.downHover")));
       }
 
       return line;
@@ -1544,16 +1543,16 @@ public final class EditorCommand {
    private Component itemButtons(CommandSource source, String copyCommand, String deleteCommand, String moveBase, boolean first, boolean last) {
       Component line = Component.text("  ");
       if (copyCommand != null) {
-         line = line.append(this.control(source, "[" + tr(source, "chat.button.copy") + "]", copyCommand, tr(source, "chat.editor.items.copyHover"))).append(Component.text(" "));
+         line = line.append(control(source, "[" + tr(source, "chat.button.copy") + "]", copyCommand, tr(source, "chat.editor.items.copyHover"))).append(Component.text(" "));
       }
 
-      line = line.append(this.control(source, "[" + tr(source, "chat.button.delete") + "]", deleteCommand, tr(source, "chat.editor.items.deleteHover")).color(NamedTextColor.RED));
+      line = line.append(control(source, "[" + tr(source, "chat.button.delete") + "]", deleteCommand, tr(source, "chat.editor.items.deleteHover")).color(NamedTextColor.RED));
       if (!first) {
-         line = line.append(Component.text(" ")).append(this.control(source, "[\u2191]", moveBase + " up", tr(source, "chat.editor.items.upHover")));
+         line = line.append(Component.text(" ")).append(control(source, "[\u2191]", moveBase + " up", tr(source, "chat.editor.items.upHover")));
       }
 
       if (!last) {
-         line = line.append(Component.text(" ")).append(this.control(source, "[\u2193]", moveBase + " down", tr(source, "chat.editor.items.downHover")));
+         line = line.append(Component.text(" ")).append(control(source, "[\u2193]", moveBase + " down", tr(source, "chat.editor.items.downHover")));
       }
 
       return line;
@@ -1640,7 +1639,7 @@ public final class EditorCommand {
 
       source.sendMessage(
          Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY)
-            .append(this.control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " steps " + name, tr(source, "chat.editor.actions.backListHover")))
+            .append(control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " steps " + name, tr(source, "chat.editor.actions.backListHover")))
       );
       return 1;
    }
@@ -1729,7 +1728,7 @@ public final class EditorCommand {
 
       source.sendMessage(
          Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY)
-            .append(this.control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " subcommands " + name, tr(source, "chat.editor.actions.backListHover")))
+            .append(control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " subcommands " + name, tr(source, "chat.editor.actions.backListHover")))
       );
       return 1;
    }
@@ -2053,15 +2052,15 @@ public final class EditorCommand {
       } else if (!console) {
          Component buttons = Component.text("  ");
          if (form.capabilities().contains("action_list")) {
-            buttons = buttons.append(this.control(source, "[" + tr(source, "chat.button.actions") + "]", ROOT + " actions command " + form.entry().name(), tr(source, "chat.editor.form.actionsHover"))).append(Component.text(" "));
+            buttons = buttons.append(control(source, "[" + tr(source, "chat.button.actions") + "]", ROOT + " actions command " + form.entry().name(), tr(source, "chat.editor.form.actionsHover"))).append(Component.text(" "));
          }
 
          if (form.capabilities().contains("step_list")) {
-            buttons = buttons.append(this.control(source, "[" + tr(source, "chat.button.steps") + "]", ROOT + " steps " + form.entry().name(), tr(source, "chat.editor.form.stepsHover"))).append(Component.text(" "));
+            buttons = buttons.append(control(source, "[" + tr(source, "chat.button.steps") + "]", ROOT + " steps " + form.entry().name(), tr(source, "chat.editor.form.stepsHover"))).append(Component.text(" "));
          }
 
-         buttons = buttons.append(this.control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow command " + form.entry().name(), tr(source, "chat.editor.flowmap.buttonHover"))).append(Component.text(" "));
-         source.sendMessage(buttons.append(this.control(source, "[" + tr(source, "chat.button.show") + "]", ROOT + " show command " + form.entry().name(), tr(source, "chat.editor.form.showHover"))));
+         buttons = buttons.append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow command " + form.entry().name(), tr(source, "chat.editor.flowmap.buttonHover"))).append(Component.text(" "));
+         source.sendMessage(buttons.append(control(source, "[" + tr(source, "chat.button.show") + "]", ROOT + " show command " + form.entry().name(), tr(source, "chat.editor.form.showHover"))));
       } else {
          source.sendMessage(
             Component.text("  " + tr(source, "chat.editor.form.edit") + " " + this.commandRoot(source) + " set command " + form.entry().name() + " <field> <value>  |  " + this.commandRoot(source) + " actions command " + form.entry().name(), NamedTextColor.DARK_GRAY)
@@ -2188,7 +2187,7 @@ public final class EditorCommand {
    private Component backToDefinition(CommandSource source, DraftTarget.Kind kind, String name) {
       String edit = kind == DraftTarget.Kind.COMMAND ? ROOT + " form command " + name : ROOT + " trigger " + name;
       return Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY)
-         .append(this.control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.actions.backHover")));
+         .append(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.actions.backHover")));
    }
 
    /**
@@ -2226,7 +2225,7 @@ public final class EditorCommand {
             boolean current = slot.key().equals(currentKey);
             row = row.append(current
                ? Component.text(label, NamedTextColor.WHITE, TextDecoration.BOLD)
-               : this.control(source, "[" + label + "]", ROOT + " actions " + actionKindText(kind, slot.key()) + " " + name, tr(source, "chat.editor.actions.openListHover")))
+               : control(source, "[" + label + "]", ROOT + " actions " + actionKindText(kind, slot.key()) + " " + name, tr(source, "chat.editor.actions.openListHover")))
                .append(Component.text(" "));
          }
 
@@ -2243,14 +2242,14 @@ public final class EditorCommand {
          Component line = Component.text("  " + (index + 1) + "  ", NamedTextColor.DARK_GRAY)
             .append(Component.text(flowCut(actionRowText(row), false), NamedTextColor.WHITE))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.edit") + "]", base + "show " + kindText + " " + name + " " + index, tr(source, "chat.editor.actions.editHover")));
+            .append(control(source, "[" + tr(source, "chat.button.edit") + "]", base + "show " + kindText + " " + name + " " + index, tr(source, "chat.editor.actions.editHover")));
          if (list.canEditHere()) {
             if (index > 0) {
-               line = line.append(Component.text(" ")).append(this.control(source, "[\u2191]", base + "move " + kindText + " " + name + " " + index + " up", tr(source, "chat.editor.actions.upHover")));
+               line = line.append(Component.text(" ")).append(control(source, "[\u2191]", base + "move " + kindText + " " + name + " " + index + " up", tr(source, "chat.editor.actions.upHover")));
             }
 
             if (index + 1 < rows.size()) {
-               line = line.append(Component.text(" ")).append(this.control(source, "[\u2193]", base + "move " + kindText + " " + name + " " + index + " down", tr(source, "chat.editor.actions.downHover")));
+               line = line.append(Component.text(" ")).append(control(source, "[\u2193]", base + "move " + kindText + " " + name + " " + index + " down", tr(source, "chat.editor.actions.downHover")));
             }
          }
 
@@ -2333,15 +2332,15 @@ public final class EditorCommand {
          source.sendMessage(Component.text("  " + this.commandRoot(source) + " action edit|copy|delete|move " + target + " ...", NamedTextColor.DARK_GRAY));
       } else {
          Component buttons = Component.text("  ")
-            .append(this.control(source, "[" + tr(source, "chat.button.copy") + "]", base + "copy " + target, tr(source, "chat.editor.actions.copyHover")))
+            .append(control(source, "[" + tr(source, "chat.button.copy") + "]", base + "copy " + target, tr(source, "chat.editor.actions.copyHover")))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.delete") + "]", base + "delete " + target, tr(source, "chat.editor.actions.deleteHover")).color(NamedTextColor.RED));
+            .append(control(source, "[" + tr(source, "chat.button.delete") + "]", base + "delete " + target, tr(source, "chat.editor.actions.deleteHover")).color(NamedTextColor.RED));
          if (index > 0) {
-            buttons = buttons.append(Component.text(" ")).append(this.control(source, "[\u2191]", base + "move " + target + " up", tr(source, "chat.editor.actions.upHover")));
+            buttons = buttons.append(Component.text(" ")).append(control(source, "[\u2191]", base + "move " + target + " up", tr(source, "chat.editor.actions.upHover")));
          }
 
          if (index + 1 < list.entries().size()) {
-            buttons = buttons.append(Component.text(" ")).append(this.control(source, "[\u2193]", base + "move " + target + " down", tr(source, "chat.editor.actions.downHover")));
+            buttons = buttons.append(Component.text(" ")).append(control(source, "[\u2193]", base + "move " + target + " down", tr(source, "chat.editor.actions.downHover")));
          }
 
          source.sendMessage(buttons);
@@ -2349,7 +2348,7 @@ public final class EditorCommand {
 
       source.sendMessage(
          Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY)
-            .append(this.control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " actions " + kindText + " " + name, tr(source, "chat.editor.actions.backListHover")))
+            .append(control(source, "[" + tr(source, "chat.button.list") + "]", ROOT + " actions " + kindText + " " + name, tr(source, "chat.editor.actions.backListHover")))
       );
       return 1;
    }
@@ -2513,9 +2512,9 @@ public final class EditorCommand {
          this.sendFlow(source, waiting.session());
          source.sendMessage(
             Component.text("  " + tr(source, "chat.editor.op.confirmStep2") + " ", NamedTextColor.WHITE)
-               .append(this.control(source, "[" + tr(source, "chat.button.confirmSave") + "]", ROOT + " confirm " + waiting.token().value(), tr(source, "chat.editor.op.confirmHover")))
+               .append(control(source, "[" + tr(source, "chat.button.confirmSave") + "]", ROOT + " confirm " + waiting.token().value(), tr(source, "chat.editor.op.confirmHover")))
                .append(Component.text("  ", NamedTextColor.WHITE))
-               .append(this.control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + waiting.token().value(), tr(source, "chat.editor.op.cancelHover")))
+               .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " cancel " + waiting.token().value(), tr(source, "chat.editor.op.cancelHover")))
          );
          return 1;
       }
@@ -2562,9 +2561,9 @@ public final class EditorCommand {
          DraftTarget.Kind savedKind = session.target().kind();
          source.sendMessage(
             Component.text("  ")
-               .append(this.control(source, "[" + kindTitle(source, savedKind) + "]", ROOT + " " + pluralPath(savedKind), tr(source, "chat.editor.backHover")))
+               .append(control(source, "[" + kindTitle(source, savedKind) + "]", ROOT + " " + pluralPath(savedKind), tr(source, "chat.editor.backHover")))
                .append(Component.text(" "))
-               .append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+               .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
          );
       }
 
@@ -2667,15 +2666,15 @@ public final class EditorCommand {
       String cancelToken = session == null ? "" : session.cancelToken().toString();
       String cancelCommand = cancelToken.isEmpty() ? ROOT + " cancel" : ROOT + " cancel " + cancelToken;
       Component first = Component.text("  ")
-         .append(this.control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " review", tr(source, "chat.editor.drafts.reviewHover")))
+         .append(control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " review", tr(source, "chat.editor.drafts.reviewHover")))
          .append(Component.text(" "))
-         .append(this.control(source, "[" + tr(source, "chat.button.keepEditing") + "]", editCommand(draft.kind(), draft.name()), tr(source, "chat.editor.review.keepHover")))
+         .append(control(source, "[" + tr(source, "chat.button.keepEditing") + "]", editCommand(draft.kind(), draft.name()), tr(source, "chat.editor.review.keepHover")))
          .append(Component.text(" "))
-         .append(this.control(source, "[" + tr(source, "chat.button.discard") + "]", cancelCommand, tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED));
+         .append(control(source, "[" + tr(source, "chat.button.discard") + "]", cancelCommand, tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED));
       source.sendMessage(first);
       source.sendMessage(
          Component.text("  ").append(this.draftViewButtons(source, draft.kind(), "drafts"))
-            .append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+            .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
       );
       return 1;
    }
@@ -2684,7 +2683,7 @@ public final class EditorCommand {
    private Component draftNav(CommandSource source, DraftTarget.Kind kind, String current) {
       DraftSession session = this.browser.service().sessions().find(this.actor(source).id()).orElse(null);
       Component row = Component.text("  ")
-         .append(this.control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " review", tr(source, "chat.editor.drafts.reviewHover")))
+         .append(control(source, "[" + tr(source, "chat.button.review") + "]", ROOT + " review", tr(source, "chat.editor.drafts.reviewHover")))
          .append(Component.text(" "));
       if (session != null) {
          row = row.append(this.keepEditingButton(source, session)).append(Component.text(" "));
@@ -2706,7 +2705,7 @@ public final class EditorCommand {
             continue;
          }
 
-         row = row.append(this.control(source, "[" + tr(source, view[1]) + "]", ROOT + " " + view[0], tr(source, view[2]))).append(Component.text(" "));
+         row = row.append(control(source, "[" + tr(source, view[1]) + "]", ROOT + " " + view[0], tr(source, view[2]))).append(Component.text(" "));
       }
 
       return row;
@@ -2751,7 +2750,7 @@ public final class EditorCommand {
       DraftSession session = this.browser.service().sessions().find(actor.id()).orElse(null);
       String cancelToken = session == null ? "" : session.cancelToken().toString();
       String cancelCommand = cancelToken.isEmpty() ? ROOT + " cancel" : ROOT + " cancel " + cancelToken;
-      source.sendMessage(Component.text("  ", NamedTextColor.WHITE).append(this.control(source, "[" + tr(source, "chat.button.cancel") + "]", cancelCommand, tr(source, "chat.editor.op.cancelHover"))));
+      source.sendMessage(Component.text("  ", NamedTextColor.WHITE).append(control(source, "[" + tr(source, "chat.button.cancel") + "]", cancelCommand, tr(source, "chat.editor.op.cancelHover"))));
       return 1;
    }
 
@@ -2851,7 +2850,7 @@ public final class EditorCommand {
 
          Component events = Component.text("  " + tr(source, "chat.editor.dryrun.tryLabel") + " ", NamedTextColor.GRAY);
          for (String event : List.of("join", "first_join", "server_switch", "disconnect")) {
-            events = events.append(this.control(source, "[" + event + "]", ROOT + " dryrun event " + event, tr(source, "chat.editor.dryrun.eventHover", "event", event))).append(Component.text(" "));
+            events = events.append(control(source, "[" + event + "]", ROOT + " dryrun event " + event, tr(source, "chat.editor.dryrun.eventHover", "event", event))).append(Component.text(" "));
          }
 
          events = events.append(promptButton("[" + tr(source, "chat.editor.dryrun.moreFacts") + "]", ROOT + " dryrun event join", tr(source, "chat.editor.dryrun.moreHover", "syntax", DryRunInput.USAGE)));
@@ -2896,7 +2895,7 @@ public final class EditorCommand {
    private Component keepEditingButton(CommandSource source, DraftSession session) {
       DraftTarget target = session.target();
       String edit = target.kind() == DraftTarget.Kind.COMMAND ? ROOT + " form command " + target.name() : ROOT + " trigger " + target.name();
-      return this.control(source, "[" + tr(source, "chat.button.keepEditing") + "]", edit, tr(source, "chat.editor.review.keepHover"));
+      return control(source, "[" + tr(source, "chat.button.keepEditing") + "]", edit, tr(source, "chat.editor.review.keepHover"));
    }
 
    /**
@@ -2942,16 +2941,16 @@ public final class EditorCommand {
       String confirmHover = stage == 1 ? tr(source, "chat.editor.op.reviewHover") : tr(source, "chat.editor.op.confirmHover");
       source.sendMessage(
          Component.text("  ")
-            .append(this.control(source, "[" + confirmLabel + "]", ROOT + " confirm " + token, confirmHover))
+            .append(control(source, "[" + confirmLabel + "]", ROOT + " confirm " + token, confirmHover))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.discard") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED))
+            .append(control(source, "[" + tr(source, "chat.button.discard") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED))
       );
       Component more2 = Component.text("  ").append(this.keepEditingButton(source, session));
       if (more) {
-         more2 = more2.append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.button.diff") + "]", ROOT + " diff", tr(source, "chat.editor.review.diffHover")));
+         more2 = more2.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.diff") + "]", ROOT + " diff", tr(source, "chat.editor.review.diffHover")));
       }
 
-      source.sendMessage(more2.append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " preview", tr(source, "chat.editor.review.flowHover"))));
+      source.sendMessage(more2.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " preview", tr(source, "chat.editor.review.flowHover"))));
    }
 
    private void sendDiff(CommandSource source, DraftSession session) {
@@ -3023,11 +3022,11 @@ public final class EditorCommand {
       if (!(source instanceof ConsoleCommandSource)) {
          source.sendMessage(
             Component.text("  ")
-               .append(this.control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " backups commands", tr(source, "chat.backups.usage.commands")))
+               .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " backups commands", tr(source, "chat.backups.usage.commands")))
                .append(Component.text(" "))
-               .append(this.control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " backups triggers", tr(source, "chat.backups.usage.triggers")))
+               .append(control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " backups triggers", tr(source, "chat.backups.usage.triggers")))
                .append(Component.text(" "))
-               .append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+               .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
          );
          source.sendMessage(Component.text("  " + tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY));
          return 1;
@@ -3096,7 +3095,7 @@ public final class EditorCommand {
                Component.text("  ", NamedTextColor.WHITE).append(name)
                   .append(Component.text(" " + tr(source, "chat.backups.groups.count", "count", group.count()) + (group.targetExists() ? "" : " (" + tr(source, "chat.backups.groups.deleted") + ")"), NamedTextColor.GRAY))
                   .append(Component.text(" "))
-                  .append(this.control(source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")))
+                  .append(control(source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")))
             );
             continue;
          }
@@ -3114,7 +3113,7 @@ public final class EditorCommand {
          );
          source.sendMessage(
             Component.text("      ", NamedTextColor.WHITE)
-               .append(this.control(
+               .append(control(
                   source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")
                ))
          );
@@ -3122,7 +3121,7 @@ public final class EditorCommand {
 
       this.backupPager(source, () -> ROOT + " backups " + pluralPath(kind), window);
       if (!(source instanceof ConsoleCommandSource)) {
-         source.sendMessage(Component.text("  ").append(this.control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover"))));
+         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover"))));
          return 1;
       }
 
@@ -3170,9 +3169,9 @@ public final class EditorCommand {
             Component time = Component.text(backupTimeShort(source, backup.timestamp()), NamedTextColor.WHITE)
                .hoverEvent(HoverEvent.showText(Component.text(backupTime(source, backup.timestamp()) + "\n" + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "\n" + status, NamedTextColor.GRAY)));
             Component row = Component.text("  ", NamedTextColor.WHITE).append(time).append(Component.text(" "))
-               .append(this.control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
+               .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
             if (snapshots.canEdit() && backup.restorable()) {
-               row = row.append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
+               row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
             }
 
             source.sendMessage(row);
@@ -3193,11 +3192,11 @@ public final class EditorCommand {
          }
 
          Component actions = Component.text("      ", NamedTextColor.WHITE)
-            .append(this.control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
+            .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
          if (snapshots.canEdit() && backup.restorable()) {
             actions = actions
                .append(Component.text("  ", NamedTextColor.WHITE))
-               .append(this.control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
+               .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
          }
 
          source.sendMessage(actions);
@@ -3205,7 +3204,7 @@ public final class EditorCommand {
 
       this.backupPager(source, () -> ROOT + " backups snapshots " + singular(kind) + " " + targetName, window);
       if (!(source instanceof ConsoleCommandSource)) {
-         source.sendMessage(Component.text("  ").append(this.control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups " + pluralPath(kind), tr(source, "chat.backups.backFilesHover"))));
+         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups " + pluralPath(kind), tr(source, "chat.backups.backFilesHover"))));
       }
 
       return 1;
@@ -3263,11 +3262,11 @@ public final class EditorCommand {
 
       this.sendBackupDiff(source, preview);
       Component actions = Component.text("  ", NamedTextColor.WHITE)
-         .append(this.control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups snapshots " + singular(backup.kind()) + " " + backup.targetName(), tr(source, "chat.backups.backHover")));
+         .append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups snapshots " + singular(backup.kind()) + " " + backup.targetName(), tr(source, "chat.backups.backHover")));
       if (inspect.canEdit() && backup.restorable() && preview.wouldBeAccepted()) {
          actions = actions
             .append(Component.text("  ", NamedTextColor.WHITE))
-            .append(this.control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
+            .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
       }
 
       source.sendMessage(actions);
@@ -3393,14 +3392,14 @@ public final class EditorCommand {
 
       this.sendBackupDiff(source, preview);
       Component controls = Component.text("  ", NamedTextColor.WHITE)
-         .append(this.control(
+         .append(control(
             source,
             "[" + tr(source, confirmed ? "chat.button.confirmRestore" : "chat.button.review") + "]",
             ROOT + " backups confirm " + ticket.token(),
             tr(source, confirmed ? "chat.backups.review.confirmHover" : "chat.backups.review.reviewHover")
          ))
          .append(Component.text("  ", NamedTextColor.WHITE))
-         .append(this.control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " backups cancel " + ticket.token(), tr(source, "chat.backups.review.cancelHover")).color(source instanceof ConsoleCommandSource ? NamedTextColor.AQUA : NamedTextColor.RED));
+         .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " backups cancel " + ticket.token(), tr(source, "chat.backups.review.cancelHover")).color(source instanceof ConsoleCommandSource ? NamedTextColor.AQUA : NamedTextColor.RED));
       source.sendMessage(controls);
       if (!confirmed) {
          source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.second"), NamedTextColor.DARK_GRAY));
@@ -3466,9 +3465,9 @@ public final class EditorCommand {
 
       source.sendMessage(
          Component.text("  ")
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover")))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
+            .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
       );
    }
 
@@ -3492,12 +3491,12 @@ public final class EditorCommand {
    private void backupPager(CommandSource source, java.util.function.Supplier<String> base, Page<?> window) {
       Component footer = Component.text("");
       if (window.hasPrevious()) {
-         footer = footer.append(this.control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", base.get() + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
+         footer = footer.append(control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", base.get() + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
       }
 
       footer = footer.append(Component.text("  " + tr(source, "chat.editor.list.page", "page", window.page(), "pages", window.pages()) + "  ", NamedTextColor.DARK_GRAY));
       if (window.hasNext()) {
-         footer = footer.append(this.control(source, "[" + tr(source, "chat.editor.list.next") + " >]", base.get() + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
+         footer = footer.append(control(source, "[" + tr(source, "chat.editor.list.next") + " >]", base.get() + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
       }
 
       source.sendMessage(footer);
@@ -3550,8 +3549,8 @@ public final class EditorCommand {
       source.sendMessage(Component.text("  " + tr(source, "chat.trigger.editField") + " " + this.commandRoot(source) + " trigger " + name + " set <field> <value>", NamedTextColor.GRAY));
       source.sendMessage(Component.text("  " + tr(source, "chat.trigger.conditions") + " " + this.commandRoot(source) + " trigger " + name + " condition add <path> <type> <value> | remove <path> | group <path> <all|any|not> | clear", NamedTextColor.GRAY));
       source.sendMessage(Component.text("  " + tr(source, "chat.trigger.proxyConditions") + " " + this.commandRoot(source) + " trigger " + name + " proxy add <path> online_players <value> | remove <path> | group <path> <all|any|not> | clear", NamedTextColor.GRAY));
-      source.sendMessage(Component.text("  ").append(this.control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover"))));
-      source.sendMessage(Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY).append(this.control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover"))));
+      source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover"))));
+      source.sendMessage(Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY).append(control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover"))));
       return 1;
    }
 
@@ -3585,10 +3584,10 @@ public final class EditorCommand {
             .clickEvent(ClickEvent.suggestCommand(base + " set " + key + " "));
          if (field == TriggerSchema.Field.ONCE) {
             boolean on = stored.equalsIgnoreCase("true");
-            line = line.append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.button.toggle") + "]", base + " set once " + !on, tr(source, "chat.trigger.toggleHover")));
+            line = line.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.toggle") + "]", base + " set once " + !on, tr(source, "chat.trigger.toggleHover")));
          } else if (field == TriggerSchema.Field.SCOPE && !form.events().isEmpty()) {
             String other = form.proxyWide() ? "player" : "proxy";
-            line = line.append(Component.text(" ")).append(this.control(source, "[" + other + "]", base + " set scope " + other, tr(source, "chat.trigger.scopeHover", "scope", other)));
+            line = line.append(Component.text(" ")).append(control(source, "[" + other + "]", base + " set scope " + other, tr(source, "chat.trigger.scopeHover", "scope", other)));
          }
 
          source.sendMessage(line);
@@ -3619,19 +3618,19 @@ public final class EditorCommand {
 
       source.sendMessage(
          Component.text("  ")
-            .append(this.control(source, "[" + tr(source, "chat.button.actions") + "]", ROOT + " actions trigger " + name, tr(source, "chat.trigger.actionsHover")))
+            .append(control(source, "[" + tr(source, "chat.button.actions") + "]", ROOT + " actions trigger " + name, tr(source, "chat.trigger.actionsHover")))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.onFail") + "]", ROOT + " actions trigger.on_failure " + name, tr(source, "chat.trigger.onFailHover")))
+            .append(control(source, "[" + tr(source, "chat.button.onFail") + "]", ROOT + " actions trigger.on_failure " + name, tr(source, "chat.trigger.onFailHover")))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.onError") + "]", ROOT + " actions trigger.on_error " + name, tr(source, "chat.trigger.onErrorHover")))
+            .append(control(source, "[" + tr(source, "chat.button.onError") + "]", ROOT + " actions trigger.on_error " + name, tr(source, "chat.trigger.onErrorHover")))
       );
       source.sendMessage(
          Component.text("  ")
-            .append(this.control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover")))
+            .append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover")))
             .append(Component.text(" "))
-            .append(this.control(source, "[" + tr(source, "chat.button.show") + "]", ROOT + " show trigger " + name, tr(source, "chat.editor.form.showHover")))
+            .append(control(source, "[" + tr(source, "chat.button.show") + "]", ROOT + " show trigger " + name, tr(source, "chat.editor.form.showHover")))
             .append(Component.text("   " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY))
-            .append(this.control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover")))
+            .append(control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover")))
       );
       return 1;
    }
@@ -3649,7 +3648,7 @@ public final class EditorCommand {
                Component.text("    " + i + "  ", NamedTextColor.DARK_GRAY)
                   .append(Component.text(flowCut(ConditionTree.describe(List.of(nodes.get(i))), false), NamedTextColor.WHITE))
                   .append(Component.text(" "))
-                  .append(this.control(source, "[" + tr(source, "chat.button.remove") + "]", base + " " + branch + " remove " + i, tr(source, "chat.trigger.removeHover")).color(NamedTextColor.RED))
+                  .append(control(source, "[" + tr(source, "chat.button.remove") + "]", base + " " + branch + " remove " + i, tr(source, "chat.trigger.removeHover")).color(NamedTextColor.RED))
             );
          }
       }
@@ -3657,9 +3656,9 @@ public final class EditorCommand {
       ConditionRegistry.Scope scope = proxy ? ConditionRegistry.Scope.PROXY : ConditionRegistry.Scope.PLAYER;
       String types = String.join(", ", this.browser.registries().conditions().leafIds(scope));
       Component row = Component.text("    ")
-         .append(this.promptControl(source, "[" + tr(source, "chat.button.add") + "]", base + " " + branch + " add root", tr(source, "chat.trigger.addHover", "types", types)));
+         .append(promptControl(source, "[" + tr(source, "chat.button.add") + "]", base + " " + branch + " add root", tr(source, "chat.trigger.addHover", "types", types)));
       if (nodes != null && !nodes.isEmpty()) {
-         row = row.append(Component.text(" ")).append(this.control(source, "[" + tr(source, "chat.button.clear") + "]", base + " " + branch + " clear", tr(source, "chat.trigger.clearHover")).color(NamedTextColor.RED));
+         row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.clear") + "]", base + " " + branch + " clear", tr(source, "chat.trigger.clearHover")).color(NamedTextColor.RED));
       }
 
       source.sendMessage(row);
@@ -3886,10 +3885,10 @@ public final class EditorCommand {
       Component buttons = Component.text("  ");
       if (map.canEdit()) {
          String edit = kind == DraftTarget.Kind.COMMAND ? ROOT + " form command " + flow.name() : ROOT + " trigger " + flow.name();
-         buttons = buttons.append(this.control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover"))).append(Component.text(" "));
+         buttons = buttons.append(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover"))).append(Component.text(" "));
       }
 
-      source.sendMessage(buttons.append(this.control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " show " + singular(kind) + " " + flow.name(), tr(source, "chat.editor.backHover"))));
+      source.sendMessage(buttons.append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " show " + singular(kind) + " " + flow.name(), tr(source, "chat.editor.backHover"))));
       return 1;
    }
 
@@ -3988,15 +3987,15 @@ public final class EditorCommand {
       String gap = source instanceof ConsoleCommandSource ? "  " : " ";
       source.sendMessage(
          Component.text("  ")
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " commands", tr(source, "chat.editor.menu.commandsHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " commands", tr(source, "chat.editor.menu.commandsHover")))
             .append(Component.text(gap))
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " triggers", tr(source, "chat.editor.menu.triggersHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " triggers", tr(source, "chat.editor.menu.triggersHover")))
             .append(Component.text(gap))
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.editor.menu.backupsHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.editor.menu.backupsHover")))
             .append(Component.text(gap))
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.drafts") + "]", ROOT + " drafts", tr(source, "chat.editor.menu.draftsHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.drafts") + "]", ROOT + " drafts", tr(source, "chat.editor.menu.draftsHover")))
             .append(Component.text(gap))
-            .append(this.control(source, "[" + tr(source, "chat.editor.menu.help") + "]", ROOT + " help", tr(source, "chat.editor.menu.helpHover")))
+            .append(control(source, "[" + tr(source, "chat.editor.menu.help") + "]", ROOT + " help", tr(source, "chat.editor.menu.helpHover")))
       );
       source.sendMessage(Component.text("  " + tr(source, "chat.editor.menu.tip", "command", this.commandRoot(source) + " help"), NamedTextColor.DARK_GRAY));
       return 1;
@@ -4045,7 +4044,7 @@ public final class EditorCommand {
       source.sendMessage(Component.text(tr(source, "chat.usage.note1"), NamedTextColor.DARK_GRAY));
       source.sendMessage(Component.text(tr(source, "chat.usage.permissions", "browse", EditorPermission.BROWSE, "edit", EditorPermission.EDIT, "privileged", EditorPermission.PRIVILEGED), NamedTextColor.DARK_GRAY));
       source.sendMessage(Component.text(tr(source, "chat.usage.note2"), NamedTextColor.DARK_GRAY));
-      source.sendMessage(Component.text("  ").append(this.control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover"))));
+      source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover"))));
       return 1;
    }
 
@@ -4173,10 +4172,6 @@ public final class EditorCommand {
 
       String message = Messages.render(source, row.text());
       return row.route() == null ? message : row.route() + ": " + message;
-   }
-
-   private static String plural(DraftTarget.Kind kind) {
-      return kind == DraftTarget.Kind.COMMAND ? "Commands" : "Triggers";
    }
 
    private static String pluralPath(DraftTarget.Kind kind) {

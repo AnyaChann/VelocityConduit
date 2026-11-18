@@ -3,8 +3,6 @@ package com.bachcter.velocityconduit.integration;
 import com.velocitypowered.api.plugin.PluginContainer;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.registry.RegistrySet;
-import com.bachcter.velocityconduit.triggers.ConditionParser;
-import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import java.util.Optional;

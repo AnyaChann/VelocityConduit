@@ -1863,10 +1863,6 @@ public final class EditorBrowser {
       return com.bachcter.velocityconduit.i18n.Text.of(kind == DraftTarget.Kind.COMMAND ? "chat.kind.command" : "chat.kind.trigger");
    }
 
-   private static String label(DraftTarget.Kind kind) {
-      return kind == DraftTarget.Kind.COMMAND ? "command" : "trigger";
-   }
-
    private static String message(Exception e) {
       return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
    }

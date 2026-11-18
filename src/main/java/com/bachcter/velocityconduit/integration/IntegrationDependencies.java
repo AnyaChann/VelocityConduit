@@ -12,7 +12,6 @@ import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.bachcter.velocityconduit.util.Diagnostic;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;

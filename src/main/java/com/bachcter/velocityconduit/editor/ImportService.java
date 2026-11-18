@@ -106,7 +106,6 @@ public final class ImportService {
    }
 
    private static final class Pending {
-      final UUID actor;
       final String id;
       final List<Incoming> incoming;
       final List<Text> fileNotes;
@@ -114,10 +113,8 @@ public final class ImportService {
       final Map<Integer, Choice> choices = new HashMap<>();
       long touched;
       Ticket ticket;
-      Built built;
 
       Pending(UUID actor, String id, List<Incoming> incoming, List<Text> fileNotes, String label, long now) {
-         this.actor = actor;
          this.id = id;
          this.incoming = incoming;
          this.fileNotes = fileNotes;

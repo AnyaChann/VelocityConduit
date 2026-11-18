@@ -1,7 +1,6 @@
 package com.bachcter.velocityconduit.actions;
 
 import com.bachcter.velocityconduit.types.CommandParameter;
-import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.List;
 
 /** Shows a single line above the hotbar. */
