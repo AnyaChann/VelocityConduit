@@ -68,9 +68,9 @@ import net.kyori.adventure.text.format.TextDecoration;
  */
 public final class EditorCommand {
    private static final UUID CONSOLE = new UUID(0L, 0L);
-   private static final String ROOT = "/velocityconduit editor";
+   static final String ROOT = "/velocityconduit editor";
 
-   private final EditorBrowser browser;
+   final EditorBrowser browser;
    private final ProxyServer proxy;
 
    /**
@@ -78,29 +78,29 @@ public final class EditorCommand {
     * rendered on the button, and is refused unless it still matches the actor, draft, revision and stage
     * (issue #7 item 1). The registry serialises the read-modify-write transitions (issue #7 item 4).
     */
-   private final OperationRegistry operations = new OperationRegistry();
+   final OperationRegistry operations = new OperationRegistry();
 
    /** M12b: the chat backup browser, carved out of the main dispatch (chat twin of {@code WebServer.BackupRestoreRoutes}). */
-   private final BackupBrowserRoutes backupRoutes = new BackupBrowserRoutes();
+   private final BackupBrowserRoutes backupRoutes = new BackupBrowserRoutes(this);
 
    /** M15b: the chat import flow, carved out of the main dispatch (chat twin of {@code WebServer.ImportRoutes}). */
-   private final ImportRoutes importRoutes = new ImportRoutes();
+   private final ImportRoutes importRoutes = new ImportRoutes(this);
 
    /** M15a: the chat export flow, carved out of the main dispatch (chat twin of {@code WebServer.ExportRoutes}). */
-   private final ExportRoutes exportRoutes = new ExportRoutes();
+   private final ExportRoutes exportRoutes = new ExportRoutes(this);
 
    /** The M8c/M13F/M14 action, step and subcommand command tree and chat UI; see the nested {@code ActionStepRoutes}. */
    private final ActionStepRoutes actionStepRoutes = new ActionStepRoutes();
 
    /** M8d: the trigger editor; see the nested {@code TriggerRoutes}. */
-   private final TriggerRoutes triggerRoutes = new TriggerRoutes();
+   private final TriggerRoutes triggerRoutes = new TriggerRoutes(this);
 
    /** M14: the visualised flow; see the nested {@code FlowRoutes}. */
-   private final FlowRoutes flowRoutes = new FlowRoutes();
+   private final FlowRoutes flowRoutes = new FlowRoutes(this);
 
    /** M14 drafts/review views, M8-F1 diff/flow preview and M9-F2 dry run; see the nested {@code DraftReviewRoutes}. */
    private final DraftReviewRoutes draftReviewRoutes = new DraftReviewRoutes();
-   private static final String EXPORT_FOLDER = "plugins/velocityconduit/";
+   static final String EXPORT_FOLDER = "plugins/velocityconduit/";
 
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
       this.browser = browser;
@@ -489,7 +489,7 @@ public final class EditorCommand {
          );
    }
 
-   private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> kindSuggestions() {
+   com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> kindSuggestions() {
       return (context, builder) -> {
          builder.suggest("command");
          builder.suggest("trigger");
@@ -500,412 +500,10 @@ public final class EditorCommand {
 
    // ---- M15b: import -----------------------------------------------------------------------------------
 
-   /** Routes carved out of the main chat dispatch for the M15b import flow. */
-   private final class ImportRoutes {
-      private static final String IMPORT_FOLDER = "imports";
-
-      /**
-       * {@code import <file>}: reads {@code imports/<file>} (a basename, never a path) into a plan; {@code show}, {@code resolve},
-       * {@code review}, {@code confirm} and {@code cancel} carry it through the same two-stage protocol Weditor uses. It needs
-       * the edit permission, and a plan holding privileged content also the privileged permission. Items count from 1.
-       */
-      private LiteralArgumentBuilder<CommandSource> importCommand() {
-         return LiteralArgumentBuilder.<CommandSource>literal("import")
-            .requires(source -> source.hasPermission(EditorPermission.EDIT))
-            .executes(context -> this.importUsage(context.getSource()))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("show")
-               .executes(context -> this.importShow(context.getSource(), 0))
-               .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
-                  .executes(context -> this.importShow(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("resolve")
-               .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
-                  .then(RequiredArgumentBuilder.<CommandSource, String>argument("action", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        for (String action : List.of("skip", "import", "replace", "rename")) builder.suggest(action);
-                        return builder.buildFuture();
-                     })
-                     .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"), StringArgumentType.getString(context, "action"), null))
-                     .then(RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
-                        .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"),
-                           StringArgumentType.getString(context, "action"), StringArgumentType.getString(context, "name")))))))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.importReview(context.getSource())))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("confirm")
-               .then(RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
-                  .executes(context -> this.importConfirm(context.getSource(), StringArgumentType.getString(context, "token")))))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("cancel").executes(context -> this.importCancel(context.getSource())))
-            .then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
-               .suggests((context, builder) -> {
-                  java.nio.file.Path folder = EditorCommand.this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER);
-                  try (java.util.stream.Stream<java.nio.file.Path> listing = java.nio.file.Files.isDirectory(folder) ? java.nio.file.Files.list(folder) : java.util.stream.Stream.<java.nio.file.Path>empty()) {
-                     listing.map(path -> path.getFileName().toString()).filter(name -> name.matches("[A-Za-z0-9._-]{1,100}\\.(?i:yml|yaml|zip)")).sorted().limit(100).forEach(builder::suggest);
-                  } catch (java.io.IOException ignored) {
-                     // no suggestions without a readable folder
-                  }
-                  return builder.buildFuture();
-               })
-               .executes(context -> this.importFile(context.getSource(), StringArgumentType.getString(context, "file"))));
-      }
-
-      private int importUsage(CommandSource source) {
-         String root = EditorCommand.this.commandRoot(source);
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.usageTitle", "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"), NamedTextColor.GOLD)));
-         for (String line : List.of(
-            root + " import <file>  - " + tr(source, "chat.editor.import.usageFile"),
-            root + " import show [n]  - " + tr(source, "chat.editor.import.usageShow"),
-            root + " import resolve <n> skip|import|replace|rename [name]  - " + tr(source, "chat.editor.import.usageResolve"),
-            root + " import review  - " + tr(source, "chat.editor.import.usageReview"),
-            root + " import confirm <token>  - " + tr(source, "chat.editor.import.usageConfirm"),
-            root + " import cancel  - " + tr(source, "chat.editor.import.usageCancel"))) {
-            source.sendMessage(Component.text(line, NamedTextColor.GRAY));
-         }
-         return 1;
-      }
-
-      private int importFile(CommandSource source, String file) {
-         EditorActor actor = EditorCommand.this.actor(source);
-         if (!EditorPermission.canEdit(actor)) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPermission", "permission", EditorPermission.EDIT));
-         }
-
-         if (!file.matches("[A-Za-z0-9._-]{1,100}") || file.startsWith(".")) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.badFile", "file", file));
-         }
-
-         java.nio.file.Path folder = EditorCommand.this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER).normalize();
-         java.nio.file.Path path = folder.resolve(file).normalize();
-         try {
-            if (!folder.equals(path.getParent()) || java.nio.file.Files.isSymbolicLink(folder)
-               || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-               return EditorCommand.this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
-            }
-
-            if (java.nio.file.Files.size(path) > com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES) {
-               return EditorCommand.this.error(source, tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
-            }
-
-            byte[] bytes = java.nio.file.Files.readAllBytes(path);
-            ImportService.Plan plan = EditorCommand.this.browser.imports().create(actor, bytes, file, null);
-            this.printPlan(source, plan);
-            return 1;
-         } catch (Text.Refusal refusal) {
-            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
-         } catch (EditorService.EditorPermissionException denied) {
-            return EditorCommand.this.error(source, denied.getMessage());
-         } catch (java.io.IOException e) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
-         }
-      }
-
-      private int importShow(CommandSource source, int n) {
-         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(EditorCommand.this.actor(source));
-         if (plan.isEmpty()) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
-         }
-
-         if (n == 0) {
-            this.printPlan(source, plan.get());
-            return 1;
-         }
-
-         ImportService.Item item = plan.get().item(n);
-         if (item == null) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noItem", "n", n));
-         }
-
-         this.printItem(source, item, true);
-         var diff = EditorCommand.this.browser.imports().diff(EditorCommand.this.actor(source), plan.get().id(), n);
-         if (diff.isPresent() && !diff.get().isEmpty()) {
-            for (ImportService.DiffLine line : diff.get()) {
-               source.sendMessage(Component.text("   " + line.op() + " " + line.text(), line.op() == '+' ? NamedTextColor.GREEN : NamedTextColor.RED));
-            }
-         }
-         return 1;
-      }
-
-      private int importResolve(CommandSource source, int n, String actionText, String name) {
-         EditorActor actor = EditorCommand.this.actor(source);
-         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
-         if (plan.isEmpty()) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
-         }
-
-         ImportService.Action action;
-         try {
-            action = ImportService.Action.valueOf(actionText.toUpperCase(Locale.ROOT));
-         } catch (IllegalArgumentException e) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.badAction", "action", actionText));
-         }
-
-         try {
-            ImportService.Plan next = EditorCommand.this.browser.imports().resolve(actor, plan.get().id(), Map.of(n, new ImportService.Choice(action, name)));
-            this.printPlan(source, next);
-            return 1;
-         } catch (Text.Refusal refusal) {
-            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
-         }
-      }
-
-      private int importReview(CommandSource source) {
-         EditorActor actor = EditorCommand.this.actor(source);
-         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
-         if (plan.isEmpty()) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
-         }
-
-         ImportService.TicketResult result = EditorCommand.this.browser.imports().review(actor, plan.get().id());
-         if (result instanceof ImportService.Refused refused) {
-            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
-         }
-
-         ImportService.Issued issued = (ImportService.Issued) result;
-         ImportService.Plan current = issued.plan();
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.totals",
-            "imported", current.counts().imported(), "replaced", current.counts().replaced(), "skipped", current.counts().skipped(),
-            "privileged", current.counts().privileged(), "warnings", current.counts().warnings()), NamedTextColor.WHITE)));
-         for (ImportService.FileChange file : current.files()) {
-            source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
-         }
-         if (current.privileged()) {
-            source.sendMessage(Component.text(tr(source, "chat.editor.import.privilegedNote"), NamedTextColor.YELLOW));
-         }
-         String command = ROOT + " import confirm " + issued.ticket().token();
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.reviewed"), NamedTextColor.GREEN)).append(Component.text(" "))
-            .append(control(source, "[" + tr(source, "chat.editor.import.apply") + "]", command, tr(source, "chat.editor.import.applyHover")))
-            .append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.editor.import.cancel") + "]", ROOT + " import cancel", tr(source, "chat.editor.import.cancelHover"))));
-         return 1;
-      }
-
-      private int importConfirm(CommandSource source, String token) {
-         EditorActor actor = EditorCommand.this.actor(source);
-         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
-         if (plan.isEmpty()) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
-         }
-
-         ImportService.TicketResult advanced = EditorCommand.this.browser.imports().advance(actor, plan.get().id(), token);
-         if (advanced instanceof ImportService.Refused refused) {
-            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
-         }
-
-         ImportService.ApplyResult result = EditorCommand.this.browser.imports().apply(actor, plan.get().id(), ((ImportService.Issued) advanced).ticket().token(), false);
-         if (!result.applied()) {
-            return EditorCommand.this.error(source, Messages.render(source, result.text()));
-         }
-
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.render(source, result.text()), NamedTextColor.GREEN)));
-         for (String file : result.created()) {
-            source.sendMessage(Component.text(" + " + file, NamedTextColor.GRAY));
-         }
-         for (String file : result.replaced()) {
-            source.sendMessage(Component.text(" ~ " + file + (result.backups().containsKey(file) ? "  (" + tr(source, "chat.editor.backup", "backup", result.backups().get(file)).trim() + ")" : ""), NamedTextColor.GRAY));
-         }
-         if (result.warning() != null) {
-            source.sendMessage(Component.text(Messages.render(source, result.warning()), NamedTextColor.YELLOW));
-         }
-         return 1;
-      }
-
-      private int importCancel(CommandSource source) {
-         boolean had = EditorCommand.this.browser.imports().cancel(EditorCommand.this.actor(source));
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, had ? "chat.editor.import.cancelled" : "chat.editor.import.nothingToCancel"), had ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
-         return 1;
-      }
-
-      private void printPlan(CommandSource source, ImportService.Plan plan) {
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.title", "count", plan.items().size()), NamedTextColor.GOLD)));
-         for (Text note : plan.fileNotes()) {
-            source.sendMessage(Component.text(" " + Messages.render(source, note), NamedTextColor.GRAY));
-         }
-         for (ImportService.Item item : plan.items()) {
-            this.printItem(source, item, false);
-         }
-         for (EditorFeedback row : plan.problems()) {
-            source.sendMessage(Component.text(" " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
-         }
-         if (plan.block() != null) {
-            source.sendMessage(Component.text(" ! " + Messages.render(source, plan.block()), NamedTextColor.RED));
-         }
-         source.sendMessage(Component.text(tr(source, "chat.editor.import.totals", "imported", plan.counts().imported(), "replaced", plan.counts().replaced(),
-            "skipped", plan.counts().skipped(), "privileged", plan.counts().privileged(), "warnings", plan.counts().warnings()), NamedTextColor.WHITE));
-         for (ImportService.FileChange file : plan.files()) {
-            source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
-         }
-         if (plan.canReview()) {
-            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.editor.import.review") + "]", ROOT + " import review", tr(source, "chat.editor.import.reviewHover"))));
-         } else {
-            source.sendMessage(Component.text(tr(source, "chat.editor.import.notReady", "command", EditorCommand.this.commandRoot(source) + " import resolve <n> skip"), NamedTextColor.YELLOW));
-         }
-      }
-
-      private void printItem(CommandSource source, ImportService.Item item, boolean detail) {
-         NamedTextColor color = switch (item.status()) {
-            case NEW -> NamedTextColor.GREEN;
-            case IDENTICAL -> NamedTextColor.GRAY;
-            case CONFLICT -> NamedTextColor.YELLOW;
-            default -> NamedTextColor.RED;
-         };
-         String action = switch (item.action()) {
-            case RENAME -> tr(source, "chat.editor.import.action.rename", "name", item.targetName());
-            case REPLACE -> tr(source, "chat.editor.import.action.replace");
-            case IMPORT -> tr(source, "chat.editor.import.action.import");
-            default -> tr(source, "chat.editor.import.action.skip");
-         };
-         Component line = Component.text(" " + item.id() + ". [" + item.status().name().toLowerCase(Locale.ROOT) + "] " + singular(item.kind()) + " " + item.name()
-            + " -> " + action + (item.privileged() ? " (!)" : ""), color);
-         if (!(source instanceof ConsoleCommandSource)) {
-            String base = ROOT + " import resolve " + item.id() + " ";
-            if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT) {
-               line = line.append(Component.text(" "))
-                  .append(button("[" + tr(source, "chat.editor.import.action.skip") + "]", base + "skip", tr(source, "chat.editor.import.skipHover")));
-               line = line.append(Component.text(" ")).append(item.status() == ImportService.Status.NEW
-                  ? button("[" + tr(source, "chat.editor.import.action.import") + "]", base + "import", tr(source, "chat.editor.import.importHover"))
-                  : button("[" + tr(source, "chat.editor.import.action.replace") + "]", base + "replace", tr(source, "chat.editor.import.replaceHover")));
-            }
-            if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT
-               || item.status() == ImportService.Status.RESERVED || item.status() == ImportService.Status.BADNAME) {
-               line = line.append(Component.text(" ")).append(prompt("[" + tr(source, "chat.editor.import.rename") + "]", base + "rename", tr(source, "chat.editor.import.renameHover")));
-            }
-            if (item.status() == ImportService.Status.CONFLICT) {
-               line = line.append(Component.text(" ")).append(button("[" + tr(source, "chat.editor.import.diff") + "]", ROOT + " import show " + item.id(), tr(source, "chat.editor.import.diffHover")));
-            }
-         }
-         source.sendMessage(line);
-         if (detail || item.status() != ImportService.Status.NEW) {
-            for (Text reason : item.reasons()) {
-               source.sendMessage(Component.text("    " + Messages.render(source, reason), NamedTextColor.GRAY));
-            }
-         }
-         for (Text error : item.errors()) {
-            source.sendMessage(Component.text("    ! " + Messages.render(source, error), NamedTextColor.RED));
-         }
-         for (EditorFeedback row : item.problems()) {
-            source.sendMessage(Component.text("    " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
-         }
-         if (detail && !item.summary().isEmpty()) {
-            source.sendMessage(Component.text("    " + item.summary(), NamedTextColor.GRAY));
-         }
-      }
-
-   }
 
 
    // ---- M15a: export ---------------------------------------------------------------------------------
 
-   /** Routes carved out of the main chat dispatch for the M15a read-only export. */
-   private final class ExportRoutes {
-
-      /**
-       * {@code export definition|file|chain|all}: writes YAML into the one fixed exports folder under a generated name. It
-       * writes a file on the server, so it needs the edit permission (the console has it). Nothing stored is changed.
-       */
-      private LiteralArgumentBuilder<CommandSource> export() {
-         return LiteralArgumentBuilder.<CommandSource>literal("export")
-            .requires(source -> source.hasPermission(EditorPermission.EDIT))
-            .executes(context -> this.exportUsage(context.getSource()))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("definition").then(
-               EditorCommand.this.kindArg().then(
-                  RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportNames())
-                     .executes(context -> {
-                        DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
-                        return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.definition(kind, StringArgumentType.getString(context, "name")));
-                     })
-               )
-            ))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("file").then(
-               EditorCommand.this.kindArg().then(
-                  RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word()).suggests(this.exportFiles())
-                     .executes(context -> {
-                        DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
-                        return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.file(kind, StringArgumentType.getString(context, "file")));
-                     })
-               )
-            ))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("chain").then(
-               RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportTriggerNames())
-                  .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.DOWN, null)))
-                  .then(LiteralArgumentBuilder.<CommandSource>literal("up")
-                     .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.UP, null))))
-                  .then(LiteralArgumentBuilder.<CommandSource>literal("both")
-                     .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.BOTH, null))))
-            ))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("all")
-               .executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true)))
-               .then(LiteralArgumentBuilder.<CommandSource>literal("both").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true))))
-               .then(LiteralArgumentBuilder.<CommandSource>literal("commands").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, false))))
-               .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(false, true)))));
-      }
-
-      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportNames() {
-         return (context, builder) -> {
-            DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-            if (kind != null) EditorCommand.this.browser.catalog().all(kind).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-            return builder.buildFuture();
-         };
-      }
-
-      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportTriggerNames() {
-         return (context, builder) -> {
-            EditorCommand.this.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-            return builder.buildFuture();
-         };
-      }
-
-      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportFiles() {
-         return (context, builder) -> {
-            DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-            if (kind != null) {
-               EditorCommand.this.browser.catalog().all(kind).stream().map(entry -> entry.file().substring(entry.file().lastIndexOf('/') + 1)).distinct().limit(100).forEach(builder::suggest);
-            }
-            return builder.buildFuture();
-         };
-      }
-
-      private int exportUsage(CommandSource source) {
-         String root = EditorCommand.this.commandRoot(source);
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.export.usageTitle", "folder", EXPORT_FOLDER + ExportService.EXPORT_DIRECTORY + "/"), NamedTextColor.GOLD)));
-         source.sendMessage(Component.text(root + " export definition <command|trigger> <name>  - " + tr(source, "chat.editor.export.usageDefinition"), NamedTextColor.GRAY));
-         source.sendMessage(Component.text(root + " export file <command|trigger> <file>  - " + tr(source, "chat.editor.export.usageFile"), NamedTextColor.GRAY));
-         source.sendMessage(Component.text(root + " export chain <trigger> [up|both]  - " + tr(source, "chat.editor.export.usageChain"), NamedTextColor.GRAY));
-         source.sendMessage(Component.text(root + " export all [commands|triggers|both]  - " + tr(source, "chat.editor.export.usageAll"), NamedTextColor.GRAY));
-         return 1;
-      }
-
-      private int runExport(CommandSource source, ExportService.Request request) {
-         if (!EditorPermission.canEdit(EditorCommand.this.actor(source))) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.export.noPermission", "permission", EditorPermission.EDIT));
-         }
-
-         ExportService service = EditorCommand.this.browser.exports();
-         try {
-            ExportService.Export export = service.export(request);
-            String relative = service.writeExport(export);
-            ExportService.Summary summary = export.summary();
-            String full = EXPORT_FOLDER + relative;
-            Component done = Usefuls.PREFIX.append(Component.text(
-               tr(source, "chat.editor.export.done", "count", summary.definitions(), "path", full, "size", summary.size()), NamedTextColor.GREEN));
-            if (!(source instanceof ConsoleCommandSource)) {
-               done = done.append(Component.text(" ")).append(
-                  buttonFace("[" + tr(source, "chat.editor.export.copyPath") + "]")
-                     .clickEvent(ClickEvent.copyToClipboard(full))
-                     .hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.editor.export.copyPathHover"), NamedTextColor.GRAY))));
-            }
-            source.sendMessage(done);
-            if (summary.privileged() > 0) {
-               source.sendMessage(Component.text(tr(source, "chat.editor.export.privileged", "count", summary.privileged()), NamedTextColor.YELLOW));
-            }
-            if (!summary.dangling().isEmpty()) {
-               source.sendMessage(Component.text(tr(source, "chat.editor.export.dangling", "list", String.join(", ", summary.dangling())), NamedTextColor.YELLOW));
-            }
-            for (Text note : summary.notes()) {
-               source.sendMessage(Component.text(tr(source, "chat.editor.export.note", "text", Messages.render(source, note)), NamedTextColor.GRAY));
-            }
-            return 1;
-         } catch (Text.Refusal refusal) {
-            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
-         }
-      }
-
-   }
 
 
    private int list(CommandSource source, DraftTarget.Kind kind, String query, int page) {
@@ -1179,15 +777,15 @@ public final class EditorCommand {
       return this.operate(source, actor, () -> this.browser.delete(actor, kind, name), tr(source, "chat.editor.op.delete", "kind", kindWord(source, kind), "name", name), true);
    }
 
-   private interface OperationSupplier {
+   interface OperationSupplier {
       EditorBrowser.Operation get();
    }
 
-   private int operate(CommandSource source, EditorActor actor, OperationSupplier supplier, String action) {
+   int operate(CommandSource source, EditorActor actor, OperationSupplier supplier, String action) {
       return this.operate(source, actor, supplier, action, false);
    }
 
-   private int operate(CommandSource source, EditorActor actor, OperationSupplier supplier, String action, boolean destructive) {
+   int operate(CommandSource source, EditorActor actor, OperationSupplier supplier, String action, boolean destructive) {
       EditorBrowser.Operation operation;
       try {
          operation = supplier.get();
@@ -1265,23 +863,23 @@ public final class EditorCommand {
 
    // ---- M8c/M13F/M14: the action, step and subcommand command tree and its chat UI --------------------
 
-   private void debug(String message) {
+   void debug(String message) {
       VelocityConduit plugin = VelocityConduit.instance;
       if (plugin != null) {
          plugin.debug(message);
       }
    }
 
-   private RequiredArgumentBuilder<CommandSource, String> kindArg() {
+   RequiredArgumentBuilder<CommandSource, String> kindArg() {
       return RequiredArgumentBuilder.<CommandSource, String>argument("kind", StringArgumentType.word()).suggests(this.kindSuggestions());
    }
 
-   private RequiredArgumentBuilder<CommandSource, String> nameArg() {
+   RequiredArgumentBuilder<CommandSource, String> nameArg() {
       return RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word());
    }
 
    /** A button that fills the chat box with exactly {@code command} (no trailing space), for a key the admin completes. */
-   private static Component suggestButton(String label, String command, String hover) {
+   static Component suggestButton(String label, String command, String hover) {
       return buttonFace(label)
          .clickEvent(ClickEvent.suggestCommand(command))
          .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)));
@@ -2678,15 +2276,15 @@ public final class EditorCommand {
    // ---- M14: drafts, and the read-only draft views ---------------------------------------------------------
 
    /** A button that fills the chat box with {@code command} for the admin to finish. */
-   private static Component promptButton(String label, String command, String hover) {
+   static Component promptButton(String label, String command, String hover) {
       return suggestButton(label, command + " ", hover);
    }
 
    /** How many changed lines the review screen shows before it points at the full diff. */
-   private static final int REVIEW_DIFF_LINES = 6;
+   static final int REVIEW_DIFF_LINES = 6;
 
    /** The button that goes back to the open draft's definition, so more changes can be made before one Apply. */
-   private Component keepEditingButton(CommandSource source, DraftSession session) {
+   Component keepEditingButton(CommandSource source, DraftSession session) {
       DraftTarget target = session.target();
       String edit = target.kind() == DraftTarget.Kind.COMMAND ? ROOT + " form command " + target.name() : ROOT + " trigger " + target.name();
       return control(source, "[" + tr(source, "chat.button.keepEditing") + "]", edit, tr(source, "chat.editor.review.keepHover"));
@@ -2697,7 +2295,7 @@ public final class EditorCommand {
     * Everything else (the full diff, the flow) is a button. {@code stage}: 0 = one confirmation, 1 = the first of two
     * (destructive or privileged), 2 = the second of two. The token is the operation token, unchanged.
     */
-   private void reviewScreen(CommandSource source, DraftSession session, String action, String token, int stage, com.bachcter.velocityconduit.editor.DraftValidator.Result validation) {
+   void reviewScreen(CommandSource source, DraftSession session, String action, String token, int stage, com.bachcter.velocityconduit.editor.DraftValidator.Result validation) {
       source.sendMessage(Usefuls.PREFIX.append(Component.text(action, NamedTextColor.GOLD)));
       DraftDiff.Diff diff = this.browser.diffOf(session);
       source.sendMessage(
@@ -2747,7 +2345,7 @@ public final class EditorCommand {
       source.sendMessage(more2.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " preview", tr(source, "chat.editor.review.flowHover"))));
    }
 
-   private void sendDiff(CommandSource source, DraftSession session) {
+   void sendDiff(CommandSource source, DraftSession session) {
       DraftDiff.Diff diff = this.browser.diffOf(session);
       source.sendMessage(
          Component.text("  " + tr(source, "chat.editor.diff.inline", "summary", diff.summary(), "file", session.target().sourceName()), NamedTextColor.AQUA)
@@ -2758,7 +2356,7 @@ public final class EditorCommand {
    }
 
    /** The static flow preview shown before a save confirmation. */
-   private void sendFlow(CommandSource source, DraftSession session) {
+   void sendFlow(CommandSource source, DraftSession session) {
       source.sendMessage(Component.text("  " + tr(source, "chat.editor.flow.inline"), NamedTextColor.AQUA));
       this.draftReviewRoutes.sendPreview(source, this.browser.previewOf(session), 20);
    }
@@ -3035,527 +2633,11 @@ public final class EditorCommand {
 
    // ---- M12b: chat backup browser ---------------------------------------------------------------
 
-   /** Routes carved out of the main chat dispatch for the M12b backup browser (chat twin of {@code WebServer.BackupRestoreRoutes}). */
-   private final class BackupBrowserRoutes {
-
-      private static final DateTimeFormatter BACKUP_TIME =
-         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
-
-      private static final DateTimeFormatter BACKUP_TIME_SHORT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
-
-      private static String backupTimeShort(CommandSource source, Instant instant) {
-         return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME_SHORT.format(instant);
-      }
-
-      private static String backupTime(CommandSource source, Instant instant) {
-         return instant == null ? "(" + tr(source, "chat.backups.unknownTime") + ")" : BACKUP_TIME.format(instant);
-      }
-
-      /** The shared M12a backup service, or null (with a visible message) when this editor context has no data directory. */
-      private BackupService backupService(CommandSource source) {
-         BackupService backups = EditorCommand.this.browser.service().backups();
-         if (backups == null) {
-            EditorCommand.this.error(source, tr(source, "chat.backups.unavailable"));
-         }
-
-         return backups;
-      }
-
-      private int backupUsage(CommandSource source) {
-         String root = EditorCommand.this.commandRoot(source);
-         source.sendMessage(
-            Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.title"), NamedTextColor.GOLD))
-               .append(Component.text(" (" + tr(source, "chat.backups.subtitle") + ")", NamedTextColor.GRAY))
-         );
-         if (!(source instanceof ConsoleCommandSource)) {
-            source.sendMessage(
-               Component.text("  ")
-                  .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " backups commands", tr(source, "chat.backups.usage.commands")))
-                  .append(Component.text(" "))
-                  .append(control(source, "[" + tr(source, "chat.editor.menu.triggers") + "]", ROOT + " backups triggers", tr(source, "chat.backups.usage.triggers")))
-                  .append(Component.text(" "))
-                  .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
-            );
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY));
-            return 1;
-         }
-
-         for (String line : List.of(
-            root + " backups commands [page]  - " + tr(source, "chat.backups.usage.commands"),
-            root + " backups triggers [page]  - " + tr(source, "chat.backups.usage.triggers"),
-            root + " backups snapshots <command|trigger> <file> [page]  - " + tr(source, "chat.backups.usage.snapshots"),
-            root + " backups show <id>  - " + tr(source, "chat.backups.usage.show"),
-            root + " backups restore <id>  - " + tr(source, "chat.backups.usage.restore"),
-            root + " backups confirm <token> | cancel <token>  - " + tr(source, "chat.backups.usage.confirm")
-         )) {
-            source.sendMessage(Component.text(line, NamedTextColor.GRAY));
-         }
-
-         source.sendMessage(
-            Component.text(tr(source, "chat.backups.usage.note"), NamedTextColor.DARK_GRAY)
-         );
-         return 1;
-      }
-
-      /** {@code editor backups commands|triggers [page]}: the backed-up files of one kind, paginated. */
-      private int backupGroups(CommandSource source, DraftTarget.Kind kind, int page) {
-         if (kind == null) {
-            return 1;
-         }
-
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         EditorBrowser.View view;
-         try {
-            view = EditorCommand.this.browser.backupGroups(actor(source), kind, page, Page.DEFAULT_PAGE_SIZE);
-         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         if (!(view instanceof EditorBrowser.BackupGroups groups)) {
-            return EditorCommand.this.failure(source, view);
-         }
-
-         Page<BackupService.Group> window = groups.page();
-         source.sendMessage(
-            Usefuls.PREFIX.append(Component.text(
-               tr(source, "chat.backups.groups.heading", "kinds", kindTitle(source, groups.kind()), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
-               NamedTextColor.GOLD
-            ))
-         );
-         if (window.isEmpty()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
-         }
-
-         for (int i = 0; i < window.items().size(); i++) {
-            BackupService.Group group = window.items().get(i);
-            if (!(source instanceof ConsoleCommandSource)) {
-               // One line: the file, how many snapshots, and the button. Newest time and file state are in the hover.
-               Component name = Component.text(group.targetName(), group.targetExists() ? NamedTextColor.GOLD : NamedTextColor.YELLOW)
-                  .hoverEvent(HoverEvent.showText(Component.text(
-                     tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())) + "\n" + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
-                     NamedTextColor.GRAY
-                  )));
-               source.sendMessage(
-                  Component.text("  ", NamedTextColor.WHITE).append(name)
-                     .append(Component.text(" " + tr(source, "chat.backups.groups.count", "count", group.count()) + (group.targetExists() ? "" : " (" + tr(source, "chat.backups.groups.deleted") + ")"), NamedTextColor.GRAY))
-                     .append(Component.text(" "))
-                     .append(control(source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")))
-               );
-               continue;
-            }
-
-            source.sendMessage(
-               Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
-                  .append(Component.text(group.targetName(), NamedTextColor.GOLD))
-                  .append(Component.text("  |  " + tr(source, "chat.backups.groups.count", "count", group.count()) + "  |  " + tr(source, "chat.backups.groups.newest", "time", backupTime(source, group.newest())), NamedTextColor.GRAY))
-                  .append(
-                     Component.text(
-                        "  |  " + tr(source, group.targetExists() ? "chat.backups.groups.present" : "chat.backups.groups.deleted"),
-                        group.targetExists() ? NamedTextColor.GREEN : NamedTextColor.YELLOW
-                     )
-                  )
-            );
-            source.sendMessage(
-               Component.text("      ", NamedTextColor.WHITE)
-                  .append(control(
-                     source, "[" + tr(source, "chat.button.snapshots") + "]", ROOT + " backups snapshots " + singular(groups.kind()) + " " + group.targetName(), tr(source, "chat.backups.groups.snapshotsHover")
-                  ))
-            );
-         }
-
-         this.backupPager(source, () -> ROOT + " backups " + pluralPath(kind), window);
-         if (!(source instanceof ConsoleCommandSource)) {
-            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover"))));
-            return 1;
-         }
-
-         source.sendMessage(Component.text(tr(source, "chat.backups.groups.hint"), NamedTextColor.DARK_GRAY));
-         return 1;
-      }
-
-      /** {@code editor backups snapshots <kind> <file> [page]}: the retained snapshots of one file, newest first. */
-      private int backupSnapshots(CommandSource source, DraftTarget.Kind kind, String targetName, int page) {
-         if (kind == null) {
-            return 1;
-         }
-
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         EditorBrowser.View view;
-         try {
-            view = EditorCommand.this.browser.backupSnapshots(actor(source), kind, targetName, page, Page.DEFAULT_PAGE_SIZE);
-         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         if (!(view instanceof EditorBrowser.BackupSnapshots snapshots)) {
-            return EditorCommand.this.failure(source, view);
-         }
-
-         Page<BackupService.Backup> window = snapshots.page();
-         source.sendMessage(
-            Usefuls.PREFIX.append(Component.text(
-               tr(source, "chat.backups.list.heading", "file", snapshots.targetName(), "first", window.firstIndex(), "last", window.lastIndex(), "total", window.total()),
-               NamedTextColor.GOLD
-            ))
-         );
-         if (window.isEmpty()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.editor.list.none"), NamedTextColor.GRAY));
-         }
-
-         for (int i = 0; i < window.items().size(); i++) {
-            BackupService.Backup backup = window.items().get(i);
-            String status = tr(source, backup.targetExists() ? "chat.backups.list.overwrite" : "chat.backups.list.recreate");
-            if (!(source instanceof ConsoleCommandSource)) {
-               Component time = Component.text(backupTimeShort(source, backup.timestamp()), NamedTextColor.WHITE)
-                  .hoverEvent(HoverEvent.showText(Component.text(backupTime(source, backup.timestamp()) + "\n" + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "\n" + status, NamedTextColor.GRAY)));
-               Component row = Component.text("  ", NamedTextColor.WHITE).append(time).append(Component.text(" "))
-                  .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
-               if (snapshots.canEdit() && backup.restorable()) {
-                  row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
-               }
-
-               source.sendMessage(row);
-               if (!backup.restorable()) {
-                  source.sendMessage(Component.text("    " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
-               }
-
-               continue;
-            }
-
-            source.sendMessage(
-               Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
-                  .append(Component.text(backupTime(source, backup.timestamp()), NamedTextColor.WHITE))
-                  .append(Component.text("  |  " + tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "  |  " + status, NamedTextColor.GRAY))
-            );
-            if (!backup.restorable()) {
-               source.sendMessage(Component.text("      " + tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
-            }
-
-            Component actions = Component.text("      ", NamedTextColor.WHITE)
-               .append(control(source, "[" + tr(source, "chat.button.inspect") + "]", ROOT + " backups show " + backup.id(), tr(source, "chat.backups.inspectHover")));
-            if (snapshots.canEdit() && backup.restorable()) {
-               actions = actions
-                  .append(Component.text("  ", NamedTextColor.WHITE))
-                  .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
-            }
-
-            source.sendMessage(actions);
-         }
-
-         this.backupPager(source, () -> ROOT + " backups snapshots " + singular(kind) + " " + targetName, window);
-         if (!(source instanceof ConsoleCommandSource)) {
-            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups " + pluralPath(kind), tr(source, "chat.backups.backFilesHover"))));
-         }
-
-         return 1;
-      }
-
-      /** {@code editor backups show <id>}: inspect one snapshot without writing anything. */
-      private int backupShow(CommandSource source, String id) {
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         EditorBrowser.View view;
-         try {
-            view = EditorCommand.this.browser.backupInspect(actor(source), id);
-         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         if (!(view instanceof EditorBrowser.BackupInspect inspect)) {
-            return EditorCommand.this.failure(source, view);
-         }
-
-         BackupService.Preview preview = inspect.preview();
-         BackupService.Backup backup = preview.backup();
-         source.sendMessage(
-            Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.show.heading", "id", backup.id()), NamedTextColor.GOLD))
-               .append(Component.text("  (" + backup.snapshotName() + ")", NamedTextColor.GRAY))
-         );
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.target", "path", backup.targetPath()), NamedTextColor.AQUA));
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.time", "time", backupTime(source, backup.timestamp()), "size", backup.sizeBytes()), NamedTextColor.AQUA));
-         source.sendMessage(
-            Component.text("  " + tr(source, "chat.backups.effect") + " ", NamedTextColor.AQUA).append(Component.text(
-               preview.operation() == BackupService.Operation.RECREATE
-                  ? tr(source, "chat.backups.show.recreate", "path", backup.targetPath())
-                  : tr(source, "chat.backups.show.overwrite"),
-               NamedTextColor.WHITE
-            ))
-         );
-         if (preview.privileged()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
-         }
-
-         if (!backup.restorable()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.show.notRestorable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
-         }
-
-         source.sendMessage(Component.text(
-            "  " + tr(source, preview.wouldBeAccepted() ? "chat.backups.show.valid" : "chat.backups.show.invalid"),
-            preview.wouldBeAccepted() ? NamedTextColor.GREEN : NamedTextColor.RED
-         ));
-         if (!preview.wouldBeAccepted()) {
-            this.sendProblems(source, preview.validation());
-         }
-
-         this.sendBackupDiff(source, preview);
-         Component actions = Component.text("  ", NamedTextColor.WHITE)
-            .append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " backups snapshots " + singular(backup.kind()) + " " + backup.targetName(), tr(source, "chat.backups.backHover")));
-         if (inspect.canEdit() && backup.restorable() && preview.wouldBeAccepted()) {
-            actions = actions
-               .append(Component.text("  ", NamedTextColor.WHITE))
-               .append(control(source, "[" + tr(source, "chat.button.restore") + "]", ROOT + " backups restore " + backup.id(), tr(source, "chat.backups.restoreHover")));
-         }
-
-         source.sendMessage(actions);
-         return 1;
-      }
-
-      /** {@code editor backups restore <id>}: deliberately start a restore and show the destructive review. */
-      private int backupRestore(CommandSource source, String id) {
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         BackupService.TicketResult result;
-         try {
-            result = backups.beginRestore(actor(source), id);
-         } catch (EditorService.EditorPermissionException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         if (result instanceof BackupService.Refused refused) {
-            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
-         }
-
-         BackupService.Issued issued = (BackupService.Issued) result;
-         this.sendRestoreReview(source, issued.preview(), issued.ticket(), false);
-         return 1;
-      }
-
-      /**
-       * {@code editor backups confirm <token>}: the first press advances the review token to the confirmation stage and
-       * re-shows the destructive summary; the confirmation token then performs the restore. A replayed, expired,
-       * cross-admin or wrong-stage token is refused by the shared service.
-       */
-      private int backupConfirm(CommandSource source, String token) {
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         EditorActor actor = actor(source);
-         boolean atConfirmStage = backups.pending(actor)
-            .filter(pending -> pending.token().equals(token) && pending.stage() == BackupService.Stage.CONFIRM)
-            .isPresent();
-         if (atConfirmStage) {
-            BackupService.RestoreResult result;
-            try {
-               result = backups.restore(actor, token);
-            } catch (EditorService.EditorPermissionException e) {
-               return EditorCommand.this.error(source, Messages.render(source, e));
-            }
-
-            return this.renderRestoreResult(source, result);
-         }
-
-         BackupService.TicketResult advanced;
-         try {
-            advanced = backups.advance(actor, token);
-         } catch (EditorService.EditorPermissionException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         if (advanced instanceof BackupService.Refused refused) {
-            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
-         }
-
-         BackupService.Ticket ticket = ((BackupService.Issued) advanced).ticket();
-         Optional<BackupService.Preview> preview;
-         try {
-            preview = backups.preview(actor, ticket.backupId());
-         } catch (Exception e) {
-            return EditorCommand.this.error(source, tr(source, "chat.backups.reread", "reason", Messages.render(source, e)));
-         }
-
-         if (preview.isEmpty()) {
-            return EditorCommand.this.error(source, tr(source, "chat.backups.gone"));
-         }
-
-         this.sendRestoreReview(source, preview.get(), ticket, true);
-         return 1;
-      }
-
-      /** {@code editor backups cancel <token>}: discard exactly the pending restore this token names. */
-      private int backupCancel(CommandSource source, String token) {
-         BackupService backups = this.backupService(source);
-         if (backups == null) {
-            return 1;
-         }
-
-         boolean cancelled = backups.cancel(actor(source), token);
-         source.sendMessage(
-            Usefuls.PREFIX.append(
-               cancelled
-                  ? Component.text(tr(source, "chat.backups.cancelled"), NamedTextColor.WHITE)
-                  : Component.text(tr(source, "chat.backups.noPending"), NamedTextColor.GRAY)
-            )
-         );
-         return 1;
-      }
-
-      private void sendRestoreReview(CommandSource source, BackupService.Preview preview, BackupService.Ticket ticket, boolean confirmed) {
-         BackupService.Backup backup = preview.backup();
-         source.sendMessage(
-            Usefuls.PREFIX.append(Component.text(
-               tr(source, confirmed ? "chat.backups.review.confirmHeading" : "chat.backups.review.heading", "path", backup.targetPath(), "time", backupTime(source, backup.timestamp())),
-               confirmed ? NamedTextColor.YELLOW : NamedTextColor.GOLD
-            ))
-         );
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.snapshot", "name", backup.snapshotName(), "size", backup.sizeBytes(), "id", backup.id()), NamedTextColor.GRAY));
-         source.sendMessage(
-            Component.text("  " + tr(source, "chat.backups.effect") + " " + (preview.operation() == BackupService.Operation.RECREATE
-               ? tr(source, "chat.backups.review.recreate", "path", backup.targetPath())
-               : tr(source, "chat.backups.review.overwrite")), NamedTextColor.GRAY)
-         );
-         if (preview.privileged()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.privileged", "permission", EditorPermission.PRIVILEGED), NamedTextColor.YELLOW));
-         }
-
-         if (!preview.wouldBeAccepted()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.revalidated"), NamedTextColor.RED));
-            this.sendProblems(source, preview.validation());
-         }
-
-         this.sendBackupDiff(source, preview);
-         Component controls = Component.text("  ", NamedTextColor.WHITE)
-            .append(control(
-               source,
-               "[" + tr(source, confirmed ? "chat.button.confirmRestore" : "chat.button.review") + "]",
-               ROOT + " backups confirm " + ticket.token(),
-               tr(source, confirmed ? "chat.backups.review.confirmHover" : "chat.backups.review.reviewHover")
-            ))
-            .append(Component.text("  ", NamedTextColor.WHITE))
-            .append(control(source, "[" + tr(source, "chat.button.cancel") + "]", ROOT + " backups cancel " + ticket.token(), tr(source, "chat.backups.review.cancelHover")).color(source instanceof ConsoleCommandSource ? NamedTextColor.AQUA : NamedTextColor.RED));
-         source.sendMessage(controls);
-         if (!confirmed) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.review.second"), NamedTextColor.DARK_GRAY));
-         }
-      }
-
-      private void sendBackupDiff(CommandSource source, BackupService.Preview preview) {
-         if (preview.operation() == BackupService.Operation.RECREATE) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.missing"), NamedTextColor.AQUA));
-            return;
-         }
-
-         if (preview.diffUnavailable()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.tooLarge"), NamedTextColor.AQUA));
-            return;
-         }
-
-         if (preview.diff().isEmpty()) {
-            source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.none"), NamedTextColor.AQUA));
-            return;
-         }
-
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.diff.heading", "added", preview.added(), "removed", preview.removed()), NamedTextColor.AQUA));
-         for (BackupService.DiffLine line : preview.diff()) {
-            NamedTextColor colour = line.op() == '+' ? NamedTextColor.GREEN : line.op() == '-' ? NamedTextColor.RED : NamedTextColor.GRAY;
-            source.sendMessage(Component.text("    " + line.op() + " " + line.text(), colour));
-         }
-
-         if (preview.diffTruncated()) {
-            source.sendMessage(Component.text("    ... (" + tr(source, "chat.backups.diff.truncated") + ")", NamedTextColor.DARK_GRAY));
-         }
-      }
-
-      private int renderRestoreResult(CommandSource source, BackupService.RestoreResult result) {
-         if (result.restored()) {
-            String recovery = result.recoveryBackup() == null ? tr(source, "chat.backups.result.noPrevious") : tr(source, "chat.backups.result.safety", "backup", result.recoveryBackup());
-            source.sendMessage(
-               Usefuls.PREFIX.append(Component.text(
-                  tr(source, result.recreated() ? "chat.backups.result.recreated" : "chat.backups.result.restored", "path", result.targetPath(), "time", backupTime(source, result.snapshotTimestamp())),
-                  NamedTextColor.GREEN
-               )).append(Component.text("  " + recovery + ".", NamedTextColor.GRAY))
-            );
-            this.backupNav(source);
-            return 1;
-         }
-
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.backups.result.refused", "status", result.status(), "reason", Messages.render(source, result.text())), NamedTextColor.RED)));
-         this.sendProblems(source, result.problems());
-         if (!(source instanceof ConsoleCommandSource)) {
-            this.backupNav(source);
-            return 1;
-         }
-
-         source.sendMessage(Component.text("  " + tr(source, "chat.backups.result.unchanged", "command", EditorCommand.this.commandRoot(source) + " backups commands | triggers"), NamedTextColor.DARK_GRAY));
-         return 1;
-      }
-
-      /** Back to the backup list and to the menu, after a restore finished or was refused. */
-      private void backupNav(CommandSource source) {
-         if (source instanceof ConsoleCommandSource) {
-            return;
-         }
-
-         source.sendMessage(
-            Component.text("  ")
-               .append(control(source, "[" + tr(source, "chat.editor.menu.backups") + "]", ROOT + " backups", tr(source, "chat.backups.backRootHover")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.button.menu") + "]", ROOT, tr(source, "chat.editor.menu.backHover")))
-         );
-      }
-
-      private void sendProblems(CommandSource source, Problems problems) {
-         if (problems == null) {
-            return;
-         }
-
-         int shown = 0;
-         for (var entry : problems.entries()) {
-            if (shown++ >= 8) {
-               source.sendMessage(Component.text("    " + tr(source, "chat.editor.andMore"), NamedTextColor.GRAY));
-               break;
-            }
-
-            boolean isError = entry.level() == Problems.Level.ERROR;
-            source.sendMessage(Component.text("    " + (isError ? "ERROR " : "WARN ") + Messages.render(source, entry), isError ? NamedTextColor.RED : NamedTextColor.YELLOW));
-         }
-      }
-
-      private void backupPager(CommandSource source, java.util.function.Supplier<String> base, Page<?> window) {
-         Component footer = Component.text("");
-         if (window.hasPrevious()) {
-            footer = footer.append(control(source, "[< " + tr(source, "chat.editor.list.prev") + "]", base.get() + " " + (window.page() - 1), tr(source, "chat.editor.list.prevHover")));
-         }
-
-         footer = footer.append(Component.text("  " + tr(source, "chat.editor.list.page", "page", window.page(), "pages", window.pages()) + "  ", NamedTextColor.DARK_GRAY));
-         if (window.hasNext()) {
-            footer = footer.append(control(source, "[" + tr(source, "chat.editor.list.next") + " >]", base.get() + " " + (window.page() + 1), tr(source, "chat.editor.list.nextHover")));
-         }
-
-         source.sendMessage(footer);
-      }
-
-   }
 
 
    // ---- M8d trigger editor ----
 
-   private void sendFeedback(CommandSource source, List<EditorFeedback> feedback) {
+   void sendFeedback(CommandSource source, List<EditorFeedback> feedback) {
       int shown = 0;
       for (EditorFeedback row : feedback) {
          if (shown++ >= 8) {
@@ -3571,7 +2653,7 @@ public final class EditorCommand {
       }
    }
 
-   private int failure(CommandSource source, EditorBrowser.View view) {
+   int failure(CommandSource source, EditorBrowser.View view) {
       if (view instanceof EditorBrowser.Failure failure) {
          return this.error(source, Messages.render(source, failure.text()));
       }
@@ -3579,313 +2661,19 @@ public final class EditorCommand {
       return this.error(source, tr(source, "chat.editor.noView"));
    }
 
-   private int error(CommandSource source, String message) {
+   int error(CommandSource source, String message) {
       source.sendMessage(Usefuls.PREFIX.append(Component.text(message, NamedTextColor.RED)));
       return 1;
    }
 
-   /** Routes carved out of the main chat dispatch for the M8d trigger editor. error/failure/sendFeedback stay on
-    *  EditorCommand itself since the general operate()/setEnabled() flow uses them too. */
-   private final class TriggerRoutes {
-      private int triggerForm(CommandSource source, String name) {
-         EditorActor actor = actor(source);
-         TriggerEditor editor;
-         try {
-            editor = EditorCommand.this.browser.trigger(actor, name);
-         } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
-            return EditorCommand.this.error(source, Messages.render(source, e));
-         }
-
-         TriggerEditor.Form form = editor.form();
-         if (!(source instanceof ConsoleCommandSource)) {
-            return this.triggerScreen(source, name, form);
-         }
-
-         source.sendMessage(
-            Usefuls.PREFIX
-               .append(Component.text(tr(source, "chat.trigger.heading", "name", name), NamedTextColor.GOLD))
-               .append(Component.text("  " + tr(source, "chat.trigger.events", "events", form.events().isEmpty() ? "(" + tr(source, "chat.editor.list.none") + ")" : String.join(", ", form.events())), NamedTextColor.AQUA))
-               .append(Component.text("  " + tr(source, "chat.trigger.scope", "scope", form.proxyWide() ? "proxy" : "player"), NamedTextColor.GRAY))
-         );
-
-         for (var entry : form.values().entrySet()) {
-            source.sendMessage(Component.text("  " + entry.getKey() + ": ", NamedTextColor.AQUA).append(Component.text(entry.getValue(), NamedTextColor.WHITE)));
-         }
-
-         if (form.conditions() != null) {
-            source.sendMessage(Component.text("  conditions: ", NamedTextColor.AQUA).append(Component.text(ConditionTree.describe(form.conditions()), NamedTextColor.WHITE)));
-         }
-
-         if (form.proxyConditions() != null) {
-            source.sendMessage(Component.text("  proxy_conditions: ", NamedTextColor.AQUA).append(Component.text(ConditionTree.describe(form.proxyConditions()), NamedTextColor.WHITE)));
-         }
-
-         if (!form.hiddenFields().isEmpty()) {
-            List<String> hidden = new ArrayList<>();
-            for (TriggerSchema.Field field : form.hiddenFields()) {
-               hidden.add(field.name().toLowerCase(Locale.ROOT));
-            }
-
-            source.sendMessage(Component.text("  " + tr(source, "chat.trigger.notApplicable", "fields", String.join(", ", hidden)), NamedTextColor.DARK_GRAY));
-         }
-
-         source.sendMessage(Component.text("  " + tr(source, "chat.trigger.editField") + " " + EditorCommand.this.commandRoot(source) + " trigger " + name + " set <field> <value>", NamedTextColor.GRAY));
-         source.sendMessage(Component.text("  " + tr(source, "chat.trigger.conditions") + " " + EditorCommand.this.commandRoot(source) + " trigger " + name + " condition add <path> <type> <value> | remove <path> | group <path> <all|any|not> | clear", NamedTextColor.GRAY));
-         source.sendMessage(Component.text("  " + tr(source, "chat.trigger.proxyConditions") + " " + EditorCommand.this.commandRoot(source) + " trigger " + name + " proxy add <path> online_players <value> | remove <path> | group <path> <all|any|not> | clear", NamedTextColor.GRAY));
-         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover"))));
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY).append(control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover"))));
-         return 1;
-      }
-
-      /**
-       * M14: a player's trigger editor. Every setting is one {@code key: value} line (help in the hover, click to type a
-       * new value), conditions are a numbered list with Remove buttons, and the action lists are buttons, so no syntax has
-       * to be remembered. The console keeps the typed form above.
-       */
-      private int triggerScreen(CommandSource source, String name, TriggerEditor.Form form) {
-         String base = ROOT + " trigger " + name;
-         source.sendMessage(
-            Usefuls.PREFIX
-               .append(Component.text(tr(source, "chat.trigger.heading", "name", name), NamedTextColor.GOLD))
-               .append(Component.text("  " + tr(source, "chat.trigger.scope", "scope", form.proxyWide() ? "proxy" : "player"), NamedTextColor.GRAY))
-         );
-
-         for (TriggerSchema.Field field : form.shownFields()) {
-            if (field == TriggerSchema.Field.CONDITIONS || field == TriggerSchema.Field.PROXY_CONDITIONS) {
-               continue;
-            }
-
-            String key = field.name().toLowerCase(Locale.ROOT);
-            String stored = field == TriggerSchema.Field.ON ? String.join(", ", form.events())
-               : field == TriggerSchema.Field.SCOPE ? form.scope() == null ? "" : form.scope()
-               : form.values().getOrDefault(key, "");
-            boolean unset = stored.isBlank();
-            String hover = TriggerSchema.help(field) + "\n" + tr(source, "chat.editor.form.fieldHover");
-            Component line = Component.text("  " + key + ": ", NamedTextColor.AQUA)
-               .append(Component.text(unset ? "(" + tr(source, "chat.editor.unset") + ")" : stored, unset ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE))
-               .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)))
-               .clickEvent(ClickEvent.suggestCommand(base + " set " + key + " "));
-            if (field == TriggerSchema.Field.ONCE) {
-               boolean on = stored.equalsIgnoreCase("true");
-               line = line.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.toggle") + "]", base + " set once " + !on, tr(source, "chat.trigger.toggleHover")));
-            } else if (field == TriggerSchema.Field.SCOPE && !form.events().isEmpty()) {
-               String other = form.proxyWide() ? "player" : "proxy";
-               line = line.append(Component.text(" ")).append(control(source, "[" + other + "]", base + " set scope " + other, tr(source, "chat.trigger.scopeHover", "scope", other)));
-            }
-
-            source.sendMessage(line);
-         }
-
-         boolean showPlayer = form.shownFields().contains(TriggerSchema.Field.CONDITIONS);
-         boolean showProxy = form.shownFields().contains(TriggerSchema.Field.PROXY_CONDITIONS);
-         if (showPlayer) {
-            this.conditionBlock(source, base, "condition", false, form.conditions());
-         }
-
-         if (showProxy) {
-            this.conditionBlock(source, base, "proxy", true, form.proxyConditions());
-         }
-
-         if (!form.hiddenFields().isEmpty()) {
-            List<String> hidden = new ArrayList<>();
-            for (TriggerSchema.Field field : form.hiddenFields()) {
-               hidden.add(field.name().toLowerCase(Locale.ROOT));
-            }
-
-            // Which settings do not apply is a detail: a count on the line, the names in the hover.
-            source.sendMessage(
-               Component.text("  " + tr(source, "chat.trigger.notApplicableCount", "count", hidden.size()), NamedTextColor.DARK_GRAY)
-                  .hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.trigger.notApplicable", "fields", String.join(", ", hidden)), NamedTextColor.GRAY)))
-            );
-         }
-
-         source.sendMessage(
-            Component.text("  ")
-               .append(control(source, "[" + tr(source, "chat.button.actions") + "]", ROOT + " actions trigger " + name, tr(source, "chat.trigger.actionsHover")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.button.onFail") + "]", ROOT + " actions trigger.on_failure " + name, tr(source, "chat.trigger.onFailHover")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.button.onError") + "]", ROOT + " actions trigger.on_error " + name, tr(source, "chat.trigger.onErrorHover")))
-         );
-         source.sendMessage(
-            Component.text("  ")
-               .append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow trigger " + name, tr(source, "chat.editor.flowmap.buttonHover")))
-               .append(Component.text(" "))
-               .append(control(source, "[" + tr(source, "chat.button.show") + "]", ROOT + " show trigger " + name, tr(source, "chat.editor.form.showHover")))
-               .append(Component.text("   " + tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY))
-               .append(control(source, "[" + kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", ROOT + " triggers", tr(source, "chat.editor.backHover")))
-         );
-         return 1;
-      }
-
-      /** One condition tree: a numbered line per top-level condition with Remove, then Add and Clear. */
-      private void conditionBlock(CommandSource source, String base, String branch, boolean proxy, List<ConditionTree> nodes) {
-         source.sendMessage(Component.text("  " + tr(source, proxy ? "chat.trigger.proxyConditions" : "chat.trigger.conditions"), NamedTextColor.AQUA));
-         if (nodes == null) {
-            source.sendMessage(Component.text("    (" + tr(source, "chat.trigger.notSet") + ")", NamedTextColor.DARK_GRAY));
-         } else if (nodes.isEmpty()) {
-            source.sendMessage(Component.text("    " + tr(source, "chat.editor.flowmap.always"), NamedTextColor.GRAY));
-         } else {
-            for (int i = 0; i < nodes.size(); i++) {
-               source.sendMessage(
-                  Component.text("    " + i + "  ", NamedTextColor.DARK_GRAY)
-                     .append(Component.text(flowCut(ConditionTree.describe(List.of(nodes.get(i))), false), NamedTextColor.WHITE))
-                     .append(Component.text(" "))
-                     .append(control(source, "[" + tr(source, "chat.button.remove") + "]", base + " " + branch + " remove " + i, tr(source, "chat.trigger.removeHover")).color(NamedTextColor.RED))
-               );
-            }
-         }
-
-         ConditionRegistry.Scope scope = proxy ? ConditionRegistry.Scope.PROXY : ConditionRegistry.Scope.PLAYER;
-         String types = String.join(", ", EditorCommand.this.browser.registries().conditions().leafIds(scope));
-         Component row = Component.text("    ")
-            .append(promptControl(source, "[" + tr(source, "chat.button.add") + "]", base + " " + branch + " add root", tr(source, "chat.trigger.addHover", "types", types)));
-         if (nodes != null && !nodes.isEmpty()) {
-            row = row.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.clear") + "]", base + " " + branch + " clear", tr(source, "chat.trigger.clearHover")).color(NamedTextColor.RED));
-         }
-
-         source.sendMessage(row);
-      }
-
-      private int triggerSet(CommandSource source, String name, String field, String value) {
-         return EditorCommand.this.operate(source, actor(source), () -> applyField(source, EditorCommand.this.browser.trigger(actor(source), name), field, value), tr(source, "chat.editor.op.updateTrigger", "name", name));
-      }
-
-      private int triggerUnset(CommandSource source, String name, String field) {
-         return EditorCommand.this.operate(source, actor(source), () -> EditorCommand.this.browser.trigger(actor(source), name).removeField(normaliseField(field)), tr(source, "chat.editor.op.updateTrigger", "name", name));
-      }
-
-      private EditorBrowser.Operation applyField(CommandSource source, TriggerEditor editor, String rawField, String value) {
-         String field = normaliseField(rawField);
-         return switch (field) {
-            case "on", "event" -> editor.setEvents(split(value));
-            case "scope" -> editor.setScope(value.equalsIgnoreCase("clear") ? null : value);
-            case "from" -> editor.setFrom(split(value));
-            case "to" -> editor.setTo(split(value));
-            case "commands" -> editor.setCommands(split(value));
-            case "cancel" -> editor.setCancel(parseBoolean(source, value));
-            case "arguments" -> editor.setArguments(parseBoolean(source, value));
-            case "pack_status" -> editor.setPackStatus(split(value));
-            case "once" -> editor.setOnce(parseBoolean(source, value));
-            case "max_times" -> editor.setMaxTimes(parseInt(source, value, "max_times"));
-            case "cooldown" -> editor.setCooldown(value);
-            case "every" -> editor.setEvery(value);
-            case "start" -> editor.setStart(value);
-            case "at" -> editor.setScheduleTimes(split(value));
-            case "days" -> editor.setScheduleDays(split(value));
-            case "timezone" -> editor.setTimezone(value);
-            case "then" -> editor.setThen(value.equalsIgnoreCase("clear") ? List.of() : split(value));
-            default -> throw new EditorBrowser.EditorOperationException(
-               tr(source, "chat.trigger.unknownField", "field", field, "fields", "on, scope, from, to, commands, cancel, arguments, pack_status, once, max_times, cooldown, every, start, at, days, timezone, then")
-            );
-         };
-      }
-
-      /** {@code set <path> <type> <value>}: replaces the condition at an existing path in place. */
-      private LiteralArgumentBuilder<CommandSource> conditionLeafBranch(String literal, boolean proxy) {
-         return LiteralArgumentBuilder.<CommandSource>literal(literal)
-            .then(
-               RequiredArgumentBuilder.<CommandSource, String>argument("path", StringArgumentType.word())
-                  .then(
-                     RequiredArgumentBuilder.<CommandSource, String>argument("type", StringArgumentType.word())
-                        .then(
-                           RequiredArgumentBuilder.<CommandSource, String>argument("value", StringArgumentType.greedyString())
-                              .executes(context -> this.conditionMutate(
-                                 context.getSource(),
-                                 StringArgumentType.getString(context, "name"),
-                                 proxy,
-                                 literal,
-                                 StringArgumentType.getString(context, "path"),
-                                 StringArgumentType.getString(context, "type"),
-                                 StringArgumentType.getString(context, "value")
-                              ))
-                        )
-                  )
-            );
-      }
-
-      private int conditionMutate(CommandSource source, String name, boolean proxy, String action, String path, String type, String value) {
-         EditorActor actor = actor(source);
-         return EditorCommand.this.operate(source, actor, () -> {
-            TriggerEditor editor = EditorCommand.this.browser.trigger(actor, name);
-            List<Integer> indices = ConditionTree.parsePath(path);
-            if (indices == null) {
-               throw new EditorBrowser.EditorOperationException(tr(source, "chat.trigger.badPath", "path", path));
-            }
-
-            List<ConditionTree> tree = proxy ? editor.proxyConditions() : editor.conditions();
-            return switch (action) {
-               case "clear" -> proxy ? editor.clearProxyConditions() : editor.clearConditions();
-               case "remove" -> proxy ? editor.removeProxyCondition(tree, indices) : editor.removeCondition(tree, indices);
-               case "group" -> proxy ? editor.addProxyConditionGroup(tree, indices, type) : editor.addConditionGroup(tree, indices, type);
-               case "add" -> {
-                  ConditionTree leaf = conditionLeaf(type, value, proxy);
-                  yield proxy ? editor.addProxyCondition(tree, indices, leaf) : editor.addCondition(tree, indices, leaf);
-               }
-               case "set" -> {
-                  ConditionTree leaf = conditionLeaf(type, value, proxy);
-                  yield proxy ? editor.setProxyCondition(tree, indices, leaf) : editor.setCondition(tree, indices, leaf);
-               }
-               default -> throw new EditorBrowser.EditorOperationException(tr(source, "chat.trigger.unknownAction", "action", action));
-            };
-         }, tr(source, proxy ? "chat.editor.op.updateProxyConditions" : "chat.editor.op.updateConditions", "name", name));
-      }
-
-      /** Builds a leaf condition from a chat value with the registry's grammar; the parser still validates the result. */
-      private ConditionTree conditionLeaf(String rawType, String value, boolean proxy) {
-         String type = normaliseField(rawType);
-         ConditionRegistry.Scope scope = proxy ? ConditionRegistry.Scope.PROXY : ConditionRegistry.Scope.PLAYER;
-         try {
-            return ConditionTree.leaf(type, EditorCommand.this.browser.registries().conditions().decode(scope, type, value));
-         } catch (IllegalArgumentException e) {
-            throw EditorBrowser.EditorOperationException.of(e);
-         }
-      }
-
-      private List<String> split(String value) {
-         List<String> parts = new ArrayList<>();
-         for (String part : value.split("[,\\s]+")) {
-            if (!part.isBlank()) {
-               parts.add(part.trim());
-            }
-         }
-
-         return parts;
-      }
-
-      private boolean parseBoolean(CommandSource source, String value) {
-         String text = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-         if (text.equals("true") || text.equals("yes") || text.equals("on")) {
-            return true;
-         }
-
-         if (text.equals("false") || text.equals("no") || text.equals("off")) {
-            return false;
-         }
-
-         throw new EditorBrowser.EditorOperationException(tr(source, "chat.trigger.notBoolean", "value", value));
-      }
-
-      private int parseInt(CommandSource source, String value, String field) {
-         try {
-            return Integer.parseInt(value.trim());
-         } catch (NumberFormatException e) {
-            throw new EditorBrowser.EditorOperationException(tr(source, "chat.trigger.notWhole", "value", value, "field", field));
-         }
-      }
-
-      private static String normaliseField(String field) {
-         return field == null ? "" : field.trim().toLowerCase(Locale.ROOT).replace('-', '_');
-      }
-   }
 
 
    // ---- M14: the simple visualised flow ----------------------------------------------------------------
 
    /** The longest a flow line is drawn before it is cut with an ellipsis (a chat line is about 53 characters wide). */
-   private static final int FLOW_TEXT_WIDTH = 38;
+   static final int FLOW_TEXT_WIDTH = 38;
 
-   private static String flowCut(String text, boolean console) {
+   static String flowCut(String text, boolean console) {
       if (text.length() <= FLOW_TEXT_WIDTH) {
          return text;
       }
@@ -3893,149 +2681,6 @@ public final class EditorCommand {
       return text.substring(0, FLOW_TEXT_WIDTH - 1) + (console ? "..." : "\u2026");
    }
 
-   /** Routes carved out of the main chat dispatch for the M14 visualised flow. */
-   private final class FlowRoutes {
-      /**
-       * {@code editor flow <kind> <name>}: the stages of one saved definition and the triggers it is chained to. Read-only:
-       * it opens no draft and runs nothing. A player gets arrows and clickable names; the console gets plain ASCII.
-       */
-      private int flowMap(CommandSource source, DraftTarget.Kind kind, String name) {
-         EditorBrowser.View view = EditorCommand.this.browser.flowMap(EditorCommand.this.actor(source), kind, name);
-         if (!(view instanceof EditorBrowser.FlowMapView map)) {
-            return EditorCommand.this.failure(source, view);
-         }
-
-         FlowMap.Flow flow = map.flow();
-         boolean console = source instanceof ConsoleCommandSource;
-         if (!flow.readable()) {
-            return EditorCommand.this.error(source, tr(source, "chat.editor.flowmap.unreadable"));
-         }
-
-         source.sendMessage(
-            Usefuls.PREFIX
-               .append(Component.text(tr(source, "chat.editor.flowmap.title", "name", flow.name()), NamedTextColor.GOLD))
-               .append(Component.text(" " + kindWord(source, kind), NamedTextColor.GRAY))
-               .append(Component.text(" " + (flow.enabled() ? tr(source, "chat.button.stateOn") : tr(source, "chat.button.stateOff")), flow.enabled() ? NamedTextColor.GREEN : NamedTextColor.RED))
-         );
-
-         String down = console ? "    |" : "    \u25BC";
-         boolean first = true;
-         if (!flow.startedBy().isEmpty()) {
-            source.sendMessage(this.flowHeader(source, console ? "<-" : "\u2190", "chat.editor.flowmap.from", "chat.editor.flowmap.fromHover", NamedTextColor.AQUA));
-            for (FlowMap.Link link : flow.startedBy()) {
-               source.sendMessage(this.flowLink(source, link, false));
-            }
-
-            source.sendMessage(Component.text(down, NamedTextColor.DARK_GRAY));
-         }
-
-         List<FlowMap.Stage> stages = flow.stages();
-         for (int i = 0; i < stages.size(); i++) {
-            FlowMap.Stage stage = stages.get(i);
-            if (!first) {
-               source.sendMessage(Component.text(down, NamedTextColor.DARK_GRAY));
-            }
-
-            first = false;
-            this.flowStage(source, stage, console);
-         }
-
-         if (!flow.starts().isEmpty()) {
-            source.sendMessage(Component.text(down, NamedTextColor.DARK_GRAY));
-            source.sendMessage(this.flowHeader(source, console ? "->" : "\u2192", "chat.editor.flowmap.next", "chat.editor.flowmap.nextHover", NamedTextColor.AQUA));
-            for (FlowMap.Link link : flow.starts()) {
-               source.sendMessage(this.flowLink(source, link, true));
-            }
-         }
-
-         Component buttons = Component.text("  ");
-         if (map.canEdit()) {
-            String edit = kind == DraftTarget.Kind.COMMAND ? ROOT + " form command " + flow.name() : ROOT + " trigger " + flow.name();
-            buttons = buttons.append(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover"))).append(Component.text(" "));
-         }
-
-         source.sendMessage(buttons.append(control(source, "[" + tr(source, "chat.button.back") + "]", ROOT + " show " + singular(kind) + " " + flow.name(), tr(source, "chat.editor.backHover"))));
-         return 1;
-      }
-
-      private Component flowHeader(CommandSource source, String glyph, String labelKey, String hoverKey, NamedTextColor colour) {
-         Component line = Component.text("  " + glyph + " " + tr(source, labelKey), colour);
-         return source instanceof ConsoleCommandSource ? line : line.hoverEvent(HoverEvent.showText(Component.text(tr(source, hoverKey), NamedTextColor.GRAY)));
-      }
-
-      private void flowStage(CommandSource source, FlowMap.Stage stage, boolean console) {
-         String glyph = console ? ">" : "\u25B6";
-         String label;
-         String hover;
-         switch (stage.kind()) {
-            case PLAYER -> { label = "chat.editor.flowmap.stage.player"; hover = "chat.editor.flowmap.hover.player"; }
-            case WHEN -> { label = "chat.editor.flowmap.stage.when"; hover = "chat.editor.flowmap.hover.when"; }
-            case CHECK -> { glyph = console ? "?" : "\u25C6"; label = "chat.editor.flowmap.stage.check"; hover = "chat.editor.flowmap.hover.check"; }
-            case RUN -> { glyph = console ? "#" : "\u25A0"; label = "chat.editor.flowmap.stage.run"; hover = "chat.editor.flowmap.hover.run"; }
-            case FAILURE -> { glyph = "!"; label = "chat.editor.flowmap.stage.failure"; hover = "chat.editor.flowmap.hover.failure"; }
-            default -> { glyph = "!"; label = "chat.editor.flowmap.stage.error"; hover = "chat.editor.flowmap.hover.error"; }
-         }
-
-         boolean problem = stage.kind() == FlowMap.StageKind.FAILURE || stage.kind() == FlowMap.StageKind.ERROR;
-         Component head = this.flowHeader(source, glyph, label, hover, problem ? NamedTextColor.YELLOW : NamedTextColor.AQUA);
-         List<String> items = stage.items();
-         if (items.isEmpty()) {
-            String emptyKey = switch (stage.kind()) {
-               case CHECK -> "chat.editor.flowmap.always";
-               case WHEN, PLAYER -> "chat.editor.flowmap.noEvent";
-               default -> "chat.editor.flowmap.noAction";
-            };
-            boolean fine = stage.kind() == FlowMap.StageKind.CHECK;
-            source.sendMessage(head.append(Component.text("  " + tr(source, emptyKey), fine ? NamedTextColor.GRAY : NamedTextColor.YELLOW)));
-            return;
-         }
-
-         // What fits on one line stays beside its label (events and checks read as one phrase); otherwise the items are
-         // listed underneath so the chat line does not wrap.
-         boolean phrase = stage.kind() == FlowMap.StageKind.WHEN || stage.kind() == FlowMap.StageKind.CHECK;
-         String joined = String.join(phrase ? " \u00B7 " : "; ", items);
-         if (stage.more() == 0 && (items.size() == 1 || phrase && joined.length() <= FLOW_TEXT_WIDTH)) {
-            source.sendMessage(head.append(Component.text("  " + flowCut(console ? joined.replace(" \u00B7 ", ", ") : joined, console), NamedTextColor.WHITE)));
-            return;
-         }
-
-         source.sendMessage(head);
-         for (String item : items) {
-            source.sendMessage(Component.text("      " + flowCut(item, console), NamedTextColor.WHITE));
-         }
-
-         if (stage.more() > 0) {
-            source.sendMessage(Component.text("      " + tr(source, "chat.editor.flowmap.more", "count", stage.more()), NamedTextColor.DARK_GRAY));
-         }
-      }
-      /** One chained trigger: its name opens that trigger's own flow; a link that would not carry a run says why. */
-      private Component flowLink(CommandSource source, FlowMap.Link link, boolean outgoing) {
-         String command = ROOT + " flow trigger " + link.name();
-         Component name = Component.text(link.name(), NamedTextColor.GOLD);
-         if (!(source instanceof ConsoleCommandSource)) {
-            name = name.decoration(TextDecoration.UNDERLINED, true).clickEvent(ClickEvent.runCommand(command)).hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.editor.flowmap.openHover", "name", link.name()), NamedTextColor.GRAY)));
-         }
-
-         String relation = "then".equals(link.relation())
-            ? tr(source, "chat.editor.flowmap.relation.then")
-            : tr(source, "chat.editor.flowmap.relation.action", "index", link.actionIndex());
-         Component line = Component.text("      ").append(name).append(Component.text(" (" + relation + ")", NamedTextColor.GRAY));
-         if (outgoing && link.block() != FlowMap.Block.NONE) {
-            line = line.append(Component.text("  ! " + tr(source, switch (link.block()) {
-               case MISSING -> "chat.editor.flowmap.block.missing";
-               case DISABLED -> "chat.editor.flowmap.block.disabled";
-               default -> "chat.editor.flowmap.block.not_chain";
-            }), NamedTextColor.YELLOW));
-         }
-
-         if (source instanceof ConsoleCommandSource) {
-            line = line.append(Component.text("  " + consoleCommand(command), NamedTextColor.DARK_GRAY));
-         }
-
-         return line;
-      }
-
-   }
 
 
    /**
@@ -4108,7 +2753,7 @@ public final class EditorCommand {
       return 1;
    }
 
-   private DraftTarget.Kind parseKind(CommandSource source, String text) {
+   DraftTarget.Kind parseKind(CommandSource source, String text) {
       DraftTarget.Kind kind = EditorBrowser.parseKind(text);
       if (kind == null) {
          this.error(source, tr(source, "chat.editor.unknownKind", "kind", text));
@@ -4117,7 +2762,7 @@ public final class EditorCommand {
       return kind;
    }
 
-   private EditorActor actor(CommandSource source) {
+   EditorActor actor(CommandSource source) {
       UUID id = source instanceof Player player ? player.getUniqueId() : CONSOLE;
       return new EditorActor() {
          @Override
@@ -4136,7 +2781,7 @@ public final class EditorCommand {
     * Renders a control that remains usable from both an in-game chat and the Velocity console.
     * The console cannot activate Adventure click events, so show the executable command inline there.
     */
-   private static Component control(CommandSource source, String label, String command, String hover) {
+   static Component control(CommandSource source, String label, String command, String hover) {
       if (source instanceof ConsoleCommandSource) {
          return Component.text(label + "  " + consoleCommand(command), NamedTextColor.AQUA)
             .decoration(TextDecoration.ITALIC, false);
@@ -4148,7 +2793,7 @@ public final class EditorCommand {
    /**
     * Renders a name-entry prompt. The console gets explicit syntax rather than an inert suggest-command click.
     */
-   private static Component promptControl(CommandSource source, String label, String command, String hover) {
+   static Component promptControl(CommandSource source, String label, String command, String hover) {
       if (source instanceof ConsoleCommandSource) {
          return Component.text(label + "  " + consoleCommand(command) + " <new-name>", NamedTextColor.AQUA)
             .decoration(TextDecoration.ITALIC, false);
@@ -4157,15 +2802,15 @@ public final class EditorCommand {
       return prompt(label, command, hover);
    }
 
-   private static String consoleCommand(String command) {
+   static String consoleCommand(String command) {
       return command.startsWith("/") ? command.substring(1) : command;
    }
 
-   private String commandRoot(CommandSource source) {
+   String commandRoot(CommandSource source) {
       return source instanceof ConsoleCommandSource ? consoleCommand(ROOT) : ROOT;
    }
 
-   private String confirmationHint(CommandSource source) {
+   String confirmationHint(CommandSource source) {
       return source instanceof ConsoleCommandSource
          ? tr(source, "chat.editor.hint.console")
          : tr(source, "chat.editor.hint.chat");
@@ -4176,7 +2821,7 @@ public final class EditorCommand {
     * brackets. The colour is set on the parent, so a caller can recolour a whole button (red for Delete, the ON/OFF
     * switch) with one {@code .color(...)}. AQUA stays the colour of plain labels and information.
     */
-   private static Component buttonFace(String label) {
+   static Component buttonFace(String label) {
       Component face = Component.text("", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.UNDERLINED, true);
       if (label.length() > 2 && label.startsWith("[") && label.endsWith("]")) {
          return face
@@ -4188,7 +2833,7 @@ public final class EditorCommand {
       return face.append(Component.text(label));
    }
 
-   private static Component button(String label, String command, String hover) {
+   static Component button(String label, String command, String hover) {
       return buttonFace(label)
          .clickEvent(ClickEvent.runCommand(command))
          .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)));
@@ -4199,33 +2844,33 @@ public final class EditorCommand {
     * missing name and presses Enter themselves. No placeholder is ever executed, and the operation is only submitted
     * once the admin completes and runs the command.
     */
-   private static Component prompt(String label, String command, String hover) {
+   static Component prompt(String label, String command, String hover) {
       return buttonFace(label)
          .clickEvent(ClickEvent.suggestCommand(command + " "))
          .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)));
    }
 
    /** The reader's language for {@code key}; see {@link Messages}. Command syntax and identifiers are never translated. */
-   private static String tr(CommandSource source, String key, Object... params) {
+   static String tr(CommandSource source, String key, Object... params) {
       return Messages.tr(source, key, params);
    }
 
    /** "command" / "trigger" as a word in a sentence (the command syntax keeps {@link #singular}). */
-   private static String kindWord(CommandSource source, DraftTarget.Kind kind) {
+   static String kindWord(CommandSource source, DraftTarget.Kind kind) {
       return tr(source, kind == DraftTarget.Kind.COMMAND ? "chat.kind.command" : "chat.kind.trigger");
    }
 
    /** "Commands" / "Triggers" as a heading or button label. */
-   private static String kindTitle(CommandSource source, DraftTarget.Kind kind) {
+   static String kindTitle(CommandSource source, DraftTarget.Kind kind) {
       return tr(source, kind == DraftTarget.Kind.COMMAND ? "chat.kind.commands" : "chat.kind.triggers");
    }
 
-   private static String stateWord(CommandSource source, boolean enabled) {
+   static String stateWord(CommandSource source, boolean enabled) {
       return tr(source, enabled ? "chat.state.enabled" : "chat.state.disabled");
    }
 
    /** A validation row in the reader's language; the route ("action 2") stays as the producer wrote it. */
-   private static String feedbackText(CommandSource source, EditorFeedback row) {
+   static String feedbackText(CommandSource source, EditorFeedback row) {
       if (row.text() == null) {
          return row.detail();
       }
@@ -4234,11 +2879,11 @@ public final class EditorCommand {
       return row.route() == null ? message : row.route() + ": " + message;
    }
 
-   private static String pluralPath(DraftTarget.Kind kind) {
+   static String pluralPath(DraftTarget.Kind kind) {
       return kind == DraftTarget.Kind.COMMAND ? "commands" : "triggers";
    }
 
-   private static String singular(DraftTarget.Kind kind) {
+   static String singular(DraftTarget.Kind kind) {
       return kind == DraftTarget.Kind.COMMAND ? "command" : "trigger";
    }
 
