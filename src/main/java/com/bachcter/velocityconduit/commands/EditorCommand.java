@@ -83,6 +83,13 @@ public final class EditorCommand {
    /** M12b: the chat backup browser, carved out of the main dispatch (chat twin of {@code WebServer.BackupRestoreRoutes}). */
    private final BackupBrowserRoutes backupRoutes = new BackupBrowserRoutes();
 
+   /** M15b: the chat import flow, carved out of the main dispatch (chat twin of {@code WebServer.ImportRoutes}). */
+   private final ImportRoutes importRoutes = new ImportRoutes();
+
+   /** M15a: the chat export flow, carved out of the main dispatch (chat twin of {@code WebServer.ExportRoutes}). */
+   private final ExportRoutes exportRoutes = new ExportRoutes();
+   private static final String EXPORT_FOLDER = "plugins/velocityconduit/";
+
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
       this.browser = browser;
       this.proxy = proxy;
@@ -97,8 +104,8 @@ public final class EditorCommand {
          .executes(context -> this.menu(context.getSource()))
          .then(LiteralArgumentBuilder.<CommandSource>literal("help").executes(context -> this.usage(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.reviewDraft(context.getSource())))
-         .then(this.export())
-         .then(this.importCommand())
+         .then(this.exportRoutes.export())
+         .then(this.importRoutes.importCommand())
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("flow")
                .then(
@@ -481,404 +488,413 @@ public final class EditorCommand {
 
    // ---- M15b: import -----------------------------------------------------------------------------------
 
-   private static final String IMPORT_FOLDER = "imports";
+   /** Routes carved out of the main chat dispatch for the M15b import flow. */
+   private final class ImportRoutes {
+      private static final String IMPORT_FOLDER = "imports";
 
-   /**
-    * {@code import <file>}: reads {@code imports/<file>} (a basename, never a path) into a plan; {@code show}, {@code resolve},
-    * {@code review}, {@code confirm} and {@code cancel} carry it through the same two-stage protocol Weditor uses. It needs
-    * the edit permission, and a plan holding privileged content also the privileged permission. Items count from 1.
-    */
-   private LiteralArgumentBuilder<CommandSource> importCommand() {
-      return LiteralArgumentBuilder.<CommandSource>literal("import")
-         .requires(source -> source.hasPermission(EditorPermission.EDIT))
-         .executes(context -> this.importUsage(context.getSource()))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("show")
-            .executes(context -> this.importShow(context.getSource(), 0))
-            .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
-               .executes(context -> this.importShow(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("resolve")
-            .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
-               .then(RequiredArgumentBuilder.<CommandSource, String>argument("action", StringArgumentType.word())
-                  .suggests((context, builder) -> {
-                     for (String action : List.of("skip", "import", "replace", "rename")) builder.suggest(action);
-                     return builder.buildFuture();
-                  })
-                  .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"), StringArgumentType.getString(context, "action"), null))
-                  .then(RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
-                     .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"),
-                        StringArgumentType.getString(context, "action"), StringArgumentType.getString(context, "name")))))))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.importReview(context.getSource())))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("confirm")
-            .then(RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
-               .executes(context -> this.importConfirm(context.getSource(), StringArgumentType.getString(context, "token")))))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("cancel").executes(context -> this.importCancel(context.getSource())))
-         .then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
-            .suggests((context, builder) -> {
-               java.nio.file.Path folder = this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER);
-               try (java.util.stream.Stream<java.nio.file.Path> listing = java.nio.file.Files.isDirectory(folder) ? java.nio.file.Files.list(folder) : java.util.stream.Stream.<java.nio.file.Path>empty()) {
-                  listing.map(path -> path.getFileName().toString()).filter(name -> name.matches("[A-Za-z0-9._-]{1,100}\\.(?i:yml|yaml|zip)")).sorted().limit(100).forEach(builder::suggest);
-               } catch (java.io.IOException ignored) {
-                  // no suggestions without a readable folder
-               }
-               return builder.buildFuture();
-            })
-            .executes(context -> this.importFile(context.getSource(), StringArgumentType.getString(context, "file"))));
-   }
-
-   private int importUsage(CommandSource source) {
-      String root = this.commandRoot(source);
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.usageTitle", "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"), NamedTextColor.GOLD)));
-      for (String line : List.of(
-         root + " import <file>  - " + tr(source, "chat.editor.import.usageFile"),
-         root + " import show [n]  - " + tr(source, "chat.editor.import.usageShow"),
-         root + " import resolve <n> skip|import|replace|rename [name]  - " + tr(source, "chat.editor.import.usageResolve"),
-         root + " import review  - " + tr(source, "chat.editor.import.usageReview"),
-         root + " import confirm <token>  - " + tr(source, "chat.editor.import.usageConfirm"),
-         root + " import cancel  - " + tr(source, "chat.editor.import.usageCancel"))) {
-         source.sendMessage(Component.text(line, NamedTextColor.GRAY));
-      }
-      return 1;
-   }
-
-   private int importFile(CommandSource source, String file) {
-      EditorActor actor = this.actor(source);
-      if (!EditorPermission.canEdit(actor)) {
-         return this.error(source, tr(source, "chat.editor.import.noPermission", "permission", EditorPermission.EDIT));
+      /**
+       * {@code import <file>}: reads {@code imports/<file>} (a basename, never a path) into a plan; {@code show}, {@code resolve},
+       * {@code review}, {@code confirm} and {@code cancel} carry it through the same two-stage protocol Weditor uses. It needs
+       * the edit permission, and a plan holding privileged content also the privileged permission. Items count from 1.
+       */
+      private LiteralArgumentBuilder<CommandSource> importCommand() {
+         return LiteralArgumentBuilder.<CommandSource>literal("import")
+            .requires(source -> source.hasPermission(EditorPermission.EDIT))
+            .executes(context -> this.importUsage(context.getSource()))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("show")
+               .executes(context -> this.importShow(context.getSource(), 0))
+               .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
+                  .executes(context -> this.importShow(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("resolve")
+               .then(RequiredArgumentBuilder.<CommandSource, Integer>argument("n", IntegerArgumentType.integer(1))
+                  .then(RequiredArgumentBuilder.<CommandSource, String>argument("action", StringArgumentType.word())
+                     .suggests((context, builder) -> {
+                        for (String action : List.of("skip", "import", "replace", "rename")) builder.suggest(action);
+                        return builder.buildFuture();
+                     })
+                     .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"), StringArgumentType.getString(context, "action"), null))
+                     .then(RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
+                        .executes(context -> this.importResolve(context.getSource(), IntegerArgumentType.getInteger(context, "n"),
+                           StringArgumentType.getString(context, "action"), StringArgumentType.getString(context, "name")))))))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.importReview(context.getSource())))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("confirm")
+               .then(RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
+                  .executes(context -> this.importConfirm(context.getSource(), StringArgumentType.getString(context, "token")))))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("cancel").executes(context -> this.importCancel(context.getSource())))
+            .then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
+               .suggests((context, builder) -> {
+                  java.nio.file.Path folder = EditorCommand.this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER);
+                  try (java.util.stream.Stream<java.nio.file.Path> listing = java.nio.file.Files.isDirectory(folder) ? java.nio.file.Files.list(folder) : java.util.stream.Stream.<java.nio.file.Path>empty()) {
+                     listing.map(path -> path.getFileName().toString()).filter(name -> name.matches("[A-Za-z0-9._-]{1,100}\\.(?i:yml|yaml|zip)")).sorted().limit(100).forEach(builder::suggest);
+                  } catch (java.io.IOException ignored) {
+                     // no suggestions without a readable folder
+                  }
+                  return builder.buildFuture();
+               })
+               .executes(context -> this.importFile(context.getSource(), StringArgumentType.getString(context, "file"))));
       }
 
-      if (!file.matches("[A-Za-z0-9._-]{1,100}") || file.startsWith(".")) {
-         return this.error(source, tr(source, "chat.editor.import.badFile", "file", file));
-      }
-
-      java.nio.file.Path folder = this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER).normalize();
-      java.nio.file.Path path = folder.resolve(file).normalize();
-      try {
-         if (!folder.equals(path.getParent()) || java.nio.file.Files.isSymbolicLink(folder)
-            || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            return this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
+      private int importUsage(CommandSource source) {
+         String root = EditorCommand.this.commandRoot(source);
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.usageTitle", "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"), NamedTextColor.GOLD)));
+         for (String line : List.of(
+            root + " import <file>  - " + tr(source, "chat.editor.import.usageFile"),
+            root + " import show [n]  - " + tr(source, "chat.editor.import.usageShow"),
+            root + " import resolve <n> skip|import|replace|rename [name]  - " + tr(source, "chat.editor.import.usageResolve"),
+            root + " import review  - " + tr(source, "chat.editor.import.usageReview"),
+            root + " import confirm <token>  - " + tr(source, "chat.editor.import.usageConfirm"),
+            root + " import cancel  - " + tr(source, "chat.editor.import.usageCancel"))) {
+            source.sendMessage(Component.text(line, NamedTextColor.GRAY));
          }
-
-         if (java.nio.file.Files.size(path) > com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES) {
-            return this.error(source, tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
-         }
-
-         byte[] bytes = java.nio.file.Files.readAllBytes(path);
-         ImportService.Plan plan = this.browser.imports().create(actor, bytes, file, null);
-         this.printPlan(source, plan);
-         return 1;
-      } catch (Text.Refusal refusal) {
-         return this.error(source, Messages.render(source, refusal.text()));
-      } catch (EditorService.EditorPermissionException denied) {
-         return this.error(source, denied.getMessage());
-      } catch (java.io.IOException e) {
-         return this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
-      }
-   }
-
-   private int importShow(CommandSource source, int n) {
-      Optional<ImportService.Plan> plan = this.browser.imports().current(this.actor(source));
-      if (plan.isEmpty()) {
-         return this.error(source, tr(source, "chat.editor.import.noPlan"));
-      }
-
-      if (n == 0) {
-         this.printPlan(source, plan.get());
          return 1;
       }
 
-      ImportService.Item item = plan.get().item(n);
-      if (item == null) {
-         return this.error(source, tr(source, "chat.editor.import.noItem", "n", n));
-      }
+      private int importFile(CommandSource source, String file) {
+         EditorActor actor = EditorCommand.this.actor(source);
+         if (!EditorPermission.canEdit(actor)) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPermission", "permission", EditorPermission.EDIT));
+         }
 
-      this.printItem(source, item, true);
-      var diff = this.browser.imports().diff(this.actor(source), plan.get().id(), n);
-      if (diff.isPresent() && !diff.get().isEmpty()) {
-         for (ImportService.DiffLine line : diff.get()) {
-            source.sendMessage(Component.text("   " + line.op() + " " + line.text(), line.op() == '+' ? NamedTextColor.GREEN : NamedTextColor.RED));
+         if (!file.matches("[A-Za-z0-9._-]{1,100}") || file.startsWith(".")) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.badFile", "file", file));
+         }
+
+         java.nio.file.Path folder = EditorCommand.this.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER).normalize();
+         java.nio.file.Path path = folder.resolve(file).normalize();
+         try {
+            if (!folder.equals(path.getParent()) || java.nio.file.Files.isSymbolicLink(folder)
+               || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+               return EditorCommand.this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
+            }
+
+            if (java.nio.file.Files.size(path) > com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES) {
+               return EditorCommand.this.error(source, tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
+            }
+
+            byte[] bytes = java.nio.file.Files.readAllBytes(path);
+            ImportService.Plan plan = EditorCommand.this.browser.imports().create(actor, bytes, file, null);
+            this.printPlan(source, plan);
+            return 1;
+         } catch (Text.Refusal refusal) {
+            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
+         } catch (EditorService.EditorPermissionException denied) {
+            return EditorCommand.this.error(source, denied.getMessage());
+         } catch (java.io.IOException e) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noFile", "file", file, "folder", EXPORT_FOLDER + IMPORT_FOLDER + "/"));
          }
       }
-      return 1;
-   }
 
-   private int importResolve(CommandSource source, int n, String actionText, String name) {
-      EditorActor actor = this.actor(source);
-      Optional<ImportService.Plan> plan = this.browser.imports().current(actor);
-      if (plan.isEmpty()) {
-         return this.error(source, tr(source, "chat.editor.import.noPlan"));
-      }
+      private int importShow(CommandSource source, int n) {
+         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(EditorCommand.this.actor(source));
+         if (plan.isEmpty()) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
+         }
 
-      ImportService.Action action;
-      try {
-         action = ImportService.Action.valueOf(actionText.toUpperCase(Locale.ROOT));
-      } catch (IllegalArgumentException e) {
-         return this.error(source, tr(source, "chat.editor.import.badAction", "action", actionText));
-      }
+         if (n == 0) {
+            this.printPlan(source, plan.get());
+            return 1;
+         }
 
-      try {
-         ImportService.Plan next = this.browser.imports().resolve(actor, plan.get().id(), Map.of(n, new ImportService.Choice(action, name)));
-         this.printPlan(source, next);
+         ImportService.Item item = plan.get().item(n);
+         if (item == null) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noItem", "n", n));
+         }
+
+         this.printItem(source, item, true);
+         var diff = EditorCommand.this.browser.imports().diff(EditorCommand.this.actor(source), plan.get().id(), n);
+         if (diff.isPresent() && !diff.get().isEmpty()) {
+            for (ImportService.DiffLine line : diff.get()) {
+               source.sendMessage(Component.text("   " + line.op() + " " + line.text(), line.op() == '+' ? NamedTextColor.GREEN : NamedTextColor.RED));
+            }
+         }
          return 1;
-      } catch (Text.Refusal refusal) {
-         return this.error(source, Messages.render(source, refusal.text()));
-      }
-   }
-
-   private int importReview(CommandSource source) {
-      EditorActor actor = this.actor(source);
-      Optional<ImportService.Plan> plan = this.browser.imports().current(actor);
-      if (plan.isEmpty()) {
-         return this.error(source, tr(source, "chat.editor.import.noPlan"));
       }
 
-      ImportService.TicketResult result = this.browser.imports().review(actor, plan.get().id());
-      if (result instanceof ImportService.Refused refused) {
-         return this.error(source, Messages.render(source, refused.text()));
-      }
-
-      ImportService.Issued issued = (ImportService.Issued) result;
-      ImportService.Plan current = issued.plan();
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.totals",
-         "imported", current.counts().imported(), "replaced", current.counts().replaced(), "skipped", current.counts().skipped(),
-         "privileged", current.counts().privileged(), "warnings", current.counts().warnings()), NamedTextColor.WHITE)));
-      for (ImportService.FileChange file : current.files()) {
-         source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
-      }
-      if (current.privileged()) {
-         source.sendMessage(Component.text(tr(source, "chat.editor.import.privilegedNote"), NamedTextColor.YELLOW));
-      }
-      String command = ROOT + " import confirm " + issued.ticket().token();
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.reviewed"), NamedTextColor.GREEN)).append(Component.text(" "))
-         .append(control(source, "[" + tr(source, "chat.editor.import.apply") + "]", command, tr(source, "chat.editor.import.applyHover")))
-         .append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.editor.import.cancel") + "]", ROOT + " import cancel", tr(source, "chat.editor.import.cancelHover"))));
-      return 1;
-   }
-
-   private int importConfirm(CommandSource source, String token) {
-      EditorActor actor = this.actor(source);
-      Optional<ImportService.Plan> plan = this.browser.imports().current(actor);
-      if (plan.isEmpty()) {
-         return this.error(source, tr(source, "chat.editor.import.noPlan"));
-      }
-
-      ImportService.TicketResult advanced = this.browser.imports().advance(actor, plan.get().id(), token);
-      if (advanced instanceof ImportService.Refused refused) {
-         return this.error(source, Messages.render(source, refused.text()));
-      }
-
-      ImportService.ApplyResult result = this.browser.imports().apply(actor, plan.get().id(), ((ImportService.Issued) advanced).ticket().token(), false);
-      if (!result.applied()) {
-         return this.error(source, Messages.render(source, result.text()));
-      }
-
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.render(source, result.text()), NamedTextColor.GREEN)));
-      for (String file : result.created()) {
-         source.sendMessage(Component.text(" + " + file, NamedTextColor.GRAY));
-      }
-      for (String file : result.replaced()) {
-         source.sendMessage(Component.text(" ~ " + file + (result.backups().containsKey(file) ? "  (" + tr(source, "chat.editor.backup", "backup", result.backups().get(file)).trim() + ")" : ""), NamedTextColor.GRAY));
-      }
-      if (result.warning() != null) {
-         source.sendMessage(Component.text(Messages.render(source, result.warning()), NamedTextColor.YELLOW));
-      }
-      return 1;
-   }
-
-   private int importCancel(CommandSource source) {
-      boolean had = this.browser.imports().cancel(this.actor(source));
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, had ? "chat.editor.import.cancelled" : "chat.editor.import.nothingToCancel"), had ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
-      return 1;
-   }
-
-   private void printPlan(CommandSource source, ImportService.Plan plan) {
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.title", "count", plan.items().size()), NamedTextColor.GOLD)));
-      for (Text note : plan.fileNotes()) {
-         source.sendMessage(Component.text(" " + Messages.render(source, note), NamedTextColor.GRAY));
-      }
-      for (ImportService.Item item : plan.items()) {
-         this.printItem(source, item, false);
-      }
-      for (EditorFeedback row : plan.problems()) {
-         source.sendMessage(Component.text(" " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
-      }
-      if (plan.block() != null) {
-         source.sendMessage(Component.text(" ! " + Messages.render(source, plan.block()), NamedTextColor.RED));
-      }
-      source.sendMessage(Component.text(tr(source, "chat.editor.import.totals", "imported", plan.counts().imported(), "replaced", plan.counts().replaced(),
-         "skipped", plan.counts().skipped(), "privileged", plan.counts().privileged(), "warnings", plan.counts().warnings()), NamedTextColor.WHITE));
-      for (ImportService.FileChange file : plan.files()) {
-         source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
-      }
-      if (plan.canReview()) {
-         source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.editor.import.review") + "]", ROOT + " import review", tr(source, "chat.editor.import.reviewHover"))));
-      } else {
-         source.sendMessage(Component.text(tr(source, "chat.editor.import.notReady", "command", this.commandRoot(source) + " import resolve <n> skip"), NamedTextColor.YELLOW));
-      }
-   }
-
-   private void printItem(CommandSource source, ImportService.Item item, boolean detail) {
-      NamedTextColor color = switch (item.status()) {
-         case NEW -> NamedTextColor.GREEN;
-         case IDENTICAL -> NamedTextColor.GRAY;
-         case CONFLICT -> NamedTextColor.YELLOW;
-         default -> NamedTextColor.RED;
-      };
-      String action = switch (item.action()) {
-         case RENAME -> tr(source, "chat.editor.import.action.rename", "name", item.targetName());
-         case REPLACE -> tr(source, "chat.editor.import.action.replace");
-         case IMPORT -> tr(source, "chat.editor.import.action.import");
-         default -> tr(source, "chat.editor.import.action.skip");
-      };
-      Component line = Component.text(" " + item.id() + ". [" + item.status().name().toLowerCase(Locale.ROOT) + "] " + singular(item.kind()) + " " + item.name()
-         + " -> " + action + (item.privileged() ? " (!)" : ""), color);
-      if (!(source instanceof ConsoleCommandSource)) {
-         String base = ROOT + " import resolve " + item.id() + " ";
-         if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT) {
-            line = line.append(Component.text(" "))
-               .append(button("[" + tr(source, "chat.editor.import.action.skip") + "]", base + "skip", tr(source, "chat.editor.import.skipHover")));
-            line = line.append(Component.text(" ")).append(item.status() == ImportService.Status.NEW
-               ? button("[" + tr(source, "chat.editor.import.action.import") + "]", base + "import", tr(source, "chat.editor.import.importHover"))
-               : button("[" + tr(source, "chat.editor.import.action.replace") + "]", base + "replace", tr(source, "chat.editor.import.replaceHover")));
+      private int importResolve(CommandSource source, int n, String actionText, String name) {
+         EditorActor actor = EditorCommand.this.actor(source);
+         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
+         if (plan.isEmpty()) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
          }
-         if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT
-            || item.status() == ImportService.Status.RESERVED || item.status() == ImportService.Status.BADNAME) {
-            line = line.append(Component.text(" ")).append(prompt("[" + tr(source, "chat.editor.import.rename") + "]", base + "rename", tr(source, "chat.editor.import.renameHover")));
+
+         ImportService.Action action;
+         try {
+            action = ImportService.Action.valueOf(actionText.toUpperCase(Locale.ROOT));
+         } catch (IllegalArgumentException e) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.badAction", "action", actionText));
          }
-         if (item.status() == ImportService.Status.CONFLICT) {
-            line = line.append(Component.text(" ")).append(button("[" + tr(source, "chat.editor.import.diff") + "]", ROOT + " import show " + item.id(), tr(source, "chat.editor.import.diffHover")));
+
+         try {
+            ImportService.Plan next = EditorCommand.this.browser.imports().resolve(actor, plan.get().id(), Map.of(n, new ImportService.Choice(action, name)));
+            this.printPlan(source, next);
+            return 1;
+         } catch (Text.Refusal refusal) {
+            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
          }
       }
-      source.sendMessage(line);
-      if (detail || item.status() != ImportService.Status.NEW) {
-         for (Text reason : item.reasons()) {
-            source.sendMessage(Component.text("    " + Messages.render(source, reason), NamedTextColor.GRAY));
+
+      private int importReview(CommandSource source) {
+         EditorActor actor = EditorCommand.this.actor(source);
+         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
+         if (plan.isEmpty()) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
+         }
+
+         ImportService.TicketResult result = EditorCommand.this.browser.imports().review(actor, plan.get().id());
+         if (result instanceof ImportService.Refused refused) {
+            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
+         }
+
+         ImportService.Issued issued = (ImportService.Issued) result;
+         ImportService.Plan current = issued.plan();
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.totals",
+            "imported", current.counts().imported(), "replaced", current.counts().replaced(), "skipped", current.counts().skipped(),
+            "privileged", current.counts().privileged(), "warnings", current.counts().warnings()), NamedTextColor.WHITE)));
+         for (ImportService.FileChange file : current.files()) {
+            source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
+         }
+         if (current.privileged()) {
+            source.sendMessage(Component.text(tr(source, "chat.editor.import.privilegedNote"), NamedTextColor.YELLOW));
+         }
+         String command = ROOT + " import confirm " + issued.ticket().token();
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.reviewed"), NamedTextColor.GREEN)).append(Component.text(" "))
+            .append(control(source, "[" + tr(source, "chat.editor.import.apply") + "]", command, tr(source, "chat.editor.import.applyHover")))
+            .append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.editor.import.cancel") + "]", ROOT + " import cancel", tr(source, "chat.editor.import.cancelHover"))));
+         return 1;
+      }
+
+      private int importConfirm(CommandSource source, String token) {
+         EditorActor actor = EditorCommand.this.actor(source);
+         Optional<ImportService.Plan> plan = EditorCommand.this.browser.imports().current(actor);
+         if (plan.isEmpty()) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.import.noPlan"));
+         }
+
+         ImportService.TicketResult advanced = EditorCommand.this.browser.imports().advance(actor, plan.get().id(), token);
+         if (advanced instanceof ImportService.Refused refused) {
+            return EditorCommand.this.error(source, Messages.render(source, refused.text()));
+         }
+
+         ImportService.ApplyResult result = EditorCommand.this.browser.imports().apply(actor, plan.get().id(), ((ImportService.Issued) advanced).ticket().token(), false);
+         if (!result.applied()) {
+            return EditorCommand.this.error(source, Messages.render(source, result.text()));
+         }
+
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.render(source, result.text()), NamedTextColor.GREEN)));
+         for (String file : result.created()) {
+            source.sendMessage(Component.text(" + " + file, NamedTextColor.GRAY));
+         }
+         for (String file : result.replaced()) {
+            source.sendMessage(Component.text(" ~ " + file + (result.backups().containsKey(file) ? "  (" + tr(source, "chat.editor.backup", "backup", result.backups().get(file)).trim() + ")" : ""), NamedTextColor.GRAY));
+         }
+         if (result.warning() != null) {
+            source.sendMessage(Component.text(Messages.render(source, result.warning()), NamedTextColor.YELLOW));
+         }
+         return 1;
+      }
+
+      private int importCancel(CommandSource source) {
+         boolean had = EditorCommand.this.browser.imports().cancel(EditorCommand.this.actor(source));
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, had ? "chat.editor.import.cancelled" : "chat.editor.import.nothingToCancel"), had ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
+         return 1;
+      }
+
+      private void printPlan(CommandSource source, ImportService.Plan plan) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.import.title", "count", plan.items().size()), NamedTextColor.GOLD)));
+         for (Text note : plan.fileNotes()) {
+            source.sendMessage(Component.text(" " + Messages.render(source, note), NamedTextColor.GRAY));
+         }
+         for (ImportService.Item item : plan.items()) {
+            this.printItem(source, item, false);
+         }
+         for (EditorFeedback row : plan.problems()) {
+            source.sendMessage(Component.text(" " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         }
+         if (plan.block() != null) {
+            source.sendMessage(Component.text(" ! " + Messages.render(source, plan.block()), NamedTextColor.RED));
+         }
+         source.sendMessage(Component.text(tr(source, "chat.editor.import.totals", "imported", plan.counts().imported(), "replaced", plan.counts().replaced(),
+            "skipped", plan.counts().skipped(), "privileged", plan.counts().privileged(), "warnings", plan.counts().warnings()), NamedTextColor.WHITE));
+         for (ImportService.FileChange file : plan.files()) {
+            source.sendMessage(Component.text(" " + (file.created() ? "+ " : "~ ") + file.path() + " (" + file.definitions() + ")", NamedTextColor.GRAY));
+         }
+         if (plan.canReview()) {
+            source.sendMessage(Component.text("  ").append(control(source, "[" + tr(source, "chat.editor.import.review") + "]", ROOT + " import review", tr(source, "chat.editor.import.reviewHover"))));
+         } else {
+            source.sendMessage(Component.text(tr(source, "chat.editor.import.notReady", "command", EditorCommand.this.commandRoot(source) + " import resolve <n> skip"), NamedTextColor.YELLOW));
          }
       }
-      for (Text error : item.errors()) {
-         source.sendMessage(Component.text("    ! " + Messages.render(source, error), NamedTextColor.RED));
+
+      private void printItem(CommandSource source, ImportService.Item item, boolean detail) {
+         NamedTextColor color = switch (item.status()) {
+            case NEW -> NamedTextColor.GREEN;
+            case IDENTICAL -> NamedTextColor.GRAY;
+            case CONFLICT -> NamedTextColor.YELLOW;
+            default -> NamedTextColor.RED;
+         };
+         String action = switch (item.action()) {
+            case RENAME -> tr(source, "chat.editor.import.action.rename", "name", item.targetName());
+            case REPLACE -> tr(source, "chat.editor.import.action.replace");
+            case IMPORT -> tr(source, "chat.editor.import.action.import");
+            default -> tr(source, "chat.editor.import.action.skip");
+         };
+         Component line = Component.text(" " + item.id() + ". [" + item.status().name().toLowerCase(Locale.ROOT) + "] " + singular(item.kind()) + " " + item.name()
+            + " -> " + action + (item.privileged() ? " (!)" : ""), color);
+         if (!(source instanceof ConsoleCommandSource)) {
+            String base = ROOT + " import resolve " + item.id() + " ";
+            if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT) {
+               line = line.append(Component.text(" "))
+                  .append(button("[" + tr(source, "chat.editor.import.action.skip") + "]", base + "skip", tr(source, "chat.editor.import.skipHover")));
+               line = line.append(Component.text(" ")).append(item.status() == ImportService.Status.NEW
+                  ? button("[" + tr(source, "chat.editor.import.action.import") + "]", base + "import", tr(source, "chat.editor.import.importHover"))
+                  : button("[" + tr(source, "chat.editor.import.action.replace") + "]", base + "replace", tr(source, "chat.editor.import.replaceHover")));
+            }
+            if (item.status() == ImportService.Status.NEW || item.status() == ImportService.Status.CONFLICT
+               || item.status() == ImportService.Status.RESERVED || item.status() == ImportService.Status.BADNAME) {
+               line = line.append(Component.text(" ")).append(prompt("[" + tr(source, "chat.editor.import.rename") + "]", base + "rename", tr(source, "chat.editor.import.renameHover")));
+            }
+            if (item.status() == ImportService.Status.CONFLICT) {
+               line = line.append(Component.text(" ")).append(button("[" + tr(source, "chat.editor.import.diff") + "]", ROOT + " import show " + item.id(), tr(source, "chat.editor.import.diffHover")));
+            }
+         }
+         source.sendMessage(line);
+         if (detail || item.status() != ImportService.Status.NEW) {
+            for (Text reason : item.reasons()) {
+               source.sendMessage(Component.text("    " + Messages.render(source, reason), NamedTextColor.GRAY));
+            }
+         }
+         for (Text error : item.errors()) {
+            source.sendMessage(Component.text("    ! " + Messages.render(source, error), NamedTextColor.RED));
+         }
+         for (EditorFeedback row : item.problems()) {
+            source.sendMessage(Component.text("    " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         }
+         if (detail && !item.summary().isEmpty()) {
+            source.sendMessage(Component.text("    " + item.summary(), NamedTextColor.GRAY));
+         }
       }
-      for (EditorFeedback row : item.problems()) {
-         source.sendMessage(Component.text("    " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
-      }
-      if (detail && !item.summary().isEmpty()) {
-         source.sendMessage(Component.text("    " + item.summary(), NamedTextColor.GRAY));
-      }
+
    }
+
 
    // ---- M15a: export ---------------------------------------------------------------------------------
 
-   private static final String EXPORT_FOLDER = "plugins/velocityconduit/";
+   /** Routes carved out of the main chat dispatch for the M15a read-only export. */
+   private final class ExportRoutes {
 
-   /**
-    * {@code export definition|file|chain|all}: writes YAML into the one fixed exports folder under a generated name. It
-    * writes a file on the server, so it needs the edit permission (the console has it). Nothing stored is changed.
-    */
-   private LiteralArgumentBuilder<CommandSource> export() {
-      return LiteralArgumentBuilder.<CommandSource>literal("export")
-         .requires(source -> source.hasPermission(EditorPermission.EDIT))
-         .executes(context -> this.exportUsage(context.getSource()))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("definition").then(
-            this.kindArg().then(
-               RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportNames())
-                  .executes(context -> {
-                     DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
-                     return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.definition(kind, StringArgumentType.getString(context, "name")));
-                  })
-            )
-         ))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("file").then(
-            this.kindArg().then(
-               RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word()).suggests(this.exportFiles())
-                  .executes(context -> {
-                     DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
-                     return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.file(kind, StringArgumentType.getString(context, "file")));
-                  })
-            )
-         ))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("chain").then(
-            RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportTriggerNames())
-               .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.DOWN, null)))
-               .then(LiteralArgumentBuilder.<CommandSource>literal("up")
-                  .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.UP, null))))
-               .then(LiteralArgumentBuilder.<CommandSource>literal("both")
-                  .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.BOTH, null))))
-         ))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("all")
-            .executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true)))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("both").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true))))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("commands").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, false))))
-            .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(false, true)))));
-   }
-
-   private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportNames() {
-      return (context, builder) -> {
-         DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-         if (kind != null) this.browser.catalog().all(kind).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-         return builder.buildFuture();
-      };
-   }
-
-   private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportTriggerNames() {
-      return (context, builder) -> {
-         this.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-         return builder.buildFuture();
-      };
-   }
-
-   private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportFiles() {
-      return (context, builder) -> {
-         DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-         if (kind != null) {
-            this.browser.catalog().all(kind).stream().map(entry -> entry.file().substring(entry.file().lastIndexOf('/') + 1)).distinct().limit(100).forEach(builder::suggest);
-         }
-         return builder.buildFuture();
-      };
-   }
-
-   private int exportUsage(CommandSource source) {
-      String root = this.commandRoot(source);
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.export.usageTitle", "folder", EXPORT_FOLDER + ExportService.EXPORT_DIRECTORY + "/"), NamedTextColor.GOLD)));
-      source.sendMessage(Component.text(root + " export definition <command|trigger> <name>  - " + tr(source, "chat.editor.export.usageDefinition"), NamedTextColor.GRAY));
-      source.sendMessage(Component.text(root + " export file <command|trigger> <file>  - " + tr(source, "chat.editor.export.usageFile"), NamedTextColor.GRAY));
-      source.sendMessage(Component.text(root + " export chain <trigger> [up|both]  - " + tr(source, "chat.editor.export.usageChain"), NamedTextColor.GRAY));
-      source.sendMessage(Component.text(root + " export all [commands|triggers|both]  - " + tr(source, "chat.editor.export.usageAll"), NamedTextColor.GRAY));
-      return 1;
-   }
-
-   private int runExport(CommandSource source, ExportService.Request request) {
-      if (!EditorPermission.canEdit(this.actor(source))) {
-         return this.error(source, tr(source, "chat.editor.export.noPermission", "permission", EditorPermission.EDIT));
+      /**
+       * {@code export definition|file|chain|all}: writes YAML into the one fixed exports folder under a generated name. It
+       * writes a file on the server, so it needs the edit permission (the console has it). Nothing stored is changed.
+       */
+      private LiteralArgumentBuilder<CommandSource> export() {
+         return LiteralArgumentBuilder.<CommandSource>literal("export")
+            .requires(source -> source.hasPermission(EditorPermission.EDIT))
+            .executes(context -> this.exportUsage(context.getSource()))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("definition").then(
+               EditorCommand.this.kindArg().then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportNames())
+                     .executes(context -> {
+                        DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+                        return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.definition(kind, StringArgumentType.getString(context, "name")));
+                     })
+               )
+            ))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("file").then(
+               EditorCommand.this.kindArg().then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word()).suggests(this.exportFiles())
+                     .executes(context -> {
+                        DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+                        return kind == null ? 1 : this.runExport(context.getSource(), ExportService.Request.file(kind, StringArgumentType.getString(context, "file")));
+                     })
+               )
+            ))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("chain").then(
+               RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).suggests(this.exportTriggerNames())
+                  .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.DOWN, null)))
+                  .then(LiteralArgumentBuilder.<CommandSource>literal("up")
+                     .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.UP, null))))
+                  .then(LiteralArgumentBuilder.<CommandSource>literal("both")
+                     .executes(context -> this.runExport(context.getSource(), ExportService.Request.chain(StringArgumentType.getString(context, "name"), ExportService.Direction.BOTH, null))))
+            ))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("all")
+               .executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true)))
+               .then(LiteralArgumentBuilder.<CommandSource>literal("both").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, true))))
+               .then(LiteralArgumentBuilder.<CommandSource>literal("commands").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(true, false))))
+               .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> this.runExport(context.getSource(), ExportService.Request.all(false, true)))));
       }
 
-      ExportService service = this.browser.exports();
-      try {
-         ExportService.Export export = service.export(request);
-         String relative = service.writeExport(export);
-         ExportService.Summary summary = export.summary();
-         String full = EXPORT_FOLDER + relative;
-         Component done = Usefuls.PREFIX.append(Component.text(
-            tr(source, "chat.editor.export.done", "count", summary.definitions(), "path", full, "size", summary.size()), NamedTextColor.GREEN));
-         if (!(source instanceof ConsoleCommandSource)) {
-            done = done.append(Component.text(" ")).append(
-               buttonFace("[" + tr(source, "chat.editor.export.copyPath") + "]")
-                  .clickEvent(ClickEvent.copyToClipboard(full))
-                  .hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.editor.export.copyPathHover"), NamedTextColor.GRAY))));
-         }
-         source.sendMessage(done);
-         if (summary.privileged() > 0) {
-            source.sendMessage(Component.text(tr(source, "chat.editor.export.privileged", "count", summary.privileged()), NamedTextColor.YELLOW));
-         }
-         if (!summary.dangling().isEmpty()) {
-            source.sendMessage(Component.text(tr(source, "chat.editor.export.dangling", "list", String.join(", ", summary.dangling())), NamedTextColor.YELLOW));
-         }
-         for (Text note : summary.notes()) {
-            source.sendMessage(Component.text(tr(source, "chat.editor.export.note", "text", Messages.render(source, note)), NamedTextColor.GRAY));
-         }
+      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportNames() {
+         return (context, builder) -> {
+            DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
+            if (kind != null) EditorCommand.this.browser.catalog().all(kind).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
+            return builder.buildFuture();
+         };
+      }
+
+      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportTriggerNames() {
+         return (context, builder) -> {
+            EditorCommand.this.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
+            return builder.buildFuture();
+         };
+      }
+
+      private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportFiles() {
+         return (context, builder) -> {
+            DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
+            if (kind != null) {
+               EditorCommand.this.browser.catalog().all(kind).stream().map(entry -> entry.file().substring(entry.file().lastIndexOf('/') + 1)).distinct().limit(100).forEach(builder::suggest);
+            }
+            return builder.buildFuture();
+         };
+      }
+
+      private int exportUsage(CommandSource source) {
+         String root = EditorCommand.this.commandRoot(source);
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.export.usageTitle", "folder", EXPORT_FOLDER + ExportService.EXPORT_DIRECTORY + "/"), NamedTextColor.GOLD)));
+         source.sendMessage(Component.text(root + " export definition <command|trigger> <name>  - " + tr(source, "chat.editor.export.usageDefinition"), NamedTextColor.GRAY));
+         source.sendMessage(Component.text(root + " export file <command|trigger> <file>  - " + tr(source, "chat.editor.export.usageFile"), NamedTextColor.GRAY));
+         source.sendMessage(Component.text(root + " export chain <trigger> [up|both]  - " + tr(source, "chat.editor.export.usageChain"), NamedTextColor.GRAY));
+         source.sendMessage(Component.text(root + " export all [commands|triggers|both]  - " + tr(source, "chat.editor.export.usageAll"), NamedTextColor.GRAY));
          return 1;
-      } catch (Text.Refusal refusal) {
-         return this.error(source, Messages.render(source, refusal.text()));
       }
+
+      private int runExport(CommandSource source, ExportService.Request request) {
+         if (!EditorPermission.canEdit(EditorCommand.this.actor(source))) {
+            return EditorCommand.this.error(source, tr(source, "chat.editor.export.noPermission", "permission", EditorPermission.EDIT));
+         }
+
+         ExportService service = EditorCommand.this.browser.exports();
+         try {
+            ExportService.Export export = service.export(request);
+            String relative = service.writeExport(export);
+            ExportService.Summary summary = export.summary();
+            String full = EXPORT_FOLDER + relative;
+            Component done = Usefuls.PREFIX.append(Component.text(
+               tr(source, "chat.editor.export.done", "count", summary.definitions(), "path", full, "size", summary.size()), NamedTextColor.GREEN));
+            if (!(source instanceof ConsoleCommandSource)) {
+               done = done.append(Component.text(" ")).append(
+                  buttonFace("[" + tr(source, "chat.editor.export.copyPath") + "]")
+                     .clickEvent(ClickEvent.copyToClipboard(full))
+                     .hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.editor.export.copyPathHover"), NamedTextColor.GRAY))));
+            }
+            source.sendMessage(done);
+            if (summary.privileged() > 0) {
+               source.sendMessage(Component.text(tr(source, "chat.editor.export.privileged", "count", summary.privileged()), NamedTextColor.YELLOW));
+            }
+            if (!summary.dangling().isEmpty()) {
+               source.sendMessage(Component.text(tr(source, "chat.editor.export.dangling", "list", String.join(", ", summary.dangling())), NamedTextColor.YELLOW));
+            }
+            for (Text note : summary.notes()) {
+               source.sendMessage(Component.text(tr(source, "chat.editor.export.note", "text", Messages.render(source, note)), NamedTextColor.GRAY));
+            }
+            return 1;
+         } catch (Text.Refusal refusal) {
+            return EditorCommand.this.error(source, Messages.render(source, refusal.text()));
+         }
+      }
+
    }
+
 
    private int list(CommandSource source, DraftTarget.Kind kind, String query, int page) {
       EditorBrowser.View view = this.browser.listing(actor(source), kind, query, page, Page.DEFAULT_PAGE_SIZE);
