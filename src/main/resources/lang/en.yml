@@ -1848,7 +1848,6 @@ ui:
   errorBox:
     retry: "Retry"
   renderList:
-    explorer: "Explorer"
     clickFilenameChooseWhere: "{path} — click the filename to choose where Add command/trigger will be placed"
     newDefinitionsWillAdded: "New definitions will be added to {path}."
     triggerFileExplorer: "Trigger file explorer"

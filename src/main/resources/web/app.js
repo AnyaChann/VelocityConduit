@@ -2994,7 +2994,10 @@ function explorerActionIcon(name) {
     trigger: ["M13 2 5 14h6l-1 8 9-12h-6z"],
     download: ["M12 3v12", "M7 10l5 5 5-5", "M5 21h14"],
     upload: ["M12 15V3", "M7 8l5-5 5 5", "M5 21h14"],
-    clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 7v5l3 2"]
+    clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 7v5l3 2"],
+    // M19b: a single right-pointing chevron, rotated 90° by CSS when its row is expanded, replacing the old
+    // "▸"/"▾" text glyphs (GitHub's own tree view rotates one chevron rather than swapping two characters).
+    chevron: ["M9 6l6 6-6 6"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
@@ -3002,6 +3005,14 @@ function explorerActionIcon(name) {
     svg.appendChild(path);
   });
   return svg;
+}
+
+// M19b: the disclosure chevron shared by a folder row and a file row; CSS rotates it from the toggle button's own
+// aria-expanded, so this never needs to know or re-render for collapsed vs expanded.
+function explorerCaret() {
+  var caret = el("span", { class: "explorer-caret", "aria-hidden": "true" });
+  caret.appendChild(explorerActionIcon("chevron"));
+  return caret;
 }
 
 function explorerDefinitionIcon(kind) {
@@ -3326,7 +3337,7 @@ function renderList(body) {
     }, false);
   foldAll.classList.add("explorer-fold-all");
   list.appendChild(el("li", { class: "explorer-header" }, [
-    el("span", { class: "explorer-heading", text: t("ui.renderList.explorer") }),
+    el("span", { class: "explorer-heading", id: "explorer-breadcrumb" }),
     el("div", { class: "explorer-header-actions" }, [
       foldToggle,
       railKinds,
@@ -3356,7 +3367,7 @@ function renderList(body) {
         renderList(state.listBody);
       }
     }, [
-      el("span", { class: "explorer-caret", text: collapsed ? "▸" : "▾", "aria-hidden": "true" }),
+      explorerCaret(),
       el("span", { class: "explorer-icon folder-icon", "aria-hidden": "true" }),
       el("span", { class: "explorer-label", text: folder.name, title: folder.path }),
       el("span", { class: "explorer-count", text: String(folderCount(folder)) })
@@ -3407,7 +3418,7 @@ function renderList(body) {
         renderList(state.listBody);
       }
     }, [
-      el("span", { class: "explorer-caret", text: collapsed ? "▸" : "▾", "aria-hidden": "true" }),
+      explorerCaret(),
       explorerDefinitionIcon(state.kind),
       el("span", { class: "explorer-label mono", text: file.name, title: file.path }),
       el("span", { class: "explorer-count", text: String(items.length) })
@@ -3477,6 +3488,47 @@ function renderList(body) {
     appendFile(root.files[name], list);
   });
   list.scrollTop = previousScrollTop;
+  updateExplorerBreadcrumb();
+}
+
+// M19b: the Explorer header names where you are instead of saying the static, kind-less "Explorer" it used to.
+// Kind, then any real sub-folders (the single folder matching the kind's own root — see renderList's ensureFile —
+// is skipped, since showing "Commands / commands" would just repeat the rail section you're already on), the open
+// file and the selected definition. Plain text, not links: this is current-location context, not new navigation.
+function explorerBreadcrumbSegments() {
+  var segments = [t(state.kind === "triggers" ? "nav.triggers" : "nav.commands")];
+  var item = null;
+  if (state.selected) {
+    item = state.items.filter(function (candidate) { return candidate.name === state.selected; })[0];
+    if (!item && state.draft && state.draft.name === state.selected) item = state.draft;
+  }
+  var filePath = item && typeof item.file === "string" ? item.file : (!state.selected && state.targetFileName ? state.targetFileName : null);
+  if (filePath) {
+    var parts = filePath.replace(/\\/g, "/").split("/").filter(function (part) { return !!part && part !== "."; });
+    var fileName = parts.pop();
+    if (parts[0] === state.kind) parts.shift();
+    parts.forEach(function (part) { segments.push(part); });
+    if (fileName) segments.push(fileName);
+  }
+  if (state.selected) segments.push(state.selected);
+  return segments;
+}
+
+// Called after a full Explorer rebuild (renderList) and from markSelected, which updates selection without one
+// (choosing a definition only marks its row for performance — see the comment above foldableFileKeys).
+function updateExplorerBreadcrumb() {
+  var host = document.getElementById("explorer-breadcrumb");
+  if (!host) return;
+  var segments = explorerBreadcrumbSegments();
+  host.textContent = "";
+  host.title = segments.join(" / ");
+  segments.forEach(function (segment, index) {
+    if (index > 0) host.appendChild(el("span", { class: "explorer-breadcrumb-sep", "aria-hidden": "true", text: "/" }));
+    host.appendChild(el("span", {
+      class: "explorer-breadcrumb-seg" + (index === segments.length - 1 ? " explorer-breadcrumb-current" : ""),
+      text: segment
+    }));
+  });
 }
 
 function definitionKey(kind, name) { return kind + ":" + name; }
@@ -3512,6 +3564,7 @@ function markSelected() {
     row.classList.toggle("selected", on);
     if (on) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
   });
+  updateExplorerBreadcrumb();
 }
 
 // Explorer keys (see renderList) of the folders and YAML file that contain a definition.

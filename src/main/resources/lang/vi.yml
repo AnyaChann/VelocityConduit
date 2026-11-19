@@ -1846,7 +1846,6 @@ ui:
   errorBox:
     retry: "Thử lại"
   renderList:
-    explorer: "Explorer"
     clickFilenameChooseWhere: "{path} — bấm vào tên file để chọn nơi đặt lệnh/trigger khi Thêm"
     newDefinitionsWillAdded: "Định nghĩa mới sẽ được thêm vào {path}."
     triggerFileExplorer: "Trình duyệt file trigger"
