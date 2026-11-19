@@ -310,6 +310,9 @@ function setLocale(locale) {
   return loadLocale(target).then(function (active) {
     applyStaticTranslations();
     renderLocalePicker();
+    // M19d: applyStaticTranslations just reset the top bar's section breadcrumb to its static fallback text;
+    // syncWorkspaceTabs is what redraws it (and the rail's active state) from the current, language-independent state.
+    if (state.session) syncWorkspaceTabs();
     if (state.session) renderSession();
     else if (state.gateKey) gateT(state.gateKey, state.gateRetry);
     else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
@@ -2413,6 +2416,22 @@ function syncWorkspaceTabs() {
     configsButton.classList.toggle("active", !!state.configsOpen);
     if (state.configsOpen) configsButton.setAttribute("aria-current", "page"); else configsButton.removeAttribute("aria-current");
   }
+  updateTopbarBreadcrumb();
+}
+
+// M19d: the top bar names the open section ("VelocityConduit / Commands") instead of a static "/ Web Editor"
+// suffix, once signed in — a repo-style breadcrumb now that the tab row it used to sit under is the left rail
+// (M19a). gate() reverts #topbar-section to its static fallback text when signing out.
+function topbarSectionLabel() {
+  if (state.helpOpen) return t("nav.wiki");
+  if (state.backupsOpen) return t("nav.backups");
+  if (state.configsOpen) return t("nav.configs");
+  return t(state.kind === "triggers" ? "nav.triggers" : "nav.commands");
+}
+function updateTopbarBreadcrumb() {
+  var host = document.getElementById("topbar-section");
+  if (!host || !state.session) return;
+  host.textContent = "/ " + topbarSectionLabel();
 }
 
 function restorePageScroll() {
@@ -2786,6 +2805,9 @@ function gate(message, retry, title, key) {
   hide("workspace");
   show("gate");
   clearSessionClock();
+  // M19d: the top bar's section breadcrumb (updateTopbarBreadcrumb) only makes sense while the workspace is shown.
+  var topbarSection = document.getElementById("topbar-section");
+  if (topbarSection) topbarSection.textContent = t("shell.brandSuffix");
   state.gateKey = key || null;
   state.gateMessage = message;
   state.gateRetry = retry || null;
@@ -2973,7 +2995,9 @@ function explorerActionIcon(name) {
   svg.setAttribute("height", "16");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.8");
+  // M19d: was 1.8, the only place in the app that didn't use the --ic-* mask icons' 2px stroke; now one weight
+  // everywhere an icon appears, instead of this registry's icons reading slightly thinner next to the rail's.
+  svg.setAttribute("stroke-width", "2");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
@@ -2997,7 +3021,11 @@ function explorerActionIcon(name) {
     clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 7v5l3 2"],
     // M19b: a single right-pointing chevron, rotated 90° by CSS when its row is expanded, replacing the old
     // "▸"/"▾" text glyphs (GitHub's own tree view rotates one chevron rather than swapping two characters).
-    chevron: ["M9 6l6 6-6 6"]
+    chevron: ["M9 6l6 6-6 6"],
+    // M19d: a stroke folder outline, replacing the Explorer's filled, hard-coded-gold .folder-icon background image
+    // — the one icon in the app that wasn't this feather-style monochrome set.
+    folder: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
+    close: ["M18 6 6 18", "M6 6l12 12"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
@@ -3013,6 +3041,14 @@ function explorerCaret() {
   var caret = el("span", { class: "explorer-caret", "aria-hidden": "true" });
   caret.appendChild(explorerActionIcon("chevron"));
   return caret;
+}
+
+// M19d: a folder row's icon, drawn from the same registry explorerDefinitionIcon uses for a file row's — replaces
+// the old filled, hard-coded-gold .folder-icon background image (the one icon that wasn't this stroke set).
+function explorerFolderIcon() {
+  var icon = el("span", { class: "explorer-icon", "aria-hidden": "true" });
+  icon.appendChild(explorerActionIcon("folder"));
+  return icon;
 }
 
 function explorerDefinitionIcon(kind) {
@@ -3368,7 +3404,7 @@ function renderList(body) {
       }
     }, [
       explorerCaret(),
-      el("span", { class: "explorer-icon folder-icon", "aria-hidden": "true" }),
+      explorerFolderIcon(),
       el("span", { class: "explorer-label", text: folder.name, title: folder.path }),
       el("span", { class: "explorer-count", text: String(folderCount(folder)) })
     ]);
@@ -11405,7 +11441,12 @@ function bind() {
 
   // M19c: the panel's own static chrome (index.html) — close button and its "Review & apply" link to the full page.
   var draftDiffClose = document.getElementById("draft-diff-panel-close");
-  if (draftDiffClose) draftDiffClose.addEventListener("click", closeDraftDiffPanel);
+  if (draftDiffClose) {
+    // M19d: drawn from the shared icon registry (app.js explorerActionIcon) instead of a one-off inline <svg> in
+    // index.html, so the X glyph has one definition, not two copies that could drift.
+    draftDiffClose.appendChild(explorerActionIcon("close"));
+    draftDiffClose.addEventListener("click", closeDraftDiffPanel);
+  }
   var draftDiffReview = document.getElementById("draft-diff-panel-review");
   if (draftDiffReview) draftDiffReview.addEventListener("click", review);
   var draftDiffPanelEl = document.getElementById("draft-diff-panel");
