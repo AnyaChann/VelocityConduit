@@ -1,0 +1,114 @@
+# M19 — Weditor GitHub-Inspired UI: Scope
+
+**Status:** Drafted 2026-11-19, proposed for review. Not yet decided or implemented; targets `1.2.0-beta.10`, the first milestone proposed after `1.2.0-beta.9` shipped M18.
+**Milestone:** M19, following M18.
+**Audience:** Project owner, Tech Lead, Developer, QA.
+**Primary outcome:** Weditor's navigation and its pending-draft/review flow are restructured to read like a GitHub repository and pull-request screen — a left icon rail instead of a top tab row, an Explorer tree styled like GitHub's code browser, and the draft's diff available as a persistent side panel instead of only a full-page "Review & apply" view it must navigate away to. No new YAML vocabulary, no new settings, no AI/chat assistant.
+
+## 0. Starting point
+
+The reference the owner attached is a GitHub Copilot Workspace screenshot: a left icon rail (Home, Pull requests, Issues, Automations, Customize), a middle session/chat column, and a right pane that live-previews the page a change affects, with a GitHub-styled browser chrome. Weditor has no chat assistant and nothing it could live-render as a web page (it edits YAML served to a Velocity proxy, not a rendered site), so M19 is scoped to the two things from that reference that translate: **icon-rail navigation** and **a persistent, live side panel next to the thing being edited** — here, the pending draft's diff, which is the closest Weditor has to "what this change produces."
+
+## 1. Why — findings from the current code
+
+Read from `main` at `31eb2eb`.
+
+### 1.1 The colour palette already is GitHub's; the structure is not
+
+`:root` in `style.css` (line ~1) already uses GitHub Dark's values verbatim: `--bg: #0d1117` (GitHub `canvas-default`), `--ok: #3fb950`, `--danger: #f85149`, `--accent: #6ea8fe`, and the diff view (`.diff-add`/`.diff-del`, lines 1110–1113) already colours added/removed lines `#7ee787`/`#ff9b95` on a tinted background — GitHub's own diff colours. M13's "Seamless layout" and M17's polish never touched colour; there is nothing to recolour. What GitHub's screens do that Weditor's don't is structural:
+
+- GitHub puts primary navigation in a narrow icon rail at the left edge, not a horizontal tab row competing with page content for the top of the viewport.
+- GitHub's code browser is a collapsible file tree with per-row type icons and a breadcrumb above it, not a flat/grouped list under a search box.
+- A GitHub pull request shows its diff beside the conversation, and the "Files changed" tab is reachable without losing the PR description; Weditor's draft diff only exists behind "Review & apply" (`#review-host`), which replaces `.columns` outright (`index.html` lines 51–58; `renderReview`, `app.js` line 6645) — editing and reviewing are mutually exclusive views.
+
+### 1.2 Current navigation is a six-item top tab row
+
+`index.html` lines 33–39: `.tabs` holds Commands, Triggers, Configs, Backups, Wiki as flex-row buttons, styled at `style.css` line 138. M17b already found this row runs out of width on a phone (fixed at 560px by dropping icons and fading the overflow edge, `syncTabsOverflow`). Moving navigation to a left rail removes that problem at the cost of a new one: GitHub itself collapses its left sidebar below a phone width, so M19a needs its own narrow-viewport answer, not reuse of M17b's fix.
+
+### 1.3 The Explorer is already a tree; it isn't styled like one
+
+`renderList` (`app.js` line 3205) and the recursive `renderList(list, path, depth)` at line 10197 already build `<ul class="explorer-children">` nesting (`style.css` line 320: a 12px indent with a left rule) for chain-grouped triggers and nested action steps. There's a real tree to style — M19 doesn't need to build one, only to give it GitHub's code-browser chrome (disclosure chevrons, per-kind icons, a breadcrumb reflecting the open path).
+
+### 1.4 The draft/review split
+
+`#draft-panel` (`index.html` line 47) is the floating bar that appears once a draft has pending changes (fixed to the bottom edge in M17a); its "Review & apply" button swaps `.columns` for `#review-host`, which renders validation, a changes list and the exact diff (`renderReview`, `app.js` lines 6645–6718) and is closed with `hideReview` to get back to editing. There is no way to see the diff while still editing another field in the same draft.
+
+## 2. Goals
+
+- Primary navigation (Commands, Triggers, Configs, Backups, Wiki) moves to a left icon rail, collapsible to icons-only, consistent from 1280px down to a phone-appropriate collapsed state.
+- The Explorer list reads as a GitHub-style file tree: disclosure chevrons, a type icon per row, a breadcrumb above it that reflects the open path, built on the existing `renderList`/`explorer-children` structure.
+- A pending draft's diff is viewable as a persistent, collapsible right-hand panel while the Explorer/Detail columns stay interactive, built from the same data `renderReview` already fetches; the current full-page `#review-host` stays as the place that finishes an apply (validation errors, the confirm step, privileged-console warnings), reached by expanding the panel.
+- Buttons, badges and the top bar read as one system modelled on GitHub Primer (`btn`/`btn-primary`, a repo-style breadcrumb replacing part of the current top bar), without changing colour tokens that already match.
+- Every screen keeps the M15–M17 bar: usable from 360px to 1920px, English and Vietnamese, axe-core clean, no new horizontal scroll.
+
+## 3. Non-goals
+
+- **No chat or AI assistant.** The screenshot's middle chat column has no equivalent in Weditor (there is no model in the loop editing YAML) and building one is a separate initiative with its own review, far outside a UI milestone.
+- **No colour redesign.** Section 1.1: the palette is already GitHub's; M19 touches layout, iconography and chrome, not `--bg`/`--accent`/`--ok`/`--danger` and friends.
+- **No new YAML vocabulary, settings, or API routes.** The diff side panel is read from data `renderReview` already requests; if a new endpoint turns out to be necessary to avoid re-fetching on every keystroke, that is a decision for section 8, not an assumed goal.
+- **No change to what a draft contains or how apply/validation/privileged-console confirmation works.** M19 changes where the diff is shown, not the apply pipeline (`DraftInspector`, `ManagedFileWriter`, the confirm-code flow) underneath it.
+- **No splitting of `app.js` (11.3k lines).** Flagged as its own future refactor in M17's non-goals and still true here; M19 edits within the existing file structure.
+- Changes to the Chat (in-game) editor (M14) — out of scope; this is Weditor (the web page) only.
+
+## 4. Workstreams
+
+Each part ships separately and keeps every existing check (`tools/check/run.sh` / `run.ps1`, `web-browser-acceptance.cjs`, axe-core) green; `web-layout-snapshot.cjs` (built for M17a) is the before/after gate for any rule that moves.
+
+### M19a — Left icon rail navigation
+
+1. Replace `.tabs` (`index.html` lines 33–39) with a left rail: one icon button per section (Commands, Triggers, Configs, Backups, Wiki), active state and `aria-current`, label visible on hover/focus and at wide enough widths, icon-only once collapsed.
+2. Decide and implement the narrow-viewport behaviour (rail collapses to icons permanently below some width, or folds into a GitHub-style bottom/overflow control) — this is new ground M17b's tab-overflow fix doesn't answer; a decision is needed before implementation starts (section 8).
+3. The top bar (`.topbar`, brand + language + session) loses the row the tabs used to occupy; `main`'s padding and `.columns`' top offset are recomputed once, not patched per screen.
+4. Check: `web-browser-acceptance.cjs` keyboard-navigates the rail (arrow keys or tab order) and confirms `aria-current`/focus order; axe-core on the collapsed and expanded states.
+
+### M19b — Explorer as a GitHub-style tree
+
+1. Add a disclosure chevron and a per-kind icon (command/trigger/group/chain-step) to each Explorer row, built on the existing `renderList`/`explorer-children` nesting (section 1.3) — no change to what the tree contains or how search filters it.
+2. A breadcrumb above the list reflects the open path (e.g. `Triggers / welcome-chain / step 2`), replacing or supplementing the current `#count` live-region text.
+3. Keep the existing resizer (`#explorer-resizer`) and the Explorer/Detail split; this workstream restyles rows, it does not change the two-pane split.
+4. Check: existing Explorer search and keyboard-navigation checks keep passing unchanged; new assertions cover the breadcrumb text at a few tree depths.
+
+### M19c — Persistent draft diff panel
+
+1. A collapsible right-hand panel, shown whenever `#draft-panel` would show its bar today, rendering the same diff `renderReview` builds (`app.js` lines 6679–6708: changes list, exact diff with `.diff-add`/`.diff-del`) without leaving the Explorer/Detail columns.
+2. The existing full `#review-host` page stays as where validation results, the privileged-console warning and the confirm step are reached — the panel's own "Review & apply" affordance opens it, as today's bar does; M19c does not move validation or confirmation into the side panel.
+3. Decide (section 8) whether the panel re-fetches on a timer, on every save-to-draft, or only on open — a live-as-you-type diff is the closest match to the screenshot's "live preview" but may be unnecessary cost if a draft is only saved on explicit field commit.
+4. Check: opening the panel while a field is focused doesn't lose the field's in-progress edit; the panel's diff matches `#review-host`'s for the same draft (shared rendering code, not a second implementation).
+
+### M19d — Chrome and iconography
+
+1. A consistent icon set for the rail, Explorer rows and buttons — audit the existing `--ic-*` custom-property icons (`style.css`, the `:root` block after the colour tokens) against what M19a/b now need; add missing ones in the same feather-style stroke set already used, not a mixed set.
+2. Buttons follow a GitHub Primer-like two-tier system (`btn` / `btn-primary`) for the existing primary actions (Review & apply, Apply, Discard, Restore) — a naming/class pass over what's already styled close to this, not new visual language.
+3. Top bar: a repo-style breadcrumb (`VelocityConduit / <section>`) replacing the current static brand text once the tab row is gone (depends on M19a).
+
+## 5. Order and release
+
+| Step | Part | Depends on |
+| --- | --- | --- |
+| 1 | M19a.1–3 icon rail | nothing |
+| 2 | M19d.3 breadcrumb in the top bar | step 1 |
+| 3 | M19b Explorer tree styling | nothing (parallel with 1–2) |
+| 4 | M19c draft diff panel | nothing structurally, but should land after step 1 so its docking position is decided against the final rail, not the old tab row |
+| 5 | M19d.1–2 icon/button audit | after 1, 3, 4 so it covers every new element in one pass |
+
+## 6. Acceptance
+
+- `tools/check/run.sh` / `run.ps1` pass in full; `web-browser-acceptance.cjs` and axe-core cover the rail, the restyled Explorer and the diff panel at 390/820/1440/1920px, English and Vietnamese.
+- Before/after `web-layout-snapshot.cjs` screenshots for every unchanged screen (Configs, Backups, Wiki body) match exactly; only Commands/Triggers Explorer, the top bar and the draft/review flow are expected to differ.
+- A user can open the diff panel, keep the Explorer/Detail columns interactive, edit a different field, and see the panel's diff update per the rule decided in M19c.3 — without navigating away from the columns.
+- Real-browser pass (one desktop browser, one phone) recorded by the owner, as for M15–M17.
+
+## 7. Risks
+
+- **Rail collapse on a phone is new ground.** Mitigation: decide the behaviour before implementation (section 8); M17b's horizontal-scroll-with-fade fix for the old tab row does not apply to a vertical rail.
+- **A persistent diff panel duplicates `renderReview`'s diff code if built carelessly.** Mitigation: the panel and `#review-host` must share one diff-rendering function; M19c.4's check is the guard.
+- **Breadcrumb and rail both compete for the top bar's width in Vietnamese** (longer section names). Mitigation: the Vietnamese sweep this workstream needs mirrors M17b's phone/Vietnamese pass.
+- **Scope pull toward the screenshot's chat panel.** Mitigation: section 3 rules it out explicitly; anyone proposing an AI assistant for Weditor opens a new milestone, not an M19 sub-item.
+
+## 8. Decisions
+
+Needed before implementation starts; none are taken yet.
+
+1. **Rail behaviour below a phone width** (M19a.2): collapse to icons permanently, or fold into a bottom bar / overflow sheet.
+2. **Diff panel refresh rule** (M19c.3): on open, on draft save, or on a timer.
+3. **Release target:** `1.2.0-beta.10` alone, or bundled with other post-beta.9 work once any exists.
