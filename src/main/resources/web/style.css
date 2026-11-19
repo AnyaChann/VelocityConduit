@@ -254,8 +254,12 @@ main { padding: 0; }
 .search-field input { text-overflow: ellipsis; }
 @media (min-width: 821px) {
   /* M19a: .searchbar now nests one level deeper, inside .workspace-main; .backups-searchbar lives deeper still
-     (inside .backups-host's list) and must stay excluded, which this direct-child selector still does. */
-  .workspace-main > .searchbar .search-field { flex: 0 0 auto; width: calc(310px - 20px - 9px); }
+     (inside .backups-host's list) and must stay excluded, which this direct-child selector still does.
+     Was a fixed calc(310px - 20px - 9px) that assumed the Explorer is always its 310px default and never tracked
+     an actual drag (220-560px, applyExplorerWidth in app.js) — found from a screenshot where a resized Explorer
+     left the search box visibly not matching the column below it. --explorer-w is now set on .workspace-main
+     itself (an ancestor of both .searchbar and .columns), not just on .columns, so this can read the real width. */
+  .workspace-main > .searchbar .search-field { flex: 0 0 auto; width: calc(var(--explorer-w, 310px) - 20px - 9px); }
 }
 
 /* Pending-draft bar: a status bar docked to the bottom edge */
@@ -343,6 +347,11 @@ body.has-draft main { padding-bottom: 64px; }
   scrollbar-color: var(--line-strong) transparent;
   background: var(--panel);
   border-right: 1px solid var(--line);
+  /* .columns stretches both panes to match the taller one by default; a short list (a handful of definitions)
+     was stretching to match an empty, much taller Detail pane, leaving a wide band of plain panel background below
+     the actual rows. Ending the list at its own content (still capped by max-height + its own scrollbar above) reads
+     as a file list that stops where the files stop, instead of an oversized panel with nothing in most of it. */
+  align-self: start;
 }
 @supports (height: 100dvh) { .list { max-height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px)); } }
 .list ul { list-style: none; margin: 0; padding: 0; }
@@ -380,7 +389,9 @@ body.has-draft main { padding-bottom: 64px; }
   .columns { transition: grid-template-columns .18s ease; }
   .columns.explorer-resizing { transition: none; cursor: col-resize; user-select: none; }
   .columns.explorer-collapsed { grid-template-columns: 44px minmax(0, 1fr); }
-  .columns.explorer-collapsed > .list { padding: 0; overflow: hidden; }
+  /* The collapsed slim rail (the Commands/Triggers switch kept within reach) is chrome, not a file list — it should
+     still read as a full-height sidebar strip, so it keeps the stretch .list gave up above. */
+  .columns.explorer-collapsed > .list { padding: 0; overflow: hidden; align-self: stretch; }
   .columns.explorer-collapsed > .list > :not(.explorer-header) { display: none; }
   .columns.explorer-collapsed .explorer-header { flex-direction: column; justify-content: flex-start; gap: 6px; margin: 0; padding: 8px 0; border-bottom: 0; background: transparent; cursor: e-resize; }
   .columns.explorer-collapsed .explorer-header-actions { flex-direction: column; gap: 6px; cursor: default; }
@@ -485,7 +496,10 @@ body.has-draft main { padding-bottom: 64px; }
 }
 .explorer-definition .row:hover { background: var(--panel-2); }
 .explorer-definition .row.selected { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; }
+/* min-width was 0, so a long type/state badge next to it could squeeze the name down to almost nothing before
+   either reached its own ellipsis; a floor keeps the name — the thing you're scanning the list for — readable
+   first, so the badges give way to it instead of fighting it for the same shrinking space. */
+.row-name { flex: 1 1 auto; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; }
 .row:has(.row-state-tag.off:not(.warn)) .row-name { color: var(--muted); }
 .explorer-definition .row-type-tag {
   order: 2;

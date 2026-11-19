@@ -3137,8 +3137,12 @@ function applyExplorerWidth() {
   var resizer = document.getElementById("explorer-resizer");
   if (!columns) return;
   var width = state.explorerWidth ? clampExplorerWidth(state.explorerWidth) : null;
-  if (width) columns.style.setProperty("--explorer-w", width + "px");
-  else columns.style.removeProperty("--explorer-w");
+  // M19a: --explorer-w is set on .workspace-main, not .columns, so the search field (a sibling of .columns, not a
+  // descendant of it) can read the real, possibly-dragged width too (bug found from a screenshot: the search field
+  // was a fixed guess at 310px-wide Explorer and never tracked an actual drag, which can be 220-560px).
+  var widthHost = document.querySelector(".workspace-main") || columns;
+  if (width) widthHost.style.setProperty("--explorer-w", width + "px");
+  else widthHost.style.removeProperty("--explorer-w");
   if (resizer) {
     resizer.setAttribute("aria-valuemin", String(EXPLORER_WIDTH.min));
     resizer.setAttribute("aria-valuemax", String(EXPLORER_WIDTH.max));
