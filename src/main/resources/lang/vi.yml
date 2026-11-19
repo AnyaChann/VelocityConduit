@@ -2033,6 +2033,12 @@ ui:
     rev: "bản sửa {revision} ({draft})"
     discard: "Bỏ"
     reviewApply: "Xem lại & áp dụng"
+    viewDiff: "Xem thay đổi"
+    hideDiff: "Ẩn thay đổi"
+  draftDiffPanel:
+    title: "Thay đổi bản nháp"
+    close: "Đóng bảng thay đổi"
+    couldNotLoad: "Không thể tải nội dung thay đổi."
   discard:
     discardPendingDraft: "Bỏ bản nháp đang chờ?"
     allEditsHaveNot: "Mọi chỉnh sửa chưa áp dụng sẽ mất. Không thể hoàn tác."

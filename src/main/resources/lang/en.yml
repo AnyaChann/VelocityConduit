@@ -2035,6 +2035,12 @@ ui:
     rev: "rev {revision} ({draft})"
     discard: "Discard"
     reviewApply: "Review & apply"
+    viewDiff: "View diff"
+    hideDiff: "Hide diff"
+  draftDiffPanel:
+    title: "Draft diff"
+    close: "Close the diff panel"
+    couldNotLoad: "The diff could not be loaded."
   discard:
     discardPendingDraft: "Discard the pending draft?"
     allEditsHaveNot: "All edits that have not been applied will be lost. This cannot be undone."

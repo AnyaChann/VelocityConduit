@@ -622,6 +622,73 @@ waitForServer(function () { (async () => {
     await nctx.close();
   }
 
+  // ---- M19c: the persistent draft diff panel ----
+  // Found while writing this: restoreValidationMarks() (app.js) already calls /api/draft/review on its own, to
+  // reapply field marks whenever the detail form of the definition that owns the open draft redraws — independent
+  // of Review or this panel, and already true before M19c. This test never selects a definition into the Detail
+  // pane (the draft is created directly through the API, not through the UI's add-action flow), so that path never
+  // fires here and the fetch counts below are only the panel's own.
+  {
+    const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const dp = await dctx.newPage();
+    dp.on('pageerror', e => errors.push(String(e)));
+    let reviewFetches = 0;
+    dp.on('request', req => { if (req.url().indexOf('/api/draft/review') >= 0) reviewFetches++; });
+    await dp.goto(base + '/dev-login');
+    await dp.waitForSelector('#workspace:not(.hidden)');
+    await dp.click('.tab[data-kind="commands"]');
+    await dp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await dp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }));
+    await dp.evaluate(() => loadSession());
+    await dp.waitForSelector('#draft-panel:not(.hidden)');
+
+    await dp.fill('#query', 'in-progress search text');
+    check(reviewFetches === 0, 'no /api/draft/review fetch happens before the panel is ever opened', String(reviewFetches));
+    await dp.click('#draft-panel .draft-actions button[aria-controls="draft-diff-panel"]');
+    await dp.waitForSelector('#draft-diff-panel.open');
+    await dp.waitForFunction(() => { var b = document.getElementById('draft-diff-panel-body'); return b && b.querySelector('.changes'); }, null, { timeout: 6000 });
+    check(await dp.inputValue('#query') === 'in-progress search text', 'opening the panel does not lose an in-progress edit elsewhere on the page');
+    check(reviewFetches === 1, 'opening the panel fetches the diff exactly once (decision 2: on open)', String(reviewFetches));
+
+    await dp.evaluate(axeSource);
+    const axeDraftDiff = await dp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeDraftDiff.violations.length === 0, 'axe: no WCAG A/AA violation with the diff panel open',
+      axeDraftDiff.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+
+    // The panel's diff is the same renderReviewDiff() output the full page uses — not a second implementation
+    // (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md, M19c check 4). Opening the full page closes the panel.
+    const panelChanges = await dp.locator('#draft-diff-panel-body .changes').innerText();
+    await dp.click('#draft-diff-panel-review');
+    await dp.waitForSelector('#review-host:not(.hidden) .changes');
+    const fullChanges = await dp.locator('#review-host .changes').innerText();
+    check(panelChanges.length > 0 && panelChanges === fullChanges, 'the diff panel and the full Review & apply page show the identical changes list', panelChanges + ' | ' + fullChanges);
+    check(!(await dp.locator('#draft-diff-panel.open').count()), 'opening the full Review & apply page closes the diff panel');
+    await dp.click('#review-host .link:has-text("Close")');
+    await dp.waitForSelector('#review-host.hidden');
+
+    // Decision 2: fetched on open and on each draft save while open; never while collapsed, never on a timer.
+    reviewFetches = 0;
+    await dp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '4s' } } }));
+    await dp.evaluate(() => loadSession());
+    await dp.waitForTimeout(400);
+    check(reviewFetches === 0, 'saving a field while the diff panel is collapsed does not fetch /api/draft/review', String(reviewFetches));
+    await dp.click('#draft-panel .draft-actions button[aria-controls="draft-diff-panel"]');
+    await dp.waitForSelector('#draft-diff-panel.open');
+    await dp.waitForTimeout(300);
+    check(reviewFetches === 1, 'reopening the panel fetches the diff again', String(reviewFetches));
+    reviewFetches = 0;
+    await dp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '5s' } } }));
+    await dp.evaluate(() => loadSession());
+    await dp.waitForTimeout(400);
+    check(reviewFetches === 1, 'saving a field while the diff panel stays open fetches the diff again, exactly once', String(reviewFetches));
+
+    await dp.click('#draft-diff-panel-close');
+    await dp.waitForTimeout(250);
+    check(!(await dp.locator('#draft-diff-panel.open').count()), 'the close button collapses the panel');
+    await dp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await dctx.close();
+  }
+
   // ---- the Explorer: smart fold-all, drag/keyboard width, the slim rail and Ctrl+B ----
   {
     const ectx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });

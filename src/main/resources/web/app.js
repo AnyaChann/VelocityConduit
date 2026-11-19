@@ -4,7 +4,7 @@
 // Definition edits use detached drafts. YAML file create/rename/delete use dedicated allow-listed endpoints that
 // validate, back up and reload on the server; the browser sends a basename, never a filesystem path.
 
-var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, draft: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, awaitingConsoleApply: false, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
+var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, draft: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, awaitingConsoleApply: false, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
 
 var HTML_BOOLEAN_ATTRIBUTES = {
   allowfullscreen: true, async: true, autofocus: true, autoplay: true, checked: true,
@@ -6614,7 +6614,19 @@ function renderDraftPanel() {
   var panel = document.getElementById("draft-panel");
   if (!panel) return;
   panel.textContent = "";
-  if (!state.draft) { panel.classList.add("hidden"); syncBannerOffset(); return; }
+  if (!state.draft) {
+    panel.classList.add("hidden");
+    syncBannerOffset();
+    // M19c: the draft diff panel has nothing left to show; close it directly rather than looping back through
+    // renderDraftPanel (this branch) via closeDraftDiffPanel.
+    if (state.draftDiffOpen) {
+      state.draftDiffOpen = false;
+      state.draftDiffSeq++;
+      var diffPanel = document.getElementById("draft-diff-panel");
+      if (diffPanel) diffPanel.classList.remove("open");
+    }
+    return;
+  }
   panel.classList.remove("hidden");
   panel.appendChild(el("div", { class: "draft-info" }, [
     el("span", { class: "badge warn", text: t("ui.renderDraftPanel.pendingDraft") }),
@@ -6623,9 +6635,73 @@ function renderDraftPanel() {
   ]));
   panel.appendChild(el("div", { class: "draft-actions" }, [
     el("button", { type: "button", class: "link danger", text: t("ui.renderDraftPanel.discard"), onclick: discard }),
+    el("button", {
+      type: "button",
+      class: "link",
+      text: t(state.draftDiffOpen ? "ui.renderDraftPanel.hideDiff" : "ui.renderDraftPanel.viewDiff"),
+      "aria-expanded": String(!!state.draftDiffOpen),
+      "aria-controls": "draft-diff-panel",
+      onclick: toggleDraftDiffPanel
+    }),
     el("button", { type: "button", class: "primary", text: t("ui.renderDraftPanel.reviewApply"), onclick: review })
   ]));
   syncBannerOffset();
+  // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
+  // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
+  refreshDraftDiffPanel();
+}
+
+// M19c: a persistent, collapsible right-hand panel showing the pending draft's diff beside the still-interactive
+// Explorer/Detail columns, instead of only the full-page Review & apply view (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md).
+// Validation and the apply/confirm step stay on the full page only — this panel's own "Review & apply" opens it.
+function toggleDraftDiffPanel() {
+  if (state.draftDiffOpen) closeDraftDiffPanel();
+  else openDraftDiffPanel();
+}
+
+function openDraftDiffPanel() {
+  if (!state.draft) return;
+  state.draftDiffOpen = true;
+  var panel = document.getElementById("draft-diff-panel");
+  if (panel) panel.classList.add("open");
+  renderDraftPanel();
+  var closeButton = panel && panel.querySelector(".draft-diff-panel-close");
+  if (closeButton) closeButton.focus();
+}
+
+function closeDraftDiffPanel() {
+  state.draftDiffOpen = false;
+  state.draftDiffSeq++;
+  var panel = document.getElementById("draft-diff-panel");
+  if (panel) panel.classList.remove("open");
+  renderDraftPanel();
+}
+
+// Called after every full renderDraftPanel redraw (so after every draft mutation, and on open/close); a no-op
+// while the panel is collapsed or there is no draft, which is what keeps this off a timer and off every keystroke.
+function refreshDraftDiffPanel() {
+  if (!state.draftDiffOpen || !state.draft) return;
+  var body = document.getElementById("draft-diff-panel-body");
+  if (!body) return;
+  var requestSeq = ++state.draftDiffSeq;
+  body.setAttribute("aria-busy", "true");
+  api("/api/draft/review").then(function (result) {
+    if (requestSeq !== state.draftDiffSeq) return;
+    body.removeAttribute("aria-busy");
+    body.textContent = "";
+    if (result.message && !result.name) {
+      body.appendChild(el("p", { class: "muted", text: serverMessage(result) }));
+      return;
+    }
+    body.appendChild(renderReviewHead(result));
+    body.appendChild(renderReviewDiff(result));
+  }).catch(function (error) {
+    if (requestSeq !== state.draftDiffSeq) return;
+    body.removeAttribute("aria-busy");
+    if (error && error.status === 401) { fail(error); return; }
+    body.textContent = "";
+    body.appendChild(el("p", { class: "muted", text: t("ui.draftDiffPanel.couldNotLoad") }));
+  });
 }
 
 function discard() {
@@ -6654,12 +6730,14 @@ function discardDraft() {
 
 /**
  * The review of the pending draft sits above the editor; a Wiki, Backups or Configs page open at the same time would
- * share the screen with it (and the Explorer stays hidden behind them), so they close first.
+ * share the screen with it (and the Explorer stays hidden behind them), so they close first. The draft diff panel
+ * (M19c) shows a subset of the same information, so the full page closes it too rather than showing both at once.
  */
 function leavePanelsForReview() {
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
+  if (state.draftDiffOpen) closeDraftDiffPanel();
 }
 
 function hideReview() {
@@ -6685,6 +6763,46 @@ function review() {
 
 // The review step: the semantic diff, the exact text diff and the validation, each parser message linked to the
 // definition/field it came from. Confirm & apply sends only an acknowledgement; the server mints/consumes its one-time code internally and uses the shared save/backup/reload/rollback path.
+// M19c: the head (title, source, revision) and the diff (semantic changes + exact text diff) are shared between
+// the full Review & apply page and the persistent draft diff panel, so the two can never disagree — not a second
+// implementation of either.
+function renderReviewHead(review) {
+  return el("div", { class: "detail-head" }, [
+    el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
+    el("span", { class: "badge src-" + cls(review.origin), text: t("ui.detail.source", { origin: str(review.origin, t("ui.common.unknown")) }) }),
+    el("span", { class: "badge", text: t("ui.renderReview.rev", { revision: review.revision }) })
+  ]);
+}
+
+function renderReviewDiff(review) {
+  var frag = document.createDocumentFragment();
+  var diff = review.diff || { changes: [], lines: [] };
+  frag.appendChild(el("h3", { text: t("ui.renderReview.changes", { summary: (diff.summary || "") }) }));
+  var changes = el("ul", { class: "changes" });
+  (diff.changes || []).forEach(function (change) {
+    changes.appendChild(el("li", { class: "change-" + cls(str(change.kind, "changed")).toLowerCase() }, [
+      el("span", { class: "badge", text: reviewChangeKind(change.kind) }),
+      el("span", { class: "mono", text: change.path }),
+      el("span", { class: "muted mono small", text: (diagText(change.beforeText, change.before) || "—") + " → " + (diagText(change.afterText, change.after) || "—") })
+    ]));
+  });
+  if (!(diff.changes || []).length) changes.appendChild(el("li", { class: "muted", text: t("ui.renderReview.noSemanticChanges") }));
+  frag.appendChild(changes);
+
+  if ((diff.lines || []).length) {
+    frag.appendChild(el("h3", { text: t("ui.renderReview.exactDiff") }));
+    var diffBox = el("pre", { class: "diff mono" });
+    diff.lines.forEach(function (line, index) {
+      var mark = String(line).charAt(0);
+      var kind = mark === "+" ? " diff-add" : (mark === "-" ? " diff-del" : (mark === "@" ? " diff-hunk" : ""));
+      var shown = diagText((diff.lineTexts || [])[index], String(line));
+      diffBox.appendChild(el("span", { class: "diff-line" + kind, text: shown || " " }));
+    });
+    frag.appendChild(diffBox);
+  }
+  return frag;
+}
+
 function renderReview(review) {
   leavePanelsForReview();
   state.reviewOpen = true;
@@ -6692,11 +6810,7 @@ function renderReview(review) {
   var host = document.getElementById("review-host");
   host.textContent = "";
   host.classList.remove("hidden");
-  host.appendChild(el("div", { class: "detail-head" }, [
-    el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
-    el("span", { class: "badge src-" + cls(review.origin), text: t("ui.detail.source", { origin: str(review.origin, t("ui.common.unknown")) }) }),
-    el("span", { class: "badge", text: t("ui.renderReview.rev", { revision: review.revision }) })
-  ]));
+  host.appendChild(renderReviewHead(review));
   host.appendChild(el("p", { class: "muted mono", text: review.file }));
   if (review.needsConfirmation) {
     host.appendChild(el("p", { class: "warning", text: t("ui.renderReview.draftContainsPrivilegedConsole", { command: "/velocityconduit weditor apply <code> confirm" }) }));
@@ -6718,30 +6832,7 @@ function renderReview(review) {
   host.appendChild(vhost);
   showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation" });
 
-  var diff = review.diff || { changes: [], lines: [] };
-  host.appendChild(el("h3", { text: t("ui.renderReview.changes", { summary: (diff.summary || "") }) }));
-  var changes = el("ul", { class: "changes" });
-  (diff.changes || []).forEach(function (change) {
-    changes.appendChild(el("li", { class: "change-" + cls(str(change.kind, "changed")).toLowerCase() }, [
-      el("span", { class: "badge", text: reviewChangeKind(change.kind) }),
-      el("span", { class: "mono", text: change.path }),
-      el("span", { class: "muted mono small", text: (diagText(change.beforeText, change.before) || "—") + " → " + (diagText(change.afterText, change.after) || "—") })
-    ]));
-  });
-  if (!(diff.changes || []).length) changes.appendChild(el("li", { class: "muted", text: t("ui.renderReview.noSemanticChanges") }));
-  host.appendChild(changes);
-
-  if ((diff.lines || []).length) {
-    host.appendChild(el("h3", { text: t("ui.renderReview.exactDiff") }));
-    var diffBox = el("pre", { class: "diff mono" });
-    diff.lines.forEach(function (line, index) {
-      var mark = String(line).charAt(0);
-      var kind = mark === "+" ? " diff-add" : (mark === "-" ? " diff-del" : (mark === "@" ? " diff-hunk" : ""));
-      var shown = diagText((diff.lineTexts || [])[index], String(line));
-      diffBox.appendChild(el("span", { class: "diff-line" + kind, text: shown || " " }));
-    });
-    host.appendChild(diffBox);
-  }
+  host.appendChild(renderReviewDiff(review));
 
   var hasEffectiveChanges = reviewHasEffectiveChanges(review);
   if (!hasEffectiveChanges) {
@@ -7889,6 +7980,8 @@ function hideColumns(hidden) {
    var searchbar = document.querySelector(".searchbar");
    if (columns) columns.classList.toggle("hidden", hidden);
    if (searchbar) searchbar.classList.toggle("hidden", hidden);
+   // M19c: Wiki/Backups/Configs take over this area; the draft diff panel floats over it too, so close it first.
+   if (hidden && state.draftDiffOpen) closeDraftDiffPanel();
 }
 
 // ---- M13c/M13e: Configs tab ------------------------------------------------------------------
@@ -11307,6 +11400,18 @@ function bind() {
         if (navigationSeq !== state.navigationSeq) return;
         showConfigs();
       });
+    });
+  }
+
+  // M19c: the panel's own static chrome (index.html) — close button and its "Review & apply" link to the full page.
+  var draftDiffClose = document.getElementById("draft-diff-panel-close");
+  if (draftDiffClose) draftDiffClose.addEventListener("click", closeDraftDiffPanel);
+  var draftDiffReview = document.getElementById("draft-diff-panel-review");
+  if (draftDiffReview) draftDiffReview.addEventListener("click", review);
+  var draftDiffPanelEl = document.getElementById("draft-diff-panel");
+  if (draftDiffPanelEl) {
+    draftDiffPanelEl.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { event.preventDefault(); closeDraftDiffPanel(); }
     });
   }
 
