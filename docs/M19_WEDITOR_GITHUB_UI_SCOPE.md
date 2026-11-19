@@ -1,6 +1,6 @@
 # M19 — Weditor GitHub-Inspired UI: Scope
 
-**Status:** Drafted 2026-11-19, proposed for review. Not yet decided or implemented; targets `1.2.0-beta.10`, the first milestone proposed after `1.2.0-beta.9` shipped M18.
+**Status:** Drafted 2026-11-19, proposed for review. All decisions in section 8 taken the same day. Not yet implemented; targets `1.2.0-beta.10`, the first milestone proposed after `1.2.0-beta.9` shipped M18.
 **Milestone:** M19, following M18.
 **Audience:** Project owner, Tech Lead, Developer, QA.
 **Primary outcome:** Weditor's navigation and its pending-draft/review flow are restructured to read like a GitHub repository and pull-request screen — a left icon rail instead of a top tab row, an Explorer tree styled like GitHub's code browser, and the draft's diff available as a persistent side panel instead of only a full-page "Review & apply" view it must navigate away to. No new YAML vocabulary, no new settings, no AI/chat assistant.
@@ -57,9 +57,9 @@ Each part ships separately and keeps every existing check (`tools/check/run.sh` 
 ### M19a — Left icon rail navigation
 
 1. Replace `.tabs` (`index.html` lines 33–39) with a left rail: one icon button per section (Commands, Triggers, Configs, Backups, Wiki), active state and `aria-current`, label visible on hover/focus and at wide enough widths, icon-only once collapsed.
-2. Decide and implement the narrow-viewport behaviour (rail collapses to icons permanently below some width, or folds into a GitHub-style bottom/overflow control) — this is new ground M17b's tab-overflow fix doesn't answer; a decision is needed before implementation starts (section 8).
+2. **Narrow-viewport behaviour (decision 1):** at 1280px and above the rail shows icon + label; from 821–1279px it narrows to icon-only (no label, same five items, same order); at 820px and below — the breakpoint M17b already uses for the Configs sheet — the rail folds into a fixed bottom tab bar instead of staying a vertical rail, because five destinations fit one row without a menu and this is the convention GitHub's own mobile app uses for the same five-or-fewer-items case. This is new ground M17b's horizontal-scroll-with-fade fix (built for a *row* that could overflow) doesn't answer and isn't reused here. **Interaction with the draft bar:** `#draft-panel` already docks to the bottom edge (M17a); once a bottom nav bar exists it would sit at the same edge and collide. Below 820px the draft bar docks immediately above the bottom nav bar instead of the viewport edge — stacked, not overlapping — and its height is folded into the same `--draft-bar-h`/`syncBannerOffset` mechanism (`app.js` lines 1691–1711) that already publishes the draft bar's real height as a CSS variable, extended with a `--nav-bar-h` for the new bottom bar so both can be accounted for in one offset calculation.
 3. The top bar (`.topbar`, brand + language + session) loses the row the tabs used to occupy; `main`'s padding and `.columns`' top offset are recomputed once, not patched per screen.
-4. Check: `web-browser-acceptance.cjs` keyboard-navigates the rail (arrow keys or tab order) and confirms `aria-current`/focus order; axe-core on the collapsed and expanded states.
+4. Check: `web-browser-acceptance.cjs` keyboard-navigates the rail (arrow keys or tab order) and confirms `aria-current`/focus order; axe-core on the icon-only, bottom-bar and expanded states; a check that the draft bar and the bottom nav bar never overlap at 390px with both present.
 
 ### M19b — Explorer as a GitHub-style tree
 
@@ -72,8 +72,8 @@ Each part ships separately and keeps every existing check (`tools/check/run.sh` 
 
 1. A collapsible right-hand panel, shown whenever `#draft-panel` would show its bar today, rendering the same diff `renderReview` builds (`app.js` lines 6679–6708: changes list, exact diff with `.diff-add`/`.diff-del`) without leaving the Explorer/Detail columns.
 2. The existing full `#review-host` page stays as where validation results, the privileged-console warning and the confirm step are reached — the panel's own "Review & apply" affordance opens it, as today's bar does; M19c does not move validation or confirmation into the side panel.
-3. Decide (section 8) whether the panel re-fetches on a timer, on every save-to-draft, or only on open — a live-as-you-type diff is the closest match to the screenshot's "live preview" but may be unnecessary cost if a draft is only saved on explicit field commit.
-4. Check: opening the panel while a field is focused doesn't lose the field's in-progress edit; the panel's diff matches `#review-host`'s for the same draft (shared rendering code, not a second implementation).
+3. **Refresh rule (decision 2):** the diff shown is always `GET /api/draft/review`'s result (the same request `review()` already makes, `app.js` line 6634 — no new route), but it is only fetched while the panel is actually open, not while collapsed. A timer is rejected outright (pure polling cost for a low-traffic admin page, against the no-new-load spirit of M18's own limits work). Fetching on every draft-mutating save regardless of panel state is also rejected: each field save is already its own server round trip (the "detached draft" the panel comment at line 6568 describes), and adding a diff computation to every one of them even while the panel is collapsed charges the server for a view no one is looking at. Instead: opening the panel fetches once immediately (covers the former "on open" option with no staleness), and each subsequent draft-mutating save, while the panel stays open, triggers the same fetch again (covers "on draft save" for exactly the window where it's visible); closing the panel stops the refreshes until it's reopened. This hooks into the same place `renderDraftPanel()` is already called after a draft mutation (`app.js` line 6570 on), not a new event system.
+4. Check: opening the panel while a field is focused doesn't lose the field's in-progress edit; the panel's diff matches `#review-host`'s for the same draft (shared rendering code, not a second implementation); a check that collapsing the panel and saving a field does not fire `/api/draft/review`, and reopening it does.
 
 ### M19d — Chrome and iconography
 
@@ -100,15 +100,13 @@ Each part ships separately and keeps every existing check (`tools/check/run.sh` 
 
 ## 7. Risks
 
-- **Rail collapse on a phone is new ground.** Mitigation: decide the behaviour before implementation (section 8); M17b's horizontal-scroll-with-fade fix for the old tab row does not apply to a vertical rail.
+- **Rail collapse on a phone is new ground, and stacking the draft bar above a new bottom nav bar is untested.** Mitigation: decision 1 (section 8) specifies the stacking order and reuses the existing `syncBannerOffset` height-publishing mechanism rather than a second one; M19a.4's overlap check is the guard.
 - **A persistent diff panel duplicates `renderReview`'s diff code if built carelessly.** Mitigation: the panel and `#review-host` must share one diff-rendering function; M19c.4's check is the guard.
 - **Breadcrumb and rail both compete for the top bar's width in Vietnamese** (longer section names). Mitigation: the Vietnamese sweep this workstream needs mirrors M17b's phone/Vietnamese pass.
 - **Scope pull toward the screenshot's chat panel.** Mitigation: section 3 rules it out explicitly; anyone proposing an AI assistant for Weditor opens a new milestone, not an M19 sub-item.
 
 ## 8. Decisions
 
-Needed before implementation starts; none are taken yet.
-
-1. **Rail behaviour below a phone width** (M19a.2): collapse to icons permanently, or fold into a bottom bar / overflow sheet.
-2. **Diff panel refresh rule** (M19c.3): on open, on draft save, or on a timer.
-3. **Release target:** `1.2.0-beta.10` alone, or bundled with other post-beta.9 work once any exists.
+1. **Decided 2026-11-19 — rail behaviour below a phone width.** Icon-only rail from 821–1279px; at 820px and below (M17b's own Configs breakpoint) it folds into a fixed bottom tab bar, five icons, no overflow menu. The draft bar docks above the bottom nav bar rather than the viewport edge once one exists, so the two never share the bottom edge (M19a.2).
+2. **Decided 2026-11-19 — diff panel refresh rule.** Reuse `GET /api/draft/review` (no new route); fetch once when the panel opens and again after each draft-mutating save while it stays open; no fetch at all while it's collapsed; no timer (M19c.3).
+3. **Decided 2026-11-19 — release target.** `1.2.0-beta.10` alone: nothing else is proposed for after `1.2.0-beta.9` at the time of this draft, so there is nothing to bundle with. Revisit only if other post-beta.9 work is proposed before M19 ships.
