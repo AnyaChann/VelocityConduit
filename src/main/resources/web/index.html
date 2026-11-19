@@ -30,31 +30,35 @@
   </section>
 
   <section id="workspace" class="workspace hidden">
-    <nav class="tabs" aria-label="Definition type" data-i18n-attr="aria-label:nav.definitionType">
-      <button type="button" class="tab active" data-kind="commands" data-i18n="nav.commands">Commands</button>
-      <button type="button" class="tab" data-kind="triggers" data-i18n="nav.triggers">Triggers</button>
-      <button type="button" class="tab-configs" id="configs-tab" aria-controls="configs-host" data-i18n="nav.configs">Configs</button>
-      <button type="button" class="tab-recovery" id="backups-tab" aria-controls="backups-host" data-i18n="nav.backups">Backups</button>
-      <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n="nav.wiki" data-i18n-attr="title:nav.wikiTitle">Wiki</button>
-    </nav>
-    <div class="searchbar">
-      <div class="search-field">
-        <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Search by name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
-        <kbd aria-hidden="true">/</kbd>
+    <div class="workspace-body">
+      <nav class="nav-rail" aria-label="Definition type" data-i18n-attr="aria-label:nav.definitionType">
+        <button type="button" class="tab active" data-kind="commands" title="Commands" data-i18n-attr="title:nav.commands"><span class="tab-label" data-i18n="nav.commands">Commands</span></button>
+        <button type="button" class="tab" data-kind="triggers" title="Triggers" data-i18n-attr="title:nav.triggers"><span class="tab-label" data-i18n="nav.triggers">Triggers</span></button>
+        <button type="button" class="tab-configs" id="configs-tab" aria-controls="configs-host" title="Configs" data-i18n-attr="title:nav.configs"><span class="tab-label" data-i18n="nav.configs">Configs</span></button>
+        <button type="button" class="tab-recovery" id="backups-tab" aria-controls="backups-host" title="Backups" data-i18n-attr="title:nav.backups"><span class="tab-label" data-i18n="nav.backups">Backups</span></button>
+        <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n-attr="title:nav.wikiTitle"><span class="tab-label" data-i18n="nav.wiki">Wiki</span></button>
+      </nav>
+      <div class="workspace-main">
+        <div class="searchbar">
+          <div class="search-field">
+            <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Search by name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
+            <kbd aria-hidden="true">/</kbd>
+          </div>
+          <span id="count" class="muted" aria-live="polite"></span>
+        </div>
+        <div id="draft-panel" class="draft-panel hidden"></div>
+        <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
+        <section id="backups-host" class="backups hidden"></section>
+        <section id="configs-host" class="configs hidden"></section>
+        <section id="review-host" class="review hidden"></section>
+        <div class="columns">
+          <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
+          <div id="explorer-resizer" class="explorer-resizer" role="separator" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
+          <article id="detail" class="detail">
+            <p class="muted" data-i18n="detail.empty">Select a definition from the list to preview or edit it.</p>
+          </article>
+        </div>
       </div>
-      <span id="count" class="muted" aria-live="polite"></span>
-    </div>
-    <div id="draft-panel" class="draft-panel hidden"></div>
-    <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
-    <section id="backups-host" class="backups hidden"></section>
-    <section id="configs-host" class="configs hidden"></section>
-    <section id="review-host" class="review hidden"></section>
-    <div class="columns">
-      <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
-      <div id="explorer-resizer" class="explorer-resizer" role="separator" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
-      <article id="detail" class="detail">
-        <p class="muted" data-i18n="detail.empty">Select a definition from the list to preview or edit it.</p>
-      </article>
     </div>
   </section>
 </main>

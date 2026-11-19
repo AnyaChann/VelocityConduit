@@ -283,7 +283,6 @@ function applyStaticTranslations(root) {
   if (!root) {
     document.documentElement.setAttribute("lang", I18N.locale);
     document.title = t("shell.documentTitle");
-    syncTabsOverflow();
   }
 }
 
@@ -460,27 +459,12 @@ window.addEventListener("resize", function () {
   Array.prototype.forEach.call(document.querySelectorAll("textarea.field-textarea"), autoGrowTextarea);
 });
 
-// M17b: on a narrow screen the tab row can be wider than the window. It scrolls sideways, and the side that hides more
-// tabs fades out (style.css: .tabs.more-before / .more-after), so the person can tell there is more to reach.
 // The server names a change by its enum (ADDED, REMOVED, CHANGED); the badge says it in the page's language.
 var REVIEW_CHANGE_KINDS = { ADDED: "ui.renderReview.kind.added", REMOVED: "ui.renderReview.kind.removed", CHANGED: "ui.renderReview.kind.changed" };
 function reviewChangeKind(kind) {
   var key = REVIEW_CHANGE_KINDS[String(kind || "CHANGED").toUpperCase()];
   return key ? t(key) : str(kind, "changed");
 }
-
-function syncTabsOverflow() {
-  var tabs = document.querySelector(".tabs");
-  if (!tabs) return;
-  tabs.classList.toggle("more-before", tabs.scrollLeft > 1);
-  tabs.classList.toggle("more-after", tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
-}
-(function () {
-  var tabs = document.querySelector(".tabs");
-  if (!tabs) return;
-  tabs.addEventListener("scroll", syncTabsOverflow, { passive: true });
-  window.addEventListener("resize", syncTabsOverflow);
-})();
 
 // Keep native select values as the source of truth, but render the menu in <body> so scrolling
 // panes cannot clip it. Every option remains available in a bounded, independently scrollable list.
@@ -1702,7 +1686,13 @@ function syncBannerOffset() {
   var topbar = document.querySelector(".topbar");
   var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? topbar.offsetHeight : 0;
   root.setProperty("--topbar-h", topbarHeight + "px");
-  // The draft bar lies over the bottom edge; the back-to-top button sits above it.
+  // M19a: below 820px the nav rail folds into a fixed bottom tab bar (position: fixed only in that tier); its real
+  // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
+  // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.
+  var navRail = document.querySelector(".nav-rail");
+  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? navRail.offsetHeight : 0;
+  root.setProperty("--nav-bar-h", navBarHeight + "px");
+  // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
   var draftBar = document.getElementById("draft-panel");
   root.setProperty("--draft-bar-h", (draftBar && !draftBar.classList.contains("hidden") ? draftBar.offsetHeight : 0) + "px");
   // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.

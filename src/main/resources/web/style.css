@@ -135,20 +135,90 @@ main { padding: 0; }
 .gate h1 { font-size: 20px; margin: 0 0 8px; }
 .gate-actions { margin-top: 16px; }
 
-.tabs { display: flex; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.tab, .tab-help, .tab-recovery, .tab-configs {
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  padding: 10px 14px;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color .12s ease, border-color .12s ease;
+/* M19a: primary navigation is a left icon rail (desktop/tablet) that folds into a fixed bottom tab bar on a phone
+   (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md, decision 1). .workspace-body holds the rail beside .workspace-main, which
+   carries everything the rail used to sit above (search, draft bar, Commands/Triggers/Configs/Backups/Wiki content). */
+.workspace-body { display: flex; align-items: stretch; min-width: 0; }
+.workspace-main { flex: 1 1 auto; min-width: 0; }
+.nav-rail {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 180px;
+  padding: 10px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  position: sticky;
+  top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px));
+  height: calc(100vh - var(--topbar-h, 56px) - var(--banner-h, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.tab-help { margin-left: auto; }
-.tab:hover, .tab-help:hover, .tab-recovery:hover, .tab-configs:hover { color: var(--text); }
-.tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active { color: var(--text); border-bottom-color: var(--accent); }
+@supports (height: 100dvh) { .nav-rail { height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px)); } }
+.tab, .tab-help, .tab-recovery, .tab-configs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: color .12s ease, background-color .12s ease;
+}
+.tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-help { margin-top: auto; }
+.tab:hover, .tab-help:hover, .tab-recovery:hover, .tab-configs:hover { color: var(--text); background: var(--panel-hover); }
+/* The selected item's accent bar on its leading edge — the same inset-box-shadow idiom the Explorer's own
+   selected row (.explorer-file-toggle.target-selected) uses, so the two "currently open" cues read as one system. */
+.tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active { color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+/* 821–1279px: the rail narrows to icons only; the label stays in the DOM (the button's accessible name and its
+   tooltip) but is visually hidden, same off-screen technique as elsewhere, not display:none so it still reads out. */
+@media (max-width: 1279px) {
+  .nav-rail { width: 56px; align-items: center; }
+  .tab, .tab-help, .tab-recovery, .tab-configs { width: 40px; justify-content: center; padding: 9px; }
+  .tab-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+/* 820px and below: the rail folds into a fixed bottom tab bar (decision 1) instead of staying a vertical rail —
+   M17b's horizontal-scroll-with-fade fix was for a row that could overflow and does not apply to a 5-item bar. */
+@media (max-width: 820px) {
+  .workspace-body { flex-direction: column; }
+  .nav-rail {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 44;
+    width: auto;
+    height: auto;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+  .tab, .tab-help, .tab-recovery, .tab-configs { flex: 1 1 0; width: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); }
+  .tab-help { margin-top: 0; }
+  /* The leading-edge accent bar reads as a vertical rail's "currently open" cue; at this size and orientation the
+     icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
+  .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active { box-shadow: none; }
+  .tab-label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 10.5px; max-width: 100%; text-overflow: ellipsis; }
+  /* Reserve room so the fixed bar never covers the last row of content; the draft bar (already fixed to the
+     bottom edge) docks immediately above the nav bar instead of sharing its edge — --nav-bar-h is the rail's
+     real measured height, published by syncBannerOffset only while it is laid out as this fixed bar. */
+  .workspace-main { padding-bottom: var(--nav-bar-h, 56px); }
+  .draft-panel { bottom: var(--nav-bar-h, 0px); }
+}
 
 /* Search */
 .searchbar { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -183,7 +253,9 @@ main { padding: 0; }
 #count { font-size: 12.5px; white-space: nowrap; }
 .search-field input { text-overflow: ellipsis; }
 @media (min-width: 821px) {
-  .workspace > .searchbar .search-field { flex: 0 0 auto; width: calc(310px - 20px - 9px); }
+  /* M19a: .searchbar now nests one level deeper, inside .workspace-main; .backups-searchbar lives deeper still
+     (inside .backups-host's list) and must stay excluded, which this direct-child selector still does. */
+  .workspace-main > .searchbar .search-field { flex: 0 0 auto; width: calc(310px - 20px - 9px); }
 }
 
 /* Pending-draft bar: a status bar docked to the bottom edge */
@@ -215,7 +287,9 @@ body.has-draft main { padding-bottom: 64px; }
   position: relative;
   gap: 0;
   align-items: stretch;
-  min-height: calc(100vh - 190px);
+  /* M19a: the tabs row that used to sit above this (~42px) moved into the left rail, so the stack above .columns
+     is now just the top bar and the search bar; was 190px. */
+  min-height: calc(100vh - 148px);
 }
 .columns > * { min-width: 0; }
 
@@ -1082,8 +1156,10 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 .review, .help { margin: 16px 0 16px; }
 .review { padding: 20px 24px; }
 .help { padding: 20px; }
-.review { max-height: calc(100vh - 210px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 12px); }
-@supports (height: 100dvh) { .review { max-height: calc(100dvh - 210px); } }
+/* M19a: was 210px (.columns' 190px plus this block's own 20px top padding); the tabs row that used to add to the
+   stack above .columns moved into the left rail, see the .columns comment. */
+.review { max-height: calc(100vh - 168px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 12px); }
+@supports (height: 100dvh) { .review { max-height: calc(100dvh - 168px); } }
 .help { scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 12px); }
 .review h3 { margin: 20px 0 8px; }
 .review .detail-head + p { margin: 6px 0 0; }
@@ -1299,15 +1375,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch.on:active:not(:disabled) .switch-thumb { transform: translateX(12px); }
 .switch-thumb { transition: transform .16s cubic-bezier(.3, .8, .3, 1), width .12s ease, background-color .14s ease; }
 
-/* Tab underline grows in instead of snapping */
-.tab, .tab-help, .tab-recovery, .tab-configs { position: relative; border-bottom-color: transparent !important; }
-.tab::after, .tab-help::after, .tab-recovery::after, .tab-configs::after {
-  content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px;
-  background: var(--accent); border-radius: 2px 2px 0 0;
-  transform: scaleX(0); transition: transform .2s cubic-bezier(.3, .8, .3, 1);
-}
-.tab.active::after, .tab-help.active::after, .tab-recovery.active::after, .tab-configs.active::after { transform: scaleX(1); }
-
 /* Explorer: selected-row accent slides in */
 .explorer-definition .row { position: relative; }
 .explorer-definition .row.selected { box-shadow: none; }
@@ -1330,7 +1397,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
-  min-height: calc(100vh - 96px);
+  /* M19a: the searchbar is hidden while Backups is open and the tabs row that used to sit above it is now the left
+     rail, so the top bar is the only thing left above this — the same var syncBannerOffset already publishes. */
+  min-height: calc(100vh - var(--topbar-h, 56px) - var(--banner-h, 0px));
 }
 .backups-columns > * { min-width: 0; }
 @media (max-width: 820px) {
@@ -1809,10 +1878,6 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 /* The placeholder before anything is selected is centred and quiet. */
 .detail > p.muted:only-child { margin: 0; padding: 48px 12px; text-align: center; }
 @media (max-width: 820px) {
-  .tabs { overflow-x: auto; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs { padding-left: 14px; padding-right: 14px; }
-  .tab, .tab-help, .tab-recovery, .tab-configs { flex: 0 0 auto; padding: 10px 12px; }
   .slot-tabs { width: 100%; }
   .slot-tabs .slot-tab { flex: 1 1 auto; padding: 0 8px; }
 }
@@ -1882,23 +1947,13 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .brand { display: inline-flex; align-items: center; gap: 10px; }
 .brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); }
 .brand-mark::after { position: absolute; inset: 5px; color: var(--bg); --ic: var(--ic-terminal); }
-.tab, .tab-help, .tab-recovery, .tab-configs { display: inline-flex; align-items: center; gap: 7px; }
-.tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { width: 14px; height: 14px; opacity: .7; }
+.tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { width: 17px; height: 17px; opacity: .8; flex: 0 0 17px; }
 .tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before { opacity: 1; color: var(--accent); }
 .tab[data-kind="commands"]::before { --ic: var(--ic-terminal); }
 .tab[data-kind="triggers"]::before { --ic: var(--ic-bolt); }
 .tab-configs::before { --ic: var(--ic-sliders); }
 .tab-recovery::before { --ic: var(--ic-history); }
 .tab-help::before { --ic: var(--ic-help); }
-@media (max-width: 560px) {
-  .tabs { gap: 0; padding-left: 6px; padding-right: 6px; }
-  .tab, .tab-help, .tab-recovery, .tab-configs { padding: 10px 7px; }
-  .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { display: none; }
-  .tab::after, .tab-help::after, .tab-recovery::after, .tab-configs::after { left: 4px; right: 4px; }
-}
-.tabs.more-after { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
-.tabs.more-before { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
-.tabs.more-before.more-after { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
 .event-card { align-items: center; gap: 12px; padding: 10px 12px; }
 .event-card-icon { order: 0; display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 8px; background: var(--panel-3); color: var(--muted); }
 .event-card-icon::before { width: 16px; height: 16px; --ic: var(--ic-bolt); }
@@ -2319,7 +2374,7 @@ html, body { overflow-x: clip; }
 .back-to-top {
   position: fixed;
   right: 20px;
-  bottom: calc(20px + var(--draft-bar-h, 0px));
+  bottom: calc(20px + var(--draft-bar-h, 0px) + var(--nav-bar-h, 0px));
   z-index: 40;
   display: inline-flex;
   align-items: center;

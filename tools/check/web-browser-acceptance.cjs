@@ -470,9 +470,16 @@ waitForServer(function () { (async () => {
     const bar = await lp.evaluate(() => {
       const r = document.getElementById('draft-panel').getBoundingClientRect();
       const info = document.querySelector('#draft-panel .draft-info').getBoundingClientRect();
-      return { left: r.left, right: r.right, bottom: r.bottom, infoLeft: info.left, w: window.innerWidth, h: window.innerHeight };
+      const rail = document.querySelector('.nav-rail').getBoundingClientRect();
+      const railFixed = getComputedStyle(document.querySelector('.nav-rail')).position === 'fixed';
+      return { left: r.left, right: r.right, bottom: r.bottom, top: r.top, infoLeft: info.left, w: window.innerWidth, h: window.innerHeight, railTop: rail.top, railFixed };
     });
-    check(bar.left === 0 && bar.right === bar.w && bar.bottom === bar.h && bar.infoLeft >= 0, 'at ' + width + 'px the draft bar is docked to the bottom edge and fully on screen', JSON.stringify(bar));
+    // M19a: below 820px the nav rail folds into a fixed bottom bar and the draft bar docks immediately above it
+    // instead of the viewport edge, so the two never overlap (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md, decision 1).
+    const dockedToEdge = bar.bottom === bar.h;
+    const dockedAboveRail = bar.railFixed && Math.abs(bar.bottom - bar.railTop) < 0.5 && bar.top < bar.railTop;
+    check(bar.left === 0 && bar.right === bar.w && bar.infoLeft >= 0 && (bar.railFixed ? dockedAboveRail : dockedToEdge),
+      'at ' + width + 'px the draft bar is docked to the bottom edge (or, with a fixed bottom nav bar, directly above it with no overlap) and fully on screen', JSON.stringify(bar));
     await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
 
     // ---- M17b ----
@@ -487,20 +494,24 @@ waitForServer(function () { (async () => {
     };
     if (width === 390) {
       check(await lp.evaluate(() => getComputedStyle(document.querySelector('.topbar')).position) === 'static', 'on a phone the top bar scrolls away with the page');
+      // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
+      // five items sit in one row with no overflow menu, so every item must stay on screen with none cut off or
+      // overlapping another, in both languages (Vietnamese labels are longer).
       for (const locale of ['en', 'vi']) {
         await lp.selectOption('#locale-select', locale);
         await lp.waitForFunction(l => document.documentElement.lang === l, locale);
-        const cut = await lp.evaluate(() => {
-          const row = document.querySelector('.tabs').getBoundingClientRect();
-          return Array.from(document.querySelectorAll('.tabs > button')).filter(b => { const r = b.getBoundingClientRect(); return r.left < row.left - 0.5 || r.right > row.right + 0.5; }).map(b => b.textContent);
+        const row = await lp.evaluate(() => {
+          const items = Array.from(document.querySelectorAll('.nav-rail > button'));
+          const rects = items.map(b => b.getBoundingClientRect());
+          const cut = items.filter((b, i) => rects[i].left < -0.5 || rects[i].right > window.innerWidth + 0.5).map(b => b.textContent.trim());
+          let overlap = false;
+          for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = true;
+          return { count: rects.length, cut, overlap };
         });
-        check(cut.length === 0, 'on a phone every tab is fully visible (' + locale + ')', cut.join(', '));
+        check(row.count === 5 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
       }
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
-      await lp.evaluate(() => { const t = document.querySelector('.tabs'); t.style.width = '300px'; syncTabsOverflow(); });
-      check(await lp.evaluate(() => document.querySelector('.tabs').classList.contains('more-after')), 'a tab row that does not fit fades on the side that hides more tabs');
-      await lp.evaluate(() => { const t = document.querySelector('.tabs'); t.style.width = ''; syncTabsOverflow(); });
 
       await lp.click('#help-tab');
       await lp.waitForSelector('#wiki-article h2');
@@ -532,7 +543,7 @@ waitForServer(function () { (async () => {
     } else {
       await lp.click('.tab[data-kind="commands"]');
       const edges = await lp.evaluate(() => {
-        const search = document.querySelector('.workspace > .searchbar .search-field').getBoundingClientRect();
+        const search = document.querySelector('.workspace-main > .searchbar .search-field').getBoundingClientRect();
         const list = document.getElementById('list').getBoundingClientRect();
         return { searchRight: search.right, listRight: list.right };
       });
@@ -565,6 +576,50 @@ waitForServer(function () { (async () => {
     check(await lp.evaluate(() => [reviewChangeKind('ADDED'), reviewChangeKind('CHANGED'), reviewChangeKind('REMOVED')].join(',')) === 'thêm,sửa,xoá', 'the Review change kind is shown in the page language, not as the server enum');
     await lp.selectOption('#locale-select', 'en');
     await lctx.close();
+  }
+
+  // ---- M19a: the nav rail's icon-only tier (821–1279px) and keyboard/aria behaviour ----
+  {
+    const nctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const np = await nctx.newPage();
+    np.on('pageerror', e => errors.push(String(e)));
+    await np.goto(base + '/dev-login');
+    await np.waitForSelector('#workspace:not(.hidden)');
+    const tier = await np.evaluate(() => {
+      const rail = document.querySelector('.nav-rail');
+      const railWidth = rail.getBoundingClientRect().width;
+      const label = document.querySelector('.tab[data-kind="commands"] .tab-label');
+      const labelRect = label.getBoundingClientRect();
+      return {
+        railWidth,
+        labelVisible: labelRect.width > 2 && labelRect.height > 2,
+        title: document.querySelector('.tab[data-kind="commands"]').getAttribute('title'),
+        activeCurrent: document.querySelector('.tab[data-kind="commands"]').getAttribute('aria-current')
+      };
+    });
+    check(tier.railWidth > 0 && tier.railWidth < 100, 'at 1000px the rail is in its icon-only tier, not the full 180px or the phone bottom bar', String(tier.railWidth));
+    check(!tier.labelVisible, 'at 1000px the label is visually hidden (off-screen, not display:none)', JSON.stringify(tier));
+    check(tier.title === 'Commands', 'the icon-only item still has a tooltip naming it', String(tier.title));
+    check(tier.activeCurrent === 'true', 'the active item still reports aria-current in the icon-only tier', String(tier.activeCurrent));
+    await np.click('.tab[data-kind="triggers"]');
+    await np.waitForTimeout(150);
+    check(await np.evaluate(() => document.querySelector('.tab[data-kind="triggers"]').getAttribute('aria-current')) === 'true', 'clicking an icon-only item still switches aria-current');
+    // Tab order: focus starts before the rail and reaches all five items before the search field.
+    await np.evaluate(() => document.querySelector('.locale-select').focus());
+    const order = [];
+    for (let i = 0; i < 7; i++) {
+      await np.keyboard.press('Tab');
+      order.push(await np.evaluate(() => {
+        const a = document.activeElement;
+        return a && (a.closest('.nav-rail') ? a.dataset.kind || a.id : a.id || a.tagName);
+      }));
+    }
+    const railOrder = order.filter(id => ['commands', 'triggers', 'configs-tab', 'backups-tab', 'help-tab'].includes(id));
+    check(railOrder.length === 5, 'all five rail items are reachable by keyboard in document order', JSON.stringify(order));
+    await np.evaluate(axeSource);
+    const axeRes = await np.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeRes.violations.length === 0, 'axe: no WCAG A/AA violation on the icon-only rail', axeRes.violations.map(v => v.id + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await nctx.close();
   }
 
   // ---- the Explorer: smart fold-all, drag/keyboard width, the slim rail and Ctrl+B ----
