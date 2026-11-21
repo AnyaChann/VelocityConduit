@@ -578,6 +578,47 @@ waitForServer(function () { (async () => {
     await lctx.close();
   }
 
+  // ---- Tooltips follow a language switch; the Wiki page list is a flush full-height sidebar ----
+  {
+    const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const tp = await tctx.newPage();
+    tp.on('pageerror', e => errors.push(String(e)));
+    await tp.goto(base + '/dev-login');
+    await tp.waitForSelector('#workspace:not(.hidden) .explorer-collapse-toggle');
+    const tips = () => tp.evaluate(() => ({
+      resizer: document.getElementById('explorer-resizer').title,
+      clockAdd: (document.getElementById('session-clock-add') || {}).title || '',
+      hide: document.querySelector('.explorer-collapse-toggle').title
+    }));
+    const english = await tips();
+    await tp.selectOption('#locale-select', 'vi');
+    await tp.waitForFunction(() => document.documentElement.lang === 'vi');
+    await tp.waitForTimeout(300);
+    const vietnamese = await tips();
+    const expected = await tp.evaluate(() => ({ resizer: t('ui.renderList.resizeExplorer'), clockAdd: t('ui.expiry.clockAdd'), hide: t('ui.renderList.hideExplorer') + ' (Ctrl+B)' }));
+    check(vietnamese.resizer === expected.resizer && vietnamese.clockAdd === expected.clockAdd && vietnamese.hide === expected.hide
+      && vietnamese.resizer !== english.resizer && vietnamese.clockAdd !== english.clockAdd && vietnamese.hide !== english.hide,
+      'switching language re-labels the Explorer resize handle, the session clock + and the Explorer header tooltips', JSON.stringify({ english, vietnamese }));
+    await tp.reload();
+    await tp.waitForSelector('#workspace:not(.hidden)');
+    await tp.waitForFunction(() => document.documentElement.lang === 'vi');
+    await tp.waitForTimeout(300);
+    check((await tips()).resizer === expected.resizer, 'a page loaded in Vietnamese labels the Explorer resize handle in Vietnamese');
+    await tp.selectOption('#locale-select', 'en');
+    await tp.waitForFunction(() => document.documentElement.lang === 'en');
+    await tp.click('#help-tab');
+    await tp.waitForSelector('.wiki-nav .wiki-search');
+    const wiki = await tp.evaluate(() => {
+      const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+      const nav = document.querySelector('.wiki-nav').getBoundingClientRect();
+      const search = document.querySelector('.wiki-search input').getBoundingClientRect();
+      return { gap: Math.round(nav.top - top), searchGap: Math.round(search.top - nav.top), navBottom: Math.round(nav.bottom), vh: innerHeight };
+    });
+    check(Math.abs(wiki.gap) <= 1 && wiki.searchGap <= 14 && wiki.navBottom >= wiki.vh - 1,
+      'the Wiki page list starts right under the top bar, search first, and runs the full height', JSON.stringify(wiki));
+    await tctx.close();
+  }
+
   // ---- Configs unlocks as soon as the Commands/Triggers draft is discarded, without a manual Refresh ----
   {
     const kctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
@@ -686,6 +727,26 @@ waitForServer(function () { (async () => {
       && await dp.locator('#draft-diff-panel #review-host .apply-commit').count() === 1,
       'the review panel holds the changes list and Confirm & apply');
     check(await dp.locator('#draft-diff-panel #review-host .validation').count() === 1, 'the review panel shows the validation');
+    // A multi-line value is diffed line by line, in the Backups diff style: unchanged lines as context, the new line "+ ".
+    const lineDiff = await dp.evaluate(() => {
+      const before = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].join('\n');
+      const result = renderLineDiff([{ kind: 'CHANGED', path: 'commands.x.message', before: before, after: before.replace('b\n', 'b\nNEW\n') }]);
+      const rows = Array.from(result.box.querySelectorAll('.diff-line'));
+      const plain = r => !['diff-add', 'diff-del', 'diff-hunk', 'diff-fold'].some(c => r.classList.contains(c));
+      return {
+        tag: result.box.tagName, stat: [result.added, result.removed].join(),
+        added: rows.filter(r => r.classList.contains('diff-add')).map(r => r.textContent),
+        hunk: rows.filter(r => r.classList.contains('diff-hunk')).map(r => r.textContent),
+        context: rows.filter(plain).length,
+        folded: rows.filter(r => r.classList.contains('diff-fold')).map(r => r.textContent)
+      };
+    });
+    check(lineDiff.tag === 'PRE' && lineDiff.stat === '1,0' && lineDiff.added.join() === '+ NEW' && lineDiff.hunk.join() === '@@ commands.x.message @@'
+      && lineDiff.context === 5 && /5 unchanged lines/.test(lineDiff.folded.join()),
+      'the review diff marks an inserted line with + and folds unchanged lines past three of context', JSON.stringify(lineDiff));
+    check(await dp.locator('#draft-diff-panel #review-host pre.diff .diff-line').count() > 0
+      && await dp.locator('#draft-diff-panel #review-host .backup-changes-head .backup-diff-stat').count() === 1,
+      'the review panel shows the line diff under a +added/−removed count, as a Backups snapshot does');
     const confirmBox = await dp.locator('#review-host .apply-commit').boundingBox();
     const panelBox = await dp.locator('#draft-diff-panel').boundingBox();
     check(!!confirmBox && !!panelBox && confirmBox.y + confirmBox.height <= panelBox.y + panelBox.height && confirmBox.y > panelBox.y + panelBox.height - 90,

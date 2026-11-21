@@ -313,6 +313,10 @@ function setLocale(locale) {
     // M19d: applyStaticTranslations just reset the top bar's section breadcrumb to its static fallback text;
     // syncWorkspaceTabs is what redraws it (and the rail's active state) from the current, language-independent state.
     if (state.session) syncWorkspaceTabs();
+    labelExplorerResizer();
+    // The session clock pill (and its "+ 15 minutes") is built once and then only ticks; rebuild it in the new language.
+    var clockHost = document.getElementById("session-clock-host");
+    if (clockHost) { clockHost.remove(); paintSessionClock(); }
     if (state.session) renderSession();
     else if (state.gateKey) gateT(state.gateKey, state.gateRetry);
     else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
@@ -331,6 +335,7 @@ function initI18n() {
   return fetchLanguageList().then(function () { return loadLocale(preferredLocale()); }).then(function () {
     applyStaticTranslations();
     renderLocalePicker();
+    labelExplorerResizer();
   }, function () {
     applyStaticTranslations();
     renderLocalePicker();
@@ -3187,13 +3192,19 @@ function setExplorerWidth(width, persist) {
     else window.localStorage.setItem(EXPLORER_WIDTH_KEY, String(state.explorerWidth));
   } catch (ignored) { /* the width is a convenience; the page works without storage */ }
 }
+// The handle is built once, before the language file may have loaded, so setLocale labels it again.
+function labelExplorerResizer() {
+  var resizer = document.getElementById("explorer-resizer");
+  if (!resizer) return;
+  resizer.setAttribute("aria-label", t("ui.renderList.resizeExplorer"));
+  resizer.setAttribute("title", t("ui.renderList.resizeExplorer"));
+}
 function initExplorerResizer() {
   var columns = document.querySelector(".columns");
   var resizer = document.getElementById("explorer-resizer");
   if (!columns || !resizer || resizer.getAttribute("data-ready")) return;
   resizer.setAttribute("data-ready", "true");
-  resizer.setAttribute("aria-label", t("ui.renderList.resizeExplorer"));
-  resizer.setAttribute("title", t("ui.renderList.resizeExplorer"));
+  labelExplorerResizer();
   applyExplorerWidth();
   var dragging = false;
   var raw = 0;
@@ -3277,7 +3288,8 @@ function renderList(body) {
   var signature = null;
   try {
     signature = JSON.stringify([state.kind, state.query, state.items, state.files, state.skipped, state.draft && [state.draft.kind, state.draft.name, state.draft.file],
-      state.enabledOverrides, state.collapsedFiles, state.targetFileName, state.selected, state.canEdit, state.helpOpen, state.explorerCollapsed]);
+      state.enabledOverrides, state.collapsedFiles, state.targetFileName, state.selected, state.canEdit, state.helpOpen, state.explorerCollapsed,
+      I18N.locale]); // a language switch must rebuild the header/row tooltips too
   } catch (ignored) { signature = null; }
   applyExplorerCollapsed();
   if (signature !== null && signature === lastListSignature && list.querySelector(".explorer-header")) return;
@@ -6906,7 +6918,16 @@ function renderReviewDiff(review) {
   if (!(diff.changes || []).length) changes.appendChild(el("li", { class: "muted", text: t("ui.renderReview.noSemanticChanges") }));
   frag.appendChild(changes);
 
-  if ((diff.lines || []).length) {
+  if ((diff.changes || []).length) {
+    // The same diff box as a Backups snapshot: a heading with the +added/−removed line count, then tinted "op text" rows.
+    var lineDiff = renderLineDiff(diff.changes);
+    var diffHead = el("div", { class: "backup-changes-head" }, [el("h3", { text: t("ui.renderReview.exactDiff") })]);
+    if (lineDiff.added || lineDiff.removed) {
+      diffHead.appendChild(diffStat(lineDiff.added, lineDiff.removed));
+    }
+    frag.appendChild(diffHead);
+    frag.appendChild(lineDiff.box);
+  } else if ((diff.lines || []).length) {
     frag.appendChild(el("h3", { text: t("ui.renderReview.exactDiff") }));
     var diffBox = el("pre", { class: "diff mono" });
     diff.lines.forEach(function (line, index) {
@@ -6918,6 +6939,82 @@ function renderReviewDiff(review) {
     frag.appendChild(diffBox);
   }
   return frag;
+}
+
+// A line diff of each change, drawn like the Backups snapshot diff: removed lines "- " in red, added lines "+ " in green,
+// unchanged lines of a multi-line value (a MiniMessage message, say) as context, one "@@ path @@" row per change. The
+// server's summary lines put a whole multi-line value on one "~ path: before -> after" line, which hides what changed.
+function diffValueLines(text, value) {
+  var shown = diagText(text, value);
+  if (shown === null || shown === undefined) shown = value === null || value === undefined ? "" : String(value);
+  return String(shown).replace(/\r\n?/g, "\n").split("\n");
+}
+
+function diffLineOps(before, after) {
+  var n = before.length, m = after.length, ops = [];
+  if (n * m > 250000) { // too large to align: show it all as removed, then added
+    before.forEach(function (line) { ops.push(["-", line]); });
+    after.forEach(function (line) { ops.push(["+", line]); });
+    return ops;
+  }
+  var lcs = [], i, j;
+  for (i = 0; i <= n; i++) { lcs.push(new Array(m + 1).fill(0)); }
+  for (i = n - 1; i >= 0; i--) {
+    for (j = m - 1; j >= 0; j--) {
+      lcs[i][j] = before[i] === after[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  i = 0; j = 0;
+  while (i < n && j < m) {
+    if (before[i] === after[j]) { ops.push([" ", before[i]]); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) { ops.push(["-", before[i]]); i++; }
+    else { ops.push(["+", after[j]]); j++; }
+  }
+  for (; i < n; i++) ops.push(["-", before[i]]);
+  for (; j < m; j++) ops.push(["+", after[j]]);
+  return ops;
+}
+
+// The "+added −removed" line count beside a diff heading (Review and Backups). A plain span cannot carry an
+// aria-label, so screen readers get the sentence as offscreen text and skip the terse visible numbers.
+function diffStat(added, removed) {
+  return el("span", { class: "backup-diff-stat mono" }, [
+    el("span", { class: "add", "aria-hidden": "true", text: "+" + added }),
+    el("span", { class: "del", "aria-hidden": "true", text: "−" + removed }),
+    el("span", { class: "offscreen", text: t("ui.renderBackupPreview.linesAddedLinesRemoved", { added: added, removed: removed }) })
+  ]);
+}
+
+function renderLineDiff(changes) {
+  var box = el("pre", { class: "diff mono" });
+  var added = 0, removed = 0;
+  function row(kind, text) { box.appendChild(el("span", { class: "diff-line" + kind, text: text })); }
+  changes.forEach(function (change) {
+    var kind = String(change.kind || "CHANGED").toUpperCase();
+    var before = kind === "ADDED" ? [] : diffValueLines(change.beforeText, change.before);
+    var after = kind === "REMOVED" ? [] : diffValueLines(change.afterText, change.after);
+    row(" diff-hunk", "@@ " + change.path + " @@");
+    var ops = diffLineOps(before, after);
+    // Keep three unchanged lines around each change and fold longer unchanged runs into one row.
+    var keep = ops.map(function (op, index) {
+      if (op[0] !== " ") return true;
+      for (var k = Math.max(0, index - 3); k <= Math.min(ops.length - 1, index + 3); k++) { if (ops[k][0] !== " ") return true; }
+      return false;
+    });
+    var folded = 0;
+    function flushFold() {
+      if (folded) row(" diff-fold", "⋯ " + tn("ui.renderReview.unchangedLines", folded));
+      folded = 0;
+    }
+    ops.forEach(function (op, index) {
+      if (!keep[index]) { folded++; return; }
+      flushFold();
+      if (op[0] === "+") added++; else if (op[0] === "-") removed++;
+      row(op[0] === "+" ? " diff-add" : (op[0] === "-" ? " diff-del" : ""), op[0] + " " + op[1]);
+    });
+    flushFold();
+  });
+  return { box: box, added: added, removed: removed };
 }
 
 function renderReview(review, quiet) {
@@ -9501,10 +9598,7 @@ function renderBackupPreview(preview) {
    diffRows.forEach(function (line) { if (line.op === "+") added++; else if (line.op === "-") removed++; });
    var changesHead = el("div", { class: "backup-changes-head" }, [el("h3", { text: t("ui.renderBackupPreview.changesCurrentSnapshot") })]);
    if (!preview.diffUnavailable && (added || removed)) {
-      changesHead.appendChild(el("span", { class: "backup-diff-stat mono", "aria-label": t("ui.renderBackupPreview.linesAddedLinesRemoved", { added: added, removed: removed }) }, [
-         el("span", { class: "add", text: "+" + added }),
-         el("span", { class: "del", text: "−" + removed })
-      ]));
+      changesHead.appendChild(diffStat(added, removed));
    }
    host.appendChild(changesHead);
    if (preview.diffUnavailable) {

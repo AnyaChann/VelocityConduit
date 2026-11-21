@@ -2056,6 +2056,9 @@ ui:
       removed: "xoá"
       changed: "sửa"
     exactDiff: "Khác biệt chính xác"
+    unchangedLines:
+      one: "{count} dòng không đổi"
+      other: "{count} dòng không đổi"
     noChangesDetectedConfirm: "Không phát hiện thay đổi. Xác nhận & áp dụng bị tắt cho tới khi bản nháp có thay đổi cấu hình thật."
     confirmApply: "Xác nhận & áp dụng"
     close: "Đóng"

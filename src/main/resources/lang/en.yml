@@ -2058,6 +2058,9 @@ ui:
       removed: "removed"
       changed: "changed"
     exactDiff: "Exact diff"
+    unchangedLines:
+      one: "{count} unchanged line"
+      other: "{count} unchanged lines"
     noChangesDetectedConfirm: "No changes detected. Confirm & apply is disabled until this draft contains an actual configuration change."
     confirmApply: "Confirm & apply"
     close: "Close"
