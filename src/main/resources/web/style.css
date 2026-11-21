@@ -446,7 +446,7 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   .columns.explorer-collapsed { grid-template-columns: 44px minmax(0, 1fr); }
   /* The collapsed slim rail (the Commands/Triggers switch kept within reach) is chrome, not a file list — it should
      still read as a full-height sidebar strip, so it keeps the stretch .list gave up above. */
-  .columns.explorer-collapsed .list { padding: 0; overflow: hidden; }
+  .columns.explorer-collapsed .list { padding: 0; overflow: hidden; scrollbar-gutter: auto; } /* no reserved scrollbar lane: the icons centre in the 44px strip */
   .columns.explorer-collapsed .list > :not(.explorer-header),
   .columns.explorer-collapsed .explorer-pane > .searchbar { display: none; }
   .columns.explorer-collapsed .explorer-header { flex-direction: column; justify-content: flex-start; gap: 6px; margin: 0; padding: 8px 0; border-bottom: 0; background: transparent; cursor: e-resize; }
