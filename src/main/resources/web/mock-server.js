@@ -53,6 +53,10 @@ var store = {
       act("command", { command: "server lobby" }),
       act("trigger", { trigger: "on-join" })
     ] },
+    // A second definition in welcome.yml, so the Explorer has a multi-definition file (one-definition files are a single row).
+    welcome_back: { type: "sequence", enabled: true, origin: "editor", file: "commands/welcome.yml", actions: [
+      act("message", { message: "&aWelcome back" })
+    ] },
     broadcast: { type: "sequence", enabled: true, origin: "default", file: "commands/default.yaml", actions: [
       act("message", { message: "&c[Broadcast] &fRestart in 5 minutes" })
     ] },
@@ -1083,7 +1087,7 @@ http.createServer(function (req, res) {
         // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
         var cfg = { "state.prune-after": "off", "chain.max-depth": 8, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true };
         var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
-        return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor", canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: false, hasErrors: false, diagnostics: [],
+        return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor" && !draft, canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: !!draft, hasErrors: false, diagnostics: [],
           fields: cfg, defaults: cfg, effective: cfg, explicit: all, editable: all, draft: null, web: {},
           integrations: [
             { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },

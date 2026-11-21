@@ -1646,6 +1646,20 @@ function settleDetailScroll() {
 // A trigger, a command or a Wiki page can be very long, so a round button appears once the page is scrolled well past
 // the top and takes the reader back. It is hidden (and out of the tab order) at the top, and the scroll honours the
 // reduced-motion setting. Focus moves to the brand so a keyboard user lands at the start of the page, not nowhere.
+// The Configs save bar sticks to the bottom edge (above the phone nav bar and the draft bar), but at the end of the
+// page it rides up above the footer. --configs-dock-h is how far the back-to-top button must rise to clear it where it
+// actually is right now, so it never covers the bar's buttons; 0 when Configs is closed.
+function syncConfigsDockLift() {
+  var dock = document.querySelector("#configs-host:not(.hidden) .configs-dock");
+  var lift = 0;
+  if (dock) {
+    var styles = window.getComputedStyle(document.documentElement);
+    var below = (parseFloat(styles.getPropertyValue("--nav-bar-h")) || 0) + (parseFloat(styles.getPropertyValue("--draft-bar-h")) || 0);
+    lift = Math.max(0, Math.round((window.innerHeight || 0) - dock.getBoundingClientRect().top - below));
+  }
+  document.documentElement.style.setProperty("--configs-dock-h", lift + "px");
+}
+
 function setupBackToTop() {
   var button = document.getElementById("back-to-top");
   if (!button) return;
@@ -1654,6 +1668,7 @@ function setupBackToTop() {
     queued = false;
     var far = Math.max(400, Math.round((window.innerHeight || 800) * 0.75));
     button.classList.toggle("is-visible", (window.scrollY || document.documentElement.scrollTop || 0) > far);
+    syncConfigsDockLift();
   }
   function schedule() {
     if (queued) return;
@@ -1698,6 +1713,7 @@ function syncBannerOffset() {
   // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
   var draftBar = document.getElementById("draft-panel");
   root.setProperty("--draft-bar-h", (draftBar && !draftBar.classList.contains("hidden") ? draftBar.offsetHeight : 0) + "px");
+  syncConfigsDockLift();
   // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.
   root.setProperty("--draft-h", "0px");
   document.body.classList.toggle("has-draft", !!(panel && !panel.classList.contains("hidden")));
@@ -2778,7 +2794,9 @@ function announceDraftSurvived() {
 // this very session was already given a code for the open draft, the code is read back (never minted again): the page
 // returns to waiting, and a console-confirmed apply is noticed by the heartbeat. Otherwise the saved Review reopens as before.
 function restoreReviewOrPendingApply() {
-  var wantsReview = !!state.reviewOpen;
+  // the review panel already on screen follows the draft by itself (refreshDraftDiffPanel); only a closed or
+  // freshly loaded page needs it reopened here
+  var wantsReview = !!state.reviewOpen && !(state.draftDiffOpen && state.reviewMode === "review");
   if (!state.draft || !state.canEdit) { if (wantsReview && state.draft) review(); return; }
   var draftAtStart = state.draft;
   api("/api/draft/pending-apply").then(function (body) {
@@ -3025,7 +3043,10 @@ function explorerActionIcon(name) {
     // M19d: a stroke folder outline, replacing the Explorer's filled, hard-coded-gold .folder-icon background image
     // — the one icon in the app that wasn't this feather-style monochrome set.
     folder: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
-    close: ["M18 6 6 18", "M6 6l12 12"]
+    close: ["M18 6 6 18", "M6 6l12 12"],
+    review: ["M3 4h18v16H3z", "M14 4v16", "M6 9h5", "M6 13h5"],
+    chain: ["M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71", "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"],
+    signOut: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
@@ -3059,6 +3080,13 @@ function explorerDefinitionIcon(kind) {
   });
   icon.appendChild(explorerActionIcon(isTrigger ? "trigger" : "command"));
   return icon;
+}
+
+// compactIconButton: a compact icon-only button; the label is its tooltip and accessible name. tone: "danger" for a destructive action.
+function compactIconButton(iconName, label, onClick, tone) {
+  var button = el("button", { type: "button", class: "icon-action" + (tone ? " " + tone : ""), title: label, "aria-label": label, onclick: onClick });
+  button.appendChild(explorerActionIcon(iconName));
+  return button;
 }
 
 function explorerActionButton(iconName, title, onClick, danger) {
@@ -3330,11 +3358,13 @@ function renderList(body) {
   var itemsByFile = Object.create(null);
   (function collectFileKeys(folder) {
     Object.keys(folder.folders).forEach(function (name) {
-      folderKeys.push(state.kind + ":folder:" + folder.folders[name].path);
+      // the kind's own root folder is not drawn (see the end of renderList), so there is nothing of its own to fold
+      if (folder !== root || name !== state.kind) folderKeys.push(state.kind + ":folder:" + folder.folders[name].path);
       collectFileKeys(folder.folders[name]);
     });
     Object.keys(folder.files).forEach(function (name) {
       var key = state.kind + ":file:" + folder.files[name].path;
+      if (folder.files[name].items.length === 1) return;
       fileKeys.push(key);
       itemsByFile[key] = folder.files[name].items;
     });
@@ -3376,6 +3406,14 @@ function renderList(body) {
       renderList(state.listBody);
     }, false);
   foldAll.classList.add("explorer-fold-all");
+  if (!fileKeys.length && !folderKeys.length) foldAll = null; // every file is a one-definition row: nothing to fold
+  // New YAML files are created in the kind's own folder; its button lives in the header now that that folder is not
+  // drawn as a row of its own (it only repeated the section the rail already shows).
+  var addFileButton = null;
+  if (state.canEdit && !state.helpOpen) {
+    addFileButton = explorerActionButton("plus", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
+    addFileButton.classList.add("explorer-header-add");
+  }
   list.appendChild(el("li", { class: "explorer-header" }, [
     el("span", { class: "explorer-heading", id: "explorer-breadcrumb" }),
     el("div", { class: "explorer-header-actions" }, [
@@ -3383,7 +3421,8 @@ function renderList(body) {
       railKinds,
       foldAll,
       explorerActionButton("download", t("ui.export.all"), function () { openExportDialog({ scope: "all", kind: "both" }); }, false),
-      state.canEdit ? explorerActionButton("upload", t("ui.import.open"), function () { openImportDialog(); }, false) : null
+      state.canEdit ? explorerActionButton("upload", t("ui.import.open"), function () { openImportDialog(); }, false) : null,
+      addFileButton
     ])
   ]));
 
@@ -3413,15 +3452,6 @@ function renderList(body) {
       el("span", { class: "explorer-count", text: String(folderCount(folder)) })
     ]);
     var folderChildren = [toggle];
-    // Only the active kind's root folder accepts new YAML files; the endpoint creates files in that directory.
-    if (folder.path === state.kind && state.canEdit && !state.helpOpen) {
-      folderChildren.push(explorerActionButton(
-        "plus",
-        t("ui.renderList.addYamlFile", { path: folder.path }),
-        openCreateFileDialog,
-        false
-      ));
-    }
     var folderRow = el("div", { class: "explorer-folder-row" }, folderChildren);
     var li = el("li", { class: "explorer-folder" }, [folderRow]);
     parent.appendChild(li);
@@ -3441,7 +3471,11 @@ function renderList(body) {
     var collapsed = !!state.collapsedFiles[key];
     // The API supplies definitions in their source YAML order; retain it in the Explorer.
     var items = file.items.slice();
-    var toggle = el("button", {
+    // A file that holds a single definition is one row, not a file row with one child under it: the definition's
+    // own row, with the file name beside it when the two differ. The file's actions still appear on hover.
+    var single = items.length === 1;
+    var meta = file.meta || {};
+    var toggle = single ? singleDefinitionRow(items[0], file, meta) : el("button", {
       type: "button",
       class: "explorer-toggle explorer-file-toggle" + (state.targetFileName === file.name ? " target-selected" : ""),
       "aria-expanded": String(!collapsed),
@@ -3464,8 +3498,7 @@ function renderList(body) {
       el("span", { class: "explorer-count", text: String(items.length) })
     ]);
     var rowChildren = [toggle];
-    var meta = file.meta || {};
-    rowChildren.push(el("span", {
+    if (!single) rowChildren.push(el("span", {
       class: "explorer-file-origin origin-" + cls(meta.origin),
       text: str(meta.origin, "unknown"),
       title: t("ui.list.sourceTitle", { origin: str(meta.origin, t("ui.common.unknown")) })
@@ -3512,21 +3545,26 @@ function renderList(body) {
       ));
     }
     if (fileActions.length) rowChildren.push(el("div", { class: "explorer-file-actions" }, fileActions));
-    var fileRow = el("div", { class: "explorer-file-row" }, rowChildren);
-    var li = el("li", { class: "explorer-file" }, [fileRow]);
+    var fileRow = el("div", { class: "explorer-file-row" + (single ? " explorer-file-single" : "") }, rowChildren);
+    var li = el("li", { class: "explorer-file" + (single ? " explorer-definition" : "") }, [fileRow]);
     parent.appendChild(li);
-    if (collapsed) return;
+    if (collapsed || single) return;
     var children = el("ul", { class: "explorer-children explorer-definitions" });
     items.forEach(function (item) { children.appendChild(listItem(item)); });
     li.appendChild(children);
   }
 
-  Object.keys(root.folders).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (name) {
-    appendFolder(root.folders[name], list);
-  });
-  Object.keys(root.files).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (name) {
-    appendFile(root.files[name], list);
-  });
+  // The kind's own root folder ("commands/" under Commands) is not drawn as a row: it would only repeat the section
+  // already named by the rail and the top bar. Its sub-folders and files sit at the top level instead.
+  var kindRoot = root.folders[state.kind];
+  var topFolders = Object.keys(root.folders).filter(function (name) { return name !== state.kind; }).map(function (name) { return root.folders[name]; });
+  var topFiles = Object.keys(root.files).map(function (name) { return root.files[name]; });
+  if (kindRoot) {
+    Object.keys(kindRoot.folders).forEach(function (name) { topFolders.push(kindRoot.folders[name]); });
+    Object.keys(kindRoot.files).forEach(function (name) { topFiles.push(kindRoot.files[name]); });
+  }
+  topFolders.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (folder) { appendFolder(folder, list); });
+  topFiles.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) { appendFile(file, list); });
   list.scrollTop = previousScrollTop;
   updateExplorerBreadcrumb();
 }
@@ -3543,14 +3581,17 @@ function explorerBreadcrumbSegments() {
     if (!item && state.draft && state.draft.name === state.selected) item = state.draft;
   }
   var filePath = item && typeof item.file === "string" ? item.file : (!state.selected && state.targetFileName ? state.targetFileName : null);
+  var fileName = null;
   if (filePath) {
     var parts = filePath.replace(/\\/g, "/").split("/").filter(function (part) { return !!part && part !== "."; });
-    var fileName = parts.pop();
+    fileName = parts.pop();
     if (parts[0] === state.kind) parts.shift();
     parts.forEach(function (part) { segments.push(part); });
     if (fileName) segments.push(fileName);
   }
-  if (state.selected) segments.push(state.selected);
+  // a one-definition file named after its definition ("spawn.yml" holding "spawn") says it once
+  var sameAsFile = fileName && fileName.replace(/\.ya?ml$/i, "") === state.selected;
+  if (state.selected && !sameAsFile) segments.push(state.selected);
   return segments;
 }
 
@@ -3559,7 +3600,13 @@ function explorerBreadcrumbSegments() {
 function updateExplorerBreadcrumb() {
   var host = document.getElementById("explorer-breadcrumb");
   if (!host) return;
-  var segments = explorerBreadcrumbSegments();
+  // The section name itself is already in the rail and the top bar, so it is not repeated here; with nothing open the
+  // header shows the definition count instead.
+  var segments = explorerBreadcrumbSegments().slice(1);
+  if (!segments.length) {
+    var count = document.getElementById("count");
+    segments = [count && count.textContent ? count.textContent : t(state.kind === "triggers" ? "nav.triggers" : "nav.commands")];
+  }
   host.textContent = "";
   host.title = segments.join(" / ");
   segments.forEach(function (segment, index) {
@@ -3572,6 +3619,18 @@ function updateExplorerBreadcrumb() {
 }
 
 function definitionKey(kind, name) { return kind + ":" + name; }
+
+// The merged Explorer row for a YAML file with exactly one definition (see renderList's appendFile): the definition's
+// own .row button (same selection, state dot and type), plus the file name when it differs from the definition name.
+function singleDefinitionRow(item, file, meta) {
+  var button = listItem(item).firstChild;
+  var stem = file.name.replace(/\.ya?ml$/i, "");
+  if (stem !== item.name) {
+    button.insertBefore(el("span", { class: "row-file mono", text: file.name }), button.querySelector(".row-type-tag"));
+  }
+  button.title = item.name + " — " + file.path + (meta.origin ? " (" + meta.origin + ")" : "");
+  return button;
+}
 
 function listItem(item) {
   var key = definitionKey(state.kind, item.name);
@@ -3657,13 +3716,9 @@ function select(item) {
     var selectedParts = item.file.replace(/\\/g, "/").split("/");
     nextTargetFile = selectedParts[selectedParts.length - 1] || null;
   }
-  // A Review is scoped to its draft. Moving to a different definition closes it; invalidate a pending review response too.
-  var expectedReviewKind = state.kind === "triggers" ? "trigger" : "command";
-  var reviewMatchesSelection = state.draft
-    && state.draft.kind === expectedReviewKind
-    && state.draft.name === item.name;
-  if (state.reviewOpen && !reviewMatchesSelection) hideReview();
-  else if (!state.reviewOpen) state.reviewSeq++;
+  // The review panel shows the draft, whichever definition is open beside it, so choosing another one leaves it open;
+  // with the panel closed, a review response still in flight is dropped.
+  if (!state.reviewOpen) state.reviewSeq++;
   // Re-clicking the open definition must not reload it (that silently threw away anything typed in its forms).
   if (state.selected === item.name && state.detail && state.detail.name === item.name) {
     if (nextTargetFile && state.targetFileName !== nextTargetFile) {
@@ -3833,10 +3888,10 @@ function renderDetail(d) {
   });
   var exportKind = state.kind === "triggers" ? "trigger" : "command";
   detailHead.appendChild(el("div", { class: "detail-export" }, [
-    el("button", { type: "button", id: "export-definition", class: "link", text: t("ui.export.button"), title: t("ui.export.buttonHint"),
-      onclick: function () { openExportDialog({ scope: "definition", kind: exportKind, name: d.name }); } }),
-    state.kind === "triggers" ? el("button", { type: "button", id: "export-chain", class: "link", text: t("ui.export.withChain"),
-      onclick: function () { openExportDialog({ scope: "chain", kind: "trigger", name: d.name, direction: "down" }); } }) : null
+    exportIconButton("export-definition", "download", t("ui.export.button"), t("ui.export.buttonHint"),
+      function () { openExportDialog({ scope: "definition", kind: exportKind, name: d.name }); }),
+    state.kind === "triggers" ? exportIconButton("export-chain", "chain", t("ui.export.withChain"), t("ui.export.withChain"),
+      function () { openExportDialog({ scope: "chain", kind: "trigger", name: d.name, direction: "down" }); }) : null
   ]));
   detail.appendChild(detailHead);
   detail.appendChild(el("p", { class: "muted mono detail-file", text: d.file }));
@@ -6654,6 +6709,7 @@ function renderDraftPanel() {
   var panel = document.getElementById("draft-panel");
   if (!panel) return;
   panel.textContent = "";
+  syncConfigsDraftLock();
   if (!state.draft) {
     panel.classList.add("hidden");
     syncBannerOffset();
@@ -6673,18 +6729,18 @@ function renderDraftPanel() {
     el("span", { class: "mono draft-file", text: state.draft.file, title: state.draft.file }),
     el("span", { class: "muted small", text: t("ui.renderDraftPanel.rev", { revision: state.draft.revision, draft: state.draft.state }) })
   ]));
-  panel.appendChild(el("div", { class: "draft-actions" }, [
-    el("button", { type: "button", class: "link danger", text: t("ui.renderDraftPanel.discard"), onclick: discard }),
-    el("button", {
-      type: "button",
-      class: "link",
-      text: t(state.draftDiffOpen ? "ui.renderDraftPanel.hideDiff" : "ui.renderDraftPanel.viewDiff"),
-      "aria-expanded": String(!!state.draftDiffOpen),
-      "aria-controls": "draft-diff-panel",
-      onclick: toggleDraftDiffPanel
-    }),
-    el("button", { type: "button", class: "primary", text: t("ui.renderDraftPanel.reviewApply"), onclick: review })
-  ]));
+  // Compact: Discard is an icon button (its name stays in the tooltip and the accessible name); one button opens and
+  // closes the review panel, which holds the diff, the validation and Confirm & apply.
+  var discardButton = compactIconButton("trash", t("ui.renderDraftPanel.discard"), discard, "danger");
+  discardButton.classList.add("draft-discard");
+  var reviewToggle = el("button", {
+    type: "button",
+    class: "primary btn-sm draft-review-toggle",
+    "aria-expanded": String(!!state.draftDiffOpen),
+    "aria-controls": "draft-diff-panel",
+    onclick: toggleDraftDiffPanel
+  }, [explorerActionIcon("review"), el("span", { text: t("ui.renderDraftPanel.reviewApply") })]);
+  panel.appendChild(el("div", { class: "draft-actions" }, [discardButton, reviewToggle]));
   syncBannerOffset();
   // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
   // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
@@ -6701,47 +6757,44 @@ function toggleDraftDiffPanel() {
 
 function openDraftDiffPanel() {
   if (!state.draft) return;
-  state.draftDiffOpen = true;
+  showReviewPanel();
+  review();
   var panel = document.getElementById("draft-diff-panel");
-  if (panel) panel.classList.add("open");
-  renderDraftPanel();
   var closeButton = panel && panel.querySelector(".draft-diff-panel-close");
   if (closeButton) closeButton.focus();
 }
 
 function closeDraftDiffPanel() {
-  state.draftDiffOpen = false;
-  state.draftDiffSeq++;
+  hideReview();
+}
+
+// The review lives in the right-hand panel (#review-host is inside it): opening it never moves or hides the
+// Explorer/Detail panes, so an edit in progress there is never disturbed.
+function showReviewPanel() {
+  state.draftDiffOpen = true;
   var panel = document.getElementById("draft-diff-panel");
-  if (panel) panel.classList.remove("open");
-  renderDraftPanel();
+  if (panel) panel.classList.add("open");
+  syncReviewToggle();
+}
+
+function syncReviewToggle() {
+  var toggle = document.querySelector("#draft-panel .draft-review-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", String(!!state.draftDiffOpen));
 }
 
 // Called after every full renderDraftPanel redraw (so after every draft mutation, and on open/close); a no-op
 // while the panel is collapsed or there is no draft, which is what keeps this off a timer and off every keystroke.
+var draftDiffRefreshQueued = false;
 function refreshDraftDiffPanel() {
-  if (!state.draftDiffOpen || !state.draft) return;
-  var body = document.getElementById("draft-diff-panel-body");
-  if (!body) return;
-  var requestSeq = ++state.draftDiffSeq;
-  body.setAttribute("aria-busy", "true");
-  api("/api/draft/review").then(function (result) {
-    if (requestSeq !== state.draftDiffSeq) return;
-    body.removeAttribute("aria-busy");
-    body.textContent = "";
-    if (result.message && !result.name) {
-      body.appendChild(el("p", { class: "muted", text: serverMessage(result) }));
-      return;
-    }
-    body.appendChild(renderReviewHead(result));
-    body.appendChild(renderReviewDiff(result));
-  }).catch(function (error) {
-    if (requestSeq !== state.draftDiffSeq) return;
-    body.removeAttribute("aria-busy");
-    if (error && error.status === 401) { fail(error); return; }
-    body.textContent = "";
-    body.appendChild(el("p", { class: "muted", text: t("ui.draftDiffPanel.couldNotLoad") }));
-  });
+  // the one-time console code view stays put until it is closed; only the review itself follows the draft
+  if (!state.draftDiffOpen || !state.draft || state.reviewMode !== "review") return;
+  // one draft save can redraw the draft bar more than once in a row; those redraws share one refetch
+  if (draftDiffRefreshQueued) return;
+  draftDiffRefreshQueued = true;
+  setTimeout(function () {
+    draftDiffRefreshQueued = false;
+    if (state.draftDiffOpen && state.draft && state.reviewMode === "review") review(true);
+  }, 0);
 }
 
 function discard() {
@@ -6777,12 +6830,16 @@ function leavePanelsForReview() {
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
-  if (state.draftDiffOpen) closeDraftDiffPanel();
 }
 
 function hideReview() {
   state.reviewSeq++;
   state.reviewOpen = false;
+  state.reviewMode = null;
+  state.draftDiffOpen = false;
+  var panel = document.getElementById("draft-diff-panel");
+  if (panel) panel.classList.remove("open");
+  syncReviewToggle();
   saveWorkspace();
   var host = document.getElementById("review-host");
   if (!host) return;
@@ -6790,14 +6847,26 @@ function hideReview() {
   host.textContent = "";
 }
 
-function review() {
+// quiet: a refresh after a draft save while the panel is open — no validation toasts, and a failed load says so in
+// the panel instead of failing the page.
+function review(quiet) {
   var requestSeq = ++state.reviewSeq;
-  api("/api/draft/review").then(function (body) {
+  var scroller = document.getElementById("draft-diff-panel-body");
+  if (scroller && state.draftDiffOpen) scroller.setAttribute("aria-busy", "true");
+  api("/api/draft/review").then(function (result) {
     if (requestSeq !== state.reviewSeq) return;
-    if (body.message && !body.name) { hideReview(); toast(serverMessage(body), "error"); return; }
-    renderReview(body);
+    if (scroller) scroller.removeAttribute("aria-busy");
+    if (result.message && !result.name) { hideReview(); toast(serverMessage(result), "error"); return; }
+    renderReview(result, quiet === true);
   }).catch(function (error) {
-    if (requestSeq === state.reviewSeq) fail(error);
+    if (requestSeq !== state.reviewSeq) return;
+    if (scroller) scroller.removeAttribute("aria-busy");
+    if (quiet === true && !(error && error.status === 401)) {
+      var host = document.getElementById("review-host");
+      if (host) { host.classList.remove("hidden"); host.textContent = ""; host.appendChild(el("p", { class: "muted", text: t("ui.draftDiffPanel.couldNotLoad") })); }
+      return;
+    }
+    fail(error);
   });
 }
 
@@ -6806,6 +6875,14 @@ function review() {
 // M19c: the head (title, source, revision) and the diff (semantic changes + exact text diff) are shared between
 // the full Review & apply page and the persistent draft diff panel, so the two can never disagree — not a second
 // implementation of either.
+// The detail head's Export buttons: icon-only, the label as accessible name and the hint as tooltip.
+function exportIconButton(id, iconName, label, hint, onClick) {
+  var button = compactIconButton(iconName, label, onClick);
+  button.id = id;
+  button.title = hint || label;
+  return button;
+}
+
 function renderReviewHead(review) {
   return el("div", { class: "detail-head" }, [
     el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
@@ -6843,11 +6920,15 @@ function renderReviewDiff(review) {
   return frag;
 }
 
-function renderReview(review) {
-  leavePanelsForReview();
+function renderReview(review, quiet) {
+  if (!quiet) leavePanelsForReview();
   state.reviewOpen = true;
+  state.reviewMode = "review";
+  showReviewPanel();
   saveWorkspace();
   var host = document.getElementById("review-host");
+  var scroller = document.getElementById("draft-diff-panel-body");
+  var keepScroll = quiet && scroller ? scroller.scrollTop : 0;
   host.textContent = "";
   host.classList.remove("hidden");
   host.appendChild(renderReviewHead(review));
@@ -6870,7 +6951,7 @@ function renderReview(review) {
     vhost.appendChild(el("div", { class: "mono small", text: "[" + row.level + "] " + feedbackDetail(row) + prefix }));
   });
   host.appendChild(vhost);
-  showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation" });
+  if (!quiet) showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation" });
 
   host.appendChild(renderReviewDiff(review));
 
@@ -6884,12 +6965,13 @@ function renderReview(review) {
   }
   var confirmButton = el("button", { type: "button", class: "primary apply-commit", text: t("ui.renderReview.confirmApply"), onclick: function () { confirmApply(review); } });
   if (!validation.ok || !hasEffectiveChanges) confirmButton.disabled = true;
-  host.appendChild(el("div", { class: "apply-actions" }, [
-    confirmButton,
-    el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview })
-  ]));
-  if (host.scrollIntoView) host.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   host.appendChild(el("p", { class: "muted small", text: t("ui.renderReview.confirmApplyWritesEdits") }));
+  // the actions come last so they can stick to the bottom of the panel while the diff scrolls above them
+  host.appendChild(el("div", { class: "apply-actions" }, [
+    el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview }),
+    confirmButton
+  ]));
+  if (scroller) scroller.scrollTop = keepScroll;
 }
 
 // One in-page confirmation used everywhere instead of the browser-native confirm(): focus is trapped, Escape and a
@@ -7163,6 +7245,8 @@ function submitApplyRequest(reviewData) {
 // operator runs the confirm form in the console or chat. Shown in place of the Review panel with a copy shortcut.
 function renderConsoleConfirm(body) {
   leavePanelsForReview();
+  state.reviewMode = "console";
+  showReviewPanel();
   var deletingFile = body && body.needsConsoleConfirmation === true;
   state.awaitingConsoleApply = !deletingFile;
   var host = document.getElementById("review-host");
@@ -7180,9 +7264,10 @@ function renderConsoleConfirm(body) {
       if (deletingFile) loadList();
     } })
   ];
-  host.appendChild(el("div", { class: "apply-actions" }, actions));
-  if (host.scrollIntoView) host.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   host.appendChild(el("p", { class: "muted small", text: (deletingFile ? t("ui.renderConsoleConfirm.fileRemainsUnchangedUntil") : t("ui.renderConsoleConfirm.draftStaysOpenUntil")) }));
+  host.appendChild(el("div", { class: "apply-actions" }, actions.reverse()));
+  var consoleScroller = document.getElementById("draft-diff-panel-body");
+  if (consoleScroller) consoleScroller.scrollTop = 0;
 }
 
 // navigator.clipboard only exists in secure contexts, so plain-http LAN access needs the textarea fallback.
@@ -8088,6 +8173,33 @@ function showConfigs() {
   });
 }
 
+// Configs is read-only while a Commands/Triggers draft is open. That lock comes from the /api/configs snapshot, so when
+// the draft is discarded or applied (or a new one starts) while Configs is on screen, fetch the snapshot again quietly
+// instead of leaving the tab locked until the person presses Refresh.
+var configsLockRefreshQueued = false;
+function syncConfigsDraftLock() {
+  var snapshot = state.configSnapshot;
+  if (!state.configsOpen || !snapshot || configsLockRefreshQueued) return;
+  if (!!snapshot.hasDefinitionDraft === !!state.draft) return;
+  configsLockRefreshQueued = true;
+  api("/api/configs").then(function (fresh) {
+    configsLockRefreshQueued = false;
+    if (!state.configsOpen) return;
+    state.configSnapshot = fresh;
+    if (!state.configLocalDirty || !state.configValues) {
+      state.configValues = Object.assign({}, fresh.fields || {});
+      if (fresh.draft && Array.isArray(fresh.draft.changes)) {
+        fresh.draft.changes.forEach(function (change) { state.configValues[change.key] = change.after; });
+      }
+      state.configLocalDirty = false;
+    }
+    state.configDraft = fresh.draft || null;
+    var scrollY = window.scrollY;
+    renderConfigs();
+    window.scrollTo(0, scrollY);
+  }).catch(function () { configsLockRefreshQueued = false; });
+}
+
 function hideConfigs() {
   captureRecoveryNow();
   state.configsOpen = false;
@@ -8099,6 +8211,7 @@ function hideConfigs() {
   var host = document.getElementById("configs-host");
   if (host) { host.classList.add("hidden"); host.textContent = ""; }
   hideColumns(false);
+  syncBannerOffset(); // the Configs save bar is gone: the back-to-top button drops back down
   saveWorkspace();
 }
 
@@ -8244,6 +8357,7 @@ function updateConfigBar() {
   status.className = "configs-bar-status" + tone;
   primary.disabled = !snapshot.canEdit || state.configBusy || invalid > 0 || (!edited && !state.configDraft);
   if (undoAll) undoAll.classList.toggle("hidden", !edited || !!state.configDraft);
+  syncBannerOffset();
 }
 
 function undoAllConfigEdits() {
@@ -8545,8 +8659,8 @@ function renderConfigs() {
   if (state.configDraft) {
     actions.appendChild(el("button", { type: "button", class: "link danger", text: t("configs.discardDraft"), disabled: state.configBusy || !snapshot.canEdit, onclick: discardConfigDraft }));
   }
-  actions.appendChild(el("button", { id: "configs-undo-all", type: "button", class: "link hidden", text: t("configs.undoAll"), disabled: state.configBusy, onclick: undoAllConfigEdits }));
-  actions.appendChild(el("button", { id: "configs-review-btn", type: "button", class: "primary", text: state.configDraft ? t("configs.reviewDraft") : t("configs.reviewApply"), onclick: prepareConfigReview }));
+  actions.appendChild(el("button", { id: "configs-undo-all", type: "button", class: "link btn-sm hidden", text: t("configs.undoAll"), disabled: state.configBusy, onclick: undoAllConfigEdits }));
+  actions.appendChild(el("button", { id: "configs-review-btn", type: "button", class: "primary btn-sm", text: state.configDraft ? t("configs.reviewDraft") : t("configs.reviewApply"), onclick: prepareConfigReview }));
   host.appendChild(el("div", { class: "configs-dock" }, [
     el("div", { id: "configs-error", class: "config-banner error configs-error hidden", role: "alert" }),
     el("div", { id: "configs-bar", class: "configs-bar" + (reviewing ? " hidden" : "") }, [
@@ -8873,10 +8987,10 @@ function backupsListHeader(list) {
           }
        }));
     });
-    list.appendChild(el("li", { class: "explorer-header" }, [
-       el("span", { class: "explorer-heading", text: t("ui.backupsListHeader.backups") }),
-       segmented
-    ]));
+    // Laid out like the Explorer pane: search on top, then the header. The header holds only the Commands / Triggers
+    // switch; a "Backups" heading would repeat the top bar's section name.
+    var headerItem = el("li", { class: "explorer-header backups-list-header" }, [segmented]);
+    list.appendChild(headerItem);
 
     var search = el("input", {
        id: "backups-file-query", type: "search", maxlength: String(SEARCH_MAX_LENGTH),
@@ -8910,9 +9024,9 @@ function backupsListHeader(list) {
        search,
        el("kbd", { "aria-hidden": "true", text: "/" })
     ]);
-    list.appendChild(el("li", { class: "backups-search-item" }, [
+    list.insertBefore(el("li", { class: "backups-search-item" }, [
        el("div", { class: "searchbar backups-searchbar", role: "search" }, [searchField])
-    ]));
+    ]), headerItem);
 }
 
 
@@ -11443,7 +11557,7 @@ function bind() {
     });
   }
 
-  // M19c: the panel's own static chrome (index.html) — close button and its "Review & apply" link to the full page.
+  // The review panel's static chrome (index.html): its close button.
   var draftDiffClose = document.getElementById("draft-diff-panel-close");
   if (draftDiffClose) {
     // M19d: drawn from the shared icon registry (app.js explorerActionIcon) instead of a one-off inline <svg> in
@@ -11451,8 +11565,6 @@ function bind() {
     draftDiffClose.appendChild(explorerActionIcon("close"));
     draftDiffClose.addEventListener("click", closeDraftDiffPanel);
   }
-  var draftDiffReview = document.getElementById("draft-diff-panel-review");
-  if (draftDiffReview) draftDiffReview.addEventListener("click", review);
   var draftDiffPanelEl = document.getElementById("draft-diff-panel");
   if (draftDiffPanelEl) {
     draftDiffPanelEl.addEventListener("keydown", function (event) {

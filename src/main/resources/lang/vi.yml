@@ -2033,11 +2033,9 @@ ui:
     rev: "bản sửa {revision} ({draft})"
     discard: "Bỏ"
     reviewApply: "Xem lại & áp dụng"
-    viewDiff: "Xem thay đổi"
-    hideDiff: "Ẩn thay đổi"
   draftDiffPanel:
-    title: "Thay đổi bản nháp"
-    close: "Đóng bảng thay đổi"
+    title: "Xem lại & áp dụng"
+    close: "Đóng bảng xem lại"
     couldNotLoad: "Không thể tải nội dung thay đổi."
   discard:
     discardPendingDraft: "Bỏ bản nháp đang chờ?"
@@ -2092,7 +2090,6 @@ ui:
     selectingVersionOnlyCompares: "Chọn một phiên bản chỉ để so sánh với file hiện tại. Không có gì thay đổi."
     restoreSeparateStepNeeds: "Khôi phục là một bước riêng và cần xác nhận dùng một lần trên console hoặc chat của proxy."
   backupsListHeader:
-    backups: "Sao lưu"
     searchFileNames: "Tìm tên file…"
     pressFocusSearch: "Nhấn / để tìm kiếm"
     definitionType: "Loại định nghĩa"

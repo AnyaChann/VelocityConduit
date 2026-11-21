@@ -236,8 +236,10 @@ T.state.items = [
   { name: "builtin", file: "defaults/builtin.yml", type: "sequence", enabled: true, state: "enabled", origin: "default" }
 ];
 T.renderList({ total: 3, items: T.state.items });
+// The kind's own root folder ("commands/") is not drawn; its sub-folder "core" sits at the top level beside "defaults".
 check(d.querySelectorAll("#list > .explorer-folder").length === 2
-  && d.querySelectorAll("#list .explorer-folder").length === 3
+  && d.querySelectorAll("#list .explorer-folder").length === 2
+  && !Array.prototype.some.call(d.querySelectorAll("#list .explorer-folder-toggle"), function (b) { return b.title === "commands"; })
   && d.querySelectorAll("#list .explorer-file").length === 2
   && d.querySelectorAll("#list .explorer-definition .row").length === 3,
   "21. nested source directories, YAML files, and definitions render as Explorer nodes");

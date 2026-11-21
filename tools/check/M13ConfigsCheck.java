@@ -128,7 +128,8 @@ public final class M13ConfigsCheck {
          "Configs uses the same navigation row and a dedicated workspace host");
       check(css.contains(".tab, .tab-help, .tab-recovery, .tab-configs {")
          && css.contains(".tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active {")
-         && css.contains(".tab.active::after, .tab-help.active::after, .tab-recovery.active::after, .tab-configs.active::after"),
+         // M19a: the active cue is an inset box-shadow on the shared .active rule (left rail), no longer an ::after bar
+         && css.contains("box-shadow: inset 2px 0 0 var(--accent)"),
          "Configs shares the existing tab colors, active indicator, and spacing rules");
       int genericInputStyle = css.indexOf("input:not([type=");
       int searchInputStyle = css.indexOf(".search-field input[type=");
@@ -147,10 +148,13 @@ public final class M13ConfigsCheck {
       check(app.contains("var expectedReviewKind = state.kind === \"triggers\" ? \"trigger\" : \"command\";")
          && app.contains("if (state.draft.kind !== expectedReviewKind) state.reviewOpen = false;"),
          "a Review from a different Commands/Triggers workspace is not restored on reload");
-      check(app.contains("if (state.reviewOpen && !reviewMatchesSelection) hideReview();")
+      // The review is a side panel beside the Explorer/Detail panes: it shows the draft whichever definition is open,
+      // so choosing another definition keeps it (a late response is still dropped while it is closed); switching
+      // Commands/Triggers still dismisses it.
+      check(app.contains("if (!state.reviewOpen) state.reviewSeq++;")
          && app.contains("syncUnsavedInputMarker(event.target);")
          && app.contains("        hideReview();\n        state.kind = tab.dataset.kind;"),
-         "changing definition, editing, or switching tabs dismisses stale Review context");
+         "editing or switching tabs dismisses stale Review context; the review panel follows the draft across definitions");
    }
 
    private static void snapshot() throws Exception {

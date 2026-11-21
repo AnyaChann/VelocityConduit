@@ -246,7 +246,7 @@ waitForServer(function () { (async () => {
   await page.waitForFunction(() => /unsaved changes to trigger 'on-join'/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   check(/unsaved changes to trigger 'on-join'/.test(await page.evaluate(() => document.body.innerText)), 'editing another definition while a Draft holds edits is refused with the held and requested targets named');
   check(await page.locator('#nested-steps li.block').count() === 2, 'and nothing was applied');
-  await page.locator('.draft-actions button:has-text("Discard")').click();
+  await page.locator('.draft-actions button[aria-label="Discard"]').click();
   await page.locator('button:has-text("Discard draft")').click();
   await page.waitForFunction(() => !document.querySelector('.draft-actions'), null, { timeout: 8000 });
   check(true, 'Discard is the explicit decision that releases the held Draft');
@@ -543,7 +543,7 @@ waitForServer(function () { (async () => {
     } else {
       await lp.click('.tab[data-kind="commands"]');
       const edges = await lp.evaluate(() => {
-        const search = document.querySelector('.workspace-main > .searchbar .search-field').getBoundingClientRect();
+        const search = document.querySelector('.explorer-pane > .searchbar .search-field').getBoundingClientRect();
         const list = document.getElementById('list').getBoundingClientRect();
         return { searchRight: search.right, listRight: list.right };
       });
@@ -576,6 +576,31 @@ waitForServer(function () { (async () => {
     check(await lp.evaluate(() => [reviewChangeKind('ADDED'), reviewChangeKind('CHANGED'), reviewChangeKind('REMOVED')].join(',')) === 'thêm,sửa,xoá', 'the Review change kind is shown in the page language, not as the server enum');
     await lp.selectOption('#locale-select', 'en');
     await lctx.close();
+  }
+
+  // ---- Configs unlocks as soon as the Commands/Triggers draft is discarded, without a manual Refresh ----
+  {
+    const kctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const kp = await kctx.newPage();
+    kp.on('pageerror', e => errors.push(String(e)));
+    await kp.goto(base + '/dev-login');
+    await kp.waitForSelector('#workspace:not(.hidden)');
+    await kp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await kp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }));
+    await kp.evaluate(() => loadSession());
+    await kp.waitForSelector('#draft-panel:not(.hidden)');
+    await kp.click('#configs-tab');
+    await kp.waitForSelector('#configs-bar-status');
+    const lockedText = await kp.locator('#configs-bar-status').textContent();
+    check(/Locked/.test(lockedText), 'Configs is locked while a Commands/Triggers draft is open', lockedText);
+    await kp.click('#draft-panel button[aria-label="Discard"]');
+    await kp.getByRole('button', { name: 'Discard draft', exact: true }).click();
+    await kp.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    let unlocked = true;
+    try { await kp.waitForFunction(() => !/Locked/.test((document.getElementById('configs-bar-status') || {}).textContent || ''), null, { timeout: 3000 }); } catch (e) { unlocked = false; }
+    check(unlocked && await kp.locator('.config-banner').filter({ hasText: 'draft is open' }).count() === 0,
+      'discarding the draft while Configs is open unlocks Configs without a Refresh', await kp.locator('#configs-bar-status').textContent());
+    await kctx.close();
   }
 
   // ---- M19a: the nav rail's icon-only tier (821–1279px) and keyboard/aria behaviour ----
@@ -655,16 +680,19 @@ waitForServer(function () { (async () => {
     check(axeDraftDiff.violations.length === 0, 'axe: no WCAG A/AA violation with the diff panel open',
       axeDraftDiff.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
 
-    // The panel's diff is the same renderReviewDiff() output the full page uses — not a second implementation
-    // (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md, M19c check 4). Opening the full page closes the panel.
-    const panelChanges = await dp.locator('#draft-diff-panel-body .changes').innerText();
-    await dp.click('#draft-diff-panel-review');
-    await dp.waitForSelector('#review-host:not(.hidden) .changes');
-    const fullChanges = await dp.locator('#review-host .changes').innerText();
-    check(panelChanges.length > 0 && panelChanges === fullChanges, 'the diff panel and the full Review & apply page show the identical changes list', panelChanges + ' | ' + fullChanges);
-    check(!(await dp.locator('#draft-diff-panel.open').count()), 'opening the full Review & apply page closes the diff panel');
+    // The review is the panel: the diff, the validation and Confirm & apply all render into #review-host inside it,
+    // so there is no second, full-page review that could disagree with it.
+    check(await dp.locator('#draft-diff-panel #review-host:not(.hidden) .changes').count() === 1
+      && await dp.locator('#draft-diff-panel #review-host .apply-commit').count() === 1,
+      'the review panel holds the changes list and Confirm & apply');
+    check(await dp.locator('#draft-diff-panel #review-host .validation').count() === 1, 'the review panel shows the validation');
+    const confirmBox = await dp.locator('#review-host .apply-commit').boundingBox();
+    const panelBox = await dp.locator('#draft-diff-panel').boundingBox();
+    check(!!confirmBox && !!panelBox && confirmBox.y + confirmBox.height <= panelBox.y + panelBox.height && confirmBox.y > panelBox.y + panelBox.height - 90,
+      'Confirm & apply sits on the bottom edge of the review panel', JSON.stringify([confirmBox, panelBox]));
     await dp.click('#review-host .link:has-text("Close")');
-    await dp.waitForSelector('#review-host.hidden');
+    await dp.waitForSelector('#review-host.hidden', { state: 'attached' });
+    check(!(await dp.locator('#draft-diff-panel.open').count()), 'Close in the review collapses the panel');
 
     // Decision 2: fetched on open and on each draft save while open; never while collapsed, never on a timer.
     reviewFetches = 0;
@@ -710,7 +738,10 @@ waitForServer(function () { (async () => {
     await ep.click('#list .explorer-fold-all');
     check((await openFiles()) === 1, 'Explorer: folding keeps the file of the open definition unfolded', String(await openFiles()));
 
-    const listWidth = () => ep.evaluate(() => Math.round(document.getElementById('list').getBoundingClientRect().width));
+    // The Explorer pane (search + tree) carries the column's width and its border; #list sits inside it. Mouse targets
+    // are offset by where .columns starts, which is right of the left nav rail since M19a, not the window's edge.
+    const listWidth = () => ep.evaluate(() => Math.round(document.querySelector('.explorer-pane').getBoundingClientRect().width));
+    const colLeft = await ep.evaluate(() => Math.round(document.querySelector('.columns').getBoundingClientRect().left));
     const before = await listWidth();
     await ep.focus('#explorer-resizer');
     await ep.keyboard.press('ArrowRight');
@@ -720,7 +751,7 @@ waitForServer(function () { (async () => {
     const box = await ep.locator('#explorer-resizer').boundingBox();
     await ep.mouse.move(box.x + box.width / 2, box.y + 200);
     await ep.mouse.down();
-    await ep.mouse.move(430, box.y + 200, { steps: 5 });
+    await ep.mouse.move(colLeft + 430, box.y + 200, { steps: 5 });
     await ep.mouse.up();
     await ep.waitForTimeout(250);
     const dragged = await listWidth();
@@ -737,17 +768,17 @@ waitForServer(function () { (async () => {
     const box2 = await ep.locator('#explorer-resizer').boundingBox();
     await ep.mouse.move(box2.x + box2.width / 2, box2.y + 200);
     await ep.mouse.down();
-    await ep.mouse.move(40, box2.y + 200, { steps: 6 });
+    await ep.mouse.move(colLeft + 40, box2.y + 200, { steps: 6 });
     await ep.mouse.up();
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 46, 'Explorer: dragging it narrow folds it into the slim rail', String(await listWidth()));
     const kindButtons = ep.locator('#list .explorer-rail-kind');
     check(await kindButtons.count() === 2 && await kindButtons.first().isVisible() && await ep.locator('#list .explorer-fold-all').isHidden(), 'Explorer: the rail shows the Commands / Triggers switch and hides the file tools');
     const railBox = await ep.locator('#explorer-resizer').boundingBox();
-    check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - 44) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
+    check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 44) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
     await ep.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
     await ep.mouse.down();
-    await ep.mouse.move(380, railBox.y + 200, { steps: 8 });
+    await ep.mouse.move(colLeft + 380, railBox.y + 200, { steps: 8 });
     await ep.mouse.up();
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 0 && Math.abs((await listWidth()) - 380) <= 24, 'Explorer: dragging the rail edge out opens it to that width', String(await listWidth()));
@@ -899,7 +930,7 @@ waitForServer(function () { (async () => {
     await gp.locator('#draft-panel button.primary').click();
     await gp.waitForSelector('#review-host:not(.hidden) h2');
     check(await gp.locator('#help-host').isHidden() && await gp.locator('#help-tab.active').count() === 0, 'M17g: Review & apply from the Wiki closes the Wiki first');
-    await gp.locator('#draft-panel button:has-text("Discard")').click();
+    await gp.locator('#draft-panel button[aria-label="Discard"]').click();
     const confirmDiscard = gp.locator('.confirm-dialog button:has-text("Discard"), dialog button:has-text("Discard")');
     if (await confirmDiscard.count()) await confirmDiscard.first().click();
     await gp.waitForTimeout(500);

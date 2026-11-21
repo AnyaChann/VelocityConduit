@@ -39,30 +39,30 @@
         <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n-attr="title:nav.wikiTitle"><span class="tab-label" data-i18n="nav.wiki">Wiki</span></button>
       </nav>
       <div class="workspace-main">
-        <div class="searchbar">
-          <div class="search-field">
-            <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Search by name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
-            <kbd aria-hidden="true">/</kbd>
-          </div>
-          <span id="count" class="muted" aria-live="polite"></span>
-        </div>
         <div id="draft-panel" class="draft-panel hidden"></div>
-        <aside id="draft-diff-panel" class="draft-diff-panel" aria-label="Draft diff" data-i18n-attr="aria-label:ui.draftDiffPanel.title">
+        <aside id="draft-diff-panel" class="draft-diff-panel" aria-label="Review &amp; apply" data-i18n-attr="aria-label:ui.draftDiffPanel.title">
           <div class="draft-diff-panel-head">
-            <h2 data-i18n="ui.draftDiffPanel.title">Draft diff</h2>
-            <button type="button" id="draft-diff-panel-close" class="link icon-btn draft-diff-panel-close" title="Close the diff panel" aria-label="Close the diff panel" data-i18n-attr="title:ui.draftDiffPanel.close;aria-label:ui.draftDiffPanel.close"></button>
+            <h2 data-i18n="ui.draftDiffPanel.title">Review &amp; apply</h2>
+            <button type="button" id="draft-diff-panel-close" class="link icon-btn draft-diff-panel-close" title="Close the review panel" aria-label="Close the review panel" data-i18n-attr="title:ui.draftDiffPanel.close;aria-label:ui.draftDiffPanel.close"></button>
           </div>
-          <div id="draft-diff-panel-body" class="draft-diff-panel-body"></div>
-          <div class="draft-diff-panel-foot">
-            <button type="button" id="draft-diff-panel-review" class="primary" data-i18n="ui.renderDraftPanel.reviewApply">Review &amp; apply</button>
+          <div id="draft-diff-panel-body" class="draft-diff-panel-body">
+            <section id="review-host" class="review hidden"></section>
           </div>
         </aside>
         <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
         <section id="backups-host" class="backups hidden"></section>
         <section id="configs-host" class="configs hidden"></section>
-        <section id="review-host" class="review hidden"></section>
         <div class="columns">
-          <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
+          <div class="explorer-pane">
+            <div class="searchbar">
+              <div class="search-field">
+                <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Search by name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
+                <kbd aria-hidden="true">/</kbd>
+              </div>
+              <span id="count" class="offscreen" aria-live="polite"></span>
+            </div>
+            <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
+          </div>
           <div id="explorer-resizer" class="explorer-resizer" role="separator" aria-orientation="vertical" aria-controls="list" tabindex="0"></div>
           <article id="detail" class="detail">
             <p class="muted" data-i18n="detail.empty">Select a definition from the list to preview or edit it.</p>

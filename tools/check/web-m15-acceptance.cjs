@@ -348,6 +348,8 @@ waitForServer(function () { (async function () {
   await cleanSlate();
 
   // ---- 17. the Configs tab ----
+  // Configs is read-only while a Commands/Triggers draft is open; earlier steps leave one behind, so drop it first.
+  await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).then(function () { state.draft = null; renderDraftPanel(); }); });
   await page.click("#configs-tab");
   await page.waitForSelector("#config-chain-max-depth", { timeout: 6000 });
   await typeUnsaved("#config-chain-max-depth", "12");

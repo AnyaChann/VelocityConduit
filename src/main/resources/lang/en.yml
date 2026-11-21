@@ -2035,11 +2035,9 @@ ui:
     rev: "rev {revision} ({draft})"
     discard: "Discard"
     reviewApply: "Review & apply"
-    viewDiff: "View diff"
-    hideDiff: "Hide diff"
   draftDiffPanel:
-    title: "Draft diff"
-    close: "Close the diff panel"
+    title: "Review & apply"
+    close: "Close the review panel"
     couldNotLoad: "The diff could not be loaded."
   discard:
     discardPendingDraft: "Discard the pending draft?"
@@ -2094,7 +2092,6 @@ ui:
     selectingVersionOnlyCompares: "Selecting a version only compares it with the current file. Nothing changes."
     restoreSeparateStepNeeds: "A restore is a separate step and needs a one-time confirmation in the proxy console or chat."
   backupsListHeader:
-    backups: "Backups"
     searchFileNames: "Search file names…"
     pressFocusSearch: "Press / to focus search"
     definitionType: "Definition type"
