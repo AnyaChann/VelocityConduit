@@ -22,6 +22,10 @@ Every normal change follows the same three steps:
 
 Two exceptions are immediate: the **Enabled** switch of a definition, and creating, renaming or deleting a YAML file. Both still back up and reload on the server.
 
+## Light and dark
+
+Weditor follows your system's light or dark setting. The button beside the language picker switches between **Automatic**, **Light** and **Dark**; a choice you make is remembered in this browser. Message previews keep the dark background of Minecraft chat in both, so colours look as they will in game.
+
 ## Where to go next
 
 - [Commands and Triggers](editor) — a short tour of the editor.

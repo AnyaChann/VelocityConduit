@@ -579,7 +579,8 @@ public class M10eCheck {
             "command Type and trigger settings dropdowns share the custom form-control styling");
          check(css.contains("input[aria-invalid=\"true\"]")
                && css.contains("border-color: var(--err) !important")
-               && css.contains("box-shadow: 0 0 0 3px rgba(248, 81, 73, .18) !important")
+               // M21: the danger tint is a theme token now (rgba(248, 81, 73, .18) in the dark theme)
+               && css.contains("box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .18) !important")
                && css.contains("outline: none !important"),
             "validation states use the shared bordered error treatment");
          check(css.contains(".primary {")

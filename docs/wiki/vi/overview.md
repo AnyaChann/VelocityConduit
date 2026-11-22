@@ -22,6 +22,10 @@ Mọi thay đổi thông thường đều theo ba bước:
 
 Hai ngoại lệ có hiệu lực ngay: công tắc **Enabled** của một định nghĩa, và việc tạo, đổi tên hoặc xoá file YAML. Cả hai vẫn sao lưu và tải lại trên máy chủ.
 
+## Sáng và tối
+
+Weditor theo cài đặt sáng hoặc tối của hệ thống. Nút bên cạnh ô chọn ngôn ngữ chuyển giữa **Tự động**, **Sáng** và **Tối**; lựa chọn của bạn được nhớ trong trình duyệt này. Phần xem trước tin nhắn giữ nền tối của khung chat Minecraft ở cả hai chế độ, để màu sắc trông như trong game.
+
 ## Đọc tiếp
 
 - [Lệnh và Trigger](editor) — giới thiệu ngắn về trình soạn thảo.

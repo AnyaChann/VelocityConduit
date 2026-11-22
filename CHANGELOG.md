@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Light theme (M21)
+
+- Weditor has a light theme (GitHub Light colours). It follows the system's light or dark setting by default; the new button beside the language picker switches between **Automatic**, **Light** and **Dark**, and a choice is remembered in this browser.
+- Message previews keep Minecraft's dark chat background in both themes, so MiniMessage and legacy colours look as they will in game.
+- Every colour of the stylesheet is now a theme token (122 hard-coded colours replaced); the dark theme is unchanged.
+- Checked with axe-core in both themes. The browser checks now run the light theme throughout (Playwright pages prefer light) plus a dark pass; they found and fixed three light contrast issues before release (diff text, links on a selected event, the integration "off" badge).
+
 ## 1.2.0-beta.11 — Trigger run history (Pre-release, 2026-11-22)
 
 M20: see why a trigger ran or did not, from chat, the console or beside the trigger in Weditor.

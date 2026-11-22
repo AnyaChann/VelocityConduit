@@ -673,7 +673,8 @@ waitForServer(function () { (async () => {
     // Tab order: focus starts before the rail and reaches all five items before the search field.
     await np.evaluate(() => document.querySelector('.locale-select').focus());
     const order = [];
-    for (let i = 0; i < 7; i++) {
+    // (the top bar holds the theme button too, so a few more presses than there are rail items)
+    for (let i = 0; i < 9; i++) {
       await np.keyboard.press('Tab');
       order.push(await np.evaluate(() => {
         const a = document.activeElement;
@@ -847,6 +848,76 @@ waitForServer(function () { (async () => {
       'in Vietnamese the section, the outcome and the reason are translated; the condition stays as written', viDetail);
     await hp.selectOption('#locale-select', 'en');
     await hctx.close();
+  }
+
+  // ---- M21: light theme ----
+  // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
+  // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.
+  {
+    const lctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light' });
+    const lp = await lctx.newPage();
+    lp.on('pageerror', e => errors.push(String(e)));
+    // the --bg token, not the painted colour: a colour transition would read one step late
+    const bg = () => lp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+    const themeState = () => lp.evaluate(() => ({ attr: document.documentElement.getAttribute('data-theme'), stored: localStorage.getItem('vc-weditor-theme'),
+      choice: document.getElementById('theme-toggle').getAttribute('data-theme-choice'), label: document.getElementById('theme-toggle').getAttribute('aria-label') }));
+    await lp.goto(base + '/dev-login');
+    await lp.waitForSelector('#workspace:not(.hidden)');
+    const autoLight = await bg();
+    let s = await themeState();
+    check(s.attr === null && s.stored === null && s.choice === 'auto' && autoLight === '#f6f8fa',
+      'Automatic follows a light system: the light page background, nothing stored', JSON.stringify([s, autoLight]));
+    check(/Automatic/.test(s.label) && /Light/.test(s.label), 'the theme button names the current theme and the next one', s.label);
+
+    await lp.click('.tab[data-kind="triggers"]');
+    await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await lp.waitForSelector('#detail h2:has-text("on-join")');
+    await lp.click('#history-fold > summary');
+    await lp.waitForSelector('#history-body .history-row');
+    await lp.evaluate(axeSource);
+    const axeLightTrigger = await lp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeLightTrigger.violations.length === 0, 'axe: no WCAG A/AA violation on a trigger (with Recent runs) in the light theme',
+      axeLightTrigger.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await lp.evaluate(() => { const d = document.getElementById('preview-fold'); if (d) d.open = true; });
+    await lp.waitForTimeout(300);
+    const gameBg = await lp.evaluate(() => { const n = document.querySelector('.sim-chat, .sim-title'); return n ? getComputedStyle(n).backgroundColor : null; });
+    check(gameBg === null || gameBg === 'rgb(10, 13, 18)', 'the Minecraft preview keeps the dark chat background in the light theme', String(gameBg));
+
+    await lp.click('#theme-toggle');
+    s = await themeState();
+    check(s.attr === 'light' && s.stored === 'light' && s.choice === 'light', 'one click chooses Light and stores it', JSON.stringify(s));
+    await lp.click('#theme-toggle');
+    s = await themeState();
+    const darkBg = await bg();
+    check(s.attr === 'dark' && s.stored === 'dark' && darkBg === '#0d1117', 'the next chooses Dark, which wins over a light system', JSON.stringify([s, darkBg]));
+    await lp.reload();
+    await lp.waitForSelector('#workspace:not(.hidden)');
+    s = await themeState();
+    check(s.attr === 'dark' && s.choice === 'dark', 'a chosen theme survives a reload', JSON.stringify(s));
+    // Playwright pages prefer light, so the rest of this suite now checks the light theme; this keeps Dark checked too.
+    await lp.click('.tab[data-kind="triggers"]');
+    await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await lp.waitForSelector('#detail h2:has-text("on-join")');
+    await lp.evaluate(axeSource);
+    const axeDark = await lp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeDark.violations.length === 0, 'axe: no WCAG A/AA violation on a trigger in the dark theme',
+      axeDark.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await lp.click('#theme-toggle');
+    s = await themeState();
+    check(s.attr === null && s.stored === null && s.choice === 'auto' && await bg() === '#f6f8fa', 'the third click goes back to Automatic and forgets the choice', JSON.stringify(s));
+
+    await lp.click('#help-tab');
+    await lp.click('.wiki-nav-item[data-wiki-page="configs"]');
+    await lp.waitForSelector('#wiki-article .wiki-table-wrap');
+    await lp.evaluate(axeSource);
+    const axeLightWiki = await lp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeLightWiki.violations.length === 0, 'axe: no WCAG A/AA violation on a Wiki page in the light theme',
+      axeLightWiki.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await lp.selectOption('#locale-select', 'vi');
+    await lp.waitForFunction(() => document.documentElement.lang === 'vi');
+    check(/Tự động/.test(await lp.getAttribute('#theme-toggle', 'aria-label')), 'the theme button follows the language', await lp.getAttribute('#theme-toggle', 'aria-label'));
+    await lp.selectOption('#locale-select', 'en');
+    await lctx.close();
   }
 
   // ---- A Wiki table that scrolls sideways can be reached from the keyboard ----

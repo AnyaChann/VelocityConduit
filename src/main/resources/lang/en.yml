@@ -14,6 +14,12 @@ shell:
   documentTitle: "VelocityConduit — Web Editor"
   brandSuffix: "/ Web Editor"
   language: "Language"
+  themeShort: "Theme"
+  themeButton: "Theme: {current}. Click for {next}."
+  theme:
+    auto: "Automatic (follows the system)"
+    dark: "Dark"
+    light: "Light"
   offline: "You are offline. Changes cannot be loaded or saved until the connection returns."
   footer: "Edits stay in a draft until Review & apply. Creating, renaming or deleting a YAML file applies at once (backed up, then reloaded). Nothing is sent, played or run from this page."
   backOnline: "Back online."

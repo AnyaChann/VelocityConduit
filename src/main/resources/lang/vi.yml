@@ -12,6 +12,12 @@ shell:
   documentTitle: "VelocityConduit — Web Editor"
   brandSuffix: "/ Web Editor"
   language: "Ngôn ngữ"
+  themeShort: "Giao diện"
+  themeButton: "Giao diện: {current}. Bấm để chuyển sang {next}."
+  theme:
+    auto: "Tự động (theo hệ thống)"
+    dark: "Tối"
+    light: "Sáng"
   offline: "Bạn đang ngoại tuyến. Không thể tải hoặc lưu thay đổi cho tới khi có kết nối trở lại."
   footer: "Các chỉnh sửa nằm trong bản nháp cho tới khi Review & apply. Tạo, đổi tên hoặc xoá file YAML có hiệu lực ngay (được sao lưu rồi tải lại). Trang này không gửi, phát hay chạy bất cứ thứ gì."
   backOnline: "Đã kết nối lại."

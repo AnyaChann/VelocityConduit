@@ -54,6 +54,47 @@ function el(tag, props, children) {
 var DEFAULT_LOCALE = "en";
 var LOCALE_STORAGE_KEY = "vc-weditor-locale";
 var LOCALE_CODE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/;
+// M21: the theme. Automatic (nothing stored) follows the system through prefers-color-scheme in style.css; Light and
+// Dark are an explicit choice, stored in this browser like the language and applied before anything is drawn.
+var THEME_STORAGE_KEY = "vc-weditor-theme";
+var THEMES = ["auto", "light", "dark"];
+function storedTheme() {
+  try {
+    var value = window.localStorage ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
+    return value === "light" || value === "dark" ? value : "auto";
+  } catch (ignored) { return "auto"; }
+}
+function applyTheme(theme) {
+  if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+  else document.documentElement.removeAttribute("data-theme");
+}
+function setTheme(theme) {
+  try {
+    if (window.localStorage) {
+      if (theme === "light" || theme === "dark") window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+      else window.localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  } catch (ignored) {}
+  applyTheme(theme);
+  renderThemeToggle();
+}
+function nextTheme(theme) { return THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; }
+// Named in full so the language check can see each key is used.
+function themeName(theme) {
+  if (theme === "light") return t("shell.theme.light");
+  if (theme === "dark") return t("shell.theme.dark");
+  return t("shell.theme.auto");
+}
+function renderThemeToggle() {
+  var button = document.getElementById("theme-toggle");
+  if (!button) return;
+  var theme = storedTheme();
+  var label = t("shell.themeButton", { current: themeName(theme), next: themeName(nextTheme(theme)) });
+  button.setAttribute("data-theme-choice", theme);
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+applyTheme(storedTheme());
 // languages: [{ code, name }] from the server; English alone until (or unless) the list loads.
 var I18N = { locale: DEFAULT_LOCALE, bundles: Object.create(null), loading: Object.create(null), languages: [{ code: DEFAULT_LOCALE, name: "English" }] };
 
@@ -283,6 +324,8 @@ function applyStaticTranslations(root) {
   if (!root) {
     document.documentElement.setAttribute("lang", I18N.locale);
     document.title = t("shell.documentTitle");
+    // the theme button's label names the current and the next theme, not just "Theme"
+    renderThemeToggle();
   }
 }
 
@@ -4681,7 +4724,8 @@ function drawChainMap(host, name, nodes) {
   svg.setAttribute("height", String(height));
   svg.setAttribute("aria-hidden", "true");
   var defs = document.createElementNS(NS, "defs");
-  [["plain", "#4a5d7a"], ["live", "#6ea8fe"], ["warn", "#d29922"]].forEach(function (kind) {
+  // M21: the colours are the theme's (CSS variables in a style, since SVG attributes cannot read var())
+  [["plain", "var(--chain-plain)"], ["live", "var(--accent)"], ["warn", "var(--warn)"]].forEach(function (kind) {
     var marker = document.createElementNS(NS, "marker");
     marker.setAttribute("id", "chain-arrow-" + kind[0]);
     marker.setAttribute("viewBox", "0 0 10 10");
@@ -4691,7 +4735,7 @@ function drawChainMap(host, name, nodes) {
     marker.setAttribute("orient", "auto-start-reverse");
     var tip = document.createElementNS(NS, "path");
     tip.setAttribute("d", "M0 0 L10 5 L0 10 z");
-    tip.setAttribute("fill", kind[1]);
+    tip.style.fill = kind[1];
     marker.appendChild(tip);
     defs.appendChild(marker);
   });
@@ -4722,7 +4766,7 @@ function drawChainMap(host, name, nodes) {
     var path = document.createElementNS(NS, "path");
     path.setAttribute("d", d);
     path.setAttribute("fill", "none");
-    path.setAttribute("stroke", { plain: "#4a5d7a", live: "#6ea8fe", warn: "#d29922" }[kind]);
+    path.style.stroke = { plain: "var(--chain-plain)", live: "var(--accent)", warn: "var(--warn)" }[kind];
     path.setAttribute("stroke-width", touches ? "2" : "1.5");
     if (edge.relation !== "then" || reason) path.setAttribute("stroke-dasharray", "6 4");
     path.setAttribute("marker-end", "url(#chain-arrow-" + kind + ")");
@@ -11730,6 +11774,11 @@ function bind() {
   var localeSelect = document.getElementById("locale-select");
   if (localeSelect) {
     localeSelect.addEventListener("change", function () { setLocale(localeSelect.value); });
+  }
+  var themeToggle = document.getElementById("theme-toggle");
+  if (themeToggle) {
+    themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme())); });
+    renderThemeToggle();
   }
   var helpTab = document.getElementById("help-tab");
   if (helpTab) {
