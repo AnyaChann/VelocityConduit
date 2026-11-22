@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.2.0-beta.10 — GitHub-inspired Weditor layout & published releases (Pre-release, 2026-11-22)
+
+M19 reorganises Weditor around a left navigation rail, an Explorer styled like a code browser and a Review & apply side panel, so a draft can be reviewed without leaving the definition being edited. This is also the first version published as a GitHub Release with a downloadable jar.
+
+### Upgrade notes (from 1.2.0-beta.9)
+
+- Nothing has to change: M19 is web-editor-only and does not touch `config.yaml`, command/trigger files or `state.json`. There is no new YAML vocabulary and no new setting.
+- **Review & apply moved.** It is no longer a page that replaces the Explorer and the editor; it opens as a panel on the right (see below). The steps are unchanged: check the diff and the validation, then **Confirm & apply**. A draft with privileged console or backend actions still needs the one-time `/velocityconduit weditor apply <code> confirm` command.
+- **Download instead of building.** The jar and its SHA-256 checksum are attached to the release (see "Published releases" below).
+
+### Navigation: a rail on the left
+
+- The section buttons (Commands, Triggers, Configs, Backups, Wiki) moved from a row across the top to a rail on the left: icon and label on a wide screen (1280px and up), icons only from 821 to 1279px (the label shows as a tooltip and stays readable by screen readers), and a bottom tab bar on a phone (820px and below).
+- On a phone, the draft bar, the Configs bar and the back-to-top button sit above the bottom tab bar instead of under it.
+- The top bar names the section you are in (`VelocityConduit / Triggers`), in the selected language.
+
+### Explorer: like a code browser
+
+- The search box moved into the Explorer, and the Explorer fills its column from top to bottom. The search field follows the Explorer's width when you drag it wider or narrower.
+- A breadcrumb at the top shows where you are: the kind, the folders, the file and the selected definition.
+- Folders and files open and close with one chevron icon, and folders have a line icon like every other icon (the old filled gold folder is gone). All icons now use one line weight.
+- A file with a single definition takes one row, and the kind's root folder is not repeated as its own level.
+- A short list ends after its last row instead of stretching to the editor's height. A long definition name keeps enough room to stay readable next to its badges.
+- The folded Explorer strip centres its icons.
+
+### Review & apply: a side panel with a line diff
+
+- **Review & apply** in the draft bar opens a panel on the right with the diff, the validation results and **Close** / **Confirm & apply** at its bottom. The same button closes it. The Explorer and the editor stay usable beside it, and a field you are typing in keeps its text when the panel opens.
+- The panel stays open when you select another definition and refreshes when the draft changes. It does not ask the server for anything while it is closed.
+- Each change is shown line by line, like the Backups snapshot diff: `+` and `-` rows, a `@@ path @@` line per change and long unchanged runs folded, under a `+added / -removed` count. A multi-line message no longer shows as one "before → after" block. The Changes summary is limited to two lines.
+- Discard is a trash icon in the draft bar; its name is in the tooltip and is read by screen readers. On a phone the draft bar fits on one row.
+
+### Other editor polish
+
+- **Configs** unlocks as soon as a Commands/Triggers draft is applied or discarded, without pressing Refresh.
+- Discard, Export, Export with chain and Sign out are icon buttons; the Configs bar buttons are smaller.
+- The Backups list and the Wiki's page list are full-height sidebars under the top bar, like the Explorer, with the search on top.
+- Switching the language now also re-labels the Explorer's resize handle, the session clock and the Explorer's tooltips; a page loaded in Vietnamese labels the resize handle in Vietnamese.
+- Checks: `web-browser-acceptance.cjs` (the rail at each width, the bottom bar and draft bar not overlapping, the review panel and its refresh rule, the line diff, the Configs unlock, the tooltips and the Wiki layout), `web-m15-acceptance.cjs`, `web-validation-runtime.cjs`, `M13ConfigsCheck`, `M13I18nWikiCheck`.
+
+### Published releases
+
+- Pushing a version tag (for example `v1.2.0-beta.10`) publishes a GitHub Release: the workflow checks that the tag matches `pom.xml`, `VelocityConduit.VERSION` and this changelog, runs the whole regression suite, then attaches the jar and its `.sha256` checksum. The section of this changelog becomes the release notes. How to cut a release: [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
+- `@Plugin` now reads its version from `VelocityConduit.VERSION`, so the version Velocity shows and the one in `/velocityconduit` and in exports can no longer differ.
+- **CI fix:** the regression suite was set to run on pushes to `main`, a branch this repository does not have, so pushes to `master` were never checked (pull requests were). It now runs on every push to `master`.
+
+### Internal
+
+- `EditorCommand` and `WebServer` were split into one file per route group (backups, import, export, trigger editor, flow map, actions/steps/subcommands, drafts and review). `WebServer.java` went from 3,750 to 2,872 lines and `EditorCommand.java` from 4,204 to 1,228. No behaviour change.
+
 ## 1.2.0-beta.9 — Per-source login events, safe limits & editor polish (Pre-release, 2026-11-18)
 
 A breaking change to how logins are reported (M18's safe limits on conditions/actions/steps), plus trigger-editor polish: a chip-based event picker, events grouped by source, a "back to top" button and a foldable Explorer.

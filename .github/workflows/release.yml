@@ -1,7 +1,7 @@
 # Publishes a GitHub Release when a version tag is pushed: v1.2.0, v1.2.0-beta.10, ...
 #
-# 1. prepare: the tag must match the version in pom.xml and in @Plugin (VelocityConduit.java), and CHANGELOG.md must
-#    have a "## <version> — <title>" section. That section becomes the release notes. A mismatch fails here, in
+# 1. prepare: the tag must match the version in pom.xml and VelocityConduit.VERSION (which @Plugin reads), and
+#    CHANGELOG.md must have a "## <version> — <title>" section. That section becomes the release notes. A mismatch fails here, in
 #    seconds, before the long regression run.
 # 2. checks:  the whole regression suite (checks.yml), exactly as on a push or pull request.
 # 3. publish: build the jar, attach it with a SHA-256 checksum. A version with a "-" (beta, rc) is a pre-release.
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compare the tag with pom.xml, @Plugin and CHANGELOG.md
+      - name: Compare the tag with pom.xml, VelocityConduit.VERSION and CHANGELOG.md
         id: version
         run: |
           set -euo pipefail
@@ -44,14 +44,19 @@ jobs:
           fi
 
           pom_version="$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("pom.xml").getroot().findtext("{http://maven.apache.org/POM/4.0.0}version"))')"
-          plugin_version="$(sed -n '/^@Plugin(/,/^)/s/^ *version = "\(.*\)",$/\1/p' src/main/java/com/bachcter/velocityconduit/VelocityConduit.java)"
+          main_class=src/main/java/com/bachcter/velocityconduit/VelocityConduit.java
+          java_version="$(sed -n 's/^ *public static final String VERSION = "\(.*\)";$/\1/p' "$main_class")"
           failed=0
           if [ "$pom_version" != "$version" ]; then
             echo "::error file=pom.xml::pom.xml has version '$pom_version', the tag says '$version'."
             failed=1
           fi
-          if [ "$plugin_version" != "$version" ]; then
-            echo "::error file=src/main/java/com/bachcter/velocityconduit/VelocityConduit.java::@Plugin has version '$plugin_version', the tag says '$version'."
+          if [ "$java_version" != "$version" ]; then
+            echo "::error file=$main_class::VelocityConduit.VERSION is '$java_version', the tag says '$version'."
+            failed=1
+          fi
+          if ! grep -q '^ *version = VelocityConduit\.VERSION,$' "$main_class"; then
+            echo "::error file=$main_class::@Plugin must read its version from VelocityConduit.VERSION, so the two cannot differ."
             failed=1
           fi
 

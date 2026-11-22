@@ -53,14 +53,15 @@ import org.slf4j.Logger;
 @Plugin(
    id = "velocityconduit",
    name = "VelocityConduit",
-   version = "1.2.0-beta.9",
+   version = VelocityConduit.VERSION,
    description = "Configurable commands and event-driven triggers for the Velocity proxy. Originally inspired by VelocityCommands by Daniel Banks (Dann).",
    url = "https://github.com/AnyaChann/VelocityConduit",
    authors = {"BachCter"},
    dependencies = {@Dependency(id = "veloauth", optional = true)}
 )
 public class VelocityConduit {
-   public static final String VERSION = "1.2.0-beta.9";
+   /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
+   public static final String VERSION = "1.2.0-beta.10";
    public static VelocityConduit instance;
    ConfigManager configManager;
    /** The short alias of {@code /velocityconduit}. */

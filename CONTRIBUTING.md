@@ -35,7 +35,7 @@ Releases are published by `.github/workflows/release.yml` when a version tag is 
 
 1. Set the new version in all three places:
    - `<version>` in `pom.xml`
-   - `version` in `@Plugin` (`src/main/java/com/bachcter/velocityconduit/VelocityConduit.java`)
+   - `VERSION` in `src/main/java/com/bachcter/velocityconduit/VelocityConduit.java` (`@Plugin` reads it)
    - "Current pre-release" and the jar name in `README.md`
 2. Add a section to the top of `CHANGELOG.md`: `## 1.2.0-beta.10 — Short title (Pre-release, YYYY-MM-DD)`. Its text
    becomes the release notes, and its title (without the part in parentheses) becomes the release name.
@@ -46,7 +46,7 @@ Releases are published by `.github/workflows/release.yml` when a version tag is 
    git push origin master v1.2.0-beta.10
    ```
 
-The workflow first checks that the tag matches `pom.xml`, `@Plugin` and a `CHANGELOG.md` section, and stops within
+The workflow first checks that the tag matches `pom.xml`, `VERSION` and a `CHANGELOG.md` section, and stops within
 seconds if one of them doesn't. Then it runs the whole regression suite (`checks.yml`). If the suite passes, it builds
 the jar and publishes it with a `.sha256` checksum. A version with a `-` (`-beta.N`, `-rc.N`) is published as a
 pre-release.
