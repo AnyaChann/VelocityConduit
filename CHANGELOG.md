@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Trigger run history (M20a)
+
+"Why didn't my trigger run?" now has an answer without reading the console: `/velocityconduit history` shows what the triggers did recently, newest first.
+
+- Every decision is recorded: a trigger **ran**; was **skipped**, with the reason (the condition that did not hold, as you wrote it, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried); **failed** (which action, and why); or had its chain **stopped** (a target that is gone, a chain limit).
+- `/velocityconduit history trigger <name>` and `player <name>` narrow it down. For a trigger with nothing recorded it says whether the trigger is loaded and which events it waits for. `clear` empties it.
+- The same decision repeated is one line with a count (`×12`), so a busy `interval` trigger cannot push everything else out. At most 500 lines, kept in memory: the history survives `reload`, not a proxy restart, and never writes player names to disk.
+- A `chance` condition is rolled once: the reason shown is the roll that decided.
+- English and Vietnamese. New check: `M20HistoryCheck`.
+
+### Fixed
+
+- `%failed_action%` (in `on_failure` / `on_error`) now gives the action's `type:` as written in the YAML for `message`, `set_var`, `clear_title` and `resource_pack`. It gave the internal class name before (`messageself`, `setvar`, `cleartitle`, `resourcepack`).
+
 ## 1.2.0-beta.10 — GitHub-inspired Weditor layout & published releases (Pre-release, 2026-11-22)
 
 M19 reorganises Weditor around a left navigation rail, an Explorer styled like a code browser and a Review & apply side panel, so a draft can be reviewed without leaving the definition being edited. This is also the first version published as a GitHub Release with a downloadable jar.

@@ -911,6 +911,33 @@ chat:
     modeChanged: "integrations.{id} trong config.yaml khác với lúc khởi động."
     restartNeeded: "Khởi động lại proxy để áp dụng; sự kiện, điều kiện và liên kết được cố định lúc khởi động."
     noChanges: "Không có gì thay đổi kể từ lúc khởi động."
+  history:
+    cleared: "Đã xoá lịch sử trigger ({count} mục)."
+    empty: "Chưa ghi nhận gì từ {since}. Lịch sử được ghi khi có sự kiện; nó chỉ nằm trong bộ nhớ và bắt đầu lại khi proxy khởi động lại."
+    emptyPlayer: "Chưa ghi nhận gì về {player} từ {since}."
+    emptyTrigger: "Chưa ghi nhận gì về '{trigger}' từ {since}."
+    hoverFirst: "Lần đầu: {time}"
+    hoverLast: "Lần cuối: {time}"
+    listens: "'{trigger}' đã được nạp và lắng nghe: {events}. Nó sẽ xuất hiện ở đây khi một trong các sự kiện đó xảy ra."
+    more: "Còn {count} mục cũ hơn không hiển thị; thu hẹp bằng {command}."
+    notLoaded: "Không có trigger nào đang được nạp tên '{trigger}': nó không tồn tại, đang tắt (enabled: false) hoặc có lỗi (xem /velocityconduit reload)."
+    outcome:
+      failed: "lỗi"
+      ran: "đã chạy"
+      skipped: "bỏ qua"
+      stopped: "dừng"
+    proxy: "proxy"
+    title: "Lịch sử trigger, mới nhất trước ({shown}/{total} từ {since}):"
+    titlePlayer: "Lịch sử trigger của {player}, mới nhất trước ({shown}/{total} từ {since}):"
+    titleTrigger: "Lịch sử của '{trigger}', mới nhất trước ({shown}/{total} từ {since}):"
+    tooMany: "Quá nhiều tham số."
+    unknownPlayer: "Không có người chơi nào đang online hoặc từng thấy tên '{name}' (UUID cũng dùng được)."
+    usage:
+      all: "{command}  - các quyết định mới nhất về mọi trigger"
+      clear: "{command}  - xoá lịch sử"
+      player: "{command}  - chỉ những quyết định về một người chơi"
+      title: "Cách dùng:"
+      trigger: "{command}  - chỉ những quyết định về một trigger, hoặc vì sao nó chưa có"
   state:
     ambiguous: "Có {count} người chơi đã lưu tên '{name}'; dùng người được thấy gần nhất ({id})."
     anyTrigger: "bất kỳ trigger nào"
@@ -3404,6 +3431,26 @@ runtime:
     noHost: "transfer không còn host sau khi điền placeholder"
     failed: "chuyển người chơi tới {host} bị lỗi"
 
+  history:
+    failed:
+      action: "hành động {action} lỗi: {reason}"
+      error: "hành động {action} ném lỗi {error}"
+      exception: "trigger dừng vì lỗi: {error}"
+    ran:
+      chain: "được gọi bởi '{caller}'"
+    skipped:
+      chainLoop: "{reason} (được gọi bởi '{caller}'; vòng lặp của nó bắt đầu lại hoặc kết thúc ở đây)"
+      chainStopped: "{reason} (được gọi bởi '{caller}'); chuỗi dừng ở đây"
+      conditions: "điều kiện không đạt: {condition}"
+      cooldown: "đang trong thời gian chờ ({cooldown} giữa hai lần chạy)"
+      maxTimes: "đã chạy {count}/{max} lần (once / max_times)"
+      packStatus: "pack_status không có '{status}'"
+      proxyConditions: "proxy_conditions không đạt ({players} người chơi online)"
+      retry: "{reason} (được gọi bởi '{caller}'); thử lại sau {delay}"
+      servers: "lượt chuyển {from} → {to} không khớp from / to"
+    stopped:
+      limit: "đã chạm {limit} (được gọi bởi '{caller}'); phần còn lại của nhánh này không chạy"
+      outOfStack: "chuỗi hết stack ở đây; hãy giảm chain.max-depth hoặc chain.max-runs"
 log:
   lang:
     englishMissing: "thiếu văn bản giao diện tiếng Anh đi kèm; giao diện sẽ hiện tên khoá"

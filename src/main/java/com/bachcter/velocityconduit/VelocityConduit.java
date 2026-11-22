@@ -216,7 +216,7 @@ public class VelocityConduit {
       LiteralArgumentBuilder<CommandSource> baseCommands = BrigadierCommand.literalArgumentBuilder("velocityconduit")
          .requires(source -> source.hasPermission("velocityconduit.admin"))
          .executes(context -> {
-            context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.available", "commands", "<info | commands | triggers | reload | state | auth | editor | weditor (alias web) | debug>"))));
+            context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.available", "commands", "<info | commands | triggers | history | reload | state | auth | editor | weditor (alias web) | debug>"))));
             return 1;
          })
          .then(
@@ -280,6 +280,9 @@ public class VelocityConduit {
          }))
          .then(new IntegrationsCommand(this.integrations, () -> this.triggerManager.current().all(), () -> this.registries).build())
          .then(new StateCommand(this.proxy, this.stateStore, () -> this.triggerManager.current().all()).build())
+         // M20: what the triggers did recently, and why one did not run
+         .then(new com.bachcter.velocityconduit.commands.HistoryCommand(
+            this.proxy, this.stateStore, this.triggerManager.history(), () -> this.triggerManager.current().all()).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
          .then(new WebCommand(this.webServer).build())

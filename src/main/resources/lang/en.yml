@@ -913,6 +913,33 @@ chat:
     modeChanged: "integrations.{id} in config.yaml differs from what start-up used."
     restartNeeded: "Restart the proxy to apply this; events, conditions and bindings are fixed at start-up."
     noChanges: "Nothing changed since start-up."
+  history:
+    cleared: "Cleared the trigger history ({count} entries)."
+    empty: "Nothing recorded since {since}. The history fills as events happen; it is kept in memory and starts again when the proxy restarts."
+    emptyPlayer: "Nothing recorded for {player} since {since}."
+    emptyTrigger: "Nothing recorded for '{trigger}' since {since}."
+    hoverFirst: "First: {time}"
+    hoverLast: "Last: {time}"
+    listens: "'{trigger}' is loaded and listens to: {events}. It shows up here once one of those happens."
+    more: "{count} older entries are not shown; narrow it down with {command}."
+    notLoaded: "No loaded trigger is named '{trigger}': it does not exist, is switched off (enabled: false) or has errors (see /velocityconduit reload)."
+    outcome:
+      failed: "failed"
+      ran: "ran"
+      skipped: "skipped"
+      stopped: "stopped"
+    proxy: "proxy"
+    title: "Trigger history, newest first ({shown} of {total} since {since}):"
+    titlePlayer: "Trigger history of {player}, newest first ({shown} of {total} since {since}):"
+    titleTrigger: "History of '{trigger}', newest first ({shown} of {total} since {since}):"
+    tooMany: "Too many arguments."
+    unknownPlayer: "No online or previously seen player is named '{name}' (a UUID works too)."
+    usage:
+      all: "{command}  - the newest decisions about every trigger"
+      clear: "{command}  - empty the history"
+      player: "{command}  - only those about one player"
+      title: "Usage:"
+      trigger: "{command}  - only those about one trigger, or why it has none"
   state:
     ambiguous: "{count} stored players are named '{name}'; using the most recently seen one ({id})."
     anyTrigger: "any trigger"
@@ -2863,6 +2890,26 @@ runtime:
     noHost: "transfer has no host after filling its placeholders"
     failed: "transferring the player to {host} failed"
 
+  history:
+    failed:
+      action: "action {action} failed: {reason}"
+      error: "action {action} threw {error}"
+      exception: "the trigger stopped with an error: {error}"
+    ran:
+      chain: "started by '{caller}'"
+    skipped:
+      chainLoop: "{reason} (called by '{caller}'; its loop starts over or ends here)"
+      chainStopped: "{reason} (called by '{caller}'); the chain stopped here"
+      conditions: "condition not met: {condition}"
+      cooldown: "on cooldown ({cooldown} between runs)"
+      maxTimes: "already ran {count} of {max} times (once / max_times)"
+      packStatus: "pack_status does not list '{status}'"
+      proxyConditions: "proxy_conditions not met ({players} players online)"
+      retry: "{reason} (called by '{caller}'); trying again in {delay}"
+      servers: "the move {from} → {to} does not match from / to"
+    stopped:
+      limit: "{limit} reached (called by '{caller}'); the rest of this branch did not run"
+      outOfStack: "the chain ran out of stack here; lower chain.max-depth or chain.max-runs"
 log:
   lang:
     englishMissing: "the bundled English interface text is missing; the interfaces show plain key names"

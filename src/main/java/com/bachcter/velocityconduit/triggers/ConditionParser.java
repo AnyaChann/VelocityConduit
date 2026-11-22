@@ -90,16 +90,59 @@ public final class ConditionParser {
          return null;
       }
 
-      List<Condition> all = List.copyOf(parts);
-      return context -> {
-         for (Condition condition : all) {
-            if (!condition.test(context)) {
-               return false;
+      return allOf(List.copyOf(parts));
+   }
+
+   /** Every part must hold; {@link Condition#failure} names the first one that does not (and evaluates no further). */
+   private static Condition allOf(List<Condition> all) {
+      return new Condition() {
+         @Override
+         public boolean test(ConditionContext context) {
+            for (Condition condition : all) {
+               if (!condition.test(context)) {
+                  return false;
+               }
             }
+
+            return true;
          }
 
-         return true;
+         @Override
+         public String failure(ConditionContext context) {
+            for (Condition condition : all) {
+               String failed = condition.failure(context);
+               if (failed != null) {
+                  return failed;
+               }
+            }
+
+            return null;
+         }
       };
+   }
+
+   /** M20: a condition entry as written in the YAML, short enough for one line of history: {@code server: [lobby]}. */
+   static String describe(String key, Object value) {
+      String text = key + ": " + describeValue(value);
+      return text.length() <= 120 ? text : text.substring(0, 119) + "…";
+   }
+
+   private static String describeValue(Object value) {
+      if (value instanceof List<?> list) {
+         List<String> parts = new ArrayList<>();
+         for (Object item : list) {
+            parts.add(describeValue(item));
+         }
+         return "[" + String.join(", ", parts) + "]";
+      }
+
+      if (value instanceof Map<?, ?> map) {
+         List<String> parts = new ArrayList<>();
+         map.forEach((k, v) -> parts.add(k + ": " + describeValue(v)));
+         return "{" + String.join(", ", parts) + "}";
+      }
+
+      return String.valueOf(value);
    }
 
    private static Condition parseEntry(Object entry, String at, Problems problems, int depth, ConditionRegistry registry) {
@@ -135,7 +178,9 @@ public final class ConditionParser {
          return null;
       }
 
-      return leaf.player().parse(value, at, problems);
+      Condition check = leaf.player().parse(value, at, problems);
+      // M20: a leaf names itself as written when it fails, so the run history can say which condition stopped a trigger
+      return check == null ? null : Condition.labeled(describe(key, value), check);
    }
 
    static Condition server(Object value, String at, Problems problems) {
@@ -295,14 +340,33 @@ public final class ConditionParser {
          }
 
          List<Condition> any = List.copyOf(parts);
-         return context -> {
-            for (Condition condition : any) {
-               if (condition.test(context)) {
-                  return true;
+         return new Condition() {
+            @Override
+            public boolean test(ConditionContext context) {
+               for (Condition condition : any) {
+                  if (condition.test(context)) {
+                     return true;
+                  }
                }
+
+               return false;
             }
 
-            return false;
+            @Override
+            public String failure(ConditionContext context) {
+               // every entry was tried and failed: name them all, each as it failed
+               List<String> failed = new ArrayList<>();
+               for (Condition condition : any) {
+                  String reason = condition.failure(context);
+                  if (reason == null) {
+                     return null;
+                  }
+                  failed.add(reason);
+               }
+
+               String text = "any: [" + String.join("; ", failed) + "]";
+               return text.length() <= 160 ? text : text.substring(0, 159) + "…";
+            }
          };
       }
 
@@ -311,7 +375,23 @@ public final class ConditionParser {
          return null;
       }
 
-      return kind.equals("not") ? context -> !inner.test(context) : inner;
+      if (!kind.equals("not")) {
+         return inner;
+      }
+
+      // 'not' fails exactly when the conditions inside it all hold: it names itself as written
+      String label = describe(kind, value);
+      return new Condition() {
+         @Override
+         public boolean test(ConditionContext context) {
+            return !inner.test(context);
+         }
+
+         @Override
+         public String failure(ConditionContext context) {
+            return inner.failure(context) == null ? label : null;
+         }
+      };
    }
 
    /** One text or a list of texts; null after reporting an error. */

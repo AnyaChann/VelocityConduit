@@ -3,6 +3,7 @@ package com.bachcter.velocityconduit.triggers;
 import com.velocitypowered.api.proxy.Player;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
@@ -88,6 +89,10 @@ public final class TriggerManager {
       }
    }
 
+   /** M20: a refusal and what the run history says about it (the failing condition, the limit that was reached). */
+   private record Decision(Refusal refusal, Text detail) {
+   }
+
    /**
     * After this many triggers started inside one another on one thread, the next one continues on a fresh stack.
     *
@@ -103,6 +108,8 @@ public final class TriggerManager {
    private final BiConsumer<String, Throwable> onError;
    private final ActionSequence.Scheduler scheduler;
    private final LongSupplier clock;
+   /** M20: what was decided about each trigger recently (memory only, bounded). */
+   private final RunHistory history;
    /** Interval timers per player: trigger key to {next run, every}. */
    private final Map<UUID, Map<String, long[]>> intervals = new ConcurrentHashMap<>();
    /** Timers of the interval triggers that run for the proxy: trigger key to {next run, every}. */
@@ -169,6 +176,55 @@ public final class TriggerManager {
       this.onError = onError;
       this.scheduler = scheduler;
       this.clock = clock;
+      this.history = new RunHistory(clock);
+   }
+
+   /** M20: the recent decisions about each trigger, for {@code /velocityconduit history} and Weditor. */
+   public RunHistory history() {
+      return this.history;
+   }
+
+   /** M20: records one decision; the history never throws into the trigger runtime. */
+   private void record(String trigger, Player player, String event, RunHistory.Outcome outcome, Text detail) {
+      try {
+         this.history.record(trigger, player == null ? null : player.getUniqueId(), player == null ? null : player.getUsername(), event, outcome, detail);
+      } catch (RuntimeException ignored) {
+         // a diagnostic aid must never stop a trigger
+      }
+   }
+
+   /** M20: a duration the way it is written in the YAML: 30s, 5m, 2h, 1d (or ms when it is not whole seconds). */
+   static String duration(long millis) {
+      long seconds = millis / 1000L;
+      if (millis % 1000L != 0L || seconds == 0L) {
+         return millis + "ms";
+      }
+
+      if (seconds % 86_400L == 0L) {
+         return seconds / 86_400L + "d";
+      }
+
+      if (seconds % 3_600L == 0L) {
+         return seconds / 3_600L + "h";
+      }
+
+      return seconds % 60L == 0L ? seconds / 60L + "m" : seconds + "s";
+   }
+
+   /** M20: an exception as the history shows it: its type, and its message in the reader's language when it has one. */
+   private static Text errorText(Throwable error) {
+      if (error == null) {
+         return Text.raw("");
+      }
+
+      boolean localized = error instanceof Text.Localized;
+      String type = localized ? error.getClass().getSuperclass().getSimpleName() : error.getClass().getSimpleName();
+      String message = error.getMessage();
+      if (message == null || message.isBlank()) {
+         return Text.raw(type);
+      }
+
+      return localized ? Text.join(": ", List.of(type, Text.of(error))) : Text.raw(type + ": " + message);
    }
 
    /** Validates the trigger files of a load without applying anything, with the default chain limits. */
@@ -433,7 +489,8 @@ public final class TriggerManager {
 
    public void resourcePack(Player player, String status) {
       try {
-         this.fire(TriggerType.RESOURCE_PACK, player, null, false, "", Map.of("pack_status", status), trigger -> trigger.matchesPackStatus(status));
+         this.fire(TriggerType.RESOURCE_PACK, player, null, false, "", Map.of("pack_status", status),
+            trigger -> trigger.matchesPackStatus(status) ? null : Text.of("runtime.history.skipped.packStatus", "status", status));
       } catch (Exception e) {
          this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
       }
@@ -489,10 +546,16 @@ public final class TriggerManager {
       ConditionContext conditionContext = new ConditionContext(player.getUsername(), lower(previous), null, false, player::hasPermission, "",
          player.getUniqueId(), protocol(player), locale(player), brand(player));
       List<String> cancelling = new ArrayList<>();
+      String event = TriggerType.SERVER_CONNECT.id;
       for (Trigger trigger : listening) {
          ChainRun run = null;
          try {
-            if (!trigger.matchesServers(previous, target) || this.evaluate(trigger, player, conditionContext) != null) {
+            if (!trigger.matchesServers(previous, target)) {
+               this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, serversSkipped(previous, target));
+               continue;
+            }
+
+            if (!this.admitted(trigger, player, conditionContext, event)) {
                continue;
             }
 
@@ -502,12 +565,14 @@ public final class TriggerManager {
 
             run = new ChainRun(current.chain(), trigger, conditionContext);
             run.takeRun();
+            this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
             this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
          } catch (StackOverflowError overflow) {
             if (run != null) {
                this.outOfStack(run, trigger);
             }
          } catch (Exception e) {
+            this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
             this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
          }
       }
@@ -516,11 +581,14 @@ public final class TriggerManager {
    }
 
    private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra) {
-      this.fire(type, player, previousServer, firstJoin, authMethod, extra, trigger -> true);
+      this.fire(type, player, previousServer, firstJoin, authMethod, extra, trigger -> null);
    }
 
+   /**
+    * @param unwanted for each trigger, why this event does not concern it (recorded as a skip), or null when it does
+    */
    private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
-                     java.util.function.Predicate<Trigger> wanted) {
+                     java.util.function.Function<Trigger, Text> unwanted) {
       Live current = this.live;
       List<Trigger> listening = current.set().get(type);
       if (listening.isEmpty()) {
@@ -543,29 +611,39 @@ public final class TriggerManager {
          ChainRun run = null;
          try {
             if (type == TriggerType.SERVER_SWITCH && !trigger.matchesServers(previousServer, currentServer)) {
+               this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, serversSkipped(previousServer, currentServer));
                continue;
             }
 
-            if (!wanted.test(trigger)) {
+            Text notForIt = unwanted.apply(trigger);
+            if (notForIt != null) {
+               this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, notForIt);
                continue;
             }
 
-            if (this.evaluate(trigger, player, conditionContext) != null) {
+            if (!this.admitted(trigger, player, conditionContext, type.id)) {
                continue;
             }
 
             // each trigger an event starts is the root of its own chain, with its own run budget and stop flag
             run = new ChainRun(current.chain(), trigger, conditionContext);
             run.takeRun();
+            this.record(trigger.name(), player, type.id, RunHistory.Outcome.RAN, null);
             this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
          } catch (StackOverflowError overflow) {
             if (run != null) {
                this.outOfStack(run, trigger);
             }
          } catch (Exception e) {
+            this.record(trigger.name(), player, type.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
             this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
          }
       }
+   }
+
+   /** M20: a move the trigger's from / to did not ask for. */
+   private static Text serversSkipped(String from, String to) {
+      return Text.of("runtime.history.skipped.servers", "from", from == null || from.isEmpty() ? "-" : from, "to", to == null || to.isEmpty() ? "-" : to);
    }
 
    /**
@@ -601,10 +679,12 @@ public final class TriggerManager {
 
       ExecutionContext withArguments = context.withValues(Map.of("command_args", args));
       List<String> cancelling = new ArrayList<>();
+      String event = TriggerType.COMMAND.id;
       for (Trigger trigger : listening) {
          ChainRun run = null;
          try {
-            if (!trigger.matchesCommand(text) || this.evaluate(trigger, player, conditionContext) != null) {
+            // M20: a command the trigger does not watch is not recorded: that would be every command every player types
+            if (!trigger.matchesCommand(text) || !this.admitted(trigger, player, conditionContext, event)) {
                continue;
             }
 
@@ -614,12 +694,14 @@ public final class TriggerManager {
 
             run = new ChainRun(current.chain(), trigger, conditionContext);
             run.takeRun();
+            this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
             this.runActions(trigger, (trigger.arguments() ? withArguments : context).withChain(new ChainContext(run, this, List.of(trigger.name()))));
          } catch (StackOverflowError overflow) {
             if (run != null) {
                this.outOfStack(run, trigger);
             }
          } catch (Exception e) {
+            this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
             this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
          }
       }
@@ -641,18 +723,42 @@ public final class TriggerManager {
       }
    }
 
-   /** The conditions first, then the limits, the same for an event and for a call. @return null when it may start */
-   private Refusal evaluate(Trigger trigger, Player player, ConditionContext conditions) {
-      if (!trigger.condition().test(conditions)) {
-         return Refusal.CONDITIONS;
+   /**
+    * The conditions first, then the limits, the same for an event and for a call. The conditions are evaluated once,
+    * through {@link Condition#failure}, so the reason the history gives is the decision itself (a {@code chance} roll
+    * is not rolled again to explain it).
+    *
+    * @return null when it may start
+    */
+   private Decision evaluate(Trigger trigger, Player player, ConditionContext conditions) {
+      String failed = trigger.condition().failure(conditions);
+      if (failed != null) {
+         return new Decision(Refusal.CONDITIONS, Text.of("runtime.history.skipped.conditions", "condition", failed));
       }
 
       if (trigger.limited() && !this.store.tryClaim(player.getUniqueId(), trigger.stateKey(), trigger.cooldownMillis(), trigger.maxTimes())) {
-         boolean spent = trigger.maxTimes() > 0 && this.store.runCount(player.getUniqueId(), trigger.stateKey()) >= trigger.maxTimes();
-         return spent ? Refusal.MAX_TIMES : Refusal.COOLDOWN;
+         int runs = this.store.runCount(player.getUniqueId(), trigger.stateKey());
+         if (trigger.maxTimes() > 0 && runs >= trigger.maxTimes()) {
+            return new Decision(Refusal.MAX_TIMES, Text.of("runtime.history.skipped.maxTimes", "count", runs, "max", trigger.maxTimes()));
+         }
+
+         return new Decision(Refusal.COOLDOWN, Text.of("runtime.history.skipped.cooldown", "cooldown", duration(trigger.cooldownMillis())));
       }
 
       return null;
+   }
+
+   /**
+    * M20: the conditions and limits for an event, recorded when they refuse. @return true when the trigger may start
+    */
+   private boolean admitted(Trigger trigger, Player player, ConditionContext conditions, String event) {
+      Decision decision = this.evaluate(trigger, player, conditions);
+      if (decision == null) {
+         return true;
+      }
+
+      this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, decision.detail());
+      return false;
    }
 
    private void runActions(Trigger trigger, ExecutionContext context) {
@@ -670,6 +776,8 @@ public final class TriggerManager {
    }
 
    private boolean handleIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue, ActionSequence handler) {
+      // M20: recorded whether or not the trigger has a handler for it
+      this.recordIssue(trigger, context, issue);
       if (handler == null) {
          // Keep the legacy ActionSequence fallback logging path when no trigger-local handler exists.
          return false;
@@ -692,6 +800,24 @@ public final class TriggerManager {
       return true;
    }
 
+   /** M20: an action of a running trigger failed or threw. */
+   private void recordIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue) {
+      try {
+         Player player = context == null ? null : context.player();
+         // a trigger another trigger started ran on 'chain', even though its context carries the first event's values
+         boolean chained = context != null && context.chain() instanceof ChainContext link && link.path().size() > 1;
+         String event = chained ? TriggerType.CHAIN.id : context == null ? "" : context.argument("trigger");
+         com.bachcter.velocityconduit.actions.ActionOutcome outcome = issue.outcome();
+         Text detail = outcome.error() != null
+            ? Text.of("runtime.history.failed.error", "action", actionName(issue.action()), "error", errorText(outcome.error()))
+            : Text.of("runtime.history.failed.action", "action", actionName(issue.action()),
+               "reason", outcome.text() != null ? outcome.text() : Text.raw(outcome.message() == null ? "" : outcome.message()));
+         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, detail);
+      } catch (RuntimeException ignored) {
+         // never let the history stop the failure handlers
+      }
+   }
+
    private static String actionName(com.bachcter.velocityconduit.actions.Action action) {
       if (action instanceof CommandAction command) {
          return switch (command.mode()) {
@@ -705,6 +831,23 @@ public final class TriggerManager {
 
       if (action instanceof com.bachcter.velocityconduit.actions.RunRandomAction) {
          return "run_random";
+      }
+
+      // the action's 'type:' as written in the YAML, where the class name does not spell it
+      if (action instanceof com.bachcter.velocityconduit.actions.MessageSelfAction) {
+         return "message";
+      }
+
+      if (action instanceof com.bachcter.velocityconduit.actions.SetVarAction) {
+         return "set_var";
+      }
+
+      if (action instanceof com.bachcter.velocityconduit.actions.ClearTitleAction) {
+         return "clear_title";
+      }
+
+      if (action instanceof com.bachcter.velocityconduit.actions.ResourcePackAction) {
+         return "resource_pack";
       }
       String name = action.getClass().getSimpleName();
       return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
@@ -833,18 +976,20 @@ public final class TriggerManager {
          Map<String, String> variables = Map.of("trigger", TriggerType.INTERVAL.id, "first_join", "false", "previous_server", "", "auth_method", "");
          ExecutionContext context = new ExecutionContext(player, variables::get);
          ConditionContext conditions = new ConditionContext(player.getUsername(), lower(server), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
-         if (this.evaluate(trigger, player, conditions) != null) {
+         if (!this.admitted(trigger, player, conditions, TriggerType.INTERVAL.id)) {
             return;
          }
 
          run = new ChainRun(current.chain(), trigger, conditions);
          run.takeRun();
+         this.record(trigger.name(), player, TriggerType.INTERVAL.id, RunHistory.Outcome.RAN, null);
          this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
       } catch (StackOverflowError overflow) {
          if (run != null) {
             this.outOfStack(run, trigger);
          }
       } catch (Exception e) {
+         this.record(trigger.name(), player, TriggerType.INTERVAL.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
          this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
       }
    }
@@ -928,12 +1073,19 @@ public final class TriggerManager {
 
    private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers, Map<String, String> extra) {
       if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers))) {
+         this.record(trigger.name(), null, type.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.proxyConditions", "players", onlinePlayers));
          return;
       }
 
       Map<String, String> variables = new java.util.HashMap<>(extra);
       variables.put("trigger", type.id);
-      this.runActions(trigger, ExecutionContext.forProxy(variables::get));
+      this.record(trigger.name(), null, type.id, RunHistory.Outcome.RAN, null);
+      try {
+         this.runActions(trigger, ExecutionContext.forProxy(variables::get));
+      } catch (RuntimeException e) {
+         this.record(trigger.name(), null, type.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
+         throw e;
+      }
    }
    // ---------------------------------------------------------------- chains
    /** A 'run_trigger' step or a 'then' entry of the trigger whose link is given. */
@@ -964,32 +1116,42 @@ public final class TriggerManager {
       // looked up now, in the live set, so a reload between the call and a retry is honoured
       TriggerSet set = this.live.set();
       String caller = from.path().get(from.path().size() - 1);
+      String chain = TriggerType.CHAIN.id;
       Trigger target = set.find(targetName);
       if (target == null) {
+         this.record(targetName, context.player(), chain, RunHistory.Outcome.STOPPED, Text.of("log.trigger.chainMissing", "target", targetName, "caller", caller));
          this.abort(run, Messages.server("log.trigger.chainMissing", "target", targetName, "caller", caller));
          return;
       }
 
       if (!target.listensToChain()) {
+         this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED, Text.of("log.trigger.chainNoEvent", "target", target.name(), "caller", caller));
          this.abort(run, Messages.server("log.trigger.chainNoEvent", "target", target.name(), "caller", caller));
          return;
       }
 
       if (tried == 0 && !run.takeRun()) {
+         this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED,
+            Text.of("runtime.history.stopped.limit", "limit", Text.of("log.trigger.limitRuns", "count", run.settings().maxRuns()), "caller", caller));
          this.limit(run, Messages.server("log.trigger.limitRuns", "count", run.settings().maxRuns()));
          return;
       }
 
       List<String> path = extend(from.path(), target.name());
       if (set.graph().depthOf(path) > run.settings().maxDepth()) {
+         this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED,
+            Text.of("runtime.history.stopped.limit", "limit", Text.of("log.trigger.limitDepth", "count", run.settings().maxDepth()), "caller", caller));
          this.limit(run, Messages.server("log.trigger.limitDepth", "count", run.settings().maxDepth()));
          return;
       }
 
-      Refusal refusal = this.evaluate(target, context.player(), run.conditions());
-      if (refusal == null) {
+      Decision decision = this.evaluate(target, context.player(), run.conditions());
+      if (decision == null) {
+         this.record(target.name(), context.player(), chain, RunHistory.Outcome.RAN, Text.of("runtime.history.ran.chain", "caller", caller));
          this.start(run, target, path, context);
-      } else if (refusal.mayChange && tried < run.settings().retries()) {
+      } else if (decision.refusal().mayChange && tried < run.settings().retries()) {
+         this.record(target.name(), context.player(), chain, RunHistory.Outcome.SKIPPED,
+            Text.of("runtime.history.skipped.retry", "reason", decision.detail(), "delay", duration(run.settings().retryDelayMillis()), "caller", caller));
          this.scheduler.schedule(run.settings().retryDelayMillis(), () -> {
             try {
                this.attempt(from, targetName, context, tried + 1);
@@ -1000,7 +1162,7 @@ public final class TriggerManager {
             }
          });
       } else {
-         this.refused(from, target, context, refusal);
+         this.refused(from, target, context, decision);
       }
    }
 
@@ -1014,7 +1176,7 @@ public final class TriggerManager {
             } catch (StackOverflowError overflow) {
                this.outOfStack(run, target);
             } catch (Exception e) {
-               this.onError.accept(Messages.server("log.trigger.failedTarget", "target", target.name(), "file", target.file()), e);
+               this.chainFailed(target, context, e);
             }
          });
          return;
@@ -1025,12 +1187,18 @@ public final class TriggerManager {
       } catch (StackOverflowError overflow) {
          this.outOfStack(run, target);
       } catch (Exception e) {
-         this.onError.accept(Messages.server("log.trigger.failedTarget", "target", target.name(), "file", target.file()), e);
+         this.chainFailed(target, context, e);
       }
    }
 
+   private void chainFailed(Trigger target, ExecutionContext context, Exception e) {
+      this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
+      this.onError.accept(Messages.server("log.trigger.failedTarget", "target", target.name(), "file", target.file()), e);
+   }
+
    /** The call was refused for good (no retry left, or one that cannot help). */
-   private void refused(ChainContext from, Trigger target, ExecutionContext context, Refusal refusal) {
+   private void refused(ChainContext from, Trigger target, ExecutionContext context, Decision decision) {
+      Refusal refusal = decision.refusal();
       ChainRun run = from.run();
       ChainGraph graph = this.live.set().graph();
       String head = null;
@@ -1046,6 +1214,9 @@ public final class TriggerManager {
       }
 
       String caller = from.path().get(from.path().size() - 1);
+      // M20: the target did not start; outside a loop that also stops the chain, and the history says so
+      this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.SKIPPED,
+         Text.of(head == null ? "runtime.history.skipped.chainStopped" : "runtime.history.skipped.chainLoop", "reason", decision.detail(), "caller", caller));
       if (head == null) {
          this.abort(run, Messages.server("log.trigger.chainRefused", "target", target.name(), "caller", caller, "reason", Messages.server(refusal.reason)));
       } else if (!ChainGraph.key(head).equals(ChainGraph.key(target.name()))) {
@@ -1072,6 +1243,13 @@ public final class TriggerManager {
       String message = Messages.server("log.trigger.outOfStack", "rootLabel", run.rootLabel(), "target", trigger.name(), "file", trigger.file());
       if (run.abort()) {
          this.onError.accept(message, null);
+         try {
+            ConditionContext who = run.conditions();
+            this.history.record(trigger.name(), who == null ? null : who.playerId(), who == null ? null : who.username(),
+               TriggerType.CHAIN.id, RunHistory.Outcome.STOPPED, Text.of("runtime.history.stopped.outOfStack"));
+         } catch (StackOverflowError | RuntimeException ignored) {
+            // the stack is still too tight to record it: the console line above already says it
+         }
       }
    }
 

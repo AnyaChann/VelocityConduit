@@ -115,6 +115,7 @@ All `/velocityconduit` (`/vc`) commands need `velocityconduit.admin`.
 |---|---|
 | `/vc reload` | Reload `config.yaml`, commands and triggers. |
 | `/vc triggers` | List the active triggers. |
+| `/vc history [trigger <name> \| player <name>]` | What the triggers did recently, and why one did not run. |
 | `/vc editor` | Open the chat editor. |
 | `/vc weditor start` · `stop` · `status` · `check` | Start, stop, inspect or troubleshoot the web editor. |
 | `/vc state reset <player> [trigger]` | Reset a player's `once` / `cooldown` / `max_times` counters. |
