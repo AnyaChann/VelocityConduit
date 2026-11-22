@@ -17,7 +17,7 @@ tools/check/run.sh      # Linux/macOS
 powershell -File tools/check/run.ps1   # Windows
 ```
 
-CI runs the same suite on every push to `main` and every pull request (`.github/workflows/checks.yml`).
+CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`).
 
 ## Adding a command type, action, condition or trigger event
 

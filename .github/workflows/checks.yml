@@ -1,4 +1,4 @@
-# M17d: the whole regression suite (tools/check/run.sh) on every push to main and every pull request.
+# M17d: the whole regression suite (tools/check/run.sh) on every push to master and every pull request.
 # It is the same run a person starts by hand: Maven build, the sources compiled against Adventure 5.2.0, every Java check,
 # the jsdom and Chromium checks of the web editor against the dev mock server, and the runtime checks on Adventure
 # 4.26.1 and 5.2.0. The Node checks are required here (VC_REQUIRE_NODE_CHECKS=1): a missing tool fails the run instead
@@ -7,7 +7,7 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
