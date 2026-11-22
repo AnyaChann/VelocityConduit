@@ -30,6 +30,12 @@ Bản xem trước chỉ mang tính mô tả. Nó không bao giờ gửi tin nh�
 
 Các lỗi do máy chủ phát hiện được liệt kê trong phần Review và đánh dấu tại trường liên quan. Bản nháp có lỗi không thể áp dụng. Bản nháp chứa hành động console hoặc backend đặc quyền cần chạy lệnh dùng một lần `/velocityconduit weditor apply <code> confirm` trong console của proxy.
 
+## Lần chạy gần đây
+
+Trang của một trigger kết thúc bằng **Lần chạy gần đây**: những gì đã xảy ra với nó gần đây, mới nhất trước. Mỗi dòng cho biết nó **đã chạy**, bị **bỏ qua** (kèm lý do: điều kiện không đạt, đúng như bạn đã viết; thời gian chờ; `once` / `max_times` đã dùng hết; một lượt chuyển server mà `from` / `to` không yêu cầu), bị **lỗi** (action nào, và vì sao) hay chuỗi của nó bị **dừng**, cho người chơi nào và ở sự kiện nào. Cùng một quyết định lặp lại được gộp thành một dòng kèm số lần; di chuột lên thời gian để xem lần đầu và lần cuối. Khi chưa ghi nhận gì, mục này cho biết trigger có đang được nạp không và nó chờ những sự kiện nào.
+
+Mục này được tải khi bạn mở nó và khi bạn bấm **Làm mới**. Plugin chỉ giữ các quyết định mới nhất về mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Từ chat hoặc console, `/velocityconduit history` cho xem cùng nội dung.
+
 ## Xuất và nhập
 
 **Xuất** và **Nhập** (đầu Explorer) chuyển định nghĩa, file hoặc cả bộ giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).

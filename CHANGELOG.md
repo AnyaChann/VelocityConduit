@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Trigger run history (M20a)
+### Trigger run history (M20)
 
 "Why didn't my trigger run?" now has an answer without reading the console: `/velocityconduit history` shows what the triggers did recently, newest first.
 
@@ -10,7 +10,8 @@
 - `/velocityconduit history trigger <name>` and `player <name>` narrow it down. For a trigger with nothing recorded it says whether the trigger is loaded and which events it waits for. `clear` empties it.
 - The same decision repeated is one line with a count (`×12`), so a busy `interval` trigger cannot push everything else out. At most 500 lines, kept in memory: the history survives `reload`, not a proxy restart, and never writes player names to disk.
 - A `chance` condition is rolled once: the reason shown is the roll that decided.
-- English and Vietnamese. New check: `M20HistoryCheck`.
+- **In Weditor**, every trigger's page ends with a folded **Recent runs** section: the same history for that trigger, with the reason under each line and the count of merged repeats. It loads when you open it and when you press Refresh, never on its own.
+- English and Vietnamese, in chat and in Weditor; a Wiki section on the Commands and Triggers page. New check: `M20HistoryCheck`; `web-browser-acceptance.cjs` covers Recent runs.
 
 ### Fixed
 

@@ -167,6 +167,19 @@ public final class WebServer {
       this.importLimiter = new RateLimiter(10, 60_000L, clock);
    }
 
+   /** M20b: the trigger run history, and the triggers that are loaded right now; null until the plugin wires them. */
+   private volatile com.bachcter.velocityconduit.triggers.RunHistory runHistory;
+   private volatile java.util.function.Supplier<List<com.bachcter.velocityconduit.triggers.Trigger>> loadedTriggers = List::of;
+   /** M20b: how many entries one trigger's history answer holds at most. */
+   static final int HISTORY_LIMIT = 50;
+
+   /** M20b: where GET /api/history reads from. */
+   public void setRunHistory(com.bachcter.velocityconduit.triggers.RunHistory history,
+                             java.util.function.Supplier<List<com.bachcter.velocityconduit.triggers.Trigger>> triggers) {
+      this.runHistory = history;
+      this.loadedTriggers = triggers == null ? List::of : triggers;
+   }
+
    /** Facts about the running proxy for suggestions and condition tests; {@link LiveFacts#NONE} when unknown. */
    public void setLiveFacts(LiveFacts facts) {
       this.live = facts == null ? LiveFacts.NONE : facts;
@@ -605,6 +618,66 @@ public final class WebServer {
    }
 
    /**
+    * M20b: one trigger's recent run history ({@code ?trigger=<name>}), newest first, at most {@link #HISTORY_LIMIT}.
+    * Read-only and from memory; browse permission, like the rest of the read-only views. Each entry's detail is sent as
+    * its English text plus {@code {key, params}}, so the page shows it in the reader's language. The answer also says
+    * whether the trigger is loaded and which events it listens to, so an empty history can say why.
+    */
+   private void handleHistory(HttpExchange exchange, EditorActor actor) throws IOException {
+      if (!EditorPermission.canBrowse(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      String name = parseQuery(exchange.getRequestURI().getRawQuery()).getOrDefault("trigger", "").trim();
+      if (name.isEmpty() || name.length() > 128) {
+         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.historyTrigger"));
+         return;
+      }
+
+      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("trigger", name);
+      out.put("available", history != null);
+      com.bachcter.velocityconduit.triggers.Trigger loaded = null;
+      for (com.bachcter.velocityconduit.triggers.Trigger trigger : this.loadedTriggers.get()) {
+         if (trigger.name().equalsIgnoreCase(name)) {
+            loaded = trigger;
+            break;
+         }
+      }
+
+      out.put("loaded", loaded != null);
+      out.put("events", loaded == null ? List.of() : loaded.on().stream().map(type -> type.id).sorted().toList());
+      out.put("capacity", com.bachcter.velocityconduit.triggers.RunHistory.CAPACITY);
+      List<Map<String, Object>> entries = new ArrayList<>();
+      if (history != null) {
+         out.put("since", history.since());
+         java.util.function.Predicate<com.bachcter.velocityconduit.triggers.RunHistory.Entry> filter = com.bachcter.velocityconduit.triggers.RunHistory.forTrigger(name);
+         out.put("total", history.count(filter));
+         for (com.bachcter.velocityconduit.triggers.RunHistory.Entry entry : history.newest(filter, HISTORY_LIMIT)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("first", entry.first());
+            row.put("last", entry.last());
+            row.put("count", entry.count());
+            row.put("outcome", entry.outcome().id());
+            row.put("event", entry.event());
+            // a name only, never the id: the page has no use for it
+            row.put("player", entry.player());
+            row.put("message", entry.detail() == null ? null : entry.detail().english());
+            row.put("text", entry.detail() == null ? null : entry.detail().toJson());
+            entries.add(row);
+         }
+      } else {
+         out.put("since", 0L);
+         out.put("total", 0);
+      }
+
+      out.put("entries", entries);
+      this.send(exchange, 200, out, null);
+   }
+
+   /**
     * M17c: the Wiki reference (command types, action types, events, conditions, placeholders) built from the registries.
     * Read-only and from memory: no file, no definition, nothing privileged. It changes only on restart or when an
     * integration changes state, so it carries an ETag and answers 304 to a matching If-None-Match.
@@ -950,6 +1023,12 @@ public final class WebServer {
       if (path.equals("/api/reference")) {
          this.requireMethod(exchange, method, "GET");
          this.handleReference(exchange, actor);
+         return;
+      }
+
+      if (path.equals("/api/history")) {
+         this.requireMethod(exchange, method, "GET");
+         this.handleHistory(exchange, actor);
          return;
       }
 

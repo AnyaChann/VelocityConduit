@@ -187,6 +187,8 @@ public class VelocityConduit {
          this.logger::warn
       );
       this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
+      // M20b: the "Recent runs" section beside a trigger
+      this.webServer.setRunHistory(this.triggerManager.history(), () -> this.triggerManager.current().all());
       this.webServer.setLanguages(this.configManager::getLanguages);
       // Removes long-gone players from the trigger state when state.prune-after is set. The setting is read on every
       // run, so a reload that changes it needs no rescheduling; with the default (off) a run does nothing.

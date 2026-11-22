@@ -778,6 +778,77 @@ waitForServer(function () { (async () => {
     await dctx.close();
   }
 
+  // ---- M20b: Recent runs beside a trigger ----
+  // Fetched when the section is opened and by Refresh only; every outcome renders with its reason; an empty history
+  // says whether the trigger is loaded and what it waits for; the reasons follow the language.
+  {
+    const hctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const hp = await hctx.newPage();
+    hp.on('pageerror', e => errors.push(String(e)));
+    let historyFetches = 0;
+    hp.on('request', req => { if (req.url().indexOf('/api/history') >= 0) historyFetches++; });
+    await hp.goto(base + '/dev-login');
+    await hp.waitForSelector('#workspace:not(.hidden)');
+    await hp.click('.tab[data-kind="triggers"]');
+    const openTrigger = async name => {
+      await hp.locator('#list').getByText(name, { exact: true }).first().click();
+      await hp.waitForSelector('#detail h2:has-text("' + name + '")');
+    };
+    await openTrigger('on-join');
+    check(await hp.locator('#detail #history-fold').count() === 1 && !(await hp.evaluate(() => document.getElementById('history-fold').open)),
+      'a trigger has a Recent runs section, folded at first');
+    check(historyFetches === 0, 'nothing is fetched while Recent runs is folded', String(historyFetches));
+    await hp.click('#history-fold > summary');
+    await hp.waitForSelector('#history-body .history-row');
+    await hp.waitForTimeout(250);
+    check(historyFetches === 1, 'opening Recent runs fetches the history exactly once', String(historyFetches));
+    const rows = await hp.evaluate(() => Array.from(document.querySelectorAll('#history-body .history-row')).map(r => ({
+      outcome: (r.querySelector('.history-outcome') || {}).textContent, badge: (r.querySelector('.history-outcome') || {}).className,
+      player: (r.querySelector('.history-player') || {}).textContent, event: (r.querySelector('.history-event') || {}).textContent,
+      count: (r.querySelector('.history-count') || {}).textContent || '', detail: (r.querySelector('.history-detail') || {}).textContent || '',
+      title: (r.querySelector('time') || {}).title || ''
+    })));
+    check(rows.length === 6 && rows.map(r => r.outcome).join() === 'ran,skipped,failed,skipped,stopped,ran',
+      'every outcome is listed, newest first', JSON.stringify(rows.map(r => r.outcome)));
+    check(rows[1].detail === 'condition not met: server: [survival]' && rows[1].count === '×3' && /\b3 times\b/.test(rows[1].title) && /warn/.test(rows[1].badge),
+      'a skip shows its reason, the merge count and, on hover, how often and when', JSON.stringify(rows[1]));
+    check(rows[2].detail === "action connect failed: the server 'lobby' is offline" && /err/.test(rows[2].badge)
+      && rows[4].detail.indexOf('chain.max-runs (32) reached') === 0 && rows[4].event === 'chain',
+      'a failed action and a stopped chain show what and why', JSON.stringify([rows[2], rows[4]]));
+    check(rows[0].detail === '' && rows[0].player === 'Alex' && rows[0].event === 'join' && /ok/.test(rows[0].badge), 'a run has no reason line');
+
+    await hp.evaluate(axeSource);
+    const axeHistory = await hp.evaluate(async () => await axe.run(document.getElementById('history-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeHistory.violations.length === 0, 'axe: no WCAG A/AA violation in Recent runs',
+      axeHistory.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+
+    await hp.click('#history-refresh');
+    await hp.waitForTimeout(300);
+    check(historyFetches === 2, 'Refresh fetches it again', String(historyFetches));
+    await hp.waitForTimeout(1500);
+    check(historyFetches === 2, 'and nothing refreshes it on a timer', String(historyFetches));
+
+    // the open section stays open on the next trigger, and an empty history says why
+    await openTrigger('after-welcome');
+    await hp.waitForSelector('#history-body .history-empty');
+    check(/listens|runs on: chain/i.test(await hp.locator('#history-body').innerText()),
+      'a loaded trigger with nothing recorded names the events it waits for', await hp.locator('#history-body').innerText());
+    await openTrigger('on-leave');
+    await hp.waitForSelector('#history-body .history-empty');
+    check(/not loaded/.test(await hp.locator('#history-body').innerText()), 'a switched-off trigger says it is not loaded, so it cannot run');
+
+    await openTrigger('on-join');
+    await hp.selectOption('#locale-select', 'vi');
+    await hp.waitForFunction(() => document.documentElement.lang === 'vi');
+    await hp.click('#history-refresh');
+    await hp.waitForFunction(() => /bỏ qua/.test((document.querySelector('#history-body') || {}).textContent || ''));
+    const viDetail = await hp.locator('#history-body .history-row').nth(1).locator('.history-detail').innerText();
+    check(viDetail === 'điều kiện không đạt: server: [survival]' && /Lần chạy gần đây/.test(await hp.locator('#history-fold > summary').innerText()),
+      'in Vietnamese the section, the outcome and the reason are translated; the condition stays as written', viDetail);
+    await hp.selectOption('#locale-select', 'en');
+    await hctx.close();
+  }
+
   // ---- the Explorer: smart fold-all, drag/keyboard width, the slim rail and Ctrl+B ----
   {
     const ectx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });

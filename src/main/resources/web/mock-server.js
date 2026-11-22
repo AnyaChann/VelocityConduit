@@ -604,6 +604,30 @@ function matchesIfNoneMatch(header, etag) {
   });
 }
 
+// M20b: a stand-in for WebServer.handleHistory. on-join has one entry of every outcome; a disabled trigger is not loaded;
+// every other loaded trigger has nothing yet. Texts come as English plus { key, params }, as the plugin sends them.
+var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
+function mockHistory(res, name) {
+  if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
+  var entry = store.triggers[name];
+  var loaded = !!entry && entry.enabled !== false;
+  var now = Date.now();
+  function row(ago, count, outcome, player, event, key, params, english) {
+    return { first: now - ago - (count - 1) * 60000, last: now - ago, count: count, outcome: outcome, event: event, player: player,
+      message: english, text: key ? { key: key, params: params } : null };
+  }
+  var entries = name !== "on-join" ? [] : [
+    row(20000, 1, "ran", "Alex", "join", null, null, null),
+    row(45000, 3, "skipped", "Bea", "join", "runtime.history.skipped.conditions", { condition: "server: [survival]" }, "condition not met: server: [survival]"),
+    row(90000, 1, "failed", "Alex", "join", "runtime.history.failed.action", { action: "connect", reason: { key: "raw", params: { text: "the server 'lobby' is offline" } } }, "action connect failed: the server 'lobby' is offline"),
+    row(120000, 2, "skipped", "Cy", "join", "runtime.history.skipped.cooldown", { cooldown: "10m" }, "on cooldown (10m between runs)"),
+    row(300000, 1, "stopped", "Alex", "chain", "runtime.history.stopped.limit", { limit: { key: "log.trigger.limitRuns", params: { count: "32" } }, caller: "on-join" }, "chain.max-runs (32) reached (called by 'on-join'); the rest of this branch did not run"),
+    row(600000, 1, "ran", "Bea", "join", null, null, null)
+  ];
+  return send(res, 200, { trigger: name, available: true, loaded: loaded, events: loaded ? (entry.on || []).slice().sort() : [], capacity: 500,
+    since: MOCK_STARTED, total: entries.length, entries: entries });
+}
+
 function api(req, res, url, session, body) {
   var parts = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent); // drop "api"
   var method = req.method;
@@ -1095,6 +1119,7 @@ http.createServer(function (req, res) {
           ] });
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
+      if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"));
       if (p === "/api/live") return send(res, 200, { available: true, servers: ["lobby", "minigames", "survival"], players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
       api(req, res, url, session, body);

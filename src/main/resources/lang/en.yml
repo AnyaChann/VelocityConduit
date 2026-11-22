@@ -1676,6 +1676,7 @@ diag:
     methodAllowed: "method not allowed"
     requestBodyTooLarge: "request body too large"
     internalError: "internal error"
+    historyTrigger: "name one trigger: ?trigger= followed by its name (at most 128 characters)"
     youDoHavePermissionUse: "you do not have permission to use the configuration editor"
     tooManyAttempts: "too many attempts"
     invalidExpiredPairingLink: "invalid or expired pairing link"
@@ -1845,6 +1846,25 @@ diag:
     lastSeenFormat: "last_seen must be a comparison with a duration, such as \"> 7d\" or \"< 1h\" (> >= < <=), not '{value}'"
 
 ui:
+  history:
+    couldNotLoad: "Could not load the history."
+    empty: "Nothing recorded for this trigger since {since}."
+    hint: "What happened to this trigger lately: when it ran, and why it did not. The newest {capacity} decisions about all triggers are kept in memory, repeats merged; a proxy restart empties them."
+    listens: "It runs on: {events}. It shows up here once one of those happens."
+    loading: "Loading the history…"
+    notLoaded: "This trigger is not loaded right now (it is switched off, or its file has errors), so it cannot run."
+    outcome:
+      failed: "failed"
+      ran: "ran"
+      skipped: "skipped"
+      stopped: "stopped"
+    proxy: "proxy"
+    refresh: "Refresh"
+    repeated: "×{count}"
+    shown: "The newest {shown} of {total}."
+    times: "{count} times · first {first} · last {last}"
+    title: "Recent runs"
+    unavailable: "The run history is not available on this server."
   integrationNeeds: "Needs {name}: {state}"
   count:
     rule:

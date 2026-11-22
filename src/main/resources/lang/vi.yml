@@ -1674,6 +1674,7 @@ diag:
     methodAllowed: "phương thức không được phép"
     requestBodyTooLarge: "phần thân yêu cầu quá lớn"
     internalError: "lỗi nội bộ"
+    historyTrigger: "hãy nêu một trigger: ?trigger= rồi đến tên của nó (tối đa 128 ký tự)"
     youDoHavePermissionUse: "bạn không có quyền dùng trình soạn cấu hình"
     tooManyAttempts: "quá nhiều lần thử"
     invalidExpiredPairingLink: "liên kết ghép nối không hợp lệ hoặc đã hết hạn"
@@ -1843,6 +1844,25 @@ diag:
     lastSeenFormat: "last_seen phải là phép so sánh với một khoảng thời gian, như \"> 7d\" hoặc \"< 1h\" (> >= < <=), không phải '{value}'"
 
 ui:
+  history:
+    couldNotLoad: "Không tải được lịch sử."
+    empty: "Chưa ghi nhận gì về trigger này từ {since}."
+    hint: "Những gì đã xảy ra với trigger này gần đây: khi nào nó chạy, và vì sao nó không chạy. {capacity} quyết định mới nhất về mọi trigger được giữ trong bộ nhớ, lần lặp lại được gộp; khởi động lại proxy sẽ xoá chúng."
+    listens: "Nó chạy khi: {events}. Nó sẽ xuất hiện ở đây khi một trong các sự kiện đó xảy ra."
+    loading: "Đang tải lịch sử…"
+    notLoaded: "Trigger này hiện không được nạp (đang tắt, hoặc file của nó có lỗi), nên nó không thể chạy."
+    outcome:
+      failed: "lỗi"
+      ran: "đã chạy"
+      skipped: "bỏ qua"
+      stopped: "dừng"
+    proxy: "proxy"
+    refresh: "Làm mới"
+    repeated: "×{count}"
+    shown: "{shown} mục mới nhất trong {total}."
+    times: "{count} lần · lần đầu {first} · lần cuối {last}"
+    title: "Lần chạy gần đây"
+    unavailable: "Máy chủ này không có lịch sử chạy."
   integrationNeeds: "Cần {name}: {state}"
   count:
     rule:

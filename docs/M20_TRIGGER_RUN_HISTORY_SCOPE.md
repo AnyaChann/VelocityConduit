@@ -1,6 +1,6 @@
 # M20 — Trigger Run History: Scope
 
-**Status:** Drafted 2026-11-22. Decisions in section 6 taken the same day (proposed defaults; the owner can change any of them before M20b). **M20a implemented 2026-11-22.** M20b (Weditor) not started.
+**Status:** Drafted 2026-11-22. Decisions in section 6 taken the same day (proposed defaults; the owner can change any of them before M20b). **M20a and M20b implemented 2026-11-22.**
 **Milestone:** M20, following M19 (`1.2.0-beta.10`).
 **Audience:** Project owner, Developer, QA.
 **Primary outcome:** an admin can answer "did my trigger run, and if not, why?" without reading the console or reproducing the event: every trigger decision (ran, skipped and why, an action failed, a chain stopped) is kept in a short in-memory history, shown by `/velocityconduit history` and, in M20b, beside the trigger in Weditor.
@@ -38,11 +38,13 @@ A trigger engine's first support question is "why didn't it run?". Before M20 th
 4. `/velocityconduit history [trigger <name> | player <name> | clear]`, permission `velocityconduit.admin` like the rest of the root: the newest 15 matching entries, newest first, one line each (time, outcome, trigger, player, event, reason, `×N` for merged entries) with hover text for the first and last time. Asked about a trigger with no entries, it says whether that trigger is loaded and which events it listens to. Console and chat, English and Vietnamese.
 5. Check: `M20HistoryCheck` drives the real `TriggerManager` with fake players (as `M17ICheck` does) through every outcome above, the merge rule, the capacity bound, the `chance` single-evaluation rule and the chat command's rendering.
 
-### M20b — Weditor: "Recent runs" beside the trigger — not started
+### M20b — Weditor: "Recent runs" beside the trigger — implemented 2026-11-22
 
 1. `GET /api/history?trigger=<name>`: the trigger's entries, details rendered in the session's language; read-only, browse permission.
 2. A foldable **Recent runs** section on the trigger's detail page, fetched when it is opened and by a refresh button (never on a timer), with the same "not loaded / listens to" hint when it is empty.
 3. Mock server support and a `web-browser-acceptance.cjs` block; English and Vietnamese; a Wiki section.
+
+**Result.** `WebServer.handleHistory` (`GET /api/history?trigger=`, browse permission, at most 50 entries) sends each entry's times, count, outcome, event and player name (never the id), and its reason as English text plus `{key, params}`, which the page renders with `renderServerText` in the active language; the answer also carries `loaded` and `events` for the empty state. `historyFold` (`app.js`) adds a folded **Recent runs** section at the end of every trigger's detail; its open state is remembered like the Preview fold, it fetches on open and on Refresh only (one request at a time), and each row shows the time (first / last on hover), an outcome badge, the player (or *proxy*), the event, `×N` and the reason. `web-browser-acceptance.cjs` (13 new assertions) covers no fetch while folded, one fetch on open, Refresh, no timer, every outcome, the empty and not-loaded states, Vietnamese and axe-core; it ran green locally (229 passed) with the CI's Playwright 1.63.0 / axe-core 4.14.0, the first local run of the browser checks, M19's included. Wiki: a *Recent runs* section on the Commands and Triggers page (en, vi).
 
 ## 5. Acceptance
 
