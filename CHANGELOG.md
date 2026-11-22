@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.2.0-beta.11 — Trigger run history (Pre-release, 2026-11-22)
+
+M20: see why a trigger ran or did not, from chat, the console or beside the trigger in Weditor.
+
+### Upgrade notes (from 1.2.0-beta.10)
+
+- Nothing has to change: no new setting, no new YAML vocabulary, and `config.yaml`, command/trigger files and `state.json` are untouched. The history lives in memory only.
+- If an `on_failure` / `on_error` handler compares `%failed_action%` with `messageself`, `setvar`, `cleartitle` or `resourcepack`, use `message`, `set_var`, `clear_title` or `resource_pack` instead (see "Fixed" below).
 
 ### Trigger run history (M20)
 
