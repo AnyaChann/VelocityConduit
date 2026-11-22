@@ -604,8 +604,17 @@ public class M10eCheck {
                && css.contains("@media (max-width: 640px)"),
             "backup history uses a responsive per-file timeline without a global Graph view");
 
-         String app = raw(harness, "GET /app.js", host);
-         check(app.startsWith("HTTP/1.1 200"), "the bundled app.js is served");
+         // M22: the page script is every /js file index.html loads, each fetched raw from the server
+         String indexPage = raw(harness, "GET /", host);
+         StringBuilder script = new StringBuilder();
+         boolean served = true;
+         for (String path : WebSources.scriptPaths(indexPage)) {
+            String part = raw(harness, "GET " + path, host);
+            served &= part.startsWith("HTTP/1.1 200");
+            script.append(part).append('\n');
+         }
+         String app = script.toString();
+         check(served, "every bundled script file is served");
          check(!uiText(app, "function renderBackupGraph(host, payload)")
                && !app.contains("/api/backups/history?kind=")
                && !app.contains("backup-graph-list")

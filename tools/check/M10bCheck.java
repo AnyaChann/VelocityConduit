@@ -427,12 +427,20 @@ public class M10bCheck {
          HttpResponse<String> index = harness.getRaw("/");
          check(index.statusCode() == 200 && index.body().contains("Web Editor"), "the index page is served");
          check(String.valueOf(index.headers().firstValue("Content-Security-Policy").orElse("")).contains("default-src 'none'"), "a restrictive CSP is sent");
-         HttpResponse<String> app = harness.getRaw("/app.js");
-         check(app.statusCode() == 200, "the bundled script is served");
-         check(app.body().contains("cache: \"no-store\""),
+         // M22: the page script is every /js file index.html loads, each fetched from the server
+         StringBuilder script = new StringBuilder();
+         boolean served = true;
+         for (String path : WebSources.scriptPaths(index.body())) {
+            HttpResponse<String> part = harness.getRaw(path);
+            served &= part.statusCode() == 200;
+            script.append(part.body()).append('\n');
+         }
+         String app = script.toString();
+         check(served, "every bundled script file is served");
+         check(app.contains("cache: \"no-store\""),
             "the browser bypasses cache for live definition listings");
-         check(app.body().contains("function fetchAllDefinitionPages")
-               && app.body().contains("pageSize=200"),
+         check(app.contains("function fetchAllDefinitionPages")
+               && app.contains("pageSize=200"),
             "the Explorer fetches every API page before grouping definitions by file");
          check(harness.getRaw("/../pom.xml").statusCode() == 404, "path traversal is refused");
          check(harness.getRaw("/secret.txt").statusCode() == 404, "an unknown asset is a 404");

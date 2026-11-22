@@ -419,14 +419,22 @@ public class M10cCheck {
          check(Files.readString(harness.dir.resolve("commands/default.yaml"), StandardCharsets.UTF_8).equals(beforeSequence),
             "editing a sequence invocation command does not write the live YAML before Review & apply");
 
-         HttpResponse<String> app = harness.get("/app.js");
-         check(app.statusCode() == 200 && app.body().contains("renderCommandForm(d.form, d.name, true)")
-               && app.body().contains("sequenceInvocationOnly ? t(\"ui.renderCommandForm.invocationFields\") : t(\"ui.renderCommandForm.commandFields\")")
-               && uiText(app.body(), "Invocation fields") && uiText(app.body(), "Command fields"),
+         // M22: the page script is every /js file index.html loads, each fetched from the server
+         StringBuilder script = new StringBuilder();
+         boolean served = true;
+         for (String path : WebSources.scriptPaths(harness.get("/").body())) {
+            HttpResponse<String> part = harness.get(path);
+            served &= part.statusCode() == 200;
+            script.append(part.body()).append('\n');
+         }
+         String appBody = script.toString();
+         check(served && appBody.contains("renderCommandForm(d.form, d.name, true)")
+               && appBody.contains("sequenceInvocationOnly ? t(\"ui.renderCommandForm.invocationFields\") : t(\"ui.renderCommandForm.commandFields\")")
+               && uiText(appBody, "Invocation fields") && uiText(appBody, "Command fields"),
             "the browser renders sequence invocation fields alongside the action-block editor");
-         check(app.body().contains("select.addEventListener(\"change\", function () { submitForm(name, true); });")
-               && !app.body().contains("select.hidden = true")
-               && app.body().contains("var common = [\"command\", \"aliases\", \"permission\", \"sound\"];"),
+         check(appBody.contains("select.addEventListener(\"change\", function () { submitForm(name, true); });")
+               && !appBody.contains("select.hidden = true")
+               && appBody.contains("var common = [\"command\", \"aliases\", \"permission\", \"sound\"];"),
             "the Type selector stays visible for sequences and switches without sending stale type-specific fields or coercing enabled");
 
          HttpResponse<String> toBroadcast = harness.postJson("/api/commands/builtin/form",

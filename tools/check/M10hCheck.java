@@ -384,7 +384,8 @@ public class M10hCheck {
    private static void staticAssetsRevalidate() throws Exception {
       Harness harness = harness();
       try {
-         for (String path : List.of("/", "/index.html", "/app.js", "/style.css")) {
+         // M22: the page script is split into /js files; the first and the last stand for all of them
+         for (String path : List.of("/", "/index.html", "/js/core.js", "/js/main.js", "/style.css")) {
             HttpResponse<String> response = harness.get(path);
             check(response.statusCode() == 200, path + " is served");
             check(
@@ -404,7 +405,10 @@ public class M10hCheck {
          }
 
          HttpResponse<String> index = harness.get("/");
-         check(index.body().contains("src=\"/app.js\""), "index references JavaScript without a version suffix");
+         check(index.body().contains("src=\"/js/core.js\"") && index.body().contains("src=\"/js/main.js\""), "index references JavaScript without a version suffix");
+         check(harness.get("/app.js").statusCode() == 404 && harness.get("/js/Core.js").statusCode() == 404
+               && harness.get("/js/core.css").statusCode() == 404 && harness.get("/js/nothing-here.js").statusCode() == 404,
+            "only existing /js/<lower-case name>.js script files are served (M22): not the old app.js, nor any other name");
          check(index.body().contains("href=\"/style.css\""), "index references CSS without a version suffix");
          check(!index.body().contains("?v="), "index does not need manually maintained cache-busting versions");
       } finally {

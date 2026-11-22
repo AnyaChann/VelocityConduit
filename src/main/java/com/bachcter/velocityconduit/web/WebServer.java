@@ -170,6 +170,8 @@ public final class WebServer {
    /** M20b: the trigger run history, and the triggers that are loaded right now; null until the plugin wires them. */
    private volatile com.bachcter.velocityconduit.triggers.RunHistory runHistory;
    private volatile java.util.function.Supplier<List<com.bachcter.velocityconduit.triggers.Trigger>> loadedTriggers = List::of;
+   /** M22: the page script files, /js/core.js … : a lower-case name, nothing else. */
+   static final java.util.regex.Pattern SCRIPT_PATH = java.util.regex.Pattern.compile("/js/[a-z][a-z0-9-]{0,40}\\.js");
    /** M20b: how many entries one trigger's history answer holds at most. */
    static final int HISTORY_LIMIT = 50;
 
@@ -2257,9 +2259,9 @@ public final class WebServer {
          if (bytes == null) {
             String resource = switch (path) {
                case "/index.html" -> WEB_ROOT + "/index.html";
-               case "/app.js" -> WEB_ROOT + "/app.js";
                case "/style.css" -> WEB_ROOT + "/style.css";
-               default -> localizedResource(path);
+               // M22: the page script is split into web/js/<name>.js; only a plain lower-case file name is served
+               default -> SCRIPT_PATH.matcher(path).matches() ? WEB_ROOT + path : localizedResource(path);
             };
             if (resource == null) {
                this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.found"));

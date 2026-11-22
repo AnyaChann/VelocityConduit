@@ -3,7 +3,6 @@ import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import com.bachcter.velocityconduit.web.WebViews;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -157,18 +156,10 @@ public class M13F9Check {
       check(com.bachcter.velocityconduit.editor.ConditionProbe.player(conditions, tree, steve).pass(), "the editor's live test uses it too");
    }
 
-   private static String resource(String path) throws Exception {
-      try (InputStream stream = M13F9Check.class.getResourceAsStream(path)) {
-         if (stream == null) {
-            throw new IllegalStateException("missing resource " + path);
-         }
-
-         return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-      }
-   }
 
    private static void pageDrift() throws Exception {
-      String page = resource("/web/app.js");
+      // M22: the packaged page script, every web/js file in load order
+      String page = WebSources.appFromClasspath();
       String[] lines = page.split("\n", -1);
       Map<String, List<String>> groups = new LinkedHashMap<>();
       groups.put("command types", new ArrayList<>(REGISTRIES.commands().ids()));
@@ -188,7 +179,7 @@ public class M13F9Check {
 
             // Three ids of one vocabulary on a line is a list; two inside an array literal is one too.
             if (hits >= 3 || (hits == 2 && lines[index].contains("["))) {
-               offenders.add(group.getKey() + " list at app.js:" + (index + 1) + ": " + lines[index].trim());
+               offenders.add(group.getKey() + " list at line " + (index + 1) + " of the joined page script" + ": " + lines[index].trim());
             }
          }
       }

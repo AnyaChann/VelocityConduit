@@ -271,7 +271,7 @@ public final class M13I18nWikiCheck {
 
    private static void keyCoverage() throws Exception {
       Map<String, String> en = LanguageCatalog.bundled().language("en").orElseThrow().messages();
-      String app = read(WEB.resolve("app.js"));
+      String app = WebSources.app(); // M22: every web/js file in load order
       String html = read(WEB.resolve("index.html"));
       Set<String> used = new LinkedHashSet<>();
       Set<String> missing = new TreeSet<>();
@@ -600,7 +600,7 @@ public final class M13I18nWikiCheck {
 
    /** Step 5: Weditor's own sentences live in the language files; a display property never holds a literal sentence. */
    private static void noHardCodedWebText() throws Exception {
-      String app = read(WEB.resolve("app.js"));
+      String app = WebSources.app(); // M22: every web/js file in load order
       Pattern display = Pattern.compile("(?:\\b(?:text|title|placeholder|confirmLabel|cancelLabel|message|label|detail|hint|kicker)\\s*:|\"aria-label\"\\s*:|\\b(?:toast|errorBox|showAddError|renderDetailMessage)\\(|\\.(?:textContent|title|placeholder)\\s*=)\\s*\\(?\\s*\"([^\"]*)\"");
       Set<String> offenders = new TreeSet<>();
       String[] lines = app.split("\n");
@@ -625,7 +625,7 @@ public final class M13I18nWikiCheck {
    }
 
    private static void selectorAndFallback() throws Exception {
-      String app = read(WEB.resolve("app.js"));
+      String app = WebSources.app(); // M22: every web/js file in load order
       String html = read(WEB.resolve("index.html"));
       check(html.contains("id=\"locale-select\""), "the shell has a language selector");
       check(!app.contains("SUPPORTED_LOCALES") && app.contains("fetch(\"/i18n/index.json\"")

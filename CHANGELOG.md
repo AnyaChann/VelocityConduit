@@ -9,6 +9,12 @@
 - Every colour of the stylesheet is now a theme token (122 hard-coded colours replaced); the dark theme is unchanged.
 - Checked with axe-core in both themes. The browser checks now run the light theme throughout (Playwright pages prefer light) plus a dark pass; they found and fixed three light contrast issues before release (diff text, links on a selected event, the integration "off" badge).
 
+### Internal: the Weditor page script is split (M22)
+
+- The 11,885-line `app.js` is now twenty files in `web/js/` (`core.js` first, one file per screen, `main.js` last), loaded in order by `index.html`. Nothing changes for the page. The browser checks pass with the same counts as before the split.
+- `/app.js` is no longer served; `/js/<name>.js` is. A browser that kept the old page open loads the new files on its next reload.
+- For contributors: see `docs/M22_WEDITOR_SCRIPT_SPLIT_SCOPE.md` for which file holds what, and the one rule a split adds: code that runs while the page loads may only use names from its own or an earlier file.
+
 ## 1.2.0-beta.11 — Trigger run history (Pre-release, 2026-11-22)
 
 M20: see why a trigger ran or did not, from chat, the console or beside the trigger in Weditor.

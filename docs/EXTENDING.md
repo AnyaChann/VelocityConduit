@@ -8,7 +8,7 @@ check proves it.
 
 Every vocabulary lives in one immutable registry. The plugin builds one `RegistrySet` at startup
 (`VelocityConduit`, `RegistrySet.builtIns().build()`) and passes it to the parsers, the trigger runtime, the Chat editor
-(`EditorCommand`) and the web editor (`WebServer` / `WebViews` / `app.js`). The editors render from the registry's
+(`EditorCommand`) and the web editor (`WebServer` / `WebViews` / the page script in `web/js/`). The editors render from the registry's
 metadata, and the parsers ask the registry for each entry's handler. So adding something means registering it once.
 You do not add it to a list in an editor.
 
@@ -29,7 +29,7 @@ Rules (Gate A, checked by `M13F*Check`):
 - Add a built-in to the `addBuiltIns` of its registry. To try something without touching the built-ins (a test, a
   local fork), use `RegistrySet.builtIns().action(…)` / `.command(…)` / `.condition(…)` / `.event(…)` /
   `.triggerField(…)` before `build()`.
-- **Do not** put an id list or an id comparison in `app.js`, `WebViews`, `EditorBrowser` or `EditorCommand`.
+- **Do not** put an id list or an id comparison in the page script (`web/js/*.js`), `WebViews`, `EditorBrowser` or `EditorCommand`.
   `M13F9Check` fails if you do. If an editor needs to know something about a type, add it as metadata on the
   registry entry (a capability, a field flag, a preview) and read that.
 - There is no public API for *other plugins* to register into these registries yet. Extending means changing this

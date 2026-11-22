@@ -27,3 +27,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M19: GitHub-inspired Weditor layout](../M19_WEDITOR_GITHUB_UI_SCOPE.md) — shipped in beta.10: a left navigation rail (a bottom tab bar on phones), an Explorer styled like a code browser with a path breadcrumb, and Review & apply as a side panel with a line-by-line diff, so the Explorer and the editor stay usable while you review.
 - [M20: Trigger run history](../M20_TRIGGER_RUN_HISTORY_SCOPE.md) — every trigger decision (ran, skipped and why, failed, chain stopped) kept in memory and shown by `/velocityconduit history` and, in Weditor, in a Recent runs section beside each trigger.
 - [M21: Light theme](../M21_LIGHT_THEME_SCOPE.md) — a light theme beside the dark one, automatic or chosen; every colour a theme token.
+- [M22: Page script split](../M22_WEDITOR_SCRIPT_SPLIT_SCOPE.md) — `app.js` split into twenty files in `web/js/`; which file holds what, and the load-order rule.

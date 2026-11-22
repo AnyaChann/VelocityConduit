@@ -1,0 +1,888 @@
+"use strict";
+
+// The M10b visual browser plus the M10c block editor and immediate hot Enable/Disable toggle. Vanilla JS, no build step, no CDN.
+// Definition edits use detached drafts. YAML file create/rename/delete use dedicated allow-listed endpoints that
+// validate, back up and reload on the server; the browser sends a basename, never a filesystem path.
+//
+// Shared foundation: page state, the el() DOM helper, translations (t, tn, server texts), the theme, form field controls, the API client (api, draft revisions) and the small formatters every screen uses.
+
+var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, draft: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, awaitingConsoleApply: false, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
+
+var HTML_BOOLEAN_ATTRIBUTES = {
+  allowfullscreen: true, async: true, autofocus: true, autoplay: true, checked: true,
+  controls: true, default: true, defer: true, disabled: true, formnovalidate: true,
+  hidden: true, inert: true, ismap: true, itemscope: true, loop: true, multiple: true,
+  muted: true, nomodule: true, novalidate: true, open: true, playsinline: true,
+  readonly: true, required: true, reversed: true, scoped: true, seamless: true, selected: true
+};
+
+function el(tag, props, children) {
+  var node = document.createElement(tag);
+  if (props) {
+    Object.keys(props).forEach(function (key) {
+      var value = props[key];
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else if (key === "onclick") node.addEventListener("click", value);
+      else if (key === "dataset") Object.keys(value).forEach(function (d) { node.dataset[d] = value[d]; });
+      else if (value === null || value === undefined) return;
+      else if (typeof value === "boolean") {
+        var attributeName = key.toLowerCase();
+        // Only HTML boolean attributes use presence/absence semantics. ARIA and other attributes need
+        // their literal "true"/"false" value; disabled="false" would still disable a control.
+        if (attributeName.indexOf("aria-") === 0 || !Object.prototype.hasOwnProperty.call(HTML_BOOLEAN_ATTRIBUTES, attributeName)) {
+          node.setAttribute(key, String(value));
+        } else if (value) {
+          node.setAttribute(key, "");
+        }
+      } else {
+        node.setAttribute(key, value);
+      }
+    });
+  }
+  (children || []).forEach(function (child) {
+    if (child === null || child === undefined) return;
+    node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  });
+  return node;
+}
+
+// ---- M13a: internationalization -----------------------------------------------------------------
+// The server owns the language list: /i18n/index.json names every language it has (the bundled ones plus any
+// plugins/velocityconduit/lang/<code>.yml an administrator added), and /i18n/<code>.json serves one language's messages
+// as a flat map. Adding a language therefore needs no change here. Nothing is fetched from a translation service. t() looks a key up in the active locale, then in English. A key missing from both is
+// shown as readable words (never as "configs.save"), and the localization check fails the build long before that happens.
+// Values are plain text: they are only ever assigned through textContent or attributes, never parsed as markup.
+var DEFAULT_LOCALE = "en";
+var LOCALE_STORAGE_KEY = "vc-weditor-locale";
+var LOCALE_CODE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/;
+// M21: the theme. Automatic (nothing stored) follows the system through prefers-color-scheme in style.css; Light and
+// Dark are an explicit choice, stored in this browser like the language and applied before anything is drawn.
+var THEME_STORAGE_KEY = "vc-weditor-theme";
+var THEMES = ["auto", "light", "dark"];
+function storedTheme() {
+  try {
+    var value = window.localStorage ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
+    return value === "light" || value === "dark" ? value : "auto";
+  } catch (ignored) { return "auto"; }
+}
+function applyTheme(theme) {
+  if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
+  else document.documentElement.removeAttribute("data-theme");
+}
+function setTheme(theme) {
+  try {
+    if (window.localStorage) {
+      if (theme === "light" || theme === "dark") window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+      else window.localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  } catch (ignored) {}
+  applyTheme(theme);
+  renderThemeToggle();
+}
+function nextTheme(theme) { return THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; }
+// Named in full so the language check can see each key is used.
+function themeName(theme) {
+  if (theme === "light") return t("shell.theme.light");
+  if (theme === "dark") return t("shell.theme.dark");
+  return t("shell.theme.auto");
+}
+function renderThemeToggle() {
+  var button = document.getElementById("theme-toggle");
+  if (!button) return;
+  var theme = storedTheme();
+  var label = t("shell.themeButton", { current: themeName(theme), next: themeName(nextTheme(theme)) });
+  button.setAttribute("data-theme-choice", theme);
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+applyTheme(storedTheme());
+// languages: [{ code, name }] from the server; English alone until (or unless) the list loads.
+var I18N = { locale: DEFAULT_LOCALE, bundles: Object.create(null), loading: Object.create(null), languages: [{ code: DEFAULT_LOCALE, name: "English" }] };
+
+function availableLocale(code) {
+  return I18N.languages.some(function (language) { return language.code === code; });
+}
+
+function normalizeLocale(raw) {
+  var code = String(raw || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!code) return null;
+  if (availableLocale(code)) return code;
+  var base = code.split("-")[0];
+  return availableLocale(base) ? base : null;
+}
+
+// A malformed or missing list leaves English as the only choice; the page still works.
+function installLanguageList(raw) {
+  var seen = Object.create(null);
+  var list = (raw && Array.isArray(raw.languages) ? raw.languages : []).filter(function (language) {
+    if (!language || typeof language.code !== "string" || !LOCALE_CODE.test(language.code) || seen[language.code]) return false;
+    seen[language.code] = true;
+    return true;
+  }).map(function (language) {
+    var name = typeof language.name === "string" && language.name.trim() ? language.name.trim().slice(0, 64) : language.code;
+    return { code: language.code, name: name };
+  });
+  if (!seen[DEFAULT_LOCALE]) list.unshift({ code: DEFAULT_LOCALE, name: "English" });
+  I18N.languages = list;
+  return list;
+}
+
+function fetchLanguageList() {
+  return fetch("/i18n/index.json", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then(function (response) { if (!response.ok) throw new Error("HTTP " + response.status); return response.json(); })
+    .then(installLanguageList)
+    .catch(function (error) { console.warn("The language list could not be loaded; English is used.", error); return I18N.languages; });
+}
+
+// Only the language code is stored: a harmless display preference, never a session, pairing or apply secret.
+function storedLocale() {
+  try { return window.localStorage ? normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY)) : null; }
+  catch (ignored) { return null; }
+}
+
+function storeLocale(locale) {
+  try { if (window.localStorage) window.localStorage.setItem(LOCALE_STORAGE_KEY, locale); } catch (ignored) {}
+}
+
+// An explicit earlier choice wins; otherwise the first supported browser language; otherwise English.
+function preferredLocale() {
+  var stored = storedLocale();
+  if (stored) return stored;
+  var languages = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+  for (var i = 0; i < languages.length; i++) {
+    var match = normalizeLocale(languages[i]);
+    if (match) return match;
+  }
+  return DEFAULT_LOCALE;
+}
+
+function installLocaleBundle(locale, bundle) {
+  if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) return false;
+  var clean = Object.create(null);
+  Object.keys(bundle).forEach(function (key) { if (typeof bundle[key] === "string") clean[key] = bundle[key]; });
+  I18N.bundles[locale] = clean;
+  return true;
+}
+
+function fetchLocaleBundle(locale) {
+  if (I18N.bundles[locale]) return Promise.resolve(true);
+  if (I18N.loading[locale]) return I18N.loading[locale];
+  var request = fetch("/i18n/" + locale + ".json", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then(function (response) { if (!response.ok) throw new Error("HTTP " + response.status); return response.json(); })
+    .then(function (bundle) { return installLocaleBundle(locale, bundle); })
+    .catch(function (error) { console.warn("Locale bundle " + locale + " could not be loaded; English is used instead.", error); return false; })
+    .then(function (ok) { delete I18N.loading[locale]; return ok; });
+  I18N.loading[locale] = request;
+  return request;
+}
+
+// Resolves once English (the fallback) and the requested locale are available; a failed locale falls back to English.
+function loadLocale(locale) {
+  var target = normalizeLocale(locale) || DEFAULT_LOCALE;
+  return fetchLocaleBundle(DEFAULT_LOCALE).then(function () {
+    return target === DEFAULT_LOCALE ? true : fetchLocaleBundle(target);
+  }).then(function (ok) {
+    I18N.locale = ok ? target : DEFAULT_LOCALE;
+    return I18N.locale;
+  });
+}
+
+function i18nLookup(key) {
+  var active = I18N.bundles[I18N.locale];
+  if (active && typeof active[key] === "string") return active[key];
+  var fallback = I18N.bundles[DEFAULT_LOCALE];
+  if (fallback && typeof fallback[key] === "string") return fallback[key];
+  return null;
+}
+
+function humanizeI18nKey(key) {
+  var last = String(key || "").split(".").pop() || "";
+  var words = last.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+}
+
+function formatNumber(value) {
+  try { return new Intl.NumberFormat(I18N.locale).format(value); } catch (ignored) { return String(value); }
+}
+
+function interpolateText(template, params) {
+  return String(template).replace(/\{([A-Za-z0-9_]+)\}/g, function (whole, name) {
+    if (!params || !Object.prototype.hasOwnProperty.call(params, name)) return whole;
+    var value = params[name];
+    if (typeof value === "number") return formatNumber(value);
+    return value === null || value === undefined ? "" : String(value);
+  });
+}
+
+// t("configs.title") or t("configs.default", { value: "8" }). Parameters are inserted as text, never as markup.
+function t(key, params) {
+  var template = i18nLookup(key);
+  if (template === null) {
+    if (window.console && console.warn) console.warn("Missing translation: " + key);
+    return humanizeI18nKey(key);
+  }
+  return interpolateText(template, params);
+}
+
+// Registry display text (event labels, condition phrases, field help, action-list names, trigger settings) arrives from
+// the server in English, because the same text also drives logic such as grouping settings. tx() shows it in the active
+// language at the moment it is displayed: the English catalog lists every registry text under a registry.* key, and the
+// key's translation is used when the active language has one. Anything else is returned unchanged.
+var REGISTRY_INDEX = { bundle: null, map: null };
+function tx(text) {
+  if (text === null || text === undefined) return text;
+  var source = String(text);
+  var english = I18N.bundles[DEFAULT_LOCALE];
+  if (!source || !english || I18N.locale === DEFAULT_LOCALE) return source;
+  if (REGISTRY_INDEX.bundle !== english) {
+    var map = Object.create(null);
+    Object.keys(english).forEach(function (key) {
+      if (key.indexOf("registry.") === 0 && !(english[key] in map)) map[english[key]] = key;
+    });
+    REGISTRY_INDEX.bundle = english;
+    REGISTRY_INDEX.map = map;
+  }
+  var key = REGISTRY_INDEX.map[source.trim()];
+  var active = I18N.bundles[I18N.locale];
+  return key && active && typeof active[key] === "string" ? active[key] : source;
+}
+
+// Core messages (validation problems, editor refusals, API errors) arrive as English text plus { key, params }. In
+// English the server's text is shown as it is; in another language the key is rendered with its parameters (a nested
+// { key, params } is rendered first). A key the language does not translate falls back to the English text.
+function renderServerText(obj) {
+  if (!obj || typeof obj !== "object" || typeof obj.key !== "string") return null;
+  var params = {};
+  var raw = obj.params && typeof obj.params === "object" ? obj.params : {};
+  Object.keys(raw).forEach(function (name) {
+    var value = raw[name];
+    params[name] = value && typeof value === "object" ? (renderServerText(value) || "") : (value === null || value === undefined ? "" : String(value));
+  });
+  if (obj.key === "raw") return String(params.text || "");
+  if (obj.key === "join") {
+    var parts = [];
+    for (var i = 0; Object.prototype.hasOwnProperty.call(params, String(i)); i++) parts.push(params[String(i)]);
+    return parts.join(params.separator || "");
+  }
+  var active = I18N.bundles[I18N.locale];
+  var english = I18N.bundles[DEFAULT_LOCALE];
+  var template = active && typeof active[obj.key] === "string" ? active[obj.key]
+    : (english && typeof english[obj.key] === "string" ? english[obj.key] : null);
+  if (template === null) return null;
+  return interpolateText(template, params);
+}
+
+// A server message ({ message, text }) in the active language; English (or fallback) when it has no key.
+function serverMessage(body, fallback) {
+  var english = body && body.message !== undefined && body.message !== null ? String(body.message) : "";
+  var shown = body ? diagText(body.text, english) : english;
+  return shown ? shown : (fallback === undefined ? "" : fallback);
+}
+
+function diagText(obj, fallback) {
+  if (I18N.locale === DEFAULT_LOCALE || !obj) return fallback;
+  var rendered = renderServerText(obj);
+  return rendered === null ? fallback : rendered;
+}
+
+// A validation row in the active language; the route ("action 2") the server put before the message stays as it is.
+function feedbackDetail(row) {
+  var detail = row && row.detail !== undefined && row.detail !== null ? String(row.detail) : "";
+  if (!row || !row.text) return detail;
+  var message = diagText(row.text, null);
+  if (message === null) return detail;
+  var where = row.where ? String(row.where) : "";
+  return where && detail.indexOf(where + ": ") === 0 ? where + ": " + message : message;
+}
+
+// The same lookup under a second name, for the few functions that keep a local variable called "t" (a trigger).
+function i18nT(key, params) { return t(key, params); }
+
+// Plural-aware lookup: key.one / key.few / key.other ... chosen by the locale's plural rules; {count} is always available.
+function tn(key, count, params) {
+  var category = "other";
+  try { category = new Intl.PluralRules(I18N.locale).select(count); } catch (ignored) { category = count === 1 ? "one" : "other"; }
+  var merged = Object.assign({ count: count }, params || {});
+  if (i18nLookup(key + "." + category) !== null) return t(key + "." + category, merged);
+  return t(key + ".other", merged);
+}
+
+// Static shell text in index.html carries data-i18n="key" (text) and data-i18n-attr="attr:key;attr:key" (attributes).
+function applyStaticTranslations(root) {
+  var scope = root || document;
+  Array.prototype.forEach.call(scope.querySelectorAll("[data-i18n]"), function (node) {
+    node.textContent = t(node.getAttribute("data-i18n"));
+  });
+  Array.prototype.forEach.call(scope.querySelectorAll("[data-i18n-attr]"), function (node) {
+    String(node.getAttribute("data-i18n-attr")).split(";").forEach(function (pair) {
+      var at = pair.indexOf(":");
+      if (at <= 0) return;
+      var attribute = pair.slice(0, at).trim();
+      var key = pair.slice(at + 1).trim();
+      if (/^(?:aria-[a-z]+|title|placeholder|alt)$/.test(attribute) && key) node.setAttribute(attribute, t(key));
+    });
+  });
+  if (!root) {
+    document.documentElement.setAttribute("lang", I18N.locale);
+    document.title = t("shell.documentTitle");
+    // the theme button's label names the current and the next theme, not just "Theme"
+    renderThemeToggle();
+  }
+}
+
+function renderLocalePicker() {
+  var select = document.getElementById("locale-select");
+  if (!select) return;
+  select.textContent = "";
+  I18N.languages.forEach(function (language) {
+    // Each language is named in its own language (meta.name in its file) so it can be found whatever the current locale is.
+    var option = el("option", { value: language.code, lang: language.code, text: language.name });
+    if (language.code === I18N.locale) option.selected = true;
+    select.appendChild(option);
+  });
+  select.value = I18N.locale;
+  // One language needs no picker.
+  var picker = select.closest ? select.closest(".locale-picker") : null;
+  if (picker) picker.classList.toggle("hidden", I18N.languages.length < 2);
+}
+
+// Switching language re-renders only the localized views from in-memory state. It never refetches definitions, touches the
+// Commands/Triggers draft, discards the Configs values being edited, or sends anything to the server.
+function setLocale(locale) {
+  var target = normalizeLocale(locale) || DEFAULT_LOCALE;
+  storeLocale(target);
+  return loadLocale(target).then(function (active) {
+    applyStaticTranslations();
+    renderLocalePicker();
+    // M19d: applyStaticTranslations just reset the top bar's section breadcrumb to its static fallback text;
+    // syncWorkspaceTabs is what redraws it (and the rail's active state) from the current, language-independent state.
+    if (state.session) syncWorkspaceTabs();
+    labelExplorerResizer();
+    // The session clock pill (and its "+ 15 minutes") is built once and then only ticks; rebuild it in the new language.
+    var clockHost = document.getElementById("session-clock-host");
+    if (clockHost) { clockHost.remove(); paintSessionClock(); }
+    if (state.session) renderSession();
+    else if (state.gateKey) gateT(state.gateKey, state.gateRetry);
+    else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
+    if (state.configsOpen && state.configSnapshot) renderConfigs();
+    if (state.helpOpen) renderWikiView();
+    // Commands/Triggers: the Explorer and the draft banner redraw from memory. The open definition is read again (a
+    // GET, no draft change) only when nothing typed is waiting to be saved, so a language switch never loses input.
+    if (state.session && state.listBody) renderList(state.listBody);
+    if (state.session) renderDraftPanel();
+    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !hasUnsavedInput()) refreshDetail();
+    return active;
+  });
+}
+
+function initI18n() {
+  return fetchLanguageList().then(function () { return loadLocale(preferredLocale()); }).then(function () {
+    applyStaticTranslations();
+    renderLocalePicker();
+    labelExplorerResizer();
+  }, function () {
+    applyStaticTranslations();
+    renderLocalePicker();
+  });
+}
+
+// Free-text fields (chat messages, titles, MOTD lines, anything MiniMessage) are shown as a wrapping, auto-growing
+// textarea instead of a one-line input, so long text stays fully visible while editing. Real line breaks are kept
+// exactly as stored (multi-line messages are normal): Enter inserts a new line, Ctrl/Cmd+Enter saves the command form.
+var LONG_TEXT_KEY = /(^|[-_.])(message|msg|text|title|subtitle|actionbar|motd|reason|line|description|format|prefix|suffix)s?($|[-_.])/i;
+function isLongTextSpec(spec) {
+  if (!spec) return false;
+  if (LONG_TEXT_KEY.test(String(spec.key || ""))) return true;
+  return /minimessage|chat text|&-code|motd/i.test(String(spec.help || ""));
+}
+// Browsers with CSS field-sizing (Chrome/Edge 123+, Safari 26+) size the textarea to its content natively, including
+// programmatic value changes and the moment the form becomes visible. Everywhere else a JS fallback does the same.
+var NATIVE_FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
+// Long-text fields (message, title, MOTD...) can be tall, so they are listed after every short field; the relative order
+// inside each group is the server's own.
+function orderFieldSpecs(specs) {
+  var list = specs || [];
+  var short = list.filter(function (spec) { return !isLongTextSpec(spec); });
+  var long = list.filter(function (spec) { return isLongTextSpec(spec); });
+  return short.concat(long);
+}
+function autoGrowTextarea(node) {
+  if (NATIVE_FIELD_SIZING || !node || node.tagName !== "TEXTAREA") return;
+  node.style.height = "auto";
+  // scrollHeight is 0 while the form is hidden or detached; keep height:auto so CSS min-height applies, and the
+  // ResizeObserver below grows it again as soon as it is shown.
+  if (node.scrollHeight > 0) node.style.height = (node.scrollHeight + 2) + "px";
+}
+// Two-way scroll sync between a long-text textarea and its Server view. The two panes wrap text differently, so they
+// are kept at the same relative position (0% = top, 100% = bottom) rather than the same pixel offset. A lock marks the
+// pane that was just moved from code so its own scroll event is not echoed back, which would make the panes fight.
+function linkLinePreviewScroll(area, box) {
+  var lock = null;
+  function hold(target) {
+    lock = target;
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { if (lock === target) lock = null; });
+    else lock = null;
+  }
+  function range(node) { return node.scrollHeight - node.clientHeight; }
+  function follow(from, to) {
+    from.addEventListener("scroll", function () {
+      if (lock === from) return;
+      var fromMax = range(from);
+      var toMax = range(to);
+      if (fromMax <= 0 || toMax <= 0) return;
+      hold(to);
+      to.scrollTop = (from.scrollTop / fromMax) * toMax;
+    });
+  }
+  follow(area, box);
+  follow(box, area);
+  return {
+    // Called just before the Server view is rebuilt: rebuilding resets its scroll, which must not move the textarea.
+    lockBox: function () { hold(box); },
+    // Called right after the rebuild: put the Server view back at the textarea's relative position.
+    align: function () {
+      var areaMax = range(area);
+      var boxMax = range(box);
+      box.scrollTop = areaMax > 0 && boxMax > 0 ? (area.scrollTop / areaMax) * boxMax : 0;
+    }
+  };
+}
+// Keep a small line-numbered "Server view" under a long-text textarea. It is created lazily, once the textarea has
+// been attached, so every caller that builds the field the usual way gets it without further changes.
+function syncLinePreview(node) {
+  if (!node || node.tagName !== "TEXTAREA" || !node.classList.contains("field-textarea")) return;
+  var box = node._linePreview;
+  if (!box) {
+    if (!node.parentNode) return;
+    box = el("div", { class: "field-linepreview", "aria-hidden": "true" });
+    node.parentNode.insertBefore(box, node.nextSibling);
+    node._linePreview = box;
+    node._lpSync = linkLinePreviewScroll(node, box);
+  }
+  node._lpSync.lockBox();
+  box.textContent = "";
+  if (!node.value) { box.hidden = true; return; }
+  box.hidden = false;
+  mcParseLines(node.value).forEach(function (segs, i) {
+    var cell = el("span", { class: "lp-t" });
+    if (segs.length) mcAppendSegments(cell, segs);
+    else cell.textContent = "\u00a0";
+    box.appendChild(el("div", { class: "lp-row" }, [el("span", { class: "lp-n", text: String(i + 1) }), cell]));
+  });
+  node._lpSync.align();
+}
+function scheduleAutoGrow(node) {
+  if (!node || node.tagName !== "TEXTAREA") return;
+  syncLinePreview(node);
+  autoGrowTextarea(node);
+  if (window.requestAnimationFrame) window.requestAnimationFrame(function () { syncLinePreview(node); autoGrowTextarea(node); });
+}
+// Build the control for one schema field: a textarea for long text, a plain text input otherwise.
+function createFieldControl(spec, props, value) {
+  var v = value === undefined || value === null ? "" : String(value);
+  if (!isLongTextSpec(spec)) {
+    if (v !== "") props.value = v;
+    return el("input", props);
+  }
+  var attrs = {};
+  Object.keys(props).forEach(function (k) { if (k !== "type") attrs[k] = props[k]; });
+  attrs["class"] = "field-textarea";
+  attrs.rows = "2";
+  attrs.wrap = "soft";
+  attrs.spellcheck = "false";
+  attrs.autocomplete = "off";
+  var area = el("textarea", attrs);
+  if (v !== "") { area.value = v; area.defaultValue = v; }
+  area.addEventListener("input", function () { autoGrowTextarea(area); syncLinePreview(area); });
+  area.addEventListener("focus", function () { autoGrowTextarea(area); });
+  if (!NATIVE_FIELD_SIZING && window.ResizeObserver) {
+    // Fires once when observed and again whenever the width changes or the field goes from hidden to visible, which
+    // are exactly the moments a height measured earlier becomes wrong (the edit form is filled while still laying out).
+    var lastWidth = -1;
+    new ResizeObserver(function () {
+      var w = area.clientWidth;
+      if (w !== lastWidth) { lastWidth = w; autoGrowTextarea(area); }
+    }).observe(area);
+  }
+  scheduleAutoGrow(area);
+  return area;
+}
+window.addEventListener("resize", function () {
+  Array.prototype.forEach.call(document.querySelectorAll("textarea.field-textarea"), autoGrowTextarea);
+});
+
+// The server names a change by its enum (ADDED, REMOVED, CHANGED); the badge says it in the page's language.
+var REVIEW_CHANGE_KINDS = { ADDED: "ui.renderReview.kind.added", REMOVED: "ui.renderReview.kind.removed", CHANGED: "ui.renderReview.kind.changed" };
+function reviewChangeKind(kind) {
+  var key = REVIEW_CHANGE_KINDS[String(kind || "CHANGED").toUpperCase()];
+  return key ? t(key) : str(kind, "changed");
+}
+
+// Keep native select values as the source of truth, but render the menu in <body> so scrolling
+// panes cannot clip it. Every option remains available in a bounded, independently scrollable list.
+var selectUiSequence = 0;
+function decorateSelect(select) {
+  if (!select || select._selectUiSync) return select;
+  var id = select.id || ("vc-select-" + (++selectUiSequence));
+  var triggerId = id + "-control";
+  var menuId = triggerId + "-listbox";
+  var parent = select.parentNode;
+  var wrapper = el("div", { class: "select-control" });
+  var trigger = el("button", {
+    id: triggerId, type: "button", class: "select-trigger", role: "combobox",
+    "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": menuId
+  });
+  var valueNode = el("span", { class: "select-value" });
+  var chevron = el("span", { class: "select-chevron", "aria-hidden": "true", text: "▾" });
+  trigger.appendChild(valueNode);
+  trigger.appendChild(chevron);
+  if (select.getAttribute("aria-label")) trigger.setAttribute("aria-label", select.getAttribute("aria-label"));
+  if (select.hasAttribute("required") || select.getAttribute("aria-required") === "true") trigger.setAttribute("aria-required", "true");
+
+  // Keep the visible label associated with the actual, keyboard-accessible control.
+  Array.prototype.forEach.call(parent.querySelectorAll("label[for]"), function (label) {
+    if (label.getAttribute("for") === select.id) label.setAttribute("for", triggerId);
+  });
+  parent.insertBefore(wrapper, select);
+  wrapper.appendChild(trigger);
+  wrapper.appendChild(select);
+  select.classList.add("select-native-source");
+  select.setAttribute("aria-hidden", "true");
+  select.tabIndex = -1;
+
+  var menu = null;
+  var optionButtons = [];
+
+  function sync() {
+    var selected = select.options[select.selectedIndex];
+    valueNode.textContent = (selected ? selected.textContent : t("ui.decorateSelect.chooseOption"));
+    trigger.disabled = !!select.disabled;
+    if (select.getAttribute("aria-invalid") === "true") trigger.setAttribute("aria-invalid", "true");
+    else trigger.removeAttribute("aria-invalid");
+    trigger.title = selected ? selected.textContent : "";
+    if (menu) {
+      optionButtons.forEach(function (button, index) {
+        var option = select.options[index];
+        var current = !!option && index === select.selectedIndex;
+        button.setAttribute("aria-selected", String(current));
+        button.classList.toggle("is-selected", current);
+        button.disabled = !!(option && option.disabled);
+      });
+    }
+  }
+
+  function positionMenu() {
+    if (!menu || !menu.isConnected) return;
+    var rect = trigger.getBoundingClientRect();
+    var padding = 8;
+    var preferredMax = Math.min(320, Math.floor(window.innerHeight * 0.55));
+    var estimatedHeight = Math.min(select.options.length * 38 + 8, preferredMax);
+    var below = window.innerHeight - rect.bottom - padding;
+    var above = rect.top - padding;
+    var openAbove = below < Math.min(estimatedHeight, 150) && above > below;
+    var available = openAbove ? above : below;
+    var maxHeight = Math.max(80, Math.min(preferredMax, available));
+    var width = Math.min(rect.width, window.innerWidth - padding * 2);
+    var left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
+    menu.style.left = left + "px";
+    menu.style.width = width + "px";
+    menu.style.maxHeight = maxHeight + "px";
+    menu.style.top = (openAbove ? Math.max(padding, rect.top - Math.min(estimatedHeight, maxHeight) - 4) : rect.bottom + 4) + "px";
+  }
+
+  function closeMenu(restoreFocus) {
+    if (!menu) return;
+    document.removeEventListener("pointerdown", onOutsidePointer, true);
+    document.removeEventListener("keydown", onDocumentKeydown, true);
+    window.removeEventListener("resize", positionMenu);
+    window.removeEventListener("scroll", positionMenu, true);
+    if (menu.parentNode) menu.parentNode.removeChild(menu);
+    menu = null;
+    optionButtons = [];
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.removeAttribute("aria-activedescendant");
+    if (restoreFocus && trigger.isConnected) trigger.focus();
+  }
+
+  function onOutsidePointer(event) {
+    if (!wrapper.contains(event.target) && (!menu || !menu.contains(event.target))) closeMenu(false);
+  }
+
+  function onDocumentKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+    }
+  }
+
+  function choose(option) {
+    if (!option || option.disabled || select.disabled) return;
+    var changed = select.value !== option.value;
+    select.value = option.value;
+    closeMenu(false);
+    sync();
+    if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+    if (trigger.isConnected) trigger.focus();
+  }
+
+  function focusOption(index) {
+    if (!menu || !optionButtons.length) return;
+    var enabled = optionButtons.map(function (button, i) { return { button: button, index: i }; })
+      .filter(function (row) { return !row.button.disabled; });
+    if (!enabled.length) return;
+    var match = enabled.filter(function (row) { return row.index === index; })[0];
+    if (!match) match = index < 0 ? enabled[enabled.length - 1] : enabled[0];
+    match.button.focus();
+    trigger.setAttribute("aria-activedescendant", match.button.id);
+  }
+
+  function openMenu() {
+    if (select.disabled) return;
+    if (menu) { closeMenu(false); return; }
+    menu = el("div", { id: menuId, class: "select-menu", role: "listbox", "aria-label": trigger.getAttribute("aria-label") || id });
+    optionButtons = [];
+    Array.prototype.forEach.call(select.options, function (option, index) {
+      var item = el("button", {
+        id: menuId + "-option-" + index, type: "button", class: "select-option",
+        role: "option", "aria-selected": String(index === select.selectedIndex),
+        text: option.textContent
+      });
+      item.disabled = !!option.disabled;
+      item.classList.toggle("is-selected", index === select.selectedIndex);
+      item.addEventListener("click", function () { choose(option); });
+      item.addEventListener("keydown", function (event) {
+        var activeIndex = optionButtons.indexOf(item);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          focusOption(activeIndex + (event.key === "ArrowDown" ? 1 : -1));
+        } else if (event.key === "Home") {
+          event.preventDefault(); focusOption(0);
+        } else if (event.key === "End") {
+          event.preventDefault(); focusOption(optionButtons.length - 1);
+        } else if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault(); choose(option);
+        }
+      });
+      optionButtons.push(item);
+      menu.appendChild(item);
+    });
+    if (!optionButtons.length) menu.appendChild(el("div", { class: "select-empty", role: "option", "aria-disabled": "true", text: t("ui.decorateSelect.noOptionsAvailable") }));
+    document.body.appendChild(menu);
+    trigger.setAttribute("aria-expanded", "true");
+    positionMenu();
+    document.addEventListener("pointerdown", onOutsidePointer, true);
+    document.addEventListener("keydown", onDocumentKeydown, true);
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    focusOption(select.selectedIndex);
+  }
+
+  trigger.addEventListener("click", function () { openMenu(); });
+  trigger.addEventListener("keydown", function (event) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!menu) openMenu();
+      else focusOption(event.key === "ArrowUp" ? optionButtons.length - 1 : Math.max(0, select.selectedIndex));
+    }
+  });
+  select.addEventListener("change", sync);
+  select._selectUiSync = sync;
+  sync();
+  return select;
+}
+
+function apiError(message, status, kind, body) {
+  var e = new Error(message);
+  e.status = status;
+  e.kind = kind;
+  e.body = body || null;
+  return e;
+}
+
+function statusText(s) {
+  if (s === 403) return t("ui.statusText.youDoNotHave");
+  if (s === 404) return t("ui.statusText.notFoundMayHave");
+  if (s === 409) return t("ui.statusText.draftChangedServerReload");
+  if (s === 429) return t("ui.statusText.tooManyRequestsWait");
+  if (s >= 500) return t("ui.statusText.serverErrorCheckProxy", { s: s });
+  return t("ui.statusText.requestFailed", { s: s });
+}
+
+// Every failure is normalised: kind "network" (status 0, unreachable or timeout) or "http". Anything without a kind is a
+// bug or malformed data on this side and is reported generically by handle().
+function rawApi(path, options) {
+  options = options || {};
+  var startedAt = nowMs();
+  var headers = { "Accept": "application/json" };
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (state.csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = state.csrf;
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+  return fetch(path, {
+    method: options.method || "GET",
+    headers: headers,
+    credentials: "same-origin",
+    // Browsing data is live filesystem state; bypass cached empty listings from older editor sessions.
+    cache: "no-store",
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (response) {
+    clearTimeout(timer);
+    return response.json().catch(function () { return null; }).then(function (body) {
+      if (!response.ok) throw apiError(diagText(body && body.text, body && body.message) || statusText(response.status), response.status, "http", body);
+      var result = body && typeof body === "object" ? body : {};
+      noteAuthenticatedResponse(path, startedAt, result);
+      return result;
+    });
+  }, function (err) {
+    clearTimeout(timer);
+    throw apiError((err && err.name === "AbortError" ? t("ui.rawApi.serverTookTooLong") : t("ui.rawApi.cannotReachServerCheck")), 0, "network");
+  });
+}
+
+// M13F F2: Draft-mutating requests carry the Draft revision this page last saw. The server answers
+// 409 REVISION_CONFLICT when the Draft changed elsewhere (Chat, another tab) and 409 DRAFT_SWITCH_REQUIRED when a
+// different target holds unsaved edits; in both cases nothing was applied. Guarded requests run one at a time so each
+// one sends the revision produced by the previous response instead of racing it.
+var GUARDED_ROUTE = /^\/api\/(commands|triggers)\/([^\/?#]+)\/(?:form|field|actions|trigger|steps|subcommands)(?:[?#].*)?$/;
+var guardedQueue = Promise.resolve();
+
+function safeDecode(text) {
+  try { return decodeURIComponent(text); } catch (ignored) { return text; }
+}
+
+function expectedDraftRevision(plural, encodedName) {
+  var kind = plural === "triggers" ? "trigger" : "command";
+  var name = safeDecode(encodedName).toLowerCase();
+  var draft = state.draft;
+  if (draft && draft.kind === kind && String(draft.name).toLowerCase() === name && typeof draft.revision === "number") return draft.revision;
+  return 0;
+}
+
+function api(path, options) {
+  options = options || {};
+  var match = options.method === "POST" && options.body && typeof options.body === "object" ? GUARDED_ROUTE.exec(path) : null;
+  if (!match) return rawApi(path, options);
+  var run = function () {
+    var body = Object.assign({}, options.body);
+    if (body.revision === undefined) body.revision = expectedDraftRevision(match[1], match[2]);
+    return rawApi(path, Object.assign({}, options, { body: body })).then(function (resp) {
+      if (resp && resp.draft && typeof resp.draft === "object") state.draft = resp.draft;
+      return resp;
+    }, function (error) {
+      noteDraftConflict(error);
+      throw error;
+    });
+  };
+  var result = guardedQueue.then(run, run);
+  guardedQueue = result.then(function () {}, function () {});
+  return result;
+}
+
+// "command" / "trigger" (as the server names a definition's kind) as a translated word.
+function kindWordFor(kind) {
+  var value = String(kind || "").toLowerCase();
+  if (value === "command" || value === "commands") return t("ui.kind.command");
+  if (value === "trigger" || value === "triggers") return t("ui.kind.trigger");
+  return String(kind || "");
+}
+
+// The server's "enabled" / "disabled" state as a translated word.
+function stateWordFor(value) {
+  if (value === "enabled") return t("ui.state.enabled");
+  if (value === "disabled") return t("ui.state.disabled");
+  return str(value, t("ui.common.unknown"));
+}
+
+function noteDraftConflict(error) {
+  var body = error && error.status === 409 && error.body && typeof error.body === "object" ? error.body : null;
+  if (!body) return;
+  if (body.code === "REVISION_CONFLICT") {
+    // Adopt the server's current Draft and reload the definition, so the person sees what changed before repeating
+    // the edit; keeping the stale revision would only fail again, adopting it without a reload would overwrite it.
+    state.draft = body.draft && typeof body.draft === "object" ? body.draft : null;
+    error.draftConflict = true;
+    error.message = t("ui.conflict.revision", { expected: body.expectedRevision, revision: body.revision });
+    setTimeout(function () { renderDraftPanel(); refreshDetail(); loadList(); }, 0);
+  } else if (body.code === "DRAFT_SWITCH_REQUIRED") {
+    var held = body.current || {};
+    var wanted = body.requested || {};
+    error.draftSwitchRequired = true;
+    error.message = t("ui.conflict.switch", {
+      heldKind: held.kind ? kindWordFor(held.kind) : t("ui.conflict.aDefinition"), heldName: str(held.name, "?"),
+      wantedKind: wanted.kind ? kindWordFor(wanted.kind) : t("ui.conflict.anotherDefinition"), wantedName: str(wanted.name, "?")
+    });
+    setTimeout(renderDraftPanel, 0);
+  }
+}
+
+// A message key (index.html shows the same text before the script runs); renderDetailMessage translates it.
+var PLACEHOLDER = "detail.empty";
+
+function str(v, fallback) { return v === null || v === undefined || v === "" ? (fallback === undefined ? "" : fallback) : String(v); }
+function cls(v) { return String(v || "unknown").replace(/[^a-z0-9-]/gi, "") || "unknown"; }
+
+// ---- M12c: backup browser / recovery view --------------------------------------------------
+// The recovery view is read-only until the operator deliberately starts a restore. A restore is never applied from the
+// browser: the server mints a one-time code and the operator confirms it in the proxy console/chat. This view refreshes
+// its file tree and definition list only from the authoritative restore result.
+
+function formatStamp(ms) {
+   var value = Number(ms);
+   if (!isFinite(value) || value <= 0) return t("ui.formatStamp.unknownTime");
+   try { return new Date(value).toLocaleString(); } catch (e) { return String(ms); }
+}
+
+function formatBytes(size) {
+   var value = Number(size);
+   if (!isFinite(value) || value < 0) return "?";
+   if (value < 1024) return value + " B";
+   if (value < 1024 * 1024) return t("ui.formatBytes.kib", { value: (value / 1024).toFixed(1) });
+   return t("ui.formatBytes.mib", { value: (value / (1024 * 1024)).toFixed(1) });
+}
+
+function formatRelative(ms) {
+   var value = Number(ms);
+   if (!isFinite(value) || value <= 0) return "";
+   var seconds = Math.max(0, Math.round((Date.now() - value) / 1000));
+   if (seconds < 45) return t("ui.formatRelative.justNow");
+   var minutes = Math.round(seconds / 60);
+   if (minutes < 60) return tn("ui.time.minutesAgo", minutes);
+   var hours = Math.round(minutes / 60);
+   if (hours < 24) return tn("ui.time.hoursAgo", hours);
+   var days = Math.round(hours / 24);
+   if (days < 30) return tn("ui.time.daysAgo", days);
+   var months = Math.round(days / 30);
+   if (months < 12) return tn("ui.time.monthsAgo", months);
+   var years = Math.round(days / 365);
+   return tn("ui.time.yearsAgo", years);
+}
+
+function formatClock(ms) {
+   var value = Number(ms);
+   if (!isFinite(value) || value <= 0) return t("ui.formatStamp.unknownTime");
+   try { return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return String(ms); }
+}
+
+function backupDayKey(ms) {
+   var value = Number(ms);
+   if (!isFinite(value) || value <= 0) return "unknown";
+   var d = new Date(value);
+   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+}
+
+function formatDayLabel(ms) {
+   var value = Number(ms);
+   if (!isFinite(value) || value <= 0) return t("ui.formatDayLabel.unknownDate");
+   var d = new Date(value), now = new Date();
+   var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+   var startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+   var diff = Math.round((startToday - startDay) / 86400000);
+   if (diff === 0) return t("ui.formatDayLabel.today");
+   if (diff === 1) return t("ui.formatDayLabel.yesterday");
+   try {
+      return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+   } catch (e) { return d.toDateString(); }
+}

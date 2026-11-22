@@ -122,7 +122,8 @@ public final class M13ConfigsCheck {
    private static void weditorTabIntegration() throws Exception {
       String html = Files.readString(Path.of("src/main/resources/web/index.html"), StandardCharsets.UTF_8);
       String css = Files.readString(Path.of("src/main/resources/web/style.css"), StandardCharsets.UTF_8);
-      String app = Files.readString(Path.of("src/main/resources/web/app.js"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+      // M22: the page script, every web/js file in load order
+      String app = WebSources.app();
       check(html.contains("class=\"tab-configs\" id=\"configs-tab\"")
          && html.contains("id=\"configs-host\" class=\"configs hidden\""),
          "Configs uses the same navigation row and a dedicated workspace host");

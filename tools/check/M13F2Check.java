@@ -197,10 +197,8 @@ public class M13F2Check {
    }
 
    private static void webClientContract() throws Exception {
-      String app;
-      try (java.io.InputStream in = M13F2Check.class.getClassLoader().getResourceAsStream("web/app.js")) {
-         app = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-      }
+      // M22: the packaged page script, every web/js file in load order
+      String app = WebSources.appFromClasspath();
 
       check(app.contains("function rawApi(path, options)") && app.contains("function api(path, options)"),
          "api() wraps the raw transport so every caller is guarded");

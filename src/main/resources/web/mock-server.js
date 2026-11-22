@@ -1,6 +1,6 @@
 "use strict";
 // Local mock for the VelocityConduit Web Editor. No dependencies: `node mock-server.js [port]`.
-// Serves index.html/app.js/style.css from this folder and fakes the /api surface in memory, so nothing real is touched.
+// Serves index.html, js/*.js and style.css from this folder and fakes the /api surface in memory, so nothing real is touched.
 //
 //   Fake login : http://localhost:8080/dev-login          (or http://localhost:8080/#pair=dev)
 //   Read-only  : http://localhost:8080/dev-login?role=viewer
@@ -565,7 +565,7 @@ function newSession(res, role) {
   return { sid: sid, headers: { "Set-Cookie": "vc_session=" + sid + "; HttpOnly; Path=/; SameSite=Strict" } };
 }
 
-var STATIC = { "/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css" };
+var STATIC = { "/": "index.html", "/index.html": "index.html", "/style.css": "style.css" };
 var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8" };
 // M13a/M13b: the same narrow shapes WebServer.localizedResource accepts. Locale bundles live next to this file; Wiki pages are
 // authored in docs/wiki and copied into the JAR by Maven, so the mock reads them from the source folder.
@@ -1010,6 +1010,8 @@ http.createServer(function (req, res) {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache, must-revalidate" });
     return res.end(payload);
   }
+  // M22: the page script files, the same names WebServer serves
+  if (/^\/js\/[a-z][a-z0-9-]{0,40}\.js$/.test(p)) STATIC[p] = p.slice(1);
   var localized = localizedFile(p);
   if (STATIC[p] || localized) {
     var file = localized || path.join(__dirname, STATIC[p]);

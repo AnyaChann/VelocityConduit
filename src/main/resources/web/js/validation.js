@@ -1,0 +1,270 @@
+"use strict";
+
+// Server validation shown on the page: field marks, locations and toasts.
+
+// Field marks come from server responses, so any redraw (switching definitions, re-rendering a form) used to drop them
+// until the next Review & apply. Re-apply them silently from the draft's current validation: no toasts, no scrolling,
+// and only for the definition that owns the draft.
+function restoreValidationMarks() {
+  if (!state.draft || !state.detail || !state.canEdit) return;
+  var name = state.detail.name;
+  var kind = state.kind;
+  var detailSeq = state.detailSeq;
+  var seq = state.markSeq = (state.markSeq || 0) + 1;
+  api("/api/draft/review").then(function (body) {
+    if (seq !== state.markSeq || detailSeq !== state.detailSeq || kind !== state.kind) return;
+    if (!body || body.name !== name || !body.validation) return;
+    var contexts = kind === "triggers"
+      ? [{ definition: name, area: "Trigger settings" }, { definition: name, area: "Review validation" }]
+      : [{ definition: name, area: "Review validation" }];
+    (body.validation.feedback || []).forEach(function (row) {
+      var level = String(row && row.level || "").toUpperCase();
+      if (level === "WARNING") level = "WARN";
+      if (level !== "ERROR" && level !== "WARN") return;
+      var target = null;
+      var used = null;
+      for (var i = 0; i < contexts.length && !target; i++) {
+        used = contexts[i];
+        target = findValidationTarget(row, used);
+      }
+      if (!target) return;
+      var key = validationStateKey(used, structuredFieldPath(row) || validationFieldKey(row));
+      markValidationTarget(target, level, key);
+      validationFieldState[key] = { level: level, targetId: target.id };
+    });
+  }).catch(function () { /* marks are a convenience; the Review step still reports everything */ });
+}
+
+// The editor areas are identifiers in the code ("Command fields", "Action form"...); this is their shown name.
+var AREA_KEYS = {
+  "Command fields": "ui.area.commandFields", "Sequence invocation fields": "ui.area.invocationFields", "Action form": "ui.area.actionForm",
+  "Trigger settings": "ui.area.triggerSettings", "Review validation": "ui.area.review", "Steps": "ui.area.steps", "Subcommands": "ui.area.subcommands"
+};
+function areaLabel(area) {
+  return AREA_KEYS[area] ? t(AREA_KEYS[area]) : String(area);
+}
+
+function validationLocation(row, context) {
+  var parts = [];
+  var definition = row && row.definition || context && context.definition || state.detail && state.detail.name || state.selected;
+  var where = row && (row.where || row.route);
+  if (definition) parts.push(String(definition));
+  if (where) parts.push(String(where));
+  if (context && context.area && !where) parts.push(areaLabel(context.area));
+  var file = row && row.file || context && context.file;
+  if (file) parts.push(String(file));
+  return parts.join(" · ");
+}
+
+function validationMessage(row, context) {
+  var level = String(row && row.level || "ERROR").toUpperCase();
+  var location = validationLocation(row, context);
+  var detail = String(row && row.detail ? feedbackDetail(row) : t("ui.validation.failed"));
+  var where = row && (row.where || row.route);
+  if (where && detail.indexOf(String(where) + ": ") === 0) detail = detail.slice(String(where).length + 2);
+  return "[" + level + "] " + (location ? location + ": " : "") + detail;
+}
+
+// M11-T3: the structured field path the parser attached to a problem (for example "command", "on" or
+// "actions.2.message"). It is null when the producer could not map the problem to a field.
+function structuredFieldPath(row) {
+  if (row && typeof row.field === "string" && row.field.trim()) return row.field.trim();
+  return null;
+}
+
+// M11-T3: the one-based action position the server sent for a per-action diagnostic, when it knew it.
+function structuredActionIndex(row) {
+  if (row && typeof row.actionIndex === "number" && row.actionIndex > 0) return row.actionIndex;
+  return null;
+}
+
+// The leaf key of a dotted field path ("actions.2.message" -> "message"); a bare key is returned unchanged.
+function fieldLeafKey(fieldPath) {
+  if (fieldPath === undefined || fieldPath === null) return null;
+  var parts = String(fieldPath).split(".");
+  return parts[parts.length - 1].replace(/^field-/, "").toLowerCase();
+}
+
+function validationFieldKey(row) {
+  // Prefer the structured identity the parser attached. Only fall back to the explicit "field 'name'" phrase for
+  // legacy rows with no structured field. Do not infer from arbitrary prose tokens: "missing required field
+  // 'command'" also contains the English word "message", causing the prior false match.
+  var path = structuredFieldPath(row);
+  if (path) return fieldLeafKey(path);
+  var detail = String(row && row.detail || "");
+  var match = /\bfield\s+['"\`]([a-z][a-z0-9_-]*)['"\`]/i.exec(detail);
+  if (!match) match = /\bmissing\s+(?:required\s+)?field\s+([a-z][a-z0-9_-]*)\b/i.exec(detail);
+  return match ? match[1].toLowerCase() : null;
+}
+
+function findFieldWithin(root, key) {
+  if (!root || !key) return null;
+  var fields = root.querySelectorAll("input, select, textarea");
+  for (var i = 0; i < fields.length; i++) {
+    if (String(fields[i].id || "").toLowerCase() === "field-" + key) return fields[i];
+  }
+  return null;
+}
+
+function findTriggerFieldWithin(root, key) {
+  if (!root || !key) return null;
+  var fields = root.querySelectorAll("input, select, textarea, .trigger-condition-editor");
+  for (var i = 0; i < fields.length; i++) {
+    if (String(fields[i].id || "").toLowerCase() === "trigger-field-" + key) {
+      return fields[i].getClientRects().length ? fields[i] : null;
+    }
+  }
+  return null;
+}
+
+// Deterministic target resolution (M11-T3): structured action index first, then the structured field path, then an
+// explicit API target, then the request's own action index. It never guesses a control from prose (the removed
+// P2/P3/P4 fallbacks); an unmappable diagnostic returns null and is shown verbatim with no target.
+// A diagnostic about a console step ("to-run.5.command") or a subcommand ("subcommands.help.message") targets the field
+// of the open edit form when that very step or child is being edited, otherwise its row. Null when the panel does not
+// show it (not loaded yet, or the key is not a row).
+function nestedValidationTarget(row) {
+  var path = structuredFieldPath(row);
+  var match = path ? /^(to-run|subcommands)\.([^.]+)(?:\.(.+))?$/.exec(path) : null;
+  if (!match) return null;
+  var steps = match[1] === "to-run";
+  var leaf = match[3] ? fieldLeafKey(match[3]) : null;
+  var editing = steps ? nestedState.stepEdit : nestedState.subEdit;
+  if (leaf && editing === match[2]) {
+    var input = document.getElementById((steps ? "step-" : "sub-field-") + leaf);
+    if (input) return input;
+  }
+  return document.getElementById((steps ? "step-row-" : "sub-row-") + match[2]);
+}
+
+// The action list a diagnostic is about: the first segment of its field path when that is one of the trigger's list
+// keys ("on_failure.2.message"), otherwise the primary list.
+function diagnosticListKey(row) {
+  var path = structuredFieldPath(row);
+  var first = path ? String(path).split(".")[0] : "";
+  return first && actionSlotInfo(first) ? first : "actions";
+}
+
+function findValidationTarget(row, context) {
+  context = context || {};
+  var rowActionIndex = structuredActionIndex(row);
+  var key = validationFieldKey(row) || (context.field ? fieldLeafKey(context.field) : null);
+
+  // 0. A problem inside a console step or a subcommand targets that step or child.
+  var nestedTarget = nestedValidationTarget(row);
+  if (nestedTarget) return nestedTarget;
+  // A nested problem whose step or child is not showing has no target: it must never fall back to a block or field of
+  // the top-level definition.
+  var nestedPath = structuredFieldPath(row);
+  if (nestedPath && /^(to-run|subcommands)\./.test(nestedPath)) return null;
+
+  // 1. A per-action diagnostic targets its action block directly, in the list it belongs to. When another action
+  //    list is showing (a trigger's on_failure while the diagnostic is about actions), it targets that list's tab, so
+  //    a block of the wrong list is never marked.
+  if (rowActionIndex !== null) {
+    var rowList = diagnosticListKey(row);
+    if (rowList !== currentActionSlot()) {
+      var listTab = document.getElementById("action-slot-tab-" + rowList);
+      if (listTab) return listTab;
+    }
+    var actionBlock = document.getElementById("action-block-" + rowActionIndex);
+    if (actionBlock) return actionBlock;
+  }
+
+  // 2. Trigger controls that are not plain inputs: the events group and the scope select.
+  if (context.area === "Trigger settings") {
+    if (key === "on" || key === "event" || key === "events") {
+      var events = document.getElementById("trigger-events");
+      if (events) return events;
+    }
+    if (key === "scope") {
+      var scope = document.getElementById("trigger-scope");
+      if (scope) return scope;
+    }
+    var triggerField = findTriggerFieldWithin(document.getElementById("trigger-settings"), key);
+    if (triggerField) return triggerField;
+  }
+
+  // 3. The structured field key, resolved within the editor named by the validation context. Duplicate field IDs
+  // can exist in separate editor panes; document-wide ID/token scans can select a hidden or similarly named field.
+  if (key) {
+    if (context.area === "Command fields") {
+      var commandField = findFieldWithin(document.getElementById("form-fields"), key);
+      if (commandField) return commandField;
+    } else if (context.area === "Action form") {
+      var actionField = findFieldWithin(document.getElementById("action-fields"), key);
+      if (actionField) return actionField;
+    } else {
+      var commandCandidate = findFieldWithin(document.getElementById("form-fields"), key);
+      if (commandCandidate && commandCandidate.getClientRects().length) return commandCandidate;
+      var actionCandidate = findFieldWithin(document.getElementById("action-fields"), key);
+      if (actionCandidate && actionCandidate.getClientRects().length) return actionCandidate;
+    }
+  }
+
+  // 4. API errors with an explicit target are safe only after parser feedback's field mapping was attempted.
+  if (context.targetId) {
+    var explicit = document.getElementById(context.targetId);
+    if (explicit) return explicit;
+  }
+
+  // 5. The request's own action index, for a mutation error with no parser row.
+  if (context.actionIndex !== undefined && context.actionIndex !== null) {
+    var explicitAction = document.getElementById("action-block-" + context.actionIndex);
+    if (explicitAction) return explicitAction;
+  }
+  return null;
+}
+
+function focusValidationTarget(target, context) {
+  if (!target) target = findValidationTarget(null, context);
+  if (!target || !document.body.contains(target)) return;
+  // A diagnostic about another action list opens that list first.
+  if (target.classList && target.classList.contains("slot-tab") && target.getAttribute("aria-pressed") !== "true") target.click();
+  if (target.scrollIntoView) target.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+  target.classList.add("validation-target");
+  setTimeout(function () { if (target && target.classList) target.classList.remove("validation-target"); }, 3000);
+  if (typeof target.focus === "function") target.focus({ preventScroll: true });
+}
+
+function showValidationToasts(validation, context) {
+  clearToasts("validation");
+  clearValidationMarks(context || {});
+  if (!validation) return;
+  var rows = (validation.feedback || []).filter(function (row) {
+    var level = String(row && row.level || "").toUpperCase();
+    return level === "ERROR" || level === "WARN" || level === "WARNING";
+  });
+  if (!rows.length) {
+    if (!validation.ok || Number(validation.errors) > 0) {
+      toast(t("ui.showValidationToasts.validationFailedOpenReview"), "error", function () { review(); }, "validation");
+    }
+    return;
+  }
+
+  // Mark every invalid field (M11-T3): a draft with more than four invalid fields marks all of them, not just the
+  // first four. Each mark is keyed by editor context + field path so a later fix clears only its own field.
+  rows.forEach(function (row) {
+    var level = String(row.level || "ERROR").toUpperCase();
+    var target = findValidationTarget(row, context || {});
+    var fieldPath = structuredFieldPath(row) || validationFieldKey(row);
+    if (target) {
+      var key = validationStateKey(context || {}, fieldPath);
+      markValidationTarget(target, level, key);
+      validationFieldState[key] = { level: level, targetId: target.id };
+    }
+    toast(validationMessage(row, context || {}), level === "ERROR" ? "error" : "warn",
+      target ? function () { focusValidationTarget(target, context || {}); } : null,
+      "validation", target ? target.id : null);
+  });
+}
+
+function showValidation(validation, context) {
+  var hostId = context && context.validationHostId ? context.validationHostId : "validation";
+  var host = document.getElementById(hostId);
+  if (host) {
+    host.textContent = "";
+    host.className = "validation";
+  }
+  showValidationToasts(validation, context);
+}

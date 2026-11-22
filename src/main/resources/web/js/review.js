@@ -1,0 +1,686 @@
+"use strict";
+
+// Drafts: the draft bar, the Review & apply panel, line diffs, confirmation and unsaved-input guards.
+
+// M10d: the pending-changes banner. It is shown whenever the server reports an open detached draft, so the operator can
+// always review and apply it. The browser never writes a file; Review and Confirm invoke the server-side shared apply pipeline.
+function renderDraftPanel() {
+  var panel = document.getElementById("draft-panel");
+  if (!panel) return;
+  panel.textContent = "";
+  syncConfigsDraftLock();
+  if (!state.draft) {
+    panel.classList.add("hidden");
+    syncBannerOffset();
+    // M19c: the draft diff panel has nothing left to show; close it directly rather than looping back through
+    // renderDraftPanel (this branch) via closeDraftDiffPanel.
+    if (state.draftDiffOpen) {
+      state.draftDiffOpen = false;
+      state.draftDiffSeq++;
+      var diffPanel = document.getElementById("draft-diff-panel");
+      if (diffPanel) diffPanel.classList.remove("open");
+    }
+    return;
+  }
+  panel.classList.remove("hidden");
+  panel.appendChild(el("div", { class: "draft-info" }, [
+    el("span", { class: "badge warn", text: t("ui.renderDraftPanel.pendingDraft") }),
+    el("span", { class: "mono draft-file", text: state.draft.file, title: state.draft.file }),
+    el("span", { class: "muted small", text: t("ui.renderDraftPanel.rev", { revision: state.draft.revision, draft: state.draft.state }) })
+  ]));
+  // Compact: Discard is an icon button (its name stays in the tooltip and the accessible name); one button opens and
+  // closes the review panel, which holds the diff, the validation and Confirm & apply.
+  var discardButton = compactIconButton("trash", t("ui.renderDraftPanel.discard"), discard, "danger");
+  discardButton.classList.add("draft-discard");
+  var reviewToggle = el("button", {
+    type: "button",
+    class: "primary btn-sm draft-review-toggle",
+    "aria-expanded": String(!!state.draftDiffOpen),
+    "aria-controls": "draft-diff-panel",
+    onclick: toggleDraftDiffPanel
+  }, [explorerActionIcon("review"), el("span", { text: t("ui.renderDraftPanel.reviewApply") })]);
+  panel.appendChild(el("div", { class: "draft-actions" }, [discardButton, reviewToggle]));
+  syncBannerOffset();
+  // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
+  // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
+  refreshDraftDiffPanel();
+}
+
+// M19c: a persistent, collapsible right-hand panel showing the pending draft's diff beside the still-interactive
+// Explorer/Detail columns, instead of only the full-page Review & apply view (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md).
+// Validation and the apply/confirm step stay on the full page only — this panel's own "Review & apply" opens it.
+function toggleDraftDiffPanel() {
+  if (state.draftDiffOpen) closeDraftDiffPanel();
+  else openDraftDiffPanel();
+}
+
+function openDraftDiffPanel() {
+  if (!state.draft) return;
+  showReviewPanel();
+  review();
+  var panel = document.getElementById("draft-diff-panel");
+  var closeButton = panel && panel.querySelector(".draft-diff-panel-close");
+  if (closeButton) closeButton.focus();
+}
+
+function closeDraftDiffPanel() {
+  hideReview();
+}
+
+// The review lives in the right-hand panel (#review-host is inside it): opening it never moves or hides the
+// Explorer/Detail panes, so an edit in progress there is never disturbed.
+function showReviewPanel() {
+  state.draftDiffOpen = true;
+  var panel = document.getElementById("draft-diff-panel");
+  if (panel) panel.classList.add("open");
+  syncReviewToggle();
+}
+
+function syncReviewToggle() {
+  var toggle = document.querySelector("#draft-panel .draft-review-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", String(!!state.draftDiffOpen));
+}
+
+// Called after every full renderDraftPanel redraw (so after every draft mutation, and on open/close); a no-op
+// while the panel is collapsed or there is no draft, which is what keeps this off a timer and off every keystroke.
+var draftDiffRefreshQueued = false;
+function refreshDraftDiffPanel() {
+  // the one-time console code view stays put until it is closed; only the review itself follows the draft
+  if (!state.draftDiffOpen || !state.draft || state.reviewMode !== "review") return;
+  // one draft save can redraw the draft bar more than once in a row; those redraws share one refetch
+  if (draftDiffRefreshQueued) return;
+  draftDiffRefreshQueued = true;
+  setTimeout(function () {
+    draftDiffRefreshQueued = false;
+    if (state.draftDiffOpen && state.draft && state.reviewMode === "review") review(true);
+  }, 0);
+}
+
+function discard() {
+  showConfirmDialog({
+    title: t("ui.discard.discardPendingDraft"),
+    message: t("ui.discard.allEditsHaveNot"),
+    confirmLabel: t("ui.discard.discardDraft"),
+    cancelLabel: t("ui.discard.keepDraft"),
+    danger: true,
+    onConfirm: discardDraft
+  });
+}
+
+function discardDraft() {
+  api("/api/draft/discard", { method: "POST", body: {} }).then(function () {
+    state.awaitingConsoleApply = false;
+    if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
+    state.draft = null;
+    state.enabledOverrides = Object.create(null);
+    renderDraftPanel();
+    hideReview();
+    loadList();
+    refreshDetail();
+  }).catch(fail);
+}
+
+/**
+ * The review of the pending draft sits above the editor; a Wiki, Backups or Configs page open at the same time would
+ * share the screen with it (and the Explorer stays hidden behind them), so they close first. The draft diff panel
+ * (M19c) shows a subset of the same information, so the full page closes it too rather than showing both at once.
+ */
+function leavePanelsForReview() {
+  if (state.helpOpen) hideHelp();
+  if (state.backupsOpen) hideBackups();
+  if (state.configsOpen) hideConfigs();
+}
+
+function hideReview() {
+  state.reviewSeq++;
+  state.reviewOpen = false;
+  state.reviewMode = null;
+  state.draftDiffOpen = false;
+  var panel = document.getElementById("draft-diff-panel");
+  if (panel) panel.classList.remove("open");
+  syncReviewToggle();
+  saveWorkspace();
+  var host = document.getElementById("review-host");
+  if (!host) return;
+  host.classList.add("hidden");
+  host.textContent = "";
+}
+
+// quiet: a refresh after a draft save while the panel is open — no validation toasts, and a failed load says so in
+// the panel instead of failing the page.
+function review(quiet) {
+  var requestSeq = ++state.reviewSeq;
+  var scroller = document.getElementById("draft-diff-panel-body");
+  if (scroller && state.draftDiffOpen) scroller.setAttribute("aria-busy", "true");
+  api("/api/draft/review").then(function (result) {
+    if (requestSeq !== state.reviewSeq) return;
+    if (scroller) scroller.removeAttribute("aria-busy");
+    if (result.message && !result.name) { hideReview(); toast(serverMessage(result), "error"); return; }
+    renderReview(result, quiet === true);
+  }).catch(function (error) {
+    if (requestSeq !== state.reviewSeq) return;
+    if (scroller) scroller.removeAttribute("aria-busy");
+    if (quiet === true && !(error && error.status === 401)) {
+      var host = document.getElementById("review-host");
+      if (host) { host.classList.remove("hidden"); host.textContent = ""; host.appendChild(el("p", { class: "muted", text: t("ui.draftDiffPanel.couldNotLoad") })); }
+      return;
+    }
+    fail(error);
+  });
+}
+
+// The review step: the semantic diff, the exact text diff and the validation, each parser message linked to the
+// definition/field it came from. Confirm & apply sends only an acknowledgement; the server mints/consumes its one-time code internally and uses the shared save/backup/reload/rollback path.
+// M19c: the head (title, source, revision) and the diff (semantic changes + exact text diff) are shared between
+// the full Review & apply page and the persistent draft diff panel, so the two can never disagree — not a second
+// implementation of either.
+// The detail head's Export buttons: icon-only, the label as accessible name and the hint as tooltip.
+function exportIconButton(id, iconName, label, hint, onClick) {
+  var button = compactIconButton(iconName, label, onClick);
+  button.id = id;
+  button.title = hint || label;
+  return button;
+}
+
+function renderReviewHead(review) {
+  return el("div", { class: "detail-head" }, [
+    el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
+    el("span", { class: "badge src-" + cls(review.origin), text: t("ui.detail.source", { origin: str(review.origin, t("ui.common.unknown")) }) }),
+    el("span", { class: "badge", text: t("ui.renderReview.rev", { revision: review.revision }) })
+  ]);
+}
+
+function renderReviewDiff(review) {
+  var frag = document.createDocumentFragment();
+  var diff = review.diff || { changes: [], lines: [] };
+  frag.appendChild(el("h3", { text: t("ui.renderReview.changes", { summary: (diff.summary || "") }) }));
+  var changes = el("ul", { class: "changes" });
+  (diff.changes || []).forEach(function (change) {
+    changes.appendChild(el("li", { class: "change-" + cls(str(change.kind, "changed")).toLowerCase() }, [
+      el("span", { class: "badge", text: reviewChangeKind(change.kind) }),
+      el("span", { class: "mono", text: change.path }),
+      el("span", { class: "muted mono small", text: (diagText(change.beforeText, change.before) || "—") + " → " + (diagText(change.afterText, change.after) || "—") })
+    ]));
+  });
+  if (!(diff.changes || []).length) changes.appendChild(el("li", { class: "muted", text: t("ui.renderReview.noSemanticChanges") }));
+  frag.appendChild(changes);
+
+  if ((diff.changes || []).length) {
+    // The same diff box as a Backups snapshot: a heading with the +added/−removed line count, then tinted "op text" rows.
+    var lineDiff = renderLineDiff(diff.changes);
+    var diffHead = el("div", { class: "backup-changes-head" }, [el("h3", { text: t("ui.renderReview.exactDiff") })]);
+    if (lineDiff.added || lineDiff.removed) {
+      diffHead.appendChild(diffStat(lineDiff.added, lineDiff.removed));
+    }
+    frag.appendChild(diffHead);
+    frag.appendChild(lineDiff.box);
+  } else if ((diff.lines || []).length) {
+    frag.appendChild(el("h3", { text: t("ui.renderReview.exactDiff") }));
+    var diffBox = el("pre", { class: "diff mono" });
+    diff.lines.forEach(function (line, index) {
+      var mark = String(line).charAt(0);
+      var kind = mark === "+" ? " diff-add" : (mark === "-" ? " diff-del" : (mark === "@" ? " diff-hunk" : ""));
+      var shown = diagText((diff.lineTexts || [])[index], String(line));
+      diffBox.appendChild(el("span", { class: "diff-line" + kind, text: shown || " " }));
+    });
+    frag.appendChild(diffBox);
+  }
+  return frag;
+}
+
+// A line diff of each change, drawn like the Backups snapshot diff: removed lines "- " in red, added lines "+ " in green,
+// unchanged lines of a multi-line value (a MiniMessage message, say) as context, one "@@ path @@" row per change. The
+// server's summary lines put a whole multi-line value on one "~ path: before -> after" line, which hides what changed.
+function diffValueLines(text, value) {
+  var shown = diagText(text, value);
+  if (shown === null || shown === undefined) shown = value === null || value === undefined ? "" : String(value);
+  return String(shown).replace(/\r\n?/g, "\n").split("\n");
+}
+
+function diffLineOps(before, after) {
+  var n = before.length, m = after.length, ops = [];
+  if (n * m > 250000) { // too large to align: show it all as removed, then added
+    before.forEach(function (line) { ops.push(["-", line]); });
+    after.forEach(function (line) { ops.push(["+", line]); });
+    return ops;
+  }
+  var lcs = [], i, j;
+  for (i = 0; i <= n; i++) { lcs.push(new Array(m + 1).fill(0)); }
+  for (i = n - 1; i >= 0; i--) {
+    for (j = m - 1; j >= 0; j--) {
+      lcs[i][j] = before[i] === after[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  i = 0; j = 0;
+  while (i < n && j < m) {
+    if (before[i] === after[j]) { ops.push([" ", before[i]]); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) { ops.push(["-", before[i]]); i++; }
+    else { ops.push(["+", after[j]]); j++; }
+  }
+  for (; i < n; i++) ops.push(["-", before[i]]);
+  for (; j < m; j++) ops.push(["+", after[j]]);
+  return ops;
+}
+
+// The "+added −removed" line count beside a diff heading (Review and Backups). A plain span cannot carry an
+// aria-label, so screen readers get the sentence as offscreen text and skip the terse visible numbers.
+function diffStat(added, removed) {
+  return el("span", { class: "backup-diff-stat mono" }, [
+    el("span", { class: "add", "aria-hidden": "true", text: "+" + added }),
+    el("span", { class: "del", "aria-hidden": "true", text: "−" + removed }),
+    el("span", { class: "offscreen", text: t("ui.renderBackupPreview.linesAddedLinesRemoved", { added: added, removed: removed }) })
+  ]);
+}
+
+function renderLineDiff(changes) {
+  var box = el("pre", { class: "diff mono" });
+  var added = 0, removed = 0;
+  function row(kind, text) { box.appendChild(el("span", { class: "diff-line" + kind, text: text })); }
+  changes.forEach(function (change) {
+    var kind = String(change.kind || "CHANGED").toUpperCase();
+    var before = kind === "ADDED" ? [] : diffValueLines(change.beforeText, change.before);
+    var after = kind === "REMOVED" ? [] : diffValueLines(change.afterText, change.after);
+    row(" diff-hunk", "@@ " + change.path + " @@");
+    var ops = diffLineOps(before, after);
+    // Keep three unchanged lines around each change and fold longer unchanged runs into one row.
+    var keep = ops.map(function (op, index) {
+      if (op[0] !== " ") return true;
+      for (var k = Math.max(0, index - 3); k <= Math.min(ops.length - 1, index + 3); k++) { if (ops[k][0] !== " ") return true; }
+      return false;
+    });
+    var folded = 0;
+    function flushFold() {
+      if (folded) row(" diff-fold", "⋯ " + tn("ui.renderReview.unchangedLines", folded));
+      folded = 0;
+    }
+    ops.forEach(function (op, index) {
+      if (!keep[index]) { folded++; return; }
+      flushFold();
+      if (op[0] === "+") added++; else if (op[0] === "-") removed++;
+      row(op[0] === "+" ? " diff-add" : (op[0] === "-" ? " diff-del" : ""), op[0] + " " + op[1]);
+    });
+    flushFold();
+  });
+  return { box: box, added: added, removed: removed };
+}
+
+function renderReview(review, quiet) {
+  if (!quiet) leavePanelsForReview();
+  state.reviewOpen = true;
+  state.reviewMode = "review";
+  showReviewPanel();
+  saveWorkspace();
+  var host = document.getElementById("review-host");
+  var scroller = document.getElementById("draft-diff-panel-body");
+  var keepScroll = quiet && scroller ? scroller.scrollTop : 0;
+  host.textContent = "";
+  host.classList.remove("hidden");
+  host.appendChild(renderReviewHead(review));
+  host.appendChild(el("p", { class: "muted mono", text: review.file }));
+  if (review.needsConfirmation) {
+    host.appendChild(el("p", { class: "warning", text: t("ui.renderReview.draftContainsPrivilegedConsole", { command: "/velocityconduit weditor apply <code> confirm" }) }));
+  }
+
+  var validation = review.validation || { ok: false, feedback: [] };
+  host.appendChild(el("h3", { text: t("ui.renderReview.validation") }));
+  var vhost = el("div", { class: "validation " + (validation.ok ? "ok" : "error") });
+  var rows = validation.feedback || [];
+  if (!rows.length) vhost.appendChild(el("div", { text: (validation.ok ? t("ui.renderReview.noParserErrors") : t("ui.renderReview.noDetails")) }));
+  rows.forEach(function (row) {
+    var where = [];
+    if (row.definition) where.push(row.definition);
+    if (row.where) where.push(row.where);
+    if (row.file) where.push(row.file);
+    var prefix = where.length ? " (" + where.join(" · ") + ")" : "";
+    vhost.appendChild(el("div", { class: "mono small", text: "[" + row.level + "] " + feedbackDetail(row) + prefix }));
+  });
+  host.appendChild(vhost);
+  if (!quiet) showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation" });
+
+  host.appendChild(renderReviewDiff(review));
+
+  var hasEffectiveChanges = reviewHasEffectiveChanges(review);
+  if (!hasEffectiveChanges) {
+    host.appendChild(el("p", {
+      class: "no-changes-notice",
+      role: "status",
+      text: t("ui.renderReview.noChangesDetectedConfirm")
+    }));
+  }
+  var confirmButton = el("button", { type: "button", class: "primary apply-commit", text: t("ui.renderReview.confirmApply"), onclick: function () { confirmApply(review); } });
+  if (!validation.ok || !hasEffectiveChanges) confirmButton.disabled = true;
+  host.appendChild(el("p", { class: "muted small", text: t("ui.renderReview.confirmApplyWritesEdits") }));
+  // the actions come last so they can stick to the bottom of the panel while the diff scrolls above them
+  host.appendChild(el("div", { class: "apply-actions" }, [
+    el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview }),
+    confirmButton
+  ]));
+  if (scroller) scroller.scrollTop = keepScroll;
+}
+
+// One in-page confirmation used everywhere instead of the browser-native confirm(): focus is trapped, Escape and a
+// click on the backdrop cancel, and the safe choice (Cancel) has the initial focus.
+function showConfirmDialog(opts) {
+  if (document.getElementById("confirm-overlay-host")) return;
+
+  var previousFocus = document.activeElement;
+  var overlay = null;
+  var dialog = null;
+
+  function close(restoreFocus) {
+    document.removeEventListener("keydown", handleKeydown);
+    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    if (restoreFocus !== false && previousFocus && document.body.contains(previousFocus)
+        && typeof previousFocus.focus === "function") previousFocus.focus();
+  }
+
+  function handleKeydown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+      return;
+    }
+    if (event.key !== "Tab" || !dialog) return;
+    var focusable = Array.prototype.slice.call(dialog.querySelectorAll(
+      "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
+    ));
+    if (!focusable.length) {
+      event.preventDefault();
+      return;
+    }
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  var cancelButton = el("button", {
+    type: "button", class: "link", text: opts.cancelLabel || t("ui.common.cancel"),
+    onclick: function () { close(true); }
+  });
+  var continueButton = el("button", {
+    type: "button", class: "primary" + (opts.danger ? " danger" : ""), text: opts.confirmLabel || t("ui.common.continue"),
+    onclick: function () {
+      close(false);
+      if (typeof opts.onConfirm === "function") opts.onConfirm();
+    }
+  });
+
+  var dialogChildren = [
+    el("h2", { id: "confirm-dialog-title", text: opts.title || t("ui.common.confirm") }),
+    el("p", { id: "confirm-dialog-message", text: opts.message || "" })
+  ];
+  if (opts.content) dialogChildren.push(opts.content);
+  dialogChildren.push(el("div", { class: "apply-actions" }, [cancelButton, continueButton]));
+  dialog = el("div", {
+    class: "confirm-dialog",
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-labelledby": "confirm-dialog-title",
+    "aria-describedby": "confirm-dialog-message"
+  }, dialogChildren);
+
+  overlay = el("div", { id: "confirm-overlay-host", class: "confirm-overlay" }, [dialog]);
+  overlay.addEventListener("click", function (event) {
+    if (event.target === overlay) close(true);
+  });
+  dialog.addEventListener("click", function (event) { event.stopPropagation(); });
+  document.body.appendChild(overlay);
+  document.addEventListener("keydown", handleKeydown);
+  if (opts.initialFocus && typeof opts.initialFocus.focus === "function") opts.initialFocus.focus();
+  else cancelButton.focus();
+}
+
+function showApplyConfirmation(onContinue) {
+  showConfirmDialog({
+    title: t("ui.showApplyConfirmation.confirmChange"),
+    message: t("ui.showApplyConfirmation.appliesReviewedYamlChanges"),
+    confirmLabel: t("ui.showApplyConfirmation.continue"),
+    onConfirm: onContinue
+  });
+}
+
+// Dirty state is marked only after a real input/change event. This avoids false discard prompts from autofill,
+// browser-controlled form values or newly rendered controls whose DOM default value is not a user edit.
+function syncUnsavedInputMarker(input) {
+  if (!input || !input.matches || !input.matches("input, select, textarea")) return;
+  var changed = false;
+  if (input.type === "checkbox" || input.type === "radio") {
+    changed = input.checked !== input.defaultChecked;
+  } else if (input.tagName === "SELECT") {
+    for (var i = 0; i < input.options.length; i++) {
+      if (input.options[i].selected !== input.options[i].defaultSelected) { changed = true; break; }
+    }
+  } else {
+    changed = input.value !== input.defaultValue;
+  }
+  if (changed) input.setAttribute("data-unsaved-input", "true");
+  else input.removeAttribute("data-unsaved-input");
+}
+
+// M13F F8: dirty input preservation. A re-render (a saved field, a type change, a conflict reload) rebuilds a form
+// from the server's committed Draft; text the person typed and has not saved must not vanish with it. Before a form is
+// rebuilt its unsaved controls are captured by id, and after it is rebuilt they are put back and marked, so the page
+// always shows two different things: the committed Draft (the control's own baseline) and the local, unsaved text.
+function captureUnsavedInputs(root) {
+  var saved = {};
+  if (!root || !root.querySelectorAll) return saved;
+  Array.prototype.forEach.call(root.querySelectorAll("[data-unsaved-input='true']"), function (control) {
+    syncUnsavedInputMarker(control);
+    if (control.getAttribute("data-unsaved-input") !== "true" || !control.id || control.hasAttribute("data-no-recovery")) return;
+    saved[control.id] = (control.type === "checkbox" || control.type === "radio") ? control.checked : control.value;
+  });
+  return saved;
+}
+
+// Puts captured text back into the controls that exist again and removes what it restored from `saved`, so a later
+// asynchronous panel can restore the rest. A control whose committed value now equals the typed text is not dirty.
+function restoreUnsavedInputs(root, saved) {
+  var restored = 0;
+  if (!root || !root.querySelectorAll || !saved) return restored;
+  Array.prototype.forEach.call(root.querySelectorAll("input[id], textarea[id], select[id]"), function (control) {
+    if (!Object.prototype.hasOwnProperty.call(saved, control.id) || control.disabled) return;
+    var value = saved[control.id];
+    delete saved[control.id];
+    if (control.type === "checkbox" || control.type === "radio") control.checked = !!value;
+    else control.value = value;
+    syncUnsavedInputMarker(control);
+    if (control.getAttribute("data-unsaved-input") === "true") {
+      var holder = control.closest ? control.closest("details") : null;
+      if (holder) holder.open = true;
+      control.classList.add("unsaved-input");
+      control.title = t("ui.restoreUnsavedInputs.typedHereNotDraft");
+      if (typeof scheduleAutoGrow === "function" && control.tagName === "TEXTAREA") scheduleAutoGrow(control);
+      if (control.hasAttribute("data-recover-commit")) control.dispatchEvent(new Event("change", { bubbles: true }));
+      restored++;
+    }
+  });
+  return restored;
+}
+
+// Drops the unsaved marker (and the typed text) of the controls in a host, back to their committed baseline.
+function discardUnsavedInputs(root) {
+  if (!root || !root.querySelectorAll) return;
+  Array.prototype.forEach.call(root.querySelectorAll("[data-unsaved-input='true']"), function (control) {
+    if (control.type === "checkbox" || control.type === "radio") control.checked = control.defaultChecked;
+    else control.value = control.defaultValue;
+    control.removeAttribute("data-unsaved-input");
+    control.classList.remove("unsaved-input");
+  });
+}
+
+// Text carried over from a rebuilt detail waits per editor host until that host is drawn again.
+function mergeCarriedInputs(carried, hostId) {
+  var waiting = state.carriedInputs && state.carriedInputs[hostId];
+  if (waiting) Object.keys(waiting).forEach(function (id) { if (!(id in carried)) carried[id] = waiting[id]; });
+  return carried;
+}
+
+function consumeCarriedInputs(hostId) {
+  if (state.carriedInputs) delete state.carriedInputs[hostId];
+}
+
+function reportRestoredInputs(count) {
+  if (count > 0) toast(tn("ui.unsaved.kept", count), "info", null, "unsaved");
+}
+
+// Text typed into a form but not yet saved to the draft lives only in the page.
+function hasUnsavedInput() {
+  var detail = document.getElementById("detail");
+  if (!detail || !state.session) return false;
+
+  // Re-check marked controls against their current baseline before prompting. A stale marker can survive a
+  // programmatic value reset in a reused form, and must not make an untouched definition look dirty.
+  var marked = detail.querySelectorAll("[data-unsaved-input='true']");
+  for (var i = 0; i < marked.length; i++) {
+    syncUnsavedInputMarker(marked[i]);
+    if (marked[i].getAttribute("data-unsaved-input") === "true") return true;
+  }
+  return false;
+}
+
+function guardUnsaved(proceed) {
+  if (!hasUnsavedInput()) { proceed(); return; }
+  showConfirmDialog({
+    title: t("ui.guardUnsaved.discardUnsavedInput"),
+    message: t("ui.guardUnsaved.youHaveTypedValues"),
+    confirmLabel: t("ui.guardUnsaved.discardContinue"),
+    cancelLabel: t("ui.guardUnsaved.keepEditing"),
+    danger: true,
+    onConfirm: function () { clearRecoveryScope(recoveryScopeKey()); proceed(); }
+  });
+}
+
+function reviewHasEffectiveChanges(reviewData) {
+  var diff = reviewData && reviewData.diff;
+  if (!diff) return false;
+  if (Array.isArray(diff.changes)) return diff.changes.length > 0;
+  return Number(diff.added || 0) + Number(diff.removed || 0) + Number(diff.changed || 0) > 0;
+}
+
+function confirmApply(reviewData) {
+  if (!reviewData || !reviewData.validation || !reviewData.validation.ok) {
+    toast(t("ui.confirmApply.fixValidationErrorsBefore"), "error");
+    return;
+  }
+  if (!reviewHasEffectiveChanges(reviewData)) {
+    toast(t("ui.confirmApply.thereNoConfigurationChanges"), "info");
+    return;
+  }
+  if (reviewData.needsConfirmation) {
+    showApplyConfirmation(function () { submitApplyRequest(reviewData); });
+    return;
+  }
+  submitApplyRequest(reviewData);
+}
+
+function submitApplyRequest(reviewData) {
+  if (!reviewHasEffectiveChanges(reviewData)) {
+    toast(t("ui.confirmApply.thereNoConfigurationChanges"), "info");
+    return;
+  }
+  api("/api/draft/apply", {
+    method: "POST",
+    body: {
+      confirmed: true,
+      revision: reviewData.revision,
+      kind: reviewData.kind,
+      name: reviewData.name,
+      target: reviewData.file
+    }
+  }).then(function (body) {
+    if (!body.applied) {
+      toast(serverMessage(body, t("ui.apply.failed")), "error");
+      return;
+    }
+
+    var message = t("ui.apply.applied", { target: str(body.target, t("ui.apply.configuration")) });
+    if (body.backup) message += t("ui.setDefinitionEnabled.backup", { backup: body.backup });
+    state.awaitingConsoleApply = false;
+    clearRecoveryScope(definitionScope(reviewData.kind || "", reviewData.name || ""));
+    state.draft = null;
+    state.enabledOverrides = Object.create(null);
+    hideReview();
+    renderDraftPanel();
+    loadList();
+    refreshDetail();
+    toast(t("ui.submitApplyRequest.youCanContinueEditing", { message: message }), "info");
+  }).catch(function (error) {
+    var body = error && error.body;
+    if (error && error.status === 409 && body && body.needsConfirmation) {
+      renderConsoleConfirm(body);
+      return;
+    }
+    if (error && error.status === 409) {
+      toast(t("ui.submitApplyRequest.draftChangedSinceReview"), "error");
+      review();
+    } else {
+      fail(error);
+    }
+  });
+}
+
+// A draft with privileged console/backend actions is never applied from the browser. The server returns a one-time apply code; the
+// operator runs the confirm form in the console or chat. Shown in place of the Review panel with a copy shortcut.
+function renderConsoleConfirm(body) {
+  leavePanelsForReview();
+  state.reviewMode = "console";
+  showReviewPanel();
+  var deletingFile = body && body.needsConsoleConfirmation === true;
+  state.awaitingConsoleApply = !deletingFile;
+  var host = document.getElementById("review-host");
+  host.textContent = "";
+  host.classList.remove("hidden");
+  host.appendChild(el("h2", { text: t("ui.renderConsoleConfirm.consoleConfirmationRequired") }));
+  host.appendChild(el("p", { class: "muted", text: serverMessage(body, t("ui.apply.needsConsole")) }));
+  var command = str(body.command, "/velocityconduit weditor apply " + str(body.code, "") + " confirm");
+  host.appendChild(el("pre", { class: "mono", text: command }));
+  if (body && body.restored === true) host.appendChild(el("p", { class: "muted small", text: t("ui.renderConsoleConfirm.restored") }));
+  var actions = [
+    el("button", { type: "button", class: "primary", text: t("ui.renderConsoleConfirm.copyCommand"), onclick: function () { copyText(command); } }),
+    el("button", { type: "button", class: "link", text: (deletingFile ? t("ui.renderConsoleConfirm.refreshFileList") : t("ui.renderReview.close")), onclick: function () {
+      hideReview();
+      if (deletingFile) loadList();
+    } })
+  ];
+  host.appendChild(el("p", { class: "muted small", text: (deletingFile ? t("ui.renderConsoleConfirm.fileRemainsUnchangedUntil") : t("ui.renderConsoleConfirm.draftStaysOpenUntil")) }));
+  host.appendChild(el("div", { class: "apply-actions" }, actions.reverse()));
+  var consoleScroller = document.getElementById("draft-diff-panel-body");
+  if (consoleScroller) consoleScroller.scrollTop = 0;
+}
+
+// navigator.clipboard only exists in secure contexts, so plain-http LAN access needs the textarea fallback.
+function copyText(text) {
+  function legacy() {
+    var area = el("textarea", { class: "offscreen", "aria-hidden": "true" });
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(area);
+    toast((ok ? t("ui.copyText.copied") : t("ui.copyText.copyFailedSelectCommand")), ok ? "info" : "error");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(t("ui.copyText.copied"), "info"); }, legacy);
+  } else {
+    legacy();
+  }
+}
+
+// Central error view for the detail pane. 401 returns to the gate; an error without a kind is a render or data bug here,
+// so it is logged and shown generically rather than leaking a raw JS exception message.
+function handle(error, retry) {
+  if (error && error.status === 401) { gateT("gate.expired"); return; }
+  var message = (error && error.kind ? error.message : t("ui.handle.serverSentDataPage"));
+  if (!error || !error.kind) console.error(error);
+  var detail = document.getElementById("detail");
+  state.pendingDetailScroll = false;
+  detail.textContent = "";
+  detail.appendChild(errorBox(message, retry));
+}

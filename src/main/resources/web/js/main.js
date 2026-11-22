@@ -1,0 +1,161 @@
+"use strict";
+
+// Start-up: bind() wires the page, then everything starts on DOMContentLoaded.
+
+function bind() {
+  initExplorerResizer();
+  var detailRoot = document.getElementById("detail");
+  if (detailRoot) {
+    var markDirty = function (event) {
+      if (state.reviewOpen) hideReview();
+      else state.reviewSeq++;
+      syncUnsavedInputMarker(event.target);
+      scheduleRecoveryCapture();
+    };
+    detailRoot.addEventListener("input", markDirty);
+    detailRoot.addEventListener("change", markDirty);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
+    tab.addEventListener("click", function () {
+      // A later navigation intent wins over any earlier tab click waiting on the unsaved-input confirmation.
+      var navigationSeq = ++state.navigationSeq;
+      // Clicking the current kind while an overlay is open means "return to this workspace", not a no-op.
+      if (tab.dataset.kind === state.kind) {
+        hideReview();
+        if (state.backupsOpen) hideBackups();
+        if (state.helpOpen) hideHelp();
+        if (state.configsOpen) hideConfigs();
+        return;
+      }
+      guardUnsaved(function () {
+        if (navigationSeq !== state.navigationSeq) return;
+        // Update the selected kind before hideHelp() synchronizes the tab styles from state.
+        if (state.backupsOpen) hideBackups();
+        if (state.configsOpen) hideConfigs();
+        hideReview();
+        state.kind = tab.dataset.kind;
+        state.targetFileName = null;
+        hideHelp();
+        state.selected = null;
+        state.detail = null;
+        state.detailSeq++;
+        state.items = [];
+        state.files = [];
+        renderDetailMessage(PLACEHOLDER);
+        saveWorkspace();
+        loadList();
+      });
+    });
+  });
+  var localeSelect = document.getElementById("locale-select");
+  if (localeSelect) {
+    localeSelect.addEventListener("change", function () { setLocale(localeSelect.value); });
+  }
+  var themeToggle = document.getElementById("theme-toggle");
+  if (themeToggle) {
+    themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme())); });
+    renderThemeToggle();
+  }
+  var helpTab = document.getElementById("help-tab");
+  if (helpTab) {
+    helpTab.addEventListener("click", function () {
+      ++state.navigationSeq;
+      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (other) { other.classList.remove("active"); });
+      showHelp();
+    });
+  }
+  var backupsTab = document.getElementById("backups-tab");
+  if (backupsTab) {
+    backupsTab.addEventListener("click", function () {
+      var navigationSeq = ++state.navigationSeq;
+      if (state.backupsOpen) { hideBackups(); return; }
+      guardUnsaved(function () {
+        if (navigationSeq !== state.navigationSeq) return;
+        openBackups(null);
+      });
+    });
+  }
+  var configsTab = document.getElementById("configs-tab");
+  if (configsTab) {
+    configsTab.addEventListener("click", function () {
+      var navigationSeq = ++state.navigationSeq;
+      if (state.configsOpen) { hideConfigs(); return; }
+      guardUnsaved(function () {
+        if (navigationSeq !== state.navigationSeq) return;
+        showConfigs();
+      });
+    });
+  }
+
+  // The review panel's static chrome (index.html): its close button.
+  var draftDiffClose = document.getElementById("draft-diff-panel-close");
+  if (draftDiffClose) {
+    // M19d: drawn from the shared icon registry (app.js explorerActionIcon) instead of a one-off inline <svg> in
+    // index.html, so the X glyph has one definition, not two copies that could drift.
+    draftDiffClose.appendChild(explorerActionIcon("close"));
+    draftDiffClose.addEventListener("click", closeDraftDiffPanel);
+  }
+  var draftDiffPanelEl = document.getElementById("draft-diff-panel");
+  if (draftDiffPanelEl) {
+    draftDiffPanelEl.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { event.preventDefault(); closeDraftDiffPanel(); }
+    });
+  }
+
+  var query = document.getElementById("query");
+  query.maxLength = SEARCH_MAX_LENGTH;
+  if (state.query && state.query.length > SEARCH_MAX_LENGTH) state.query = state.query.slice(0, SEARCH_MAX_LENGTH);
+  var timer = null;
+  query.addEventListener("input", function () {
+    state.query = query.value.trim();
+    saveWorkspace();
+    clearTimeout(timer);
+    timer = setTimeout(function () { loadList(); }, 150);
+  });
+  query.addEventListener("keydown", function (e) { if (e.key === "Escape" && query.value) { e.preventDefault(); clearSearch(); } });
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target && e.target.tagName) || "";
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+    var searchVisible = query.offsetParent !== null && !document.getElementById("confirm-overlay-host");
+    if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (state.backupsOpen) {
+        var backupSearch = document.getElementById("backups-file-query");
+        if (backupSearch && backupSearch.offsetParent !== null) {
+          e.preventDefault();
+          backupSearch.focus();
+          backupSearch.select();
+          return;
+        }
+      }
+      if (searchVisible) { e.preventDefault(); query.focus(); query.select(); }
+    }
+  });
+  function net(online) {
+    var banner = document.getElementById("net-banner");
+    if (banner) banner.classList.toggle("hidden", online);
+    syncBannerOffset();
+    if (online && state.session) { toast(t("shell.backOnline"), "info"); loadList(); }
+    // The browser came back online while the gate is retrying: try now instead of waiting out the pause.
+    if (online && !state.session && state.gateKey === "gate.unreachable" && state.gateRetry) { var again = state.gateRetry; cancelGateRetry(); again(); }
+  }
+  window.addEventListener("offline", function () { net(false); });
+  window.addEventListener("online", function () { net(true); });
+  window.addEventListener("pagehide", function () { captureRecoveryNow(); saveWorkspace(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") captureRecoveryNow(); });
+  window.addEventListener("focus", resumeIfSignedInElsewhere);
+  window.addEventListener("resize", syncBannerOffset);
+  var topbarNode = document.querySelector(".topbar");
+  if (topbarNode && window.ResizeObserver) new ResizeObserver(function () { syncBannerOffset(); }).observe(topbarNode);
+  setupBackToTop();
+  window.addEventListener("beforeunload", function (e) {
+    if (hasUnsavedInput()) { e.preventDefault(); e.returnValue = ""; }
+  });
+  if (navigator.onLine === false) net(false);
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+  bind();
+  installActivityHeartbeat();
+  // The locale bundle is local and small; boot waits for it so the first screen is already in the chosen language.
+  initI18n().then(boot, boot);
+});

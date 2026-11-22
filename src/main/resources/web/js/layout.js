@@ -1,0 +1,100 @@
+"use strict";
+
+// Page layout helpers: show/hide, reduced motion, compact layout, scrolling the detail pane, the back-to-top button and banner offsets.
+
+function show(id) { document.getElementById(id).classList.remove("hidden"); }
+function hide(id) { document.getElementById(id).classList.add("hidden"); }
+
+// Motion and layout helpers: honour "reduce motion", and bring the detail pane into view when it is stacked below the list.
+function prefersReducedMotion() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+function scrollBehavior() { return prefersReducedMotion() ? "auto" : "smooth"; }
+function isCompactLayout() { return !!(window.matchMedia && window.matchMedia("(max-width: 820px)").matches); }
+// afterRender: the detail is still a short skeleton while loading, so the page cannot scroll far enough yet; scroll
+// again once the definition has actually rendered (see settleDetailScroll).
+function scrollDetailIntoView(afterRender) {
+  if (!isCompactLayout()) return;
+  state.pendingDetailScroll = !!afterRender;
+  var detail = document.getElementById("detail");
+  if (detail && detail.scrollIntoView) detail.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
+function settleDetailScroll() {
+  if (!state.pendingDetailScroll) return;
+  state.pendingDetailScroll = false;
+  var detail = document.getElementById("detail");
+  if (detail && detail.scrollIntoView) detail.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
+// A trigger, a command or a Wiki page can be very long, so a round button appears once the page is scrolled well past
+// the top and takes the reader back. It is hidden (and out of the tab order) at the top, and the scroll honours the
+// reduced-motion setting. Focus moves to the brand so a keyboard user lands at the start of the page, not nowhere.
+// The Configs save bar sticks to the bottom edge (above the phone nav bar and the draft bar), but at the end of the
+// page it rides up above the footer. --configs-dock-h is how far the back-to-top button must rise to clear it where it
+// actually is right now, so it never covers the bar's buttons; 0 when Configs is closed.
+function syncConfigsDockLift() {
+  var dock = document.querySelector("#configs-host:not(.hidden) .configs-dock");
+  var lift = 0;
+  if (dock) {
+    var styles = window.getComputedStyle(document.documentElement);
+    var below = (parseFloat(styles.getPropertyValue("--nav-bar-h")) || 0) + (parseFloat(styles.getPropertyValue("--draft-bar-h")) || 0);
+    lift = Math.max(0, Math.round((window.innerHeight || 0) - dock.getBoundingClientRect().top - below));
+  }
+  document.documentElement.style.setProperty("--configs-dock-h", lift + "px");
+}
+
+function setupBackToTop() {
+  var button = document.getElementById("back-to-top");
+  if (!button) return;
+  var queued = false;
+  function update() {
+    queued = false;
+    var far = Math.max(400, Math.round((window.innerHeight || 800) * 0.75));
+    button.classList.toggle("is-visible", (window.scrollY || document.documentElement.scrollTop || 0) > far);
+    syncConfigsDockLift();
+  }
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    if (window.requestAnimationFrame) window.requestAnimationFrame(update); else update();
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  button.addEventListener("click", function () {
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    var brand = document.querySelector(".topbar .brand");
+    if (brand) {
+      brand.setAttribute("tabindex", "-1");
+      try { brand.focus({ preventScroll: true }); } catch (ignored) { brand.focus(); }
+    }
+  });
+  update();
+}
+
+// The offline banner and the draft bar are both sticky at the top. Publish their real heights as CSS variables so the
+// draft bar sits below the banner and scrolled-to content (scroll-margin) is not hidden underneath either of them.
+function syncBannerOffset() {
+  var banner = document.getElementById("net-banner");
+  var panel = document.getElementById("draft-panel");
+  var bannerHeight = banner && !banner.classList.contains("hidden") ? banner.offsetHeight : 0;
+  var sessionBanner = document.getElementById("session-banner");
+  var sessionBannerHeight = sessionBanner && !sessionBanner.classList.contains("hidden") ? sessionBanner.offsetHeight : 0;
+  var root = document.documentElement.style;
+  root.setProperty("--net-banner-h", bannerHeight + "px");
+  root.setProperty("--banner-h", (bannerHeight + sessionBannerHeight) + "px");
+  // The sticky Explorer sits right under the sticky top bar, so it needs the bar's real height (it changes with the
+  // language, the font and wrapping); a fixed guess left a few pixels of page background showing between the two.
+  var topbar = document.querySelector(".topbar");
+  var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? topbar.offsetHeight : 0;
+  root.setProperty("--topbar-h", topbarHeight + "px");
+  // M19a: below 820px the nav rail folds into a fixed bottom tab bar (position: fixed only in that tier); its real
+  // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
+  // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.
+  var navRail = document.querySelector(".nav-rail");
+  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? navRail.offsetHeight : 0;
+  root.setProperty("--nav-bar-h", navBarHeight + "px");
+  // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
+  var draftBar = document.getElementById("draft-panel");
+  root.setProperty("--draft-bar-h", (draftBar && !draftBar.classList.contains("hidden") ? draftBar.offsetHeight : 0) + "px");
+  syncConfigsDockLift();
+  // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.
+  root.setProperty("--draft-h", "0px");
+  document.body.classList.toggle("has-draft", !!(panel && !panel.classList.contains("hidden")));
+}

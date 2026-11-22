@@ -6,7 +6,7 @@
 # 3. compile the check programs (every *.java next to this script)
 # 4. the pure logic checks, no proxy: M1Check .. M20HistoryCheck (every *Check.java here; the run refuses to start
 #    when a check file is missing from the list below). run.sh runs the same list in the same order.
-# 4b. web-validation-runtime.cjs: the real app.js in jsdom (optional: node + jsdom)
+# 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs: the real Weditor page in Chromium
 #     against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
@@ -142,7 +142,7 @@ try {
    }
 
    Step '4b. web runtime validation check (optional: node + jsdom)' 
-   # Drives the real web/app.js in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or
+   # Drives the real page script (web/js/*.js, in index.html order) in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or
    # no jsdom the harness prints SKIP and exits 0, so the Java-only path is never blocked.
    if (Get-Command node -ErrorAction SilentlyContinue) {
       & node (Join-Path $PSScriptRoot 'web-validation-runtime.cjs')

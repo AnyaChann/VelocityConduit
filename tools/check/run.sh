@@ -7,7 +7,7 @@
 # 3.  compile the check programs (every *.java next to this script)
 # 4.  the pure logic checks, no proxy: M1Check .. M20HistoryCheck (every *Check.java here; the run refuses to start
 #     when a check file is missing from the list below, so the two runners cannot drift apart again)
-# 4b. web-validation-runtime.cjs: the real app.js in jsdom                        (optional: node + jsdom)
+# 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs:
 #     the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
@@ -121,7 +121,7 @@ node_check() {
 }
 
 step "4b. web runtime validation check (optional: node + jsdom)"
-# Drives the real web/app.js in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or no
+# Drives the real page script (web/js/*.js, in index.html order) in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or no
 # jsdom the harness prints SKIP and exits 0, so the Java-only path is never blocked (and no dependency is added).
 if command -v node >/dev/null 2>&1; then
    node_check "web validation runtime check" "$project/tools/check/web-validation-runtime.cjs"

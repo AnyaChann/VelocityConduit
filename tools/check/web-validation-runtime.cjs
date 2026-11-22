@@ -1,6 +1,6 @@
 "use strict";
 
-// M11-F1 runtime check (not a static string scan): loads the real src/main/resources/web/app.js
+// M11-F1 runtime check (not a static string scan): loads the real page script (src/main/resources/web/js/*.js, in index.html order)
 // into a jsdom document and drives the editor's validation and confirmation UI as a browser would.
 //
 // Runtime coverage includes:
@@ -17,7 +17,9 @@ var fs = require("fs");
 var path = require("path");
 
 var root = path.resolve(__dirname, "..", "..");
-var appJs = path.join(root, "src", "main", "resources", "web", "app.js");
+// M22: the page script is split into web/js/*.js; index.html lists them in load order, and this reads them in that order
+var webDir = path.join(root, "src", "main", "resources", "web");
+var indexHtml = path.join(webDir, "index.html");
 
 function skip(reason) {
   console.log("SKIP web validation runtime check: " + reason);
@@ -40,12 +42,15 @@ function resolveJsdom() {
   return null;
 }
 
-if (!fs.existsSync(appJs)) skip("app.js not found at " + appJs);
+if (!fs.existsSync(indexHtml)) skip("index.html not found at " + indexHtml);
+var scriptFiles = (fs.readFileSync(indexHtml, "utf8").match(/<script src="\/js\/[a-z][a-z0-9-]*\.js"><\/script>/g) || [])
+  .map(function (tag) { return path.join(webDir, tag.replace(/^<script src="\//, "").replace(/"><\/script>$/, "")); });
+if (!scriptFiles.length) { console.log("FAIL web validation runtime check: index.html loads no /js/*.js script"); process.exit(1); }
 var jsdomPath = resolveJsdom();
 if (!jsdomPath) skip("jsdom not installed (set NODE_PATH or JSDOM_MODULE to run it)");
 var JSDOM = require(jsdomPath).JSDOM;
 
-var src = fs.readFileSync(appJs, "utf8");
+var src = scriptFiles.map(function (file) { return fs.readFileSync(file, "utf8"); }).join("\n");
 // Drop the DOMContentLoaded boot (it would call the /api endpoints) and expose the functions under test.
 src = src.replace(/document\.addEventListener\("DOMContentLoaded"[\s\S]*$/, "");
 src += "\nwindow.__i18n = { installLocaleBundle: installLocaleBundle, installLanguageList: installLanguageList, t: t, tx: tx, diagText: diagText, feedbackDetail: feedbackDetail, tn: tn, I18N: I18N, normalizeLocale: normalizeLocale, renderWikiMarkdown: renderWikiMarkdown, sanitizeWikiPageId: sanitizeWikiPageId, wikiSlug: wikiSlug, referenceEntries: referenceEntries, sanitizeWikiIndex: sanitizeWikiIndex };\n";
@@ -79,7 +84,7 @@ var d = w.document;
 try {
   w.eval(src);
 } catch (e) {
-  console.log("FAIL web validation runtime check: app.js did not evaluate: " + (e && e.stack || e));
+  console.log("FAIL web validation runtime check: the page script did not evaluate: " + (e && e.stack || e));
   process.exit(1);
 }
 
@@ -94,7 +99,7 @@ try {
 
 var T = w.__t;
 if (!T || typeof T.showValidationToasts !== "function") {
-  console.log("FAIL web validation runtime check: app.js did not expose showValidationToasts");
+  console.log("FAIL web validation runtime check: the page script did not expose showValidationToasts");
   process.exit(1);
 }
 
