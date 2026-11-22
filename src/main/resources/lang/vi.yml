@@ -165,6 +165,7 @@ help:
     safety6: "Xoá một file YAML mặc định hoặc viết tay cần một lệnh dùng một lần được xác nhận ở console của proxy; máy chủ giữ một bản sao lưu và không tạo lại file mặc định đi kèm khi thư mục được cố ý để trống."
 
 wiki:
+  tableRegion: "Bảng, cuộn ngang được"
   loading: "Đang tải…"
   indexUnavailable: "Không tải được Wiki. Các phần khác của Weditor vẫn hoạt động."
   navLabel: "Các trang Wiki"

@@ -2331,6 +2331,7 @@ span.flow-more { cursor: default; }
 .wiki-article code { font-family: var(--mono); font-size: .92em; }
 .wiki-article p code, .wiki-article li code, .wiki-article td code { padding: 1px 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
 .wiki-table-wrap { max-width: 100%; min-width: 0; margin: 0 0 14px; overflow-x: auto; overscroll-behavior-x: contain; }
+.wiki-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 .wiki-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; }
 .wiki-table th, .wiki-table td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 .wiki-table th, .wiki-table td { overflow-wrap: normal; }

@@ -167,6 +167,7 @@ help:
     safety6: "Deleting a default or manual YAML file requires a one-time command confirmed in the proxy console; the server keeps a backup and does not recreate a bundled default when its folder is intentionally left empty."
 
 wiki:
+  tableRegion: "Table, scrolls sideways"
   loading: "Loading…"
   indexUnavailable: "The Wiki could not be loaded. The rest of Weditor keeps working."
   navLabel: "Wiki pages"

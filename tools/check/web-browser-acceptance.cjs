@@ -849,6 +849,33 @@ waitForServer(function () { (async () => {
     await hctx.close();
   }
 
+  // ---- A Wiki table that scrolls sideways can be reached from the keyboard ----
+  // Whether a table overflows depends on the fonts of the machine (CI's Linux fonts made one scroll where Windows did
+  // not), so the table is narrowed here on purpose: the check no longer depends on the fonts it runs with.
+  {
+    const wctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const wp = await wctx.newPage();
+    wp.on('pageerror', e => errors.push(String(e)));
+    await wp.goto(base + '/dev-login');
+    await wp.waitForSelector('#workspace:not(.hidden)');
+    await wp.click('#help-tab');
+    await wp.click('.wiki-nav-item[data-wiki-page="configs"]');
+    await wp.waitForSelector('#wiki-article .wiki-table-wrap');
+    const wrap = await wp.evaluate(() => {
+      const box = document.querySelector('#wiki-article .wiki-table-wrap');
+      box.style.maxWidth = '240px';
+      box.querySelector('table').style.minWidth = '900px';
+      return { tabindex: box.getAttribute('tabindex'), role: box.getAttribute('role'), label: box.getAttribute('aria-label') };
+    });
+    check(wrap.tabindex === '0' && wrap.role === 'region' && !!wrap.label,
+      'the scrolling box of a Wiki table is a focusable, named region', JSON.stringify(wrap));
+    await wp.evaluate(axeSource);
+    const axeTable = await wp.evaluate(async () => await axe.run(document.querySelector('#wiki-article .wiki-table-wrap'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeTable.violations.length === 0, 'axe: a sideways-scrolling Wiki table has no WCAG A/AA violation',
+      axeTable.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await wctx.close();
+  }
+
   // ---- the Explorer: smart fold-all, drag/keyboard width, the slim rail and Ctrl+B ----
   {
     const ectx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });

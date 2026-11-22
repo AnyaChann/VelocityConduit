@@ -7617,7 +7617,7 @@ function renderWikiMarkdown(text) {
         i++;
       }
       table.appendChild(tbody);
-      fragment.appendChild(el("div", { class: "wiki-table-wrap" }, [table]));
+      fragment.appendChild(wikiTableWrap(table));
       continue;
     }
     var bullet = /^\s*[-*]\s+/.test(line);
@@ -7902,6 +7902,12 @@ function openWikiReference(pageId, id) {
   showHelp();
 }
 
+// A Wiki table scrolls sideways when it is wider than the page (a phone, a narrow window, wide fonts): the scrolling box
+// takes keyboard focus and is a named region, so it can be scrolled without a mouse (axe: scrollable-region-focusable).
+function wikiTableWrap(table) {
+  return el("div", { class: "wiki-table-wrap", tabindex: "0", role: "region", "aria-label": t("wiki.tableRegion") }, [table]);
+}
+
 function refList(value) { return Array.isArray(value) ? value : []; }
 function refText(value) { return value === null || value === undefined ? "" : String(value); }
 
@@ -7921,7 +7927,7 @@ function referenceFieldTable(fields) {
     ]));
   });
   table.appendChild(body);
-  return el("div", { class: "wiki-table-wrap" }, [table]);
+  return wikiTableWrap(table);
 }
 
 function referenceNote(text) { return text ? el("p", { class: "wiki-ref-meta muted small", text: text }) : null; }

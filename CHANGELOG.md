@@ -22,6 +22,7 @@ M20: see why a trigger ran or did not, from chat, the console or beside the trig
 
 ### Fixed
 
+- A Wiki table wider than the page (on a phone, in a narrow window, or with wider fonts) can now be scrolled from the keyboard: its scrolling box takes focus and is announced as a table region. Found by the accessibility check in CI, where the fonts made a table scroll.
 - `%failed_action%` (in `on_failure` / `on_error`) now gives the action's `type:` as written in the YAML for `message`, `set_var`, `clear_title` and `resource_pack`. It gave the internal class name before (`messageself`, `setvar`, `cleartitle`, `resourcepack`).
 
 ## 1.2.0-beta.10 — GitHub-inspired Weditor layout & published releases (Pre-release, 2026-11-22)
