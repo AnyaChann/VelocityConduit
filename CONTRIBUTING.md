@@ -2,7 +2,7 @@
 
 ## Requirements
 
-JDK 17+ and Maven 3.9+ (see [README](README.md#quick-start)).
+JDK 17+ and Maven 3.9+ (see [README](README.md#for-developers)).
 
 ## Build and test
 

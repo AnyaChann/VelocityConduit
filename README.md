@@ -1,60 +1,160 @@
 # VelocityConduit
 
-**Current pre-release:** `1.2.0-beta.10`
+Custom commands and automatic triggers for your Velocity proxy. Write them in YAML, or build them in a web editor or with buttons in chat. Every change shows its diff before it is saved, is backed up, and is rolled back if the reload fails.
 
-VelocityConduit is a Velocity proxy plugin for configurable commands and event-driven triggers. It supports YAML-defined actions, conditions, sequences, scheduled/event triggers, and in-game and web-based configuration editors.
+**Current pre-release:** `1.2.0-beta.10` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
-## Highlights
+![Weditor, the built-in web editor, with the "welcome" command open: the Explorer on the left lists command files, and the editor shows its six actions in order](docs/images/weditor-commands.png)
 
-- Define custom commands and event-driven triggers using YAML.
-- Compose actions into sequences and control execution with conditions, limits, and trigger chains.
-- Configure and review changes through the in-game editor or the visual web editor.
-- Validate configuration and apply edits through guarded workflows with backups and rollback protections.
+## What you can do
 
-## Quick start
+- **Add your own commands.** `/discord`, `/rules`, `/lobby`, a staff-only `/alert`: reply to the player, message another player, broadcast, send the player to a server, run console commands, or play a sequence of titles, sounds, boss bars and pauses.
+- **Run things automatically.** Triggers start on their own: on a first join, a server switch, a disconnect or a kick, at set times (`03:55` on Mondays), every 30 minutes, when a player types a command, when the proxy starts, and more. Conditions decide who they run for (permission, server, time, chance, client version, language…) and limits stop repeats (`once`, `cooldown`, `max_times`).
+- **Chain triggers.** One trigger can start the next, so a first-join welcome can continue into a rules reminder. The editor draws the chain.
+- **Edit without opening a file.** Use Weditor in your browser, or the chat editor in game. A change stays a draft until you review it: you see the validation and the exact diff first.
+- **Stay safe.** Applying a change backs up the file, writes it and reloads. If the reload fails, the file is restored. A file with an error never replaces the configuration that is running, and old versions can be browsed and restored.
+- **In your language.** The editors and the plugin's own messages are in English and Vietnamese, and each player sees their client's language. You can add more languages.
 
-Download the jar (and its `.sha256` checksum) from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases), or build it yourself with JDK 17+ and Maven 3.9+:
+## Install
+
+You need a Velocity proxy (the plugin is built against Velocity API 3.4.0) running on Java 17 or newer.
+
+1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases). A `.sha256` file next to it lets you check the download.
+2. Put the jar in the proxy's `plugins/` folder and restart the proxy.
+3. The plugin creates `plugins/velocityconduit/`:
+
+| Path | What it holds |
+|---|---|
+| `config.yaml` | Plugin settings: the web editor, backups, trigger-chain limits, languages, integrations. |
+| `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
+| `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
+
+The two `default.yaml` files are full of commented examples. All of them are switched off (`enabled: false`) except `/showcase`: type it in game to see the placeholders working. Read those comments and switch on what you like.
+
+VeloAuth is optional. When it is installed, triggers can react to a VeloAuth login. Logins from other login plugins can be reported with a command.
+
+## Your first command and trigger
+
+Create `plugins/velocityconduit/commands/network.yml`:
+
+```yaml
+commands:
+  lobby:
+    type: server
+    command: /lobby
+    aliases: [hub]
+    server: lobby
+  discord:
+    type: message_self
+    command: /discord
+    message: "<aqua>Join our Discord: <white>discord.gg/example"
+```
+
+And `plugins/velocityconduit/triggers/welcome.yml`:
+
+```yaml
+triggers:
+  welcome-tour:
+    on: first_join
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+      - delay: 3s
+    then: [show-rules]
+  show-rules:
+    on: chain
+    actions:
+      - type: message
+        message: "<white>Please read the rules with /rules."
+  restart-warning:
+    on: schedule
+    at: "03:55"
+    days: [mon, thu]
+    actions:
+      - type: broadcast
+        message: "<red>The network restarts in 5 minutes."
+```
+
+Then run `/vc reload` (short for `/velocityconduit reload`). If a file has a mistake, the reload is refused, the console names the file and the definition, and everything keeps running as before.
+
+Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<gold>`, `<bold>`, `<gradient:…>`), legacy colour codes (`&6`) or plain text. More copy-ready examples (server shortcuts, scheduled broadcasts, visit counters, resource packs, VIP-only servers…) are on the [examples page](docs/wiki/en/examples.md).
+
+## Edit in the browser: Weditor
+
+1. In the proxy console, or in game with the edit permission, run `/vc weditor start`.
+2. Open the one-time link it prints.
+3. Change what you need. Then press **Review & apply**: a panel shows the validation and the diff. Press **Confirm & apply** to save.
+
+<img src="docs/images/weditor-phone.png" alt="Weditor on a phone: the trigger list, the on-join trigger's settings, the draft bar with Review & apply, and the bottom tab bar" width="260" align="right">
+
+- Weditor works on a phone too.
+- The **Wiki** tab has guides and a reference for every command type, action, event, condition and placeholder, generated by the plugin you are running. It works offline.
+- By default the editor only listens on the proxy's own machine (`127.0.0.1`, port `38123`) and closes itself after 30 idle minutes. `/vc weditor stop` closes it at once.
+- **Proxy on a remote server?** Forward the port over SSH from your computer, then open the printed link on your computer:
+
+  ```bash
+  ssh -L 38123:127.0.0.1:38123 you@your-server
+  ```
+
+  To reach it without SSH, put it behind HTTPS with `editor.web.public-base-url`. See [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
+- If the page will not open, `/vc weditor check` lists what is wrong.
+
+A change that adds or edits a console command is never applied from the browser alone. Weditor gives you a one-time code to confirm in the console or in chat.
+
+<br clear="right">
+
+## Edit in game
+
+`/vc editor` opens the chat editor: clickable lists, forms, action lists, a diff, a flow map and a dry run that tests a trigger without running it. The console gets the same screens as text, with the command to type next to each button.
+
+## Commands and permissions
+
+All `/velocityconduit` (`/vc`) commands need `velocityconduit.admin`.
+
+| Command | What it does |
+|---|---|
+| `/vc reload` | Reload `config.yaml`, commands and triggers. |
+| `/vc triggers` | List the active triggers. |
+| `/vc editor` | Open the chat editor. |
+| `/vc weditor start` · `stop` · `status` · `check` | Start, stop, inspect or troubleshoot the web editor. |
+| `/vc state reset <player> [trigger]` | Reset a player's `once` / `cooldown` / `max_times` counters. |
+| `/vc state forget <player>` | Treat a player as never seen, so `first_join` runs again. |
+| `/vc integrations` | Show the integrations (the proxy, VeloAuth) and their state. |
+
+The editors need one more permission:
+
+| Permission | Allows |
+|---|---|
+| `velocityconduit.editor` | Open the editors and browse (read-only). |
+| `velocityconduit.editor.edit` | Change and apply definitions; start Weditor. |
+| `velocityconduit.editor.privileged` | Apply changes that add or edit console commands. |
+
+Each of your commands can have its own `permission:`. Leave it out to let every player use the command.
+
+> **Console commands run with full console rights.** Anyone who can apply them can run any command on your proxy. Give `velocityconduit.editor.privileged` only to people you would trust with the console.
+
+## Upgrading
+
+Back up `plugins/velocityconduit/`, replace the jar and restart. Your `config.yaml`, commands and triggers are kept. Before you upgrade, read the upgrade notes of every version in between in the [changelog](CHANGELOG.md): breaking changes are marked there.
+
+VelocityConduit is in **beta**. It is tested by an automated regression suite on every change and was smoke-tested on a real Velocity proxy, but details can still change between betas. Please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) or [suggest a feature](https://github.com/AnyaChann/VelocityConduit/issues/new?template=feature_request.md).
+
+## Documentation
+
+- **Weditor's Wiki**: guides and the full reference, inside the plugin.
+- [Configuration and Administration Reference](docs/CONFIGURATION_REFERENCE.md): every YAML field, command and setting.
+- [Worked examples](docs/wiki/en/examples.md): complete files you can copy.
+- [Changelog](CHANGELOG.md): what changed in each version.
+
+## For developers
+
+Build from source with JDK 17+ and Maven 3.9+:
 
 ```bash
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.2.0-beta.10.jar`. Install it in the Velocity proxy's plugins directory and start the proxy to create its data directory at `plugins/velocityconduit/`.
-
-For configuration details, command usage, editor setup, and operational safety, start with the [Configuration and Administration Reference](docs/CONFIGURATION_REFERENCE.md).
-
-## Documentation
-
-- **Using the plugin**
-  - [Configuration and Administration Reference](docs/CONFIGURATION_REFERENCE.md) — YAML structure, actions, conditions, triggers, chains, commands, editor setup, and safety notes.
-  - [Extending VelocityConduit](docs/EXTENDING.md) — developer checklist for adding a command type, action, condition, trigger event or trigger setting.
-- **Design and implementation**
-  - [M8: In-game Configuration Editor](docs/M8_ADMIN_CONFIG_EDITOR.md)
-  - [M9: Quality-of-Life Scope](docs/M9_QUALITY_OF_LIFE_SCOPE.md)
-  - [M10: Visual Configuration Studio](docs/M10_WEB_EDITOR_SCOPE.md)
-  - [M10: Web Editor UI/UX Implementation Notes](docs/M10_UI_UX_IMPLEMENTATION.md) — Explorer navigation, trigger-chain visualization, control hierarchy, validation feedback, and YAML-source consistency.
-  - [M11: Validation Reliability and Type Extensibility](docs/M11_VALIDATION_TYPE_EXTENSIBILITY_SCOPE.md)
-  - [M12: Backup Browser and Safe Restore](docs/M12_BACKUP_RESTORE_SCOPE.md) — shipped in beta.5 (Chat and Weditor backup browsing and restore, covered by `M12aCheck`–`M12dCheck`); detailed real-proxy restore scenarios are still to be documented.
-  - [M13: Built-in Wiki, i18n, and Configs](docs/M13_BUILTIN_WIKI_CONFIGS_SCOPE.md) — English/Vietnamese Weditor localization with a language selector, an offline built-in Wiki with short guides and search ([implementation note](docs/M13AB_I18N_WIKI.md); detailed Type/Event guides deferred), a Configs tab that keeps all `editor.web.*` settings read-only, and automatic Legacy/Raw/MiniMessage detection.
-  - [M13F: Editor Core Unification](docs/M13F_EDITOR_CORE_UNIFICATION_SCOPE.md) — one editor core for Chat and Weditor: registries for command types, events, conditions and actions, nested steps and subcommands, failure handlers, and a reworked Commands/Triggers UI. Automated regression passes; the project owner reports that the integrated build was tested on a real Velocity proxy on 2026-11-07 with no issues observed. Detailed scenario coverage and real-browser acceptance remain to be documented ([acceptance record](docs/M13F_ACCEPTANCE.md)).
-  - [M14: Chat Editor Overhaul](docs/M14_CHAT_EDITOR_OVERHAUL_SCOPE.md) — the in-game editor for players: a button menu, one-row lists, key-value forms, clickable action/step/subcommand screens, a short review and apply screen and a simple visualised flow; the console keeps the typed syntax.
-  - [M15: Quality of Life — Import/Export, State Recovery and Connection](docs/M15_QOL_IMPORT_EXPORT_SESSION_SCOPE.md) — YAML export ([M15a](docs/M15A_EXPORT_DESIGN.md)) and import ([M15b](docs/M15B_IMPORT_DESIGN.md)) through the draft, review and apply path; Weditor workspace and unsaved-input recovery ([M15c](docs/M15C_WORKSPACE_AND_INPUT_RECOVERY_DESIGN.md), [draft tabs and apply](docs/M15C_DRAFT_TABS_APPLY_DESIGN.md), [opt-in draft journal](docs/M15C_DRAFT_JOURNAL_DESIGN.md)); easier connecting and reconnecting ([M15d](docs/M15D_CONNECTION_DESIGN.md), [reconnect and expiry](docs/M15D_RECONNECT_AND_EXPIRY_DESIGN.md), [opt-in short sign-in code](docs/M15D_SHORT_CODE_DESIGN.md)). Implemented at code level; real-browser and real-proxy checks are listed in the [acceptance record](docs/M15_ACCEPTANCE.md).
-  - [M16: Integration Overhaul](docs/M16_INTEGRATION_OVERHAUL_SCOPE.md) — an Integration Manager for VeloAuth and the proxy itself ([M16a](docs/M16A_INTEGRATION_MANAGER_DESIGN.md)), configuration, the `integrations` command and failure isolation ([M16b](docs/M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md)), a placeholder registry with integration contributions ([M16c](docs/M16C_PLACEHOLDERS_AND_CONTRIBUTIONS_DESIGN.md)), proxy facts as placeholders ([M16d](docs/M16D_PROXY_FACTS_DESIGN.md)) and a read-only Integrations view with docs ([M16f](docs/M16F_VISIBILITY_AND_DOCS_NOTE.md)). Implemented at code level; see the [acceptance record](docs/M16_ACCEPTANCE.md).
-  - [M17F: Command and Trigger Extensions](docs/M17F_COMMAND_TRIGGER_EXTENSIONS_SCOPE.md) — new vocabulary in waves; M17F.1 done: player variables, command triggers that can stop a command, backend server status, `connect` / `tablist` / `clear_title` / `kick`, `time` / `chance` / `client_version` / `run_count`, clock and random placeholders, the `kicked` event and `/lobby`-style server shortcuts; M17F.2 done: resource packs, `transfer`, server added/removed events, `locale` / `client_brand` / `server_online`, `%run_count:%`, `%proxy_uptime%`, command arguments on request and `alias` commands; M17F.3 done: `run_random`, `last_seen`, `locale_change`.
-  - [M17: Polishing & Wiki Update](docs/M17_POLISHING_WIKI_UPDATE_SCOPE.md) — shipped in beta.8: one consolidated Weditor layout, phone and wide-screen fixes, Wiki reference pages generated at run time from the registries, and documentation/tooling upkeep.
-  - M18: Safe limits on conditions, groups and actions — shipped in beta.9: a trigger's condition tree, action lists and console steps are now capped (and the limits are enforced on load, by the editor and in the web page); no separate scope document, see the [changelog](CHANGELOG.md).
-  - [M19: GitHub-inspired Weditor layout](docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — shipped in beta.10: a left navigation rail (a bottom tab bar on phones), an Explorer styled like a code browser with a path breadcrumb, and Review & apply as a side panel with a line-by-line diff, so the Explorer and the editor stay usable while you review.
-- **Project tracking**
-  - [Milestones and validation status](docs/development/MILESTONES.md)
-  - [Changelog](CHANGELOG.md)
-
-## Project status
-
-`master` contains M13 (Weditor languages, the offline Wiki, the Configs tab and per-message format detection), M13F (one editor core for Chat and Weditor), M14 (the Chat editor overhaul), M15 (export/import, workspace recovery, easier connecting) and M16 (the integration overhaul), the Web Editor polish of beta.7, M17 and M17F from the `1.2.0-beta.8` pre-release (one consolidated layout, layout polish, the generated Wiki reference, CI, the "When it runs" step, every placeholder on the Wiki, logins from any login plugin, and new actions/conditions/placeholders/events), and, for the `1.2.0-beta.9` pre-release, M18 (safe limits on conditions, groups and actions) plus a **breaking change**: `auth_success` is replaced by three per-source login events (`veloauth_auth_success`, `online_mode_auth_success`, `external_auth_success`), and a chip-based "Starts when" event picker, events grouped by source, a back-to-top button and a foldable Explorer, and, for the `1.2.0-beta.10` pre-release, M19 (Weditor's GitHub-inspired layout: navigation rail, code-browser Explorer, Review & apply side panel with a line diff) and the first release published by the release workflow.
-
-The full automated regression suite passes (`tools/check/run.ps1` on Windows, `tools/check/run.sh` elsewhere; both run the same checks). From M17d it also runs in GitHub Actions on every push to `master` and every pull request (`.github/workflows/checks.yml`). The project owner reports that the integrated build was tested on a real Velocity proxy on 2026-11-07 with no issues observed. This is a general smoke-test report rather than a documented, exhaustive scenario matrix; real-browser acceptance and real VeloAuth integration testing remain outstanding. See the [milestone tracker](docs/development/MILESTONES.md).
-
-Upgrading from beta.9 needs no changes (beta.10 changes only the web editor). Upgrading from beta.8 (or older): see the upgrade notes of each version in the [changelog](CHANGELOG.md) — beta.9 has a breaking change for `on: auth_success` triggers. The Wiki's reference pages for command types, actions, events, conditions and placeholders are generated from the plugin's registries (M17c).
+The jar is created at `target/velocity-conduit-1.2.0-beta.10.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 ## Credits
 
