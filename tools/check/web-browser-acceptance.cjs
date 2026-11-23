@@ -1084,6 +1084,36 @@ waitForServer(function () { (async () => {
     await nctx.close();
   }
 
+  // ---- A narrow detail pane: the form's own width decides where the labels go ----
+  // With the Explorer dragged wider (or a smaller window) the detail pane narrows. A fixed 150px label column then left
+  // a field 262px wide in a 456px card; below 560px the labels go above the fields, as on a phone.
+  {
+    const fctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const fp = await fctx.newPage();
+    fp.on('pageerror', e => errors.push(String(e)));
+    await fp.goto(base + '/dev-login');
+    await fp.waitForSelector('#workspace:not(.hidden)');
+    const formAt = async explorerWidth => {
+      if (explorerWidth) await fp.evaluate(w => setExplorerWidth(w, false), explorerWidth);
+      await fp.click('.tab[data-kind="commands"]');
+      await fp.locator('#list').getByText('showcase', { exact: true }).first().click();
+      await fp.waitForSelector('#detail h2:has-text("showcase")');
+      await fp.waitForTimeout(500);
+      return fp.evaluate(() => {
+        const grid = Array.from(document.querySelectorAll('#detail .field-inputs')).filter(g => g.offsetParent)[0];
+        const body = grid && grid.closest('.stage-body');
+        const input = grid && grid.querySelector('input');
+        return { columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+          body: body ? Math.round(body.getBoundingClientRect().width) : 0, input: input ? Math.round(input.getBoundingClientRect().width) : 0 };
+      });
+    };
+    const wide = await formAt(null);
+    const narrow = await formAt(540);
+    check(wide.columns === 2 && narrow.columns === 1 && narrow.body < 560 && narrow.input >= narrow.body - 40,
+      'in a narrow detail pane the labels go above the fields, which keep the width; with room they stay beside them', JSON.stringify({ wide, narrow }));
+    await fctx.close();
+  }
+
   // ---- M21: light theme ----
   // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
   // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.

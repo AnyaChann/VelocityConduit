@@ -2398,6 +2398,18 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .stage-extras:empty { display: none; }
 .stage-body { padding: 8px 14px 14px; border-top: 1px solid var(--line); }
 .stage-body > :first-child { margin-top: 0; }
+/* The form's own width, not the window's, decides whether labels sit beside the fields or above them. The detail pane
+   narrows with the window and with the Explorer (it can be dragged wider): in a 465px card a 150px label column left
+   the fields so thin that their hints were cut off and a message wrapped every few words. Below 560px the labels go
+   above, as on a phone; the 820px window rule further down stays for browsers without container queries. */
+.stage-body { container: stage-body / inline-size; }
+@container stage-body (max-width: 560px) {
+  .field-inputs { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .field-inputs > label { margin-top: 8px; }
+  .field-inputs > label:has(+ .field-control > textarea) { padding-top: 0; }
+  .type-panel { grid-template-columns: minmax(0, 1fr); }
+  .type-hint { grid-column: 1; }
+}
 .stage:not(.is-collapsed):not(.is-static) .stage-extras { display: none; }
 .stage-after .trigger-after > h4 { display: none; }
 .stages.is-off .stage-card, .stages.is-off .flow-icon { opacity: .6; }
