@@ -101,7 +101,7 @@ waitForServer(function () { (async function () {
     var rows = await page.evaluate(function () {
       function top(sel) { var n = document.querySelector(sel); return n ? Math.round(n.getBoundingClientRect().top) : null; }
       var sign = Array.prototype.find.call(document.querySelectorAll("#session button"), function (b) { return b.classList.contains("link"); });
-      return { brand: top(".brand"), lang: top("#locale-select"), clock: top("#session-clock-host"), sign: sign ? Math.round(sign.getBoundingClientRect().top) : null,
+      return { brand: top(".brand"), lang: top(".locale-picker"), clock: top("#session-clock-host"), sign: sign ? Math.round(sign.getBoundingClientRect().top) : null,
         scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, signVisible: !!sign && sign.getBoundingClientRect().right <= window.innerWidth };
     });
     check(rows.lang !== null && Math.abs(rows.lang - rows.clock) <= 4 && Math.abs(rows.clock - rows.sign) <= 6, "at " + width + " px the language picker, the countdown and Sign out share one row", JSON.stringify(rows));

@@ -286,6 +286,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .locale-picker { position: relative; display: inline-flex; align-items: center; }
 .locale-icon { position: absolute; left: 11px; pointer-events: none; color: var(--muted); }
 .locale-picker .locale-select { padding-left: 34px; }
+.locale-picker .select-control { width: auto; min-width: 128px; }
+.locale-picker .select-control > .select-trigger { min-height: var(--tool-h); padding-left: 34px; background: var(--panel-2); font-size: 13px; }
+.locale-picker .locale-icon { z-index: 1; }
 .locale-select {
   min-height: var(--tool-h);
   padding: 0 12px;
@@ -1107,7 +1110,10 @@ textarea.field-textarea:disabled { opacity: .55; }
 .select-control > .select-trigger[aria-expanded="true"], .select-control > .select-trigger:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); outline: none; }
 .select-control > .select-trigger:disabled { opacity: .55; }
 .select-value { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.select-chevron { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.select-chevron { flex: 0 0 auto; display: inline-flex; color: var(--muted); transition: transform .15s ease, color .12s ease; }
+.select-chevron svg { width: 15px; height: 15px; transform: rotate(90deg); }
+.select-trigger[aria-expanded="true"] .select-chevron { transform: rotate(180deg); color: var(--accent-fg); }
+.select-trigger:hover:not(:disabled) .select-chevron { color: var(--text); }
 .select-native-source {
   position: absolute !important;
   width: 1px !important;
@@ -1152,7 +1158,10 @@ textarea.field-textarea:disabled { opacity: .55; }
   cursor: pointer;
 }
 .select-option:hover, .select-option:focus-visible { background: var(--panel-3); outline: none; }
-.select-option.is-selected, .select-option[aria-selected="true"] { background: var(--accent-soft); }
+.select-option.is-selected, .select-option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+/* M25: the chosen option carries a check mark at its end */
+.select-option[aria-selected="true"]::after { content: ""; flex: none; width: 14px; height: 14px; margin-left: auto; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .select-option:disabled { opacity: .45; cursor: not-allowed; }
 .select-empty { padding: 10px; color: var(--muted); }
 
@@ -2619,6 +2628,9 @@ span.flow-more { cursor: default; }
   .topbar-tools { width: 100%; flex-wrap: nowrap; gap: 8px; }
   .locale-picker { flex: 1 1 auto; min-width: 0; }
   .locale-select { width: 100%; min-width: 0; }
+  /* M25: the decorated picker shrinks like the native one did, so it shares the row with the clock and Sign out */
+  .locale-picker .select-control { width: 100%; min-width: 0; }
+  .locale-picker .select-control > .select-trigger { gap: 6px; padding-right: 8px; }
   .session-clock-host { flex: none; }
   .session { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; gap: 8px; margin-left: auto; }
   .session .link, .session .badge { flex: none; white-space: nowrap; }
@@ -2647,6 +2659,7 @@ html, body { overflow-x: clip; }
 @media (max-width: 560px) {
   .topbar-tools { gap: 6px; }
   .locale-picker .locale-select { padding-left: 30px; padding-right: 4px; }
+  .locale-picker .select-control > .select-trigger { padding-left: 30px; padding-right: 6px; }
   .locale-icon { left: 9px; }
   .session { gap: 6px; flex: none; }
   .session .link.session-signout { padding: 0 9px; }

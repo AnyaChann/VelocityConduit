@@ -30,3 +30,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M22: Page script split](../M22_WEDITOR_SCRIPT_SPLIT_SCOPE.md) — `app.js` split into twenty files in `web/js/`; which file holds what, and the load-order rule.
 - [M23: APCA palette and icons](../M23_APCA_PALETTE_AND_ICONS.md) — how the text colours were measured and tuned, the targets, and which buttons carry an icon.
 - [M24: Conduit identity and comfort](../M24_CONDUIT_IDENTITY_AND_COMFORT.md) — the flow colour, the background motif, the theme animation and the softer light theme.
+- [M25: Unified dropdowns](../M25_UNIFIED_DROPDOWNS.md) — every select drawn by one control, and how new ones are picked up.

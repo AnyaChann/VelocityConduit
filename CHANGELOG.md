@@ -12,6 +12,7 @@
 - **Switching theme is animated.** The new theme grows as a circle from the theme button, or fades where the browser cannot do that; instant with reduced motion.
 - **The light theme is easier on the eyes.** There is no pure white surface: the page and panels are a soft grey-white, and every text still meets the APCA targets.
 - **Backups:** the timeline's dots sit exactly on its line. A selected or pinned dot was half a pixel off and looked larger.
+- **One kind of dropdown everywhere.** The language picker, the Configs fields, the trigger condition rows and the Export / Import dialogs used the browser's own dropdown; they now use the same one as the editors. Its arrow is the page's chevron and turns up while open, and the chosen option shows a check mark.
 - Message previews keep Minecraft's dark chat background in both themes, so MiniMessage and legacy colours look as they will in game.
 - Every colour of the stylesheet is now a theme token (122 hard-coded colours replaced); the dark theme is unchanged.
 - Checked with axe-core in both themes. The browser checks now run the light theme throughout (Playwright pages prefer light) plus a dark pass; they found and fixed three light contrast issues before release (diff text, links on a selected event, the integration "off" badge).

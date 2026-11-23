@@ -384,6 +384,11 @@ function renderLocalePicker() {
     select.appendChild(option);
   });
   select.value = I18N.locale;
+  if (select._selectUiSync) {
+    select._selectUiSync();
+    var trigger = document.getElementById("locale-select-control");
+    if (trigger) trigger.setAttribute("aria-label", t("shell.language"));
+  }
   // One language needs no picker.
   var picker = select.closest ? select.closest(".locale-picker") : null;
   if (picker) picker.classList.toggle("hidden", I18N.languages.length < 2);
@@ -576,7 +581,8 @@ function decorateSelect(select) {
     "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": menuId
   });
   var valueNode = el("span", { class: "select-value" });
-  var chevron = el("span", { class: "select-chevron", "aria-hidden": "true", text: "▾" });
+  // M25: the same stroke chevron as the rest of the page (it was a "▾" glyph); CSS turns it down, and up while open
+  var chevron = el("span", { class: "select-chevron", "aria-hidden": "true" }, [explorerActionIcon("chevron")]);
   trigger.appendChild(valueNode);
   trigger.appendChild(chevron);
   if (select.getAttribute("aria-label")) trigger.setAttribute("aria-label", select.getAttribute("aria-label"));
@@ -586,6 +592,12 @@ function decorateSelect(select) {
   Array.prototype.forEach.call(parent.querySelectorAll("label[for]"), function (label) {
     if (label.getAttribute("for") === select.id) label.setAttribute("for", triggerId);
   });
+  // M25: a select laid out by its parent's flexbox keeps that size: the wrapper takes the select's flex
+  var parentDisplay = window.getComputedStyle(parent).display;
+  if (/flex/.test(parentDisplay)) {
+    var flex = window.getComputedStyle(select).flex;
+    if (flex && flex !== "0 1 auto") wrapper.style.flex = flex;
+  }
   parent.insertBefore(wrapper, select);
   wrapper.appendChild(trigger);
   wrapper.appendChild(select);
@@ -730,9 +742,36 @@ function decorateSelect(select) {
     }
   });
   select.addEventListener("change", sync);
+  // M25: a select switched on or off, or marked invalid, after it was decorated: the trigger follows
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(sync).observe(select, { attributes: true, attributeFilter: ["disabled", "aria-invalid"] });
+  }
   select._selectUiSync = sync;
   sync();
   return select;
+}
+
+// M25: every <select> on the page is drawn by decorateSelect, so all dropdowns look and open the same way. A select
+// that is deliberately hidden (aria-hidden, .visually-hidden) is left alone. New selects are picked up as they appear.
+function decorateAllSelects(scope) {
+  Array.prototype.forEach.call((scope || document).querySelectorAll("select"), function (select) {
+    if (select._selectUiSync || !select.parentNode || select.getAttribute("aria-hidden") === "true"
+        || select.classList.contains("visually-hidden") || select.classList.contains("select-native-source")) return;
+    decorateSelect(select);
+  });
+}
+
+function watchSelects() {
+  decorateAllSelects(document);
+  if (typeof MutationObserver !== "function") return;
+  new MutationObserver(function (records) {
+    for (var i = 0; i < records.length; i++) {
+      for (var j = 0; j < records[i].addedNodes.length; j++) {
+        var node = records[i].addedNodes[j];
+        if (node.nodeType === 1) decorateAllSelects(node.tagName === "SELECT" ? node.parentNode : node);
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 function apiError(message, status, kind, body) {

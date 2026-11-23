@@ -155,6 +155,7 @@ function bind() {
 
 document.addEventListener("DOMContentLoaded", function () {
   bind();
+  watchSelects();
   installActivityHeartbeat();
   // The locale bundle is local and small; boot waits for it so the first screen is already in the chosen language.
   initI18n().then(boot, boot);
