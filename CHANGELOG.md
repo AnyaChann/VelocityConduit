@@ -9,6 +9,7 @@
 - Action buttons that had only a word now carry an icon: Add step / subcommand / action, Refresh, Test, Close, Confirm & apply, Review & apply in Configs, In the Wiki, and the Commands / Triggers switch in Backups.
 - On a phone, the draft bar sits exactly on the bottom tab bar (it could leave a half-pixel gap).
 - **On a phone, every screen scrolls to its end.** The bottom tab bar covered the last 58px of every screen (the end of a command, a trigger, Configs and the Wiki), so the last stage or setting could not be reached. Since M19e the page reserved room only for the draft bar: the rule that adds the tab bar was overridden by a later one.
+- On a phone, the thin line under the top bar stays under the top bar. It was drawn across the page at the bottom of the first screen, where it crossed the stage rail.
 - **More Conduit.** A second colour, teal "flow", runs beside the blue: in the brand mark, a thin line under the top bar, and the rail that joins the stages of a command or trigger. A faint staggered dot grid in the same two colours sits in the lower right corner of the page and fades out before it reaches text; it is hidden on a phone.
 - **Switching theme is animated.** The new theme grows as a circle from the theme button, or fades where the browser cannot do that; instant with reduced motion.
 - **The light theme is easier on the eyes.** There is no pure white surface: the page and panels are a soft grey-white, and every text still meets the APCA targets.

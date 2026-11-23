@@ -537,7 +537,28 @@ waitForServer(function () { (async () => {
       return res.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ') + ' @' + label);
     };
     if (width === 390) {
-      check(await lp.evaluate(() => getComputedStyle(document.querySelector('.topbar')).position) === 'static', 'on a phone the top bar scrolls away with the page');
+      // The top bar scrolls away, and its ::after line stays on its lower edge. The line is absolutely positioned, so
+      // its containing block must be the top bar: with a static top bar it was drawn across the page at the bottom
+      // of the first screen. Found by scanning every absolutely positioned ::before / ::after on each screen.
+      await lp.click('#configs-tab');
+      await lp.waitForSelector('.config-field');
+      const topbar = await lp.evaluate(async () => {
+        const bar = document.querySelector('.topbar');
+        const cs = getComputedStyle(bar), line = getComputedStyle(bar, '::after');
+        window.scrollTo(0, 400);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const scrolledBottom = bar.getBoundingClientRect().bottom;
+        window.scrollTo(0, 0);
+        const loose = [];
+        document.querySelectorAll('*').forEach(e => ['::before', '::after'].forEach(p => {
+          const s = getComputedStyle(e, p);
+          if (s.content !== 'none' && s.content !== 'normal' && s.display !== 'none' && s.position === 'absolute' && getComputedStyle(e).position === 'static') loose.push(e.className + p);
+        }));
+        return { position: cs.position, scrolledBottom, lineHeight: line.height, lineBottom: line.bottom, loose };
+      });
+      check(topbar.position !== 'sticky' && topbar.position !== 'fixed' && topbar.scrolledBottom < 0,
+        'on a phone the top bar scrolls away with the page', JSON.stringify(topbar));
+      check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element (the top bar line stays on the top bar)', topbar.loose.join(', '));
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
       // five items sit in one row with no overflow menu, so every item must stay on screen with none cut off or
       // overlapping another, in both languages (Vietnamese labels are longer).

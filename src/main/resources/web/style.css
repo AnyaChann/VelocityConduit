@@ -2641,7 +2641,9 @@ span.flow-more { cursor: default; }
   .session .link, .session .badge { flex: none; white-space: nowrap; }
 }
 @media (max-width: 720px) {
-  .topbar { position: static; }
+  /* Scrolls away with the page. Relative, not static: the top bar must stay the containing block of its ::after line,
+     which, with a static top bar, was drawn across the page at the bottom of the first screen. */
+  .topbar { position: relative; }
 }
 @media (max-width: 480px) {
   .session > .muted, .session > .badge.ok { display: none; }
