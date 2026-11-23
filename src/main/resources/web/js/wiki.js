@@ -486,7 +486,8 @@ function loadReference() {
 
 // A link from an editor to one entry of a reference page; it opens the Wiki tab at that entry and never leaves the page.
 function wikiReferenceLink(pageId, id) {
-  var link = withIcon(el("a", { href: "#", class: "wiki-ref-link", text: t("wiki.ref.learnMore"), "aria-label": t("wiki.ref.learnMoreAbout", { name: id }) }), "book");
+  // the title is the name where only the icon shows (a row of the event list)
+  var link = withIcon(el("a", { href: "#", class: "wiki-ref-link", text: t("wiki.ref.learnMore"), "aria-label": t("wiki.ref.learnMoreAbout", { name: id }), title: t("wiki.ref.learnMoreAbout", { name: id }) }), "book");
   link.addEventListener("click", function (event) {
     event.preventDefault();
     event.stopPropagation();

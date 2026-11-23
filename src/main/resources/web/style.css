@@ -1091,7 +1091,7 @@ textarea.field-textarea:disabled { opacity: .55; }
 .fields-title::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
 
 /* Stand-alone labels in the editors and the add dialog */
-.block-editor > label, .add-dialog > label {
+.block-editor > label {
   display: block;
   margin: 14px 0 6px;
   font-size: 12.5px;
@@ -1150,7 +1150,7 @@ textarea.field-textarea:disabled { opacity: .55; }
 }
 .select-menu {
   position: fixed;
-  z-index: 90;
+  z-index: 120; /* above the dialogs (100): a dropdown can sit in one, such as Add command / trigger */
   max-height: min(320px, 55vh);
   padding: 4px;
   overflow-x: hidden;
@@ -1240,15 +1240,15 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 .add-form .validation { margin: 0; }
 
 /* Add command / trigger dialog */
-.add-dialog { max-width: 560px; }
-.add-dialog h2 { margin: 0 0 4px; font-size: 18px; font-weight: 650; }
-.add-dialog > p { margin: 0 0 4px; }
-.add-dialog > label:first-of-type { margin-top: 18px; }
-.add-dialog input { width: 100%; }
-.add-dialog .select-control { max-width: none; }
-.add-dialog > p.small { margin: 6px 0 0; }
-.add-dialog .apply-actions { margin-top: 22px; }
-.add-dialog.editor { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Add command / Add trigger: a floating dialog (showConfirmDialog with keepOpen), laid out like the file-name dialog */
+.confirm-dialog.add-dialog { width: min(100%, 540px); }
+.add-dialog-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.add-dialog-fields > label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.add-dialog-fields > label:not(:first-child) { margin-top: 10px; }
+.add-dialog-fields input { width: 100%; }
+.add-dialog-fields .select-control { max-width: none; }
+.add-dialog-fields > p.small { margin: 0; }
+.add-dialog-fields > p.small:empty, .add-dialog-fields > p.hidden { display: none; }
 
 .file-name-dialog-field { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .file-name-dialog-field label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -1696,7 +1696,6 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 .confirm-overlay { animation: vc-fade .16s ease both; }
 .confirm-dialog { animation: vc-pop .2s cubic-bezier(.2, .7, .3, 1) both; }
 .select-menu { animation: vc-pop .14s ease-out both; transform-origin: top center; }
-.add-dialog { animation: vc-rise .24s cubic-bezier(.2, .7, .3, 1) both; }
 .state-box { animation: vc-fade .2s ease both; }
 
 /* Hover / press feedback */
@@ -2333,6 +2332,24 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .event-card[data-event="interval"] .event-card-icon::before { --ic: var(--ic-repeat); }
 .event-card[data-event="schedule"] .event-card-icon::before { --ic: var(--ic-calendar); }
 .event-card[data-event="chain"] .event-card-icon::before { --ic: var(--ic-link); }
+/* The command type picker (editors.js commandTypePicker): the event picker's chip, floating list and cards. A card holds
+   a button (the choice) and the Wiki link beside it, since a link cannot sit inside a button; the current type is
+   marked like a picked event. One icon per type. */
+:root { --ic-megaphone: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m3%2011%2018-5v12L3%2014v-3z'/%3E%3Cpath%20d='M11.6%2016.8a3%203%200%201%201-5.8-1.6'/%3E%3C/svg%3E"); }
+.type-picker-wrap { position: relative; min-width: 0; }
+.type-chip { max-width: 100%; }
+.event-list .event-card.event-row.type-card { display: flex; padding: 0 40px 0 0; }
+.type-card-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.type-card-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.event-list .event-card.event-row.type-card.is-current { background: var(--accent-soft); border-color: rgba(var(--accent-rgb), .45); }
+.type-card.is-current .event-card-icon, .type-chip .event-card-icon { background: var(--accent-soft); color: var(--accent-fg); }
+[data-command-type="broadcast"] .event-card-icon::before { --ic: var(--ic-megaphone); }
+[data-command-type="message_self"] .event-card-icon::before { --ic: var(--ic-chat); }
+[data-command-type="message_other_player"] .event-card-icon::before { --ic: var(--ic-user); }
+[data-command-type="sequence"] .event-card-icon::before { --ic: var(--ic-list); }
+[data-command-type="console_command"] .event-card-icon::before { --ic: var(--ic-terminal); }
+[data-command-type="server"] .event-card-icon::before { --ic: var(--ic-shuffle); }
+[data-command-type="alias"] .event-card-icon::before, [data-command-type="redirect"] .event-card-icon::before { --ic: var(--ic-link); }
 .block-icon { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; color: var(--muted); }
 .block-icon::before { width: 15px; height: 15px; --ic: var(--ic-chat); }
 .effect-chat .block-icon::before { --ic: var(--ic-chat); }
@@ -2758,8 +2775,17 @@ html, body { overflow-x: clip; }
 .event-list .event-card-label { flex: 0 0 auto; }
 .event-list .event-card-desc { flex: 1 1 260px; min-width: 0; font-size: 12px; }
 .event-list .event-card-desc .inline-code, .event-values code { font-family: var(--mono); font-size: 11px; padding: 0 4px; border-radius: 4px; background: var(--panel-3); color: var(--text); }
-.event-list .event-card .wiki-ref-link { display: none; margin-top: 0; font-size: 12px; }
-.event-list .event-card:hover .wiki-ref-link, .event-list .event-card:focus-within .wiki-ref-link, .event-list .event-card:has(input:checked) .wiki-ref-link { display: inline; }
+/* A row's Wiki link is a book icon in its top right corner, out of the text, with its room always kept: shown as text
+   on hover it took a line of its own, and the row grew under the pointer. It fades in on hover, focus or when the
+   row is picked; a touch screen, with no hover, always shows it. */
+.event-list .event-card.event-row { position: relative; padding-right: 40px; }
+.event-list .event-card .wiki-ref-link { position: absolute; top: 5px; right: 6px; display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 0;
+  border-radius: var(--radius-sm); color: var(--muted); text-decoration: none; opacity: 0; transition: opacity .12s ease, background-color .12s ease; }
+.event-list .event-card .wiki-ref-link .btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.event-list .event-card .wiki-ref-link .btn-icon svg { width: 15px; height: 15px; }
+.event-list .event-card:hover .wiki-ref-link, .event-list .event-card:focus-within .wiki-ref-link, .event-list .event-card:has(input:checked) .wiki-ref-link { opacity: 1; }
+.event-list .event-card .wiki-ref-link:hover, .event-list .event-card .wiki-ref-link:focus-visible { background: var(--panel-3); color: var(--accent-fg); }
+@media (hover: none) { .event-list .event-card .wiki-ref-link { opacity: 1; } }
 .event-list .event-card input { order: -1; margin: 0; align-self: center; }
 .event-list .event-card.locked { opacity: .55; }
 /* Events the choice locks: one bar under the search, outside the scrolling list, with a lock, the reason and a real

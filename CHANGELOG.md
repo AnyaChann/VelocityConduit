@@ -12,6 +12,9 @@
 ### The shipped examples, and the event picker
 
 - **The example files are written the way the editor writes them.** On a new server, `commands/default.yaml` and `triggers/default.yaml` are now in the editor's own format (block lists, the editor's quoting and indentation). The first change made in Weditor or the chat editor changes only the lines it edits; before, it rewrote the whole file, so Review & apply and the backups showed every line as changed (adding one action changed about 70 lines of the commands file and 210 of the triggers file). The examples themselves are the same. A server that already has these files keeps them.
+- **A command's type is picked like a trigger's events.** The type is a chip with its name ("Reply to the player", "Broadcast"); it opens a list of every type, each with an icon, one sentence on what it does and its Wiki entry. A pick changes the type at once, as the dropdown did.
+- **Add command and Add trigger open in a floating dialog**, like creating a file, instead of replacing the open definition. A name that is taken keeps the dialog open with the field marked; Back returns from the new definition to the one you had open.
+- In the event list, an event's Wiki link is a book icon in the corner of its row. As text it took a line of its own on hover, and the row grew under the pointer.
 - **Events that cannot be combined with the choice** are hidden behind a bar right under the search box, with a lock, the reason and a **Show them (N)** button. The small "Show" link at the end of the list was easy to miss.
 - For developers: the dev mock server's `default.yaml` files are now the shipped examples, read from the same two files, so the mock shows what a new server shows (the Chain map of the "welcome journey" included).
 

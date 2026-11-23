@@ -207,23 +207,12 @@ function openAddDialog() {
   guardUnsaved(buildAddDialog);
 }
 
+// A floating dialog like the others (create a file, confirm, export): it used to replace the open definition in the
+// detail pane. The definition stays where it is until the new one is created; a refused name keeps the dialog open.
 function buildAddDialog() {
-  hideReview();
   var kind = state.kind;
   var isTrigger = kind === "triggers";
-  var detail = document.getElementById("detail");
-  detail.textContent = "";
-  state.detail = null;
-  // The form replaces the open definition: cancel in-flight loads and clear the stale highlight in the Explorer.
-  state.detailSeq++;
-  state.actionSeq++;
-  state.selected = null;
-  markSelected();
-  saveWorkspace();
-
-  var form = el("div", { class: "add-dialog editor" });
-  form.appendChild(el("h2", { text: (isTrigger ? t("ui.buildAddDialog.addTrigger") : t("ui.buildAddDialog.addCommand")) }));
-  form.appendChild(el("p", { class: "muted", text: t("ui.buildAddDialog.createdYourDetachedDraft") }));
+  var form = el("div", { class: "add-dialog-fields" });
 
   var nameInput = el("input", { id: "add-name", type: "text", placeholder: t("ui.subcommandEditor.nameLettersDigits"), autocomplete: "off", maxlength: "64" });
   form.appendChild(el("label", { text: t("ui.buildAddDialog.name"), for: "add-name" }));
@@ -279,26 +268,31 @@ function buildAddDialog() {
   }
 
   form.appendChild(el("p", { id: "add-error", class: "validation error hidden" }));
-  var create = el("button", { type: "button", class: "primary", text: (isTrigger ? t("ui.buildAddDialog.createTrigger") : t("ui.buildAddDialog.createCommand")) });
-  create.addEventListener("click", function () {
-    if (create.disabled) return;
-    create.disabled = true;
-    submitAdd(kind, nameInput, eventSelect, targetFileSelect, function () { create.disabled = false; });
-  });
-  nameInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); create.click(); } });
-  form.appendChild(el("div", { class: "apply-actions" }, [
-    create,
-    el("button", { type: "button", class: "link", text: t("ui.showFileNameDialog.cancel"), onclick: function () { renderDetailMessage(PLACEHOLDER); } })
-  ]));
-
-  detail.appendChild(form);
   nameInput.addEventListener("input", function () { clearValidationForInput(nameInput); });
   if (eventSelect) {
     eventSelect.addEventListener("change", function () { clearValidationForInput(eventSelect); });
     decorateSelect(eventSelect);
   }
-  scrollDetailIntoView();
-  nameInput.focus({ preventScroll: isCompactLayout() });
+  showConfirmDialog({
+    title: isTrigger ? t("ui.buildAddDialog.addTrigger") : t("ui.buildAddDialog.addCommand"),
+    message: t("ui.buildAddDialog.createdYourDetachedDraft"),
+    content: form,
+    className: "add-dialog",
+    initialFocus: nameInput,
+    confirmLabel: isTrigger ? t("ui.buildAddDialog.createTrigger") : t("ui.buildAddDialog.createCommand"),
+    cancelLabel: t("ui.showFileNameDialog.cancel"),
+    keepOpen: true,
+    onConfirm: function (close, setBusy) {
+      setBusy(true);
+      submitAdd(kind, nameInput, eventSelect, targetFileSelect, function () { setBusy(false); }, close);
+    }
+  });
+  nameInput.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    var create = document.querySelector("#confirm-overlay-host .add-dialog .apply-actions .primary");
+    if (create) create.click();
+  });
 }
 
 function showAddError(message, targetId) {
@@ -311,7 +305,7 @@ function showAddError(message, targetId) {
   } : null, "validation", target ? target.id : null);
 }
 
-function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done) {
+function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) {
   done = typeof done === "function" ? done : function () {};
   var name = (nameInput.value || "").trim();
   if (!name) { showAddError(t("ui.add.enterName"), "add-name"); done(); return; }
@@ -322,12 +316,16 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done) {
     body.event = eventSelect ? eventSelect.value : "";
   }
   api("/api/" + kind, { method: "POST", body: body }).then(function (resp) {
+    if (typeof close === "function") close();
+    hideReview();
     state.targetFileName = targetFile;
     state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
     renderDraftPanel();
     state.selected = resp.name || name;
     state.restoreSelection = null;
     state.revealSelection = true;
+    navOpenedForUser();
+    saveWorkspace();
     loadList();
     loadDetail({ name: state.selected });
     toast(t("ui.submitAdd.createdDraftFinishThen"), "info");

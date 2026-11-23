@@ -2759,6 +2759,10 @@ ui:
     subcommands: "Lệnh con"
   validation:
     failed: "Cấu hình không qua được kiểm tra."
+  commandType:
+    choose: "Chọn loại lệnh"
+    change: "Loại: {type}. Bấm để đổi"
+    list: "Các loại lệnh"
   events:
     chosen: "Sự kiện đã chọn"
     none: "Chưa chọn sự kiện nào"

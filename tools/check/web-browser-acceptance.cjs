@@ -1132,6 +1132,73 @@ waitForServer(function () { (async () => {
     await fctx.close();
   }
 
+  // ---- Pickers and the Add dialog ----
+  {
+    const pctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const pp = await pctx.newPage();
+    pp.on('pageerror', e => errors.push(String(e)));
+    const posts = [];
+    pp.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/')) posts.push({ url: r.url(), body: r.postData() || '' }); });
+    await pp.goto(base + '/dev-login');
+    await pp.waitForSelector('#workspace:not(.hidden)');
+    await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+
+    // An event row's Wiki link is an icon in its corner: shown as text on hover it took a line and the row grew.
+    await pp.click('.tab[data-kind="triggers"]');
+    await pp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await pp.waitForSelector('#detail h2:has-text("on-join")');
+    if (!(await pp.locator('#trigger-event-picker').isVisible())) await pp.click('#trigger-events-toggle');
+    const row = pp.locator('.event-row[data-event="locale_change"]');
+    await row.scrollIntoViewIfNeeded();
+    await pp.mouse.move(2, 2); await pp.waitForTimeout(150);
+    const rowRest = await row.evaluate(r => Math.round(r.getBoundingClientRect().height));
+    await row.hover(); await pp.waitForTimeout(250);
+    const rowHover = await row.evaluate(r => { const l = r.querySelector('.wiki-ref-link'); return { height: Math.round(r.getBoundingClientRect().height), shown: getComputedStyle(l).opacity === '1', named: !!l.title }; });
+    check(rowHover.height === rowRest && rowHover.shown && rowHover.named, 'an event row keeps its height when its Wiki link shows on hover', JSON.stringify({ rowRest, rowHover }));
+    await pp.click('#trigger-events-done').catch(() => {});
+
+    // Add trigger is a floating dialog over the open trigger; a refused name keeps it open, a new one opens the trigger.
+    await pp.locator('#list button[aria-label^="Add trigger to"]').first().click({ force: true });
+    await pp.waitForSelector('#confirm-overlay-host .add-dialog');
+    const behind = await pp.locator('#detail h2').innerText();
+    await pp.fill('#add-name', 'on-join');
+    await pp.click('#confirm-overlay-host .add-dialog .apply-actions .primary');
+    await pp.waitForTimeout(700);
+    const refused = { open: await pp.locator('#confirm-overlay-host .add-dialog').count() === 1, marked: await pp.getAttribute('#add-name', 'aria-invalid') };
+    await pp.fill('#add-name', 'made-in-dialog');
+    await pp.press('#add-name', 'Enter');
+    await pp.waitForSelector('#detail h2:has-text("made-in-dialog")', { timeout: 6000 }).catch(() => {});
+    const created = { open: await pp.locator('#confirm-overlay-host').count() === 1, detail: await pp.locator('#detail h2').innerText() };
+    check(behind === 'on-join' && refused.open && refused.marked === 'true' && !created.open && created.detail === 'made-in-dialog',
+      'Add trigger is a floating dialog: the open trigger stays behind it, a refused name keeps it open, a new one opens', JSON.stringify({ behind, refused, created }));
+    await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+
+    // A command's type is picked like a trigger's events: a chip with the type's name opens a list of every type.
+    await pp.click('.tab[data-kind="commands"]');
+    await pp.locator('#list').getByText('messageother', { exact: true }).first().click();
+    await pp.waitForSelector('#detail h2:has-text("messageother")');
+    await pp.waitForFunction(() => /Message another player/.test((document.getElementById('form-type-toggle') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    await pp.click('#form-type-toggle');
+    const list = await pp.evaluate(() => ({
+      open: !document.getElementById('form-type-picker').classList.contains('hidden'),
+      cards: document.querySelectorAll('#form-type-picker .type-card').length,
+      described: document.querySelectorAll('#form-type-picker .type-card .event-card-desc').length,
+      current: (document.querySelector('#form-type-picker .type-card.is-current') || {}).dataset ? document.querySelector('#form-type-picker .type-card.is-current').dataset.commandType : null,
+      focus: document.activeElement && document.activeElement.getAttribute('aria-current') === 'true' }));
+    await pp.keyboard.press('Escape');
+    const closed = await pp.evaluate(() => document.getElementById('form-type-picker').classList.contains('hidden') && document.activeElement.id === 'form-type-toggle');
+    await pp.click('#form-type-toggle');
+    const before = posts.length;
+    await pp.locator('#form-type-picker .type-card[data-command-type="message_self"] .type-card-pick').click();
+    await pp.waitForTimeout(800);
+    const saved = posts.slice(before).find(p => /\/form$/.test(p.url));
+    check(list.open && list.cards >= 5 && list.described >= 5 && list.current === 'message_other_player' && list.focus && closed
+      && saved && JSON.parse(saved.body).type === 'message_self' && /Reply to the player/.test(await pp.locator('#form-type-toggle').innerText()),
+      'a command\'s type is picked from a list like a trigger\'s events: names, sentences, the current one marked; a pick saves it', JSON.stringify({ list, closed, saved: saved && saved.body }));
+    await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await pctx.close();
+  }
+
   // ---- M21: light theme ----
   // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
   // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.

@@ -83,6 +83,12 @@ function navUrl() {
   return location.pathname + location.search + "#vc-workspace=" + encodeURIComponent(JSON.stringify(route));
 }
 
+// A screen the page opens for the user once a request has finished (a definition just created in the Add dialog):
+// its own entry, as if it had been clicked to, so Back returns to the screen the dialog was opened from.
+function navOpenedForUser() {
+  nav.push = true;
+}
+
 // Called by saveWorkspace whenever the screen may have changed.
 function navNoteRoute() {
   if (nav.gesture && !nav.applying) nav.push = true;

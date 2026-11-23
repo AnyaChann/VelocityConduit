@@ -368,6 +368,101 @@ function loadActions() {
     });
 }
 
+// The command's type, chosen the way a trigger's events are: a chip names the type (icon, name, id) and opens a
+// floating list of every type with what it does and its Wiki entry, built with the event picker's own pieces. A command
+// has exactly one type, so a pick closes the list and saves at once. Each card is a button: as radios, the arrow keys
+// would have changed (and saved) the type on every press. The names and sentences come from GET /api/reference, as on
+// the Wiki's command type page; until it answers the cards show the ids.
+var commandTypeDismiss = null;
+document.addEventListener("pointerdown", function (event) { if (commandTypeDismiss) commandTypeDismiss(event); }, true);
+document.addEventListener("keydown", function (event) { if (event.key === "Escape" && commandTypeDismiss) commandTypeDismiss(event); });
+
+function commandTypePicker(select, onPick) {
+  var types = Array.prototype.map.call(select.options, function (option) { return option.value; });
+  var info = Object.create(null);
+  var nameOf = function (id) { return (info[id] && info[id].label) || id; };
+  var chipName = el("strong");
+  var chipId = el("code", { class: "event-card-id" });
+  var chip = el("button", { type: "button", id: "form-type-toggle", class: "event-chip-pick", "aria-haspopup": "true", "aria-controls": "form-type-picker", "aria-expanded": "false" }, [
+    el("span", { class: "event-card-icon", "aria-hidden": "true" }), chipName, chipId, el("span", { class: "event-chip-caret", "aria-hidden": "true" })
+  ]);
+  var chipWrap = el("div", { class: "event-chip type-chip" }, [chip]);
+  var done = el("button", { type: "button", class: "event-picker-done", text: t("ui.events.done") });
+  var cards = el("div", { class: "event-cards", role: "group", "aria-label": t("ui.commandType.list") });
+  var panel = el("div", { id: "form-type-picker", class: "event-picker type-picker hidden" }, [
+    el("div", { class: "event-picker-head" }, [el("p", { class: "event-picker-title", text: t("ui.commandType.choose") }), done]),
+    el("div", { class: "event-picker-scroll" }, [el("div", { class: "event-list" }, [cards])])
+  ]);
+  var root = el("div", { class: "type-picker-wrap" }, [chipWrap, panel]);
+  var open = false;
+
+  function syncChip() {
+    var id = select.value;
+    chipWrap.dataset.commandType = id;
+    chipName.textContent = nameOf(id);
+    chipId.textContent = id;
+    chip.title = t("ui.commandType.change", { type: nameOf(id) });
+  }
+  function drawCards() {
+    cards.textContent = "";
+    types.forEach(function (id) {
+      var current = id === select.value;
+      var description = info[id] && info[id].description;
+      var pick = el("button", { type: "button", class: "type-card-pick", "aria-current": current ? "true" : null }, [
+        el("span", { class: "event-card-icon", "aria-hidden": "true" }),
+        el("span", { class: "event-card-text" }, [
+          el("span", { class: "event-card-label" }, [el("strong", { text: nameOf(id) }), el("code", { class: "event-card-id", text: id })]),
+          description ? el("span", { class: "event-card-desc" }, codeChips(firstSentence(description))) : null
+        ])
+      ]);
+      pick.addEventListener("click", function () { choose(id); });
+      cards.appendChild(el("div", { class: "event-card event-row type-card" + (current ? " is-current" : ""), title: description || "", dataset: { commandType: id } }, [
+        pick, wikiReferenceLink("command-types", id)
+      ]));
+    });
+  }
+  function setOpen(next, focusChip) {
+    open = next;
+    panel.classList.toggle("hidden", !open);
+    chip.setAttribute("aria-expanded", open ? "true" : "false");
+    chipWrap.classList.toggle("is-picking", open);
+    if (open) {
+      commandTypeDismiss = dismiss;
+      var current = cards.querySelector(".type-card-pick[aria-current='true']") || cards.querySelector(".type-card-pick");
+      if (current) current.focus({ preventScroll: true });
+    } else {
+      if (commandTypeDismiss === dismiss) commandTypeDismiss = null;
+      if (focusChip) chip.focus();
+    }
+  }
+  function dismiss(event) {
+    if (!open || !document.body.contains(panel)) { commandTypeDismiss = null; return; }
+    if (event.type === "keydown") { event.preventDefault(); setOpen(false, true); }
+    else if (!root.contains(event.target)) setOpen(false, false);
+  }
+  function choose(id) {
+    setOpen(false, true);
+    if (select.value === id) return;
+    select.value = id;
+    syncChip();
+    drawCards();
+    onPick();
+  }
+  chip.addEventListener("click", function () { setOpen(!open, open); });
+  done.addEventListener("click", function () { setOpen(false, true); });
+  syncChip();
+  drawCards();
+  loadReference().then(function (reference) {
+    (Array.isArray(reference.commandTypes) ? reference.commandTypes : []).forEach(function (type) {
+      if (type && typeof type.id === "string") info[type.id] = { label: tx(type.label), description: tx(type.description) };
+    });
+    syncChip();
+    drawCards();
+    if (open) setOpen(true); // the cards were drawn again: focus goes back to the current one
+  }).catch(function () { /* no reference: the ids stand in for the names */ });
+  return root;
+}
+
 // M10 fix B: the guided form for a non-sequence command. The type choices and the valid fields for the current type
 // come from the shared CommandSchema through the detail route; a whole-form edit posts to /form and a single field to
 // /field. Both re-render from the server's response, so the view cannot drift from the draft.
@@ -383,22 +478,20 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   }
   wrap.appendChild(el("p", { id: sequenceInvocationOnly ? "sequence-command-validation" : "validation", class: "validation" }));
 
-  var select = el("select", { id: "form-type" });
+  // The select stays the form's value (submitForm reads it), hidden; the type is picked in commandTypePicker.
+  var select = el("select", { id: "form-type", class: "hidden", "aria-hidden": "true", tabindex: "-1" });
   (form.types || []).forEach(function (type) { select.appendChild(el("option", { value: type, text: type })); });
   if (form.type) select.value = form.type;
-  // Type remains available for sequences too. When the type changes, submit only common command fields;
-  // stale fields from the previous type may not be valid in the newly selected schema.
-  select.addEventListener("change", function () { submitForm(name, true); });
   // The type is not a field: it decides which fields exist below, so it gets its own panel and a heading for the fields.
   var typeRow = el("div", { class: "type-panel" });
-  var typeLabel = el("label", { text: t("ui.renderCommandForm.type"), for: "form-type" });
-  var typeControl = el("div", { class: "type-control" }, [select]);
+  var typeLabel = el("label", { text: t("ui.renderCommandForm.type"), for: "form-type-toggle" });
+  // Type remains available for sequences too. When the type changes, submit only common command fields;
+  // stale fields from the previous type may not be valid in the newly selected schema.
+  var typeControl = el("div", { class: "type-control" }, [select, commandTypePicker(select, function () { submitForm(name, true); })]);
   typeRow.appendChild(typeLabel);
   typeRow.appendChild(typeControl);
   typeRow.appendChild(el("p", { class: "type-hint", text: t("ui.renderCommandForm.changingTypeChangesFields") }));
   wrap.appendChild(typeRow);
-  decorateSelect(select);
-  typeLabel.setAttribute("for", "form-type-control");
 
   wrap.appendChild(el("h4", { class: "fields-title", text: t("ui.form.fieldsFor", { type: select.value || t("ui.form.thisType") }) }));
   var fieldHost = el("div", { id: "form-fields", class: "field-inputs" });

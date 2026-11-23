@@ -403,9 +403,21 @@ function showConfirmDialog(opts) {
     type: "button", class: "link", text: opts.cancelLabel || t("ui.common.cancel"),
     onclick: function () { close(true); }
   });
+  // keepOpen: a form whose submit can fail on the server (Add command / trigger) stays open with its error showing.
+  // onConfirm then gets close() for when it succeeds and setBusy(on) while the request runs.
   var continueButton = el("button", {
     type: "button", class: "primary" + (opts.danger ? " danger" : ""), text: opts.confirmLabel || t("ui.common.continue"),
     onclick: function () {
+      if (opts.keepOpen) {
+        if (continueButton.disabled) return;
+        if (typeof opts.onConfirm === "function") {
+          opts.onConfirm(function () { close(false); }, function (busy) {
+            continueButton.disabled = !!busy;
+            continueButton.setAttribute("aria-busy", busy ? "true" : "false");
+          });
+        }
+        return;
+      }
       close(false);
       if (typeof opts.onConfirm === "function") opts.onConfirm();
     }
@@ -418,7 +430,7 @@ function showConfirmDialog(opts) {
   if (opts.content) dialogChildren.push(opts.content);
   dialogChildren.push(el("div", { class: "apply-actions" }, [cancelButton, continueButton]));
   dialog = el("div", {
-    class: "confirm-dialog",
+    class: "confirm-dialog" + (opts.className ? " " + opts.className : ""),
     role: "dialog",
     "aria-modal": "true",
     "aria-labelledby": "confirm-dialog-title",

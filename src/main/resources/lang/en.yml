@@ -2761,6 +2761,10 @@ ui:
     subcommands: "Subcommands"
   validation:
     failed: "The configuration did not pass validation."
+  commandType:
+    choose: "Choose the command type"
+    change: "Type: {type}. Click to change it"
+    list: "Command types"
   events:
     chosen: "Chosen events"
     none: "No event chosen yet"

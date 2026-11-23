@@ -432,7 +432,9 @@ public class M10cCheck {
                && appBody.contains("sequenceInvocationOnly ? t(\"ui.renderCommandForm.invocationFields\") : t(\"ui.renderCommandForm.commandFields\")")
                && uiText(appBody, "Invocation fields") && uiText(appBody, "Command fields"),
             "the browser renders sequence invocation fields alongside the action-block editor");
-         check(appBody.contains("select.addEventListener(\"change\", function () { submitForm(name, true); });")
+         // The type is picked in commandTypePicker (a chip and a list, like a trigger's events); the select under it is only
+         // the form's value. A pick still submits with typeChanged = true, for sequences too.
+         check(appBody.contains("commandTypePicker(select, function () { submitForm(name, true); })")
                && !appBody.contains("select.hidden = true")
                && appBody.contains("var common = [\"command\", \"aliases\", \"permission\", \"sound\"];"),
             "the Type selector stays visible for sequences and switches without sending stale type-specific fields or coercing enabled");
