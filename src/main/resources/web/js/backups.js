@@ -117,7 +117,7 @@ function backupsListHeader(list) {
     var segmented = el("div", { class: "backups-kinds", role: "group", "aria-label": t("ui.backupsListHeader.definitionType") });
     [["commands", t("nav.commands")], ["triggers", t("nav.triggers")]].forEach(function (pair) {
        var on = state.backupsKind === pair[0];
-       segmented.appendChild(el("button", {
+       segmented.appendChild(withIcon(el("button", {
           type: "button", class: "backups-kind" + (on ? " active" : ""), text: pair[1], "aria-pressed": String(on),
           onclick: function () {
              if (state.backupsKind === pair[0]) return;
@@ -133,7 +133,7 @@ function backupsListHeader(list) {
              saveWorkspace();
              renderBackups();
           }
-       }));
+       }), pair[0] === "commands" ? "command" : "trigger"));
     });
     // Laid out like the Explorer pane: search on top, then the header. The header holds only the Commands / Triggers
     // switch; a "Backups" heading would repeat the top bar's section name.

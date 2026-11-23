@@ -88,7 +88,8 @@ function syncBannerOffset() {
   // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
   // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.
   var navRail = document.querySelector(".nav-rail");
-  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? navRail.offsetHeight : 0;
+  // the exact height, not offsetHeight: a fractional bar (57.5px) rounded up left a half-pixel gap above it
+  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? navRail.getBoundingClientRect().height : 0;
   root.setProperty("--nav-bar-h", navBarHeight + "px");
   // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
   var draftBar = document.getElementById("draft-panel");

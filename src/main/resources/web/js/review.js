@@ -347,12 +347,12 @@ function renderReview(review, quiet) {
       text: t("ui.renderReview.noChangesDetectedConfirm")
     }));
   }
-  var confirmButton = el("button", { type: "button", class: "primary apply-commit", text: t("ui.renderReview.confirmApply"), onclick: function () { confirmApply(review); } });
+  var confirmButton = withIcon(el("button", { type: "button", class: "primary apply-commit", text: t("ui.renderReview.confirmApply"), onclick: function () { confirmApply(review); } }), "check");
   if (!validation.ok || !hasEffectiveChanges) confirmButton.disabled = true;
   host.appendChild(el("p", { class: "muted small", text: t("ui.renderReview.confirmApplyWritesEdits") }));
   // the actions come last so they can stick to the bottom of the panel while the diff scrolls above them
   host.appendChild(el("div", { class: "apply-actions" }, [
-    el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview }),
+    withIcon(el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview }), "close"),
     confirmButton
   ]));
   if (scroller) scroller.scrollTop = keepScroll;

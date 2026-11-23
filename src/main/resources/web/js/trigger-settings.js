@@ -634,7 +634,7 @@ function createTriggerConditionEditor(trigger, key) {
   function renderTest() {
     var box = el("div", { class: "trigger-condition-test" });
     var result = el("p", { class: "trigger-condition-test-result muted small", "aria-live": "polite" });
-    var run = el("button", { type: "button", class: "secondary condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.testNow") : t("ui.createTriggerConditionEditor.test")) });
+    var run = withIcon(el("button", { type: "button", class: "secondary condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.testNow") : t("ui.createTriggerConditionEditor.test")) }), "play");
     var body = { field: key };
     var controls = [el("span", { class: "trigger-condition-test-title", text: (proxy ? t("ui.createTriggerConditionEditor.wouldRunNow") : t("ui.createTriggerConditionEditor.wouldRun")) })];
     var who = null, firstJoin = null, optionLeaf = null, optionSelect = null;

@@ -47,6 +47,30 @@ function el(tag, props, children) {
   return node;
 }
 
+// M23: an icon before a button's (or link's) text, from the shared stroke icon set (explorerActionIcon). The text moves into
+// a label span so setButtonLabel() can change it later without dropping the icon; calling withIcon again swaps the icon.
+function withIcon(node, name) {
+  if (!node) return node;
+  var label = node.querySelector(":scope > .btn-label");
+  if (!label) {
+    label = el("span", { class: "btn-label", text: node.textContent });
+    node.textContent = "";
+    node.appendChild(label);
+  }
+  var old = node.querySelector(":scope > .btn-icon");
+  var icon = el("span", { class: "btn-icon", "aria-hidden": "true" }, [explorerActionIcon(name)]);
+  if (old) node.replaceChild(icon, old); else node.insertBefore(icon, label);
+  node.classList.add("has-icon");
+  return node;
+}
+
+// The text of a button that may carry an icon (withIcon): only its label changes.
+function setButtonLabel(node, text) {
+  if (!node) return;
+  var label = node.querySelector(":scope > .btn-label");
+  if (label) label.textContent = text; else node.textContent = text;
+}
+
 // ---- M13a: internationalization -----------------------------------------------------------------
 // The server owns the language list: /i18n/index.json names every language it has (the bundled ones plus any
 // plugins/velocityconduit/lang/<code>.yml an administrator added), and /i18n/<code>.json serves one language's messages

@@ -153,7 +153,7 @@ function stepEditor(data, name) {
         .concat(nestedField("runs-on", "step-runs-on", runs))
         .concat(nestedField("command *", "step-command", command)))
   ]);
-  var save = el("button", { type: "button", class: "primary", text: (editing ? t("ui.stepEditor.saveStep") : t("ui.stepEditor.addStep")) });
+  var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.stepEditor.saveStep") : t("ui.stepEditor.addStep")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
     var fields = { "executes-on": executes.value, "runs-on": runs.value, command: command.value };
     var body = editing ? { op: "edit", key: editing.key, fields: fields } : { op: "add", fields: fields };
@@ -251,7 +251,7 @@ function subcommandEditor(data, name) {
     form.appendChild(el("div", { class: "field-inputs" }, nestedField("rename to", "sub-rename", renameInput)));
     form.appendChild(el("div", { class: "form-actions" }, [renameButton]));
   }
-  var save = el("button", { type: "button", class: "primary", text: (editing ? t("ui.subcommandEditor.saveSubcommand") : t("ui.subcommandEditor.addSubcommand")) });
+  var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.subcommandEditor.saveSubcommand") : t("ui.subcommandEditor.addSubcommand")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
     var fields = {};
     Array.prototype.forEach.call(fieldHost.querySelectorAll("input"), function (input) {
@@ -674,7 +674,7 @@ function actionForm(alist, name) {
   form.appendChild(fieldHost);
   form.appendChild(el("p", { id: "action-form-validation", class: "validation", role: "status" }));
 
-  var submit = el("button", { type: "button", class: "primary action-submit", text: t("ui.actionForm.addAction") });
+  var submit = withIcon(el("button", { type: "button", class: "primary action-submit", text: t("ui.actionForm.addAction") }), "plus");
   submit.addEventListener("click", function () {
     var specs = schemas[select.value] || [];
     if (!updateActionFormValidity(specs)) {
@@ -805,7 +805,8 @@ function fillForm(item) {
   });
   if (!formState.select) return;
   var label = formState.submit;
-  label.textContent = t("ui.fillForm.saveAction", { index: (item.index + 1) });
+  setButtonLabel(label, t("ui.fillForm.saveAction", { index: (item.index + 1) }));
+  withIcon(label, "check");
   if (formState.title) formState.title.textContent = t("ui.fillForm.editAction", { index: (item.index + 1) });
   if (formState.clearButton) { formState.clearButton.textContent = t("ui.syncActionClearButton.cancelEdit"); formState.clearButton.hidden = false; }
   markEditingBlock(item.index);
@@ -821,7 +822,7 @@ function resetForm() {
   formState.editIndex = null;
   formState.editType = null;
   Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { input.value = ""; input.defaultValue = ""; scheduleAutoGrow(input); });
-  if (formState.submit) formState.submit.textContent = t("ui.actionForm.addAction");
+  if (formState.submit) { setButtonLabel(formState.submit, t("ui.actionForm.addAction")); withIcon(formState.submit, "plus"); }
   if (formState.title) formState.title.textContent = t("ui.actionForm.addAction");
   if (formState.clearButton) formState.clearButton.textContent = t("ui.syncActionClearButton.resetFields");
   markEditingBlock(null);

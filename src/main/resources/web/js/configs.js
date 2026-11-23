@@ -511,7 +511,7 @@ function renderConfigs() {
   heading.appendChild(el("h2", { text: t("configs.title") }));
   heading.appendChild(el("p", { text: t("configs.intro") }));
   head.appendChild(heading);
-  head.appendChild(el("button", { type: "button", class: "link", text: t("configs.refresh"), disabled: state.configBusy, onclick: loadConfigs }));
+  head.appendChild(withIcon(el("button", { type: "button", class: "link", text: t("configs.refresh"), disabled: state.configBusy, onclick: loadConfigs }), "refresh"));
   host.appendChild(head);
 
   // Anything that explains why the page is locked or unhealthy comes first, before the person starts editing.
@@ -562,7 +562,7 @@ function renderConfigs() {
     actions.appendChild(el("button", { type: "button", class: "link danger", text: t("configs.discardDraft"), disabled: state.configBusy || !snapshot.canEdit, onclick: discardConfigDraft }));
   }
   actions.appendChild(el("button", { id: "configs-undo-all", type: "button", class: "link btn-sm hidden", text: t("configs.undoAll"), disabled: state.configBusy, onclick: undoAllConfigEdits }));
-  actions.appendChild(el("button", { id: "configs-review-btn", type: "button", class: "primary btn-sm", text: state.configDraft ? t("configs.reviewDraft") : t("configs.reviewApply"), onclick: prepareConfigReview }));
+  actions.appendChild(withIcon(el("button", { id: "configs-review-btn", type: "button", class: "primary btn-sm", text: state.configDraft ? t("configs.reviewDraft") : t("configs.reviewApply"), onclick: prepareConfigReview }), "review"));
   host.appendChild(el("div", { class: "configs-dock" }, [
     el("div", { id: "configs-error", class: "config-banner error configs-error hidden", role: "alert" }),
     el("div", { id: "configs-bar", class: "configs-bar" + (reviewing ? " hidden" : "") }, [

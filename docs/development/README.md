@@ -28,3 +28,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M20: Trigger run history](../M20_TRIGGER_RUN_HISTORY_SCOPE.md) — every trigger decision (ran, skipped and why, failed, chain stopped) kept in memory and shown by `/velocityconduit history` and, in Weditor, in a Recent runs section beside each trigger.
 - [M21: Light theme](../M21_LIGHT_THEME_SCOPE.md) — a light theme beside the dark one, automatic or chosen; every colour a theme token.
 - [M22: Page script split](../M22_WEDITOR_SCRIPT_SPLIT_SCOPE.md) — `app.js` split into twenty files in `web/js/`; which file holds what, and the load-order rule.
+- [M23: APCA palette and icons](../M23_APCA_PALETTE_AND_ICONS.md) — how the text colours were measured and tuned, the targets, and which buttons carry an icon.

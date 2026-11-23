@@ -5,6 +5,9 @@
 ### Light theme (M21)
 
 - Weditor has a light theme (GitHub Light colours). It follows the system's light or dark setting by default; the new button beside the language picker switches between **Automatic**, **Light** and **Dark**, and a choice is remembered in this browser.
+- Both themes read more clearly, measured with APCA (the contrast method proposed for WCAG 3, which asks more of small text and of dark themes than WCAG 2): every text on the main screens is at least Lc 60 in both themes, placeholders and disabled text at least Lc 30, and no text is smaller than 11px. In Dark, secondary and coloured text (links, ok / warning / error words, the Explorer's types) is brighter, the cards stand apart from the page, and primary buttons are white on a deeper blue. See `docs/M23_APCA_PALETTE_AND_ICONS.md`.
+- Action buttons that had only a word now carry an icon: Add step / subcommand / action, Refresh, Test, Close, Confirm & apply, Review & apply in Configs, In the Wiki, and the Commands / Triggers switch in Backups.
+- On a phone, the draft bar sits exactly on the bottom tab bar (it could leave a half-pixel gap).
 - Message previews keep Minecraft's dark chat background in both themes, so MiniMessage and legacy colours look as they will in game.
 - Every colour of the stylesheet is now a theme token (122 hard-coded colours replaced); the dark theme is unchanged.
 - Checked with axe-core in both themes. The browser checks now run the light theme throughout (Playwright pages prefer light) plus a dark pass; they found and fixed three light contrast issues before release (diff text, links on a selected event, the integration "off" badge).

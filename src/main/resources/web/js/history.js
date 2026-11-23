@@ -40,8 +40,8 @@ function loadHistory(name, body) {
 }
 
 function historyRefreshButton(name, body) {
-  return el("button", { type: "button", id: "history-refresh", class: "link small history-refresh", text: t("ui.history.refresh"),
-    onclick: function () { loadHistory(name, body); } });
+  return withIcon(el("button", { type: "button", id: "history-refresh", class: "link small history-refresh", text: t("ui.history.refresh"),
+    onclick: function () { loadHistory(name, body); } }), "refresh");
 }
 
 function renderHistory(name, body, resp) {
