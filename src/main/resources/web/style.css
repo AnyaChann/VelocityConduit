@@ -2409,6 +2409,15 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
   .field-inputs > label:has(+ .field-control > textarea) { padding-top: 0; }
   .type-panel { grid-template-columns: minmax(0, 1fr); }
   .type-hint { grid-column: 1; }
+  /* An action row: its tools move to a line of their own, so the summary is not left a few characters wide beside
+     five buttons (a title wrapped every 12 characters) */
+  .block.card .card-head { flex-wrap: wrap; }
+  .block-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
+  /* A trigger's settings in one column: side by side, a note took half the row and cut the field beside it short */
+  .trigger-settings-group, .trigger-settings-advanced-body, #trigger-events { grid-template-columns: minmax(0, 1fr); }
+  .trigger-settings-group h4,
+  .trigger-settings-group .trigger-setting-field:has(.trigger-setting-json),
+  .trigger-settings-advanced-body .trigger-setting-field:has(.trigger-setting-json) { grid-column: 1; }
 }
 .stage:not(.is-collapsed):not(.is-static) .stage-extras { display: none; }
 .stage-after .trigger-after > h4 { display: none; }

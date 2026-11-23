@@ -1111,6 +1111,24 @@ waitForServer(function () { (async () => {
     const narrow = await formAt(540);
     check(wide.columns === 2 && narrow.columns === 1 && narrow.body < 560 && narrow.input >= narrow.body - 40,
       'in a narrow detail pane the labels go above the fields, which keep the width; with room they stay beside them', JSON.stringify({ wide, narrow }));
+    // The same for a trigger: an action row's summary was left 91px beside its five tools, and "Where it runs" put its
+    // note beside the From field, cutting the field short.
+    await fp.click('.tab[data-kind="triggers"]');
+    await fp.locator('#list').getByText('lobby-greeting', { exact: true }).first().click();
+    await fp.waitForSelector('#detail h2:has-text("lobby-greeting")');
+    await fp.waitForTimeout(500);
+    const trigger = await fp.evaluate(() => {
+      const row = document.querySelector('#action-editor li.block');
+      const preview = row && row.querySelector('.card-head .preview');
+      const tools = row && row.querySelector('.block-controls');
+      const from = document.getElementById('trigger-field-from');
+      const group = from && from.closest('.trigger-settings-group');
+      const box = e => e ? e.getBoundingClientRect() : { width: 0, top: 0, bottom: 0 };
+      return { row: Math.round(box(row).width), preview: Math.round(box(preview).width), toolsBelow: box(tools).top >= box(preview).bottom - 1,
+        from: Math.round(box(from).width), group: Math.round(box(group).width) };
+    });
+    check(trigger.preview >= trigger.row * .55 && trigger.toolsBelow && trigger.from >= trigger.group - 40,
+      'a trigger in a narrow detail pane: an action\'s summary keeps the row\'s width, its tools go below, and its settings take one column', JSON.stringify(trigger));
     await fctx.close();
   }
 
