@@ -437,6 +437,20 @@ waitForServer(function () { (async () => {
     await lp.goto(base + '/dev-login');
     await lp.waitForSelector('#workspace:not(.hidden)');
     const tabs = [['commands', '.tab[data-kind="commands"]'], ['triggers', '.tab[data-kind="triggers"]'], ['configs', '#configs-tab'], ['backups', '#backups-tab'], ['wiki', '#help-tab']];
+    // Scrolled to the very end, where the open screen ends and where the bars fixed to the bottom of the window (the
+    // tab bar on a phone, the draft bar) begin. The tab bar once covered the last 58px of every screen on a phone:
+    // the room reserved for it was overridden by a later rule.
+    const pageEnd = () => lp.evaluate(async () => {
+      window.scrollTo(0, document.scrollingElement.scrollHeight);
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const bars = [document.querySelector('.nav-rail'), document.getElementById('draft-panel')]
+        .filter(e => e && !e.classList.contains('hidden') && getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0)
+        .map(e => e.getBoundingClientRect().top);
+      const screens = Array.from(document.querySelector('.workspace-main').children)
+        .filter(e => !e.matches('#draft-panel, #draft-diff-panel') && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0);
+      return { end: Math.round(Math.max(...screens.map(e => e.getBoundingClientRect().bottom)) * 10) / 10,
+        barsTop: Math.round(Math.min(window.innerHeight, ...bars) * 10) / 10, scrolls: document.scrollingElement.scrollHeight > window.innerHeight + 100 };
+    });
     const wide = [];
     for (const [name, selector] of tabs) {
       await lp.click(selector);
@@ -445,6 +459,29 @@ waitForServer(function () { (async () => {
       if (overflow > 0) wide.push(name + ' +' + overflow + 'px');
     }
     check(wide.length === 0, 'at ' + width + 'px no tab makes the page wider than the window', wide.join(', '));
+    // Long pages: a command and a trigger open, Configs and the Wiki (Backups lists files and is shorter).
+    const openDefinition = async (tab, name) => {
+      await lp.click(tab);
+      await lp.locator('#list').getByText(name, { exact: true }).first().click();
+      await lp.waitForSelector('#detail h2:has-text("' + name + '")');
+    };
+    const longPages = [['the welcome command', () => openDefinition('.tab[data-kind="commands"]', 'welcome')],
+      ['the on-join trigger', () => openDefinition('.tab[data-kind="triggers"]', 'on-join')],
+      ['Configs', () => lp.click('#configs-tab')], ['the Wiki', () => lp.click('#help-tab')], ['Backups', () => lp.click('#backups-tab')]];
+    // No draft here (an earlier check may have left one), so only the tab bar is at the bottom; the draft case is below.
+    await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await lp.evaluate(() => loadSession());
+    await lp.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    const covered = [], short = [];
+    for (const [name, open] of longPages) {
+      await open();
+      await lp.waitForTimeout(500);
+      const end = await pageEnd();
+      if (!end.scrolls && name !== 'Backups') short.push(name);
+      if (end.end > end.barsTop + 0.5) covered.push(name + ' ' + JSON.stringify(end));
+    }
+    check(covered.length === 0 && (width > 820 || short.length === 0),
+      'at ' + width + 'px the end of each page scrolls clear of the bars fixed to the bottom of the window', (short.length ? 'not taller than the window: ' + short.join(', ') + '; ' : '') + covered.join(', '));
 
     await lp.click('#configs-tab');
     await lp.waitForSelector('.config-field');
@@ -480,6 +517,13 @@ waitForServer(function () { (async () => {
     const dockedAboveRail = bar.railFixed && Math.abs(bar.bottom - bar.railTop) < 0.5 && bar.top < bar.railTop;
     check(bar.left === 0 && bar.right === bar.w && bar.infoLeft >= 0 && (bar.railFixed ? dockedAboveRail : dockedToEdge),
       'at ' + width + 'px the draft bar is docked to the bottom edge (or, with a fixed bottom nav bar, directly above it with no overlap) and fully on screen', JSON.stringify(bar));
+    await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await lp.waitForSelector('#detail h2:has-text("welcome")');
+    await lp.waitForTimeout(300);
+    const draftEnd = await pageEnd();
+    check(draftEnd.scrolls && draftEnd.end <= draftEnd.barsTop + 0.5 && draftEnd.barsTop < bar.h - 1,
+      'at ' + width + 'px with a draft open, the end of the page scrolls clear of the draft bar' + (bar.railFixed ? ' and the tab bar under it' : ''), JSON.stringify(draftEnd));
+    await lp.click('.tab[data-kind="commands"]');
     await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
 
     // ---- M17b ----

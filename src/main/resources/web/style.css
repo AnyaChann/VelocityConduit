@@ -395,10 +395,7 @@ main { padding: 0; }
      icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
   .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active { box-shadow: none; }
   .tab-label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 11px; max-width: 100%; text-overflow: ellipsis; }
-  /* Reserve room so the fixed bar never covers the last row of content; the draft bar (already fixed to the
-     bottom edge) docks immediately above the nav bar instead of sharing its edge — --nav-bar-h is the rail's
-     real measured height, published by syncBannerOffset only while it is laid out as this fixed bar. */
-  .workspace-main { padding-bottom: calc(var(--nav-bar-h, 56px) + var(--draft-bar-h, 0px)); }
+  /* The room this fixed bar needs at the end of the page is reserved after the base .workspace-main rule below. */
 }
 
 /* Search */
@@ -464,6 +461,11 @@ main { padding: 0; }
 /* The workspace reserves the draft bar's real height at its own bottom (not main's), so the sticky rail and Explorer,
    which end where the draft bar starts, meet it with no band of empty page between them. */
 .workspace-main { padding-bottom: var(--draft-bar-h, 0px); }
+/* On a phone the fixed bottom tab bar covers the page too, so the end of every screen must scroll clear of it and of
+   the draft bar above it. --nav-bar-h is the bar's measured height, published by syncBannerOffset only while it is
+   laid out as that fixed bar. Like the draft bar's rule above, this must come after the base rule: placed inside the
+   tab bar's own media block, the base rule's padding won, and the tab bar covered the last 58px of every screen. */
+@media (max-width: 820px) { .workspace-main { padding-bottom: calc(var(--nav-bar-h, 56px) + var(--draft-bar-h, 0px)); } }
 /* The footer note sits below the workspace, where the draft bar and the sticky panes would only half cover it; it is
    kept for the sign-in page. */
 body:has(#workspace:not(.hidden)) > .foot { display: none; }
