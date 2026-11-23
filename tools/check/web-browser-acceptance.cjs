@@ -863,19 +863,33 @@ waitForServer(function () { (async () => {
     await bp.locator('.backup-timeline-row.pinned').click();
     await bp.waitForTimeout(300);
     const geometry = await bp.evaluate(() => {
+      // The painted size of a pseudo-element: its computed width/height is the content box when box-sizing is
+      // content-box (the global `* { box-sizing }` rule does not reach ::before), so border and padding add to it.
+      // Reading the bare width once hid a 20px dot centred 2px off the line.
+      const painted = (cs, axis) => {
+        const [a, b] = axis === 'x' ? ['Left', 'Right'] : ['Top', 'Bottom'];
+        const size = parseFloat(axis === 'x' ? cs.width : cs.height);
+        return cs.boxSizing === 'border-box' ? size
+          : size + parseFloat(cs['border' + a + 'Width']) + parseFloat(cs['border' + b + 'Width']) + parseFloat(cs['padding' + a]) + parseFloat(cs['padding' + b]);
+      };
       const list = document.querySelector('.backup-timeline-list');
       const box = list.getBoundingClientRect(); const line = getComputedStyle(list, '::before');
-      const lineX = box.left + parseFloat(line.left) + parseFloat(line.width) / 2;
+      const lineX = box.left + parseFloat(line.left) + painted(line, 'x') / 2;
+      const headRow = document.querySelector('.backup-timeline-head').getBoundingClientRect();
       const head = document.querySelector('.backup-timeline-node').getBoundingClientRect();
-      const nodes = [{ kind: 'current', x: head.left + head.width / 2, size: head.width }];
+      const nodes = [{ kind: 'current', x: head.left + head.width / 2, size: head.width, height: head.height,
+        dy: head.top + head.height / 2 - (headRow.top + headRow.height / 2) }];
       document.querySelectorAll('.backup-timeline-row').forEach(row => {
         const r = row.getBoundingClientRect(); const dot = getComputedStyle(row, '::before');
+        const w = painted(dot, 'x'), h = painted(dot, 'y');
         nodes.push({ kind: row.className.replace(/backup-row|backup-timeline-row|backup-history-selectable/g, '').trim() || 'plain',
-          x: r.left + parseFloat(dot.left) + parseFloat(dot.width) / 2, size: parseFloat(dot.width), ring: dot.boxShadow });
+          x: r.left + parseFloat(dot.left) + w / 2, size: w, height: h, dy: parseFloat(dot.top) + h / 2 - r.height / 2, ring: dot.boxShadow });
       });
       return { lineX, nodes };
     });
-    const off = geometry.nodes.filter(n => Math.abs(n.x - geometry.lineX) > 0.01 || n.size !== geometry.nodes[0].size || (n.ring && n.ring !== 'none'));
+    const first = geometry.nodes[0];
+    const off = geometry.nodes.filter(n => Math.abs(n.x - geometry.lineX) > 0.01 || Math.abs(n.dy) > 0.51
+      || n.size !== first.size || n.height !== first.height || (n.ring && n.ring !== 'none'));
     check(geometry.nodes.length >= 4 && geometry.nodes.some(n => /selected/.test(n.kind) && /pinned/.test(n.kind)) && off.length === 0,
       'Backups timeline (' + scheme + '): every dot, selected and pinned included, is the same size and centred on the line', JSON.stringify(geometry));
     await bctx.close();

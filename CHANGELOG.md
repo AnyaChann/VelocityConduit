@@ -11,7 +11,7 @@
 - **More Conduit.** A second colour, teal "flow", runs beside the blue: in the brand mark, a thin line under the top bar, and the rail that joins the stages of a command or trigger. A faint staggered dot grid in the same two colours sits in the lower right corner of the page and fades out before it reaches text; it is hidden on a phone.
 - **Switching theme is animated.** The new theme grows as a circle from the theme button, or fades where the browser cannot do that; instant with reduced motion.
 - **The light theme is easier on the eyes.** There is no pure white surface: the page and panels are a soft grey-white, and every text still meets the APCA targets.
-- **Backups:** the timeline's dots sit exactly on its line. A selected or pinned dot was half a pixel off and looked larger.
+- **Backups:** the timeline's dots sit exactly on its line. The version dots were 2px right of the line and slightly larger than the current-file dot, and a selected one had a lighter ring that made it look larger still.
 - **One kind of dropdown everywhere.** The language picker, the Configs fields, the trigger condition rows and the Export / Import dialogs used the browser's own dropdown; they now use the same one as the editors. Its arrow is the page's chevron and turns up while open, and the chosen option shows a check mark.
 - Message previews keep Minecraft's dark chat background in both themes, so MiniMessage and legacy colours look as they will in game.
 - Every colour of the stylesheet is now a theme token (122 hard-coded colours replaced); the dark theme is unchanged.

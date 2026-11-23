@@ -1818,6 +1818,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   text-align: left; cursor: pointer; transition: background .12s ease;
 }
 .backup-row.backup-timeline-row::before {
+  /* border-box like the head node: the global `* { box-sizing }` rule does not reach pseudo-elements, and as
+     content-box the 2px border made this dot 20px wide, centred 2px right of (and below) the line */
+  box-sizing: border-box;
   content: ""; position: absolute; z-index: 2; left: 10px; top: calc(50% - 8px);
   width: 16px; height: 16px; border: 2px solid var(--off); border-radius: 50%;
   background: var(--bg); pointer-events: none;
