@@ -65,6 +65,10 @@
   --diff-add-strong: #73cf80;
   --diff-del-strong: #ffa59f;
   --chain-plain: #5a6e8c;
+  /* M24: the conduit's second hue (brand mark, the top bar's line, the stage rail, the background) */
+  --flow: #2fb3a3;
+  --flow-rgb: 47, 179, 163;
+  --dots-alpha: .42;
   /* M23 (APCA): text in a colour has its own token, so fills (buttons, borders, tints) and text can differ */
   --accent-fg: #94bffe;
   --ok-fg: #73cf80;
@@ -82,11 +86,11 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --pin: #835800;
-    --bg: #f6f8fa;
-    --panel: #ffffff;
-    --panel-2: #f6f8fa;
-    --panel-3: #eaeef2;
-    --panel-hover: #eaeef2;
+    --bg: #eceff3;
+    --panel: #f7f8fa;
+    --panel-2: #eff2f5;
+    --panel-3: #e4e8ed;
+    --panel-hover: #e4e8ed;
     --line: #c5ced8;
     --line-strong: #98a3af;
     --text: #1f2328;
@@ -131,6 +135,9 @@
     --diff-add-strong: #116329;
     --diff-del-strong: #82071e;
     --chain-plain: #8c959f;
+    --flow: #0e8a7d;
+    --flow-rgb: 14, 138, 125;
+    --dots-alpha: .30;
     --accent-fg: #0550ae;
     --ok-fg: #176e30;
     --warn-fg: #835800;
@@ -140,11 +147,11 @@
 }
 :root[data-theme="light"] {
   --pin: #835800;
-  --bg: #f6f8fa;
-  --panel: #ffffff;
-  --panel-2: #f6f8fa;
-  --panel-3: #eaeef2;
-  --panel-hover: #eaeef2;
+  --bg: #eceff3;
+  --panel: #f7f8fa;
+  --panel-2: #eff2f5;
+  --panel-3: #e4e8ed;
+  --panel-hover: #e4e8ed;
   --line: #c5ced8;
   --line-strong: #98a3af;
   --text: #1f2328;
@@ -189,6 +196,9 @@
   --diff-add-strong: #116329;
   --diff-del-strong: #82071e;
   --chain-plain: #8c959f;
+  --flow: #0e8a7d;
+  --flow-rgb: 14, 138, 125;
+  --dots-alpha: .30;
   --accent-fg: #0550ae;
   --ok-fg: #176e30;
   --warn-fg: #835800;
@@ -1780,9 +1790,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .backup-timeline-head-copy { display: grid; gap: 4px; min-width: 0; }
 .backup-timeline-head-copy p { margin: 0; }
 .backup-timeline-node {
-  position: absolute; z-index: 2; left: 10px; top: calc(50% - 7px);
-  display: block; width: 15px; height: 15px; border: 2px solid var(--off);
-  border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 3px var(--bg);
+  /* 16px (even) so its centre is the 2px line's centre (x 18); no halo ring: on a selected row it showed as a
+     lighter ring that made the node look larger and off the line */
+  position: absolute; z-index: 2; left: 10px; top: calc(50% - 8px);
+  display: block; width: 16px; height: 16px; border: 2px solid var(--off);
+  border-radius: 50%; background: var(--bg);
 }
 .backup-timeline-node-current { background: var(--ok); border-color: var(--ok); }
 .backup-timeline-node-missing { background: var(--warn); border-color: var(--warn); }
@@ -1797,9 +1809,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   text-align: left; cursor: pointer; transition: background .12s ease;
 }
 .backup-row.backup-timeline-row::before {
-  content: ""; position: absolute; z-index: 2; left: 10px; top: calc(50% - 7px);
-  width: 15px; height: 15px; border: 2px solid var(--off); border-radius: 50%;
-  background: var(--bg); box-shadow: 0 0 0 3px var(--bg); pointer-events: none;
+  content: ""; position: absolute; z-index: 2; left: 10px; top: calc(50% - 8px);
+  width: 16px; height: 16px; border: 2px solid var(--off); border-radius: 50%;
+  background: var(--bg); pointer-events: none;
 }
 .backup-row.backup-timeline-row:hover { background: var(--panel-3); }
 .backup-row.backup-timeline-row.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
@@ -2265,7 +2277,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 }
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .brand { display: inline-flex; align-items: center; gap: 10px; }
-.brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: var(--accent); }
+.brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), var(--flow)); }
 .brand-mark::after { position: absolute; inset: 5px; color: var(--on-accent); --ic: var(--ic-terminal); }
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { width: 17px; height: 17px; opacity: .8; flex: 0 0 17px; }
 .tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before { opacity: 1; color: var(--accent-fg); }
@@ -2329,8 +2341,8 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .stage-off-note { margin: 12px 0 0; }
 .stage { --stage-rail-x: 16px; position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding-bottom: 26px; }
 .stage:last-child { padding-bottom: 0; }
-.stage:not(:last-child)::before { content: ""; position: absolute; left: calc(var(--stage-rail-x) - 1px); top: 36px; bottom: 11px; border-left: 2px solid var(--line-strong); }
-.stage:not(:last-child)::after { content: ""; position: absolute; left: var(--stage-rail-x); bottom: 3px; transform: translateX(-50%); border-style: solid; border-width: 8px 6px 0; border-color: var(--line-strong) transparent transparent; }
+.stage:not(:last-child)::before { content: ""; position: absolute; left: calc(var(--stage-rail-x) - 1px); top: 36px; bottom: 11px; width: 2px; background: linear-gradient(to bottom, rgba(var(--accent-rgb), .75), rgba(var(--flow-rgb), .75)); }
+.stage:not(:last-child)::after { content: ""; position: absolute; left: var(--stage-rail-x); bottom: 3px; transform: translateX(-50%); border-style: solid; border-width: 8px 6px 0; border-color: rgba(var(--flow-rgb), .75) transparent transparent; }
 .stage.is-unset .flow-icon { background: transparent; border-style: dashed; color: var(--faint); }
 .stage.is-warn .flow-icon { background: rgba(var(--warn-rgb), .12); color: var(--warn-fg); border-color: rgba(var(--warn-rgb), .5); }
 .stage-card { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
@@ -2357,6 +2369,37 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .stage-details { margin-top: 14px; }
 .stage-details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0; }
 .stage-details > summary:hover { color: var(--text); }
+
+/* M24: the background behind the page: a staggered dot grid (every other row shifted by half a cell) in the accent
+   and flow colours, strongest in the lower right corner and fading out, so it never sits behind text at full
+   strength. Decoration only: below everything, never clickable, gone on a phone and in print. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(var(--accent-rgb), var(--dots-alpha)) 1.3px, transparent 1.8px),
+    radial-gradient(circle, rgba(var(--flow-rgb), var(--dots-alpha)) 1.3px, transparent 1.8px);
+  background-size: 26px 26px;
+  background-position: 0 0, 13px 13px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 100% 100%, #000 0%, rgba(0, 0, 0, .45) 40%, transparent 78%);
+  mask-image: radial-gradient(ellipse 75% 80% at 100% 100%, #000 0%, rgba(0, 0, 0, .45) 40%, transparent 78%);
+}
+@media (max-width: 820px) { body::after { display: none; } }
+@media print { body::after, body::before { display: none; } }
+/* the top bar's lower edge: a thin line that runs from the accent into the flow colour and fades out */
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--accent), var(--flow) 35%, transparent 80%); opacity: .7; }
+
+/* M24: switching theme. With View Transitions the new theme grows as a circle from the button (--vt-x, --vt-y,
+   --vt-r are set by setTheme); without them every colour fades for .3s. Reduced motion: an instant switch. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-switching::view-transition-new(root) { animation: vc-theme-reveal .45s cubic-bezier(.4, 0, .2, 1); }
+@keyframes vc-theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0)); }
+}
+html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
+  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+}
 
 /* M23: an icon before a button's text (withIcon in core.js) */
 .has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

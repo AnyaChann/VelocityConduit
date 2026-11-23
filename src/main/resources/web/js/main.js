@@ -53,7 +53,7 @@ function bind() {
   }
   var themeToggle = document.getElementById("theme-toggle");
   if (themeToggle) {
-    themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme())); });
+    themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme()), themeToggle); });
     renderThemeToggle();
   }
   var helpTab = document.getElementById("help-tab");

@@ -94,15 +94,33 @@ function applyTheme(theme) {
   if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
   else document.documentElement.removeAttribute("data-theme");
 }
-function setTheme(theme) {
+// @param origin the element the change came from (the theme button): the new theme grows from its centre
+function setTheme(theme, origin) {
   try {
     if (window.localStorage) {
       if (theme === "light" || theme === "dark") window.localStorage.setItem(THEME_STORAGE_KEY, theme);
       else window.localStorage.removeItem(THEME_STORAGE_KEY);
     }
   } catch (ignored) {}
-  applyTheme(theme);
-  renderThemeToggle();
+  var change = function () { applyTheme(theme); renderThemeToggle(); };
+  var root = document.documentElement;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) { change(); return; }
+  // M24: a circle from the button with View Transitions; a short colour fade where they are not supported
+  if (typeof document.startViewTransition === "function") {
+    var box = origin && origin.getBoundingClientRect ? origin.getBoundingClientRect() : null;
+    var x = box ? box.left + box.width / 2 : window.innerWidth, y = box ? box.top + box.height / 2 : 0;
+    root.style.setProperty("--vt-x", x + "px");
+    root.style.setProperty("--vt-y", y + "px");
+    root.style.setProperty("--vt-r", Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + "px");
+    root.classList.add("theme-switching");
+    var transition = document.startViewTransition(change);
+    transition.finished.then(function () { root.classList.remove("theme-switching"); }, function () { root.classList.remove("theme-switching"); });
+    return;
+  }
+  root.classList.add("theme-fade");
+  change();
+  setTimeout(function () { root.classList.remove("theme-fade"); }, 350);
 }
 function nextTheme(theme) { return THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; }
 // Named in full so the language check can see each key is used.

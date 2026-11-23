@@ -1103,6 +1103,21 @@ http.createServer(function (req, res) {
           { kind: bkind, targetName: "old.yml", targetPath: bkind + "/old.yml", targetExists: false, count: 1, newest: bnow - 86400000 }
         ] });
       }
+      // M24: one file's version history, so the Backups timeline can be drawn and checked (default.yaml: three
+      // versions, the second pinned; old.yml: one version whose file is gone and that cannot be restored)
+      var historyMatch = req.method === "GET" && /^\/api\/backups\/(commands|triggers)\/([^/]+)$/.exec(p);
+      if (historyMatch) {
+        var hkind = historyMatch[1], hname = decodeURIComponent(historyMatch[2]), hnow = Date.now();
+        var hexists = hname === "default.yaml";
+        var hbackups = hexists ? [
+          { id: "a1b2c3d4e5f60718", timestamp: hnow - 3600000, sizeBytes: 2150, restorable: true, protectedSnapshot: false, targetExists: true },
+          { id: "b2c3d4e5f6071829", timestamp: hnow - 86400000 - 3600000, sizeBytes: 2101, restorable: true, protectedSnapshot: true, targetExists: true },
+          { id: "c3d4e5f60718293a", timestamp: hnow - 2 * 86400000, sizeBytes: 1984, restorable: true, protectedSnapshot: false, targetExists: true }
+        ] : [
+          { id: "d4e5f60718293a4b", timestamp: hnow - 86400000, sizeBytes: 512, restorable: false, protectedSnapshot: false, targetExists: false, unavailableReason: "The file no longer exists." }
+        ];
+        return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
+      }
       if (p === "/api/reference" && req.method === "GET") {
         // M17c: the real catalogue, exported by M17ReferenceCheck into tools/check/fixtures, not a hand-written copy.
         var catalogue = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json");

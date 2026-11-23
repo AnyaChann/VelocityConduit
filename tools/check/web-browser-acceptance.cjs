@@ -850,6 +850,37 @@ waitForServer(function () { (async () => {
     await hctx.close();
   }
 
+  // ---- M24: the Backups timeline's dots sit on its line (current, plain, selected and pinned), in both themes ----
+  for (const scheme of ['dark', 'light']) {
+    const bctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme });
+    const bp = await bctx.newPage();
+    bp.on('pageerror', e => errors.push(String(e)));
+    await bp.goto(base + '/dev-login');
+    await bp.waitForSelector('#workspace:not(.hidden)');
+    await bp.click('#backups-tab');
+    await bp.locator('.backup-file').first().click();
+    await bp.waitForSelector('.backup-timeline-row');
+    await bp.locator('.backup-timeline-row.pinned').click();
+    await bp.waitForTimeout(300);
+    const geometry = await bp.evaluate(() => {
+      const list = document.querySelector('.backup-timeline-list');
+      const box = list.getBoundingClientRect(); const line = getComputedStyle(list, '::before');
+      const lineX = box.left + parseFloat(line.left) + parseFloat(line.width) / 2;
+      const head = document.querySelector('.backup-timeline-node').getBoundingClientRect();
+      const nodes = [{ kind: 'current', x: head.left + head.width / 2, size: head.width }];
+      document.querySelectorAll('.backup-timeline-row').forEach(row => {
+        const r = row.getBoundingClientRect(); const dot = getComputedStyle(row, '::before');
+        nodes.push({ kind: row.className.replace(/backup-row|backup-timeline-row|backup-history-selectable/g, '').trim() || 'plain',
+          x: r.left + parseFloat(dot.left) + parseFloat(dot.width) / 2, size: parseFloat(dot.width), ring: dot.boxShadow });
+      });
+      return { lineX, nodes };
+    });
+    const off = geometry.nodes.filter(n => Math.abs(n.x - geometry.lineX) > 0.01 || n.size !== geometry.nodes[0].size || (n.ring && n.ring !== 'none'));
+    check(geometry.nodes.length >= 4 && geometry.nodes.some(n => /selected/.test(n.kind) && /pinned/.test(n.kind)) && off.length === 0,
+      'Backups timeline (' + scheme + '): every dot, selected and pinned included, is the same size and centred on the line', JSON.stringify(geometry));
+    await bctx.close();
+  }
+
   // ---- M21: light theme ----
   // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
   // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.
@@ -865,7 +896,7 @@ waitForServer(function () { (async () => {
     await lp.waitForSelector('#workspace:not(.hidden)');
     const autoLight = await bg();
     let s = await themeState();
-    check(s.attr === null && s.stored === null && s.choice === 'auto' && autoLight === '#f6f8fa',
+    check(s.attr === null && s.stored === null && s.choice === 'auto' && autoLight === '#eceff3',
       'Automatic follows a light system: the light page background, nothing stored', JSON.stringify([s, autoLight]));
     check(/Automatic/.test(s.label) && /Light/.test(s.label), 'the theme button names the current theme and the next one', s.label);
 
@@ -904,7 +935,7 @@ waitForServer(function () { (async () => {
       axeDark.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
     await lp.click('#theme-toggle');
     s = await themeState();
-    check(s.attr === null && s.stored === null && s.choice === 'auto' && await bg() === '#f6f8fa', 'the third click goes back to Automatic and forgets the choice', JSON.stringify(s));
+    check(s.attr === null && s.stored === null && s.choice === 'auto' && await bg() === '#eceff3', 'the third click goes back to Automatic and forgets the choice', JSON.stringify(s));
 
     await lp.click('#help-tab');
     await lp.click('.wiki-nav-item[data-wiki-page="configs"]');
