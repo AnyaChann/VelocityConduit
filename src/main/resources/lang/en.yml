@@ -24,6 +24,8 @@ shell:
   footer: "Edits stay in a draft until Review & apply. Creating, renaming or deleting a YAML file applies at once (backed up, then reloaded). Nothing is sent, played or run from this page."
   backOnline: "Back online."
   backToTop: "Back to top"
+  backShort: "Back"
+  back: "Back to {place}"
 
 nav:
   definitionType: "Definition type"

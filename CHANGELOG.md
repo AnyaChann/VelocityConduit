@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Back and forward in Weditor
+
+- **Back returns to the previous screen instead of leaving Weditor.** Every screen you open (a command or trigger, the Commands or Triggers list, Configs, Backups and the file open there, a Wiki page) is a step in the browser's history, so the browser's Back and Forward buttons, a phone's back gesture and a mouse's back button move between them. Each screen comes back where it was scrolled.
+- A **Back** button at the left of the top bar does the same. It shows when there is a screen to go back to and says which one ("Back to Commands / welcome").
+- With text typed but not yet saved to the draft, Back asks first, as the tabs do. **Keep editing** stays on the screen with the text.
+- After a reload, Back and Forward still work, and the page comes back exactly where it was scrolled (on a desktop, a far-down position used to come back short).
+
 ### Light theme (M21)
 
 - Weditor has a light theme (GitHub Light colours). It follows the system's light or dark setting by default; the new button beside the language picker switches between **Automatic**, **Light** and **Dark**, and a choice is remembered in this browser.

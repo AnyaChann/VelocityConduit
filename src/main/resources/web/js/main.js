@@ -4,6 +4,7 @@
 
 function bind() {
   initExplorerResizer();
+  bindNavigation();
   var detailRoot = document.getElementById("detail");
   if (detailRoot) {
     var markDirty = function (event) {

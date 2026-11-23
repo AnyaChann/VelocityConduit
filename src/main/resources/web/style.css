@@ -309,6 +309,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .theme-icon { width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ic-theme-auto) center / contain no-repeat; mask: var(--ic-theme-auto) center / contain no-repeat; }
 .theme-toggle[data-theme-choice="light"] .theme-icon { -webkit-mask-image: var(--ic-sun); mask-image: var(--ic-sun); }
 .theme-toggle[data-theme-choice="dark"] .theme-icon { -webkit-mask-image: var(--ic-moon); mask-image: var(--ic-moon); }
+/* Back to the previous Weditor screen (navigation.js), where an app bar puts it: first, before the title. A ghost icon
+   like the page's other icon buttons (.link.icon-btn), not a boxed button, so it does not sit as a second square beside
+   the logo. Its arrow lines up with the page's left edge. With no screen to go back to it folds to nothing; it slides
+   in and out instead of pushing the logo along at once (instant with reduced motion).
+   Folded: margin-left + width + margin-right + the brand's 10px gap = -4 + 0 - 6 + 10 = 0. */
+.nav-back { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 28px;
+  margin: 0 -3px 0 -4px; padding: 0; overflow: hidden; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer;
+  transition: width .18s ease, margin .18s ease, opacity .18s ease, background-color .12s ease, color .12s ease, visibility 0s; }
+.nav-back svg { display: block; flex: none; width: 18px; height: 18px; }
+.nav-back:hover { background: var(--panel-3); color: var(--text); }
+.nav-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-back.nav-back-off { width: 0; margin-right: -6px; opacity: 0; visibility: hidden;
+  transition: width .18s ease, margin .18s ease, opacity .18s ease, visibility 0s linear .18s; }
+/* a finger needs a larger target */
+@media (hover: none) { .nav-back { width: 32px; height: 32px; } }
+/* the reduced-motion rule zeroes durations, not delays: folded, it must leave the Tab order at once */
+@media (prefers-reduced-motion: reduce) { .nav-back.nav-back-off { transition-delay: 0s; } }
 
 main { padding: 0; }
 .foot { padding: 12px 20px 20px; border-top: 1px solid var(--line); font-size: 12px; }
@@ -2290,7 +2307,8 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
   --ic-layers: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='12%202%202%207%2012%2012%2022%207%2012%202'/%3E%3Cpolyline%20points='2%2017%2012%2022%2022%2017'/%3E%3Cpolyline%20points='2%2012%2012%2017%2022%2012'/%3E%3C/svg%3E");
 }
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-.brand { display: inline-flex; align-items: center; gap: 10px; }
+/* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
 .brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), var(--flow)); }
 .brand-mark::after { position: absolute; inset: 5px; color: var(--on-accent); --ic: var(--ic-terminal); }
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { width: 17px; height: 17px; opacity: .8; flex: 0 0 17px; }

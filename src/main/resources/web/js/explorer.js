@@ -48,7 +48,9 @@ function explorerActionIcon(name) {
     refresh: ["M21 12a9 9 0 1 1-2.64-6.36L21 8", "M21 3v5h-5"],
     play: ["M7 4.5v15l12-7.5z"],
     check: ["M20 6 9 17l-5-5"],
-    book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"]
+    book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+    // the top bar's Back button
+    back: ["M19 12H5", "M12 19l-7-7 7-7"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");

@@ -6,8 +6,9 @@ function restorePageScroll() {
   if (state.restorePageScrollY === null || typeof state.restorePageScrollY !== "number") return;
   var y = state.restorePageScrollY;
   state.restorePageScrollY = null;
-  if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.scrollTo(0, y); saveWorkspace(); });
-  else { window.scrollTo(0, y); saveWorkspace(); }
+  // A definition draws its parts one after another: scrolling at once stopped short of a far position (700 came back
+  // as 126 on a desktop), so wait until the page is tall enough (navigation.js).
+  navRestoreScroll(y, saveWorkspace);
 }
 
 function clearToasts(group) {
@@ -257,7 +258,7 @@ function loadSession() {
     state.recoveryReady = false;
     state.recoveryOffer = null;
 
-    var saved = readWorkspaceSnapshot();
+    var saved = navAdjustSnapshot(readWorkspaceSnapshot());
     state.restoringWorkspace = true;
     state.kind = saved ? saved.kind : "commands";
     state.query = saved ? saved.query : "";
@@ -374,6 +375,7 @@ function gate(message, retry, title, key) {
   hideSessionClock();
   hide("workspace");
   show("gate");
+  navRenderBack();
   clearSessionClock();
   // M19d: the top bar's section breadcrumb (updateTopbarBreadcrumb) only makes sense while the workspace is shown.
   var topbarSection = document.getElementById("topbar-section");

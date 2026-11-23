@@ -960,6 +960,112 @@ waitForServer(function () { (async () => {
     await bctx.close();
   }
 
+  // ---- Back and forward between screens (navigation.js) ----
+  // Each screen the user opens is a browser history entry: Back / Forward (the browser's, a phone's back gesture, the
+  // top bar's Back button) move between Weditor's screens instead of leaving it, put the scroll back, ask before losing
+  // typed text, and survive a reload. Before, the page only replaced the URL, so Back left Weditor.
+  for (const width of [1440, 390]) {
+    const nctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', isMobile: width < 500, hasTouch: width < 500 });
+    const np = await nctx.newPage();
+    np.on('pageerror', e => errors.push(String(e)));
+    await np.goto(base + '/dev-login');
+    await np.waitForSelector('#workspace:not(.hidden)');
+    await np.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await np.evaluate(() => loadSession());
+    await np.waitForTimeout(400);
+    const at = () => np.evaluate(() => {
+      const back = document.getElementById('nav-back');
+      return { route: JSON.stringify(navRoute()), depth: (history.state && history.state.vcNav || {}).depth,
+        // folded, the button is hidden from Tab and screen readers too, not only drawn 0px wide
+        back: back.classList.contains('nav-back-off')
+          ? (getComputedStyle(back).visibility === 'hidden' && back.getBoundingClientRect().width < 1 ? null : 'folded but still reachable')
+          : (getComputedStyle(back).visibility === 'visible' && back.getBoundingClientRect().width >= 28 ? back.getAttribute('aria-label') : 'shown but not visible'),
+        y: Math.round(scrollY),
+        dialog: !!document.getElementById('confirm-overlay-host'), title: ((document.querySelector('#detail h2') || {}).textContent || '').trim() };
+    });
+    const settle = () => np.waitForTimeout(450);
+    const openDef = async (tab, name) => {
+      await np.click(tab);
+      await np.locator('#list').getByText(name, { exact: true }).first().click();
+      await np.waitForSelector('#detail h2:has-text("' + name + '")');
+      await settle();
+    };
+    await np.click('.tab[data-kind="commands"]'); await settle();
+    const start = await at();
+    // Open nine screens, one after another.
+    const visited = [start];
+    await openDef('.tab[data-kind="commands"]', 'welcome'); visited.push(await at());
+    if (width > 820) { await np.evaluate(() => window.scrollTo(0, 300)); await np.waitForTimeout(500); }
+    await openDef('.tab[data-kind="commands"]', 'broadcast'); visited.push(await at());
+    await np.click('.tab[data-kind="triggers"]'); await settle(); visited.push(await at());
+    await np.locator('#list').getByText('on-join', { exact: true }).first().click(); await np.waitForSelector('#detail h2:has-text("on-join")'); await settle(); visited.push(await at());
+    await np.click('#help-tab'); await np.waitForSelector('.wiki-nav-item', { state: 'attached' }); await settle(); visited.push(await at());
+    // On a phone the page list is folded behind its toggle.
+    if (!(await np.locator('.wiki-nav-item[data-wiki-page="configs"]').isVisible())) await np.click('.wiki-pages-toggle');
+    await np.locator('.wiki-nav-item[data-wiki-page="configs"]').click(); await settle(); visited.push(await at());
+    await np.click('#configs-tab'); await np.waitForSelector('.config-field'); await settle(); visited.push(await at());
+    await np.click('#backups-tab'); await np.waitForSelector('.backup-file'); await settle(); visited.push(await at());
+    await np.locator('.backup-file').first().click(); await np.waitForSelector('.backup-timeline-row'); await settle(); visited.push(await at());
+    const routes = visited.map(v => v.route);
+    check(start.back === null && start.depth === 0 && new Set(routes).size === routes.length && visited.every((v, i) => v.depth === i)
+      && visited.slice(1).every(v => v.back !== null),
+      'at ' + width + 'px each screen opened is a new history entry, and the Back button shows once there is a screen to go back to',
+      JSON.stringify(visited.map(v => [v.route, v.depth, v.back])));
+    check(visited[2].back === 'Back to Commands / welcome' && visited[6].back === 'Back to Wiki / Overview and getting started' && visited[9].back === 'Back to Backups',
+      'at ' + width + 'px the Back button says where it goes', JSON.stringify([visited[2].back, visited[6].back, visited[9].back]));
+    // Back through all of them, then Forward again.
+    const backs = [];
+    for (let i = visited.length - 2; i >= 0; i--) { await np.goBack(); await settle(); backs.push(await at()); }
+    const expectedBack = visited.slice(0, -1).reverse();
+    check(backs.every((b, i) => b.route === expectedBack[i].route && b.depth === expectedBack[i].depth && b.back === expectedBack[i].back),
+      'at ' + width + 'px the browser\'s Back returns through every screen in order, to the first one (no Back button there)',
+      JSON.stringify(backs.map((b, i) => [b.route, b.depth, '!=', expectedBack[i].route])));
+    await np.goForward(); await settle(); await np.goForward(); await settle();
+    const forward = await at();
+    check(forward.route === visited[2].route && forward.title === 'broadcast', 'at ' + width + 'px Forward opens the screens again', JSON.stringify(forward));
+    await np.evaluate(() => window.scrollTo(0, 0));
+    await np.click('#nav-back'); await settle();
+    const viaButton = await at();
+    check(viaButton.route === visited[1].route && viaButton.title === 'welcome' && (width < 820 || Math.abs(viaButton.y - 300) <= 2),
+      'at ' + width + 'px the top bar\'s Back button goes back one screen' + (width > 820 ? ', where the page was scrolled' : ''), JSON.stringify(viaButton));
+
+    // Typed text that is not in the draft yet: Back asks first; Keep editing stays (history included), Discard goes.
+    await np.goForward(); await np.waitForSelector('#detail h2:has-text("broadcast")'); await settle();
+    const field = np.locator('#detail input[type="text"]:visible, #detail textarea:visible').first();
+    await field.fill('typed but not saved'); await field.blur();
+    await np.goBack(); await settle();
+    const asked = await at();
+    await np.click('#confirm-overlay-host button.link'); await settle();
+    const kept = await at();
+    const keptText = await field.inputValue();
+    await np.goBack(); await settle();
+    await np.click('#confirm-overlay-host button.primary'); await settle();
+    const discarded = await at();
+    check(asked.dialog && asked.route === visited[2].route && asked.depth === 2 && !kept.dialog && kept.route === visited[2].route
+      && kept.depth === 2 && keptText === 'typed but not saved' && discarded.route === visited[1].route && discarded.depth === 1,
+      'at ' + width + 'px Back with typed text asks first: Keep editing keeps the screen, its text and its place in history; Discard goes back',
+      JSON.stringify({ asked, kept, keptText, discarded }));
+
+    // A reload keeps the history: Back still works, and the scroll comes back.
+    if (width > 820) { await np.evaluate(() => window.scrollTo(0, 700)); await np.waitForTimeout(500); }
+    const beforeReload = await at();
+    await np.reload(); await np.waitForSelector('#detail h2:has-text("welcome")'); await np.waitForTimeout(1500);
+    const reloaded = await at();
+    await np.goBack(); await settle();
+    const afterReload = await at();
+    check(reloaded.route === visited[1].route && reloaded.depth === 1 && reloaded.back === 'Back to Commands' && Math.abs(reloaded.y - beforeReload.y) <= 2
+      && afterReload.route === start.route && afterReload.depth === 0,
+      'at ' + width + 'px after a reload the screen, its scroll and the history are kept, and Back still goes back', JSON.stringify({ beforeReload, reloaded, afterReload }));
+    // In Vietnamese the button reads in Vietnamese.
+    await np.goForward(); await settle();
+    await np.evaluate(() => setLocale('vi')); await np.waitForFunction(() => document.documentElement.lang === 'vi');
+    await settle();
+    const vi = await at();
+    check(/^Quay lại /.test(vi.back || ''), 'at ' + width + 'px the Back button\'s label follows the language', String(vi.back));
+    await np.evaluate(() => setLocale('en')); await np.waitForFunction(() => document.documentElement.lang === 'en');
+    await nctx.close();
+  }
+
   // ---- M21: light theme ----
   // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
   // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.

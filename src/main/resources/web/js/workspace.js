@@ -644,14 +644,10 @@ function readWorkspaceSnapshot() {
     return route ? { kind: route.kind, query: "", selected: route.selected, helpOpen: false, reviewOpen: false, listScrollTop: 0, pageScrollY: 0 } : null;
   }
 }
+// The URL's route and the browser history entry of this screen are written by navigation.js, once the change that
+// called this has been handled (several calls in one click make one history entry).
 function writeRouteWorkspace() {
-  try {
-    if (!history.replaceState) return;
-    var route = { kind: state.kind === "triggers" ? "triggers" : "commands" };
-    if (typeof state.selected === "string" && state.selected.length <= 256) route.selected = state.selected;
-    var hash = "#vc-workspace=" + encodeURIComponent(JSON.stringify(route));
-    if (location.hash !== hash) history.replaceState(history.state || null, "", location.pathname + location.search + hash);
-  } catch (ignored) {}
+  navNoteRoute();
 }
 function saveWorkspace() {
   if (!state.session || state.restoringWorkspace) return;
@@ -721,6 +717,7 @@ function topbarSectionLabel() {
   return t(state.kind === "triggers" ? "nav.triggers" : "nav.commands");
 }
 function updateTopbarBreadcrumb() {
+  navRenderBack();
   var host = document.getElementById("topbar-section");
   if (!host || !state.session) return;
   host.textContent = "/ " + topbarSectionLabel();
