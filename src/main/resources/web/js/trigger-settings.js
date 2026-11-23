@@ -965,11 +965,18 @@ function renderTriggerSettings(t, name) {
   var search = el("input", { type: "search", id: "trigger-event-search", class: "event-search", maxlength: "40", autocomplete: "off", spellcheck: "false", "data-no-recovery": "true",
     placeholder: i18nT("ui.events.find"), "aria-label": i18nT("ui.events.find") });
   var noMatch = el("p", { class: "muted small hidden", id: "trigger-events-nomatch", text: i18nT("ui.events.noMatch") });
-  var hiddenNote = el("span", { id: "trigger-events-hidden" });
-  var lockedToggle = el("button", { type: "button", class: "link event-show-locked", "aria-controls": "trigger-events" });
-  var hiddenRow = el("p", { class: "muted small event-hidden-row" }, [hiddenNote, " ", lockedToggle]);
-  var pickerScroll = el("div", { class: "event-picker-scroll" }, [eventSelect, noMatch, hiddenRow]);
-  var picker = el("div", { id: "trigger-event-picker", class: "event-picker" }, [el("div", { class: "event-picker-head" }, [pickerTitle, pickerDone]), search, pickerScroll]);
+  // Events the choice locks are hidden behind one bar. It sits under the search, outside the scrolling list, with a
+  // real button: as a small "Show" link after the note at the end of the list it was easy to miss.
+  var hiddenNote = el("span", { id: "trigger-events-hidden", class: "event-locked-note" });
+  var lockedLabel = el("span");
+  var lockedChevron = el("span", { class: "event-show-locked-chevron", "aria-hidden": "true" });
+  lockedChevron.appendChild(explorerActionIcon("chevron"));
+  var lockedToggle = el("button", { type: "button", class: "event-show-locked", "aria-controls": "trigger-events" }, [lockedLabel, lockedChevron]);
+  var lockedIcon = el("span", { class: "event-locked-icon", "aria-hidden": "true" });
+  lockedIcon.appendChild(explorerActionIcon("lock"));
+  var hiddenRow = el("div", { class: "event-hidden-row", role: "group", "aria-labelledby": "trigger-events-hidden" }, [lockedIcon, hiddenNote, lockedToggle]);
+  var pickerScroll = el("div", { class: "event-picker-scroll" }, [eventSelect, noMatch]);
+  var picker = el("div", { id: "trigger-event-picker", class: "event-picker" }, [el("div", { class: "event-picker-head" }, [pickerTitle, pickerDone]), search, hiddenRow, pickerScroll]);
   var anyNote = el("p", { id: "trigger-events-any", class: "muted small event-any-note" });
   var momentNote = el("p", { id: "trigger-events-moment", class: "validation warn event-moment-note", role: "note" });
   var valuesRow = el("p", { id: "trigger-event-values", class: "event-values small" });
@@ -1023,7 +1030,14 @@ function renderTriggerSettings(t, name) {
     if (event.type === "keydown") { event.preventDefault(); closePicker(replaceTarget); }
     else if (!chosenWrap.contains(event.target)) setPickerOpen(false);
   };
-  lockedToggle.addEventListener("click", function () { showLocked = !showLocked; applyEventVisibility(); });
+  lockedToggle.addEventListener("click", function () {
+    showLocked = !showLocked;
+    applyEventVisibility();
+    // The rows appear in their own groups, maybe out of sight in the list: bring the first one into view.
+    var first = showLocked ? eventSelect.querySelector(".event-row:not(.hidden) input:disabled") : null;
+    var row = first ? first.closest(".event-row") : null;
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  });
   search.addEventListener("input", function () {
     // the filter text is never "unsaved": it is not a setting and must not raise the recovery offer
     search.defaultValue = search.value;
@@ -1055,7 +1069,7 @@ function renderTriggerSettings(t, name) {
     hiddenRow.classList.toggle("hidden", lockedCount === 0);
     var chosen = checkedEvents(eventSelect).map(function (event) { return tx((info[event] || {}).label || event); });
     hiddenNote.textContent = lockedCount ? i18nT("ui.events.lockedNote", { count: lockedCount, events: chosen.join(", ") }) : "";
-    lockedToggle.textContent = showLocked ? i18nT("ui.events.hideLocked") : i18nT("ui.events.showLocked");
+    lockedLabel.textContent = showLocked ? i18nT("ui.events.hideLocked") : i18nT("ui.events.showLocked", { count: lockedCount });
     lockedToggle.setAttribute("aria-expanded", showLocked ? "true" : "false");
   }
 

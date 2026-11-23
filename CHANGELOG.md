@@ -9,6 +9,12 @@
 - With text typed but not yet saved to the draft, Back asks first, as the tabs do. **Keep editing** stays on the screen with the text.
 - After a reload, Back and Forward still work, and the page comes back exactly where it was scrolled (on a desktop, a far-down position used to come back short).
 
+### The shipped examples, and the event picker
+
+- **The example files are written the way the editor writes them.** On a new server, `commands/default.yaml` and `triggers/default.yaml` are now in the editor's own format (block lists, the editor's quoting and indentation). The first change made in Weditor or the chat editor changes only the lines it edits; before, it rewrote the whole file, so Review & apply and the backups showed every line as changed (adding one action changed about 70 lines of the commands file and 210 of the triggers file). The examples themselves are the same. A server that already has these files keeps them.
+- **Events that cannot be combined with the choice** are hidden behind a bar right under the search box, with a lock, the reason and a **Show them (N)** button. The small "Show" link at the end of the list was easy to miss.
+- For developers: the dev mock server's `default.yaml` files are now the shipped examples, read from the same two files, so the mock shows what a new server shows (the Chain map of the "welcome journey" included).
+
 ### Light theme (M21)
 
 - Weditor has a light theme (GitHub Light colours). It follows the system's light or dark setting by default; the new button beside the language picker switches between **Automatic**, **Light** and **Dark**, and a choice is remembered in this browser.

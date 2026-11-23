@@ -299,8 +299,8 @@ A rebuild inventory must include the frontend and check harness, not only produc
 | File | Current role | Rebuild direction |
 |---|---|---|
 | src/main/resources/config.yaml | Default settings for editor/web, state, chain and backup. | **PROTECT.** Preserve defaults and migration semantics. |
-| src/main/resources/default-commands.yaml | Shipped Command definitions and wrapped document examples. | **PROTECT.** Keep as compatibility/golden fixture. |
-| src/main/resources/default-triggers.yaml | Shipped Trigger definitions covering many event/action/condition cases. | **PROTECT.** Keep as broad compatibility fixture. |
+| src/main/resources/default-commands.yaml | Shipped Command definitions and wrapped document examples, in the editor's own format (DefaultsFormatCheck). | **PROTECT.** Keep as compatibility/golden fixture. The hand-written copy, tools/check/fixtures/handwritten-default-commands.yaml, covers flow lists, double quotes and number keys. |
+| src/main/resources/default-triggers.yaml | Shipped Trigger definitions covering many event/action/condition cases, in the editor's own format (DefaultsFormatCheck). | **PROTECT.** Keep as broad compatibility fixture. The hand-written copy, tools/check/fixtures/handwritten-default-triggers.yaml, covers flow lists, double quotes and a quoted time. |
 | src/main/resources/web/index.html | Weditor document shell. | **ADAPTER.** |
 | src/main/resources/web/app.js | Weditor frontend state, API client, forms/builders and rendering. Some domain type/condition behavior remains hardcoded. | **ADAPTER / REFACTOR.** Consume descriptors/snapshots; remove duplicated domain catalogues and switches. |
 | src/main/resources/web/style.css | Weditor styles/design system. | **KEEP / REFACTOR.** Preserve useful UI components independently from application logic. |

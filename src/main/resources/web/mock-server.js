@@ -1,6 +1,8 @@
 "use strict";
 // Local mock for the VelocityConduit Web Editor. No dependencies: `node mock-server.js [port]`.
 // Serves index.html, js/*.js and style.css from this folder and fakes the /api surface in memory, so nothing real is touched.
+// Its commands/default.yaml and triggers/default.yaml are the plugin's shipped examples (../default-commands.yaml and
+// ../default-triggers.yaml), so it shows what a new server shows; the other files are fixtures the checks drive.
 //
 //   Fake login : http://localhost:8080/dev-login          (or http://localhost:8080/#pair=dev)
 //   Read-only  : http://localhost:8080/dev-login?role=viewer
@@ -21,14 +23,23 @@ var applyCounter = 0;
 var mockShort = null;        // M15d.6: the outstanding short sign-in code, if any
 var mockShortFailures = 0;
 
-var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", command: "command", trigger: "trigger" };
+// "command" and "trigger" are the mock's own short names; the shipped examples use the plugin's real types (the rest).
+var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", command: "command", trigger: "trigger",
+  actionbar: "message", bossbar: "message", broadcast: "message", console_command: "command", player_command: "command", run_trigger: "trigger" };
+var PRIVILEGED_ACTIONS = ["command", "trigger", "console_command", "player_command", "run_trigger"];
 var SCHEMAS = {
   message: [{ key: "message", required: true, help: "Chat text. MiniMessage tags or &-codes." }],
-  title: [{ key: "title", required: true, help: "Main title line." }, { key: "subtitle", help: "Optional subtitle." }],
+  title: [{ key: "title", required: true, help: "Main title line." }, { key: "subtitle", help: "Optional subtitle." },
+    { key: "fade-in", help: "Ticks to fade in (20 ticks = 1 second)." }, { key: "stay" }, { key: "fade-out" }],
   sound: [{ key: "sound", required: true, help: "Sound key, e.g. entity.player.levelup." }, { key: "volume" }, { key: "pitch" }],
   delay: [{ key: "delay", required: true, help: "Duration such as 20t, 2s or 500ms." }],
   command: [{ key: "command", required: true, help: "Command run by the proxy. Not executed in the browser." }],
-  trigger: [{ key: "trigger", required: true, help: "Name of another trigger." }]
+  trigger: [{ key: "trigger", required: true, help: "Name of another trigger." }],
+  actionbar: [{ key: "message", required: true, help: "A short line above the player's hotbar." }],
+  bossbar: [{ key: "message", required: true, help: "The bar's label." }, { key: "color" }, { key: "overlay" }, { key: "duration", help: "How long it shows, e.g. 8s." }],
+  broadcast: [{ key: "message", required: true, help: "Chat text for every online player." }],
+  console_command: [{ key: "command", required: true, help: "A proxy command run as the console. Not executed in the browser." }],
+  run_trigger: [{ key: "trigger", required: true, help: "Another trigger, started without waiting for it." }]
 };
 
 // M17c: action type names and sentences from the exported real catalogue, for the types the mock shares with the plugin.
@@ -57,7 +68,8 @@ var store = {
     welcome_back: { type: "sequence", enabled: true, origin: "editor", file: "commands/welcome.yml", actions: [
       act("message", { message: "&aWelcome back" })
     ] },
-    broadcast: { type: "sequence", enabled: true, origin: "default", file: "commands/default.yaml", actions: [
+    // In a hand-written file of its own: commands/default.yaml holds the shipped examples (loaded below).
+    broadcast: { type: "sequence", enabled: true, origin: "manual", file: "commands/broadcast.yml", actions: [
       act("message", { message: "&c[Broadcast] &fRestart in 5 minutes" })
     ] },
     reload_all: { type: "console_command", enabled: true, origin: "editor", file: "commands/reload_all.yml", form: {}, steps: [
@@ -75,7 +87,7 @@ var store = {
   },
   triggers: {
     "on-join": { type: "join", enabled: true, on: ["join"], then: ["after-welcome"], origin: "editor", file: "triggers/on-join.yml", actions: [act("message", { message: "&aWelcome back" }), act("trigger", { trigger: "on-first-join" })] },
-    "on-first-join": { type: "join", enabled: true, on: ["first_join", "chain"], origin: "default", file: "triggers/default.yaml", actions: [act("title", { title: "First time?" })] },
+    "on-first-join": { type: "join", enabled: true, on: ["first_join", "chain"], origin: "manual", file: "triggers/on-first-join.yml", actions: [act("title", { title: "First time?" })] },
     "after-welcome": { type: "join", enabled: true, on: ["chain"], origin: "editor", file: "triggers/after-welcome.yml", actions: [act("message", { message: "&ePlease read the rules." })] },
     "on-leave": { type: "leave", enabled: false, on: ["disconnect"], origin: "manual", file: "triggers/on-leave.yml", actions: [act("message", { message: "&7bye" })] },
     "on-interval": { type: "interval", enabled: false, on: ["interval"], every: "10m", start: "after", once: false,
@@ -87,6 +99,74 @@ var store = {
       actions: [act("message", { message: "&c/%command% is disabled here" })] }
   }
 };
+// The examples a fresh install has: commands/default.yaml and triggers/default.yaml are the plugin's shipped
+// default-commands.yaml and default-triggers.yaml, read here with tools/check/example-yaml.cjs, so the mock shows what a
+// new server shows. The fixtures above stay in files of their own; the checks drive them.
+var EXAMPLE_SOURCE = path.join(__dirname, "..");
+function exampleText(value) { return value === null || value === undefined ? "" : (typeof value === "object" ? JSON.stringify(value) : String(value)); }
+function exampleAction(raw) {
+  if (!raw || typeof raw !== "object") return act("message", { message: exampleText(raw) });
+  if (raw.type === undefined && raw.delay !== undefined) return act("delay", { delay: exampleText(raw.delay) });
+  var fields = {};
+  Object.keys(raw).forEach(function (key) { if (key !== "type") fields[key] = exampleText(raw[key]); });
+  return act(String(raw.type), fields);
+}
+function exampleCommand(raw) {
+  var entry = { type: String(raw.type), enabled: raw.enabled !== false, origin: "default", file: "commands/default.yaml" };
+  if (entry.type === "sequence") entry.actions = (raw.actions || []).map(exampleAction);
+  else if (entry.type === "console_command") {
+    entry.form = {};
+    entry.steps = Object.keys(raw["to-run"] || {}).map(function (key) {
+      var step = raw["to-run"][key] || {};
+      return { key: key, fields: { "executes-on": exampleText(step["executes-on"]), "runs-on": exampleText(step["runs-on"]), command: exampleText(step.command) }, foreign: [] };
+    });
+  } else {
+    entry.form = {};
+    ["command", "message", "permission", "view_permission", "sound"].forEach(function (key) { if (raw[key] != null) entry.form[key] = exampleText(raw[key]); });
+    if (Array.isArray(raw.aliases)) entry.form.aliases = raw.aliases.join(", ");
+  }
+  if (raw.subcommands) {
+    entry.children = Object.keys(raw.subcommands).map(function (child) {
+      var sub = raw.subcommands[child] || {};
+      var fields = {};
+      ["command", "message", "permission", "view_permission", "sound"].forEach(function (key) { if (sub[key] != null) fields[key] = exampleText(sub[key]); });
+      return { name: child, type: String(sub.type || "message_self"), fields: fields, inactive: [], foreign: [] };
+    });
+  }
+  return entry;
+}
+function exampleTrigger(raw) {
+  var events = (Array.isArray(raw.on) ? raw.on : [raw.on]).filter(function (event) { return event != null; }).map(String);
+  // listed like the plugin lists it (DefinitionCatalog.triggerEvents): the events, joined
+  var entry = { type: events.join(", "), enabled: raw.enabled !== false, on: events, origin: "default", file: "triggers/default.yaml", actions: (raw.actions || []).map(exampleAction) };
+  var list = function (value) { return Array.isArray(value) ? value.map(String) : [String(value)]; };
+  ["then", "from", "to", "at", "days"].forEach(function (key) { if (raw[key] != null) entry[key] = list(raw[key]); });
+  ["every", "scope", "start", "timezone", "cooldown"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
+  if (raw.once != null) entry.once = raw.once === true;
+  if (raw.max_times != null) entry.max_times = raw.max_times;
+  if (raw.conditions) entry.conditions = raw.conditions;
+  if (raw.proxy_conditions) entry.proxy_conditions = raw.proxy_conditions;
+  ["on_failure", "on_error"].forEach(function (slot) {
+    if (Array.isArray(raw[slot])) { entry.handlers = entry.handlers || {}; entry.handlers[slot] = raw[slot].map(exampleAction); }
+  });
+  return entry;
+}
+(function loadShippedExamples() {
+  try {
+    var parseExampleYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs")).parseExampleYaml;
+    [["commands", "default-commands.yaml", exampleCommand], ["triggers", "default-triggers.yaml", exampleTrigger]].forEach(function (source) {
+      var kind = source[0];
+      var parsed = parseExampleYaml(fs.readFileSync(path.join(EXAMPLE_SOURCE, source[1]), "utf8")) || {};
+      Object.keys(parsed[kind] || {}).forEach(function (name) {
+        if (store[kind][name]) { console.warn("mock: the shipped example '" + name + "' has the name of a fixture; the fixture is kept"); return; }
+        store[kind][name] = source[2](parsed[kind][name] || {});
+      });
+    });
+  } catch (error) {
+    console.warn("mock: the shipped examples could not be read, so default.yaml is missing: " + error.message);
+  }
+})();
+
 var fileRegistry = { commands: Object.create(null), triggers: Object.create(null) };
 Object.keys(store).forEach(function (kind) {
   Object.keys(store[kind]).forEach(function (name) {
@@ -96,8 +176,13 @@ Object.keys(store).forEach(function (kind) {
   });
 });
 var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "chain"];
-var FORM_TYPES = ["alias", "redirect", "sequence", "console_command"];
-var FORM_SPECS = { alias: [{ key: "target", required: true, help: "Server to send the player to." }, { key: "permission", help: "Optional permission node." }], redirect: [{ key: "url", required: true }], sequence: [], console_command: [] };
+var FORM_TYPES = ["alias", "redirect", "sequence", "console_command", "broadcast", "message_self", "message_other_player"];
+var COMMAND_LINE_SPEC = { key: "command", required: true, help: "What players type, with parameters: /name [param:type]." };
+var MESSAGE_COMMAND_TAIL = [{ key: "aliases", help: "Other names for the command, separated by commas." }, { key: "permission", help: "Who may use it; empty lets everybody." }, { key: "sound", help: "A sound played to the player who ran it." }];
+var FORM_SPECS = { alias: [{ key: "target", required: true, help: "Server to send the player to." }, { key: "permission", help: "Optional permission node." }], redirect: [{ key: "url", required: true }], sequence: [], console_command: [],
+  broadcast: [COMMAND_LINE_SPEC, { key: "message", required: true, help: "Chat text for every player who may see it." }].concat(MESSAGE_COMMAND_TAIL, [{ key: "view_permission", help: "Only players with this permission see the message." }]),
+  message_self: [COMMAND_LINE_SPEC, { key: "message", required: true, help: "Text sent back to the player who ran it." }].concat(MESSAGE_COMMAND_TAIL),
+  message_other_player: [COMMAND_LINE_SPEC, { key: "message", required: true, help: "Text sent to the player named by the 'otherPlayer' parameter." }].concat(MESSAGE_COMMAND_TAIL) };
 
 function summary(a) { return Object.keys(a.fields).map(function (k) { return a.fields[k]; }).join(" | "); }
 var SLOT_KEYS = ["actions", "on_failure", "on_error"];
@@ -330,7 +415,8 @@ function triggerForm(name, e) {
         { id: "server", kind: "text_or_list", default: "", help: "Server name", label: "is on server", negLabel: "is not on server", suggest: "servers" },
         { id: "permission", kind: "text_or_list", default: "", help: "Permission node", label: "has permission", negLabel: "does not have permission" },
         { id: "auth_method", kind: "text_or_list", default: "", help: "how VeloAuth authenticated the player", label: "logged in with", negLabel: "did not log in with", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
-        { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }], subject: "the player" },
+        { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" },
+        { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" }], subject: "the player" },
       proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "" }] }
     },
     eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"] },
@@ -446,10 +532,10 @@ function mockExport(res, url, plan) {
     for (var i = 0; i < order.length; i++) {
       var e = store.triggers[order[i]];
       var next = [];
-      if (direction !== "up") next = next.concat(e.then || [], e.actions.filter(function (a) { return a.type === "trigger"; }).map(function (a) { return a.fields.trigger; }));
+      if (direction !== "up") next = next.concat(e.then || [], e.actions.filter(function (a) { return EFFECT[a.type] === "trigger"; }).map(function (a) { return a.fields.trigger; }));
       if (direction !== "down") Object.keys(store.triggers).forEach(function (other) {
         var o = store.triggers[other];
-        if ((o.then || []).indexOf(order[i]) >= 0 || o.actions.some(function (a) { return a.type === "trigger" && a.fields.trigger === order[i]; })) next.push(other);
+        if ((o.then || []).indexOf(order[i]) >= 0 || o.actions.some(function (a) { return EFFECT[a.type] === "trigger" && a.fields.trigger === order[i]; })) next.push(other);
       });
       next.forEach(function (n) { if (store.triggers[n] && !seen[n]) { seen[n] = true; order.push(n); } });
     }
@@ -661,7 +747,7 @@ function api(req, res, url, session, body) {
       var v = validate(entry);
       return send(res, 200, { kind: draft.kind === "commands" ? "command" : "trigger", name: draft.name, origin: entry.origin, revision: draft.revision, file: draft.file,
         defaultTarget: entry.origin === "default",
-        needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; }),
+        needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return PRIVILEGED_ACTIONS.indexOf(action.type) >= 0; }),
         validation: v,
         diff: { summary: "(1 changed)", changes: [{ kind: "CHANGED", path: draft.name + ".actions", before: "…", after: entry.actions ? entry.actions.length + " actions" : JSON.stringify(entry.form) }], lines: ["--- " + draft.file, "+++ " + draft.file, "@@ mock @@", "-old line", "+new line"] } });
     }
@@ -674,7 +760,7 @@ function api(req, res, url, session, body) {
       if (!validation.ok) return send(res, 400, { message: "Draft has validation errors.", validation: validation });
       var target = draft.file;
       var needsConsoleConfirmation = entry.origin === "default" || entry.origin === "manual"
-        || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; });
+        || (entry.actions || []).some(function (action) { return PRIVILEGED_ACTIONS.indexOf(action.type) >= 0; });
       if (needsConsoleConfirmation) {
         applyCounter++;
         var token = "MOCK" + applyCounter + "X";
@@ -691,7 +777,7 @@ function api(req, res, url, session, body) {
     if (parts[1] === "apply-code" && method === "POST") {
       if (!validate(entry).ok) return send(res, 400, { message: "Draft has errors." });
       applyCounter++;
-      return send(res, 200, { code: "MOCK" + applyCounter + "X", needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return action.type === "command" || action.type === "trigger"; }), target: draft.file, revision: draft.revision });
+      return send(res, 200, { code: "MOCK" + applyCounter + "X", needsConfirmation: entry.origin === "default" || entry.origin === "manual" || (entry.actions || []).some(function (action) { return PRIVILEGED_ACTIONS.indexOf(action.type) >= 0; }), target: draft.file, revision: draft.revision });
     }
   }
 

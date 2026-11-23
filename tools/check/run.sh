@@ -98,6 +98,7 @@ pure_checks=(
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
    M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck
+   DefaultsFormatCheck
 )
 for file in "$project"/tools/check/*Check.java; do
    name="$(basename "$file" .java)"

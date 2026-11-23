@@ -91,6 +91,11 @@ Also check:
 - `FlowPreview` describes command types for the dry-run preview; a type with special flow (steps) needs a line there.
 - `M1Check` loads every bundled default command switched on: if you add an example to
   `src/main/resources/default-commands.yaml`, it must load with no warnings.
+- The two bundled example files (`default-commands.yaml`, `default-triggers.yaml`) are kept in the editor's own format,
+  so the first edit made in Weditor changes only the edited lines. Write block lists (`- item`), not `[a, b]`; quotes
+  only where the editor puts them. `DefaultsFormatCheck` fails when a file is not in that format and writes the
+  editor's version to a temporary file, which you can copy over. Their earlier hand-written copies in
+  `tools/check/fixtures/` keep the hand-written style covered; leave those as they are.
 
 ## 2. An action
 

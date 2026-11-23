@@ -50,7 +50,9 @@ function explorerActionIcon(name) {
     check: ["M20 6 9 17l-5-5"],
     book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
     // the top bar's Back button
-    back: ["M19 12H5", "M12 19l-7-7 7-7"]
+    back: ["M19 12H5", "M12 19l-7-7 7-7"],
+    // the event picker's bar for events the choice locks
+    lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");

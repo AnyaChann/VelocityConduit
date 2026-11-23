@@ -1,0 +1,256 @@
+# A frozen copy of the shipped default-triggers.yaml as it was written by hand, before the shipped files were put in
+# the editor's own format: flow lists, double quotes, number keys. DefaultsFormatCheck loads it with no errors or
+# warnings, so YAML written by hand in that style keeps working. Do not reformat it.
+# VelocityConduit: triggers run actions by themselves when something happens; nobody types a command.
+# Reference (every field, chains, intervals, schedules, proxy-wide triggers): docs/CONFIGURATION_REFERENCE.md
+#
+# The easiest way to edit these is the editor: /velocityconduit weditor start (browser) or /velocityconduit editor
+# (chat). It shows only the settings that apply to the chosen event, explains each one and can test the conditions
+# against an online player.
+#
+# Every .yml / .yaml file in this folder is a trigger file; put the triggers under 'triggers:'. Names are unique across
+# all files. Every example below ships switched off ('enabled: false'). 'journey-start' and the four triggers after it
+# are one connected showcase: the editor's Chain map draws it.
+#
+# When it runs
+#   on:               join | first_join | server_switch | disconnect
+#                     | veloauth_auth_success (needs VeloAuth) | online_mode_auth_success | external_auth_success (logins)
+#                     | interval (with 'every') | schedule (with 'at') | chain (only when another trigger starts it)
+#   from / to:        server_switch: only moves from / to these servers
+#   scope:            interval: player (default, once per online player) or proxy (once for the whole proxy)
+#   conditions:       only run when these hold for the player; several are all required, see 'reminder'
+#   proxy_conditions: the same for proxy-wide triggers, see 'announcement'
+#   once / max_times / cooldown: per-player limits; a run skipped by a condition does not count
+# What it does
+#   actions:          message, broadcast, title, actionbar, bossbar, sound, delay, plus run_trigger, console_command and
+#                     player_command (commands run with full trust: only staff should edit these files)
+#   on_failure / on_error: actions for when an action fails or throws, with %failed_action% %failed_command%
+#                     %failure_reason% %error%; see 'welcome-kit' and, with both handlers, 'journey-kit'
+#   then:             triggers to start after all actions (delays included) are done, see 'welcome-tour'
+#   run_trigger:      an action that starts another trigger in the middle of the actions, see 'journey-start'
+#
+# Placeholders: %player_name% %player_id% %player_ping% %server_name% %server_online_players% %proxy_total_players%
+# %trigger% %first_join% %previous_server% (server_switch) %auth_method% (the login events).
+# A trigger that runs for the whole proxy has no player: it can only broadcast, run console commands and wait.
+triggers:
+  # A title, a sound and a message the first time a player ever joins.
+  welcome:
+    on: first_join
+    enabled: false
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+        subtitle: "<gray>First time here"
+      - type: sound
+        sound: ui.toast.in
+      - delay: 3s
+      - type: message
+        message: "<white>Enjoy your stay on %server_name%!"
+
+  # Only for moves from the lobby to survival or creative, at most once every 10 seconds per player.
+  switch-notice:
+    on: server_switch
+    from: lobby
+    to: [survival, creative]
+    cooldown: 10s
+    enabled: false
+    actions:
+      - type: actionbar
+        message: "<aqua>%previous_server% -> %server_name%"
+
+  leave-broadcast:
+    on: disconnect
+    enabled: false
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% left the network"
+
+  # A chain: when welcome-tour's actions (and its 3 second delay) are done, show-rules runs for the same player.
+  # show-rules listens to 'chain' only, so nothing else starts it. Enable both.
+  welcome-tour:
+    on: first_join
+    enabled: false
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+      - delay: 3s
+    then: [show-rules]
+
+  show-rules:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "<white>Please read the rules with <aqua>/info rules</aqua>."
+
+  # A title once the player has logged in, on their very first visit only. Use this instead of join / first_join
+  # on a server with a login plugin: those fire before the player has logged in. Every source of a login has its
+  # own event, so name the one you use:
+  #   veloauth_auth_success    VeloAuth (needs VeloAuth)
+  #   online_mode_auth_success the proxy's own online-mode check (needs integrations.online-mode-auth: true)
+  #   external_auth_success    any other login plugin, through the console command /velocityconduit auth
+  # List several to react to more than one source: on: [veloauth_auth_success, external_auth_success]
+  auth-welcome:
+    on: veloauth_auth_success
+    enabled: false
+    conditions:
+      - first_join: true
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+        subtitle: "<gray>Signed in (%auth_method%)"
+
+  # Every 10 minutes, for each player in the lobby who does not have the 'velocityconduit.rules.read' permission,
+  # a reminder on their action bar. Both conditions must hold.
+  reminder:
+    on: interval
+    every: 10m
+    enabled: false
+    conditions:
+      - server: lobby
+      - not:
+          - permission: velocityconduit.rules.read
+    actions:
+      - type: actionbar
+        message: "<aqua>Type <white>/info rules</white> to read the server rules"
+
+  # Once for the whole proxy every 30 minutes (not once per player), and only while at least 5 players are online.
+  announcement:
+    on: interval
+    scope: proxy
+    every: 30m
+    enabled: false
+    proxy_conditions:
+      - online_players:
+          min: 5
+    actions:
+      - type: broadcast
+        message: "<aqua>%proxy_total_players% players online. Type <white>/info</white> for help."
+
+  # Monday and Thursday at 03:55 (Vietnam time) a warning, and five minutes later a second one. Put the time in
+  # quotes. Add a console_command step if the proxy should do something when the time comes.
+  restart-warning:
+    on: schedule
+    at: "03:55"
+    days: [mon, thu]
+    timezone: Asia/Ho_Chi_Minh
+    enabled: false
+    actions:
+      - type: broadcast
+        message: "<red>The network restarts in 5 minutes."
+      - delay: 5m
+      - type: broadcast
+        message: "<red>Restarting now."
+
+  # The console gives a new player a starter kit through a (hypothetical) proxy command. If that command fails, the
+  # player is told instead of the failure only reaching the log.
+  welcome-kit:
+    on: first_join
+    enabled: false
+    actions:
+      - type: console_command
+        command: "kit give starter %player_name%"
+      - type: message
+        message: "<white>You received the starter kit."
+    on_failure:
+      - type: message
+        message: "<red>Your starter kit could not be given (%failure_reason%). Please tell a staff member."
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # A showcase chain, "welcome journey". Open journey-start in the editor and look at the Chain map: it shows how a
+  # first-time player's welcome is spread over five triggers, and every feature of a trigger appears once.
+  #
+  #   journey-start --- run_trigger (action 3) ---> journey-kit         starts it in the middle of the actions
+  #        |
+  #        +--- then ---> journey-rules --- then ---> journey-tip       start after every action (and the delay) is done
+  #        +--- then ---> journey-staff-note
+  #
+  # Only journey-start has a real event; the others listen to 'chain', so nothing else can start them. Switch all five
+  # on together: a target that is off, or that has no 'chain' in its 'on', is skipped. 'lobby-greeting' is separate.
+  # ---------------------------------------------------------------------------------------------------------------
+
+  # The start of the chain: the first visit only ('once'), skipped for staff who hold the skip permission. Its actions
+  # run in order; 'run_trigger' starts journey-kit without waiting for it; 'then' starts two more after the last action.
+  # 'on_error' tells the player when an action throws.
+  journey-start:
+    on: first_join
+    once: true
+    conditions:
+      - not:
+          - permission: velocityconduit.journey.skip
+    enabled: false
+    actions:
+      - type: title
+        title: "<gradient:#55ffff:#0088ff>Welcome %player_name%</gradient>"
+        subtitle: "<gray>Let us show you around"
+      - type: sound
+        sound: ui.toast.in
+      - type: run_trigger
+        trigger: journey-kit
+      - delay: 3s
+      - type: message
+        message: "<white>Here is how the server works."
+    then: [journey-rules, journey-staff-note]
+    on_error:
+      - type: message
+        message: "<red>Your welcome tour hit a problem (%error%). A staff member can start it again."
+
+  # Called by journey-start. 'on_failure' covers a command that is refused; 'on_error' one that throws. Both handlers
+  # only run when an action of this trigger fails, so a working kit never shows them.
+  journey-kit:
+    on: chain
+    enabled: false
+    actions:
+      - type: console_command
+        command: "kit give starter %player_name%"
+      - type: message
+        message: "<white>You received the starter kit."
+    on_failure:
+      - type: message
+        message: "<red>The starter kit could not be given (%failure_reason%). Please tell a staff member."
+    on_error:
+      - type: message
+        message: "<red>Something went wrong with your kit (%error%)."
+
+  # The first 'then' target: runs once journey-start has finished, and starts journey-tip in turn (a second hop).
+  journey-rules:
+    on: chain
+    enabled: false
+    actions:
+      - type: message
+        message: "<white>Please read the rules with <aqua>/info rules</aqua>."
+      - delay: 2s
+    then: [journey-tip]
+
+  # The end of the main path: a tip on the action bar. A trigger with no 'then' simply stops here.
+  journey-tip:
+    on: chain
+    enabled: false
+    actions:
+      - type: actionbar
+        message: "<aqua>Tip: <white>/info</white> lists everything you can ask for."
+
+  # The second 'then' target, a side branch for staff. It runs for the same player as the rest of the chain.
+  journey-staff-note:
+    on: chain
+    enabled: false
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% has started the welcome journey."
+
+  # Not part of the chain: one trigger for two events, filtered and rate-limited. 'any' needs just one of its rows,
+  # the 'not' row must hold as well (no name starting with Guest_); 'cooldown' and 'max_times' are counted per player.
+  lobby-greeting:
+    on: [join, server_switch]
+    conditions:
+      - any:
+          - server: lobby
+          - permission: velocityconduit.vip
+      - not:
+          - username: "^Guest_.*"
+    cooldown: 5m
+    max_times: 20
+    enabled: false
+    actions:
+      - type: actionbar
+        message: "<aqua>Welcome to %server_name%, <white>%player_name%</white>."

@@ -2739,8 +2739,20 @@ html, body { overflow-x: clip; }
 .event-list .event-card:hover .wiki-ref-link, .event-list .event-card:focus-within .wiki-ref-link, .event-list .event-card:has(input:checked) .wiki-ref-link { display: inline; }
 .event-list .event-card input { order: -1; margin: 0; align-self: center; }
 .event-list .event-card.locked { opacity: .55; }
-.event-hidden-row { margin: 4px 0 0; }
-.event-show-locked { margin-left: 4px; }
+/* Events the choice locks: one bar under the search, outside the scrolling list, with a lock, the reason and a real
+   button (count and chevron) to show them. As a small underlined "Show" after the note at the end of the list it was
+   easy to miss. */
+.event-hidden-row { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 7px 8px 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-3); }
+.event-locked-icon { flex: 0 0 auto; display: inline-flex; color: var(--muted); }
+.event-locked-icon svg { display: block; width: 15px; height: 15px; }
+.event-locked-note { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.event-show-locked { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel-2); color: var(--accent-fg); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.event-show-locked:hover { border-color: var(--accent); color: var(--text); }
+.event-show-locked:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.event-show-locked-chevron { display: inline-flex; transition: transform .15s ease; transform: rotate(90deg); }
+.event-show-locked-chevron svg { display: block; width: 13px; height: 13px; }
+.event-show-locked[aria-expanded="true"] .event-show-locked-chevron { transform: rotate(-90deg); }
+@media (max-width: 640px) { .event-hidden-row { flex-wrap: wrap; } .event-locked-note { flex-basis: calc(100% - 25px); } .event-show-locked { margin-left: 25px; } }
 .event-any-note, .event-moment-note { margin: 0 0 6px; }
 .event-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
 .event-value { padding: 0; border: 0; background: transparent; cursor: pointer; }
@@ -2766,8 +2778,6 @@ html, body { overflow-x: clip; }
 }
 /* the muted grey lacks contrast on the chosen row's tint */
 .event-list .event-card.event-row:has(input:checked) .event-card-desc { color: var(--text); }
-.event-show-locked { padding: 0; border: 0; background: none; color: var(--accent-fg); text-decoration: underline; font: inherit; cursor: pointer; }
-.event-show-locked:hover { color: var(--text); }
 /* M17g follow-up: many chosen events stay compact; the toggle reads as a light button; scoped settings say so */
 .event-chips-many .event-chip { padding: 3px 4px 3px 8px; font-size: 12.5px; }
 .event-chips-many .event-chip .event-card-id, .event-chips-many .event-chip .wiki-ref-link { display: none; }
@@ -2800,7 +2810,6 @@ html, body { overflow-x: clip; }
 .event-picker .event-source { margin-bottom: 10px; }
 .event-picker .event-list .event-family { margin-bottom: 6px; }
 .event-picker .event-list .event-card.event-row { padding: 5px 8px; }
-.event-picker .event-hidden-row { margin: 4px 0 0; }
 /* swapping one event: the rows are a single choice */
 .event-picker-replace .event-row input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; }
 .event-picker-replace .event-row input[type="checkbox"]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 42%, transparent 46%); }

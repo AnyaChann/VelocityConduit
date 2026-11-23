@@ -74,6 +74,24 @@ waitForServer(function () { (async () => {
 
   await page.goto(base + '/dev-login');
   await page.waitForSelector('#list li, #list .item, #list button', { timeout: 8000 }).catch(() => {});
+
+  // The mock shows the examples a fresh install has: its commands/default.yaml and triggers/default.yaml are the shipped
+  // default-commands.yaml and default-triggers.yaml, read with tools/check/example-yaml.cjs. That reader gets the same
+  // data from the editor's format and from the older hand-written copy, so it reads both styles the way the plugin does.
+  {
+    const { parseExampleYaml } = require(path.join(root, 'tools', 'check', 'example-yaml.cjs'));
+    const read = file => parseExampleYaml(fs.readFileSync(path.join(root, file), 'utf8'));
+    const bothStyles = ['commands', 'triggers'].every(kind =>
+      JSON.stringify(read('src/main/resources/default-' + kind + '.yaml')) === JSON.stringify(read('tools/check/fixtures/handwritten-default-' + kind + '.yaml')));
+    check(bothStyles, 'the example reader gets the same data from the editor\'s format and from the hand-written style');
+    const shipped = { commands: Object.keys(read('src/main/resources/default-commands.yaml').commands), triggers: Object.keys(read('src/main/resources/default-triggers.yaml').triggers) };
+    const listed = await page.evaluate(async () => ({
+      commands: (await api('/api/commands?pageSize=200')).items.filter(i => i.file === 'commands/default.yaml').map(i => i.name),
+      triggers: (await api('/api/triggers?pageSize=200')).items.filter(i => i.file === 'triggers/default.yaml').map(i => i.name) }));
+    check(JSON.stringify(listed) === JSON.stringify(shipped) && shipped.commands.length >= 7 && shipped.triggers.length >= 16,
+      'the mock\'s default.yaml files hold the shipped examples, in their order', JSON.stringify({ listed, shipped }));
+  }
+
   async function open(name) {
     const row = page.locator('#list').getByText(name, { exact: true }).first();
     await row.click();
@@ -1319,8 +1337,23 @@ waitForServer(function () { (async () => {
       'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
     const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
     check(/^3 event\(s\) run once for the whole proxy/.test(lockedNote) && /A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and why', lockedNote);
+    // The bar sits under the search, outside (above) the scrolling list, with a real button that says how many: as a
+    // small "Show" link after the note at the end of the list it was easy to miss.
+    const lockedBar = () => gp.evaluate(() => {
+      const row = document.querySelector('#trigger-event-picker .event-hidden-row');
+      const scroll = document.querySelector('#trigger-event-picker .event-picker-scroll');
+      const button = row && row.querySelector('button.event-show-locked');
+      return { outside: !!row && !scroll.contains(row), above: !!row && !!(row.compareDocumentPosition(scroll) & Node.DOCUMENT_POSITION_FOLLOWING),
+        label: button ? button.innerText.trim() : '', expanded: button ? button.getAttribute('aria-expanded') : null,
+        bordered: !!button && getComputedStyle(button).borderTopStyle === 'solid' && getComputedStyle(button).textDecorationLine === 'none' };
+    });
+    const barShut = await lockedBar();
+    check(barShut.outside && barShut.above && barShut.label === 'Show them (3)' && barShut.expanded === 'false' && barShut.bordered,
+      'the hidden events sit behind a bar above the list, with a button that says how many', JSON.stringify(barShut));
     await gp.click('.event-show-locked');
-    check(await gp.locator('.event-row[data-event="schedule"]').isVisible(), 'M17g C: "Show" lists them, locked');
+    const barOpen = await lockedBar();
+    check(await gp.locator('.event-row[data-event="schedule"]').isVisible() && barOpen.label === 'Hide them' && barOpen.expanded === 'true',
+      'M17g C: "Show" lists them, locked, and the button then hides them', JSON.stringify(barOpen));
     await gp.click('.event-show-locked');
 
     await gp.click('label[for="trigger-event-first_join"]');

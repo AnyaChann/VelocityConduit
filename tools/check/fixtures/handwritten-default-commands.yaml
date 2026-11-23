@@ -1,0 +1,137 @@
+# A frozen copy of the shipped default-commands.yaml as it was written by hand, before the shipped files were put in
+# the editor's own format: flow lists, double quotes, number keys. DefaultsFormatCheck loads it with no errors or
+# warnings, so YAML written by hand in that style keeps working. Do not reformat it.
+# VelocityConduit: commands players type on the proxy.
+# Reference: docs/CONFIGURATION_REFERENCE.md
+#
+# The easiest way to edit these is the editor: /velocityconduit weditor start (browser) or /velocityconduit editor
+# (chat). Changes go into a draft and are only written after Review & apply, with a backup.
+#
+# Every .yml / .yaml file in this folder is a command file; put the commands under 'commands:'. Names are unique across
+# all files. Every example below ships switched off ('enabled: false') except 'showcase'.
+#
+#   type:         message_self | message_other_player | broadcast | console_command | sequence
+#   command:      what players type, with parameters: /name [param:type]. Types: word, string, greedy_string,
+#                 player (suggests online players); add '?' to make one optional, e.g. [reason:greedy_string?].
+#                 Use a parameter in text as %param%.
+#   aliases:      other names for the command (a list)
+#   permission:   who may use it; leave it out to let everybody
+#   sound:        a sound played to the player who ran it, e.g. ui.toast.in
+#   subcommands:  child commands, one level deep (see 'info')
+#   enabled:      false switches a command off without deleting it
+#
+# Text can use MiniMessage (<gold>, <br>, <gradient:...>), legacy codes (&6) or plain text, but not legacy and
+# MiniMessage in the same text. Placeholders: %player_name% %player_id% %player_ping% %server_name%
+# %server_online_players% %proxy_total_players%.
+commands:
+  # A message to everybody. view_permission limits who sees it.
+  alert:
+    type: broadcast
+    aliases: [broadcast]
+    command: /alert [message:greedy_string]
+    message: "<dark_gray>[<aqua>ALERT</aqua>]</dark_gray> <white>%message%"
+    permission: velocityconduit.alert
+    view_permission: velocityconduit.view
+    enabled: false
+
+  # A message back to the player who ran it, using two parameters.
+  messageself:
+    type: message_self
+    command: /messageself [category:word] [message:greedy_string]
+    message: "<white>Category: <gray>%category%<br><white>Message: <gray>%message%"
+    sound: ui.toast.in
+    enabled: false
+
+  # A message to another player. This type needs a parameter named exactly 'otherPlayer': the player who gets it.
+  messageother:
+    type: message_other_player
+    command: /messageother [otherPlayer:player] [message:greedy_string]
+    message: "<white>%player_name% says: <gray>%message%"
+    sound: ui.toast.in
+    enabled: false
+
+  # Runs commands as the console or as the player, in the order of their keys as written. 'executes-on' is console or
+  # player; 'runs-on' is velocity (a proxy command, no leading /) or backend (sent to the player's server, with /).
+  # Console steps run with full trust: give 'permission' to staff only.
+  commandshowcase:
+    type: console_command
+    command: /commandshowcase [playerName:player] [serverName:word]
+    permission: velocityconduit.commandshowcase
+    enabled: false
+    to-run:
+      1:
+        executes-on: console
+        runs-on: velocity
+        command: send %playerName% %serverName%
+      2:
+        executes-on: player
+        runs-on: backend
+        command: /say %playerName% was sent to %serverName%
+
+  # Shows most placeholders. The only example that ships switched on.
+  showcase:
+    type: broadcast
+    command: /showcase
+    message: |
+      <gradient:#55ffff:#0088ff>━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>
+
+      <white>Hello <aqua><bold>%player_name%</bold></aqua>!
+
+      <gray>Find most placeholders below!</gray>
+
+      <gold>Connection Info</gold>
+      <gray>• <yellow>Ping:</yellow> <green>%player_ping%ms</green>
+      <gray>• <yellow>Proxy Players:</yellow> <aqua>%proxy_total_players%</aqua>
+
+      <gold>Server Info</gold>
+      <gray>• <yellow>Server:</yellow> <gradient:#55ffff:#0088ff>%server_name%</gradient>
+      <gray>• <yellow>Players Online:</yellow> <green>%server_online_players%</green>
+
+      <gradient:#55ffff:#0088ff>━━━━━━━━━━━━━━━━━━━━━━━━━━━━</gradient>
+    enabled: true
+
+  # A sequence runs its actions one after another: message, broadcast, title, actionbar, bossbar, sound, and
+  # 'delay: 3s' to pause (ms, s, m, h; at most 10 minutes each). Steps after a delay are dropped if the player left.
+  # Title fade times are in ticks (20 ticks = 1 second).
+  welcomedemo:
+    type: sequence
+    command: /welcomedemo
+    enabled: false
+    actions:
+      - type: title
+        title: "<gold>Welcome %player_name%"
+        subtitle: "<gray>Sequence demo"
+        fade-in: 10
+        stay: 70
+        fade-out: 20
+      - type: sound
+        sound: ui.toast.in
+      - delay: 3s
+      - type: actionbar
+        message: "<aqua>Ping: %player_ping%ms"
+      - type: bossbar
+        message: "<yellow>Enjoy your stay"
+        color: yellow
+        overlay: progress
+        duration: 8s
+      - delay: 2s
+      - type: message
+        message: "<white>Done! This demo ran on %server_name%."
+
+  # Subcommands: '/info' shows a short menu, '/info rules' and '/info discord' are its children. A child is written
+  # like a command (its own type, message, permission and parameters) and is named by its key; its 'command' starts
+  # with that name. Children cannot have children of their own, and aliases on a child are ignored.
+  info:
+    type: message_self
+    command: /info
+    message: "<gold>Server info</gold><br><gray>/info rules</gray> <dark_gray>·</dark_gray> <gray>/info discord</gray>"
+    enabled: false
+    subcommands:
+      rules:
+        type: message_self
+        command: /rules
+        message: "<white>1. Be kind.<br>2. No griefing or cheating.<br>3. Have fun."
+      discord:
+        type: message_self
+        command: /discord
+        message: "<aqua>Join our Discord: <white>discord.gg/example"
