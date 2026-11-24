@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.2.0 — Open Weditor from wherever the proxy runs (Release, 2026-11-24)
+
+The first stable release of 1.2: everything in the 1.2.0 pre-releases below, and Weditor can now be opened from wherever the proxy runs. From now on, versions are plain release numbers: 1.2.1 for fixes, 1.3.0 for new features.
+
 ### Open Weditor from wherever the proxy runs
 
 - **An SSH or Docker port forward can use any local port.** `ssh -L 8080:127.0.0.1:38123` used to end in "unexpected Host header". A loopback address with any port is now served, and signed-in calls are accepted only from that same page, so another page on your machine still cannot use the session.

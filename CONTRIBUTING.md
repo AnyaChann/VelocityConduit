@@ -31,25 +31,24 @@ See [Extending VelocityConduit](docs/EXTENDING.md) for the registry-based checkl
 
 ## Releasing
 
-**Version numbers.** `1.2.0-beta.12` is the last pre-release. From then on, versions are plain release numbers
-(`MAJOR.MINOR.PATCH`): `1.2.0` first, then the patch number for fixes only (`1.2.1`), the minor number for new features
-(`1.3.0`), and the major number for a change that makes existing YAML or settings need editing (`2.0.0`). A `-rc.N`
-suffix stays available for a release candidate, and is published as a pre-release. Once `1.2.0` is out, README.md says
-"Current version" instead of "Current pre-release".
+**Version numbers.** Since `1.2.0` (after the last pre-release, `1.2.0-beta.12`), versions are plain release numbers
+(`MAJOR.MINOR.PATCH`): the patch number for fixes only (`1.2.1`), the minor number for new features (`1.3.0`), and the
+major number for a change that makes existing YAML or settings need editing (`2.0.0`). A `-rc.N` suffix stays available
+for a release candidate, and is published as a pre-release.
 
 Releases are published by `.github/workflows/release.yml` when a version tag is pushed. On `master`:
 
 1. Set the new version in all three places:
    - `<version>` in `pom.xml`
    - `VERSION` in `src/main/java/com/bachcter/velocityconduit/VelocityConduit.java` (`@Plugin` reads it)
-   - "Current pre-release" and the jar name in `README.md`
-2. Add a section to the top of `CHANGELOG.md`: `## 1.2.0-beta.10 — Short title (Pre-release, YYYY-MM-DD)`. Its text
+   - "Current version" and the jar name in `README.md`
+2. Add a section to the top of `CHANGELOG.md`: `## 1.2.1 — Short title (Release, YYYY-MM-DD)`. Its text
    becomes the release notes, and its title (without the part in parentheses) becomes the release name.
 3. Commit, then tag and push:
 
    ```bash
-   git tag v1.2.0-beta.10
-   git push origin master v1.2.0-beta.10
+   git tag v1.2.1
+   git push origin master v1.2.1
    ```
 
 The workflow first checks that the tag matches `pom.xml`, `VERSION` and a `CHANGELOG.md` section, and stops within
