@@ -6,6 +6,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.DebugMonitor;
 import com.bachcter.velocityconduit.VelocityConduit;
 import com.bachcter.velocityconduit.actions.Action;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
@@ -110,7 +111,21 @@ public class BaseCommand implements Command<CommandSource> {
 
    /** Runs the command's action, then plays its sound. Independent of Brigadier, so triggers can reuse it. */
    public void run(ExecutionContext context) {
-      this.execute(context);
+      DebugMonitor debug = DebugMonitor.active();
+      if (debug != null && debug.isEnabled()) {
+         debug.commandRan(this.name, context.player() == null ? null : context.player().getUniqueId(),
+            context.player() == null ? null : context.player().getUsername(), this.debugArguments(context));
+      }
+
+      try {
+         this.execute(context);
+      } catch (RuntimeException error) {
+         if (debug != null && debug.isEnabled()) {
+            debug.commandIssue(this.name, context.player() == null ? null : context.player().getUniqueId(),
+               context.player() == null ? null : context.player().getUsername(), 0, "-", com.bachcter.velocityconduit.i18n.Text.of(error));
+         }
+         throw error;
+      }
 
       try {
          if (this.sound != null && !this.sound.isEmpty()) {
@@ -120,6 +135,21 @@ public class BaseCommand implements Command<CommandSource> {
          Usefuls.log("\u001b[91m--> " + Messages.server("log.command.soundFailed"));
          Usefuls.log("\u001b[91m  --> " + Messages.server("log.command.soundMissing"));
       }
+   }
+
+   /** "name=value, …" for /velocityconduit debug; empty for a command without parameters. */
+   private String debugArguments(ExecutionContext context) {
+      if (this.parameters == null || this.parameters.isEmpty()) {
+         return "";
+      }
+
+      java.util.List<String> parts = new java.util.ArrayList<>();
+      for (CommandParameter parameter : this.parameters) {
+         String value = context.argument(parameter.name);
+         parts.add(parameter.name + "=" + (value == null ? "" : value));
+      }
+
+      return String.join(", ", parts);
    }
 
    public void execute(ExecutionContext context) {

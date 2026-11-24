@@ -10,6 +10,12 @@ The last pre-release of 1.2.0. From the next version on, versions are plain rele
 
 - **Weditor has an About tab**, under the Wiki: what VelocityConduit is, its version (marked pre-release or release), the Velocity and Java versions it runs on, a **Copy for a bug report** button that copies those three in one line, links to the Wiki, the releases and the project page, and the credits.
 
+### A useful debug command
+
+- **`/velocityconduit debug on` shows what VelocityConduit decides, live.** Each trigger decision as it is made (ran, or skipped / failed / stopped and why: the same reasons as `/velocityconduit history`), each command run with who ran it and with which arguments, and each action of a command that fails, with the reason. Before, it only logged a few steps of the chat editor, in English.
+- **Watch one thing:** `debug on player <name>`, `trigger <name>` or `command <name>` (names are suggested), so a busy server does not flood the console.
+- The lines also go to the admin who turned it on, in chat and in their language. Debug switches itself off after 30 minutes, so it is never left on by accident; `/velocityconduit debug` says what it watches and for how long.
+
 ### Back and forward in Weditor
 
 - **Back returns to the previous screen instead of leaving Weditor.** Every screen you open (a command or trigger, the Commands or Triggers list, Configs, Backups and the file open there, a Wiki page) is a step in the browser's history, so the browser's Back and Forward buttons, a phone's back gesture and a mouse's back button move between them. Each screen comes back where it was scrolled.

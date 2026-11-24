@@ -79,11 +79,26 @@ public final class ActionSequence implements Action {
          .schedule();
    }
 
+   // A command's sequence runs here (a trigger brings its own handlers): /velocityconduit debug hears each failed action.
    @Override
    public void run(ExecutionContext context) {
       this.run(context,
-         (issue, issueContext) -> this.onError.accept(this.actionMessage(issue), issue.outcome().error()),
-         (issue, issueContext) -> this.onError.accept(this.actionMessage(issue), issue.outcome().error()));
+         (issue, issueContext) -> { this.debugIssue(issue, issueContext); this.onError.accept(this.actionMessage(issue), issue.outcome().error()); },
+         (issue, issueContext) -> { this.debugIssue(issue, issueContext); this.onError.accept(this.actionMessage(issue), issue.outcome().error()); });
+   }
+
+   private void debugIssue(Issue issue, ExecutionContext context) {
+      com.bachcter.velocityconduit.DebugMonitor debug = com.bachcter.velocityconduit.DebugMonitor.active();
+      if (debug == null || !debug.isEnabled()) {
+         return;
+      }
+
+      ActionOutcome outcome = issue.outcome();
+      com.bachcter.velocityconduit.i18n.Text reason = outcome.text() != null ? outcome.text()
+         : outcome.message() != null && !outcome.message().isBlank() ? com.bachcter.velocityconduit.i18n.Text.raw(outcome.message())
+         : outcome.error() != null ? com.bachcter.velocityconduit.i18n.Text.of(outcome.error()) : null;
+      debug.commandIssue(this.label, context == null || context.player() == null ? null : context.player().getUniqueId(),
+         context == null || context.player() == null ? null : context.player().getUsername(), issue.index(), actionName(issue.action()), reason);
    }
 
    /**

@@ -571,12 +571,13 @@ chat:
     noPermission: "You do not have permission to use this command."
     playersOnly: "This command can only be used by players."
   debug:
-    alreadyDisabled: "Debug logging is already disabled."
-    alreadyEnabled: "Debug logging is already enabled."
-    disabled: "Debug logging disabled."
-    enabled: "Debug logging enabled."
-    statusOff: "Debug logging is OFF. Use {command}."
-    statusOn: "Debug logging is ON. Use {command}."
+    statusOff: "Debug is off. {command} shows what VelocityConduit decides, live, for {minutes} minutes."
+    statusOn: "Debug is on for {what}, {minutes} more minute(s); the lines go to the console and to {who}. {command} stops it."
+    statusOnConsole: "Debug is on for {what}, {minutes} more minute(s); the lines go to the console. {command} stops it."
+    enabled: "Debug is on for {what} for {minutes} minutes: each trigger decision and command run shows here and in the console. {command} stops it."
+    enabledConsole: "Debug is on for {what} for {minutes} minutes: each trigger decision and command run is written to the console. {command} stops it."
+    disabled: "Debug is off."
+    alreadyDisabled: "Debug is already off."
   editor:
     import:
       usageTitle: "Import (reads files from {folder}):"
@@ -3100,8 +3101,28 @@ log:
     failedReason: "Sequence '{label}': action {index} ({action}): {reason}"
   debug:
     line: "[VelocityConduit] DEBUG {message}"
-    enabled: "[VelocityConduit] Debug logging enabled."
-    disabled: "[VelocityConduit] Debug logging disabled."
+    chat: "debug: {message}"
+    on: "[VelocityConduit] Debug on for {what}, asked by {who}; it switches itself off after {minutes} minutes."
+    off: "[VelocityConduit] Debug off."
+    expired: "[VelocityConduit] Debug switched itself off after {minutes} minutes."
+    console: "the console"
+    proxy: "the proxy"
+    editor: "chat editor: {message}"
+    what:
+      all: "everything"
+      player: "player {name}"
+      trigger: "trigger {name}"
+      command: "command /{name}"
+    trigger:
+      ran: "trigger {trigger} ran for {player} ({event})"
+      ranBecause: "trigger {trigger} ran for {player} ({event}), {detail}"
+      skipped: "trigger {trigger} skipped for {player} ({event}): {detail}"
+      failed: "trigger {trigger} failed for {player} ({event}): {detail}"
+      stopped: "trigger {trigger} stopped for {player} ({event}): {detail}"
+    command:
+      ran: "{player} ran /{command}"
+      ranWith: "{player} ran /{command} with {arguments}"
+      failed: "command /{command} for {player}: action {index} ({action}) failed: {reason}"
   label:
     start: "Start"
     stop: "Stop"

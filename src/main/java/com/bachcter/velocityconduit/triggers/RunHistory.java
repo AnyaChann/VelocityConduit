@@ -60,6 +60,18 @@ public final class RunHistory {
    }
 
    private final LongSupplier clock;
+   /** Told of every decision as it is recorded (/velocityconduit debug); null when nobody listens. */
+   private volatile Listener listener;
+
+   /** Hears each decision, before identical ones are merged in the history. */
+   @FunctionalInterface
+   public interface Listener {
+      void recorded(String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail);
+   }
+
+   public void setListener(Listener listener) {
+      this.listener = listener;
+   }
    private final LinkedHashMap<Key, Entry> entries = new LinkedHashMap<>();
    private long since;
 
@@ -78,6 +90,15 @@ public final class RunHistory {
    public void record(String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail) {
       if (trigger == null || outcome == null) {
          return;
+      }
+
+      Listener heard = this.listener;
+      if (heard != null) {
+         try {
+            heard.recorded(trigger, playerId, player, event, outcome, detail);
+         } catch (RuntimeException ignored) {
+            // a listener never stops the history (or the trigger) from recording
+         }
       }
 
       long now = this.clock.getAsLong();

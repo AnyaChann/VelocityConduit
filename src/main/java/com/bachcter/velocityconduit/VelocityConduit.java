@@ -79,11 +79,8 @@ public class VelocityConduit {
    private EditorCommand editorCommand;
    @Inject
    private Logger logger;
-   private final DebugLog debugLog = new DebugLog(message -> {
-      if (this.logger != null) {
-         this.logger.info(message);
-      }
-   });
+   /** /velocityconduit debug: created with the proxy's scheduler once the plugin starts. */
+   private DebugMonitor debugMonitor;
    @Inject
    private ProxyServer proxy;
    @DataDirectory
@@ -113,6 +110,17 @@ public class VelocityConduit {
       this.integrations.contribute(vocabulary);
       this.registries = vocabulary.build();
       this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
+      // /velocityconduit debug: hears every trigger decision through the run history, and commands through active()
+      this.debugMonitor = new DebugMonitor(
+         message -> this.logger.info(message),
+         id -> this.proxy.getPlayer(id),
+         (delay, task) -> {
+            com.velocitypowered.api.scheduler.ScheduledTask scheduled = this.proxy.getScheduler().buildTask(this, task).delay(delay, TimeUnit.MILLISECONDS).schedule();
+            return scheduled::cancel;
+         },
+         System::currentTimeMillis);
+      DebugMonitor.install(this.debugMonitor);
+      this.triggerManager.history().setListener(this.debugMonitor::trigger);
       com.bachcter.velocityconduit.registry.Clocks.markStarted();
       // M17i: integrations.online-mode-auth, read on every join so a reload applies it
       this.triggerManager.onlineModeAuth(() -> this.configManager.getIntegrationSettings().onlineModeAuth());
@@ -329,36 +337,71 @@ public class VelocityConduit {
       }
    }
 
+   // /velocityconduit debug [on [player|trigger|command <name>] | off]: see DebugMonitor.
    private LiteralArgumentBuilder<CommandSource> debugCommand() {
       return LiteralArgumentBuilder.<CommandSource>literal("debug")
          .executes(context -> this.showDebugStatus(context.getSource()))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("on").executes(context -> this.setDebugEnabled(context.getSource(), true)))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.setDebugEnabled(context.getSource(), false)));
+         .then(LiteralArgumentBuilder.<CommandSource>literal("on")
+            .executes(context -> this.enableDebug(context.getSource(), DebugMonitor.Scope.ALL, ""))
+            .then(this.debugTarget("player", DebugMonitor.Scope.PLAYER,
+               () -> this.proxy.getAllPlayers().stream().map(com.velocitypowered.api.proxy.Player::getUsername).toList()))
+            .then(this.debugTarget("trigger", DebugMonitor.Scope.TRIGGER,
+               () -> this.triggerManager.current().all().stream().map(com.bachcter.velocityconduit.triggers.Trigger::name).toList()))
+            .then(this.debugTarget("command", DebugMonitor.Scope.COMMAND,
+               () -> this.commandsManager.getCommands().stream().map(command -> command.name).toList())))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.disableDebug(context.getSource())));
+   }
+
+   private LiteralArgumentBuilder<CommandSource> debugTarget(String literal, DebugMonitor.Scope scope, java.util.function.Supplier<List<String>> names) {
+      return LiteralArgumentBuilder.<CommandSource>literal(literal)
+         .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<CommandSource, String>argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+            .suggests((context, builder) -> {
+               String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+               names.get().stream().filter(name -> name.toLowerCase(java.util.Locale.ROOT).startsWith(typed)).sorted().forEach(builder::suggest);
+               return builder.buildFuture();
+            })
+            .executes(context -> this.enableDebug(context.getSource(), scope, com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"))));
    }
 
    private int showDebugStatus(CommandSource source) {
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(
-         com.bachcter.velocityconduit.i18n.Messages.tr(source, this.debugLog.isEnabled() ? "chat.debug.statusOn" : "chat.debug.statusOff", "command", "/velocityconduit debug on|off"),
-         NamedTextColor.GRAY
-      )));
+      DebugMonitor.Watch watch = this.debugMonitor.watch();
+      String key;
+      Object[] params;
+      if (watch == null) {
+         key = "chat.debug.statusOff";
+         params = new Object[] {"command", "/velocityconduit debug on [player|trigger|command <name>]", "minutes", DebugMonitor.AUTO_OFF_MILLIS / 60_000L};
+      } else {
+         long minutes = Math.max(1L, (watch.until() - System.currentTimeMillis() + 59_999L) / 60_000L);
+         key = watch.watcher() == null ? "chat.debug.statusOnConsole" : "chat.debug.statusOn";
+         params = watch.watcher() == null
+            ? new Object[] {"what", Messages.render(source, watch.what()), "minutes", minutes, "command", "/velocityconduit debug off"}
+            : new Object[] {"what", Messages.render(source, watch.what()), "minutes", minutes, "who", watch.watcherName(), "command", "/velocityconduit debug off"};
+      }
+
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, key, params), NamedTextColor.GRAY)));
       return 1;
    }
 
-   private int setDebugEnabled(CommandSource source, boolean enabled) {
-      boolean changed = this.debugLog.setEnabled(enabled);
-      String key = changed
-         ? (enabled ? "chat.debug.enabled" : "chat.debug.disabled")
-         : (enabled ? "chat.debug.alreadyEnabled" : "chat.debug.alreadyDisabled");
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(
-         com.bachcter.velocityconduit.i18n.Messages.tr(source, key),
-         enabled ? NamedTextColor.GREEN : NamedTextColor.YELLOW
-      )));
+   private int enableDebug(CommandSource source, DebugMonitor.Scope scope, String name) {
+      com.velocitypowered.api.proxy.Player player = source instanceof com.velocitypowered.api.proxy.Player p ? p : null;
+      DebugMonitor.Watch watch = this.debugMonitor.enable(scope, name, player == null ? null : player.getUniqueId(), player == null ? null : player.getUsername());
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, player == null ? "chat.debug.enabledConsole" : "chat.debug.enabled",
+         "what", Messages.render(source, watch.what()), "minutes", DebugMonitor.AUTO_OFF_MILLIS / 60_000L, "command", "/velocityconduit debug off"), NamedTextColor.GREEN)));
+      return 1;
+   }
+
+   private int disableDebug(CommandSource source) {
+      boolean changed = this.debugMonitor.disable();
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, changed ? "chat.debug.disabled" : "chat.debug.alreadyDisabled"),
+         changed ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
       return 1;
    }
 
    /** Emits diagnostics only when debug logging is enabled. Never pass confirmation tokens here. */
    public void debug(String message) {
-      this.debugLog.log(message);
+      if (this.debugMonitor != null) {
+         this.debugMonitor.editor(message);
+      }
    }
 
    /** Saves the trigger state when the proxy stops. */

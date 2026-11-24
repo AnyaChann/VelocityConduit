@@ -569,12 +569,13 @@ chat:
     noPermission: "Bạn không có quyền dùng lệnh này."
     playersOnly: "Chỉ người chơi mới dùng được lệnh này."
   debug:
-    alreadyDisabled: "Ghi log gỡ lỗi đã tắt từ trước."
-    alreadyEnabled: "Ghi log gỡ lỗi đã bật từ trước."
-    disabled: "Đã tắt ghi log gỡ lỗi."
-    enabled: "Đã bật ghi log gỡ lỗi."
-    statusOff: "Ghi log gỡ lỗi đang TẮT. Dùng {command}."
-    statusOn: "Ghi log gỡ lỗi đang BẬT. Dùng {command}."
+    statusOff: "Debug đang tắt. {command} cho xem trực tiếp VelocityConduit quyết định gì, trong {minutes} phút."
+    statusOn: "Debug đang bật cho {what}, còn {minutes} phút; các dòng được gửi tới console và tới {who}. {command} để tắt."
+    statusOnConsole: "Debug đang bật cho {what}, còn {minutes} phút; các dòng được ghi vào console. {command} để tắt."
+    enabled: "Đã bật debug cho {what} trong {minutes} phút: mỗi quyết định của trigger và mỗi lần chạy lệnh hiện ở đây và trong console. {command} để tắt."
+    enabledConsole: "Đã bật debug cho {what} trong {minutes} phút: mỗi quyết định của trigger và mỗi lần chạy lệnh được ghi vào console. {command} để tắt."
+    disabled: "Đã tắt debug."
+    alreadyDisabled: "Debug đã tắt từ trước."
   editor:
     import:
       usageTitle: "Nhập (đọc file từ {folder}):"
@@ -3641,8 +3642,28 @@ log:
     failedReason: "Chuỗi hành động '{label}': hành động {index} ({action}): {reason}"
   debug:
     line: "[VelocityConduit] DEBUG {message}"
-    enabled: "[VelocityConduit] Đã bật log gỡ lỗi."
-    disabled: "[VelocityConduit] Đã tắt log gỡ lỗi."
+    chat: "debug: {message}"
+    on: "[VelocityConduit] Đã bật debug cho {what}, do {who} yêu cầu; tự tắt sau {minutes} phút."
+    off: "[VelocityConduit] Đã tắt debug."
+    expired: "[VelocityConduit] Debug đã tự tắt sau {minutes} phút."
+    console: "console"
+    proxy: "cả proxy"
+    editor: "trình soạn trong chat: {message}"
+    what:
+      all: "mọi thứ"
+      player: "người chơi {name}"
+      trigger: "trigger {name}"
+      command: "lệnh /{name}"
+    trigger:
+      ran: "trigger {trigger} đã chạy cho {player} ({event})"
+      ranBecause: "trigger {trigger} đã chạy cho {player} ({event}), {detail}"
+      skipped: "trigger {trigger} bị bỏ qua cho {player} ({event}): {detail}"
+      failed: "trigger {trigger} lỗi khi chạy cho {player} ({event}): {detail}"
+      stopped: "trigger {trigger} bị dừng cho {player} ({event}): {detail}"
+    command:
+      ran: "{player} đã chạy /{command}"
+      ranWith: "{player} đã chạy /{command} với {arguments}"
+      failed: "lệnh /{command} của {player}: hành động {index} ({action}) lỗi: {reason}"
   label:
     start: "Bắt đầu"
     stop: "Dừng"
