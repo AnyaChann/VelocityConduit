@@ -248,6 +248,7 @@ function showHelp() {
    state.navigationSeq++;
    if (state.backupsOpen) hideBackups();
    if (state.configsOpen) hideConfigs();
+   if (state.aboutOpen) hideAbout();
    hideReview();
    state.helpOpen = true;
    syncWorkspaceTabs();

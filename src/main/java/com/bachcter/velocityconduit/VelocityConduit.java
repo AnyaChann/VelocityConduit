@@ -55,13 +55,16 @@ import org.slf4j.Logger;
    name = "VelocityConduit",
    version = VelocityConduit.VERSION,
    description = "Configurable commands and event-driven triggers for the Velocity proxy. Originally inspired by VelocityCommands by Daniel Banks (Dann).",
-   url = "https://github.com/AnyaChann/VelocityConduit",
-   authors = {"BachCter"},
+   url = VelocityConduit.URL,
+   authors = {VelocityConduit.AUTHOR},
    dependencies = {@Dependency(id = "veloauth", optional = true)}
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.2.0-beta.11";
+   public static final String VERSION = "1.2.0-beta.12";
+   /** The project page and the author, shared by @Plugin and the Weditor About tab. */
+   public static final String URL = "https://github.com/AnyaChann/VelocityConduit";
+   public static final String AUTHOR = "BachCter";
    public static VelocityConduit instance;
    ConfigManager configManager;
    /** The short alias of {@code /velocityconduit}. */
@@ -187,6 +190,8 @@ public class VelocityConduit {
          this.logger::warn
       );
       this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
+      // the About tab names the proxy it runs on
+      this.webServer.setProxyVersion(this.proxy.getVersion().getName(), this.proxy.getVersion().getVersion());
       // M20b: the "Recent runs" section beside a trigger
       this.webServer.setRunHistory(this.triggerManager.history(), () -> this.triggerManager.current().all());
       this.webServer.setLanguages(this.configManager::getLanguages);

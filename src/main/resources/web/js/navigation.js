@@ -39,6 +39,7 @@ function navRoute() {
       file: group ? navText(group.targetName) : null, path: group ? navText(group.targetPath) : null };
   }
   if (state.configsOpen) return { section: "configs" };
+  if (state.aboutOpen) return { section: "about" };
   return { section: state.kind === "triggers" ? "triggers" : "commands", name: navText(state.selected) };
 }
 
@@ -47,6 +48,7 @@ function navSanitizeRoute(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (raw.section === "commands" || raw.section === "triggers") return { section: raw.section, name: navText(raw.name) };
   if (raw.section === "configs") return { section: "configs" };
+  if (raw.section === "about") return { section: "about" };
   if (raw.section === "wiki") return { section: "wiki", page: sanitizeWikiPageId(raw.page) || WIKI_DEFAULT_PAGE };
   if (raw.section === "backups") {
     return { section: "backups", kind: raw.kind === "triggers" ? "triggers" : "commands", file: navText(raw.file), path: navText(raw.path) };
@@ -58,7 +60,7 @@ function navSame(a, b) {
   if (!a || !b || a.section !== b.section) return false;
   if (a.section === "wiki") return a.page === b.page;
   if (a.section === "backups") return a.kind === b.kind && a.file === b.file;
-  if (a.section === "configs") return true;
+  if (a.section === "configs" || a.section === "about") return true;
   return a.name === b.name;
 }
 
@@ -141,7 +143,7 @@ function navTrackScroll() {
 // Backups or Configs, as with the tabs. The Wiki lies over the workspace, and coming back to the definition that is
 // still open loses nothing.
 function navLosesInput(route) {
-  if (route.section === "wiki") return false;
+  if (route.section === "wiki" || route.section === "about") return false;
   if ((route.section === "commands" || route.section === "triggers") && route.section === state.kind
       && route.name && route.name === state.selected && state.detail && state.detail.name === route.name) return false;
   return true;
@@ -179,6 +181,7 @@ function navApply(target) {
   state.navigationSeq++;
   if (route.section === "wiki") navShowWiki(route.page);
   else if (route.section === "configs") { if (!state.configsOpen) showConfigs(); }
+  else if (route.section === "about") { if (!state.aboutOpen) showAbout(); }
   else if (route.section === "backups") openBackups({ kind: route.kind, targetName: route.file, targetPath: route.path || route.file });
   else navShowDefinitions(route.section, route.name);
   navRestoreScroll(target.scrollY);
@@ -200,6 +203,7 @@ function navShowDefinitions(kind, name) {
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
+  if (state.aboutOpen) hideAbout();
   hideReview();
   var kindChanged = state.kind !== kind;
   if (kindChanged) { state.items = []; state.files = []; state.targetFileName = null; }
@@ -261,6 +265,7 @@ function navPlaceLabel(route) {
     return t("nav.wiki") + (page ? " / " + wikiPageTitle(page) : "");
   }
   if (route.section === "configs") return t("nav.configs");
+  if (route.section === "about") return t("nav.about");
   if (route.section === "backups") return t("nav.backups") + (route.file ? " / " + route.file : "");
   return t(route.section === "triggers" ? "nav.triggers" : "nav.commands") + (route.name ? " / " + route.name : "");
 }
@@ -290,11 +295,13 @@ function navAdjustSnapshot(saved) {
   if (out.helpOpen) shown = { section: "wiki", page: sanitizeWikiPageId(out.wikiPage) || WIKI_DEFAULT_PAGE };
   else if (out.backups) shown = { section: "backups", kind: out.backups.kind, file: out.backups.group ? out.backups.group.targetName : null };
   else if (out.configsOpen) shown = { section: "configs" };
+  else if (out.aboutOpen) shown = { section: "about" };
   else shown = { section: out.kind === "triggers" ? "triggers" : "commands", name: out.selected || null };
   if (navSame(shown, route)) return out;
   out.helpOpen = route.section === "wiki";
   out.wikiPage = route.section === "wiki" ? route.page : null;
   out.configsOpen = route.section === "configs";
+  out.aboutOpen = route.section === "about";
   out.backups = route.section === "backups"
     ? { open: true, kind: route.kind, group: route.file ? { kind: route.kind, targetName: route.file, targetPath: route.path || route.file } : null, groupsPage: 1, listPage: 1, selected: null }
     : null;

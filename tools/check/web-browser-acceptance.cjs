@@ -390,7 +390,7 @@ waitForServer(function () { (async () => {
   await page.selectOption('#locale-select', 'vi');
   await page.waitForFunction(() => document.documentElement.lang === 'vi' && /Điều kiện/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Lệnh' && await page.locator('.wiki-nav-group').first().innerText() !== 'GETTING STARTED', 'switching to Vietnamese relabels the shell and the open Wiki page');
-  check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server');
+  check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server', JSON.stringify(requests.slice(postsBeforeLocale).map(r => r.url.replace(base, '') + ' ' + r.body)));
   check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
   await page.click('.wiki-nav-item[data-wiki-page="text-formats"]');
   await page.waitForFunction(() => /Định dạng tin nhắn/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
@@ -578,7 +578,7 @@ waitForServer(function () { (async () => {
         'on a phone the top bar scrolls away with the page', JSON.stringify(topbar));
       check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element (the top bar line stays on the top bar)', topbar.loose.join(', '));
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
-      // five items sit in one row with no overflow menu, so every item must stay on screen with none cut off or
+      // six items (About included) sit in one row with no overflow menu, so every item must stay on screen with none cut off or
       // overlapping another, in both languages (Vietnamese labels are longer).
       for (const locale of ['en', 'vi']) {
         await lp.selectOption('#locale-select', locale);
@@ -591,7 +591,7 @@ waitForServer(function () { (async () => {
           for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = true;
           return { count: rects.length, cut, overlap };
         });
-        check(row.count === 5 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
+        check(row.count === 6 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
       }
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
@@ -753,19 +753,19 @@ waitForServer(function () { (async () => {
     await np.click('.tab[data-kind="triggers"]');
     await np.waitForTimeout(150);
     check(await np.evaluate(() => document.querySelector('.tab[data-kind="triggers"]').getAttribute('aria-current')) === 'true', 'clicking an icon-only item still switches aria-current');
-    // Tab order: focus starts before the rail and reaches all five items before the search field.
+    // Tab order: focus starts before the rail and reaches all six items (About included) before the search field.
     await np.evaluate(() => document.querySelector('.locale-select').focus());
     const order = [];
     // (the top bar holds the theme button too, so a few more presses than there are rail items)
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await np.keyboard.press('Tab');
       order.push(await np.evaluate(() => {
         const a = document.activeElement;
         return a && (a.closest('.nav-rail') ? a.dataset.kind || a.id : a.id || a.tagName);
       }));
     }
-    const railOrder = order.filter(id => ['commands', 'triggers', 'configs-tab', 'backups-tab', 'help-tab'].includes(id));
-    check(railOrder.length === 5, 'all five rail items are reachable by keyboard in document order', JSON.stringify(order));
+    const railOrder = order.filter(id => ['commands', 'triggers', 'configs-tab', 'backups-tab', 'help-tab', 'about-tab'].includes(id));
+    check(railOrder.length === 6, 'all six rail items are reachable by keyboard in document order', JSON.stringify(order));
     await np.evaluate(axeSource);
     const axeRes = await np.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
     check(axeRes.violations.length === 0, 'axe: no WCAG A/AA violation on the icon-only rail', axeRes.violations.map(v => v.id + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
@@ -1197,6 +1197,40 @@ waitForServer(function () { (async () => {
       'a command\'s type is picked from a list like a trigger\'s events: names, sentences, the current one marked; a pick saves it', JSON.stringify({ list, closed, saved: saved && saved.body }));
     await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
     await pctx.close();
+  }
+
+  // ---- The About tab ----
+  // Name, version (with its pre-release mark), the proxy and Java, a one-line copy for a bug report; a history entry
+  // of its own and restored after a reload.
+  {
+    const actx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    await actx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+    const ap = await actx.newPage();
+    ap.on('pageerror', e => errors.push(String(e)));
+    await ap.goto(base + '/dev-login');
+    await ap.waitForSelector('#workspace:not(.hidden)');
+    const version = (/String VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, 'src/main/java/com/bachcter/velocityconduit/VelocityConduit.java'), 'utf8')) || [])[1];
+    await ap.click('#about-tab');
+    await ap.waitForSelector('.about-page');
+    const shown = await ap.evaluate(() => ({
+      version: document.querySelector('.about-version code').textContent, badge: document.querySelector('.about-version .badge').textContent,
+      crumb: document.getElementById('topbar-section').textContent, current: document.getElementById('about-tab').getAttribute('aria-current'),
+      facts: Array.from(document.querySelectorAll('.about-facts dt')).map(d => d.textContent), columnsHidden: !document.querySelector('.columns') || getComputedStyle(document.querySelector('.columns')).display === 'none' }));
+    check(shown.version === version && shown.badge === (version.indexOf('-') >= 0 ? 'Pre-release' : 'Release') && shown.crumb === '/ About'
+      && shown.current === 'page' && shown.facts.join(',') === 'Plugin,Proxy,Java',
+      'the About tab shows the plugin version (marked pre-release), the proxy and Java', JSON.stringify(shown));
+    await ap.click('.about-copy');
+    await ap.waitForTimeout(300);
+    const copied = await ap.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+    check(copied.indexOf('VelocityConduit ' + version) === 0 && /Velocity /.test(copied) && /Java /.test(copied) && /Copied/.test(await ap.locator('.about-copy').innerText()),
+      'Copy for a bug report copies the three versions in one line', copied);
+    await ap.reload();
+    await ap.waitForSelector('.about-page', { timeout: 6000 }).catch(() => {});
+    const restored = await ap.locator('.about-page').count() === 1;
+    await ap.goBack(); await ap.waitForTimeout(400);
+    const back = await ap.evaluate(() => !state.aboutOpen && document.getElementById('about-host').classList.contains('hidden'));
+    check(restored && back, 'About survives a reload, and Back leaves it', JSON.stringify({ restored, back }));
+    await actx.close();
   }
 
   // ---- M21: light theme ----

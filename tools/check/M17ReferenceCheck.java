@@ -431,6 +431,20 @@ public final class M17ReferenceCheck {
          check(client.send(HttpRequest.newBuilder(URI.create(base + "/api/reference")).header("Cookie", nobodyCookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode() == 403,
             "a session without the browse permission is refused");
          check(raw(server.port(), "GET /api/reference", "evil.example.com", readerCookie).startsWith("HTTP/1.1 400"), "a forged Host is refused like on every other route");
+
+         // The About tab's facts: the plugin version (a "-" makes it a pre-release, as for the release workflow), the
+         // proxy it runs on and the Java runtime. Read-only and behind the same session and browse permission.
+         server.setProxyVersion("Velocity", "3.4.0-TEST");
+         String version = com.bachcter.velocityconduit.VelocityConduit.VERSION;
+         check(client.send(HttpRequest.newBuilder(URI.create(base + "/api/about")).build(), HttpResponse.BodyHandlers.ofString()).statusCode() == 401,
+            "GET /api/about: without a session it is refused");
+         HttpResponse<String> about = client.send(HttpRequest.newBuilder(URI.create(base + "/api/about")).header("Cookie", readerCookie).build(), HttpResponse.BodyHandlers.ofString());
+         check(about.statusCode() == 200 && about.body().contains("\"" + version + "\"")
+               && about.body().matches("(?s).*\"prerelease\"\\s*:\\s*" + version.contains("-") + ".*")
+               && about.body().contains("3.4.0-TEST") && about.body().contains(System.getProperty("java.version")),
+            "GET /api/about: a browse session gets the version, whether it is a pre-release, the proxy and Java " + about.body());
+         check(client.send(HttpRequest.newBuilder(URI.create(base + "/api/about")).header("Cookie", nobodyCookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode() == 403,
+            "GET /api/about: a session without the browse permission is refused");
       } finally {
          server.stop();
       }

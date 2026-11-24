@@ -413,12 +413,13 @@ function setLocale(locale) {
     else if (state.gateKey) gateT(state.gateKey, state.gateRetry);
     else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
     if (state.configsOpen && state.configSnapshot) renderConfigs();
+    if (state.aboutOpen) renderAbout();
     if (state.helpOpen) renderWikiView();
     // Commands/Triggers: the Explorer and the draft banner redraw from memory. The open definition is read again (a
     // GET, no draft change) only when nothing typed is waiting to be saved, so a language switch never loses input.
     if (state.session && state.listBody) renderList(state.listBody);
     if (state.session) renderDraftPanel();
-    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !hasUnsavedInput()) refreshDetail();
+    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !state.aboutOpen && !hasUnsavedInput()) refreshDetail();
     return active;
   });
 }

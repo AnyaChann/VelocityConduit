@@ -33,6 +33,8 @@ nav:
   backups: "Sao lưu"
   wiki: "Wiki"
   wikiTitle: "Trợ giúp và tài liệu"
+  about: "Giới thiệu"
+  aboutTitle: "Giới thiệu VelocityConduit: phiên bản và liên kết"
 
 search:
   label: "Tìm định nghĩa"
@@ -2759,6 +2761,26 @@ ui:
     subcommands: "Lệnh con"
   validation:
     failed: "Cấu hình không qua được kiểm tra."
+  about:
+    loading: "Đang tải thông tin phiên bản…"
+    failed: "Không tải được thông tin phiên bản."
+    tagline: "Lệnh tuỳ chỉnh và trigger tự động cho proxy Velocity, viết bằng YAML hoặc dựng trong trình duyệt hay trong chat. Mỗi thay đổi đều cho xem diff trước khi lưu, được sao lưu, và được hoàn tác nếu tải lại thất bại."
+    prerelease: "Bản thử nghiệm"
+    release: "Bản phát hành"
+    prereleaseNote: "Đây là bản thử nghiệm: thiết lập và cách hoạt động vẫn có thể thay đổi trước bản ổn định."
+    versions: "Phiên bản"
+    plugin: "Plugin"
+    proxy: "Proxy"
+    java: "Java"
+    copy: "Chép để báo lỗi"
+    copied: "Đã chép"
+    links: "Liên kết"
+    wiki: "Wiki: hướng dẫn và tham khảo mọi thứ có thể thiết lập"
+    releases: "Các bản phát hành và thay đổi của từng bản"
+    source: "Trang dự án"
+    madeBy: "Tác giả: {authors}."
+    inspired: "Ý tưởng ban đầu từ VelocityCommands của Daniel Banks (Dann)."
+    license: "Phát hành theo giấy phép MIT."
   commandType:
     choose: "Chọn loại lệnh"
     change: "Loại: {type}. Bấm để đổi"

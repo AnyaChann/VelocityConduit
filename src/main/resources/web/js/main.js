@@ -26,6 +26,7 @@ function bind() {
         if (state.backupsOpen) hideBackups();
         if (state.helpOpen) hideHelp();
         if (state.configsOpen) hideConfigs();
+        if (state.aboutOpen) hideAbout();
         return;
       }
       guardUnsaved(function () {
@@ -33,6 +34,7 @@ function bind() {
         // Update the selected kind before hideHelp() synchronizes the tab styles from state.
         if (state.backupsOpen) hideBackups();
         if (state.configsOpen) hideConfigs();
+        if (state.aboutOpen) hideAbout();
         hideReview();
         state.kind = tab.dataset.kind;
         state.targetFileName = null;
@@ -74,6 +76,14 @@ function bind() {
         if (navigationSeq !== state.navigationSeq) return;
         openBackups(null);
       });
+    });
+  }
+  var aboutTab = document.getElementById("about-tab");
+  if (aboutTab) {
+    aboutTab.addEventListener("click", function () {
+      ++state.navigationSeq;
+      if (state.aboutOpen) { hideAbout(); return; }
+      showAbout();
     });
   }
   var configsTab = document.getElementById("configs-tab");

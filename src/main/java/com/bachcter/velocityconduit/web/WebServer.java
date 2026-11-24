@@ -182,6 +182,15 @@ public final class WebServer {
       this.loadedTriggers = triggers == null ? List::of : triggers;
    }
 
+   /** The proxy the plugin runs on, for the About tab (GET /api/about); empty until the plugin wires it. */
+   private volatile String proxyName = "";
+   private volatile String proxyVersion = "";
+
+   public void setProxyVersion(String name, String version) {
+      this.proxyName = name == null ? "" : name;
+      this.proxyVersion = version == null ? "" : version;
+   }
+
    /** Facts about the running proxy for suggestions and condition tests; {@link LiveFacts#NONE} when unknown. */
    public void setLiveFacts(LiveFacts facts) {
       this.live = facts == null ? LiveFacts.NONE : facts;
@@ -625,6 +634,34 @@ public final class WebServer {
     * its English text plus {@code {key, params}}, so the page shows it in the reader's language. The answer also says
     * whether the trigger is loaded and which events it listens to, so an empty history can say why.
     */
+   /**
+    * The About tab: the plugin's version and whether it is a pre-release (a version with a "-", as the release
+    * workflow decides), the proxy and the Java runtime it runs on, the project page and the author. Read-only.
+    */
+   private void handleAbout(HttpExchange exchange, EditorActor actor) throws IOException {
+      if (!EditorPermission.canBrowse(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      String version = com.bachcter.velocityconduit.VelocityConduit.VERSION;
+      Map<String, Object> proxy = new LinkedHashMap<>();
+      proxy.put("name", this.proxyName);
+      proxy.put("version", this.proxyVersion);
+      Map<String, Object> java = new LinkedHashMap<>();
+      java.put("version", System.getProperty("java.version", ""));
+      java.put("vendor", System.getProperty("java.vendor", ""));
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("name", "VelocityConduit");
+      body.put("version", version);
+      body.put("prerelease", version.contains("-"));
+      body.put("url", com.bachcter.velocityconduit.VelocityConduit.URL);
+      body.put("authors", List.of(com.bachcter.velocityconduit.VelocityConduit.AUTHOR));
+      body.put("proxy", proxy);
+      body.put("java", java);
+      this.send(exchange, 200, body, null);
+   }
+
    private void handleHistory(HttpExchange exchange, EditorActor actor) throws IOException {
       if (!EditorPermission.canBrowse(actor)) {
          this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
@@ -1031,6 +1068,12 @@ public final class WebServer {
       if (path.equals("/api/history")) {
          this.requireMethod(exchange, method, "GET");
          this.handleHistory(exchange, actor);
+         return;
+      }
+
+      if (path.equals("/api/about")) {
+         this.requireMethod(exchange, method, "GET");
+         this.handleAbout(exchange, actor);
          return;
       }
 

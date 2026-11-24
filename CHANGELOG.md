@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.2.0-beta.12 — Back navigation, About tab and a calmer Weditor (Pre-release, 2026-11-24)
+
+The last pre-release of 1.2.0. From the next version on, versions are plain release numbers: 1.2.0, then 1.2.1 for fixes and 1.3.0 for new features.
+
+### About tab
+
+- **Weditor has an About tab**, under the Wiki: what VelocityConduit is, its version (marked pre-release or release), the Velocity and Java versions it runs on, a **Copy for a bug report** button that copies those three in one line, links to the Wiki, the releases and the project page, and the credits.
+
 ### Back and forward in Weditor
 
 - **Back returns to the previous screen instead of leaving Weditor.** Every screen you open (a command or trigger, the Commands or Triggers list, Configs, Backups and the file open there, a Wiki page) is a step in the browser's history, so the browser's Back and Forward buttons, a phone's back gesture and a mouse's back button move between them. Each screen comes back where it was scrolled.

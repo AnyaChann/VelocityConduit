@@ -313,6 +313,8 @@ function loadSession() {
           kind: b.kind, targetName: b.group ? b.group.targetName : null, targetPath: b.group ? b.group.targetPath : null,
           groupsPage: b.groupsPage, listPage: b.listPage, selected: b.selected
         });
+      } else if (saved && saved.aboutOpen) {
+        showAbout();
       } else if (saved && saved.configsOpen) {
         // Configs reopens too; its saved draft lives on the server, so the page reads it back from there.
         showConfigs();

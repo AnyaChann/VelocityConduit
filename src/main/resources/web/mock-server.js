@@ -1204,6 +1204,14 @@ http.createServer(function (req, res) {
         ];
         return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
       }
+      if (p === "/api/about" && req.method === "GET") {
+        // the About tab: the version is read from VelocityConduit.VERSION, so the mock never shows a stale one
+        var plugin = "";
+        try { plugin = fs.readFileSync(path.join(__dirname, "..", "..", "java", "com", "bachcter", "velocityconduit", "VelocityConduit.java"), "utf8"); } catch (ignored) { /* no sources */ }
+        var version = (/String VERSION = "([^"]+)"/.exec(plugin) || [null, "0.0.0-mock"])[1];
+        return send(res, 200, { name: "VelocityConduit", version: version, prerelease: version.indexOf("-") >= 0, url: "https://github.com/AnyaChann/VelocityConduit",
+          authors: ["BachCter"], proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, java: { version: "21.0.5", vendor: "Eclipse Adoptium" } });
+      }
       if (p === "/api/reference" && req.method === "GET") {
         // M17c: the real catalogue, exported by M17ReferenceCheck into tools/check/fixtures, not a hand-written copy.
         var catalogue = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json");

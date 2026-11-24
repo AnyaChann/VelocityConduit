@@ -35,6 +35,7 @@ function showConfigs() {
   state.navigationSeq++;
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
+  if (state.aboutOpen) hideAbout();
   state.configsOpen = true;
   state.recoveryReady = false;
   state.configReview = null;

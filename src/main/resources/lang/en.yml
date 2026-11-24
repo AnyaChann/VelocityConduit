@@ -35,6 +35,8 @@ nav:
   backups: "Backups"
   wiki: "Wiki"
   wikiTitle: "Help and documentation"
+  about: "About"
+  aboutTitle: "About VelocityConduit: version and links"
 
 search:
   label: "Search definitions"
@@ -2761,6 +2763,26 @@ ui:
     subcommands: "Subcommands"
   validation:
     failed: "The configuration did not pass validation."
+  about:
+    loading: "Loading the version information…"
+    failed: "The version information could not be loaded."
+    tagline: "Custom commands and automatic triggers for your Velocity proxy, written in YAML or built in the browser or in chat. Every change shows its diff before it is saved, is backed up, and is rolled back if the reload fails."
+    prerelease: "Pre-release"
+    release: "Release"
+    prereleaseNote: "A pre-release: settings and behaviour may still change before the stable version."
+    versions: "Versions"
+    plugin: "Plugin"
+    proxy: "Proxy"
+    java: "Java"
+    copy: "Copy for a bug report"
+    copied: "Copied"
+    links: "Links"
+    wiki: "Wiki: guides and a reference for everything you can configure"
+    releases: "Releases and what changed in each"
+    source: "Project page"
+    madeBy: "Made by {authors}."
+    inspired: "Originally inspired by VelocityCommands by Daniel Banks (Dann)."
+    license: "Released under the MIT License."
   commandType:
     choose: "Choose the command type"
     change: "Type: {type}. Click to change it"
