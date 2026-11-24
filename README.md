@@ -103,7 +103,7 @@ Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<g
   ssh -L 38123:127.0.0.1:38123 you@your-server
   ```
 
-  To reach it without SSH, put it behind HTTPS with `editor.web.public-base-url`. See [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
+  Any free local port works (`-L 8080:127.0.0.1:38123`). On a home network or a VPN such as Tailscale, set `allow-lan-http: true`; on a hosting panel such as Pterodactyl, give it the panel's IP and port with `allow-insecure-http: true`; with a domain, put it behind HTTPS with `editor.web.public-base-url`. Plain http shows **Not encrypted** in Weditor. See [Opening it from another machine](docs/wiki/en/connecting.md#opening-it-from-another-machine) and [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
 - If the page will not open, `/vc weditor check` lists what is wrong.
 
 A change that adds or edits a console command is never applied from the browser alone. Weditor gives you a one-time code to confirm in the console or in chat.

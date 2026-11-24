@@ -284,6 +284,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   .session-identity { display: none; }
 }
 .topbar-tools { --tool-h: 32px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+/* Plain http from another machine (LAN path, or allow-insecure-http on a hosting panel): always in view, never a dialog. */
+.cleartext-note { display: inline-flex; align-items: center; gap: 6px; height: var(--tool-h); padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--warn); background: var(--warn-surface); color: var(--warn-text); font-size: 13px; cursor: help; }
+.cleartext-note.hidden { display: none; }
+.cleartext-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .cleartext-note { width: var(--tool-h); padding: 0; justify-content: center; }
+  .cleartext-label { display: none; }
+}
 .locale-picker { position: relative; display: inline-flex; align-items: center; }
 .locale-icon { position: absolute; left: 11px; pointer-events: none; color: var(--muted); }
 .locale-picker .locale-select { padding-left: 34px; }

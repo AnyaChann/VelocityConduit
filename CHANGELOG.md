@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Open Weditor from wherever the proxy runs
+
+- **An SSH or Docker port forward can use any local port.** `ssh -L 8080:127.0.0.1:38123` used to end in "unexpected Host header". A loopback address with any port is now served, and signed-in calls are accepted only from that same page, so another page on your machine still cannot use the session.
+- **A home network or a VPN works without a domain.** `allow-lan-http: true` with `bind: 0.0.0.0` no longer needs an https `public-base-url`. The printed link uses this machine's private address instead of `localhost`. The new `editor.web.lan-hosts` adds names such as `mypc.local` or a Tailscale MagicDNS name. Only private addresses are accepted on this path, never the server's public one.
+- **Hosting panels (Pterodactyl, Pelican and the like) are supported.** Set `port` to a port the panel gives you, `public-base-url` to `http://IP:PORT`, and the new `editor.web.allow-insecure-http: true`. Before, there was no way to open Weditor there.
+- **Plain http is always visible.** When the address is plain http to another machine, the console warns at start, the link in chat has a note, `weditor check` shows a warning, and Weditor shows **Not encrypted** in its top bar.
+- `weditor check` explains SSH with any port, the LAN and VPN option, and the hosting panel steps. On the LAN path it lists the other addresses that work. The Wiki page *Connecting* has a table for each kind of hosting.
+
 ## 1.2.0-beta.12 — Back navigation, About tab and a calmer Weditor (Pre-release, 2026-11-24)
 
 The last pre-release of 1.2.0. From the next version on, versions are plain release numbers: 1.2.0, then 1.2.1 for fixes and 1.3.0 for new features.

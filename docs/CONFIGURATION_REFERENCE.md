@@ -536,11 +536,28 @@ when `/velocityconduit weditor stop` is run, `editor.web.enabled: false` is load
 The former `/velocityconduit web` root remains as a backwards-compatible alias (including `off` as an alias for `stop`).
 `editor.web.bind` is `auto` by default: `127.0.0.1` on a normal machine, and `0.0.0.0` when the proxy runs inside a container (Docker, Podman, Kubernetes; detected from `/.dockerenv`, `/run/.containerenv`, `KUBERNETES_SERVICE_HOST` and `/proc/1/cgroup`, overridable with `-Dvelocityconduit.container=true|false`), because a published container port cannot reach a loopback-only listener. In that case no `public-base-url` is required, the printed URL is `http://localhost:<port>`, and Host/Origin checks still accept only loopback names and the configured public URL. Publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`) so it is not exposed on the network. `weditor check` says when this applies.
 
-For direct LAN access, bind to the server's LAN IP or `0.0.0.0`; wildcard binding listens on every IPv4 interface, so restrict inbound port
-`38123` with the host firewall. By default (`editor.web.allow-lan-http: false`) a wildcard bind answers only loopback and the configured
-`public-base-url` hostname; to accept cleartext `http://<local-ip>` Host/Origin values you must set `editor.web.allow-lan-http: true`,
-which is discouraged because the session cookie is **not** marked `Secure` on a plain-HTTP path and therefore travels in the clear. Prefer a
-non-loopback bind with an HTTPS `public-base-url`. Optional `editor.web.trusted-proxies` lists reverse-proxy TCP peer IPs whose
+A **port forward to another local port** works: `ssh -L 8080:127.0.0.1:38123` or `docker -p 127.0.0.1:8080:38123`. A loopback `Host`
+(`localhost`, `127.x.x.x`, `[::1]`) with any explicit port is served, and a signed-in call is accepted only from that same origin
+(`http://localhost:8080`), so another page on the same machine (another port) is still refused. A loopback name without a port, or any
+other name, is refused as before.
+
+For a **trusted LAN or VPN** (Tailscale, ZeroTier, WireGuard) without HTTPS, bind to `0.0.0.0` (or the machine's LAN address) and set
+`editor.web.allow-lan-http: true`; no `public-base-url` is needed. Browsers may then open `http://<private address>:<port>`: only this
+machine's private IPv4 addresses are accepted (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`, link-local), never a public one.
+`editor.web.lan-hosts` (default `[]`) adds names for that path, such as `mypc.local` or a MagicDNS name (a name only: no scheme, no port;
+a bad entry is a warning). The printed link uses the first `lan-hosts` name, otherwise the machine's preferred private address (a home
+network before a container bridge, before a VPN), and `weditor check` lists the other addresses. Inside a container (`bind: auto`) this
+path is not used, because the container's own addresses are not where a browser goes. A wildcard bind listens on every interface, so
+restrict inbound port `38123` with the host firewall.
+
+On a **hosting panel** (Pterodactyl, Pelican and the like) there is an IP and a port but no HTTPS and no SSH: set `editor.web.port` to a port
+the panel allocates, `public-base-url` to `http://<server IP>:<that port>`, and `editor.web.allow-insecure-http: true` (default `false`;
+without it an `http://` public URL on a non-loopback bind is refused). Host and Origin must then match that address.
+
+Plain http to another machine means the one-time link, the session cookie and every edit travel **unencrypted**: the cookie stays
+`HttpOnly` and `SameSite=Strict` but cannot be `Secure` (a browser would drop it). Whenever the printed address is plain http and not
+loopback, the console warns at start, `weditor start` / `weditor code` add a note under the link, `weditor check` shows a warning, and
+Weditor shows **Not encrypted** in its top bar. Prefer an HTTPS `public-base-url` where you can. Optional `editor.web.trusted-proxies` lists reverse-proxy TCP peer IPs whose
 `X-Forwarded-For` header may be used as the rate-limit key; by default the header is ignored and the direct client address is used, so a
 client cannot raise its own rate-limit budget by spoofing it.
 A browser session begins only when an authorized actor opens the one-time link printed by `/velocityconduit weditor`; the link is single-use and expires, and the browser
@@ -551,7 +568,7 @@ Command is edited through its type-aware field form (the `/form` and `/field` ro
 new Command or Trigger with the **Add** button: the definition is created in the detached draft (never written), a new
 trigger must name a starting event, and the new definition then opens in its editor for the usual Review & apply flow. Preview cards are labelled `raw`
 (the exact configured text) or `rendered` (an approximate, display-only view of recognized formatting). Where applicable, Weditor also shows the server-detected **Legacy**, **Raw**, or **MiniMessage** format. A preview never runs an action. The **Wiki** tab holds short, offline guides packaged with the plugin, and the language selector in the top bar switches the Weditor language (see [M13a/M13b](M13AB_I18N_WIKI.md)). English and Vietnamese are bundled; to add a language, place `lang/<code>.yml` (a translated copy of the bundled `en.yml`, with `meta.name`) in the plugin data folder and run `/velocityconduit reload`. A file named like a bundled language overrides only the keys it contains, untranslated messages fall back to English, and problems in these files are reload warnings. Translated Wiki pages go to `lang/wiki/<code>/<page>.md`. The same language files translate the plugin's own chat and console replies (`/velocityconduit`, the chat editor, `weditor`, `reload`, `state`, `debug`): `language.default` in `config.yaml` (default `en`) is the console's language and the fallback, and with `language.follow-client: true` (the default) each player sees their Minecraft client language when it is available. Your own command and trigger messages are never translated. The service refuses a non-loopback bind unless `editor.web.public-base-url` is set
-and HTTPS; that URL must be a root URL with no path (e.g. `https://mc.example.com`), because the UI loads root-absolute
+and HTTPS, `allow-lan-http` is on (with no public URL), or `allow-insecure-http` is on (with an `http://` one); that URL must be a root URL with no path (e.g. `https://mc.example.com`), because the UI loads root-absolute
 assets and `/api` from the site root — a URL with a path is refused with a warning and the default loopback URL is used.
 It validates the HTTP `Host` header against the addresses it actually serves. State-changing API calls
 require a same-origin request and a CSRF token, request bodies are size-limited, and the pairing and apply-code

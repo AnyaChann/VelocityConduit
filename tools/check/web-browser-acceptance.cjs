@@ -1233,6 +1233,32 @@ waitForServer(function () { (async () => {
     await actx.close();
   }
 
+  // ---- Not encrypted ----
+  // Plain http to another machine (the LAN path, a hosting panel) shows a note in the top bar; loopback, the end of an
+  // SSH or Docker port forward, and https show nothing. On a phone the note keeps its icon and title, not its label.
+  {
+    const nctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const np = await nctx.newPage();
+    np.on('pageerror', e => errors.push(String(e)));
+    await np.goto(base + '/dev-login');
+    await np.waitForSelector('#workspace:not(.hidden)');
+    const decided = await np.evaluate(() => [
+      ['http:', '203.0.113.5'], ['http:', '192.168.1.10'], ['http:', 'mypc.local'], ['https:', 'editor.example.test'],
+      ['http:', 'localhost'], ['http:', '127.0.0.1'], ['http:', '127.0.0.2'], ['http:', '[::1]']
+    ].map(([protocol, hostname]) => cleartextConnection({ protocol, hostname })));
+    check(decided.join(',') === 'true,true,true,false,false,false,false,false',
+      'plain http to another machine is "not encrypted"; https and loopback (a port forward) are not', JSON.stringify(decided));
+    const onLoopback = await np.evaluate(() => document.getElementById('cleartext-note').classList.contains('hidden'));
+    await np.evaluate(() => document.getElementById('cleartext-note').classList.remove('hidden'));
+    const wide = await np.evaluate(() => { const n = document.getElementById('cleartext-note'); return { text: n.innerText.trim(), title: n.title, label: n.getAttribute('aria-label'), role: n.getAttribute('role') }; });
+    await np.setViewportSize({ width: 390, height: 844 });
+    const narrow = await np.evaluate(() => { const n = document.getElementById('cleartext-note'); const r = n.getBoundingClientRect(); return { label: getComputedStyle(n.querySelector('.cleartext-label')).display, width: Math.round(r.width), inView: r.right <= innerWidth && r.left >= 0 }; });
+    check(onLoopback && wide.text === 'Not encrypted' && /plain http/.test(wide.title) && wide.label === wide.title && wide.role === 'note'
+      && narrow.label === 'none' && narrow.width <= 34 && narrow.inView,
+      'the note is hidden on loopback; shown, it says Not encrypted and explains in its title; on a phone it is an icon', JSON.stringify({ onLoopback, wide, narrow }));
+    await nctx.close();
+  }
+
   // ---- M21: light theme ----
   // Automatic follows the system; the button cycles Automatic → Light → Dark and remembers an explicit choice; Dark wins
   // over a light system; the Minecraft previews keep the game's dark background; the light screens pass axe-core.

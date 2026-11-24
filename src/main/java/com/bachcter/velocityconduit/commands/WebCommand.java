@@ -153,6 +153,7 @@ public final class WebCommand {
                .hoverEvent(HoverEvent.showText(Component.text(Messages.tr(source, "chat.web.copyLinkHover"), NamedTextColor.GRAY))));
       }
       source.sendMessage(line);
+      this.cleartextNote(source);
       source.sendMessage(Usefuls.PREFIX.append(Component.text(
          Messages.tr(source, "chat.web.linkValidity", "duration", formatDuration(this.server.config().pairingTtlMillis())),
          NamedTextColor.GRAY
@@ -205,12 +206,20 @@ public final class WebCommand {
       source.sendMessage(line);
       source.sendMessage(Usefuls.PREFIX.append(Component.text(
          Messages.tr(source, "chat.web.codeOpen", "url", this.server.config().baseUrl()), NamedTextColor.GRAY)));
+      this.cleartextNote(source);
       source.sendMessage(Usefuls.PREFIX.append(Component.text(
          Messages.tr(source, "chat.web.codeValidity",
             "duration", formatDuration(Math.max(1000L, issued.expiresAt() - System.currentTimeMillis())),
             "attempts", com.bachcter.velocityconduit.web.WebSessions.SHORT_MAX_FAILURES),
          NamedTextColor.GRAY)));
       return 1;
+   }
+
+   /** Plain http to another machine: the link and the session travel unencrypted, so say so where the link is shown. */
+   private void cleartextNote(CommandSource source) {
+      if (this.server.config().cleartextRemote()) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.web.cleartext"), NamedTextColor.YELLOW)));
+      }
    }
 
    private int status(CommandSource source) {

@@ -26,7 +26,8 @@ var CONFIG_FIELD_DEFS = [
 var CONFIG_WEB_FIELDS = [
   ["enabled", "configs.web.enabled"], ["bind", "configs.web.bind"], ["port", "configs.web.port"], ["public-base-url", "configs.web.publicBaseUrl"],
   ["session-ttl", "configs.web.sessionTtl"], ["pairing-ttl", "configs.web.pairingTtl"], ["apply-ttl", "configs.web.applyTtl"],
-  ["idle-timeout", "configs.web.idleTimeout"], ["allow-lan-http", "configs.web.allowLanHttp"], ["trusted-proxies", "configs.web.trustedProxies"],
+  ["idle-timeout", "configs.web.idleTimeout"], ["allow-lan-http", "configs.web.allowLanHttp"], ["lan-hosts", "configs.web.lanHosts"],
+  ["allow-insecure-http", "configs.web.allowInsecureHttp"], ["trusted-proxies", "configs.web.trustedProxies"],
   ["short-code", "configs.web.shortCode"]
 ];
 

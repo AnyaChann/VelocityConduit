@@ -241,6 +241,8 @@ public final class EditorService {
       webValues.put("apply-ttl", displayDuration(web.applyTtlMillis()));
       webValues.put("idle-timeout", displayDuration(web.idleTimeoutMillis()));
       webValues.put("allow-lan-http", web.allowLanHttp());
+      webValues.put("lan-hosts", web.lanHosts());
+      webValues.put("allow-insecure-http", web.allowInsecureHttp());
       webValues.put("trusted-proxies", web.trustedProxies());
       webValues.put("short-code", web.shortCode());
 

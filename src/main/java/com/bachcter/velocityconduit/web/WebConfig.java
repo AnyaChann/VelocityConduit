@@ -33,6 +33,12 @@ import java.util.Locale;
  * @param containerBind true when {@code bind: auto} found the proxy inside a container and chose the wildcard address: a
  *                      published container port reaches the process only through a non-loopback address, and the
  *                      Host/Origin checks still answer only loopback names and the public base URL.
+ * @param allowInsecureHttp whether an {@code http://} public base URL is accepted on a non-loopback bind: a hosting panel
+ *                          gives an IP and a port but no way to add HTTPS. Off by default; the link, the cookie and every
+ *                          request then cross the Internet unencrypted, and the console, the check and the page say so.
+ * @param lanHosts      host names (no scheme, no port) a browser may use on the cleartext LAN/VPN path, such as a
+ *                      Tailscale MagicDNS name or {@code mypc.local}. Only used with {@code allowLanHttp}; the first one
+ *                      is the address printed when there is no public base URL.
  */
 public record WebConfig(
    boolean enabled,
@@ -46,11 +52,23 @@ public record WebConfig(
    boolean allowLanHttp,
    List<String> trustedProxies,
    boolean shortCode,
-   boolean containerBind
+   boolean containerBind,
+   boolean allowInsecureHttp,
+   List<String> lanHosts
 ) {
-   /** Normalises the proxy list so callers never see a null. */
+   /** Normalises the lists so callers never see a null. */
    public WebConfig {
       trustedProxies = trustedProxies == null ? List.of() : List.copyOf(trustedProxies);
+      lanHosts = lanHosts == null ? List.of() : List.copyOf(lanHosts);
+   }
+
+   /** Source compatibility for tests/integrations that predate the panel and LAN host settings. */
+   public WebConfig(
+      boolean enabled, String bind, int port, String publicBaseUrl,
+      long sessionTtlMillis, long pairingTtlMillis, long applyTtlMillis, long idleTimeoutMillis,
+      boolean allowLanHttp, List<String> trustedProxies, boolean shortCode, boolean containerBind
+   ) {
+      this(enabled, bind, port, publicBaseUrl, sessionTtlMillis, pairingTtlMillis, applyTtlMillis, idleTimeoutMillis, allowLanHttp, trustedProxies, shortCode, containerBind, false, List.of());
    }
 
    /** Source compatibility for tests/integrations that predate the container-aware bind. */
@@ -131,7 +149,7 @@ public record WebConfig(
    public static WebConfig defaults() {
       return new WebConfig(
          false, DEFAULT_BIND, DEFAULT_PORT, "", DEFAULT_SESSION_TTL_MILLIS, DEFAULT_PAIRING_TTL_MILLIS, DEFAULT_APPLY_TTL_MILLIS,
-         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false
+         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false, false, List.of()
       );
    }
 
@@ -167,19 +185,138 @@ public record WebConfig(
       boolean allowLanHttp = boolValue(web.get("allow-lan-http"), defaults.allowLanHttp());
       List<String> trustedProxies = ipList(web.get("trusted-proxies"), defaults.trustedProxies(), "editor.web.trusted-proxies", problems);
       boolean shortCode = boolValue(web.get("short-code"), defaults.shortCode());
-      return new WebConfig(enabled, bind, port, publicBaseUrl, sessionTtl, pairingTtl, applyTtl, idleTimeout, allowLanHttp, trustedProxies, shortCode, containerBind);
+      boolean allowInsecureHttp = boolValue(web.get("allow-insecure-http"), defaults.allowInsecureHttp());
+      List<String> lanHosts = hostList(web.get("lan-hosts"), "editor.web.lan-hosts", problems);
+      return new WebConfig(enabled, bind, port, publicBaseUrl, sessionTtl, pairingTtl, applyTtl, idleTimeout, allowLanHttp, trustedProxies, shortCode, containerBind,
+         allowInsecureHttp, lanHosts);
    }
 
-   /** The URL printed to the operator; never built from a request header. */
+   /**
+    * The URL printed to the operator; never built from a request header. In order: the public base URL; on the LAN/VPN
+    * path the first {@code lan-hosts} name, or this machine's private address for a wildcard bind; otherwise the bind.
+    */
    public String baseUrl() {
       String base = this.publicBaseUrl == null ? "" : this.publicBaseUrl.trim();
       if (!base.isEmpty()) {
          return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
       }
 
+      if (this.lanPath()) {
+         if (!this.lanHosts.isEmpty()) {
+            return "http://" + this.lanHosts.get(0) + ":" + this.port;
+         }
+
+         if (this.wildcardBind()) {
+            String address = preferredLanAddress(privateIpv4Addresses());
+            if (address != null) {
+               return "http://" + address + ":" + this.port;
+            }
+         }
+      }
+
       // A wildcard address is where the listener binds, not where a browser goes: the published port is on localhost.
-      String host = this.containerBind || WILDCARD_BIND.equals(this.bind) ? "localhost" : this.bind;
+      String host = this.containerBind || this.wildcardBind() ? "localhost" : this.bind;
+      if (host.contains(":") && !host.startsWith("[")) {
+         host = "[" + host + "]";
+      }
       return "http://" + host + ":" + this.port;
+   }
+
+   /** Whether the listener binds every address (0.0.0.0 or ::). */
+   public boolean wildcardBind() {
+      String value = this.bind == null ? "" : this.bind.trim();
+      return value.equals(WILDCARD_BIND) || value.equals("::") || value.equals("[::]");
+   }
+
+   /**
+    * The cleartext LAN/VPN path: {@code allow-lan-http} on a non-loopback bind outside a container. A container's own
+    * addresses are not where a browser goes, so there it needs the public base URL instead.
+    */
+   public boolean lanPath() {
+      return this.allowLanHttp && !this.loopbackBind() && !this.containerBind;
+   }
+
+   /** Whether the printed address is plain http to another machine, so the link and cookie travel unencrypted. */
+   public boolean cleartextRemote() {
+      String url = this.baseUrl().toLowerCase(Locale.ROOT);
+      if (!url.startsWith("http://")) {
+         return false;
+      }
+
+      String host;
+      try {
+         host = URI.create(url).getHost();
+      } catch (IllegalArgumentException e) {
+         return true;
+      }
+      if (host == null) {
+         return false;
+      }
+      if (host.startsWith("[") && host.endsWith("]")) {
+         host = host.substring(1, host.length() - 1);
+      }
+      // Literal names only: a DNS lookup here would block the command thread for a printed hint.
+      return !(host.equals("localhost") || host.equals("::1") || host.equals("0:0:0:0:0:0:0:1") || host.matches("127(\\.\\d{1,3}){3}"));
+   }
+
+   /**
+    * This machine's private IPv4 addresses (RFC 1918, the 100.64.0.0/10 range VPNs such as Tailscale use, and
+    * link-local), the only ones the LAN path accepts: a public address is the Internet, which needs
+    * {@code allow-insecure-http} and a public base URL instead.
+    */
+   public static List<String> privateIpv4Addresses() {
+      List<String> addresses = new ArrayList<>();
+      try {
+         java.util.Enumeration<java.net.NetworkInterface> interfaces = java.net.NetworkInterface.getNetworkInterfaces();
+         while (interfaces != null && interfaces.hasMoreElements()) {
+            java.net.NetworkInterface network = interfaces.nextElement();
+            if (!network.isUp() || network.isLoopback()) {
+               continue;
+            }
+            java.util.Enumeration<InetAddress> entries = network.getInetAddresses();
+            while (entries.hasMoreElements()) {
+               InetAddress address = entries.nextElement();
+               if (isPrivateIpv4(address) && !addresses.contains(address.getHostAddress())) {
+                  addresses.add(address.getHostAddress());
+               }
+            }
+         }
+      } catch (java.net.SocketException | RuntimeException ignored) {
+         // No interface list: the printed URL falls back to localhost and the LAN path accepts no address.
+      }
+      return addresses;
+   }
+
+   /** RFC 1918, 100.64.0.0/10 (carrier-grade NAT, used by Tailscale) or link-local; never loopback or a public address. */
+   public static boolean isPrivateIpv4(InetAddress address) {
+      if (!(address instanceof java.net.Inet4Address) || address.isLoopbackAddress() || address.isAnyLocalAddress()) {
+         return false;
+      }
+      byte[] b = address.getAddress();
+      int first = b[0] & 0xff;
+      int second = b[1] & 0xff;
+      return address.isSiteLocalAddress() || address.isLinkLocalAddress() || (first == 100 && second >= 64 && second <= 127);
+   }
+
+   /**
+    * The address to print for a wildcard bind on the LAN path: a home or office network first (192.168, then 10, then
+    * 172.16-31, where container bridges also live), then a VPN (100.64/10), then link-local. Null when there is none.
+    */
+   public static String preferredLanAddress(List<String> addresses) {
+      String best = null;
+      int bestRank = Integer.MAX_VALUE;
+      for (String address : addresses) {
+         int rank = address.startsWith("192.168.") ? 0
+            : address.startsWith("10.") ? 1
+            : address.startsWith("172.") ? 2
+            : address.startsWith("100.") ? 3
+            : address.startsWith("169.254.") ? 5 : 4;
+         if (rank < bestRank) {
+            best = address;
+            bestRank = rank;
+         }
+      }
+      return best;
    }
 
    /** Whether the printed URL is HTTPS, which decides the Secure cookie attribute. */
@@ -197,24 +334,25 @@ public record WebConfig(
    }
 
    /**
-    * A reason the listener must not start, or null when the configuration is safe. A non-loopback bind is refused
-    * without an explicit, HTTPS public base URL: the plugin never advertises an address it cannot prove reachable.
+    * A reason the listener must not start, or null when the configuration is safe. A non-loopback bind needs an address
+    * a browser can use: an HTTPS public base URL; or, opted into, the LAN/VPN path ({@code allow-lan-http}) or an
+    * {@code http://} public base URL ({@code allow-insecure-http}, for a hosting panel's IP and port).
     */
    public com.bachcter.velocityconduit.i18n.Text refusal() {
-      if (!this.enabled) {
+      if (!this.enabled || this.loopbackBind()) {
          return null;
       }
 
-      // bind: auto inside a container: the wildcard is only the container side of a published port, so no public URL is needed.
-      if (this.containerBind && (this.publicBaseUrl == null || this.publicBaseUrl.isBlank())) {
-         return null;
-      }
-
-      if (!this.loopbackBind() && (this.publicBaseUrl == null || this.publicBaseUrl.isBlank())) {
+      boolean publicSet = this.publicBaseUrl != null && !this.publicBaseUrl.isBlank();
+      if (!publicSet) {
+         // bind: auto inside a container: the wildcard is only the container side of a published port.
+         if (this.containerBind || this.allowLanHttp) {
+            return null;
+         }
          return com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.publicUrlRequired", "bind", this.bind);
       }
 
-      if (!this.loopbackBind() && !this.secure()) {
+      if (!this.secure() && !this.allowInsecureHttp) {
          return com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.publicUrlHttps", "bind", this.bind);
       }
 
@@ -308,6 +446,41 @@ public record WebConfig(
 
       return List.copyOf(values);
    }
+
+   /**
+    * Reads a list of host names for the LAN path: letters, digits, dots and hyphens, no scheme or port, lower-cased. A
+    * bad entry is dropped with a warning; a non-list value is ignored with a warning.
+    */
+   private static List<String> hostList(Object raw, String key, Problems problems) {
+      if (raw == null) {
+         return List.of();
+      }
+
+      if (!(raw instanceof List<?> list)) {
+         problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.listHostNamesIgnoring", "key", key));
+         return List.of();
+      }
+
+      List<String> values = new ArrayList<>();
+      for (Object item : list) {
+         String text = item == null ? "" : String.valueOf(item).trim().toLowerCase(Locale.ROOT);
+         if (text.isEmpty()) {
+            continue;
+         }
+         if (text.length() > 253 || !HOST_NAME.matcher(text).matches()) {
+            problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.invalidHostNameIgnoring", "key", key, "text", item));
+            continue;
+         }
+         if (!values.contains(text)) {
+            values.add(text);
+         }
+      }
+
+      return List.copyOf(values);
+   }
+
+   private static final java.util.regex.Pattern HOST_NAME =
+      java.util.regex.Pattern.compile("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*");
 
    private static String stringValue(Object raw, String fallback) {
       if (raw == null || raw instanceof Boolean) {

@@ -334,6 +334,9 @@ public final class WebServer {
       });
       this.idleWatchdog.scheduleWithFixedDelay(this::stopIfIdle, watchdogPeriod, watchdogPeriod, TimeUnit.MILLISECONDS);
       this.info.accept(Messages.server("log.web.listening", "bind", config.bind(), "port", this.port(), "baseUrl", config.baseUrl(), "idleTimeoutMillis", config.idleTimeoutMillis()));
+      if (config.cleartextRemote()) {
+         this.warn.accept(Messages.server("log.web.cleartext", "url", config.baseUrl()));
+      }
       return true;
    }
 
@@ -447,7 +450,7 @@ public final class WebServer {
       }
 
       String bind = config.bind() == null ? "" : config.bind().trim();
-      boolean wildcard = bind.equals("0.0.0.0") || bind.equals("::") || bind.equals("[::]");
+      boolean wildcard = config.wildcardBind();
       String bindClass = config.loopbackBind() ? "loopback" : (wildcard ? "wildcard" : "address");
       out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.endpoint",
          "url", config.baseUrl(), "bind", bind, "class", bindClass, "port", config.port())));
@@ -460,11 +463,31 @@ public final class WebServer {
          out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.notRunning")));
       }
 
-      if (config.containerBind()) {
+      if (config.containerBind() && !publicSet) {
          out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.containerBind", "port", config.port())));
+         out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.panelHint", "port", config.port())));
       }
       if (config.loopbackBind() && !publicSet) {
-         out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.loopbackOnly")));
+         out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.loopbackOnly", "port", config.port())));
+      }
+      if (config.lanPath() && !publicSet) {
+         List<String> others = new ArrayList<>();
+         if (config.wildcardBind()) {
+            for (String address : this.localIpv4Addresses()) {
+               others.add("http://" + address + ":" + config.port());
+            }
+         }
+         for (String name : config.lanHosts()) {
+            others.add("http://" + name + ":" + config.port());
+         }
+         others.remove(config.baseUrl());
+         if (!others.isEmpty()) {
+            out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.lanAddresses", "addresses", String.join(", ", others))));
+         }
+      }
+      if (config.cleartextRemote()) {
+         out.add(new Check(CheckLevel.WARN, com.bachcter.velocityconduit.i18n.Text.of(
+            publicSet ? "diag.web.check.insecureHttp" : "diag.web.check.lanCleartext", "url", config.baseUrl())));
       }
       if (!config.loopbackBind() && publicSet && !config.allowLanHttp()) {
          out.add(new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.lanHttpOff", "url", config.baseUrl())));
@@ -2514,7 +2537,31 @@ public final class WebServer {
          }
       }
 
-      return false;
+      // A forwarded loopback port (ssh -L 8080:127.0.0.1:38123, docker -p 127.0.0.1:8080:38123): the page and its calls
+      // share that one origin. Any other page on this machine has a different port, so it is still refused.
+      String host = firstHeader(exchange.getRequestHeaders(), "Host");
+      return host != null && loopbackAuthority(host) && normalised.equalsIgnoreCase("http://" + host.trim());
+   }
+
+   /**
+    * Whether {@code host} is a loopback name with an explicit port ({@code localhost:8080}, {@code 127.0.0.1:8080},
+    * {@code [::1]:8080}). Only a browser on this machine, or one at the end of a port forward to it, sends that; a DNS
+    * rebinding page sends its own name, so accepting any port keeps that guard.
+    */
+   static boolean loopbackAuthority(String host) {
+      String value = host.trim().toLowerCase(Locale.ROOT);
+      int colon = value.lastIndexOf(':');
+      if (colon <= 0 || colon == value.length() - 1 || value.endsWith("]")) {
+         return false;
+      }
+
+      String name = value.substring(0, colon);
+      String port = value.substring(colon + 1);
+      if (!port.chars().allMatch(Character::isDigit) || port.length() > 5 || Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535) {
+         return false;
+      }
+
+      return name.equals("localhost") || name.equals("[::1]") || name.matches("127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}");
    }
 
    private Set<String> allowedOrigins() {
@@ -2527,9 +2574,14 @@ public final class WebServer {
       // A browser that directly visits the server's LAN address uses that address as Origin, not the wildcard.
       // M10g: only when the operator opts into cleartext LAN HTTP; otherwise a wildcard bind accepts just the
       // configured public base URL and loopback, so a plain-HTTP local-IP origin can never be used.
-      if (this.config().allowLanHttp() && "0.0.0.0".equals(bind)) {
-         for (String address : this.localIpv4Addresses()) {
-            origins.add("http://" + address + ":" + this.port());
+      if (this.config().lanPath()) {
+         if (this.config().wildcardBind()) {
+            for (String address : this.localIpv4Addresses()) {
+               origins.add("http://" + address + ":" + this.port());
+            }
+         }
+         for (String name : this.config().lanHosts()) {
+            origins.add("http://" + name + ":" + this.port());
          }
       }
 
@@ -2554,7 +2606,8 @@ public final class WebServer {
          }
       }
 
-      return false;
+      // A forwarded port on this machine names a loopback host with the forward's own port (see sameOrigin).
+      return loopbackAuthority(normalised);
    }
 
    private Set<String> allowedHosts() {
@@ -2573,8 +2626,13 @@ public final class WebServer {
       // A wildcard bind listens on every local IPv4 interface, but "0.0.0.0" is not the address a LAN browser
       // places in its Host header. M10g: add those local IPs only when the operator opted into cleartext LAN HTTP;
       // otherwise a wildcard bind answers only the configured public base URL and loopback names.
-      if (this.config().allowLanHttp() && "0.0.0.0".equals(bind)) {
-         addLocalIpv4Hosts(hosts, port);
+      if (this.config().lanPath()) {
+         if (this.config().wildcardBind()) {
+            addLocalIpv4Hosts(hosts, port);
+         }
+         for (String name : this.config().lanHosts()) {
+            addHost(hosts, name, port);
+         }
       }
 
       return hosts;
@@ -2586,6 +2644,10 @@ public final class WebServer {
       }
    }
 
+   /**
+    * The private IPv4 addresses of this machine (LAN, VPN, link-local) a browser may name on the LAN path. A public
+    * address is the open Internet: that needs {@code allow-insecure-http} with a public base URL, not {@code allow-lan-http}.
+    */
    private Set<String> localIpv4Addresses() {
       Set<String> addresses = new LinkedHashSet<>();
       try {
@@ -2599,7 +2661,7 @@ public final class WebServer {
             Enumeration<InetAddress> entries = network.getInetAddresses();
             while (entries.hasMoreElements()) {
                InetAddress address = entries.nextElement();
-               if (address instanceof Inet4Address && !address.isAnyLocalAddress()) {
+               if (address instanceof Inet4Address && WebConfig.isPrivateIpv4(address)) {
                   addresses.add(address.getHostAddress());
                }
             }

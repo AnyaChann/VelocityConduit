@@ -164,7 +164,21 @@ function bind() {
   if (navigator.onLine === false) net(false);
 }
 
+// Plain http to another machine: the session cookie and every edit cross the network unencrypted. Loopback (this machine,
+// or the end of an SSH/Docker port forward) is not, so it shows nothing.
+function cleartextConnection(loc) {
+  if (!loc || loc.protocol !== "http:") return false;
+  var host = String(loc.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  return !(host === "localhost" || host === "::1" || /^127\./.test(host));
+}
+
+function syncCleartextNote() {
+  var note = document.getElementById("cleartext-note");
+  if (note) note.classList.toggle("hidden", !cleartextConnection(window.location));
+}
+
 document.addEventListener("DOMContentLoaded", function () {
+  syncCleartextNote();
   bind();
   watchSelects();
   installActivityHeartbeat();

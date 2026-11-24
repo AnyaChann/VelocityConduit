@@ -20,6 +20,23 @@ If you applied a draft that needs the console (a privileged action or a built-in
 
 If Weditor is open in a second tab of the same browser, both tabs show a note: they share one draft, so a change saved in one can conflict with the other. Nothing is synchronised; use one tab for editing.
 
+## Opening it from another machine
+
+By default Weditor listens only on the proxy's own machine. Pick the line that matches where the proxy runs:
+
+| Where the proxy runs | What to do |
+|---|---|
+| your own computer | nothing: open the printed link |
+| a VPS or dedicated server you reach over SSH | `ssh -L 38123:127.0.0.1:38123 you@server`, then open the link on your computer. Any free local port works (`-L 8080:127.0.0.1:38123`, then use `localhost:8080` in the link) |
+| Docker you run yourself | `bind: auto` already listens inside the container; publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`, or another host port) and open the link on the host, or through SSH as above |
+| a home or office network, or a VPN (Tailscale, ZeroTier, WireGuard) | `bind: 0.0.0.0` and `allow-lan-http: true`. The link uses this machine's private address. For a name such as `mypc.local` or a MagicDNS name, list it in `lan-hosts` |
+| a hosting panel (Pterodactyl, Pelican and the like) | keep `bind: auto` (or set `0.0.0.0`), set `port` to a port the panel gives you, `public-base-url` to `http://IP:PORT` with the server's IP and that port, and `allow-insecure-http: true` |
+| a domain with HTTPS (nginx, Caddy, Cloudflare Tunnel) | a reverse proxy to `127.0.0.1:38123` and `public-base-url: https://your.domain`; list the proxy in `trusted-proxies` |
+
+All of these are under `editor.web` in `config.yaml`; run `/velocityconduit reload` after a change.
+
+The LAN and hosting panel lines use plain http, so the link, the session and your edits are **not encrypted**. Weditor then shows **Not encrypted** in its top bar, and the console and `weditor check` say so too. On your own LAN or VPN that is usually fine. On a hosting panel it crosses the Internet: stop the editor with `/velocityconduit weditor stop` when you are done, and use a domain with HTTPS when you can. The LAN line accepts only private addresses (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), never the server's public address.
+
 ## Signing in with a short code
 
 If the administrator set `editor.web.short-code: true`, `/velocityconduit weditor code` prints a code such as `K7M2-QX9R` instead of a link. Open the address it shows on any device and type the code in the sign-in box (the same box that takes a pasted link). The code works once and expires in at most 2 minutes. A code has far fewer possible values than a link, so after 5 wrong codes every outstanding code is revoked and you run the command again. Prefer the link unless you really cannot copy it.
@@ -31,7 +48,7 @@ A failed start says why and which setting to change:
 | Reason | Fix |
 |---|---|
 | feature off | set `editor.web.enabled: true` and reload |
-| a remote bind without an https `public-base-url` | set that URL or bind to loopback |
+| a remote bind with no way in | an https `public-base-url`, `allow-lan-http: true` on a trusted LAN or VPN, or `allow-insecure-http: true` on a hosting panel (see above) |
 | port already in use | stop the other program or change `editor.web.port` |
 | not allowed to listen | use a port above 1024 or another address |
 | address not on this machine | fix `editor.web.bind` |
@@ -41,6 +58,8 @@ There is no automatic port change: a moving port breaks bookmarks and firewall r
 Run `/velocityconduit weditor check` (players also get a **Check** button on `status`). It lists the connection settings, explains known bad combinations and tests that the listener answers. It prints no token and is available only to someone allowed to open the listener. Typical hints:
 
 - a LAN or wildcard bind with `allow-lan-http: false`: a browser on `http://<ip>` is refused; open the public URL or opt in on a trusted LAN;
+- in a container without a public URL: the hosting panel steps above;
+- plain http to another machine: a warning that the connection is not encrypted;
 - a loopback bind with a `public-base-url`: reachable only through a reverse proxy on this machine;
 - an https `public-base-url` with empty `trusted-proxies`: every visitor shares one rate-limit bucket;
 - https means a `Secure` cookie: open it over https.

@@ -20,6 +20,23 @@ Nếu bạn đã áp dụng một bản nháp cần console (action đặc quy�
 
 Nếu Weditor mở ở tab thứ hai của cùng trình duyệt, cả hai tab đều hiện một ghi chú: chúng dùng chung một bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia. Không có gì được đồng bộ; hãy dùng một tab để chỉnh sửa.
 
+## Mở từ máy khác
+
+Mặc định Weditor chỉ lắng nghe trên chính máy chạy proxy. Chọn dòng đúng với nơi proxy đang chạy:
+
+| Proxy chạy ở đâu | Cần làm gì |
+|---|---|
+| máy tính của bạn | không cần gì: mở liên kết được in ra |
+| VPS hoặc máy chủ riêng bạn vào bằng SSH | `ssh -L 38123:127.0.0.1:38123 you@server`, rồi mở liên kết trên máy tính của bạn. Cổng cục bộ nào còn trống cũng được (`-L 8080:127.0.0.1:38123`, rồi dùng `localhost:8080` trong liên kết) |
+| Docker do bạn tự chạy | `bind: auto` đã lắng nghe trong container; publish cổng vào loopback của máy chủ (`-p 127.0.0.1:38123:38123`, hoặc cổng khác trên máy chủ) rồi mở liên kết trên máy chủ, hoặc qua SSH như trên |
+| mạng ở nhà, văn phòng, hoặc VPN (Tailscale, ZeroTier, WireGuard) | `bind: 0.0.0.0` và `allow-lan-http: true`. Liên kết dùng địa chỉ riêng của máy này. Muốn dùng tên như `mypc.local` hay tên MagicDNS thì ghi vào `lan-hosts` |
+| hosting panel (Pterodactyl, Pelican và tương tự) | giữ `bind: auto` (hoặc đặt `0.0.0.0`), đặt `port` thành một cổng panel cấp cho bạn, `public-base-url` thành `http://IP:CỔNG` với IP của máy chủ và cổng đó, và `allow-insecure-http: true` |
+| tên miền có HTTPS (nginx, Caddy, Cloudflare Tunnel) | reverse proxy tới `127.0.0.1:38123` và `public-base-url: https://ten.mien.cua.ban`; ghi proxy vào `trusted-proxies` |
+
+Tất cả nằm trong `editor.web` của `config.yaml`; chạy `/velocityconduit reload` sau khi đổi.
+
+Hai dòng LAN và hosting panel dùng http thuần, nên liên kết, phiên và những gì bạn sửa **không được mã hoá**. Khi đó Weditor hiện **Không mã hoá** trên thanh trên cùng, console và `weditor check` cũng báo. Trên LAN hay VPN của bạn thì thường ổn. Trên hosting panel thì dữ liệu đi qua Internet: tắt trình soạn bằng `/velocityconduit weditor stop` khi xong, và dùng tên miền có HTTPS khi có thể. Dòng LAN chỉ nhận địa chỉ riêng (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), không bao giờ nhận địa chỉ công khai của máy chủ.
+
 ## Đăng nhập bằng mã ngắn
 
 Nếu quản trị viên đặt `editor.web.short-code: true`, `/velocityconduit weditor code` in một mã như `K7M2-QX9R` thay vì liên kết. Mở địa chỉ mà lệnh hiện ra trên bất kỳ thiết bị nào và gõ mã vào ô đăng nhập (chính ô nhận liên kết đã dán). Mã chỉ dùng một lần và hết hạn sau tối đa 2 phút. Mã ngắn có ít giá trị hơn nhiều so với liên kết, nên sau 5 mã sai mọi mã còn hiệu lực đều bị thu hồi và bạn chạy lại lệnh. Hãy ưu tiên liên kết trừ khi thật sự không sao chép được.
@@ -31,7 +48,7 @@ Khởi động thất bại sẽ nói lý do và thiết lập cần đổi:
 | Lý do | Cách sửa |
 |---|---|
 | tính năng đang tắt | đặt `editor.web.enabled: true` rồi reload |
-| bind từ xa mà không có `public-base-url` https | đặt URL đó hoặc bind vào loopback |
+| bind từ xa mà không có cách nào vào | `public-base-url` https, `allow-lan-http: true` trong LAN hoặc VPN tin cậy, hoặc `allow-insecure-http: true` trên hosting panel (xem ở trên) |
 | cổng đã được dùng | dừng chương trình kia hoặc đổi `editor.web.port` |
 | không được phép lắng nghe | dùng cổng trên 1024 hoặc địa chỉ khác |
 | địa chỉ không thuộc máy này | sửa `editor.web.bind` |
@@ -41,6 +58,8 @@ Không có việc tự đổi cổng: cổng thay đổi sẽ làm hỏng dấu 
 Chạy `/velocityconduit weditor check` (người chơi còn có nút **Kiểm tra** ở `status`). Lệnh liệt kê các thiết lập kết nối, giải thích các tổ hợp sai đã biết và kiểm tra listener có trả lời không. Nó không in token và chỉ dành cho người được phép mở listener. Các gợi ý thường gặp:
 
 - bind LAN hoặc wildcard với `allow-lan-http: false`: trình duyệt ở `http://<ip>` bị từ chối; mở URL công khai hoặc chủ động bật trên LAN tin cậy;
+- trong container mà không có URL công khai: các bước cho hosting panel ở trên;
+- http thuần tới máy khác: cảnh báo kết nối không được mã hoá;
 - bind loopback kèm `public-base-url`: chỉ truy cập được qua reverse proxy trên chính máy này;
 - `public-base-url` https mà `trusted-proxies` trống: mọi khách dùng chung một giỏ giới hạn tốc độ;
 - https nghĩa là cookie `Secure`: hãy mở qua https.
