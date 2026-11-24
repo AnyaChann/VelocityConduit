@@ -146,7 +146,7 @@ Each of your commands can have its own `permission:`. Leave it out to let every 
 
 Back up `plugins/velocityconduit/`, replace the jar and restart. Your `config.yaml`, commands and triggers are kept. Before you upgrade, read the upgrade notes of every version in between in the [changelog](CHANGELOG.md): breaking changes are marked there.
 
-VelocityConduit is in **beta**. It is tested by an automated regression suite on every change and was smoke-tested on a real Velocity proxy, but details can still change between betas. Please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) or [suggest a feature](https://github.com/AnyaChann/VelocityConduit/issues/new?template=feature_request.md).
+VelocityConduit is tested by an automated regression suite on every change and was smoke-tested on a real Velocity proxy. Please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) or [suggest a feature](https://github.com/AnyaChann/VelocityConduit/issues/new?template=feature_request.md).
 
 ## Documentation
 
