@@ -2366,6 +2366,26 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 :root { --ic-info: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%2016v-5'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E"); }
 .tab-help.tab-about { margin-top: 0; }
 .tab-help.tab-about::before { --ic: var(--ic-info); }
+@media (max-width: 820px) {
+  /* On a phone Commands and Triggers, in the middle of the bottom bar (the tab bar's media block orders them), stand
+     out the way a phone app marks its main action in the middle of its bar: the icon sits in a ring, filled with the
+     accent while that list is open. Every item's icon gets the same 30px box (the glyph stays 17px) and the items
+     start at the top, so the ring has room without pushing either label out of line. Placed after the icon rules
+     above, whose flex: 0 0 17px would otherwise keep the box at 17px. */
+  .tab, .tab-help, .tab-recovery, .tab-configs { justify-content: flex-start; gap: 2px; }
+  .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { flex-basis: 30px; height: 30px; -webkit-mask-size: 17px; mask-size: 17px; }
+  .tab[data-kind] { position: relative; color: var(--text); font-weight: 600; }
+  .tab[data-kind]::before { position: relative; z-index: 1; -webkit-mask-size: 18px; mask-size: 18px; opacity: 1; }
+  .tab[data-kind]::after {
+    content: ""; position: absolute; top: 5px; left: 50%; width: 32px; height: 32px; transform: translateX(-50%);
+    border: 1px solid var(--line-strong); border-radius: 50%; background: var(--panel-3);
+    transition: background-color .12s ease, border-color .12s ease;
+  }
+  .tab[data-kind]:hover, .tab[data-kind].active { background: none; }
+  .tab[data-kind]:hover::after { border-color: var(--accent-fg); }
+  .tab[data-kind].active::after { border-color: var(--accent); background: var(--accent); }
+  .tab[data-kind].active::before { color: var(--on-accent); }
+}
 .event-card { align-items: center; gap: 12px; padding: 10px 12px; }
 .event-card-icon { order: 0; display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: var(--radius-md); background: var(--panel-3); color: var(--muted); }
 .event-card-icon::before { width: 16px; height: 16px; --ic: var(--ic-bolt); }
