@@ -32,8 +32,8 @@ See [Extending VelocityConduit](docs/EXTENDING.md) for the registry-based checkl
 ## Releasing
 
 **Version numbers.** Since `1.2.0` (after the last pre-release, `1.2.0-beta.12`), versions are plain release numbers
-(`MAJOR.MINOR.PATCH`): the patch number for fixes only (`1.2.1`), the minor number for new features (`1.3.0`), and the
-major number for a change that makes existing YAML or settings need editing (`2.0.0`). A `-rc.N` suffix stays available
+(`MAJOR.MINOR.PATCH`): the patch number for fixes and small changes (`1.3.1`), the minor number for a large update
+(`1.4.0`), and the major number for a change that makes existing YAML or settings need editing (`2.0.0`). A `-rc.N` suffix stays available
 for a release candidate, and is published as a pre-release.
 
 Releases are published by `.github/workflows/release.yml` when a version tag is pushed. On `master`:
