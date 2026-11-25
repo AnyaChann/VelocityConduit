@@ -417,6 +417,15 @@ main { padding: 0; }
   }
   .tab, .tab-help, .tab-recovery, .tab-configs { flex: 1 1 0; width: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); }
   .tab-help { margin-top: 0; }
+  /* Commands and Triggers, the two places most visits are for, sit in the middle of the bar where a thumb lands
+     first, flanked by Configs/Backups and Wiki/About. Only the visual order changes: the desktop rail keeps them
+     on top, and the DOM (so screen-reader and Tab order) stays Commands first. */
+  .tab-configs { order: 1; }
+  .tab-recovery { order: 2; }
+  .tab[data-kind="commands"] { order: 3; }
+  .tab[data-kind="triggers"] { order: 4; }
+  #help-tab { order: 5; }
+  #about-tab { order: 6; }
   /* The leading-edge accent bar reads as a vertical rail's "currently open" cue; at this size and orientation the
      icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
   .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active { box-shadow: none; }

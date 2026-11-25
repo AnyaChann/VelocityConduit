@@ -641,14 +641,18 @@ waitForServer(function () { (async () => {
         await lp.selectOption('#locale-select', locale);
         await lp.waitForFunction(l => document.documentElement.lang === l, locale);
         const row = await lp.evaluate(() => {
-          const items = Array.from(document.querySelectorAll('.nav-rail > button'));
-          const rects = items.map(b => b.getBoundingClientRect());
-          const cut = items.filter((b, i) => rects[i].left < -0.5 || rects[i].right > window.innerWidth + 0.5).map(b => b.textContent.trim());
+          // In on-screen order, not DOM order: the bar reorders its items so Commands and Triggers sit in the middle.
+          const items = Array.from(document.querySelectorAll('.nav-rail > button'))
+            .map(b => ({ b, r: b.getBoundingClientRect() })).sort((x, y) => x.r.left - y.r.left);
+          const rects = items.map(x => x.r);
+          const cut = items.filter(x => x.r.left < -0.5 || x.r.right > window.innerWidth + 0.5).map(x => x.b.textContent.trim());
           let overlap = false;
           for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = true;
-          return { count: rects.length, cut, overlap };
+          return { count: rects.length, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id) };
         });
         check(row.count === 6 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
+        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,help-tab,about-tab',
+          'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + ')', JSON.stringify(row.order));
       }
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
