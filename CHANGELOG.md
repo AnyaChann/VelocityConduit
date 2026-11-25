@@ -13,7 +13,7 @@
 - **Editing another command or trigger no longer fails.** While one has unsaved changes, Weditor asks: **Save and continue**, **Discard and continue** or **Stay**, and then makes the edit you just did.
 - **A language switch applies everywhere at once.** The console confirmation, the open Review and the Backups page used to stay in the old language, and the open command or trigger was not redrawn while something typed was waiting. Now all of them are redrawn, and text typed in a form, the action being edited included, is kept.
 - **Fewer pop-ups.** Warnings are marked on their field instead of popping up, the Review panel does not repeat its own list as pop-ups, and the messages after creating or saving are shorter.
-- **On a phone, Commands and Triggers stand out in the middle of the bottom tab bar**, flanked by Configs and Backups on the left and Wiki and About on the right. Their icons sit in a ring, filled while that list is open. The rail on a wider screen is unchanged.
+- **On a phone, Commands and Triggers stand out in the middle of the bottom tab bar**, flanked by Configs and Backups on the left and Wiki and About on the right. Their icons sit on a tile, filled while that list is open. The rail on a wider screen is unchanged.
 
 ### Enable switch and console actions
 

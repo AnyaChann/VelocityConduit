@@ -90,7 +90,7 @@ Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<g
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-phone-light.png">
-  <img src="docs/images/weditor-phone.png" alt="Weditor on a phone: the trigger list with the open trigger's file actions, the on-join trigger's settings, the draft bar with its Save button, and the bottom tab bar with Commands and Triggers ringed in the middle" width="260" align="right">
+  <img src="docs/images/weditor-phone.png" alt="Weditor on a phone: the trigger list with the open trigger's file actions, the on-join trigger's settings, the draft bar with its Save button, and the bottom tab bar with Commands and Triggers highlighted in the middle" width="260" align="right">
 </picture>
 
 - Weditor works on a phone too.

@@ -2368,17 +2368,17 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .tab-help.tab-about::before { --ic: var(--ic-info); }
 @media (max-width: 820px) {
   /* On a phone Commands and Triggers, in the middle of the bottom bar (the tab bar's media block orders them), stand
-     out the way a phone app marks its main action in the middle of its bar: the icon sits in a ring, filled with the
-     accent while that list is open. Every item's icon gets the same 30px box (the glyph stays 17px) and the items
-     start at the top, so the ring has room without pushing either label out of line. Placed after the icon rules
+     out the way a phone app marks its main action in the middle of its bar: the icon sits on a rounded tile, filled
+     with the accent while that list is open. Every item's icon gets the same 30px box (the glyph stays 17px) and the
+     items start at the top, so the tile has room without pushing either label out of line. Placed after the icon rules
      above, whose flex: 0 0 17px would otherwise keep the box at 17px. */
   .tab, .tab-help, .tab-recovery, .tab-configs { justify-content: flex-start; gap: 2px; }
   .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { flex-basis: 30px; height: 30px; -webkit-mask-size: 17px; mask-size: 17px; }
   .tab[data-kind] { position: relative; color: var(--text); font-weight: 600; }
   .tab[data-kind]::before { position: relative; z-index: 1; -webkit-mask-size: 18px; mask-size: 18px; opacity: 1; }
   .tab[data-kind]::after {
-    content: ""; position: absolute; top: 5px; left: 50%; width: 32px; height: 32px; transform: translateX(-50%);
-    border: 1px solid var(--line-strong); border-radius: 50%; background: var(--panel-3);
+    content: ""; position: absolute; top: 5px; left: 50%; width: 44px; height: 32px; transform: translateX(-50%);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--panel-3);
     transition: background-color .12s ease, border-color .12s ease;
   }
   .tab[data-kind]:hover, .tab[data-kind].active { background: none; }

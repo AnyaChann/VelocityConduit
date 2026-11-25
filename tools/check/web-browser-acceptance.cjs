@@ -648,17 +648,17 @@ waitForServer(function () { (async () => {
           const cut = items.filter(x => x.r.left < -0.5 || x.r.right > window.innerWidth + 0.5).map(x => x.b.textContent.trim());
           let overlap = false;
           for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = true;
-          // Commands and Triggers carry a ring behind the icon (their ::after); it must clear the label under it.
-          const rings = items.map(x => {
+          // Commands and Triggers carry a tile behind the icon (their ::after); it must clear the label under it.
+          const tiles = items.map(x => {
             const s = getComputedStyle(x.b, '::after');
             if (s.content === 'none' || s.content === 'normal') return null;
-            const ringBottom = x.r.top + parseFloat(s.top) + parseFloat(s.height);
-            return { id: x.b.dataset.kind || x.b.id, clear: ringBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
+            const tileBottom = x.r.top + parseFloat(s.top) + parseFloat(s.height);
+            return { id: x.b.dataset.kind || x.b.id, clear: tileBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
           }).filter(Boolean);
-          return { count: rects.length, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), rings };
+          return { count: rects.length, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
         });
-        check(row.rings.map(r => r.id).join() === 'commands,triggers' && row.rings.every(r => r.clear),
-          'on a phone only Commands and Triggers are ringed, and the ring clears their label (' + locale + ')', JSON.stringify(row.rings));
+        check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
+          'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + ')', JSON.stringify(row.tiles));
         check(row.count === 6 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
         check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,help-tab,about-tab',
           'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + ')', JSON.stringify(row.order));
