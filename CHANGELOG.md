@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.0 — Save in one step (Release, 2026-11-25)
+
+Saving in Weditor takes one click or `Ctrl+S`, switching a command or trigger with console actions on or off shows its console confirmation straight away, and switching things on and off no longer fills the backups.
+
 ### Backups
 
 - **Switching commands and triggers on and off no longer floods the backups.** Each switch used to take a backup, so a few dozen switches pushed the backups of real edits out of `max-per-file`. Now a run of switches shares one backup, the state before the first of them: when the file differs from its newest backup only in `enabled:` lines, no new one is taken. A real edit still backs up as always, and a rejected reload still restores the file exactly.
@@ -17,7 +21,7 @@
 
 ### Enable switch and console actions
 
-- **The Enabled switch of a command or trigger with console or backend actions now shows the console confirmation straight away.** Before, switching one on was refused with a message pointing to a chat command, and Weditor has no field to do it otherwise. Now the switch makes the change a draft and shows `/velocityconduit weditor apply <code> confirm`, the same as **Review & apply**. `/velocityconduit editor enable|disable` in chat asks for the usual two confirmations.
+- **The Enabled switch of a command or trigger with console or backend actions now shows the console confirmation straight away.** Before, switching one on was refused with a message pointing to a chat command, and Weditor has no field to do it otherwise. Now the switch makes the change a draft and shows `/velocityconduit weditor apply <code> confirm`, the same as saving any other change with such actions. `/velocityconduit editor enable|disable` in chat asks for the usual two confirmations.
 - **Switching such a definition off needs the same confirmation.** Before, only switching it on did.
 - A definition without console or backend actions is still switched at once.
 - **Every console command Weditor hands you has a "Copy without /" button**, for consoles that do not take the slash (a hosting panel's, for example): the apply confirmation, a backup restore, an import, and the sign-in screen's `/velocityconduit weditor`.
