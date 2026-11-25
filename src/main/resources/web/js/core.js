@@ -416,10 +416,17 @@ function setLocale(locale) {
     if (state.aboutOpen) renderAbout();
     if (state.helpOpen) renderWikiView();
     // Commands/Triggers: the Explorer and the draft banner redraw from memory. The open definition is read again (a
-    // GET, no draft change) only when nothing typed is waiting to be saved, so a language switch never loses input.
+    // GET, no draft change) and redrawn in place: text typed into its forms, the Add/Edit action form included, is
+    // carried over, so a language switch never loses input.
     if (state.session && state.listBody) renderList(state.listBody);
     if (state.session) renderDraftPanel();
-    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !state.aboutOpen && !hasUnsavedInput()) refreshDetail();
+    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !state.aboutOpen) refreshDetail();
+    // The right-hand panel: the review is read again (a GET), the one-time console code is redrawn from what it showed.
+    if (state.session && state.draftDiffOpen) {
+      if (state.reviewMode === "console" && state.consoleConfirmBody) renderConsoleConfirm(state.consoleConfirmBody);
+      else if (state.reviewMode === "review" && state.draft) review(true);
+    }
+    if (state.session && state.backupsOpen) relabelBackups();
     return active;
   });
 }
@@ -847,7 +854,7 @@ function api(path, options) {
   options = options || {};
   var match = options.method === "POST" && options.body && typeof options.body === "object" ? GUARDED_ROUTE.exec(path) : null;
   if (!match) return rawApi(path, options);
-  var run = function () {
+  var attempt = function (mayResolveSwitch) {
     var body = Object.assign({}, options.body);
     if (body.revision === undefined) body.revision = expectedDraftRevision(match[1], match[2]);
     return rawApi(path, Object.assign({}, options, { body: body })).then(function (resp) {
@@ -855,12 +862,43 @@ function api(path, options) {
       return resp;
     }, function (error) {
       noteDraftConflict(error);
+      // Another definition holds unsaved edits: ask whether to save or discard them, then make this edit after all,
+      // instead of refusing it. Staying keeps the refusal, so nothing changes.
+      if (mayResolveSwitch && error && error.draftSwitchRequired && typeof resolveDraftSwitch === "function") {
+        return resolveDraftSwitch(error).then(function (resolved) {
+          if (!resolved) throw error;
+          return attempt(false);
+        });
+      }
       throw error;
     });
   };
+  var run = function () { return attempt(true); };
   var result = guardedQueue.then(run, run);
   guardedQueue = result.then(function () {}, function () {});
   return result;
+}
+
+// Draft writes that wait for a short pause (ticking several event boxes, building a condition). Save runs them at
+// once first, so what was just changed is part of what gets saved.
+var pendingDraftWrites = Object.create(null);
+function deferDraftWrite(key, write, delay) {
+  var waiting = pendingDraftWrites[key];
+  if (waiting) clearTimeout(waiting.timer);
+  var run = function () { delete pendingDraftWrites[key]; write(); };
+  pendingDraftWrites[key] = { timer: setTimeout(run, delay), run: run };
+}
+function cancelDraftWrite(key) {
+  var waiting = pendingDraftWrites[key];
+  if (waiting) clearTimeout(waiting.timer);
+  delete pendingDraftWrites[key];
+}
+function flushDraftWrites() {
+  Object.keys(pendingDraftWrites).forEach(function (key) {
+    var waiting = pendingDraftWrites[key];
+    clearTimeout(waiting.timer);
+    waiting.run();
+  });
 }
 
 // "command" / "trigger" (as the server names a definition's kind) as a translated word.

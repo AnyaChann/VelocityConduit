@@ -5,7 +5,7 @@
 // ---- M13b: built-in offline Wiki ----------------------------------------------------------------
 // Pages are authored in docs/wiki/<locale>/<id>.md, packaged into the plugin JAR and served from this origin, so the Wiki
 // needs no Internet access. The index (docs/wiki/index.json) lists every subject area, including the reference articles
-// that are planned for a later release. Markdown is rendered by a small allow-listed renderer that only ever creates DOM
+// that are planned for a later release (none at the moment). Markdown is rendered by a small allow-listed renderer that only ever creates DOM
 // nodes with textContent: raw HTML in a page is shown as text, and only https/http and in-Wiki links become links.
 // Opening, searching or copying from a page never runs an action or changes a file.
 var WIKI_PAGE_ID = /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/;
@@ -115,6 +115,24 @@ function wikiLink(label, pageId, anchor) {
   return link;
 }
 
+// An inline `/velocityconduit …` or `/vc …` command gets a copy button that copies it without the leading "/". The
+// console takes it that way, and in game pressing / opens the chat with the slash already typed, so pasting works there too.
+var WIKI_PLUGIN_COMMAND = /^\/(?:velocityconduit|vc)(?:\s|$)/;
+
+function wikiInlineCode(text, parent) {
+  var code = el("code", { text: text });
+  if (/^H\d$/.test(parent.tagName) || !WIKI_PLUGIN_COMMAND.test(text)) return code;
+  var bare = text.slice(1);
+  var label = t("wiki.copyCommand", { command: bare });
+  var button = el("button", { type: "button", class: "wiki-cmd-copy", title: label, "aria-label": label });
+  button.appendChild(explorerActionIcon("copy"));
+  button.addEventListener("click", function () {
+    // Copies text only; nothing is executed.
+    copyText(bare, t("wiki.copiedCommand", { command: bare }), t("wiki.copyFailed"));
+  });
+  return el("span", { class: "wiki-cmd" }, [code, button]);
+}
+
 // Inline Markdown: `code`, **bold**, *emphasis* and [label](target). Everything else is literal text.
 function renderWikiInline(text, parent) {
   var pattern = /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
@@ -123,7 +141,7 @@ function renderWikiInline(text, parent) {
   var match;
   while ((match = pattern.exec(source)) !== null) {
     if (match.index > last) parent.appendChild(document.createTextNode(source.slice(last, match.index)));
-    if (match[1] !== undefined) parent.appendChild(el("code", { text: match[1] }));
+    if (match[1] !== undefined) parent.appendChild(wikiInlineCode(match[1], parent));
     else if (match[2] !== undefined) parent.appendChild(el("strong", { text: match[2] }));
     else if (match[3] !== undefined) parent.appendChild(el("em", { text: match[3] }));
     else parent.appendChild(renderWikiHref(match[4], match[5]));
@@ -148,13 +166,8 @@ function wikiCodeBlock(lines) {
   var code = lines.join("\n");
   var copy = el("button", { type: "button", class: "link wiki-copy", text: t("wiki.copy"), "aria-label": t("wiki.copyAria") });
   copy.addEventListener("click", function () {
-    // Copies text only; nothing is executed.
-    var done = function () { toast(t("wiki.copied"), "success"); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).then(done, function () { toast(t("wiki.copyFailed"), "error"); });
-    } else {
-      toast(t("wiki.copyFailed"), "error");
-    }
+    // Copies text only; nothing is executed. copyText also works on plain http, where navigator.clipboard is missing.
+    copyText(code, t("wiki.copied"), t("wiki.copyFailed"));
   });
   return el("div", { class: "wiki-code" }, [copy, el("pre", null, [el("code", { text: code })])]);
 }
@@ -283,8 +296,9 @@ function renderWikiShell(host) {
   var layout = el("div", { class: "wiki" });
   var nav = el("aside", { class: "wiki-nav", "aria-label": t("wiki.navLabel") });
   var search = el("input", {
-    id: "wiki-query", type: "search", class: "field-input", autocomplete: "off", maxlength: String(SEARCH_MAX_LENGTH),
-    placeholder: t("wiki.searchPlaceholder"), "aria-label": t("wiki.searchLabel"), "aria-controls": "wiki-article"
+    id: "wiki-query", type: "search", autocomplete: "off", maxlength: String(SEARCH_MAX_LENGTH),
+    placeholder: t("wiki.searchPlaceholder"), "aria-label": t("wiki.searchLabel"), "aria-controls": "wiki-article",
+    "aria-keyshortcuts": "/", title: t("search.shortcut")
   });
   search.value = wiki.query;
   search.addEventListener("input", function () {
@@ -293,9 +307,14 @@ function renderWikiShell(host) {
     wiki.searchTimer = setTimeout(renderWikiArticle, 150);
   });
   search.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && search.value) { event.preventDefault(); search.value = ""; wiki.query = ""; renderWikiArticle(); }
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    if (search.value) { search.value = ""; wiki.query = ""; renderWikiArticle(); } else search.blur();
   });
-  nav.appendChild(el("div", { class: "wiki-search" }, [search]));
+  // The same search field as the Explorer's and the Backups': a magnifier, and a "/" hint until it is focused or filled.
+  nav.appendChild(el("div", { class: "wiki-search searchbar", role: "search" }, [
+    el("div", { class: "search-field" }, [search, el("kbd", { "aria-hidden": "true", text: "/" })])
+  ]));
   // M17b: on a narrow screen the page list folds behind one button that names the open page, so the article starts on
   // the first screen. On a wide screen the button is hidden (style.css) and the list is always shown.
   var toggle = el("button", { type: "button", class: "wiki-pages-toggle", id: "wiki-pages-toggle", "aria-controls": "wiki-pages", "aria-expanded": wiki.navOpen ? "true" : "false" }, [

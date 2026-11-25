@@ -204,6 +204,68 @@ public final class ManagedFileWriter {
     * restored survives even with {@code max-per-file: 1}; the directory may briefly hold one extra snapshot.
     */
    public Outcome save(Path target, byte[] bytes, String expectedFingerprint, Validator validator, String protectedBackup) {
+      return this.save(target, bytes, expectedFingerprint, validator, protectedBackup, null);
+   }
+
+   /**
+    * The Enabled switch: when every difference between the file and its newest backup is an {@code enabled:} line, that
+    * backup already holds the state before this run of switches, so no new snapshot is taken (switching back and forth
+    * used to push the backups of real edits out of retention). The file's current bytes are still kept in memory, so a
+    * rejected reload restores them exactly as with a backup. Otherwise this is the ordinary save.
+    */
+   public Outcome saveToggle(Path target, byte[] bytes, String expectedFingerprint, Validator validator) {
+      byte[] current;
+      try {
+         current = Files.exists(target, LinkOption.NOFOLLOW_LINKS) ? Files.readAllBytes(target) : null;
+      } catch (IOException e) {
+         current = null;
+      }
+      byte[] covered = current != null && onlyEnabledLinesDiffer(current, this.newestBackupBytes(target)) ? current : null;
+      return this.save(target, bytes, expectedFingerprint, validator, null, covered);
+   }
+
+   /** The newest snapshot of {@code target} (by its generated, sortable name), or null when there is none. */
+   byte[] newestBackupBytes(Path target) {
+      try {
+         Path directory = backupDirectory(target);
+         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            return null;
+         }
+         String baseName = target.getFileName().toString();
+         Path newest;
+         try (Stream<Path> listing = Files.list(directory)) {
+            newest = listing.filter(path -> isBackupSnapshotName(path.getFileName().toString(), baseName))
+               .max(Comparator.comparing(path -> path.getFileName().toString())).orElse(null);
+         }
+         return newest == null ? null : Files.readAllBytes(newest);
+      } catch (IOException e) {
+         return null;
+      }
+   }
+
+   private static final java.util.regex.Pattern ENABLED_LINE =
+      java.util.regex.Pattern.compile("^\\s*enabled\\s*:\\s*(?:true|false)\\s*(?:#.*)?$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+   /** Whether two versions of a file differ in nothing but {@code enabled: true|false} lines (line endings aside). */
+   static boolean onlyEnabledLinesDiffer(byte[] current, byte[] snapshot) {
+      if (current == null || snapshot == null) {
+         return false;
+      }
+      return withoutEnabledLines(current).equals(withoutEnabledLines(snapshot));
+   }
+
+   private static List<String> withoutEnabledLines(byte[] bytes) {
+      List<String> kept = new ArrayList<>();
+      for (String line : new String(bytes, java.nio.charset.StandardCharsets.UTF_8).split("\\r?\\n", -1)) {
+         if (!ENABLED_LINE.matcher(line).matches()) {
+            kept.add(line);
+         }
+      }
+      return kept;
+   }
+
+   /** {@code inMemoryPrevious}: when not null, no backup is taken and a failed write or reload restores these bytes. */
+   private Outcome save(Path target, byte[] bytes, String expectedFingerprint, Validator validator, String protectedBackup, byte[] inMemoryPrevious) {
       if (!this.lock.compareAndSet(false, true)) {
          return Outcome.failure(com.bachcter.velocityconduit.i18n.Text.of("diag.managedFileWriter.anotherEditorSaveAlreadyProgress"));
       }
@@ -218,11 +280,11 @@ public final class ManagedFileWriter {
             return new Outcome(false, null, validation, null, com.bachcter.velocityconduit.i18n.Text.of("diag.managedFileWriter.validationFailedNothingWasWritten"));
          }
 
-         String backup = this.backup(target, protectedBackup);
+         String backup = inMemoryPrevious != null ? null : this.backup(target, protectedBackup);
          try {
             this.fileWrite.write(target, bytes);
          } catch (Exception e) {
-            this.restoreQuietly(target, backup);
+            this.restoreQuietly(target, backup, inMemoryPrevious);
             return new Outcome(false, backup, validation, null, com.bachcter.velocityconduit.i18n.Text.of("diag.managedFileWriter.couldWriteFile", "error", message(e)));
          }
 
@@ -230,14 +292,15 @@ public final class ManagedFileWriter {
          try {
             report = this.reloader.reload();
          } catch (Exception e) {
-            this.restoreQuietly(target, backup);
+            this.restoreQuietly(target, backup, inMemoryPrevious);
             this.reloadQuietly();
             return new Outcome(false, backup, validation, null,
                com.bachcter.velocityconduit.i18n.Text.of("diag.managedFileWriter.reloadThrewAfterFileWas", "error", message(e)));
          }
 
          if (report != null && !report.applied()) {
-            this.restore(target, backup);
+            if (inMemoryPrevious != null) writeAtomically(target, inMemoryPrevious);
+            else this.restore(target, backup);
             this.reloadQuietly();
             return new Outcome(false, backup, validation, report, com.bachcter.velocityconduit.i18n.Text.of("diag.managedFileWriter.reloadRejectedDraftPreviousFile"));
          }
@@ -737,6 +800,18 @@ public final class ManagedFileWriter {
 
       byte[] previous = Files.readAllBytes(backupDirectory(target).resolve(backupName));
       writeAtomically(target, previous);
+   }
+
+   private void restoreQuietly(Path target, String backupName, byte[] inMemoryPrevious) {
+      if (inMemoryPrevious == null) {
+         this.restoreQuietly(target, backupName);
+         return;
+      }
+      try {
+         writeAtomically(target, inMemoryPrevious);
+      } catch (Exception ignored) {
+         // As below: the caller reports the original failure.
+      }
    }
 
    private void restoreQuietly(Path target, String backupName) {

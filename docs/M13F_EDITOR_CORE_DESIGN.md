@@ -791,6 +791,9 @@ Create/rename/delete YAML source file operations remain in DefinitionFileManager
 - writer serialization and rollback.
 
 The existing immediate Enable/Disable hot toggle remains a narrow, explicit exception. It changes only the enabled flag through a safe writer/reload path, is refused while any Draft targets the same source, and must not be generalized into arbitrary immediate field writes.
+A definition with a privileged action is never switched this way, in either direction: the switch opens the same
+one-field change as a Draft and asks for the console confirmation (Weditor: the one-time apply code; chat: the second
+confirmation).
 
 ## 12. API and UI adapter requirements
 

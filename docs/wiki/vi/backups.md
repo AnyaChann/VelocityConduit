@@ -1,6 +1,6 @@
 # Sao lưu và khôi phục
 
-Mỗi lần trình soạn thảo lưu, nó sao chép file đích vào thư mục `.editor-backups/` bên cạnh trước. Nếu việc tải lại sau khi lưu thất bại, nội dung cũ được khôi phục tự động.
+Mỗi lần trình soạn thảo lưu, nó sao chép file đích vào thư mục `.editor-backups/` bên cạnh trước. Nếu việc tải lại sau khi lưu thất bại, nội dung cũ được khôi phục tự động. Bật/tắt lệnh và trigger dùng chung một bản sao lưu: khi file chỉ khác bản sao lưu mới nhất ở các dòng `enabled:`, bản đó đã giữ trạng thái trước các lần bật/tắt nên không tạo thêm bản mới.
 
 ## Thẻ Backups
 

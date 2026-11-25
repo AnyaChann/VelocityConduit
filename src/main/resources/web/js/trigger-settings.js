@@ -480,7 +480,8 @@ function createTriggerConditionEditor(trigger, key) {
   // A complete tree saves itself shortly after a change; one with an empty value waits until it is filled in, so adding
   // a condition does not immediately report "value required".
   var painted = false;
-  var saveTimer = null;
+  // One key per condition editor, so two editors on the page never cancel each other's pending write.
+  var saveKey = "conditions:" + Math.random().toString(36).slice(2);
   function incomplete(list) {
     return list.some(function (node) {
       var type = Object.keys(node)[0];
@@ -493,11 +494,11 @@ function createTriggerConditionEditor(trigger, key) {
     });
   }
   function scheduleSave() {
-    clearTimeout(saveTimer);
+    cancelDraftWrite(saveKey);
     var waiting = root.querySelector(".trigger-condition-waiting");
     if (waiting) waiting.classList.toggle("hidden", !incomplete(tree));
     if (incomplete(tree)) return;
-    saveTimer = setTimeout(function () { if (typeof root._onCommit === "function") root._onCommit(); }, 400);
+    deferDraftWrite(saveKey, function () { if (typeof root._onCommit === "function") root._onCommit(); }, 400);
   }
   root.addEventListener("change", scheduleSave);
 
@@ -1332,10 +1333,8 @@ function renderTriggerSettings(t, name) {
   setPickerOpen(pickerOpen, replaceTarget);
 
   // Events and scope save as soon as they change; a short pause lets several boxes be ticked before the page redraws.
-  var settingsTimer = null;
   function saveSettingsSoon() {
-    clearTimeout(settingsTimer);
-    settingsTimer = setTimeout(function () { submitTriggerSettings(name, eventSelect, scopeSelect, true); }, 500);
+    deferDraftWrite("trigger-settings", function () { submitTriggerSettings(name, eventSelect, scopeSelect, true); }, 500);
   }
   eventSelect.addEventListener("change", saveSettingsSoon);
   scopeSelect.addEventListener("change", saveSettingsSoon);

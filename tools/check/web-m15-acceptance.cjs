@@ -691,7 +691,7 @@ waitForServer(function () { (async function () {
   // ---- 35. a reload while waiting for the console rebuilds the waiting state from the server ----
   await drop();
   await makeDraft();
-  await page.click("#draft-panel .draft-actions .primary");
+  await page.click("#draft-panel .draft-review-toggle");
   await page.waitForSelector("#review-host .apply-commit", { timeout: 6000 });
   await page.click("#review-host .apply-commit");
   await page.waitForSelector("#confirm-overlay-host button.primary", { timeout: 4000 });
@@ -715,7 +715,7 @@ waitForServer(function () { (async function () {
 
   // no code was given: the saved Review simply reopens
   await makeDraft();
-  await page.click("#draft-panel .draft-actions .primary");
+  await page.click("#draft-panel .draft-review-toggle");
   await page.waitForSelector("#review-host .apply-commit", { timeout: 6000 });
   await page.reload();
   await page.waitForSelector("#review-host .apply-commit", { timeout: 8000 }).catch(function () {});

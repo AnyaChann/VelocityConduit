@@ -251,13 +251,15 @@ wiki:
   unavailableTitle: "This page is unavailable"
   unavailableBody: "It is missing from this build or could not be read. Other pages still work."
   indexTitle: "Wiki"
-  indexIntro: "Short guides to Weditor, packaged with the plugin and available offline. Reference articles marked Coming later are planned for a future release."
+  indexIntro: "Guides to Weditor and a reference generated from the plugin you are running, packaged with it and available offline."
   searching: "Searching…"
   noResults: "No page matches. Try fewer or different words."
   copy: "Copy"
   copyAria: "Copy this example"
   copied: "Example copied. Nothing was run."
   copyFailed: "The browser did not allow copying. Select the text and copy it manually."
+  copyCommand: "Copy without the /: {command}"
+  copiedCommand: "Copied {command}. Nothing was run: paste it in the console, or in game after pressing /."
   results:
     one: "{count} result for “{query}”"
     other: "{count} results for “{query}”"
@@ -1210,7 +1212,7 @@ diag:
     configLanguage: "'{key}' must be one of the available languages"
     between: "'{key}' must be between {min} and {max}"
     configYamlValidationFailed: "config.yaml validation failed: {message}"
-    hotEnableBlockedBecauseContains: "hot-enable is blocked for this {kind} because it contains privileged console/backend actions; use {command}, then complete the reviewed confirmation flow"
+    toggleNeedsConfirmation: "this {kind} contains console or backend actions, so turning it on or off needs a confirmation in the console"
     youDoHavePermissionEdit: "you do not have permission to edit the configuration ({edit})"
     draftBelongsAnotherAdmin: "this draft belongs to another admin"
     draftNoLongerOpen: "this draft is no longer open"
@@ -1652,6 +1654,7 @@ diag:
     applied: "applied"
     appliedWarning: "applied; {warning}"
     toggleFailed: "the enabled state could not be changed"
+    toggleNotValid: "the enabled state was not changed because the result does not validate"
     enabledNow: "Enabled {kind} '{name}' immediately."
     disabledNow: "Disabled {kind} '{name}' immediately."
     alreadyEnabled: "Already enabled: {name}."
@@ -1947,7 +1950,7 @@ ui:
     enabled: "Enabled"
     disabled: "Disabled"
   renderDetail:
-    hotEnableDisableSaves: "Hot Enable/Disable: saves immediately with validation, backup and reload"
+    hotEnableDisableSaves: "Enable/Disable: saves immediately with validation, backup and reload. With console or backend actions, it is confirmed in the console first."
     enabled: "Enabled"
     disabledNoneRunsUntil: "Disabled: none of this runs until it is enabled."
     loadingActionBlocks: "Loading action blocks…"
@@ -2104,7 +2107,7 @@ ui:
     pendingDraft: "Pending draft"
     rev: "rev {revision} ({draft})"
     discard: "Discard"
-    reviewApply: "Review & apply"
+    reviewChanges: "Review changes"
   draftDiffPanel:
     title: "Review & apply"
     close: "Close the review panel"
@@ -2134,7 +2137,7 @@ ui:
     noChangesDetectedConfirm: "No changes detected. Confirm & apply is disabled until this draft contains an actual configuration change."
     confirmApply: "Confirm & apply"
     close: "Close"
-    confirmApplyWritesEdits: "Confirm & apply writes edits to editor-managed, default and manual YAML through the shared save path, creates a backup and reloads the configuration. Drafts containing privileged console/backend actions are never applied from the browser: you get a one-time code to confirm in the console or chat. After a direct apply the draft closes, but this browser session stays available for another edit until it expires or you log out."
+    confirmApplyWritesEdits: "Saving backs up the file, writes it and reloads; a failed reload is rolled back. Console or backend actions are confirmed in the console with a one-time code."
   showApplyConfirmation:
     confirmChange: "Confirm change"
     appliesReviewedYamlChanges: "This applies the reviewed YAML changes, creates a backup and reloads the configuration. Drafts with privileged console/backend actions may require console confirmation. Continue?"
@@ -2362,8 +2365,21 @@ ui:
     fixValidationErrorsBefore: "Fix validation errors before applying this draft."
     thereNoConfigurationChanges: "There are no configuration changes to apply. Edit a field or discard the draft."
   submitApplyRequest:
-    youCanContinueEditing: "{message} You can continue editing in this tab; no console command is needed."
     draftChangedSinceReview: "The draft changed since Review. The latest review is shown; confirm again."
+  quickSave:
+    save: "Save"
+    hint: "Save the draft now (Ctrl+S). It is checked, backed up and reloaded; a failed reload is rolled back."
+    nothing: "Nothing to save."
+    fixErrors: "Not saved: the draft has errors. They are listed in Review changes."
+    waitingConsole: "This change is waiting for its confirmation in the console."
+  draftSwitch:
+    title: "Save {heldKind} '{heldName}' first?"
+    message: "The changes to {heldKind} '{heldName}' are not saved yet. One draft is open at a time: save or discard them to go on editing {wantedKind} '{wantedName}'."
+    save: "Save and continue"
+    discard: "Discard and continue"
+    stay: "Stay"
+  consoleCopy:
+    withoutSlash: "Copy without /"
   copyText:
     copyFailedSelectCommand: "Copy failed. Select the command and copy it manually."
     copied: "Copied."
@@ -2378,7 +2394,7 @@ ui:
   showAddError:
     createDefinition: "Create definition: {message}"
   submitAdd:
-    createdDraftFinishThen: "Created in draft. Finish it, then Review & apply to write it."
+    createdDraftFinishThen: "Created as a draft. Press Save (Ctrl+S) when it is ready."
   submitTriggerField:
     savedDraft: "{name} · {key} saved in draft."
   submitTriggerSettings:
@@ -2672,7 +2688,10 @@ ui:
       other: "{count} fields keep text you typed but have not saved. It is not in the draft yet."
   apply:
     failed: "The draft could not be applied. Review it again and retry."
-    applied: "Applied {target}."
+    saved: "Saved {target}."
+    savedWarnings:
+      one: "1 warning: {first}"
+      other: "{count} warnings, the first: {first}"
     configuration: "configuration"
     needsConsole: "This change needs confirmation in the server console."
   time:

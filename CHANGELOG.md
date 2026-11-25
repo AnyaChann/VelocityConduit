@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Backups
+
+- **Switching commands and triggers on and off no longer floods the backups.** Each switch used to take a backup, so a few dozen switches pushed the backups of real edits out of `max-per-file`. Now a run of switches shares one backup, the state before the first of them: when the file differs from its newest backup only in `enabled:` lines, no new one is taken. A real edit still backs up as always, and a rejected reload still restores the file exactly.
+
+### Saving in Weditor
+
+- **Save in one step.** The draft bar has a **Save** button, and `Ctrl+S` (`⌘S`) does the same from anywhere, even from inside a field: what you just typed is sent first. Before, every save went through Review & apply and then Confirm & apply. **Review changes** still shows the validation and the exact diff when you want to look.
+- A draft with errors is not saved: the review opens with the errors listed. Warnings do not stop a save; the message names them.
+- **Editing another command or trigger no longer fails.** While one has unsaved changes, Weditor asks: **Save and continue**, **Discard and continue** or **Stay**, and then makes the edit you just did.
+- **A language switch applies everywhere at once.** The console confirmation, the open Review and the Backups page used to stay in the old language, and the open command or trigger was not redrawn while something typed was waiting. Now all of them are redrawn, and text typed in a form, the action being edited included, is kept.
+- **Fewer pop-ups.** Warnings are marked on their field instead of popping up, the Review panel does not repeat its own list as pop-ups, and the messages after creating or saving are shorter.
+
+### Enable switch and console actions
+
+- **The Enabled switch of a command or trigger with console or backend actions now shows the console confirmation straight away.** Before, switching one on was refused with a message pointing to a chat command, and Weditor has no field to do it otherwise. Now the switch makes the change a draft and shows `/velocityconduit weditor apply <code> confirm`, the same as **Review & apply**. `/velocityconduit editor enable|disable` in chat asks for the usual two confirmations.
+- **Switching such a definition off needs the same confirmation.** Before, only switching it on did.
+- A definition without console or backend actions is still switched at once.
+- **Every console command Weditor hands you has a "Copy without /" button**, for consoles that do not take the slash (a hosting panel's, for example): the apply confirmation, a backup restore, an import, and the sign-in screen's `/velocityconduit weditor`.
+
+### Wiki
+
+- **A command in the Wiki can be copied without its slash.** Each `/velocityconduit …` and `/vc …` command in a page has a small copy button that copies it as `velocityconduit …`, ready for the console. In game, press `/` and paste.
+- The Wiki search looks and works like the other search boxes: a magnifier, a `/` hint, and pressing `/` focuses it.
+- The Wiki's **Copy** buttons also work when Weditor is opened over plain http, where the browser's clipboard API is not available.
+
 ## 1.2.0 — Open Weditor from wherever the proxy runs (Release, 2026-11-24)
 
 The first stable release of 1.2: everything in the 1.2.0 pre-releases below, and Weditor can now be opened from wherever the proxy runs. From now on, versions are plain release numbers: 1.2.1 for fixes, 1.3.0 for new features.

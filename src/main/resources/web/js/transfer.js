@@ -323,7 +323,8 @@ function openImportDialog() {
           codeBox.textContent = "";
           codeBox.appendChild(el("p", { text: t("ui.import.runCommand") }));
           codeBox.appendChild(el("code", { id: "import-code-command", text: result.command }));
-          codeBox.appendChild(el("button", { type: "button", class: "link", text: t("gate.reconnect.copy"), onclick: function () { copyText(result.command); } }));
+          codeBox.appendChild(withIcon(el("button", { type: "button", class: "link", text: t("gate.reconnect.copy"), onclick: function () { copyText(result.command); } }), "copy"));
+          codeBox.appendChild(copyWithoutSlashButton(result.command));
           codeBox.appendChild(el("p", { class: "muted small", id: "import-code-status", text: t("ui.import.waitingConsole") }));
           codeTimer = setInterval(function () {
             api("/api/import/apply-code/" + encodeURIComponent(result.code)).then(function (status) {

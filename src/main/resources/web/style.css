@@ -509,7 +509,13 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 /* A smaller primary button, for bars where a full-size one is too loud (the draft bar). */
 .primary.btn-sm, .link.btn-sm { min-height: 30px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
 .btn-sm svg { flex: none; width: 15px; height: 15px; }
-.draft-review-toggle[aria-expanded="true"] { background: var(--accent-hover); box-shadow: inset 0 0 0 1px rgba(var(--overlay-rgb), .25); }
+/* Save is the bar's primary action; Review changes is the secondary one and shows as pressed while its panel is open. */
+.draft-review-toggle[aria-expanded="true"] { background: var(--panel-3); border-color: var(--border-hover); }
+/* Phones: Review changes keeps only its icon (its name stays the tooltip and the accessible name), so Save has room. */
+@media (max-width: 640px) {
+  .draft-review-toggle { width: 32px; padding: 0; justify-content: center; }
+  .draft-review-toggle .draft-review-label { display: none; }
+}
 
 /* A compact icon-only button (app.js iconButton): the label is the tooltip and the accessible name. */
 .icon-action {
@@ -2601,7 +2607,8 @@ span.flow-more { cursor: default; }
 }
 @supports (height: 100dvh) { .wiki-nav { max-height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px)); } }
 .wiki-search { margin-bottom: 12px; }
-.wiki-search .field-input { width: 100%; }
+.wiki-search.searchbar { display: block; border-bottom: 0; }
+.wiki-search .search-field { max-width: none; }
 .wiki-nav-group { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .wiki-toc { list-style: none; margin: 0; padding: 0; }
 .wiki-nav-item {
@@ -2652,6 +2659,14 @@ span.flow-more { cursor: default; }
 .wiki-note { margin: 0 0 14px; padding: 10px 14px; background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .wiki-note p { margin: 0; }
 .wiki-code { position: relative; margin: 0 0 14px; }
+/* A /velocityconduit command in the text, with a small button that copies it without the slash. */
+.wiki-cmd-copy {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 1px 0 2px;
+  padding: 0; vertical-align: middle; color: var(--muted); background: transparent; border: 1px solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.wiki-cmd-copy svg { width: 14px; height: 14px; }
+.wiki-cmd-copy:hover { color: var(--text); background: var(--panel-3); }
 .wiki-code pre { margin: 0; padding: 12px 76px 12px 14px; overflow: auto; font-family: var(--mono); font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .wiki-code pre code { padding: 0; background: none; border: 0; border-radius: 0; font-size: inherit; }
 .wiki-copy { position: absolute; top: 6px; right: 6px; min-height: 24px; padding: 0 8px; font-size: 11px; }

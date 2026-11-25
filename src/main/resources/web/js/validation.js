@@ -253,7 +253,10 @@ function showValidationToasts(validation, context) {
       markValidationTarget(target, level, key);
       validationFieldState[key] = { level: level, targetId: target.id };
     }
-    toast(validationMessage(row, context || {}), level === "ERROR" ? "error" : "warn",
+    // Fewer pop-ups: a warning is marked on its field (and named when the draft is saved); only an error pops up.
+    // marksOnly: the caller lists the rows itself (the Review panel), so nothing pops up.
+    if ((context && context.marksOnly) || level !== "ERROR") return;
+    toast(validationMessage(row, context || {}), "error",
       target ? function () { focusValidationTarget(target, context || {}); } : null,
       "validation", target ? target.id : null);
   });

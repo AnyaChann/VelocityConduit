@@ -902,6 +902,31 @@ function api(req, res, url, session, body) {
     }
     var previousEnabled = e.enabled;
     var changed = previousEnabled !== body.enabled;
+    // Like EditorService: console/backend actions are never switched from the browser, on or off. The change becomes
+    // the draft and the answer carries its one-time apply code.
+    // DraftInspector's rule: console_command, kick, transfer, a player_command on the backend, a required resource pack.
+    var privilegedToggle = e.type === "console_command" || (e.actions || []).some(function (action) {
+      var f = action.fields || {};
+      return ["console_command", "kick", "transfer"].indexOf(action.type) >= 0
+        || (action.type === "player_command" && String(f["runs-on"] || "backend").toLowerCase() === "backend")
+        || (action.type === "resource_pack" && f.required !== undefined && String(f.required).toLowerCase() !== "false");
+    });
+    if (changed && privilegedToggle) {
+      if (draft && !(draft.kind === kind && draft.name === name)) {
+        return send(res, 409, { message: "you have unsaved changes to '" + draft.name + "'; apply or discard them before opening '" + name + "'",
+          code: "DRAFT_SWITCH_REQUIRED", current: { kind: draft.kind === "commands" ? "command" : "trigger", name: draft.name }, requested: { kind: kind === "commands" ? "command" : "trigger", name: name } });
+      }
+      touch(kind, name, previousEnabled);
+      // The store keeps the live value: a discarded draft must not leave the definition switched.
+      applyCounter++;
+      var toggleCode = "MOCK" + applyCounter + "X";
+      pendingApply = { code: toggleCode, kind: kind, name: name, revision: draft.revision, target: e.file };
+      return send(res, 200, {
+        applied: false, needsConfirmation: true, enabled: body.enabled, code: toggleCode, target: e.file, revision: draft.revision, draft: pub(draft),
+        message: "this draft contains a privileged console/backend action; confirm it in the console or chat: /velocityconduit weditor apply " + toggleCode + " confirm",
+        text: { key: "diag.webServer.privilegedConfirm", params: { command: "/velocityconduit weditor apply " + toggleCode + " confirm" } }
+      });
+    }
     if (changed) {
       e.enabled = body.enabled;
       var toggleValidation = validate(e);

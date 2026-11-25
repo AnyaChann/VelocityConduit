@@ -101,7 +101,7 @@ async function capture(out) {
         await page.evaluate(function () { return loadSession(); });
         await page.waitForSelector("#draft-panel:not(.hidden)");
         await pick("broadcast"); await snap("draft");
-        await page.click("#draft-panel .draft-actions .primary");
+        await page.click("#draft-panel .draft-review-toggle");
         await page.waitForSelector("#review-host .apply-commit");
         await snap("review");
         await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () {}); });

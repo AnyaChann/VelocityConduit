@@ -59,7 +59,8 @@ integrations:
 editor:
   backups:
     # How many backups of each edited file to keep in .editor-backups/ next to the target file (1-100).
-    # Every editor save copies the file here before writing, so a rejected reload can be rolled back. The oldest
+    # Every editor save copies the file here before writing, so a rejected reload can be rolled back (a run of Enabled
+    # switches shares one backup, the state before the first of them). The oldest
     # backups for that exact file are pruned first; backups of other files are never touched. Default 20.
     # Zero is not allowed: the backup just taken may be needed immediately if the write or reload fails.
     max-per-file: 20

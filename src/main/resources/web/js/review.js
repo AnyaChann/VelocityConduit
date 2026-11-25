@@ -28,18 +28,28 @@ function renderDraftPanel() {
     el("span", { class: "mono draft-file", text: state.draft.file, title: state.draft.file }),
     el("span", { class: "muted small", text: t("ui.renderDraftPanel.rev", { revision: state.draft.revision, draft: state.draft.state }) })
   ]));
-  // Compact: Discard is an icon button (its name stays in the tooltip and the accessible name); one button opens and
-  // closes the review panel, which holds the diff, the validation and Confirm & apply.
+  // Compact: Discard is an icon button (its name stays in the tooltip and the accessible name). Save writes the draft
+  // in one step (Ctrl/Cmd+S does the same); Review changes opens the panel with the diff, the validation and
+  // Confirm & apply, for when you want to look first.
   var discardButton = compactIconButton("trash", t("ui.renderDraftPanel.discard"), discard, "danger");
   discardButton.classList.add("draft-discard");
   var reviewToggle = el("button", {
     type: "button",
-    class: "primary btn-sm draft-review-toggle",
+    class: "link btn-sm draft-review-toggle",
+    title: t("ui.renderDraftPanel.reviewChanges"),
+    "aria-label": t("ui.renderDraftPanel.reviewChanges"),
     "aria-expanded": String(!!state.draftDiffOpen),
     "aria-controls": "draft-diff-panel",
     onclick: toggleDraftDiffPanel
-  }, [explorerActionIcon("review"), el("span", { text: t("ui.renderDraftPanel.reviewApply") })]);
-  panel.appendChild(el("div", { class: "draft-actions" }, [discardButton, reviewToggle]));
+  }, [explorerActionIcon("review"), el("span", { class: "draft-review-label", text: t("ui.renderDraftPanel.reviewChanges") })]);
+  var saveButton = el("button", {
+    type: "button",
+    class: "primary btn-sm draft-save",
+    title: t("ui.quickSave.hint"),
+    "aria-keyshortcuts": "Control+S Meta+S",
+    onclick: function () { quickSave(); }
+  }, [explorerActionIcon("check"), el("span", { text: t("ui.quickSave.save") })]);
+  panel.appendChild(el("div", { class: "draft-actions" }, [discardButton, reviewToggle, saveButton]));
   syncBannerOffset();
   // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
   // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
@@ -133,6 +143,7 @@ function leavePanelsForReview() {
 }
 
 function hideReview() {
+  state.consoleConfirmBody = null;
   state.reviewSeq++;
   state.reviewOpen = false;
   state.reviewMode = null;
@@ -336,7 +347,7 @@ function renderReview(review, quiet) {
     vhost.appendChild(el("div", { class: "mono small", text: "[" + row.level + "] " + feedbackDetail(row) + prefix }));
   });
   host.appendChild(vhost);
-  if (!quiet) showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation" });
+  if (!quiet) showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation", marksOnly: true });
 
   host.appendChild(renderReviewDiff(review));
 
@@ -362,17 +373,19 @@ function renderReview(review, quiet) {
 // One in-page confirmation used everywhere instead of the browser-native confirm(): focus is trapped, Escape and a
 // click on the backdrop cancel, and the safe choice (Cancel) has the initial focus.
 function showConfirmDialog(opts) {
-  if (document.getElementById("confirm-overlay-host")) return;
+  if (document.getElementById("confirm-overlay-host")) return false;
 
   var previousFocus = document.activeElement;
   var overlay = null;
   var dialog = null;
 
+  // restoreFocus is also "this was a cancel" (Escape, the backdrop, the cancel button): opts.onCancel hears about it.
   function close(restoreFocus) {
     document.removeEventListener("keydown", handleKeydown);
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     if (restoreFocus !== false && previousFocus && document.body.contains(previousFocus)
         && typeof previousFocus.focus === "function") previousFocus.focus();
+    if (restoreFocus !== false && typeof opts.onCancel === "function") opts.onCancel();
   }
 
   function handleKeydown(event) {
@@ -429,7 +442,12 @@ function showConfirmDialog(opts) {
     el("p", { id: "confirm-dialog-message", text: opts.message || "" })
   ];
   if (opts.content) dialogChildren.push(opts.content);
-  dialogChildren.push(el("div", { class: "apply-actions" }, [cancelButton, continueButton]));
+  // extra: a third choice between Cancel and Continue (the draft switch's Discard).
+  var extraButton = opts.extra ? el("button", {
+    type: "button", class: opts.extra.className || "link", text: opts.extra.label,
+    onclick: function () { close(false); opts.extra.onClick(); }
+  }) : null;
+  dialogChildren.push(el("div", { class: "apply-actions" }, extraButton ? [cancelButton, extraButton, continueButton] : [cancelButton, continueButton]));
   dialog = el("div", {
     class: "confirm-dialog" + (opts.className ? " " + opts.className : ""),
     role: "dialog",
@@ -447,14 +465,16 @@ function showConfirmDialog(opts) {
   document.addEventListener("keydown", handleKeydown);
   if (opts.initialFocus && typeof opts.initialFocus.focus === "function") opts.initialFocus.focus();
   else cancelButton.focus();
+  return true;
 }
 
-function showApplyConfirmation(onContinue) {
-  showConfirmDialog({
+function showApplyConfirmation(onContinue, onCancel) {
+  return showConfirmDialog({
     title: t("ui.showApplyConfirmation.confirmChange"),
     message: t("ui.showApplyConfirmation.appliesReviewedYamlChanges"),
     confirmLabel: t("ui.showApplyConfirmation.continue"),
-    onConfirm: onContinue
+    onConfirm: onContinue,
+    onCancel: onCancel
   });
 }
 
@@ -592,12 +612,13 @@ function confirmApply(reviewData) {
   submitApplyRequest(reviewData);
 }
 
+// Resolves to "applied", "console" (a one-time code is shown) or "failed", so a caller can go on after a save.
 function submitApplyRequest(reviewData) {
   if (!reviewHasEffectiveChanges(reviewData)) {
     toast(t("ui.confirmApply.thereNoConfigurationChanges"), "info");
-    return;
+    return Promise.resolve("failed");
   }
-  api("/api/draft/apply", {
+  return api("/api/draft/apply", {
     method: "POST",
     body: {
       confirmed: true,
@@ -609,11 +630,12 @@ function submitApplyRequest(reviewData) {
   }).then(function (body) {
     if (!body.applied) {
       toast(serverMessage(body, t("ui.apply.failed")), "error");
-      return;
+      return "failed";
     }
 
-    var message = t("ui.apply.applied", { target: str(body.target, t("ui.apply.configuration")) });
-    if (body.backup) message += t("ui.setDefinitionEnabled.backup", { backup: body.backup });
+    var warnings = validationWarnings(reviewData.validation);
+    var message = t("ui.apply.saved", { target: str(body.target, t("ui.apply.configuration")) });
+    if (warnings.length) message += " " + tn("ui.apply.savedWarnings", warnings.length, { first: feedbackDetail(warnings[0]) });
     state.awaitingConsoleApply = false;
     clearRecoveryScope(definitionScope(reviewData.kind || "", reviewData.name || ""));
     state.draft = null;
@@ -621,13 +643,16 @@ function submitApplyRequest(reviewData) {
     hideReview();
     renderDraftPanel();
     loadList();
-    refreshDetail();
-    toast(t("ui.submitApplyRequest.youCanContinueEditing", { message: message }), "info");
+    // Only the saved definition's page needs redrawing; another one being edited (Save and continue) keeps its fields.
+    var shown = state.detail;
+    if (!shown || (shown.name === reviewData.name && String(state.kind || "").indexOf(String(reviewData.kind || "")) === 0)) refreshDetail();
+    toast(message, warnings.length ? "warn" : "success");
+    return "applied";
   }).catch(function (error) {
     var body = error && error.body;
     if (error && error.status === 409 && body && body.needsConfirmation) {
       renderConsoleConfirm(body);
-      return;
+      return "console";
     }
     if (error && error.status === 409) {
       toast(t("ui.submitApplyRequest.draftChangedSinceReview"), "error");
@@ -635,12 +660,118 @@ function submitApplyRequest(reviewData) {
     } else {
       fail(error);
     }
+    return "failed";
   });
+}
+
+function validationWarnings(validation) {
+  return ((validation && validation.feedback) || []).filter(function (row) {
+    var level = String(row && row.level || "").toUpperCase();
+    return level === "WARN" || level === "WARNING";
+  });
+}
+
+// Save: write the draft without opening the review. Pending edits are sent first. A draft with errors opens the
+// review instead (the errors are listed there); console or backend actions still go through the one-time code.
+// Warnings do not stop a save, the message names them.
+var quickSaveBusy = false;
+function quickSave() {
+  if (!state.draft || quickSaveBusy) return Promise.resolve("failed");
+  if (state.awaitingConsoleApply) {
+    toast(t("ui.quickSave.waitingConsole"), "info");
+    return Promise.resolve("console");
+  }
+  quickSaveBusy = true;
+  var active = document.activeElement;
+  // A field commits on change, which a blur fires; then the debounced writes go out, then everything queued lands.
+  if (active && active.closest && active.closest("#detail") && typeof active.blur === "function") active.blur();
+  flushDraftWrites();
+  return new Promise(function (resolve) { setTimeout(resolve, 0); })
+    .then(function () { return guardedQueue; })
+    .then(function () { return saveDraftNow(); })
+    .catch(function (error) { fail(error); return "failed"; })
+    .then(function (outcome) { quickSaveBusy = false; return outcome; });
+}
+
+// The save itself, without waiting for queued writes (the switch dialog runs while one is held in the queue).
+function saveDraftNow() {
+  if (!state.draft) return Promise.resolve("applied");
+  return api("/api/draft/review").then(function (reviewData) {
+    if (reviewData.message && !reviewData.name) { toast(serverMessage(reviewData), "error"); return "failed"; }
+    if (!reviewData.validation || !reviewData.validation.ok) {
+      renderReview(reviewData, true);
+      toast(t("ui.quickSave.fixErrors"), "error");
+      return "failed";
+    }
+    if (!reviewHasEffectiveChanges(reviewData)) {
+      toast(t("ui.confirmApply.thereNoConfigurationChanges"), "info");
+      return "failed";
+    }
+    if (reviewData.needsConfirmation) {
+      return new Promise(function (resolve) {
+        var shown = showApplyConfirmation(function () { submitApplyRequest(reviewData).then(resolve); }, function () { resolve("failed"); });
+        if (!shown) resolve("failed");
+      });
+    }
+    return submitApplyRequest(reviewData);
+  });
+}
+
+// An edit to another definition while this one has unsaved edits: Save and continue, Discard and continue, or Stay.
+// Several queued writes share one question; after Stay, writes in the next moment are refused without asking again.
+var draftSwitchPrompt = null;
+var draftSwitchStayUntil = 0;
+function resolveDraftSwitch(error) {
+  if (draftSwitchPrompt) return draftSwitchPrompt;
+  if (Date.now() < draftSwitchStayUntil) return Promise.resolve(false);
+  var held = (error && error.body && error.body.current) || {};
+  var wanted = (error && error.body && error.body.requested) || {};
+  var names = {
+    heldKind: held.kind ? kindWordFor(held.kind) : t("ui.conflict.aDefinition"), heldName: str(held.name, "?"),
+    wantedKind: wanted.kind ? kindWordFor(wanted.kind) : t("ui.conflict.anotherDefinition"), wantedName: str(wanted.name, "?")
+  };
+  draftSwitchPrompt = new Promise(function (resolve) {
+    var settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      if (!value) draftSwitchStayUntil = Date.now() + 1500;
+      resolve(value);
+    }
+    var shown = showConfirmDialog({
+      title: t("ui.draftSwitch.title", names),
+      message: t("ui.draftSwitch.message", names),
+      confirmLabel: t("ui.draftSwitch.save"),
+      cancelLabel: t("ui.draftSwitch.stay"),
+      className: "draft-switch-dialog",
+      extra: {
+        label: t("ui.draftSwitch.discard"), className: "link danger",
+        onClick: function () {
+          api("/api/draft/discard", { method: "POST", body: {} }).then(function () {
+            state.awaitingConsoleApply = false;
+            if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
+            state.draft = null;
+            state.enabledOverrides = Object.create(null);
+            renderDraftPanel();
+            hideReview();
+            loadList();
+            finish(true);
+          }, function (discardError) { fail(discardError); finish(false); });
+        }
+      },
+      onCancel: function () { finish(false); },
+      onConfirm: function () { saveDraftNow().then(function (outcome) { finish(outcome === "applied"); }, function () { finish(false); }); }
+    });
+    if (!shown) finish(false);
+  }).then(function (value) { draftSwitchPrompt = null; return value; });
+  return draftSwitchPrompt;
 }
 
 // A draft with privileged console/backend actions is never applied from the browser. The server returns a one-time apply code; the
 // operator runs the confirm form in the console or chat. Shown in place of the Review panel with a copy shortcut.
 function renderConsoleConfirm(body) {
+  // Kept so a language switch can draw the same code again in the new language.
+  state.consoleConfirmBody = body;
   leavePanelsForReview();
   state.reviewMode = "console";
   showReviewPanel();
@@ -655,11 +786,12 @@ function renderConsoleConfirm(body) {
   host.appendChild(el("pre", { class: "mono", text: command }));
   if (body && body.restored === true) host.appendChild(el("p", { class: "muted small", text: t("ui.renderConsoleConfirm.restored") }));
   var actions = [
-    el("button", { type: "button", class: "primary", text: t("ui.renderConsoleConfirm.copyCommand"), onclick: function () { copyText(command); } }),
-    el("button", { type: "button", class: "link", text: (deletingFile ? t("ui.renderConsoleConfirm.refreshFileList") : t("ui.renderReview.close")), onclick: function () {
+    withIcon(el("button", { type: "button", class: "primary", text: t("ui.renderConsoleConfirm.copyCommand"), onclick: function () { copyText(command); } }), "copy"),
+    copyWithoutSlashButton(command),
+    withIcon(el("button", { type: "button", class: "link", text: (deletingFile ? t("ui.renderConsoleConfirm.refreshFileList") : t("ui.renderReview.close")), onclick: function () {
       hideReview();
       if (deletingFile) loadList();
-    } })
+    } }), deletingFile ? "refresh" : "close")
   ];
   host.appendChild(el("p", { class: "muted small", text: (deletingFile ? t("ui.renderConsoleConfirm.fileRemainsUnchangedUntil") : t("ui.renderConsoleConfirm.draftStaysOpenUntil")) }));
   host.appendChild(el("div", { class: "apply-actions" }, actions.reverse()));
@@ -667,8 +799,20 @@ function renderConsoleConfirm(body) {
   if (consoleScroller) consoleScroller.scrollTop = 0;
 }
 
+// A console command handed to the operator gets a second copy button without the leading "/": some consoles (a hosting
+// panel's, for one) do not accept the slash. buttonClass styles that second button; the first is the caller's.
+function copyWithoutSlashButton(command, buttonClass) {
+  var bare = String(command || "").replace(/^\s*\//, "");
+  return withIcon(el("button", {
+    type: "button", class: buttonClass || "link", text: t("ui.consoleCopy.withoutSlash"),
+    title: bare, onclick: function () { copyText(bare); }
+  }), "command");
+}
+
 // navigator.clipboard only exists in secure contexts, so plain-http LAN access needs the textarea fallback.
-function copyText(text) {
+// copiedMessage / failedMessage replace the default toasts (the Wiki says that nothing was run).
+function copyText(text, copiedMessage, failedMessage) {
+  var copied = copiedMessage || t("ui.copyText.copied");
   function legacy() {
     var area = el("textarea", { class: "offscreen", "aria-hidden": "true" });
     area.value = text;
@@ -677,10 +821,10 @@ function copyText(text) {
     var ok = false;
     try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
     document.body.removeChild(area);
-    toast((ok ? t("ui.copyText.copied") : t("ui.copyText.copyFailedSelectCommand")), ok ? "info" : "error");
+    toast((ok ? copied : failedMessage || t("ui.copyText.copyFailedSelectCommand")), ok ? "info" : "error");
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { toast(t("ui.copyText.copied"), "info"); }, legacy);
+    navigator.clipboard.writeText(text).then(function () { toast(copied, "info"); }, legacy);
   } else {
     legacy();
   }

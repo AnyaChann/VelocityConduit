@@ -128,7 +128,22 @@ function bind() {
     var tag = (e.target && e.target.tagName) || "";
     var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
     var searchVisible = query.offsetParent !== null && !document.getElementById("confirm-overlay-host");
+    // Ctrl/Cmd+S saves the draft (the browser's own "save page" never helps here), even from inside a field.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === "s" && state.session) {
+      e.preventDefault();
+      if (document.getElementById("confirm-overlay-host")) return;
+      if (state.draft) quickSave();
+      else toast(t("ui.quickSave.nothing"), "info");
+      return;
+    }
     if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var wikiSearch = document.getElementById("wiki-query");
+      if (wikiSearch && wikiSearch.offsetParent !== null && !document.getElementById("confirm-overlay-host")) {
+        e.preventDefault();
+        wikiSearch.focus();
+        wikiSearch.select();
+        return;
+      }
       if (state.backupsOpen) {
         var backupSearch = document.getElementById("backups-file-query");
         if (backupSearch && backupSearch.offsetParent !== null) {

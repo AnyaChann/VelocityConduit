@@ -581,7 +581,7 @@ M10-specific proxy scenarios and current real-browser acceptance are not documen
 
 `state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
 
-Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`); the oldest backups for that file are pruned first and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
+Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. The **Enabled** switch is the exception: when the file differs from its newest backup only in `enabled:` lines, no new backup is taken (that one already holds the state before the switches), and a rejected reload restores the previous bytes from memory. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`); the oldest backups for that file are pruned first and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
 
 ### Connecting, session lifetime and recovery (M15c, M15d)
 

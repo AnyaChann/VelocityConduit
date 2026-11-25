@@ -249,13 +249,15 @@ wiki:
   unavailableTitle: "Trang này không khả dụng"
   unavailableBody: "Trang không có trong bản này hoặc không đọc được. Các trang khác vẫn hoạt động."
   indexTitle: "Wiki"
-  indexIntro: "Các hướng dẫn ngắn về Weditor, đi kèm plugin và dùng được khi ngoại tuyến. Các bài tham khảo có nhãn Sắp có sẽ có trong bản phát hành sau."
+  indexIntro: "Hướng dẫn về Weditor và phần tham khảo được tạo từ chính plugin bạn đang chạy, đi kèm plugin và dùng được khi ngoại tuyến."
   searching: "Đang tìm…"
   noResults: "Không có trang nào khớp. Hãy thử ít từ hơn hoặc từ khác."
   copy: "Sao chép"
   copyAria: "Sao chép ví dụ này"
   copied: "Đã sao chép ví dụ. Không có gì được chạy."
   copyFailed: "Trình duyệt không cho phép sao chép. Hãy chọn văn bản và sao chép thủ công."
+  copyCommand: "Sao chép không kèm dấu /: {command}"
+  copiedCommand: "Đã sao chép {command}. Không có gì được chạy: dán vào console, hoặc trong game sau khi nhấn /."
   results:
     one: "{count} kết quả cho “{query}”"
     other: "{count} kết quả cho “{query}”"
@@ -1208,7 +1210,7 @@ diag:
     configLanguage: "'{key}' phải là một trong các ngôn ngữ có sẵn"
     between: "'{key}' phải từ {min} đến {max}"
     configYamlValidationFailed: "config.yaml không qua được kiểm tra: {message}"
-    hotEnableBlockedBecauseContains: "không thể bật nhanh {kind} này vì nó chứa hành động console/backend đặc quyền; hãy dùng {command}, rồi hoàn tất quy trình xác nhận sau khi xem lại"
+    toggleNeedsConfirmation: "{kind} này có hành động console hoặc backend, nên bật hay tắt đều cần xác nhận trong console"
     youDoHavePermissionEdit: "bạn không có quyền sửa cấu hình ({edit})"
     draftBelongsAnotherAdmin: "bản nháp này thuộc về admin khác"
     draftNoLongerOpen: "bản nháp này không còn mở"
@@ -1650,6 +1652,7 @@ diag:
     applied: "đã áp dụng"
     appliedWarning: "đã áp dụng; {warning}"
     toggleFailed: "không đổi được trạng thái bật/tắt"
+    toggleNotValid: "trạng thái bật/tắt không đổi vì kết quả không hợp lệ"
     enabledNow: "Đã bật {kind} '{name}' ngay lập tức."
     disabledNow: "Đã tắt {kind} '{name}' ngay lập tức."
     alreadyEnabled: "Đã bật sẵn: {name}."
@@ -1945,7 +1948,7 @@ ui:
     enabled: "Đang bật"
     disabled: "Đang tắt"
   renderDetail:
-    hotEnableDisableSaves: "Bật/Tắt nhanh: lưu ngay kèm kiểm tra, sao lưu và tải lại"
+    hotEnableDisableSaves: "Bật/Tắt: lưu ngay kèm kiểm tra, sao lưu và tải lại. Nếu có hành động console hoặc backend thì cần xác nhận trong console trước."
     enabled: "Bật"
     disabledNoneRunsUntil: "Đang tắt: không phần nào chạy cho tới khi được bật."
     loadingActionBlocks: "Đang tải các khối hành động…"
@@ -2102,7 +2105,7 @@ ui:
     pendingDraft: "Bản nháp đang chờ"
     rev: "bản sửa {revision} ({draft})"
     discard: "Bỏ"
-    reviewApply: "Xem lại & áp dụng"
+    reviewChanges: "Xem thay đổi"
   draftDiffPanel:
     title: "Xem lại & áp dụng"
     close: "Đóng bảng xem lại"
@@ -2132,7 +2135,7 @@ ui:
     noChangesDetectedConfirm: "Không phát hiện thay đổi. Xác nhận & áp dụng bị tắt cho tới khi bản nháp có thay đổi cấu hình thật."
     confirmApply: "Xác nhận & áp dụng"
     close: "Đóng"
-    confirmApplyWritesEdits: "Xác nhận & áp dụng ghi các chỉnh sửa vào YAML do trình soạn quản lý, YAML mặc định và YAML viết tay qua đường lưu dùng chung, tạo bản sao lưu và tải lại cấu hình. Bản nháp chứa hành động console/backend đặc quyền không bao giờ được áp dụng từ trình duyệt: bạn nhận một mã dùng một lần để xác nhận trong console hoặc chat. Sau khi áp dụng trực tiếp, bản nháp đóng lại nhưng phiên trình duyệt vẫn dùng được cho lần sửa khác cho tới khi hết hạn hoặc bạn đăng xuất."
+    confirmApplyWritesEdits: "Khi lưu, file được sao lưu, ghi rồi tải lại; tải lại lỗi thì được hoàn tác. Hành động console hoặc backend được xác nhận trong console bằng mã dùng một lần."
   showApplyConfirmation:
     confirmChange: "Xác nhận thay đổi"
     appliesReviewedYamlChanges: "Thao tác này áp dụng các thay đổi YAML đã xem lại, tạo bản sao lưu và tải lại cấu hình. Bản nháp có hành động console/backend đặc quyền có thể cần xác nhận trên console. Tiếp tục?"
@@ -2360,8 +2363,21 @@ ui:
     fixValidationErrorsBefore: "Hãy sửa lỗi kiểm tra trước khi áp dụng bản nháp này."
     thereNoConfigurationChanges: "Không có thay đổi cấu hình nào để áp dụng. Hãy sửa một trường hoặc bỏ bản nháp."
   submitApplyRequest:
-    youCanContinueEditing: "{message} Bạn có thể sửa tiếp trong thẻ này; không cần lệnh console."
     draftChangedSinceReview: "Bản nháp đã thay đổi từ lúc xem lại. Đang hiển thị phần xem lại mới nhất; hãy xác nhận lại."
+  quickSave:
+    save: "Lưu"
+    hint: "Lưu bản nháp ngay (Ctrl+S). Bản nháp được kiểm tra, sao lưu rồi tải lại; tải lại lỗi thì được hoàn tác."
+    nothing: "Không có gì để lưu."
+    fixErrors: "Chưa lưu: bản nháp có lỗi. Các lỗi được liệt kê trong Xem thay đổi."
+    waitingConsole: "Thay đổi này đang chờ xác nhận trong console."
+  draftSwitch:
+    title: "Lưu {heldKind} '{heldName}' trước?"
+    message: "Thay đổi của {heldKind} '{heldName}' chưa được lưu. Mỗi lúc chỉ mở được một bản nháp: hãy lưu hoặc bỏ chúng để sửa tiếp {wantedKind} '{wantedName}'."
+    save: "Lưu rồi tiếp tục"
+    discard: "Bỏ rồi tiếp tục"
+    stay: "Ở lại"
+  consoleCopy:
+    withoutSlash: "Sao chép không có /"
   copyText:
     copyFailedSelectCommand: "Sao chép thất bại. Hãy chọn lệnh và sao chép thủ công."
     copied: "Đã sao chép."
@@ -2376,7 +2392,7 @@ ui:
   showAddError:
     createDefinition: "Tạo định nghĩa: {message}"
   submitAdd:
-    createdDraftFinishThen: "Đã tạo trong bản nháp. Hãy hoàn thiện rồi Review & apply để ghi nó."
+    createdDraftFinishThen: "Đã tạo dưới dạng bản nháp. Nhấn Lưu (Ctrl+S) khi xong."
   submitTriggerField:
     savedDraft: "{name} · {key} đã lưu vào bản nháp."
   submitTriggerSettings:
@@ -2670,7 +2686,10 @@ ui:
       other: "{count} trường còn giữ nội dung bạn đã nhập nhưng chưa lưu. Chúng chưa có trong bản nháp."
   apply:
     failed: "Không áp dụng được bản nháp. Hãy xem lại rồi thử lại."
-    applied: "Đã áp dụng {target}."
+    saved: "Đã lưu {target}."
+    savedWarnings:
+      one: "1 cảnh báo: {first}"
+      other: "{count} cảnh báo, đầu tiên: {first}"
     configuration: "cấu hình"
     needsConsole: "Thay đổi này cần xác nhận trên console của máy chủ."
   time:

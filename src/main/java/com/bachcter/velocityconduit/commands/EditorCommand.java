@@ -725,6 +725,11 @@ public final class EditorCommand {
          return this.error(source, Messages.render(source, e));
       }
 
+      if (result.needsConfirmation()) {
+         // Console/backend actions: the same change as a draft, with the diff and the second confirmation.
+         return this.operate(source, actor, () -> this.browser.setEnabled(actor, kind, name, enabled), action);
+      }
+
       ManagedFileWriter.Outcome outcome = result.outcome();
       if (!outcome.saved()) {
          source.sendMessage(Usefuls.PREFIX.append(Component.text(

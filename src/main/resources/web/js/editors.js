@@ -355,9 +355,12 @@ function loadActions() {
       }
       var host = document.getElementById("action-editor");
       if (!host) return;
+      // A redraw of the same definition (a language switch, a reload) hands over what was typed in the action form.
+      var carriedForm = state.carriedActionForm || null;
+      state.carriedActionForm = null;
       host.textContent = "";
       host.appendChild(actionEditor(body.actions, name));
-      mountActionForm(null);
+      restoreActionForm(carriedForm, body.actions);
       restoreValidationMarks();
       releaseDetailHeight();
     })
@@ -877,7 +880,8 @@ function collectFields(specs) {
   return fields;
 }
 
-function fillForm(item) {
+// quiet: a redraw restores the form; it does not move the page or the focus.
+function fillForm(item, quiet) {
   formState.editIndex = item.index;
   formState.editType = item.type;
   var addFoldNode = document.getElementById("action-add-fold");
@@ -904,6 +908,7 @@ function fillForm(item) {
   if (formState.clearButton) { formState.clearButton.textContent = t("ui.syncActionClearButton.cancelEdit"); formState.clearButton.hidden = false; }
   markEditingBlock(item.index);
   updateActionFormValidity(formState.currentSpecs);
+  if (quiet) return;
   var firstInput = document.querySelector("#action-fields input, #action-fields textarea");
   if (firstInput) {
     if (firstInput.scrollIntoView) firstInput.scrollIntoView({ block: "center", behavior: scrollBehavior() });
@@ -948,6 +953,33 @@ function captureActionFormDraft() {
   var values = {};
   Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { values[input.id] = input.value; });
   return { type: formState.select.value, values: values };
+}
+
+// The action form as it is now, for a redraw of the whole definition: the Add form's typed values, or the action being
+// edited (its index) with every value in its fields. Null when the form is closed or untouched.
+function captureActionFormForRedraw() {
+  if (!formState.select || !document.body.contains(formState.select)) return null;
+  if (formState.editIndex === null || formState.editIndex === undefined) return captureActionFormDraft();
+  var values = {};
+  Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { values[input.id] = input.value; });
+  return { editIndex: formState.editIndex, values: values };
+}
+
+function restoreActionForm(carried, actions) {
+  if (!carried || carried.editIndex === null || carried.editIndex === undefined) { mountActionForm(carried); return; }
+  mountActionForm(null);
+  var items = (actions && actions.items) || [];
+  var item = items.filter(function (candidate) { return candidate && candidate.index === carried.editIndex; })[0] || items[carried.editIndex];
+  if (!item) return;
+  fillForm(item, true);
+  Object.keys(carried.values || {}).forEach(function (id) {
+    var input = document.getElementById(id);
+    if (!input || input.value === carried.values[id]) return;
+    input.value = carried.values[id];
+    scheduleAutoGrow(input);
+    syncUnsavedInputMarker(input);
+  });
+  updateActionFormValidity(formState.currentSpecs);
 }
 
 // Render the field inputs of a freshly attached action form and optionally restore a captured draft into it.

@@ -1185,7 +1185,7 @@ public final class WebServer {
          }
 
          this.handleDefinitionAction(
-            exchange, method, actor, kind, decodePathSegment(rest.substring(0, slash)), rest.substring(slash + 1)
+            exchange, method, session, actor, kind, decodePathSegment(rest.substring(0, slash)), rest.substring(slash + 1)
          );
          return;
       }
@@ -2035,6 +2035,40 @@ public final class WebServer {
       this.send(exchange, 200, WebViews.detail(detail, actions, form, trigger), null);
    }
 
+   /**
+    * The switch of a definition with a privileged console/backend action. Nothing is written from the browser: the one
+    * change (enabled true or false) becomes this person's draft, and the answer carries the one-time apply code for
+    * {@code /velocityconduit weditor apply <code> confirm}, exactly as Review & apply would. The hot path has already
+    * refused when a changed draft targets the same file, so the draft holds this change only; when it does not
+    * validate, it is discarded and nothing changes.
+    */
+   private void handleConfirmedToggle(
+      HttpExchange exchange, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled
+   ) throws IOException {
+      if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
+         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
+         return;
+      }
+
+      EditorBrowser.Operation operation = this.browser.setEnabled(actor, kind, name, enabled);
+      if (!operation.validation().ok()) {
+         Map<String, Object> out = this.draftValidation(actor, operation.validation());
+         this.browser.cancel(actor);
+         out.put("draft", null);
+         com.bachcter.velocityconduit.i18n.Text failed = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.toggleNotValid");
+         out.put("message", failed.english());
+         out.put("text", failed.toJson());
+         this.send(exchange, 422, out, null);
+         return;
+      }
+
+      ApplyCode code = this.prepareApply(actor, session);
+      Map<String, Object> out = this.confirmationRequired(code);
+      out.put("enabled", enabled);
+      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
+      this.send(exchange, 200, out, null);
+   }
+
    private static EditorBrowser.ActionList actionListOrNull(EditorBrowser.View view) {
       return view instanceof EditorBrowser.ActionList list ? list : null;
    }
@@ -2046,10 +2080,12 @@ public final class WebServer {
    /**
     * M10c definition sub-routes: {@code /actions}, {@code /form} and {@code /field} edit a detached draft.
     * The {@code /enabled} sub-route is the narrow hot-toggle exception: it writes only the enabled flag through the
-    * shared backup, validation, atomic-write and reload/rollback path, without creating a draft.
+    * shared backup, validation, atomic-write and reload/rollback path, without creating a draft. A definition with a
+    * privileged console/backend action is the exception to the exception, in both directions: see
+    * {@link #handleConfirmedToggle}.
     */
    private void handleDefinitionAction(
-      HttpExchange exchange, String method, EditorActor actor, DraftTarget.Kind kind, String name, String action
+      HttpExchange exchange, String method, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, String action
    ) throws IOException {
       if (action.equals("enabled")) {
          this.requireMethod(exchange, method, "POST");
@@ -2061,6 +2097,10 @@ public final class WebServer {
          }
 
          EditorService.ImmediateToggleResult toggle = this.browser.setEnabledImmediately(actor, kind, name, enabled);
+         if (toggle.needsConfirmation()) {
+            this.handleConfirmedToggle(exchange, session, actor, kind, name, enabled);
+            return;
+         }
          ManagedFileWriter.Outcome outcome = toggle.outcome();
          if (!outcome.saved()) {
             int status = outcome.problems() != null && outcome.problems().hasErrors() ? 422 : 500;

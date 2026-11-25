@@ -451,7 +451,8 @@ function buildReconnectForm() {
     el("span", { class: "muted small", text: t("gate.reconnect.command") }),
     el("div", { class: "reconnect-command" }, [
       el("code", { text: command }),
-      el("button", { type: "button", text: t("gate.reconnect.copy"), onclick: function () { copyText(command); } })
+      withIcon(el("button", { type: "button", text: t("gate.reconnect.copy"), onclick: function () { copyText(command); } }), "copy"),
+      copyWithoutSlashButton(command, "copy-bare")
     ]),
     el("label", { for: "reconnect-input", text: t("gate.reconnect.pasteLabel") }),
     el("div", { class: "reconnect-paste" }, [input, submit]),

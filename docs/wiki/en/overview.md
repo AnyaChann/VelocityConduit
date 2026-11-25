@@ -14,13 +14,15 @@ If the page cannot be opened or keeps refusing you, run `/velocityconduit wedito
 
 ## Edit, review, apply
 
-Every normal change follows the same three steps:
+Every normal change follows the same steps:
 
 1. **Edit** — change fields, actions or settings. The change is stored in a detached draft. Nothing runs and no file is written.
-2. **Review** — open **Review & apply** to see validation results, the list of changes and the exact diff.
-3. **Apply** — the server creates a backup, writes the file, reloads the configuration and rolls back if the reload fails.
+2. **Save** — press **Save** in the draft bar, or `Ctrl+S` (`⌘S` on a Mac). The server checks the draft, creates a backup, writes the file, reloads the configuration and rolls back if the reload fails. A draft with errors is not saved: **Review changes** opens and lists them. Warnings do not stop a save; the message names them.
+3. **Review** (optional) — **Review changes** shows the validation, the list of changes and the exact diff, with **Confirm & apply** to save from there.
 
-Two exceptions are immediate: the **Enabled** switch of a definition, and creating, renaming or deleting a YAML file. Both still back up and reload on the server.
+One draft is open at a time. If you edit another command or trigger while one has unsaved changes, Weditor asks: **Save and continue**, **Discard and continue** or **Stay**.
+
+Two exceptions are immediate: the **Enabled** switch of a definition, and creating, renaming or deleting a YAML file. Both still back up and reload on the server. A definition with console or backend actions (`console_command`, `kick`, `transfer`…) is not switched at once, on or off: Weditor shows the one-time command to confirm it in the console, the same way as saving such a draft.
 
 ## Light and dark
 
@@ -35,5 +37,15 @@ Weditor follows your system's light or dark setting. The button beside the langu
 - [Connecting](connecting) — expiry, reconnecting and the connection check.
 - [Backups and recovery](backups) — undo a change safely.
 - [Step-by-step workflows](workflows) — detailed task guides.
+- [Integrations](integrations) — the proxy, VeloAuth and what happens when one is missing.
+- [Language and translations](language) — the interface language and adding a new one.
 
-The complete reference for every command type, action, trigger event and condition is planned for a later release. Until then, `docs/CONFIGURATION_REFERENCE.md` in the plugin repository is the source of truth.
+The reference covers every command type, action, trigger event, condition and placeholder. It is generated from the plugin you are running, so it always matches its version:
+
+- [Command types](command-types) — every command type and its fields.
+- [Action types](action-types) — every action, its fields and what it does.
+- [Trigger events](trigger-events) — every starting event, its scope and the values it fills.
+- [Conditions](conditions) — the conditions and the `all`, `any` and `not` groups.
+- [Trigger chains](chains) — `then`, `run_trigger`, `on: chain`, limits and retries.
+- [Placeholders and limits](placeholders) — every placeholder and runtime limit.
+- [Worked examples](examples) — complete files you can copy.

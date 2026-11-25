@@ -70,7 +70,14 @@ public final class EditorService {
    }
 
    /** Result of an immediate Enable/Disable operation. */
-   public record ImmediateToggleResult(boolean changed, boolean enabled, ManagedFileWriter.Outcome outcome) {
+   /**
+    * The hot switch's result. {@code needsConfirmation}: nothing was written because the definition contains a privileged
+    * console/backend action, so turning it on or off goes through a reviewed draft and a console confirmation instead.
+    */
+   public record ImmediateToggleResult(boolean changed, boolean enabled, ManagedFileWriter.Outcome outcome, boolean needsConfirmation) {
+      public ImmediateToggleResult(boolean changed, boolean enabled, ManagedFileWriter.Outcome outcome) {
+         this(changed, enabled, outcome, false);
+      }
    }
 
 
@@ -680,10 +687,12 @@ public final class EditorService {
             return new ImmediateToggleResult(false, enabled,
                new ManagedFileWriter.Outcome(true, null, new com.bachcter.velocityconduit.util.Problems(), null, null, null));
          }
-         if (enabled && DraftInspector.hasPrivilegedActions(section)) {
-            String kindLabel = target.kind() == DraftTarget.Kind.COMMAND ? "command" : "trigger";
-            throw new EditorBrowser.EditorOperationException(
-               com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.hotEnableBlockedBecauseContains", "kind", com.bachcter.velocityconduit.i18n.Text.of(target.kind() == DraftTarget.Kind.COMMAND ? "chat.kind.command" : "chat.kind.trigger"), "command", "/velocityconduit editor set " + kindLabel + " " + target.name() + " enabled true"));
+         if (DraftInspector.hasPrivilegedActions(section)) {
+            // Both directions: switching a definition with console/backend actions on or off is a privileged change, so
+            // it is never written here. The caller opens the same one-field change as a draft and asks for the console
+            // confirmation (Weditor: the one-time apply code; chat: the second confirmation).
+            return new ImmediateToggleResult(false, enabled, ManagedFileWriter.Outcome.failure(com.bachcter.velocityconduit.i18n.Text.of(
+               "diag.editorService.toggleNeedsConfirmation", "kind", com.bachcter.velocityconduit.i18n.Text.of(target.kind() == DraftTarget.Kind.COMMAND ? "chat.kind.command" : "chat.kind.trigger"))), true);
          }
 
          section.set("enabled", enabled);
@@ -697,7 +706,8 @@ public final class EditorService {
          ManagedFileWriter.Validator validator = bytes -> DraftValidator.validate(current.get(), target, bytes).problems();
          boolean sourceWasVerifiedBeforeSave = this.sources.classify(target.kind(), filename) == TargetPolicy.Source.MANAGED;
          boolean refreshEditorOwnership = this.sources.hasRecord(target.kind(), filename);
-         ManagedFileWriter.Outcome outcome = this.writer.save(file, outputBytes, fingerprint, validator);
+         // A run of switches shares one backup: the state before the first of them (see ManagedFileWriter.saveToggle).
+         ManagedFileWriter.Outcome outcome = this.writer.saveToggle(file, outputBytes, fingerprint, validator);
          if (outcome.saved() && refreshEditorOwnership) {
             try {
                this.sources.markEditor(target.kind(), filename, sourceWasVerifiedBeforeSave);

@@ -425,7 +425,7 @@ public class M8gCheck {
             + "  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: say hi\n"
       );
 
-      // Hot-enable deliberately blocks privileged actions; use the reviewed field-edit path to test the
+      // A privileged definition is switched through a reviewed draft; use the field-edit path to test the
       // permission re-check on the final confirmation.
       env.chat().run("velocityconduit editor set command secret enabled true");
       String stepOne = firstClick(env.chat(), "confirm");
@@ -452,6 +452,22 @@ public class M8gCheck {
       if (stepTwoAgain == null) return;
       env.chat().run(stepTwoAgain);
       check(Files.readString(managed).contains("enabled: true"), "the privileged admin can save the same change");
+
+      // editor disable / enable on a privileged definition: the same reviewed two-step confirmation, both directions.
+      for (boolean on : new boolean[] {false, true}) {
+         String before = Files.readString(managed);
+         env.chat().run("velocityconduit editor " + (on ? "enable" : "disable") + " command secret");
+         check(Files.readString(managed).equals(before), "editor " + (on ? "enable" : "disable") + " on console actions writes nothing at once");
+         String first = firstClick(env.chat(), "confirm");
+         check(first != null, "editor " + (on ? "enable" : "disable") + " on console actions asks for the reviewed confirmation");
+         if (first == null) return;
+         env.chat().run(first);
+         String second = firstClick(env.chat(), "confirm");
+         check(second != null, "editor " + (on ? "enable" : "disable") + " on console actions asks for the second confirmation");
+         if (second == null) return;
+         env.chat().run(second);
+         check(Files.readString(managed).contains("enabled: " + on), "confirming editor " + (on ? "enable" : "disable") + " switches it");
+      }
    }
 
    // ---- 10. registry invalidation ---------------------------------------------------------------------

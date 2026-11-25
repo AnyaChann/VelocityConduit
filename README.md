@@ -86,7 +86,7 @@ Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<g
 
 1. In the proxy console, or in game with the edit permission, run `/vc weditor start`.
 2. Open the one-time link it prints.
-3. Change what you need. Then press **Review & apply**: a panel shows the validation and the diff. Press **Confirm & apply** to save.
+3. Change what you need, then press **Save** (or `Ctrl+S`). **Review changes** shows the validation and the exact diff first, if you want to look.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-phone-light.png">

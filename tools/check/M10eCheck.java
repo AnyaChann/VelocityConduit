@@ -74,7 +74,7 @@ public class M10eCheck {
       section("enabled: web toggle applies immediately through the safe-save path", M10eCheck::enabledToggle);
       section("backup history: graph API returns globally ordered snapshot entries", M10eCheck::backupHistoryGraph);
       section("enabled: same-source drafts block hot toggles without changing the file", M10eCheck::enabledToggleDraftConflict);
-      section("enabled: hot toggle cannot bypass privileged-action confirmation", M10eCheck::enabledTogglePrivilegedDefinition);
+      section("enabled: switching console/backend actions on or off needs the console confirmation", M10eCheck::enabledTogglePrivilegedDefinition);
       section("actions: required fields cannot be blank through the web API", M10eCheck::requiredActionFields);
       section("triggers: interval and structured settings are editable through the web API", M10eCheck::triggerFieldsWebApi);
       section("web apply: explicit confirmation applies through the shared save path", M10eCheck::webApply);
@@ -115,6 +115,13 @@ public class M10eCheck {
          passed++;
       } else {
          failed++;
+      }
+   }
+
+   private static void check(boolean ok, String name, String detail) {
+      check(ok, name);
+      if (!ok) {
+         System.out.println("        " + detail);
       }
    }
 
@@ -260,14 +267,16 @@ public class M10eCheck {
          check(Files.readString(target, StandardCharsets.UTF_8).contains("enabled: true"),
             "hot enable persists the enabled value");
          try (var snapshots = Files.list(backups)) {
-            check(snapshots.count() == 2, "each actual hot toggle keeps a recovery snapshot");
+            // The file differs from its backup only in enabled lines: that backup already holds the state before the
+            // switches, so a run of switches shares it instead of filling max-per-file (ToggleBackupCheck).
+            check(snapshots.count() == 1, "the next switch shares the backup taken before the first one");
          }
 
          HttpResponse<String> noOp = harness.postJson("/api/commands/builtin/enabled", "{\"enabled\":true}");
          check(noOp.statusCode() == 200 && noOp.body().contains("\"changed\":false"),
             "requesting the current state is a no-op instead of rewriting the YAML");
          try (var snapshots = Files.list(backups)) {
-            check(snapshots.count() == 2, "a no-op toggle does not create a redundant backup");
+            check(snapshots.count() == 1, "a no-op toggle does not create a redundant backup");
          }
       } finally {
          harness.close();
@@ -313,27 +322,54 @@ public class M10eCheck {
    }
 
    private static void enabledTogglePrivilegedDefinition() throws Exception {
-      Harness harness = harness();
+      Harness harness = harness(EditorPermission.BROWSE, EditorPermission.EDIT, EditorPermission.PRIVILEGED);
       try {
          harness.login();
          Path target = harness.dir.resolve("commands/default.yaml");
          String before = Files.readString(target, StandardCharsets.UTF_8);
          String privilegedDefinition = "danger:\n"
-            + "  type: sequence\n"
+            + "  type: console_command\n"
             + "  command: danger\n"
             + "  enabled: false\n"
-            + "  actions:\n"
-            + "    - type: console_command\n"
+            + "  to-run:\n"
+            + "    1:\n"
+            + "      executes-on: console\n"
+            + "      runs-on: velocity\n"
             + "      command: say hot-toggle-guard\n";
          Files.writeString(target, before + privilegedDefinition, StandardCharsets.UTF_8);
 
-         HttpResponse<String> refused = harness.postJson("/api/commands/danger/enabled", "{\"enabled\":true}");
-         check(refused.statusCode() == 400 && refused.body().contains("privileged console/backend actions"),
-            "hot-enable refuses a disabled definition containing privileged console/backend actions");
+         // Switching on: nothing is written from the browser; the change waits in a draft for the console confirmation.
+         HttpResponse<String> enable = harness.postJson("/api/commands/danger/enabled", "{\"enabled\":true}");
+         String enableCode = field(enable.body(), "code");
+         check(enable.statusCode() == 200 && enable.body().contains("\"needsConfirmation\":true") && enableCode != null
+               && enable.body().contains("/velocityconduit weditor apply " + enableCode + " confirm"),
+            "switching on a definition with console/backend actions answers with the one-time console confirm command", enable.body());
          check(Files.readString(target, StandardCharsets.UTF_8).equals(before + privilegedDefinition),
-            "refusing a privileged hot-enable leaves the YAML unchanged");
-         check(harness.get("/api/session").body().contains("\"draft\":null"),
-            "refusing a privileged hot-enable does not create a draft");
+            "switching it on from the browser writes nothing before the console confirmation");
+         check(!harness.get("/api/session").body().contains("\"draft\":null"),
+            "the change waits in the person's draft");
+         check(!harness.server.apply(harness.editor, enableCode, false).applied(),
+            "the code alone, without confirm, does not apply it");
+         WebServer.ApplyResult enabled = harness.server.apply(harness.editor, enableCode, true);
+         check(enabled.applied() && Files.readString(target, StandardCharsets.UTF_8).contains("command: danger\n  enabled: true\n"),
+            "confirming the code in the console switches it on", String.valueOf(enabled.text()));
+
+         // Switching off needs the same confirmation: it is a privileged change too.
+         String afterEnable = Files.readString(target, StandardCharsets.UTF_8);
+         HttpResponse<String> disable = harness.postJson("/api/commands/danger/enabled", "{\"enabled\":false}");
+         String disableCode = field(disable.body(), "code");
+         check(disable.statusCode() == 200 && disable.body().contains("\"needsConfirmation\":true") && disableCode != null,
+            "switching it off also answers with a console confirm command instead of saving", disable.body());
+         check(Files.readString(target, StandardCharsets.UTF_8).equals(afterEnable),
+            "switching it off from the browser writes nothing before the console confirmation");
+         WebServer.ApplyResult disabled = harness.server.apply(harness.editor, disableCode, true);
+         check(disabled.applied() && Files.readString(target, StandardCharsets.UTF_8).contains("command: danger\n  enabled: false\n"),
+            "confirming that code switches it off", String.valueOf(disabled.text()));
+
+         // A definition without console actions still switches at once.
+         HttpResponse<String> plain = harness.postJson("/api/commands/builtin/enabled", "{\"enabled\":false}");
+         check(plain.statusCode() == 200 && plain.body().contains("\"changed\":true") && !plain.body().contains("needsConfirmation"),
+            "a definition without console actions is still switched immediately", plain.body());
       } finally {
          harness.close();
       }
@@ -696,7 +732,8 @@ public class M10eCheck {
          // The per-definition source notice was removed (the header badge names the source; the Help tab explains the
          // flow). What must hold: the switch still says it saves immediately, and no text claims manual/default files
          // need a console token.
-         check(uiText(app, "Hot Enable/Disable: saves immediately with validation, backup and reload")
+         check(uiText(app, "Enable/Disable: saves immediately with validation, backup and reload. With console or backend actions, it is confirmed in the console first.")
+                && app.contains("if (resp && resp.needsConfirmation)") && app.contains("renderConsoleConfirm(resp);")
                 && !uiText(app, "manual and default files require a one-time console/chat apply token"),
              "source guidance matches direct apply and preserves privileged-action confirmation");
          check(uiText(app, "the default template will not be recreated automatically")
@@ -725,7 +762,7 @@ public class M10eCheck {
          int consolePromptStart = app.indexOf("// A draft with privileged console/backend actions is never applied from the browser.", applyPromptStart);
          String applyPrompt = applyPromptStart >= 0 && consolePromptStart > applyPromptStart
             ? app.substring(applyPromptStart, consolePromptStart) : "";
-         check(app.contains("function showApplyConfirmation(onContinue)")
+         check(app.contains("function showApplyConfirmation(onContinue, onCancel)")
                && app.contains("id: \"confirm-overlay-host\"")
                && app.contains("role: \"dialog\"")
                && app.contains("\"aria-modal\": \"true\"")

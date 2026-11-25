@@ -87,6 +87,13 @@ function renderBackups() {
    loadBackupBody();
 }
 
+// A language switch: the same file and page, drawn again in the new language (GETs only, the selection is kept).
+function relabelBackups() {
+   if (!state.backupsOpen) return;
+   renderBackups();
+   backupsEnterNext = false;
+}
+
 function loadBackupBody() {
    loadBackupGroups();
    loadBackupHistory();
@@ -804,7 +811,8 @@ function renderBackupConsoleHandoff(body) {
    panel.appendChild(el("p", { class: "muted", text: serverMessage(body, t("ui.backups.confirmInConsole")) }));
    panel.appendChild(el("div", { class: "backup-command" }, [
       el("pre", { class: "mono", text: command }),
-      el("button", { type: "button", class: "primary", text: t("ui.renderBackupConsoleHandoff.copy"), onclick: function () { copyText(command); } })
+      withIcon(el("button", { type: "button", class: "primary", text: t("ui.renderBackupConsoleHandoff.copy"), onclick: function () { copyText(command); } }), "copy"),
+      copyWithoutSlashButton(command)
    ]));
    panel.appendChild(el("div", { class: "backup-wait", role: "status" }, [
       el("span", { class: "backup-wait-dot", "aria-hidden": "true" }),

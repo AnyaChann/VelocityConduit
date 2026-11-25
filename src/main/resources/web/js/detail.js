@@ -156,6 +156,7 @@ function renderDetail(d) {
     });
   }
   state.carriedInputs = carriedInputs;
+  state.carriedActionForm = sameDefinition ? captureActionFormForRedraw() : null;
   var restoreFocus = sameDefinition ? rememberFocus() : function () {};
   state.detail = d;
   state.detailKind = state.kind;
@@ -397,6 +398,14 @@ function setDefinitionEnabled(enabled) {
   setBusy(true);
   api("/api/" + kind + "/" + encodeURIComponent(name) + "/enabled", { method: "POST", body: { enabled: enabled } })
     .then(function (resp) {
+      if (resp && resp.needsConfirmation) {
+        // Console/backend actions, on or off: nothing was written. The change is now this person's draft and the
+        // answer carries its one-time apply code, so the confirm command is shown straight away.
+        state.draft = resp.draft && typeof resp.draft === "object" ? resp.draft : state.draft;
+        renderDraftPanel();
+        renderConsoleConfirm(resp);
+        return;
+      }
       // The endpoint applies this one-field operation immediately using backup/validation/reload/rollback.
       // It does not create or mutate a detached draft.
       delete state.enabledOverrides[key];
@@ -410,6 +419,7 @@ function setDefinitionEnabled(enabled) {
     })
     .catch(function (error) {
       // A pending draft against the same YAML source is deliberately protected from becoming stale.
+      if (error && error.status === 422 && error.body && error.body.draft === null) { state.draft = null; renderDraftPanel(); }
       fail(error);
     })
     .then(function () { state.busy = false; setBusy(false); });

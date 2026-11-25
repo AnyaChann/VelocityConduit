@@ -259,16 +259,54 @@ waitForServer(function () { (async () => {
   await open('reload_all');
   await page.waitForSelector('#nested-steps .block-editor');
   await page.waitForSelector('#nested-subcommands .block-editor');
-  // The trigger above holds unsaved edits: editing another definition is refused until Discard or apply is chosen.
+  // The trigger above holds unsaved edits: editing another definition asks to save or discard them first.
   await page.locator('#nested-steps li.block').nth(1).locator('button[aria-label^="Move step"]').first().click();
+  await page.waitForSelector('.draft-switch-dialog', { timeout: 8000 }).catch(() => {});
+  const switchText = await page.locator('.draft-switch-dialog').innerText().catch(() => '');
+  check(/Save trigger 'on-join' first\?/.test(switchText) && /reload_all/.test(switchText)
+      && /Save and continue/.test(switchText) && /Discard and continue/.test(switchText) && /Stay/.test(switchText),
+    'editing another definition while a Draft holds edits asks: save, discard or stay, naming both', switchText.slice(0, 300));
+  await page.locator('.draft-switch-dialog button', { hasText: 'Stay' }).click();
   await page.waitForFunction(() => /unsaved changes to trigger 'on-join'/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
-  check(/unsaved changes to trigger 'on-join'/.test(await page.evaluate(() => document.body.innerText)), 'editing another definition while a Draft holds edits is refused with the held and requested targets named');
+  check(/unsaved changes to trigger 'on-join'/.test(await page.evaluate(() => document.body.innerText)), 'Stay keeps the refusal, with the held and requested targets named');
   check(await page.locator('#nested-steps li.block').count() === 2, 'and nothing was applied');
   await page.locator('.draft-actions button[aria-label="Discard"]').click();
   await page.locator('button:has-text("Discard draft")').click();
   await page.waitForFunction(() => !document.querySelector('.draft-actions'), null, { timeout: 8000 });
   check(true, 'Discard is the explicit decision that releases the held Draft');
   await page.waitForSelector('#nested-steps .block-editor');
+  // The switch of a console_command is never written from the browser, on or off: it opens the console confirm at once.
+  {
+    await page.click('#enabled-toggle');
+    await page.waitForSelector('#review-host:not(.hidden) pre', { timeout: 8000 }).catch(() => {});
+    const confirmText = await page.locator('#review-host').innerText().catch(() => '');
+    check(/Console confirmation required/i.test(confirmText) && /\/velocityconduit weditor apply MOCK\d+X confirm/.test(confirmText),
+      'switching off a console_command shows the console confirm command straight away', confirmText.slice(0, 200));
+    check(await page.getAttribute('#enabled-toggle', 'aria-checked') === 'true' && await page.locator('.draft-actions').count() === 1,
+      'nothing is switched yet: the change waits in the draft for the console');
+    // Some consoles (a hosting panel's) do not take the leading slash: a second button copies the command without it.
+    await page.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = text => { window.__copied.push(text); return Promise.resolve(); }; });
+    await page.locator('#review-host button', { hasText: 'Copy command' }).click();
+    await page.locator('#review-host button', { hasText: 'Copy without /' }).click();
+    await page.waitForFunction(() => window.__copied.length === 2);
+    const copiedPair = await page.evaluate(() => window.__copied);
+    check(/^\/velocityconduit weditor apply MOCK\d+X confirm$/.test(copiedPair[0]) && copiedPair[1] === copiedPair[0].slice(1),
+      'the console confirm copies the command with and without its slash', JSON.stringify(copiedPair));
+    await page.evaluate(() => { const toasts = document.getElementById('toasts'); if (toasts) toasts.textContent = ''; });
+    // A language switch redraws the open console code in the new language at once, the same code
+    await page.selectOption('#locale-select', 'vi');
+    await page.waitForFunction(() => /Cần xác nhận trên console/.test(document.getElementById('review-host').innerText), null, { timeout: 6000 }).catch(() => {});
+    const viConfirm = await page.locator('#review-host').innerText();
+    check(/Cần xác nhận trên console/.test(viConfirm) && /Sao chép không có \//.test(viConfirm) && /Sao chép lệnh/.test(viConfirm)
+        && viConfirm.indexOf(copiedPair[0]) >= 0,
+      'switching language redraws the console confirmation in the new language, with the same command', viConfirm.slice(0, 200));
+    await page.selectOption('#locale-select', 'en');
+    await page.waitForFunction(() => /Console confirmation required/.test(document.getElementById('review-host').innerText), null, { timeout: 6000 }).catch(() => {});
+    await page.locator('.draft-actions button[aria-label="Discard"]').click();
+    await page.locator('button:has-text("Discard draft")').click();
+    await page.waitForFunction(() => !document.querySelector('.draft-actions'), null, { timeout: 8000 });
+    await page.waitForSelector('#nested-steps .block-editor');
+  }
   check(await page.locator('#nested-steps li.block').count() === 2, 'the step list shows the stored steps');
   const stepKeys = await page.locator('#nested-steps li.block .step-key').allTextContents();
   check(stepKeys.join(',') === '1,first', 'step keys are shown as stored', stepKeys.join(','));
@@ -336,6 +374,25 @@ waitForServer(function () { (async () => {
   await page.screenshot({ path: out + '/06-wiki.png' });
   const axeWiki = await violations('wiki');
   console.log('axe (wiki):', axeWiki.length ? axeWiki.join('\n  ') : 'no violations');
+  // The Wiki search is the same field as the Explorer's: a magnifier, a "/" hint, and / focuses it.
+  check(await page.locator('.wiki-search .search-field #wiki-query').count() === 1 && await page.locator('.wiki-search .search-field kbd').innerText() === '/', 'the Wiki search uses the shared search field with its / hint');
+  await page.locator('#wiki-article').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('/');
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'wiki-query', 'pressing / on the Wiki focuses the Wiki search');
+  await page.keyboard.press('Escape');
+  // A /velocityconduit command in the text has a button that copies it without the slash, for the console.
+  {
+    const labels = await page.locator('#wiki-article .wiki-cmd-copy').evaluateAll(b => b.map(x => x.getAttribute('aria-label')));
+    check(labels.length >= 2 && labels.includes('Copy without the /: velocityconduit weditor start') && labels.includes('Copy without the /: vc weditor start'),
+      'each /velocityconduit and /vc command in a Wiki page has a copy-without-slash button', JSON.stringify(labels));
+    check(await page.locator('#wiki-article .wiki-heading .wiki-cmd-copy').count() === 0, 'a heading gets no copy button');
+    await page.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = text => { window.__copied.push(text); return Promise.resolve(); }; });
+    const postsBeforeCopy = requests.length;
+    await page.locator('#wiki-article .wiki-cmd-copy').first().click();
+    await page.waitForFunction(() => window.__copied.length === 1);
+    check(await page.evaluate(() => window.__copied[0]) === 'velocityconduit weditor start' && requests.length === postsBeforeCopy,
+      'the button copies the command without its slash and sends nothing to the server', await page.evaluate(() => JSON.stringify(window.__copied)));
+  }
   await page.click('.wiki-nav-item[data-wiki-page="configs"]');
   await page.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('#wiki-article table.wiki-table').count() === 1 && await page.locator('#wiki-article .wiki-page-toc a').count() >= 3, 'a page renders its table and an on-this-page list');
@@ -725,6 +782,115 @@ waitForServer(function () { (async () => {
     check(unlocked && await kp.locator('.config-banner').filter({ hasText: 'draft is open' }).count() === 0,
       'discarding the draft while Configs is open unlocks Configs without a Refresh', await kp.locator('#configs-bar-status').textContent());
     await kctx.close();
+  }
+
+  // ---- Save: one step from the draft bar or Ctrl+S; Save / Discard and continue when another definition is edited ----
+  {
+    const sctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const sp = await sctx.newPage();
+    sp.on('pageerror', e => errors.push(String(e)));
+    await sp.goto(base + '/dev-login');
+    await sp.waitForSelector('#workspace:not(.hidden)');
+    await sp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
+    await sp.evaluate(() => loadSession());
+    await sp.click('.tab[data-kind="triggers"]');
+    const openTrigger = async (name) => {
+      await sp.locator('#list').getByText(name, { exact: true }).first().click();
+      await sp.waitForSelector('#detail h2:has-text("' + name + '")');
+      await sp.evaluate(() => { const d = document.querySelector('details[data-flow-group="Per-player limits"]'); if (d) d.open = true; });
+      await sp.waitForSelector('#trigger-field-cooldown');
+    };
+    const setCooldown = async (value, commit) => {
+      await sp.fill('#trigger-field-cooldown', value);
+      if (commit) await sp.press('#trigger-field-cooldown', 'Tab');
+    };
+    const toastText = () => sp.locator('#toasts').innerText().catch(() => '');
+    const clearToasts = () => sp.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.textContent = ''; });
+
+    await openTrigger('after-welcome');
+    await setCooldown('41s', true);
+    await sp.waitForSelector('#draft-panel:not(.hidden) .draft-save');
+    check(/Save/.test(await sp.locator('#draft-panel .draft-save').innerText()) && await sp.locator('#draft-panel .draft-review-toggle').getAttribute('aria-label') === 'Review changes',
+      'the draft bar has Save as its main action and Review changes beside it');
+
+    // Ctrl+S straight from the field: the typed value is sent first, then saved, without opening the review
+    await clearToasts();
+    await setCooldown('52s', false);
+    await sp.keyboard.press('Control+s');
+    await sp.waitForSelector('#draft-panel.hidden', { state: 'attached', timeout: 8000 }).catch(() => {});
+    check(await sp.evaluate(() => state.draft === null) && /Saved triggers\/after-welcome\.yml/.test(await toastText()) && await sp.locator('#review-host:not(.hidden)').count() === 0,
+      'Ctrl+S in a field saves the draft in one step', await toastText());
+    await openTrigger('after-welcome');
+    check(await sp.inputValue('#trigger-field-cooldown') === '52s', 'and what was typed last is what was saved', await sp.inputValue('#trigger-field-cooldown'));
+
+    // the Save button
+    await setCooldown('53s', true);
+    await sp.waitForSelector('#draft-panel:not(.hidden) .draft-save');
+    await clearToasts();
+    await sp.click('#draft-panel .draft-save');
+    await sp.waitForSelector('#draft-panel.hidden', { state: 'attached', timeout: 8000 }).catch(() => {});
+    check(await sp.evaluate(() => state.draft === null) && /Saved/.test(await toastText()), 'Save in the draft bar saves the draft', await toastText());
+
+    // another definition while this one has unsaved edits: Save and continue keeps what was typed there
+    await clearToasts();
+    await setCooldown('61s', true);
+    await sp.waitForSelector('#draft-panel:not(.hidden)');
+    await openTrigger('on-command');
+    await setCooldown('17s', true);
+    await sp.waitForSelector('.draft-switch-dialog', { timeout: 8000 }).catch(() => {});
+    check(await sp.locator('.draft-switch-dialog').count() === 1, 'editing another definition asks first');
+    await sp.locator('.draft-switch-dialog button', { hasText: 'Save and continue' }).click();
+    await sp.waitForFunction(() => state.draft && state.draft.name === 'on-command', null, { timeout: 8000 }).catch(() => {});
+    check(await sp.evaluate(() => state.draft && state.draft.name) === 'on-command' && await sp.inputValue('#trigger-field-cooldown') === '17s',
+      'Save and continue saves the first and makes the new edit, keeping the typed value', JSON.stringify(await sp.evaluate(() => state.draft)));
+    check(/Saved triggers\/after-welcome\.yml/.test(await toastText()), 'the first definition was saved', await toastText());
+
+    // Discard and continue
+    await openTrigger('after-welcome');
+    await setCooldown('71s', true);
+    await sp.waitForSelector('.draft-switch-dialog', { timeout: 8000 }).catch(() => {});
+    await sp.locator('.draft-switch-dialog button', { hasText: 'Discard and continue' }).click();
+    await sp.waitForFunction(() => state.draft && state.draft.name === 'after-welcome', null, { timeout: 8000 }).catch(() => {});
+    check(await sp.evaluate(() => state.draft && state.draft.name) === 'after-welcome', 'Discard and continue drops the held draft and makes the new edit');
+
+    // nothing to save
+    await sp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).then(() => { state.draft = null; renderDraftPanel(); }));
+    await clearToasts();
+    await sp.locator('#detail h2').click();
+    await sp.keyboard.press('Control+s');
+    await sp.waitForTimeout(300);
+    check(/Nothing to save/.test(await toastText()), 'Ctrl+S without a draft says there is nothing to save', await toastText());
+    // a language switch with an action being edited: the page is redrawn in the new language and the typed text stays
+    await sp.click('.tab[data-kind="commands"]');
+    await sp.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await sp.waitForSelector('#detail h2:has-text("welcome")');
+    await sp.locator('#action-editor button[aria-label^="Edit action 1"]').first().click();
+    const actionField = sp.locator('#action-fields textarea, #action-fields input').first();
+    await actionField.fill('typed before the switch');
+    await sp.selectOption('#locale-select', 'vi');
+    await sp.waitForFunction(() => document.documentElement.lang === 'vi' && /Lệnh/.test(document.querySelector('.tab[data-kind="commands"]').innerText), null, { timeout: 6000 });
+    await sp.waitForTimeout(1200);
+    const switchedForm = await sp.evaluate(() => ({
+      value: (document.querySelector('#action-fields textarea, #action-fields input') || {}).value,
+      editing: formState.editIndex,
+      title: (document.querySelector('#detail .stage-head, #detail h3') || {}).textContent || ''
+    }));
+    check(switchedForm.value === 'typed before the switch' && switchedForm.editing === 0,
+      'a language switch keeps the action being edited and the text typed into it', JSON.stringify(switchedForm));
+    check(/Các bước|Làm gì|Hành động|hành động/.test(await sp.locator('#detail').innerText()), 'and the open definition is drawn in the new language');
+    await sp.selectOption('#locale-select', 'en');
+    await sp.waitForTimeout(800);
+    if (await sp.locator('#confirm-overlay-host .primary').count()) await sp.locator('#confirm-overlay-host .primary').click();
+    // the mock keeps edits in its store: leave both triggers without a cooldown for the checks further down
+    await sp.evaluate(async () => {
+      for (const name of ['after-welcome', 'on-command']) {
+        await api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {});
+        state.draft = null;
+        await api('/api/triggers/' + name + '/trigger', { method: 'POST', body: { op: 'field', field: 'cooldown', clear: true } }).catch(() => {});
+      }
+      await api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {});
+    });
+    await sctx.close();
   }
 
   // ---- M19a: the nav rail's icon-only tier (821–1279px) and keyboard/aria behaviour ----
@@ -1581,7 +1747,7 @@ waitForServer(function () { (async () => {
     // follow-up: Review & apply opened while the Wiki is shown replaces the Wiki instead of sharing the screen with it
     await gp.click('#help-tab');
     await gp.waitForSelector('#help-host:not(.hidden)');
-    await gp.locator('#draft-panel button.primary').click();
+    await gp.locator('#draft-panel .draft-review-toggle').click();
     await gp.waitForSelector('#review-host:not(.hidden) h2');
     check(await gp.locator('#help-host').isHidden() && await gp.locator('#help-tab.active').count() === 0, 'M17g: Review & apply from the Wiki closes the Wiki first');
     await gp.locator('#draft-panel button[aria-label="Discard"]').click();

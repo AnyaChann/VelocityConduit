@@ -1,6 +1,6 @@
 # Backups and recovery
 
-Every save made by the editor first copies the target file into a `.editor-backups/` folder next to it. If the reload after a save fails, the previous bytes are restored automatically.
+Every save made by the editor first copies the target file into a `.editor-backups/` folder next to it. If the reload after a save fails, the previous bytes are restored automatically. Switching commands and triggers on and off shares one backup: when the file differs from its newest backup only in `enabled:` lines, that backup already holds the state before the switches, so no new one is taken.
 
 ## The Backups tab
 
