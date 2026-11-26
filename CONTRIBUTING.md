@@ -2,7 +2,8 @@
 
 ## Requirements
 
-JDK 17+ and Maven 3.9+ (see [README](README.md#for-developers)).
+JDK 17+ and Maven 3.9+ to build (see [README](README.md#for-developers)). The full regression suite needs JDK 25:
+its step 7 runs the checks on Velocity 4.x's API, which is Java 25 bytecode, and skips that part on an older JDK.
 
 ## Build and test
 
@@ -21,7 +22,8 @@ CI runs the same suite on every push to `master` and every pull request (`.githu
 
 The plugin is built against the Velocity API in `pom.xml` (`velocity.version`), and the suite also runs the built
 plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.3.1, step 7). When a new Velocity is released,
-raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together.
+raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together, and the Java version next to them
+(and CI's JDK in `checks.yml`) if its API needs a newer one.
 
 ## Adding a command type, action, condition or trigger event
 

@@ -14,12 +14,13 @@
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
 # 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
 #     every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead
-#     of pom.xml's; the sources are also compiled against the newest
+#     of pom.xml's; the sources are also compiled against the newest. Velocity 4.x's API is Java 25 bytecode, so that
+#     half needs JDK 25: on an older JDK it prints SKIP (CI sets VC_REQUIRE_NEWEST_VELOCITY=1 to fail instead)
 #
-# Needs: JDK 21 and Maven on PATH. The first run also needs internet to fetch Adventure 5.2.0, the Velocity APIs of
-# step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0 (step 1 runs offline: build
-# once online, for example with "mvn clean package", to fill the cache). The optional Node checks print SKIP when their tools are missing;
-# CI sets VC_REQUIRE_NODE_CHECKS=1 to turn a SKIP into a failure. Prints "ALL CHECKS PASSED" on success and exits
+# Needs: JDK 21 (25 for all of step 7) and Maven on PATH. The first run also needs internet to fetch Adventure 5.2.0,
+# the Velocity APIs of step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0 (step 1
+# runs offline: build once online, for example with "mvn clean package", to fill the cache). The optional Node checks
+# print SKIP when their tools are missing; CI sets VC_REQUIRE_NODE_CHECKS=1 to turn a SKIP into a failure. Prints "ALL CHECKS PASSED" on success and exits
 # non-zero on the first failure.
 set -euo pipefail
 
@@ -33,6 +34,8 @@ work="${TMPDIR:-/tmp}/vcfork-check"
 # Step 7. Velocity 3.3.0 was only ever published as a snapshot.
 velocity_oldest="3.3.0-SNAPSHOT"
 velocity_newest="4.3.1"
+# The Java version velocity_newest's API is compiled for (Velocity 4.x: 25); the plugin itself stays on Java 17.
+velocity_newest_java=25
 adv="$work/adventure-5.2.0"
 mkdir -p "$work" "$adv"
 
@@ -165,8 +168,15 @@ done
 
 # The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
 # field the plugin links to that the oldest lacks or the newest changed fails here, not on a server.
+java_feature="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p' | cut -d. -f1)"
 for velocity in "$velocity_oldest" "$velocity_newest"; do
    step "7. the built plugin on Velocity $velocity"
+   if [ "$velocity" = "$velocity_newest" ] && [ "${java_feature:-0}" -lt "$velocity_newest_java" ]; then
+      [ "${VC_REQUIRE_NEWEST_VELOCITY:-}" = "1" ] \
+         && fail "Velocity $velocity needs Java $velocity_newest_java, this is Java $java_feature (VC_REQUIRE_NEWEST_VELOCITY=1)"
+      echo "SKIP Velocity $velocity: its API needs Java $velocity_newest_java, this is Java $java_feature"
+      continue
+   fi
    mvn -q "-Dvelocity.version=$velocity" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
       -DincludeScope=compile "-Dmdep.outputFile=$work/cp-velocity.txt" || fail "dependency:build-classpath for Velocity $velocity"
    cpv="$(tr -d '\n' < "$work/cp-velocity.txt")"

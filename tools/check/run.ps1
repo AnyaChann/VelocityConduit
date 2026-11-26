@@ -14,9 +14,10 @@
 #                            with the same compiled classes
 # 7. the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
 #    every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead of
-#    pom.xml's; the sources are also compiled against the newest
+#    pom.xml's; the sources are also compiled against the newest. Velocity 4.x's API is Java 25 bytecode, so that half
+#    needs JDK 25: on an older JDK it prints SKIP (VC_REQUIRE_NEWEST_VELOCITY=1 fails instead)
 #
-# Needs: JDK on PATH and Maven. The first run also needs internet to download Adventure 5.2.0 jars, the Velocity APIs
+# Needs: JDK on PATH (25 for all of step 7) and Maven. The first run also needs internet to download Adventure 5.2.0 jars, the Velocity APIs
 # of step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0.
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,8 @@ $work = Join-Path $env:TEMP 'vcfork-check'
 # Step 7. Velocity 3.3.0 was only ever published as a snapshot.
 $velocityOldest = '3.3.0-SNAPSHOT'
 $velocityNewest = '4.3.1'
+# The Java version $velocityNewest's API is compiled for (Velocity 4.x: 25); the plugin itself stays on Java 17.
+$velocityNewestJava = 25
 $adv = Join-Path $work 'adventure-5.2.0'
 New-Item -ItemType Directory -Force $work, $adv | Out-Null
 
@@ -189,8 +192,16 @@ try {
    # The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
    # field the plugin links to that the oldest lacks or the newest changed fails here, not on a server.
    $runtimeChecks = @('M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime')
+   # java prints its settings on stderr; run it through cmd so PowerShell 5.1 does not turn those lines into errors.
+   $javaSpec = cmd /c "java -XshowSettings:properties -version 2>&1" | Select-String 'java\.specification\.version = (\d+)'
+   $javaFeature = if ($javaSpec) { [int]$javaSpec.Matches[0].Groups[1].Value } else { 0 }
    foreach ($velocity in $velocityOldest, $velocityNewest) {
       Step "7. the built plugin on Velocity $velocity"
+      if ($velocity -eq $velocityNewest -and $javaFeature -lt $velocityNewestJava) {
+         if ($env:VC_REQUIRE_NEWEST_VELOCITY -eq '1') { Fail "Velocity $velocity needs Java $velocityNewestJava, this is Java $javaFeature (VC_REQUIRE_NEWEST_VELOCITY=1)" }
+         Write-Host "SKIP Velocity ${velocity}: its API needs Java $velocityNewestJava, this is Java $javaFeature"
+         continue
+      }
       mvn -q "-Dvelocity.version=$velocity" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath "-DincludeScope=compile" "-Dmdep.outputFile=$work\cp-velocity.txt"
       if ($LASTEXITCODE -ne 0) { Fail "dependency:build-classpath for Velocity $velocity" }
       $cpv = (Get-Content "$work\cp-velocity.txt" -Raw).Trim()

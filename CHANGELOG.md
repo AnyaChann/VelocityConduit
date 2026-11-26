@@ -5,7 +5,7 @@
 ### Velocity versions
 
 - **Velocity 3.3.0 is supported**, as well as 3.4.0 and newer up to 4.3.1. On 3.3.0, `proxy_shutdown` triggers do not run (the event arrived in 3.4.0), and a command trigger with `cancel: true` lets the command run, because 3.3.0 does not say whether it is signed; the console says so. `proxy_reload` triggers used to be lost on 3.3.0 together with `proxy_shutdown`; they now run.
-- The regression suite runs the built plugin on Velocity 3.3.0 and 4.3.1 as well as on 3.4.0, so an API that is missing on the oldest or changed on the newest is caught before a release.
+- The regression suite runs the built plugin on Velocity 3.3.0 and 4.3.1 as well as on 3.4.0, so an API that is missing on the oldest or changed on the newest is caught before a release. Velocity 4.x is built for Java 25, so the suite and CI now run on JDK 25; the plugin itself still runs on Java 17.
 
 ## 1.3.0 — Save in one step (Release, 2026-11-25)
 

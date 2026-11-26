@@ -2,8 +2,9 @@
 # gate in front of every release (release.yml calls this workflow before it publishes anything).
 # It is the same run a person starts by hand: Maven build, the sources compiled against Adventure 5.2.0, every Java check,
 # the jsdom and Chromium checks of the web editor against the dev mock server, and the runtime checks on Adventure
-# 4.26.1 and 5.2.0. The Node checks are required here (VC_REQUIRE_NODE_CHECKS=1): a missing tool fails the run instead
-# of skipping silently.
+# 4.26.1 and 5.2.0, and the built plugin on the oldest and the newest supported Velocity. The Node checks and the
+# newest Velocity are required here (VC_REQUIRE_NODE_CHECKS=1, VC_REQUIRE_NEWEST_VELOCITY=1): a missing tool or a JDK
+# too old for Velocity 4.x's API fails the run instead of skipping silently.
 name: Checks
 
 on:
@@ -32,11 +33,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      # JDK 25: Velocity 4.x's API is Java 25 bytecode, and run.sh step 7 runs the checks on it. The plugin is still
+      # compiled for Java 17 (pom.xml java.version, javac --release).
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
 
       - name: Set up Node 22
@@ -59,6 +62,7 @@ jobs:
       - name: Run tools/check/run.sh
         env:
           VC_REQUIRE_NODE_CHECKS: "1"
+          VC_REQUIRE_NEWEST_VELOCITY: "1"
           VC_ACCEPTANCE_DIR: ${{ runner.temp }}/browser-acceptance
           TMPDIR: ${{ runner.temp }}
         run: bash tools/check/run.sh
