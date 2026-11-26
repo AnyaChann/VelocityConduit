@@ -25,6 +25,9 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- The Velocity API the plugin is built against. The checks also run the built plugin on the oldest and the
+             newest supported Velocity (tools/check/run.sh, step 7). -->
+        <velocity.version>3.4.0</velocity.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -39,7 +42,7 @@
         <dependency>
             <groupId>com.velocitypowered</groupId>
             <artifactId>velocity-api</artifactId>
-            <version>3.4.0</version>
+            <version>${velocity.version}</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -98,7 +101,7 @@
                         <path>
                             <groupId>com.velocitypowered</groupId>
                             <artifactId>velocity-api</artifactId>
-                            <version>3.4.0</version>
+                            <version>${velocity.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

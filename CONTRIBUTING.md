@@ -19,6 +19,10 @@ powershell -File tools/check/run.ps1   # Windows
 
 CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`).
 
+The plugin is built against the Velocity API in `pom.xml` (`velocity.version`), and the suite also runs the built
+plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.3.1, step 7). When a new Velocity is released,
+raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together.
+
 ## Adding a command type, action, condition or trigger event
 
 See [Extending VelocityConduit](docs/EXTENDING.md) for the registry-based checklist and which check proves each change.

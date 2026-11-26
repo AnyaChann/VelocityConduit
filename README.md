@@ -20,7 +20,7 @@ Custom commands and automatic triggers for your Velocity proxy. Write them in YA
 
 ## Install
 
-You need a Velocity proxy (the plugin is built against Velocity API 3.4.0) running on Java 17 or newer.
+You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended), running on Java 17 or newer. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because that Velocity does not say whether the command is signed.
 
 1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases). A `.sha256` file next to it lets you check the download.
 2. Put the jar in the proxy's `plugins/` folder and restart the proxy.

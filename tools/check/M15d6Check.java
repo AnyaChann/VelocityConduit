@@ -357,14 +357,14 @@ public class M15d6Check {
          java.util.regex.Matcher m = java.util.regex.Pattern.compile("([A-Z2-9]{4})-([A-Z2-9]{4})").matcher(out);
          check(m.find(), "the code is printed as XXXX-XXXX");
          String code = m.find(0) ? m.group(1) + m.group(2) : "";
-         check(out.contains("[Copy code]") && player.click(ClickEvent.Action.COPY_TO_CLIPBOARD), "a player gets a copy button");
+         check(out.contains("[Copy code]") && player.click(Clicks.COPY_TO_CLIPBOARD), "a player gets a copy button");
          check(out.contains("http://127.0.0.1:") && !out.contains("#pair="), "it prints the address to open and no link token");
          check(out.contains("works once and expires in") && out.contains("After 5 wrong codes"), "it states the lifetime and the limit");
          HttpResponse<String> signedIn = on.redeem("{\"shortCode\":\"" + code + "\"}");
          check(signedIn.statusCode() == 200, "the printed code signs in");
 
          FakeConsole console = new FakeConsole(EditorPermission.BROWSE, EditorPermission.EDIT);
-         check(run(d, console, "weditor code") == 1 && !console.click(ClickEvent.Action.COPY_TO_CLIPBOARD), "the console gets the code with no click events");
+         check(run(d, console, "weditor code") == 1 && !console.click(Clicks.COPY_TO_CLIPBOARD), "the console gets the code with no click events");
       }
    }
 
@@ -392,16 +392,16 @@ public class M15d6Check {
          return out.toString();
       }
 
-      boolean click(ClickEvent.Action action) {
+      boolean click(String action) {
          for (Component message : this.messages) {
             if (hasClick(message, action)) return true;
          }
          return false;
       }
 
-      private static boolean hasClick(Component component, ClickEvent.Action action) {
+      private static boolean hasClick(Component component, String action) {
          ClickEvent click = component.clickEvent();
-         if (click != null && click.action() == action) return true;
+         if (click != null && Clicks.is(click, action)) return true;
          for (Component child : component.children()) if (hasClick(child, action)) return true;
          return false;
       }

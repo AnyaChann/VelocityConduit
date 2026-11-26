@@ -343,7 +343,7 @@ public final class TriggerEventRegistry {
             .shown("The proxy reloads", "When the proxy reloads its own configuration (velocity reload). Runs once for the whole proxy.", network)
             .withExample("reloaded:\n  on: proxy_reload\n  actions:\n    - type: broadcast\n      message: \"<gray>The proxy configuration was reloaded\"\n      view_permission: network.staff"));
          this.add(Event.of("proxy_shutdown", TriggerType.PROXY_SHUTDOWN, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
-            .shown("The proxy is shutting down", "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish.", network)
+            .shown("The proxy is shutting down", "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish. Needs Velocity 3.4.0 or newer.", network)
             .withExample("goodbye-all:\n  on: proxy_shutdown\n  actions:\n    - type: broadcast\n      message: \"<red>The network is restarting, see you in a minute!\""));
          this.add(Event.of("interval", TriggerType.INTERVAL, ExecutionContext.SCOPE, Capability.INTERVAL, Capability.EVENT_SOURCE)
             .shown("Repeatedly", "Again and again after a fixed time, for each player or once for the whole proxy.", timer)

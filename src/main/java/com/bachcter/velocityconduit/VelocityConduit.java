@@ -136,7 +136,14 @@ public class VelocityConduit {
       try {
          this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.LifecycleListener(this.triggerManager, this.proxy::getPlayerCount));
       } catch (LinkageError | RuntimeException old) {
-         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "proxy_reload, proxy_shutdown"));
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "proxy_reload"));
+      }
+
+      try {
+         // ProxyPreShutdownEvent arrived in Velocity 3.4.0: on 3.3.0 only proxy_shutdown is lost
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ShutdownListener(this.triggerManager, this.proxy::getPlayerCount));
+      } catch (LinkageError | RuntimeException old) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "proxy_shutdown"));
       }
 
       try {

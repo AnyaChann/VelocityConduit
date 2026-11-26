@@ -977,16 +977,16 @@ public class M15bCheck {
          return out.toString();
       }
 
-      boolean click(ClickEvent.Action action) {
+      boolean click(String action) {
          for (Component message : this.messages) {
             if (hasClick(message, action)) return true;
          }
          return false;
       }
 
-      private static boolean hasClick(Component component, ClickEvent.Action action) {
+      private static boolean hasClick(Component component, String action) {
          ClickEvent click = component.clickEvent();
-         if (click != null && click.action() == action) return true;
+         if (click != null && Clicks.is(click, action)) return true;
          for (Component child : component.children()) if (hasClick(child, action)) return true;
          return false;
       }
@@ -1020,11 +1020,11 @@ public class M15bCheck {
       check(run(dispatcher, player, "velocityconduit editor import up.yml") == 1, "a file in imports/ becomes a plan");
       String out = player.plain();
       check(out.contains("Import plan: 2 definition(s)") && out.contains("1. [conflict]") && out.contains("2. [new]"), "the plan lists the items counted from 1");
-      check(player.click(ClickEvent.Action.RUN_COMMAND) && player.click(ClickEvent.Action.SUGGEST_COMMAND), "a player gets buttons, and Rename fills the chat box");
+      check(player.click(Clicks.RUN_COMMAND) && player.click(Clicks.SUGGEST_COMMAND), "a player gets buttons, and Rename fills the chat box");
       check(before.equals(treeHash(dir)), "reading the file wrote nothing");
 
       FakeConsole console = new FakeConsole("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
-      check(run(dispatcher, console, "velocityconduit editor import up.yml") == 1 && !console.click(ClickEvent.Action.RUN_COMMAND), "the console gets plain text and no click events");
+      check(run(dispatcher, console, "velocityconduit editor import up.yml") == 1 && !console.click(Clicks.RUN_COMMAND), "the console gets plain text and no click events");
 
       FakeSource resolve = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
       check(run(dispatcher, resolve, "velocityconduit editor import resolve 1 replace") == 1 && resolve.plain().contains("1. [conflict]") && resolve.plain().contains("-> replace"), "choosing replace updates the plan");
@@ -1080,7 +1080,7 @@ public class M15bCheck {
 
    private static void collect(Component component, StringBuilder out) {
       ClickEvent click = component.clickEvent();
-      if (click != null) out.append(' ').append(click.value());
+      if (click != null) out.append(' ').append(Clicks.value(click));
       for (Component child : component.children()) collect(child, out);
    }
 

@@ -21,7 +21,7 @@
    - `proxy_start` (run by the plugin when it is ready, since it starts inside the proxy's own start event), `proxy_reload` (`ProxyReloadEvent`), `proxy_shutdown` (`ProxyPreShutdownEvent`, while players are still online): proxy-wide, like `schedule`.
 3. **Kept for later:** choosing the first server (`PlayerChooseInitialServerEvent`), the server-list MOTD (`ProxyPingEvent`), hiding commands from tab completion, post-command results, cookies and transfer events, chat (decision 4 of M17F).
 4. `cancel` now applies to every event with the new `cancellable` capability (`command`, `server_connect`); `commands` stays command-only.
-5. Newer events are registered in listeners of their own (`ServerEventsListener`, `LifecycleListener`, `BrandListener`), so an older Velocity only loses those triggers and says so once in the console.
+5. Newer events are registered in listeners of their own (`ServerEventsListener`, `LifecycleListener`, `ShutdownListener`, `BrandListener`), so an older Velocity only loses those triggers and says so once in the console. On Velocity 3.3.0 that is `ShutdownListener` alone (`ProxyPreShutdownEvent` arrived in 3.4.0).
 
 ## 3. Checks
 

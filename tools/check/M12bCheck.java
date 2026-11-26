@@ -271,7 +271,7 @@ public class M12bCheck {
 
    // ---- extracted control values -----------------------------------------------------------------------
 
-   private static List<String> clickCommands(FakeSource source, ClickEvent.Action action) {
+   private static List<String> clickCommands(FakeSource source, String action) {
       List<String> values = new ArrayList<>();
       for (Component message : source.messages) {
          collect(message, action, values);
@@ -280,10 +280,10 @@ public class M12bCheck {
       return values;
    }
 
-   private static void collect(Component component, ClickEvent.Action action, List<String> values) {
+   private static void collect(Component component, String action, List<String> values) {
       ClickEvent click = component.clickEvent();
-      if (click != null && click.action() == action) {
-         values.add(click.value());
+      if (click != null && Clicks.is(click, action)) {
+         values.add(Clicks.value(click));
       }
 
       for (Component child : component.children()) {
@@ -293,7 +293,7 @@ public class M12bCheck {
 
    /** The last rendered restore token (chat click or console text), without the command prefix. */
    private static String lastToken(FakeSource source) {
-      String fromClick = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream()
+      String fromClick = clickCommands(source, Clicks.RUN_COMMAND).stream()
          .filter(value -> value.startsWith(ROOT + " backups confirm "))
          .map(value -> value.substring(value.lastIndexOf(' ') + 1))
          .reduce((first, second) -> second)
@@ -317,7 +317,7 @@ public class M12bCheck {
          return matcher.group(1);
       }
 
-      return clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream()
+      return clickCommands(source, Clicks.RUN_COMMAND).stream()
          .filter(value -> value.startsWith(ROOT + " backups show ") || value.startsWith(ROOT + " backups restore "))
          .map(value -> value.substring(value.lastIndexOf(' ') + 1))
          .findFirst()
@@ -360,7 +360,7 @@ public class M12bCheck {
       run(env, groupConsole, "velocityconduit editor backups commands");
       check(groupConsole.plain().contains("current file present"), "a group reports the current-target status (console)");
       check(listing.contains("[Snapshots]"), "a group offers a Snapshots control");
-      boolean snapshotsControl = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream()
+      boolean snapshotsControl = clickCommands(source, Clicks.RUN_COMMAND).stream()
          .anyMatch(value -> value.equals(ROOT + " backups snapshots command demo.yml") && !value.contains(".editor-backups"));
       check(snapshotsControl, "the Snapshots control carries the file, not a backup path");
 
@@ -377,7 +377,7 @@ public class M12bCheck {
       // Console: executable command text, never a click-only label.
       FakeConsoleSource console = FakeConsoleSource.admin();
       run(env, console, "velocityconduit editor backups commands");
-      check(clickCommands(console, ClickEvent.Action.RUN_COMMAND).isEmpty() && clickCommands(console, ClickEvent.Action.SUGGEST_COMMAND).isEmpty(),
+      check(clickCommands(console, Clicks.RUN_COMMAND).isEmpty() && clickCommands(console, Clicks.SUGGEST_COMMAND).isEmpty(),
          "console controls do not rely on click events");
       check(console.plain().contains("velocityconduit editor backups snapshots command demo.yml"),
          "the console prints the executable snapshots command");
@@ -403,7 +403,7 @@ public class M12bCheck {
          "snapshots are newest first");
       check(full.contains("overwrite current file"), "an existing target is shown as overwrite");
       check(listing.contains("2026-01-01 00:00:00 [Inspect] [Restore]") && !listing.contains("overwrite current file"), "a player row is the time with Inspect and Restore; the details are in the hover");
-      check(listing.contains("[Back]") && clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains(ROOT + " backups commands"), "the snapshot list has a Back button to the files");
+      check(listing.contains("[Back]") && clickCommands(source, Clicks.RUN_COMMAND).contains(ROOT + " backups commands"), "the snapshot list has a Back button to the files");
       check(listing.contains("[Inspect]") && listing.contains("[Restore]"), "each restorable snapshot offers Inspect and Restore");
 
       String id = renderedBackupId(source);

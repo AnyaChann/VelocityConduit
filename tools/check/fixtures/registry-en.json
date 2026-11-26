@@ -42,7 +42,7 @@
   "registry.event.proxy_reload.label": "The proxy reloads",
   "registry.event.proxy_reload.description": "When the proxy reloads its own configuration (velocity reload). Runs once for the whole proxy.",
   "registry.event.proxy_shutdown.label": "The proxy is shutting down",
-  "registry.event.proxy_shutdown.description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish.",
+  "registry.event.proxy_shutdown.description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish. Needs Velocity 3.4.0 or newer.",
   "registry.event.interval.label": "Repeatedly",
   "registry.event.interval.description": "Again and again after a fixed time, for each player or once for the whole proxy.",
   "registry.eventGroup.on-a-timer": "On a timer",

@@ -631,7 +631,7 @@ public class M15aCheck {
 
       private static boolean hasCopy(Component component) {
          ClickEvent click = component.clickEvent();
-         if (click != null && click.action() == ClickEvent.Action.COPY_TO_CLIPBOARD) return true;
+         if (click != null && Clicks.is(click, Clicks.COPY_TO_CLIPBOARD)) return true;
          for (Component child : component.children()) if (hasCopy(child)) return true;
          return false;
       }

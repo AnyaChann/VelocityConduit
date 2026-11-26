@@ -299,6 +299,18 @@ public final class M17FCheck {
       UUID id = UUID.randomUUID();
       Player player = player(id, "Steve", received);
 
+      if (!SIGNED_STATE) {
+         // Velocity 3.3.0: no InvocationInfo, so the plugin cannot tell a signed command from an unsigned one. Stopping
+         // a signed one would disconnect the player, so it stops none; the trigger itself still runs.
+         CommandExecuteEvent spawn = event(player, "spawn", "UNSIGNED");
+         listener.onCommand(spawn);
+         check(spawn.getResult().isAllowed() && received.contains("blocked /spawn"), "without InvocationInfo (Velocity 3.3.0) a command is never stopped, but its trigger still runs");
+         listener.onCommand(event(player, "spawn", "UNSIGNED"));
+         check(console.stream().filter(line -> line.contains("does not say whether the command is signed")).count() == 1, "the console says why, once per trigger");
+         PlayerVars.install(null);
+         store.close();
+         return;
+      }
       CommandExecuteEvent spawn = event(player, "spawn", "UNSIGNED");
       listener.onCommand(spawn);
       check(!spawn.getResult().isAllowed() && received.contains("blocked /spawn"), "an unsigned /spawn is stopped, and the trigger's message says /spawn (name only)");
@@ -328,7 +340,22 @@ public final class M17FCheck {
       store.close();
    }
 
+   /** Velocity 3.4.0 and newer say whether a command is signed; 3.3.0 has no InvocationInfo. */
+   private static final boolean SIGNED_STATE = hasClass("com.velocitypowered.api.event.command.CommandExecuteEvent$InvocationInfo");
+
+   private static boolean hasClass(String name) {
+      try {
+         Class.forName(name, false, M17FCheck.class.getClassLoader());
+         return true;
+      } catch (ClassNotFoundException missing) {
+         return false;
+      }
+   }
+
    private static CommandExecuteEvent event(Player player, String command, String signed) {
+      if (!SIGNED_STATE) {
+         return new CommandExecuteEvent(player, command);
+      }
       CommandExecuteEvent.InvocationInfo info = new CommandExecuteEvent.InvocationInfo(
          CommandExecuteEvent.SignedState.valueOf(signed), CommandExecuteEvent.Source.PLAYER);
       return new CommandExecuteEvent(player, command, info);

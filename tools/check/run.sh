@@ -12,10 +12,13 @@
 #     the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
+# 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
+#     every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead
+#     of pom.xml's; the sources are also compiled against the newest
 #
-# Needs: JDK 21 and Maven on PATH. The first run also needs internet to fetch Adventure 5.2.0 and, when absent from
-# the local Maven repository, Maven Dependency Plugin 3.11.0 (step 1 runs offline: build once online, for example
-# with "mvn clean package", to fill the cache). The optional Node checks print SKIP when their tools are missing;
+# Needs: JDK 21 and Maven on PATH. The first run also needs internet to fetch Adventure 5.2.0, the Velocity APIs of
+# step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0 (step 1 runs offline: build
+# once online, for example with "mvn clean package", to fill the cache). The optional Node checks print SKIP when their tools are missing;
 # CI sets VC_REQUIRE_NODE_CHECKS=1 to turn a SKIP into a failure. Prints "ALL CHECKS PASSED" on success and exits
 # non-zero on the first failure.
 set -euo pipefail
@@ -27,6 +30,9 @@ if [ ! -f "$project/pom.xml" ]; then
 fi
 
 work="${TMPDIR:-/tmp}/vcfork-check"
+# Step 7. Velocity 3.3.0 was only ever published as a snapshot.
+velocity_oldest="3.3.0-SNAPSHOT"
+velocity_newest="4.3.1"
 adv="$work/adventure-5.2.0"
 mkdir -p "$work" "$adv"
 
@@ -155,6 +161,26 @@ step "6. runtime checks on Adventure 5.2.0"
 for check in M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime; do
    echo "-- $check"
    java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp5:$out_checks" "$check" || fail "$check on 5.2.0"
+done
+
+# The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
+# field the plugin links to that the oldest lacks or the newest changed fails here, not on a server.
+for velocity in "$velocity_oldest" "$velocity_newest"; do
+   step "7. the built plugin on Velocity $velocity"
+   mvn -q "-Dvelocity.version=$velocity" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+      -DincludeScope=compile "-Dmdep.outputFile=$work/cp-velocity.txt" || fail "dependency:build-classpath for Velocity $velocity"
+   cpv="$(tr -d '\n' < "$work/cp-velocity.txt")"
+   if [ "$velocity" = "$velocity_newest" ]; then
+      out_v="$work/out-velocity"
+      rm -rf "$out_v"; mkdir -p "$out_v"
+      javac -encoding UTF-8 -proc:none -nowarn -cp "$cpv" -d "$out_v" @"$work/sources.txt" \
+         || fail "sources do not compile against Velocity $velocity"
+   fi
+   for check in "${pure_checks[@]}" M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime; do
+      echo "-- $check"
+      java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cpv:$project/target/classes:$out_checks" "$check" \
+         || fail "$check on Velocity $velocity"
+   done
 done
 
 printf '\nALL CHECKS PASSED\n'

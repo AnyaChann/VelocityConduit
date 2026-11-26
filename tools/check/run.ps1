@@ -12,9 +12,12 @@
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
 #                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
 #                            with the same compiled classes
+# 7. the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
+#    every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead of
+#    pom.xml's; the sources are also compiled against the newest
 #
-# Needs: JDK on PATH and Maven. The first run also needs internet to download Adventure 5.2.0 jars
-# and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0.
+# Needs: JDK on PATH and Maven. The first run also needs internet to download Adventure 5.2.0 jars, the Velocity APIs
+# of step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0.
 
 $ErrorActionPreference = 'Stop'
 # The regression tools live inside the repository, so two levels above this script is the Maven project root.
@@ -23,6 +26,9 @@ if (-not (Test-Path (Join-Path $project 'pom.xml'))) {
    throw "Maven project root not found at $project"
 }
 $work = Join-Path $env:TEMP 'vcfork-check'
+# Step 7. Velocity 3.3.0 was only ever published as a snapshot.
+$velocityOldest = '3.3.0-SNAPSHOT'
+$velocityNewest = '4.3.1'
 $adv = Join-Path $work 'adventure-5.2.0'
 New-Item -ItemType Directory -Force $work, $adv | Out-Null
 
@@ -178,6 +184,28 @@ try {
       Write-Host "-- $check"
       $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cp5;$outChecks", $check)
       if ($code -ne 0) { Fail "$check on 5.2.0" }
+   }
+
+   # The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
+   # field the plugin links to that the oldest lacks or the newest changed fails here, not on a server.
+   $runtimeChecks = @('M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime')
+   foreach ($velocity in $velocityOldest, $velocityNewest) {
+      Step "7. the built plugin on Velocity $velocity"
+      mvn -q "-Dvelocity.version=$velocity" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath "-DincludeScope=compile" "-Dmdep.outputFile=$work\cp-velocity.txt"
+      if ($LASTEXITCODE -ne 0) { Fail "dependency:build-classpath for Velocity $velocity" }
+      $cpv = (Get-Content "$work\cp-velocity.txt" -Raw).Trim()
+      if ($velocity -eq $velocityNewest) {
+         $outV = Join-Path $work 'out-velocity'
+         Remove-Item $outV -Recurse -Force -ErrorAction SilentlyContinue
+         New-Item -ItemType Directory $outV | Out-Null
+         javac -encoding UTF-8 -proc:none -nowarn -cp $cpv -d $outV $sources
+         if ($LASTEXITCODE -ne 0) { Fail "sources do not compile against Velocity $velocity" }
+      }
+      foreach ($check in $pureChecks + $runtimeChecks) {
+         Write-Host "-- $check"
+         $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cpv;target\classes;$outChecks", $check)
+         if ($code -ne 0) { Fail "$check on Velocity $velocity" }
+      }
    }
    Write-Host "`nALL CHECKS PASSED" -ForegroundColor Green
 } finally {

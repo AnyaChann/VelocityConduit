@@ -1022,7 +1022,7 @@
     {
       "id": "proxy_shutdown",
       "label": "The proxy is shutting down",
-      "description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish.",
+      "description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish. Needs Velocity 3.4.0 or newer.",
       "group": "The network",
       "source": "Velocity proxy",
       "note": "",

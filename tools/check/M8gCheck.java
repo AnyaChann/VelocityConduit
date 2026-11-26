@@ -756,8 +756,8 @@ public class M8gCheck {
 
    private static void collectClicks(Component component, List<String> out) {
       ClickEvent click = component.clickEvent();
-      if (click != null && click.action() == ClickEvent.Action.RUN_COMMAND) {
-         out.add(click.value());
+      if (click != null && Clicks.is(click, Clicks.RUN_COMMAND)) {
+         out.add(Clicks.value(click));
       }
 
       for (Component child : component.children()) {

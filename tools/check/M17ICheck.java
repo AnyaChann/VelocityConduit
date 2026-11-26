@@ -19,6 +19,7 @@ import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.state.JsonStateStore;
 import com.bachcter.velocityconduit.triggers.BrandListener;
 import com.bachcter.velocityconduit.triggers.LifecycleListener;
+import com.bachcter.velocityconduit.triggers.ShutdownListener;
 import com.bachcter.velocityconduit.triggers.TriggerFactory;
 import com.bachcter.velocityconduit.triggers.TriggerListener;
 import com.bachcter.velocityconduit.triggers.TriggerManager;
@@ -272,10 +273,19 @@ public final class M17ICheck {
          got.clear();
          LifecycleListener lifecycle = new LifecycleListener(manager, () -> 1);
          lifecycle.onReload(new ProxyReloadEvent());
-         lifecycle.onPreShutdown(new ProxyPreShutdownEvent());
+         boolean preShutdown = hasClass("com.velocitypowered.api.event.proxy.ProxyPreShutdownEvent");
+         if (preShutdown) {
+            preShutdown(manager);
+         }
          manager.proxyEvent(TriggerType.PROXY_START, 1, Map.of());
-         check(got.contains("reloaded") && got.contains("bye all") && got.contains("up proxy_start"),
-            "real ProxyReloadEvent and ProxyPreShutdownEvent, and the plugin's own start, run their proxy-wide triggers");
+         check(got.contains("reloaded") && got.contains("bye all") == preShutdown && got.contains("up proxy_start"),
+            preShutdown ? "real ProxyReloadEvent and ProxyPreShutdownEvent, and the plugin's own start, run their proxy-wide triggers"
+               : "without ProxyPreShutdownEvent (Velocity 3.3.0), ProxyReloadEvent and the plugin's own start still run their triggers");
+         // Velocity reads every method's event type when it registers a listener: proxy_reload and proxy_shutdown live
+         // in listeners of their own, so a Velocity without ProxyPreShutdownEvent only refuses the shutdown one.
+         check(readable(LifecycleListener.class), "the proxy_reload listener registers on this Velocity");
+         check(readable(ShutdownListener.class) == preShutdown, preShutdown ? "the proxy_shutdown listener registers on this Velocity"
+            : "the proxy_shutdown listener is the only one this Velocity refuses");
          got.clear();
          manager.tick(List.of(), System.currentTimeMillis() + 3_600_000L);
          check(got.isEmpty(), "the proxy clock runs none of them");
@@ -287,5 +297,31 @@ public final class M17ICheck {
       System.out.println();
       System.out.println("M17ICheck: " + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
+   }
+
+   private static boolean hasClass(String name) {
+      try {
+         Class.forName(name, false, M17ICheck.class.getClassLoader());
+         return true;
+      } catch (ClassNotFoundException missing) {
+         return false;
+      }
+   }
+
+   /** What Velocity's event manager does first when it registers a listener: read its methods and their types. */
+   private static boolean readable(Class<?> listener) {
+      try {
+         for (java.lang.reflect.Method method : listener.getDeclaredMethods()) {
+            method.getParameterTypes();
+         }
+         return true;
+      } catch (LinkageError missing) {
+         return false;
+      }
+   }
+
+   /** Only called where ProxyPreShutdownEvent exists (Velocity 3.4.0 and newer). */
+   private static void preShutdown(TriggerManager manager) {
+      new ShutdownListener(manager, () -> 1).onPreShutdown(new ProxyPreShutdownEvent());
    }
 }

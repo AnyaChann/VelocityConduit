@@ -302,13 +302,13 @@ public class M8hCheck {
       check(!listing.contains("ENABLED") && !listing.contains("|") && !listing.contains("[Delete]") && !listing.contains("[Copy]"),
          "file, origin and state are hover text, and Copy/Delete are not repeated on every row");
       check(
-         clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor disable command greet"),
+         clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor disable command greet"),
          "the ON switch disables the definition");
       check(
-         clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor form command greet"),
+         clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor form command greet"),
          "[Edit] opens the command form"
       );
-      String showCommand = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream()
+      String showCommand = clickCommands(source, Clicks.RUN_COMMAND).stream()
          .filter(value -> value.contains(" show command greet"))
          .findFirst()
          .orElse(null);
@@ -349,9 +349,9 @@ public class M8hCheck {
       run(env, source, "velocityconduit editor commands");
       // Rename, Copy and Delete are on the detail screen (reached by clicking the name), which keeps the list row short.
       run(env, source, "velocityconduit editor show command greet");
-      List<String> suggested = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND);
+      List<String> suggested = clickCommands(source, Clicks.SUGGEST_COMMAND);
       String copy = suggested.stream().filter(value -> value.contains(" copy command greet")).findFirst().orElse(null);
-      String rename = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).stream().filter(value -> value.contains(" rename command greet")).findFirst().orElse(null);
+      String rename = clickCommands(source, Clicks.SUGGEST_COMMAND).stream().filter(value -> value.contains(" rename command greet")).findFirst().orElse(null);
       check(rename != null, "[Rename] renders a name prompt (suggestCommand)");
       check(copy != null, "[Copy] renders a name prompt (suggestCommand)");
       check(rename != null && rename.endsWith(" "), "the [Rename] prompt leaves the name to be typed");
@@ -388,7 +388,7 @@ public class M8hCheck {
       check(flow.contains("Flow: welcome") && flow.contains("WHEN") && flow.contains("join") && flow.contains("IF") && flow.contains("always") && flow.contains("DO"),
          "a trigger flow shows WHEN, IF and DO");
       check(flow.contains("NEXT") && flow.contains("rules (action 2)"), "a run_trigger action is shown as a link to its target");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor flow trigger rules"), "a linked trigger's name opens its own flow");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor flow trigger rules"), "a linked trigger's name opens its own flow");
       check(draft(env).isEmpty(), "drawing a flow opens no draft");
 
       source.clear();
@@ -405,7 +405,7 @@ public class M8hCheck {
 
       source.clear();
       run(env, source, "velocityconduit editor show trigger welcome");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor flow trigger welcome"), "the detail screen offers a [Flow] button");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor flow trigger welcome"), "the detail screen offers a [Flow] button");
 
       // Every clickable control looks the same and unlike plain text: green, underlined, inside dark-grey brackets.
       source.clear();
@@ -414,13 +414,13 @@ public class M8hCheck {
       for (Component message : source.messages) {
          collectClickable(message, clickable);
       }
-      Component edit = clickable.stream().filter(c -> c.clickEvent().value().endsWith("trigger welcome")).findFirst().orElse(null);
+      Component edit = clickable.stream().filter(c -> Clicks.value(c.clickEvent()).endsWith("trigger welcome")).findFirst().orElse(null);
       check(edit != null && edit.color() == NamedTextColor.GREEN && edit.decoration(TextDecoration.UNDERLINED) == TextDecoration.State.TRUE,
          "a button is green and underlined");
       check(edit != null && edit.children().size() == 3 && edit.children().get(0).color() == NamedTextColor.DARK_GRAY
             && edit.children().get(0).decoration(TextDecoration.UNDERLINED) == TextDecoration.State.FALSE,
          "its brackets are dark grey and not underlined");
-      Component delete = clickable.stream().filter(c -> c.clickEvent().value().contains(" delete trigger welcome")).findFirst().orElse(null);
+      Component delete = clickable.stream().filter(c -> Clicks.value(c.clickEvent()).contains(" delete trigger welcome")).findFirst().orElse(null);
       check(delete != null && delete.color() == NamedTextColor.RED, "a destructive button is recoloured red as a whole");
       boolean plainLabelClickable = false;
       for (Component message : source.messages) {
@@ -451,8 +451,8 @@ public class M8hCheck {
       check(!screen.contains("<path>") && !screen.contains("condition add <path>"), "the syntax hints are gone from the player screen");
       check(screen.contains("[Actions] [On fail] [On error]") && screen.contains("[Flow] [Show]"), "the action lists and Flow are buttons");
 
-      List<String> run = clickCommands(source, ClickEvent.Action.RUN_COMMAND);
-      List<String> suggest = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND);
+      List<String> run = clickCommands(source, Clicks.RUN_COMMAND);
+      List<String> suggest = clickCommands(source, Clicks.SUGGEST_COMMAND);
       String base = "/velocityconduit editor trigger welcome";
       check(run.contains(base + " set once false"), "Toggle flips the current value");
       check(run.contains(base + " condition remove 1") && run.contains(base + " condition clear"), "Remove and Clear are condition commands");
@@ -486,8 +486,8 @@ public class M8hCheck {
       check(list.contains("Add: [") && list.contains("[broadcast]") && list.contains("[message]"), "one button per action type adds an action");
       check(!list.contains("<type>") && !list.contains("key=value"), "no typed syntax is printed on the player screen");
 
-      List<String> run = clickCommands(source, ClickEvent.Action.RUN_COMMAND);
-      List<String> suggest = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND);
+      List<String> run = clickCommands(source, Clicks.RUN_COMMAND);
+      List<String> suggest = clickCommands(source, Clicks.SUGGEST_COMMAND);
       String base = "/velocityconduit editor action ";
       check(run.contains(base + "show trigger welcome 0") && run.contains(base + "move trigger welcome 1 up") && run.contains(base + "move trigger welcome 1 down"),
          "Edit and the move buttons use the typed commands (indexes counted from 0)");
@@ -498,9 +498,9 @@ public class M8hCheck {
       String item = source.plain();
       check(item.contains("Action 1 of 'welcome' (message)") && item.contains("type: message") && item.contains("message *: first"), "one action shows its type and fields as key: value");
       check(item.contains("[Copy] [Delete] [\u2193]") && item.contains("[List]"), "its own buttons: Copy, Delete, move and back to the list");
-      List<String> itemSuggest = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND);
+      List<String> itemSuggest = clickCommands(source, Clicks.SUGGEST_COMMAND);
       check(itemSuggest.contains(base + "edit trigger welcome 0 message=") && itemSuggest.contains(base + "edit trigger welcome 0 "), "a field and the type prefill the edit command");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains(base + "delete trigger welcome 0"), "Delete is the typed delete command");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains(base + "delete trigger welcome 0"), "Delete is the typed delete command");
       check(draft(env).isEmpty() || !file(env, "triggers/_editor.yml").isBlank(), "viewing an action changes nothing");
 
       source.clear();
@@ -528,7 +528,7 @@ public class M8hCheck {
       check(review.contains("Move up action 1 of 'welcome'") && review.contains("Diff (") && review.contains("No problems found."), "the review names the change, shows the diff summary and says it is valid");
       check(review.contains("[Apply] [Discard]") && review.contains("[Keep editing] [Flow]"), "Apply and Discard are the main buttons; Keep editing and Flow are secondary");
       check(!review.contains("Flow preview") && !review.contains("Confirm:") && !review.contains("[Diff]"), "the flow preview and the long diff are not printed unless asked for");
-      List<String> run = clickCommands(source, ClickEvent.Action.RUN_COMMAND);
+      List<String> run = clickCommands(source, Clicks.RUN_COMMAND);
       String apply = run.stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
       check(apply != null && run.stream().anyMatch(value -> value.startsWith("/velocityconduit editor cancel ")), "Apply and Discard carry the operation token");
       check(run.contains("/velocityconduit editor trigger welcome") && run.contains("/velocityconduit editor preview"), "Keep editing returns to the definition; Flow shows the draft's flow");
@@ -537,10 +537,10 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor action move trigger busy 1 up");
       check(source.plain().contains("more change(s)") && source.plain().contains("[Diff]"), "a long diff is cut, with a Diff button for the rest");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor diff"), "the Diff button shows the full diff");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor diff"), "the Diff button shows the full diff");
 
       // Apply writes the file and offers the way back.
-      String applyBusy = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
+      String applyBusy = clickCommands(source, Clicks.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
       source.clear();
       run(env, source, applyBusy.substring(1));
       check(file(env, "triggers/_editor.yml").indexOf("sound") < file(env, "triggers/_editor.yml").indexOf("title:") && draft(env).isEmpty(), "Apply saves the change and closes the draft");
@@ -550,12 +550,12 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor delete trigger welcome");
       check(source.plain().contains("[Review] [Discard]") && source.plain().contains("second confirmation"), "a destructive change first offers Review");
-      String review1 = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
+      String review1 = clickCommands(source, Clicks.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
       source.clear();
       run(env, source, review1.substring(1));
       check(source.plain().contains("Second confirmation required") && source.plain().contains("[Apply] [Discard]") && file(env, "triggers/_editor.yml").contains("welcome:"),
          "Review leads to a second screen with Apply, and nothing is written yet");
-      String second = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
+      String second = clickCommands(source, Clicks.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor confirm ")).findFirst().orElse(null);
       check(second != null && !second.equals(review1), "the second Apply has its own token");
       source.clear();
       run(env, source, second.substring(1));
@@ -564,7 +564,7 @@ public class M8hCheck {
       // Discard drops the draft.
       source.clear();
       run(env, source, "velocityconduit editor action move trigger busy 1 up");
-      String cancel = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor cancel ")).findFirst().orElse(null);
+      String cancel = clickCommands(source, Clicks.RUN_COMMAND).stream().filter(value -> value.startsWith("/velocityconduit editor cancel ")).findFirst().orElse(null);
       source.clear();
       run(env, source, cancel.substring(1));
       check(draft(env).isEmpty(), "Discard closes the draft without writing");
@@ -591,14 +591,14 @@ public class M8hCheck {
 
       // steps
       run(env, source, "velocityconduit editor steps cc");
-      List<String> run = clickCommands(source, ClickEvent.Action.RUN_COMMAND);
+      List<String> run = clickCommands(source, Clicks.RUN_COMMAND);
       check(source.plain().contains("[Add step]") && !source.plain().contains("executes-on=console"), "the steps screen has an Add step button and no typed syntax");
       check(run.stream().anyMatch(value -> value.startsWith(base + "step show cc ")) && run.stream().anyMatch(value -> value.contains(" step move cc ")), "each step row has Edit and move buttons");
-      check(clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).stream().anyMatch(value -> value.startsWith(base + "step add cc executes-on=console")), "Add step prefills the typed command");
+      check(clickCommands(source, Clicks.SUGGEST_COMMAND).stream().anyMatch(value -> value.startsWith(base + "step add cc executes-on=console")), "Add step prefills the typed command");
       source.clear();
       run(env, source, "velocityconduit editor step show cc first");
       check(source.plain().contains("Step first of 'cc'") && source.plain().contains("command:") && source.plain().contains("[Copy] [Delete]"), "one step shows its fields and Copy / Delete");
-      check(clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).contains(base + "step edit cc first command="), "a step field prefills the edit command");
+      check(clickCommands(source, Clicks.SUGGEST_COMMAND).contains(base + "step edit cc first command="), "a step field prefills the edit command");
       source.clear();
       run(env, source, "velocityconduit editor step show cc nosuch");
       check(source.plain().contains("no step 'nosuch'"), "an unknown step is reported");
@@ -607,7 +607,7 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor sub show cc reload");
       check(source.plain().contains("Subcommand 'reload' of 'cc'") && source.plain().contains("[Rename] [Set field]") && source.plain().contains("[Delete]"), "one subcommand shows its fields, Rename, Set field and Delete");
-      check(clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).contains(base + "sub rename cc reload "), "Rename prefills the typed command");
+      check(clickCommands(source, Clicks.SUGGEST_COMMAND).contains(base + "sub rename cc reload "), "Rename prefills the typed command");
 
       // drafts, review, diff, preview, dry run
       source.clear();
@@ -619,11 +619,11 @@ public class M8hCheck {
       String drafts = source.plain();
       check(drafts.contains("Open draft") && drafts.contains("trigger 'welcome'") && drafts.contains("[Review] [Keep editing] [Discard]") && drafts.contains("[Diff] [Flow] [Dry run] [Menu]"),
          "the draft screen names the draft and offers Review, Keep editing, Discard and the views");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains(base + "review"), "Review is the review route");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains(base + "review"), "Review is the review route");
       source.clear();
       run(env, source, "velocityconduit editor review");
       check(source.plain().contains("Apply the draft of trigger 'welcome'") && source.plain().contains("[Apply] [Discard]"), "Review re-validates the open draft and offers Apply");
-      String apply = clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream().filter(value -> value.startsWith(base + "confirm ")).findFirst().orElse(null);
+      String apply = clickCommands(source, Clicks.RUN_COMMAND).stream().filter(value -> value.startsWith(base + "confirm ")).findFirst().orElse(null);
       source.clear();
       run(env, source, apply.substring(1));
       check(draft(env).isEmpty() && file(env, "triggers/_editor.yml").indexOf("second") < file(env, "triggers/_editor.yml").indexOf("first"), "Apply from a reviewed draft saves it");
@@ -642,7 +642,7 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor dryrun event join");
       check(source.plain().contains("Try: [join] [first_join] [server_switch] [disconnect] [More facts]"), "the dry run offers events as buttons");
-      check(clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains(base + "dryrun event first_join"), "an event button runs the dry run for it");
+      check(clickCommands(source, Clicks.RUN_COMMAND).contains(base + "dryrun event first_join"), "an event button runs the dry run for it");
 
       // the console keeps the typed text
       FakeConsoleSource console = FakeConsoleSource.admin();
@@ -671,8 +671,8 @@ public class M8hCheck {
          "console listing prints executable Rename/Copy prompt syntax"
       );
       check(
-         clickCommands(source, ClickEvent.Action.RUN_COMMAND).isEmpty()
-            && clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).isEmpty(),
+         clickCommands(source, Clicks.RUN_COMMAND).isEmpty()
+            && clickCommands(source, Clicks.SUGGEST_COMMAND).isEmpty(),
          "console controls do not depend on Adventure click events"
       );
 
@@ -747,8 +747,8 @@ public class M8hCheck {
       run(env, source, "velocityconduit editor commands");
       source.clear();
       run(env, source, "velocityconduit editor show command welcome");
-      List<String> suggested = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND);
-      List<String> commands = clickCommands(source, ClickEvent.Action.RUN_COMMAND);
+      List<String> suggested = clickCommands(source, Clicks.SUGGEST_COMMAND);
+      List<String> commands = clickCommands(source, Clicks.RUN_COMMAND);
       check(suggested.stream().anyMatch(value -> value.contains(" copy command welcome")), "a manual definition still offers [Copy] on its detail screen");
 
       // All YAML sources expose their editing controls; file provenance only determines confirmation policy.
@@ -756,7 +756,7 @@ public class M8hCheck {
          || value.contains(" disable command welcome"));
       source.clear();
       run(env, source, "velocityconduit editor show command welcome");
-      boolean offersRename = clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).stream().anyMatch(value -> value.contains(" rename command welcome"));
+      boolean offersRename = clickCommands(source, Clicks.SUGGEST_COMMAND).stream().anyMatch(value -> value.contains(" rename command welcome"));
       check(offersDeleteOrDisable && offersRename, "a manual definition offers Rename, Disable and Delete controls");
 
       source.clear();
@@ -1131,7 +1131,7 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor actions trigger.on_failure t");
       check(source.plain().contains("Actions of 't' (0 entries)") && source.plain().contains("Lists: [Actions] On fail [On error]")
-            && clickCommands(source, ClickEvent.Action.SUGGEST_COMMAND).contains("/velocityconduit editor action add trigger.on_failure t broadcast message="),
+            && clickCommands(source, Clicks.SUGGEST_COMMAND).contains("/velocityconduit editor action add trigger.on_failure t broadcast message="),
          "the handler list is shown with buttons that address it");
       source.clear();
       run(env, source, "velocityconduit editor actions trigger.on_banana t");
@@ -1226,7 +1226,7 @@ public class M8hCheck {
 
       source.clear();
       run(env, source, "velocityconduit editor form command cc");
-      check(source.plain().contains("[Steps]") && clickCommands(source, ClickEvent.Action.RUN_COMMAND).contains("/velocityconduit editor steps cc"),
+      check(source.plain().contains("[Steps]") && clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor steps cc"),
          "the console_command form offers a [Steps] button for the steps command");
    }
 
@@ -1298,7 +1298,7 @@ public class M8hCheck {
     * Chat-adapter tests retrieve the token from the click event; console tests retrieve it from printed command text.
     */
    private static String confirmClick(FakeSource source) {
-      return clickCommands(source, ClickEvent.Action.RUN_COMMAND).stream()
+      return clickCommands(source, Clicks.RUN_COMMAND).stream()
          .filter(value -> value.startsWith(ROOT + " confirm "))
          .reduce((first, second) -> second)
          .orElse(null);
@@ -1315,7 +1315,7 @@ public class M8hCheck {
    }
 
    /** Every click value of the given action found in the rendered components (top-level and nested). */
-   private static List<String> clickCommands(FakeSource source, ClickEvent.Action action) {
+   private static List<String> clickCommands(FakeSource source, String action) {
       List<String> values = new ArrayList<>();
       for (Component message : source.messages) {
          collect(message, action, values);
@@ -1334,10 +1334,10 @@ public class M8hCheck {
       }
    }
 
-   private static void collect(Component component, ClickEvent.Action action, List<String> values) {
+   private static void collect(Component component, String action, List<String> values) {
       ClickEvent click = component.clickEvent();
-      if (click != null && click.action() == action) {
-         values.add(click.value());
+      if (click != null && Clicks.is(click, action)) {
+         values.add(Clicks.value(click));
       }
 
       for (Component child : component.children()) {

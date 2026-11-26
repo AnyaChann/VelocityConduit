@@ -2904,7 +2904,7 @@ registry:
       description: "Khi proxy tải lại cấu hình của chính nó (velocity reload). Chạy một lần cho cả proxy."
     proxy_shutdown:
       label: "Proxy sắp tắt"
-      description: "Ngay trước khi proxy dừng, khi người chơi vẫn còn online. Chạy một lần cho cả proxy; các delay sau đó có thể không kịp chạy."
+      description: "Ngay trước khi proxy dừng, khi người chơi vẫn còn online. Chạy một lần cho cả proxy; các delay sau đó có thể không kịp chạy. Cần Velocity 3.4.0 trở lên."
   eventSource:
     velocity-proxy: "Proxy Velocity"
     veloauth: "VeloAuth"

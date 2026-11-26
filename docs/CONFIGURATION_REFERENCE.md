@@ -291,6 +291,7 @@ triggers:
 
 - Conditions and limits decide before the command runs. Without `commands` the trigger reacts to every command (a warning says so when `cancel: true`).
 - A command whose arguments the client signs (`/msg`, `/me` …, 1.19.1+) cannot be stopped: Velocity would disconnect the player. It runs, the trigger still runs, and the console says so once per trigger. `/velocityconduit` and `/vc` are never stopped.
+- Velocity 3.3.0 does not say whether a command is signed, so on 3.3.0 no command is stopped: each runs, its trigger still runs, and the console says so once per trigger. Stopping commands needs Velocity 3.4.0 or newer.
 - `%command%` is the command's name; its arguments are never passed to actions.
 
 ### Backend status: `integrations.server-status` (M17F)
@@ -481,7 +482,7 @@ Runs before a player moves to another server, while their conditions still see t
 ### `brand_received`, `proxy_start`, `proxy_reload`, `proxy_shutdown` (M17i)
 
 - `on: brand_received` runs when the client reports its brand, usually just after the join; `client_brand` and `%proxy_client_brand%` are known then (they may still be empty at `join`).
-- `on: proxy_start` (once, when the proxy has started and the plugin is ready), `on: proxy_reload` (`velocity reload`) and `on: proxy_shutdown` (just before the proxy stops, while players are still online; delays after it may not finish) run once for the whole proxy, like `schedule`.
+- `on: proxy_start` (once, when the proxy has started and the plugin is ready), `on: proxy_reload` (`velocity reload`) and `on: proxy_shutdown` (just before the proxy stops, while players are still online; delays after it may not finish; needs Velocity 3.4.0 or newer) run once for the whole proxy, like `schedule`.
 
 ## Administration Commands
 

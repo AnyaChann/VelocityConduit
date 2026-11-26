@@ -455,16 +455,16 @@ public class M15dCheck {
          return out.toString();
       }
 
-      boolean click(ClickEvent.Action action) {
+      boolean click(String action) {
          for (Component message : this.messages) {
             if (hasClick(message, action)) return true;
          }
          return false;
       }
 
-      private static boolean hasClick(Component component, ClickEvent.Action action) {
+      private static boolean hasClick(Component component, String action) {
          ClickEvent click = component.clickEvent();
-         if (click != null && click.action() == action) return true;
+         if (click != null && Clicks.is(click, action)) return true;
          for (Component child : component.children()) if (hasClick(child, action)) return true;
          return false;
       }
@@ -505,7 +505,7 @@ public class M15dCheck {
          FakeSource player = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
          check(run(d, player, "weditor start") == 1, "an editor can start the web editor");
          String out = player.plain();
-         check(out.contains("[Copy link]") && player.click(ClickEvent.Action.COPY_TO_CLIPBOARD) && player.click(ClickEvent.Action.OPEN_URL), "a player gets a clickable link and a copy button");
+         check(out.contains("[Copy link]") && player.click(Clicks.COPY_TO_CLIPBOARD) && player.click(Clicks.OPEN_URL), "a player gets a clickable link and a copy button");
          check(out.contains("works once and expires in 5m 0s") && !out.contains("valid a few minutes"), "the real validity is stated");
          java.util.regex.Matcher link = java.util.regex.Pattern.compile("#pair=([A-Za-z0-9_-]+)").matcher(out);
          String token = link.find() ? link.group(1) : "";
@@ -517,12 +517,12 @@ public class M15dCheck {
          check(run(d, browseOnly, "weditor check") == 0 && browseOnly.plain().contains(EditorPermission.EDIT), "check needs the permission to open the listener");
 
          FakeSource status = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
-         check(run(d, status, "weditor status") == 1 && status.plain().contains("weditor check") && status.click(ClickEvent.Action.RUN_COMMAND), "status points to the check and gives a player a [Check] button");
+         check(run(d, status, "weditor status") == 1 && status.plain().contains("weditor check") && status.click(Clicks.RUN_COMMAND), "status points to the check and gives a player a [Check] button");
          FakeConsole consoleStatus = new FakeConsole(EditorPermission.BROWSE, EditorPermission.EDIT);
-         check(run(d, consoleStatus, "weditor status") == 1 && !consoleStatus.click(ClickEvent.Action.RUN_COMMAND), "the console gets no click events");
+         check(run(d, consoleStatus, "weditor status") == 1 && !consoleStatus.click(Clicks.RUN_COMMAND), "the console gets no click events");
 
          FakeConsole console = new FakeConsole(EditorPermission.BROWSE, EditorPermission.EDIT);
-         check(run(d, console, "weditor start") == 1 && !console.click(ClickEvent.Action.COPY_TO_CLIPBOARD) && console.plain().contains("#pair="), "the console gets the plain URL and no copy button");
+         check(run(d, console, "weditor start") == 1 && !console.click(Clicks.COPY_TO_CLIPBOARD) && console.plain().contains("#pair="), "the console gets the plain URL and no copy button");
       }
    }
 
