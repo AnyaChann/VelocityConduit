@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.1 — Runs on Velocity 3.3.0 (Release, 2026-11-26)
+
+VelocityConduit now runs on Velocity 3.3.0 as well as 3.4.0 and newer. It was checked on Velocity 3.3.0, 3.4.0, 3.5.1, 4.0.0, 4.1.1, 4.2.0 and 4.3.1, and every change is now checked on 3.3.0, 3.4.0 and 4.3.1.
+
 ### Velocity versions
 
 - **Velocity 3.3.0 is supported**, as well as 3.4.0 and newer up to 4.3.1. On 3.3.0, `proxy_shutdown` triggers do not run (the event arrived in 3.4.0), and a command trigger with `cancel: true` lets the command run, because 3.3.0 does not say whether it is signed; the console says so. `proxy_reload` triggers used to be lost on 3.3.0 together with `proxy_shutdown`; they now run.
