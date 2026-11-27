@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.4.0 — Settings follow upgrades (Release, 2026-11-27)
+
+`config.yaml` now takes in the settings each new version adds, a player can no longer slip arguments into a console command, a command's `sequence` can run commands, and Weditor can be opened without a port (experimental).
+
 ### Commands
 
 - **A command's `sequence` can run commands.** `console_command` and `player_command` now work in a typed command's actions, between messages, titles and delays, not only in triggers. A sequence with a `console_command` needs the console confirmation to save, like a trigger with one, and a player's argument cannot add arguments to the console command (see Security).
