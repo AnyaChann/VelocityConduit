@@ -59,8 +59,10 @@ assets only: Cloudflare serves the files and runs no script.
    | Project name | `velocityconduit-wiki` (the `name` in `wrangler.toml`) |
    | Production branch | `master` |
    | Root directory | `wiki-site` |
-   | Build command | `node build.mjs` |
+   | Build command | *(empty)* |
    | Deploy command | `npx wrangler deploy` |
+
+   `wrangler deploy` builds the site itself first (`[build]` in `wrangler.toml`), so the build command may stay empty.
 
 3. **Settings → Build → Build watch paths**, include: `wiki-site/*`, `docs/wiki/*`, `src/main/resources/lang/*`,
    `src/main/resources/web/*`, `tools/check/fixtures/*`, `src/main/java/com/bachcter/velocityconduit/VelocityConduit.java`.
@@ -75,7 +77,7 @@ repository, so they are there.
 cd wiki-site
 npm install
 npx wrangler login
-npm run deploy        # node build.mjs, then wrangler deploy
+npm run deploy        # wrangler deploy: runs node build.mjs, then uploads dist/
 ```
 
 ## Host it yourself (later)

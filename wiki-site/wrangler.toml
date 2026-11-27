@@ -1,5 +1,5 @@
 # M28: VelocityConduit's public Wiki (docs/M28_PUBLIC_WIKI_SCOPE.md). Static files only: no script runs on Cloudflare.
-# Build first (node build.mjs writes ./dist), then deploy. Deploy steps: wiki-site/README.md.
+# `wrangler deploy` runs node build.mjs (which writes ./dist) and then uploads it. Deploy steps: wiki-site/README.md.
 name = "velocityconduit-wiki"
 compatibility_date = "2025-01-01"
 
@@ -10,3 +10,7 @@ workers_dev = true
 
 [assets]
 directory = "./dist"
+
+# wrangler deploy (and dev) builds ./dist first, so no separate build step is needed, on Workers Builds or anywhere else.
+[build]
+command = "node build.mjs"

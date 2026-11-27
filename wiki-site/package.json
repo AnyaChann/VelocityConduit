@@ -5,8 +5,8 @@
   "description": "VelocityConduit's public Wiki as static files (docs/M28_PUBLIC_WIKI_SCOPE.md)",
   "scripts": {
     "build": "node build.mjs",
-    "deploy": "node build.mjs && wrangler deploy",
-    "dev": "node build.mjs && wrangler dev"
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
   },
   "devDependencies": {
     "wrangler": "4.168.0"
