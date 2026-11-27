@@ -145,6 +145,10 @@ public final class RelayTunnelCheck {
 
          Response listing = f.client.request("GET", "/api/commands", Map.of("Cookie", cookie), null);
          check(listing.status == 200 && listing.text().contains("builtin"), "with the cookie the API answers: the commands are listed");
+         Response session = f.client.request("GET", "/api/session", Map.of("Cookie", cookie), null);
+         check(session.status == 200 && session.text().contains("\"connection\":{\"via\":\"relay\",\"address\":\"" + RELAY + "\"}")
+            && session.text().contains("\"signedInAgoMs\":") && session.text().contains("\"maxLifetimeMs\":"),
+            "the session says it came through the relay, and when it signed in (the Configs tab's Sign-in section)");
          Response noCsrf = f.client.request("POST", "/api/session/extend", Map.of("Cookie", cookie, "Content-Type", "application/json"), "{}");
          check(noCsrf.status == 403, "a change without the CSRF token is refused, as on the listener");
          Response withCsrf = f.client.request("POST", "/api/session/extend", Map.of("Cookie", cookie, "Content-Type", "application/json", "X-CSRF-Token", csrf), "{}");

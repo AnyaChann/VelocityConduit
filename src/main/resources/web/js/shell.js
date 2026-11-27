@@ -244,6 +244,7 @@ function loadSession() {
     // A page reload (F5) loses the in-memory CSRF token; the session view restores it so POSTs keep working.
     if (body.csrfToken) state.csrf = body.csrfToken;
     state.session = body;
+    state.sessionReceivedAt = Date.now();
     gateRetryAttempt = 0;
     cancelGateRetry();
     scheduleSessionWarning();

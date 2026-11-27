@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Configs tab opens with your sign-in.** A read-only **Sign-in** section shows who is signed in (the console, or a player with their UUID), what they may do, whether the page came through the relay or this proxy's listener, when the session started, when it ends if left idle and the 8-hour limit. **+15 minutes** extends the session and **Sign out** ends it. The **Web editor connection & security** group now also shows `editor.web.mode` and the relay in use.
+- **Vietnamese Wiki**: every page reworded to read naturally and to use the same words as the Vietnamese interface (Cấu hình, trình chỉnh sửa, Luồng, Tích hợp…).
+
 ## 1.4.2 — Weditor opens through the relay (Release, 2026-11-27)
 
 `/velocityconduit weditor` alone now opens Weditor through the relay, with no port to open; `weditor mode local` keeps the old way.

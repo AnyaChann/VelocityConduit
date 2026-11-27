@@ -252,6 +252,8 @@ public final class EditorService {
       webValues.put("allow-insecure-http", web.allowInsecureHttp());
       webValues.put("trusted-proxies", web.trustedProxies());
       webValues.put("short-code", web.shortCode());
+      webValues.put("mode", web.mode());
+      webValues.put("relay", web.relayConfigured() ? web.relayUrl() : "off");
 
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("fingerprint", fingerprint);

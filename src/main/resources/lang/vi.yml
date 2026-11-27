@@ -324,6 +324,27 @@ wiki:
       summary: "Cấu hình mẫu đầy đủ có chú thích."
 
 configs:
+  session:
+    title: "Phiên đăng nhập"
+    intro: "Ai đang dùng Weditor và phiên này còn bao lâu. Chỉ để xem: không có gì ở đây được ghi vào config.yaml."
+    who: "Đăng nhập với"
+    console: "console của proxy"
+    player: "người chơi ({id})"
+    permissions: "Quyền"
+    perm:
+      browse: "xem"
+      edit: "chỉnh sửa"
+      privileged: "hành động đặc quyền"
+    connection: "Kết nối"
+    viaRelay: "qua relay {address}, mã hoá đầu-cuối"
+    viaLocal: "tới cổng của proxy tại {address}"
+    signedIn: "Đăng nhập"
+    signedInAt: "lúc {time} (cách đây {ago})"
+    ends: "Phiên kết thúc"
+    endsValue: "sau {time} nếu không dùng trang; mọi thao tác đều gia hạn"
+    limit: "Giới hạn đăng nhập"
+    limitValue: "{hours} giờ kể từ lúc đăng nhập; còn {time}"
+    extend: "+15 phút"
   field:
     languageDefault: "Ngôn ngữ mặc định"
     languageDefaultHelp: "Ngôn ngữ của chữ trong chat và console do plugin tạo (trình chỉnh sửa, phản hồi của /velocityconduit). Tin nhắn trong lệnh và trigger của bạn không bao giờ bị dịch."
@@ -355,6 +376,8 @@ configs:
     allowInsecureHttp: "Cho phép http thuần trên địa chỉ công khai"
     trustedProxies: "Reverse proxy tin cậy"
     shortCode: "Mã đăng nhập ngắn"
+    mode: "Cách /velocityconduit weditor mở"
+    relay: "Relay"
   on: "Bật"
   off: "Tắt"
   loading: "Đang tải cấu hình…"

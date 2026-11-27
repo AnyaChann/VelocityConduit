@@ -2,6 +2,21 @@
 
 The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`. It exists only in Weditor; the in-game chat editor and the console do not offer it.
 
+## Sign-in
+
+The tab opens with who is using Weditor and how long this session lasts. It is read only: nothing there is written to `config.yaml`.
+
+| Row | Shows |
+|---|---|
+| Signed in as | the proxy console, or a player (with their UUID) |
+| Permissions | view, edit, privileged actions |
+| Connection | through the relay (its address, encrypted end to end), or to this proxy's listener (its address) |
+| Signed in | when, and how long ago |
+| Session ends | how long is left if the page is not used; any use renews it |
+| Sign-in limit | 8 hours after sign-in, and how long is left |
+
+**+15 minutes** extends the session like the **+** beside the clock; **Sign out** ends it at once.
+
 ## Supported settings
 
 | YAML path | Allowed values | Default |
@@ -33,7 +48,7 @@ To change these values:
 
 1. Edit `config.yaml` directly on the server.
 2. Run `/velocityconduit reload`. A change to the bind address or port stops the running listener.
-3. Run `/velocityconduit weditor start` for a new link.
+3. Run `/velocityconduit weditor` for a new link.
 
 ## Not here on purpose
 

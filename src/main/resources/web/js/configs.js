@@ -28,7 +28,7 @@ var CONFIG_WEB_FIELDS = [
   ["session-ttl", "configs.web.sessionTtl"], ["pairing-ttl", "configs.web.pairingTtl"], ["apply-ttl", "configs.web.applyTtl"],
   ["idle-timeout", "configs.web.idleTimeout"], ["allow-lan-http", "configs.web.allowLanHttp"], ["lan-hosts", "configs.web.lanHosts"],
   ["allow-insecure-http", "configs.web.allowInsecureHttp"], ["trusted-proxies", "configs.web.trustedProxies"],
-  ["short-code", "configs.web.shortCode"]
+  ["short-code", "configs.web.shortCode"], ["mode", "configs.web.mode"], ["relay", "configs.web.relay"]
 ];
 
 function showConfigs() {
@@ -407,6 +407,62 @@ function renderReadOnlyWebGroup(snapshot) {
   return group;
 }
 
+// The sign-in section (first in the tab): who is signed in, with which permissions, how this page reaches the proxy and
+// how long the session lasts. Read only: it shows GET /api/session and the session clock, and writes nothing to config.yaml.
+function sessionSpan(ms) {
+  var minutes = Math.max(0, Math.round(ms / 60000));
+  var hours = Math.floor(minutes / 60);
+  return hours > 0 ? hours + "h " + (minutes % 60 < 10 ? "0" : "") + (minutes % 60) + "m" : minutes + "m";
+}
+
+function renderSessionGroup() {
+  var body = state.session;
+  if (!body || !state.actor) return null;
+  var actor = state.actor;
+  var group = el("section", { class: "config-group config-session", "aria-labelledby": "config-session-title" });
+  group.appendChild(el("div", { class: "config-session-head" }, [
+    el("h3", { id: "config-session-title", text: t("configs.session.title") }),
+    el("span", { class: "badge", text: t("configs.readOnlyBadge") })
+  ]));
+  group.appendChild(el("p", { class: "muted", text: t("configs.session.intro") }));
+  var list = el("dl", { class: "config-readonly-list config-session-list" });
+  function row(label, value, mono) {
+    list.appendChild(el("dt", { text: label }));
+    list.appendChild(el("dd", { class: mono ? "mono" : "", text: value }));
+  }
+  row(t("configs.session.who"), actor.console ? t("configs.session.console") : t("configs.session.player", { id: String(actor.id || "?") }));
+  var names = { "velocityconduit.editor.browse": t("configs.session.perm.browse"), "velocityconduit.editor.edit": t("configs.session.perm.edit"),
+    "velocityconduit.editor.privileged": t("configs.session.perm.privileged") };
+  var held = (state.permissions || []).map(function (node) { return names[node] || node; });
+  row(t("configs.session.permissions"), held.length ? held.join(", ") : t("configs.none"));
+  var connection = body.connection || {};
+  if (connection.via) {
+    var address = { address: connection.address || "" };
+    row(t("configs.session.connection"), connection.via === "relay" ? t("configs.session.viaRelay", address) : t("configs.session.viaLocal", address));
+  }
+  var timing = body.timing || {};
+  // Wall-clock times (Date.now) here; the session clock's deadline below is on nowMs(), and the two never mix.
+  var received = state.sessionReceivedAt || Date.now();
+  if (typeof timing.signedInAgoMs === "number") {
+    var at = received - timing.signedInAgoMs;
+    var clock;
+    try { clock = new Date(at).toLocaleTimeString(I18N.locale, { hour: "2-digit", minute: "2-digit" }); } catch (e) { clock = ""; }
+    row(t("configs.session.signedIn"), t("configs.session.signedInAt", { time: clock, ago: sessionSpan(Date.now() - at) }));
+  }
+  var deadline = typeof sessionDeadline === "function" ? sessionDeadline() : null;
+  if (deadline) row(t("configs.session.ends"), t("configs.session.endsValue", { time: sessionSpan(deadline.endsAt - nowMs()) }));
+  if (typeof timing.maxLifetimeMs === "number" && typeof timing.hardRemainingMs === "number") {
+    var hardLeft = timing.hardRemainingMs - (Date.now() - received);
+    row(t("configs.session.limit"), t("configs.session.limitValue", { hours: Math.round(timing.maxLifetimeMs / 3600000), time: sessionSpan(hardLeft) }));
+  }
+  group.appendChild(list);
+  group.appendChild(el("div", { class: "config-session-actions" }, [
+    withIcon(el("button", { type: "button", class: "link btn-sm", text: t("configs.session.extend"), onclick: function () { staySignedIn(); setTimeout(renderConfigs, 600); } }), "clock"),
+    withIcon(el("button", { type: "button", class: "link btn-sm", text: t("session.signOut"), onclick: logout }), "signOut")
+  ]));
+  return group;
+}
+
 var configIntegrationsOpen = false;
 
 // M16f: a read-only list of the integrations (the proxy itself and other plugins such as VeloAuth). Nothing here can
@@ -541,6 +597,9 @@ function renderConfigs() {
   } else if (state.configDraft && !state.configReview) {
     host.appendChild(el("div", { class: "config-banner", text: t("configs.banner.savedDraft") }));
   }
+
+  var signIn = renderSessionGroup();
+  if (signIn) host.appendChild(signIn);
 
   host.appendChild(el("section", { id: "configs-review", class: "configs-review hidden", "aria-labelledby": "configs-review-title" }));
 

@@ -496,7 +496,8 @@ function sessionTiming(session) {
   var hard = MODE === "limit" ? 90000 : 8 * 60 * 60 * 1000 - (Date.now() - (session.created || Date.now()));
   // "+" (M15d): time added to this session, at most an hour ahead in all, like WebSessions.extend.
   var extra = Math.min(session.extraMs || 0, 3600000 - ttl);
-  var timing = { sessionTtlMs: ttl, idleTimeoutMs: 900000, sessionRemainingMs: Math.min(ttl + Math.max(0, extra), Math.max(0, hard)), idleRemainingMs: 900000 + Math.max(0, extra), hardRemainingMs: Math.max(0, hard) };
+  var timing = { sessionTtlMs: ttl, idleTimeoutMs: 900000, sessionRemainingMs: Math.min(ttl + Math.max(0, extra), Math.max(0, hard)), idleRemainingMs: 900000 + Math.max(0, extra), hardRemainingMs: Math.max(0, hard),
+    signedInAgoMs: Math.max(0, Date.now() - (session.created || Date.now())), maxLifetimeMs: 8 * 60 * 60 * 1000 };
   if (draft && MODE !== "nodrafttiming") timing.draftRemainingMs = draftRemaining();
   return timing;
 }
@@ -1194,7 +1195,7 @@ http.createServer(function (req, res) {
       if (p === "/api/session") {
         return send(res, 200, { actor: { console: false, id: "069f3c1a-0000-0000-0000-000000000000" }, csrfToken: session.csrf,
           permissions: session.role === "editor" ? ["velocityconduit.editor.edit"] : [], draft: pub(draft), triggerEvents: TRIGGER_EVENTS,
-          timing: sessionTiming(session) });
+          timing: sessionTiming(session), connection: { via: "local", address: "http://localhost:" + PORT } });
       }
       if (p === "/api/session/extend" && req.method === "POST") {
         // A stand-in for WebServer.handleExtend: +15 minutes, never more than an hour in total, nothing at the sign-in cap.

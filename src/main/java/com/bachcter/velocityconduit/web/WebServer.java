@@ -1718,6 +1718,12 @@ public final class WebServer {
       out.put("triggerEvents", this.browser.triggerSchema().eventIds());
       out.put("csrfToken", session.csrfToken());
       out.put("timing", this.timing(session, actor));
+      // The Configs tab's sign-in section: how this page reaches the proxy. Read-only.
+      Map<String, Object> connection = new LinkedHashMap<>();
+      boolean relayed = exchange instanceof TunnelExchange;
+      connection.put("via", relayed ? WebConfig.MODE_RELAY : WebConfig.MODE_LOCAL);
+      connection.put("address", relayed ? this.config().relayUrl() : this.config().baseUrl());
+      out.put("connection", connection);
       this.send(exchange, 200, out, null);
    }
 
@@ -1732,6 +1738,8 @@ public final class WebServer {
       timing.put("sessionRemainingMs", this.sessions.remainingMillis(session));
       timing.put("idleRemainingMs", Math.max(0L, this.idleMillisRemaining()));
       timing.put("hardRemainingMs", this.sessions.hardRemainingMillis(session));
+      timing.put("signedInAgoMs", this.sessions.ageMillis(session));
+      timing.put("maxLifetimeMs", this.sessions.maxLifetimeMillis());
       // M15c.4: how long the actor's draft survives without activity; absent when there is no draft.
       java.util.OptionalLong draftLeft = this.browser.draftRemainingMillis(actor);
       if (draftLeft.isPresent()) timing.put("draftRemainingMs", draftLeft.getAsLong());

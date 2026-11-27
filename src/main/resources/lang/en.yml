@@ -326,6 +326,27 @@ wiki:
       summary: "Complete, commented example configurations."
 
 configs:
+  session:
+    title: "Sign-in"
+    intro: "Who is using Weditor and how long this session lasts. Read only: nothing here is written to config.yaml."
+    who: "Signed in as"
+    console: "the proxy console"
+    player: "a player ({id})"
+    permissions: "Permissions"
+    perm:
+      browse: "view"
+      edit: "edit"
+      privileged: "privileged actions"
+    connection: "Connection"
+    viaRelay: "through the relay {address}, encrypted end to end"
+    viaLocal: "to this proxy's listener at {address}"
+    signedIn: "Signed in"
+    signedInAt: "at {time} ({ago} ago)"
+    ends: "Session ends"
+    endsValue: "in {time} if the page is not used; any use renews it"
+    limit: "Sign-in limit"
+    limitValue: "{hours} hours after sign-in; {time} left"
+    extend: "+15 minutes"
   field:
     languageDefault: "Default language"
     languageDefaultHelp: "Language of the plugin's own chat and console text (the editor and /velocityconduit replies). Your own command and trigger messages are never translated."
@@ -357,6 +378,8 @@ configs:
     allowInsecureHttp: "Allow plain http on a public address"
     trustedProxies: "Trusted reverse proxies"
     shortCode: "Short sign-in code"
+    mode: "How /velocityconduit weditor opens it"
+    relay: "Relay"
   on: "On"
   off: "Off"
   loading: "Loading configuration…"

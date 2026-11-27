@@ -395,7 +395,7 @@ waitForServer(function () { (async () => {
   }
   await page.click('.wiki-nav-item[data-wiki-page="configs"]');
   await page.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
-  check(await page.locator('#wiki-article table.wiki-table').count() === 1 && await page.locator('#wiki-article .wiki-page-toc a').count() >= 3, 'a page renders its table and an on-this-page list');
+  check(await page.locator('#wiki-article table.wiki-table').count() >= 1 && await page.locator('#wiki-article .wiki-page-toc a').count() >= 3, 'a page renders its tables and an on-this-page list');
   await page.locator('#wiki-article a.wiki-link:has-text("Message formats")').first().click();
   await page.waitForFunction(() => /Message formats/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.wiki-nav-item.active').getAttribute('data-wiki-page') === 'text-formats', 'an in-page link opens the linked page and marks it in the index');
@@ -794,6 +794,25 @@ waitForServer(function () { (async () => {
     try { await kp.waitForFunction(() => !/Locked/.test((document.getElementById('configs-bar-status') || {}).textContent || ''), null, { timeout: 3000 }); } catch (e) { unlocked = false; }
     check(unlocked && await kp.locator('.config-banner').filter({ hasText: 'draft is open' }).count() === 0,
       'discarding the draft while Configs is open unlocks Configs without a Refresh', await kp.locator('#configs-bar-status').textContent());
+
+    // The sign-in section: who, permissions, the connection, when, and how long; read only, with + and Sign out.
+    const signIn = await kp.evaluate(() => {
+      const box = document.querySelector('.config-session');
+      if (!box) return null;
+      const rows = {};
+      const dts = box.querySelectorAll('dt');
+      Array.prototype.forEach.call(dts, (dt) => { rows[dt.textContent.trim()] = dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : ''; });
+      return { first: box.parentElement.firstElementChild.nextElementSibling === box || box.previousElementSibling.classList.contains('configs-head') || box.previousElementSibling.classList.contains('config-banner'),
+        rows, buttons: Array.prototype.map.call(box.querySelectorAll('button'), (b) => b.textContent.trim()), editable: box.querySelectorAll('input, select, textarea').length };
+    });
+    check(signIn && signIn.first, 'Configs opens with a Sign-in section, before the settings');
+    check(signIn && /a player \(069f3c1a/.test(signIn.rows['Signed in as'] || '') && signIn.rows['Permissions'] === 'edit',
+      'it names who is signed in and their permissions', JSON.stringify(signIn && signIn.rows));
+    check(signIn && /listener at http:\/\/localhost:\d+/.test(signIn.rows['Connection'] || '') && /^at \d/.test(signIn.rows['Signed in'] || ''),
+      'it says how the page reaches the proxy and when the sign-in was', JSON.stringify(signIn && signIn.rows));
+    check(signIn && /^in \d/.test(signIn.rows['Session ends'] || '') && /^8 hours after sign-in; [5-8]h \d\dm left$/.test(signIn.rows['Sign-in limit'] || ''),
+      'it says when the session ends and how long the sign-in limit leaves', JSON.stringify(signIn && signIn.rows));
+    check(signIn && signIn.editable === 0 && signIn.buttons.join() === '+15 minutes,Sign out', 'it is read only, with + and Sign out', JSON.stringify(signIn));
     await kctx.close();
   }
 

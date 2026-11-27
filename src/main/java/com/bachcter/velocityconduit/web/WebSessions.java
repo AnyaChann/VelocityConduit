@@ -293,6 +293,16 @@ public final class WebSessions {
       return session == null ? 0L : Math.max(0L, session.expiresAt() - this.now());
    }
 
+   /** How long ago {@code session} signed in (the Configs tab shows it). */
+   public long ageMillis(Session session) {
+      return Math.max(0L, this.now() - session.createdAt());
+   }
+
+   /** The longest a session lasts after its sign-in, however often it is renewed. */
+   public long maxLifetimeMillis() {
+      return this.maxLifetimeMillis;
+   }
+
    /** Milliseconds until the absolute sign-in cap, after which renewal can no longer extend the session. Never negative. */
    public long hardRemainingMillis(Session session) {
       return session == null ? 0L : Math.max(0L, session.createdAt() + this.maxLifetimeMillis - this.now());
