@@ -957,6 +957,8 @@ function renderTriggerSettings(t, name) {
   var pickerOpen = !(t.events || []).length || !!(state.openFolds && state.openFolds[openKey]);
   var pickerInline = !(t.events || []).length;
   var replaceTarget = state.eventReplace && state.eventReplace.name === name && current[state.eventReplace.event] ? state.eventReplace.event : null;
+  // the chip drawn as being picked by the last renderChosen (a redraw of the page restores it without a turn)
+  var chipPickingShown = pickerOpen ? replaceTarget : null;
   var showLocked = false;
   var chips = el("ul", { id: "trigger-event-chips", class: "event-chips", "aria-label": i18nT("ui.events.chosen") });
   var toggle = el("button", { type: "button", id: "trigger-events-toggle", class: "event-toggle", "aria-controls": "trigger-event-picker", "aria-haspopup": "true" });
@@ -1078,6 +1080,10 @@ function renderTriggerSettings(t, name) {
   function renderChosen(selected) {
     chips.textContent = "";
     chips.classList.toggle("event-chips-many", selected.length > 1);
+    // The chips are drawn again on every change, so a chip that starts or stops being picked is drawn as it was and then
+    // switched: its caret turns like the command type picker's, instead of appearing already turned.
+    var picking = pickerOpen ? replaceTarget : null;
+    var switched = [];
     selected.forEach(function (event) {
       var meta = info[event] || {};
       var remove = el("button", { type: "button", class: "event-chip-remove", text: "\u00d7",
@@ -1100,10 +1106,19 @@ function renderTriggerSettings(t, name) {
         if (pickerOpen && replaceTarget === event) { closePicker(event); return; }
         openPicker(event);
       });
-      chips.appendChild(el("li", { class: "event-chip" + (pickerOpen && replaceTarget === event ? " is-picking" : ""), dataset: { event: event } }, [
+      var wasPicking = chipPickingShown === event;
+      var chipItem = el("li", { class: "event-chip" + (wasPicking ? " is-picking" : ""), dataset: { event: event } }, [
         pick, wikiReferenceLink("trigger-events", event), remove
-      ]));
+      ]);
+      chips.appendChild(chipItem);
+      if (wasPicking !== (picking === event)) switched.push(chipItem);
     });
+    chipPickingShown = picking;
+    if (switched.length) {
+      // drawn in the old state first (one style pass), then switched, so the transition runs
+      if (chips.isConnected) void chips.offsetWidth;
+      switched.forEach(function (chipItem) { chipItem.classList.toggle("is-picking"); });
+    }
     if (!selected.length) chips.appendChild(el("li", { class: "event-chip-empty muted", text: i18nT("ui.events.none") }));
 
     anyNote.textContent = selected.length > 1 ? i18nT("ui.events.anyOf") : "";

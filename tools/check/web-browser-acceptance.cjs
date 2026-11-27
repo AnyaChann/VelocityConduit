@@ -1666,10 +1666,18 @@ waitForServer(function () { (async () => {
     // let the redraw that follows the last tick settle first, so only the opening of the list is measured
     await gp.waitForTimeout(800);
     const topBefore = await limitsTop();
+    // the chips are drawn again when the list opens: the caret must still turn (a transition, measured at once since it
+    // is short), like the command type chip's. This context asks for reduced motion, which turns transitions off (as it
+    // should), so motion is allowed for this one click.
+    await gp.emulateMedia({ reducedMotion: 'no-preference' });
     await joinPick.click();
+    const caretTurns = await gp.evaluate(() => { const caret = document.querySelector('#trigger-event-chips .event-chip.is-picking .event-chip-caret');
+      return !!caret && caret.getAnimations().some(a => a.transitionProperty === 'transform'); });
+    await gp.emulateMedia({ reducedMotion: 'reduce' });
     check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search'
           && /Replace "A player joins"/.test(await gp.locator('#trigger-event-picker-title').innerText()) && await joinPick.getAttribute('aria-expanded') === 'true',
       'picker: a chip opens the list to replace its event, with the cursor in the search box');
+    check(caretTurns, 'picker: the chip\'s caret turns as the list opens');
     check(await limitsTop() === topBefore, 'picker: the open list floats, so the settings below do not move', topBefore + ' -> ' + await limitsTop());
     const listBox = await gp.evaluate(() => { const scroll = document.querySelector('.event-picker-scroll'); return { h: Math.round(document.getElementById('trigger-event-picker').getBoundingClientRect().height), scrolls: scroll.scrollHeight > scroll.clientHeight }; });
     check(listBox.h <= 460 && listBox.scrolls, 'picker: the list has a fixed height and scrolls inside', JSON.stringify(listBox));
