@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.4.3 — A public Wiki, and your sign-in in Configs (Release, 2026-11-27)
+
+The Wiki can be read without a proxy, on its own site that the relay links to; the Configs tab shows who is signed in and for how long; the Vietnamese Wiki reads naturally.
+
 - **A public Wiki, linked from the relay** (M28, experimental). The Wiki can now be read without signing in to a proxy:
   `wiki-site/` builds it as plain static files (every page in English and Vietnamese, the reference pages and the
   step-by-step guides from the plugin itself) that any web server can host. The relay's `/wiki` leads there
@@ -9,7 +13,6 @@
   site, never the relay's origin. The step-by-step guides now say `/velocityconduit weditor` instead of `weditor start`.
 - **A trigger's event chip turns its arrow** when its list opens and closes, like the command type picker. It used to
   appear already turned.
-
 - **The Configs tab opens with your sign-in.** A read-only **Sign-in** section shows who is signed in (the console, or a player with their UUID), what they may do, whether the page came through the relay or this proxy's listener, when the session started, when it ends if left idle and the 8-hour limit. **+15 minutes** extends the session and **Sign out** ends it. The **Web editor connection & security** group now also shows `editor.web.mode` and the relay in use.
 - **Vietnamese Wiki**: every page reworded to read naturally and to use the same words as the Vietnamese interface (Cấu hình, trình chỉnh sửa, Luồng, Tích hợp…).
 
