@@ -85,6 +85,45 @@ export function withinBudget(meter, now) {
   return meter.count <= CLIENT_FRAMES_PER_WINDOW;
 }
 
+// M28: the relay leads to the public Wiki (docs/M28_PUBLIC_WIKI_SCOPE.md). The Wiki is its own site: nothing of it runs
+// on this origin, whose page holds the end-to-end key. Ids follow the Wiki's own rules (WIKI_PAGE_ID and LOCALE_CODE in
+// Weditor), so nothing from the request reaches the redirect but a-z, 0-9 and "-".
+const WIKI_PAGE = /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/;
+const WIKI_LANG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/;
+
+/** The configured Wiki address, or null: absolute https (http only on this machine), no fragment, no credentials. */
+export function wikiBase(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  let url;
+  try { url = new URL(raw.trim()); } catch (ignored) { return null; }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (!(url.protocol === "https:" || (url.protocol === "http:" && local))) return null;
+  if (url.hash || url.username || url.password) return null;
+  return url;
+}
+
+/**
+ * The answer to a request under /wiki: {status: 302, location} or {status: 404, text}; null when the path is not the
+ * Wiki's. /wiki goes to WIKI_URL, /wiki/<page> to its page, /wiki/<lang>/<page> to the page in that language.
+ */
+export function wikiRedirect(pathname, wikiUrl) {
+  if (pathname !== "/wiki" && !pathname.startsWith("/wiki/")) return null;
+  const base = wikiBase(wikiUrl);
+  if (!base) return { status: 404, text: "This relay has no Wiki address: set WIKI_URL to the Wiki's https:// address." };
+  const parts = pathname.slice("/wiki".length).split("/").filter(Boolean);
+  let lang = null;
+  let page = null;
+  if (parts.length === 1 && WIKI_PAGE.test(parts[0])) page = parts[0];
+  else if (parts.length === 2 && WIKI_LANG.test(parts[0]) && WIKI_PAGE.test(parts[1])) [lang, page] = parts;
+  else if (parts.length) return { status: 404, text: "No such Wiki address. The Wiki is at /wiki." };
+  const target = new URL(base.href);
+  if (lang) target.searchParams.set("lang", lang);
+  if (page) target.hash = page;
+  return { status: 302, location: target.href };
+}
+
+export const WIKI_HEADERS = { "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" };
+
 /**
  * Security headers of the loader page. Weditor's own scripts and styles arrive as blob: URLs from the tunnel. Every proxy
  * that uses one relay shares its origin, so no page may register a service worker there (worker-src 'none').

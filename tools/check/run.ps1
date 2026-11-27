@@ -9,7 +9,8 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs: the real Weditor page in Chromium
 #     against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
-#     the real page through the local relay against the plugin's web server with no listener (optional: + ws)
+#     the real page through the local relay against the plugin's web server with no listener (optional: + ws);
+#     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
 #                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
 #                            with the same compiled classes
@@ -176,6 +177,9 @@ try {
       $env:VC_RELAY_JAVA_CP = "$cp4;$outChecks"
       & node (Join-Path $PSScriptRoot 'web-relay-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Fail 'relay acceptance' }
+      # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it
+      & node (Join-Path $PSScriptRoot 'wiki-site-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'wiki site acceptance' }
    } else {
       Write-Host 'SKIP browser acceptance: node not on PATH'
    }

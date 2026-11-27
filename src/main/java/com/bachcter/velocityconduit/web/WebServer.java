@@ -1001,6 +1001,14 @@ public final class WebServer {
          return;
       }
 
+      this.send(exchange, 200, helpPayload(), null);
+   }
+
+   /**
+    * The Wiki's step-by-step page, in English (M10e). Weditor shows the reader's language by looking each text up; the
+    * public Wiki (M28) gets the same body from a fixture the checks export and keep current.
+    */
+   public static Map<String, Object> helpPayload() {
       Map<String, Object> body = new LinkedHashMap<>();
       body.put("quickStart", List.of(
          helpText("help.api.quick1"),
@@ -1121,7 +1129,7 @@ public final class WebServer {
          helpText("help.api.safety5"),
          helpText("help.api.safety6")
       ));
-      this.send(exchange, 200, body, null);
+      return body;
    }
 
    /** Help text from the English catalog; Weditor shows the reader's language by looking the text up there. */

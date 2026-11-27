@@ -4,6 +4,8 @@
 //   node relay/test/local-relay.mjs [port]          -> prints "relay listening on http://127.0.0.1:<port>"
 //   import { startLocalRelay } from "./local-relay.mjs"  -> { url, close(), tamper(on) }
 //
+// The Wiki address (M28, /wiki) is the option wikiUrl, else the WIKI_URL environment variable, as on the Worker.
+//
 // tamper(true) flips one bit in every frame from a client to the host, like a relay that alters what it carries.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -12,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DATA, JOINED, LEFT, LOADER_HEADERS, MAX_CLIENTS, MAX_FRAME_BYTES,
-  fromHost, newClientId, notice, parseSocketPath, sha256Hex, toHost, withinBudget,
+  WIKI_HEADERS, fromHost, newClientId, notice, parseSocketPath, sha256Hex, toHost, wikiRedirect, withinBudget,
 } from "../src/channel-core.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,7 +22,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { WebSocketServer } = require("ws");
 
-export function startLocalRelay(port = 0) {
+export function startLocalRelay(port = 0, options = {}) {
+  const wikiUrl = options.wikiUrl !== undefined ? options.wikiUrl : process.env.WIKI_URL;
   const loaderHtml = readFileSync(join(here, "../src/loader.html"), "utf8");
   const loaderScript = readFileSync(join(here, "../src/loader.client.js"), "utf8");
   const channels = new Map(); // channel -> { hostHash, host, clients: Map<id, ws> }
@@ -36,6 +39,14 @@ export function startLocalRelay(port = 0) {
     if (url.pathname === "/health") {
       response.writeHead(200, { "Content-Type": "text/plain" });
       response.end("ok");
+      return;
+    }
+    const wiki = wikiRedirect(url.pathname, wikiUrl);
+    if (wiki) {
+      response.writeHead(wiki.status, wiki.location
+        ? { ...WIKI_HEADERS, Location: wiki.location }
+        : { ...WIKI_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
+      response.end(wiki.location ? undefined : wiki.text);
       return;
     }
     response.writeHead(200, { ...LOADER_HEADERS, "Content-Type": "text/html; charset=utf-8" });

@@ -354,6 +354,20 @@ public final class M17ReferenceCheck {
       }
 
       check(same, "tools/check/fixtures/reference-catalog.json matches the catalogue (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
+
+      // M28: the public Wiki's step-by-step page is this body, so it is exported and kept current the same way.
+      Map<String, Object> help = com.bachcter.velocityconduit.web.WebServer.helpPayload();
+      check(!((List<?>) help.get("workflows")).isEmpty() && !Json.write(help).contains("help.api."), "the help body is English text, not message keys");
+      Path helpFixture = Path.of("tools/check/fixtures/help.json");
+      String helpExpected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
+         .toJson(com.google.gson.JsonParser.parseString(Json.write(help))) + "\n";
+      boolean helpSame = Files.isRegularFile(helpFixture) && Files.readString(helpFixture, StandardCharsets.UTF_8).equals(helpExpected);
+      if (!helpSame && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
+         Files.writeString(helpFixture, helpExpected, StandardCharsets.UTF_8);
+         helpSame = true;
+      }
+
+      check(helpSame, "tools/check/fixtures/help.json matches the help body (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
    }
 
    private static List<String> ids(List<Map<String, Object>> items) {

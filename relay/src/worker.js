@@ -3,7 +3,7 @@
 // sealed end to end with a key that only the link's #fragment carries.
 import {
   CHANNEL_LIFETIME_MS, DATA, JOINED, LEFT, LOADER_HEADERS, MAX_CLIENTS, MAX_FRAME_BYTES,
-  fromHost, newClientId, notice, parseSocketPath, sha256Hex, toHost, withinBudget,
+  WIKI_HEADERS, fromHost, newClientId, notice, parseSocketPath, sha256Hex, toHost, wikiRedirect, withinBudget,
 } from "./channel-core.js";
 import loaderHtml from "./loader.html";
 import loaderScript from "./loader.client.js";
@@ -25,6 +25,13 @@ export default {
       return new Response(loaderScript, { headers: { ...LOADER_HEADERS, "Content-Type": "text/javascript; charset=utf-8" } });
     }
     if (url.pathname === "/health") return new Response("ok", { headers: { "Content-Type": "text/plain" } });
+    // M28: the public Wiki is its own site; /wiki leads there (WIKI_URL in wrangler.toml).
+    const wiki = wikiRedirect(url.pathname, env.WIKI_URL);
+    if (wiki) {
+      return wiki.location
+        ? new Response(null, { status: wiki.status, headers: { ...WIKI_HEADERS, Location: wiki.location } })
+        : new Response(wiki.text, { status: wiki.status, headers: { ...WIKI_HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
+    }
     // Any other path is a page of Weditor the browser reloaded (its navigation rewrites the address): start over.
     return new Response(loaderHtml, { headers: { ...LOADER_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
   },

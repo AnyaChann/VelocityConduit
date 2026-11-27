@@ -8,6 +8,11 @@ compatibility_date = "2025-01-01"
 routes = [{ pattern = "relay.2c2tmc.io.vn", custom_domain = true }]
 workers_dev = true
 
+# M28: /wiki on the relay redirects here (docs/M28_PUBLIC_WIKI_SCOPE.md). The public Wiki is its own site
+# (wiki-site/), never this origin. Change it with the domain; remove it and /wiki answers 404.
+[vars]
+WIKI_URL = "https://wiki.2c2tmc.io.vn"
+
 # The loader page and its script are served as text, not run here.
 [[rules]]
 type = "Text"

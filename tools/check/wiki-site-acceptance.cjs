@@ -1,0 +1,260 @@
+"use strict";
+
+// M28 public Wiki acceptance (optional tool, like web-relay-acceptance.cjs). See docs/M28_PUBLIC_WIKI_SCOPE.md.
+//
+// 1. Builds wiki-site/ into a temporary folder and checks what it wrote.
+// 2. Serves it with the headers of its own _headers file (so its CSP is enforced) and opens it in a real Chromium:
+//    pages, languages, the reference and help pages, search, the address, the theme; nothing outside the site is asked
+//    for, no /api/ request, no script error. axe-core is used when present.
+// 3. Starts the local relay (relay/test/local-relay.mjs) pointed at it: /wiki redirects as M28a says, refuses what it
+//    must, and the relay's own page links to the Wiki.
+//
+// Needs `playwright` (with a Chromium) and `ws`, found through NODE_PATH. When one is missing it prints SKIP and exits 0.
+
+var path = require("path");
+var fs = require("fs");
+var os = require("os");
+var cp = require("child_process");
+var http = require("http");
+var url = require("url");
+var vm = require("vm");
+
+function skip(reason) { console.log("SKIP wiki site acceptance: " + reason); process.exit(0); }
+
+var playwright;
+try { playwright = require("playwright"); } catch (e) { skip("playwright is not installed (set NODE_PATH to a folder that has it)"); }
+try { require.resolve("ws"); } catch (e) { skip("ws is not installed (set NODE_PATH to a folder that has it)"); }
+var axeSource = null;
+try { axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"); } catch (e) { /* axe checks are skipped */ }
+
+var root = path.resolve(__dirname, "..", "..");
+var results = [];
+function check(ok, name, extra) { results.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (extra && !ok ? "  -> " + extra : "")); }
+
+// ---- 1. build ----
+
+var out = fs.mkdtempSync(path.join(os.tmpdir(), "vc-wiki-site-"));
+var build = cp.spawnSync(process.execPath, [path.join(root, "wiki-site", "build.mjs"), out], { cwd: root, encoding: "utf8" });
+check(build.status === 0, "wiki-site/build.mjs builds the site", (build.stderr || "") + (build.stdout || ""));
+if (build.status !== 0) { console.log("\nwiki site acceptance: build failed"); process.exit(1); }
+console.log("  " + build.stdout.trim());
+
+function exists(rel) { return fs.existsSync(path.join(out, rel)); }
+var english = JSON.parse(fs.readFileSync(path.join(out, "i18n", "en.json"), "utf8"));
+var languageIndex = JSON.parse(fs.readFileSync(path.join(out, "i18n", "index.json"), "utf8"));
+check(["index.html", "style.css", "_headers", "js/core.js", "js/wiki.js", "js/borrowed.js", "js/public-wiki.js", "wiki/index.json",
+  "data/reference.json", "data/help.json"].every(exists), "the site has its page, scripts, style, Wiki index and data");
+check(languageIndex.languages.some(function (l) { return l.code === "vi"; }) && languageIndex.languages.every(function (l) { return exists("i18n/" + l.code + ".json"); }),
+  "every bundled language is a file, Vietnamese included");
+var sourcePages = fs.readdirSync(path.join(root, "docs", "wiki", "en")).filter(function (f) { return /\.md$/.test(f); });
+check(sourcePages.every(function (f) { return exists("wiki/en/" + f) && exists("wiki/vi/" + f); }), "every Wiki page is there in English and Vietnamese");
+check(english["nav.wiki"] === "Wiki" && Object.keys(english).some(function (k) { return k.indexOf("registry.") === 0; }), "the English bundle carries the registry text too");
+var version = (/String VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, "src", "main", "java", "com", "bachcter", "velocityconduit", "VelocityConduit.java"), "utf8")) || [])[1];
+check(fs.readFileSync(path.join(out, "index.html"), "utf8").indexOf("VelocityConduit " + version) >= 0, "the footer names the plugin version the pages describe", version);
+check(fs.readFileSync(path.join(out, "data", "reference.json"), "utf8").indexOf("needsState") < 0, "the public catalogue has no proxy's integration states");
+var borrowedOk = true;
+try { new vm.Script(fs.readFileSync(path.join(out, "js", "borrowed.js"), "utf8")); } catch (e) { borrowedOk = e.message; }
+check(borrowedOk === true, "the helpers borrowed from Weditor parse", borrowedOk);
+check(fs.readFileSync(path.join(out, "js", "wiki.js"), "utf8") === fs.readFileSync(path.join(root, "src", "main", "resources", "web", "js", "wiki.js"), "utf8"),
+  "wiki.js is Weditor's, unchanged");
+
+// _headers, as Cloudflare reads it: "/*" then indented "Name: value" lines.
+var headers = {};
+fs.readFileSync(path.join(out, "_headers"), "utf8").split(/\r?\n/).forEach(function (line) {
+  var match = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
+  if (match) headers[match[1]] = match[2].trim();
+});
+var csp = headers["Content-Security-Policy"] || "";
+check(/script-src 'self'(;|$)/.test(csp) && /style-src 'self'(;|$)/.test(csp) && csp.indexOf("unsafe") < 0 && /frame-ancestors 'none'/.test(csp) && /default-src 'none'/.test(csp),
+  "_headers sets a CSP with no inline script or style and no framing", csp);
+check(headers["X-Content-Type-Options"] === "nosniff" && headers["Referrer-Policy"] === "no-referrer", "_headers sets nosniff and no-referrer");
+
+// ---- 2. the site in a browser ----
+
+var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".md": "text/markdown; charset=utf-8" };
+var served = [];
+var site = http.createServer(function (req, res) {
+  var pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  served.push(pathname);
+  var rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  var file = path.resolve(out, rel);
+  if (file.indexOf(out + path.sep) !== 0 || rel === "_headers" || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    res.writeHead(404, Object.assign({ "Content-Type": "text/plain" }, headers));
+    res.end("not found");
+    return;
+  }
+  res.writeHead(200, Object.assign({ "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" }, headers));
+  res.end(fs.readFileSync(file));
+});
+
+var relay = null;
+var browser = null;
+
+function listen(server) {
+  return new Promise(function (resolve) { server.listen(0, "127.0.0.1", function () { resolve("http://127.0.0.1:" + server.address().port); }); });
+}
+
+function rawGet(address) {
+  return new Promise(function (resolve, reject) {
+    http.get(address, function (res) {
+      var body = "";
+      res.on("data", function (c) { body += c; });
+      res.on("end", function () { resolve({ status: res.statusCode, location: res.headers.location || null, body: body, headers: res.headers }); });
+    }).on("error", reject);
+  });
+}
+
+(async function main() {
+  var base = await listen(site);
+  browser = await playwright.chromium.launch();
+  var context = await browser.newContext({ locale: "en-US" });
+  var page = await context.newPage();
+  var problems = [];
+  var foreign = [];
+  var failedResponses = [];
+  page.on("pageerror", function (error) { problems.push("pageerror: " + error.message); });
+  page.on("console", function (message) { if (message.type() === "error") problems.push("console: " + message.text()); });
+  page.on("request", function (request) { if (request.url().indexOf(base + "/") !== 0 && request.url().indexOf("data:") !== 0) foreign.push(request.url()); });
+  page.on("response", function (response) { if (response.status() >= 400) failedResponses.push(response.status() + " " + response.url()); });
+
+  function heading() { return page.locator("#wiki-article h2").first().innerText(); }
+  async function waitHeading(pattern) {
+    await page.waitForFunction(function (source) {
+      var h = document.querySelector("#wiki-article h2");
+      return h && new RegExp(source).test(h.textContent);
+    }, pattern.source, { timeout: 15000 });
+  }
+
+  // English, the overview, the index
+  await page.goto(base + "/");
+  await waitHeading(/Overview and getting started/);
+  check(await heading() === "Overview and getting started", "the site opens on the overview page");
+  check(await page.title() === "Wiki · VelocityConduit", "the page is titled as the Wiki", await page.title());
+  check(await page.locator(".wiki-nav-item").count() >= 15, "the page list names every page");
+  check(await page.locator("#locale-select option").count() >= 2, "the language picker offers the bundled languages");
+
+  // a Markdown page with a table and an on-this-page list; the address follows
+  await page.click('.wiki-nav-item[data-wiki-page="configs"]');
+  await waitHeading(/Configs tab/);
+  check(/#configs$/.test(page.url()), "opening a page puts it in the address", page.url());
+  check(await page.locator("#wiki-article table.wiki-table").count() >= 1 && await page.locator("#wiki-article .wiki-page-toc a").count() >= 3, "a page renders its tables and its on-this-page list");
+  await page.goBack();
+  await waitHeading(/Overview and getting started/);
+  check(true, "Back returns to the previous page");
+
+  // the reference pages come from the real catalogue, and a link to an entry lands on it
+  await page.goto(base + "/#action-types/run-trigger");
+  await page.waitForSelector("#wiki-h-run-trigger", { timeout: 15000 });
+  check(await page.locator("#wiki-h-run-trigger").count() === 1 && await page.locator("#wiki-article .wiki-ref-entry, #wiki-article [id^='wiki-h-']").count() > 10,
+    "a reference page is drawn from the catalogue, and #<page>/<anchor> reaches its entry");
+  await page.goto(base + "/#placeholders");
+  await page.waitForFunction(function () { return /%proxy_server_count%/.test((document.getElementById("wiki-article") || {}).textContent || ""); }, null, { timeout: 15000 });
+  check(true, "the Placeholders page lists the proxy's placeholders");
+  check(!/Not installed|not installed/.test(await page.locator("#wiki-article").innerText()), "a reference entry says nothing about one proxy's integrations");
+
+  // the step-by-step page comes from the plugin's help
+  await page.goto(base + "/#workflows");
+  await page.waitForSelector("#wiki-article .help-panel h3", { timeout: 15000 });
+  check(await page.locator("#wiki-article .help-card").count() >= 3, "the step-by-step page shows the plugin's guides");
+
+  // search across pages
+  await page.goto(base + "/#overview");
+  await waitHeading(/Overview and getting started/);
+  await page.keyboard.press("/");
+  check(await page.evaluate(function () { return document.activeElement && document.activeElement.id; }) === "wiki-query", "/ focuses the Wiki search");
+  await page.keyboard.type("relay");
+  await page.waitForFunction(function () { return document.querySelectorAll("#wiki-article .wiki-search-result, #wiki-article li a").length > 0; }, null, { timeout: 15000 });
+  check(/connecting|Connecting/i.test(await page.locator("#wiki-article").innerText()), "searching finds the page about the relay");
+
+  // the theme
+  var before = await page.evaluate(function () { return document.documentElement.getAttribute("data-theme"); });
+  await page.click("#theme-toggle");
+  // the switch runs inside a view transition, after the click returns
+  await page.waitForFunction(function (old) { return document.documentElement.getAttribute("data-theme") !== old; }, before, { timeout: 5000 }).catch(function () {});
+  var after = await page.evaluate(function () { return document.documentElement.getAttribute("data-theme"); });
+  check(before !== after, "the theme button switches the theme", before + " -> " + after);
+
+  // Vietnamese from the address, then from the picker
+  await page.goto(base + "/?lang=vi#chains");
+  await waitHeading(/Chuỗi trigger/);
+  check(await page.evaluate(function () { return document.documentElement.lang; }) === "vi" && await page.locator('.wiki-nav-item[data-wiki-page="configs"]').innerText() !== "Configs tab",
+    "?lang=vi opens the page in Vietnamese, with the page list in Vietnamese");
+  await page.selectOption("#locale-select", "en");
+  await waitHeading(/Trigger chains/);
+  check(await page.evaluate(function () { return document.documentElement.lang; }) === "en", "the picker switches the language and redraws the page");
+
+  check(foreign.length === 0, "nothing outside the site is requested", foreign.join(", "));
+  check(served.every(function (p) { return p.indexOf("/api/") !== 0; }), "no /api/ request: the data are files", served.filter(function (p) { return p.indexOf("/api/") === 0; }).join(", "));
+  check(failedResponses.length === 0, "every request succeeds", failedResponses.join(", "));
+  check(problems.length === 0, "no script error, CSP violation or console error", problems.join(" | "));
+
+  // axe-core is injected as an inline script, which the site's CSP refuses (as it should): scan in a context without it.
+  if (axeSource) {
+    var scanContext = await browser.newContext({ locale: "en-US", bypassCSP: true });
+    var scan = await scanContext.newPage();
+    var violations = [];
+    for (var target of ["/#overview", "/#configs", "/#action-types", "/?lang=vi#chains"]) {
+      await scan.goto(base + target);
+      await scan.waitForSelector("#wiki-article h2", { timeout: 15000 });
+      await scan.addScriptTag({ content: axeSource });
+      var found = await scan.evaluate(function () {
+        return window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }).then(function (r) {
+          return r.violations.map(function (v) { return v.id + " (" + v.nodes.length + ")"; });
+        });
+      });
+      found.forEach(function (v) { violations.push(target + ": " + v); });
+    }
+    await scanContext.close();
+    check(violations.length === 0, "no WCAG 2 A/AA violations (axe-core) on an article, a table page, a reference page and in Vietnamese", violations.join(", "));
+  }
+
+  // ---- 3. the relay leads here ----
+
+  var relayModule = await import(url.pathToFileURL(path.join(root, "relay", "test", "local-relay.mjs")).href);
+  var core = await import(url.pathToFileURL(path.join(root, "relay", "src", "channel-core.js")).href);
+  relay = await relayModule.startLocalRelay(0, { wikiUrl: base + "/" });
+
+  var r = await rawGet(relay.url + "/wiki");
+  check(r.status === 302 && r.location === base + "/", "/wiki redirects to WIKI_URL", r.status + " " + r.location);
+  r = await rawGet(relay.url + "/wiki/chains");
+  check(r.status === 302 && r.location === base + "/#chains", "/wiki/<page> opens that page", r.location);
+  r = await rawGet(relay.url + "/wiki/vi/chains");
+  check(r.status === 302 && r.location === base + "/?lang=vi#chains", "/wiki/<lang>/<page> opens the page in that language", r.location);
+  check(r.headers["referrer-policy"] === "no-referrer" && r.headers["cache-control"] === "no-store", "the redirect sends no referrer and is not cached");
+  var refused = await Promise.all(["/wiki/a/b/c", "/wiki/Chains", "/wiki/x%2Fy", "/wiki/vi/a_b", "/wiki/vi/chains/x"].map(function (p) { return rawGet(relay.url + p); }));
+  check(refused.every(function (x) { return x.status === 404 && !x.location; }), "any other address under /wiki is refused, never passed on",
+    refused.map(function (x) { return x.status; }).join(","));
+  // "/wiki/%2e%2e" is "/" once the URL is parsed (the Worker parses it the same way): the relay's page, no redirect
+  r = await rawGet(relay.url + "/wiki/%2e%2e");
+  check(!r.location && r.status !== 302, "a dot-segment under /wiki never becomes a redirect", r.status + " " + r.location);
+  r = await rawGet(relay.url + "/");
+  check(r.status === 200 && r.body.indexOf('href="/wiki"') >= 0, "the relay's own page carries a link to /wiki");
+
+  check(core.wikiBase("https://wiki.example.org/") && core.wikiBase("http://127.0.0.1:9/") && core.wikiBase("http://localhost/"), "WIKI_URL may be https, or http on this machine");
+  check(["", "  ", "http://wiki.example.org/", "javascript:alert(1)", "https://wiki.example.org/#x", "https://u:p@wiki.example.org/", "wiki.example.org", null, undefined]
+    .every(function (v) { return core.wikiBase(v) === null; }), "a WIKI_URL that is not https (or local http), or has a fragment or credentials, is refused");
+  var none = core.wikiRedirect("/wiki", "");
+  check(none.status === 404 && /WIKI_URL/.test(none.text), "without WIKI_URL, /wiki says so instead of guessing");
+  check(core.wikiRedirect("/wikipedia", base) === null && core.wikiRedirect("/", base) === null, "paths that are not /wiki are not the Wiki's");
+
+  // the relay's page with no link offers the Wiki, and the link lands on it
+  var stranger = await context.newPage();
+  await stranger.goto(relay.url + "/");
+  await stranger.waitForSelector("#vc-relay-wiki:not([hidden])", { timeout: 15000 });
+  check(/Wiki/.test(await stranger.locator("#vc-relay-wiki-link").innerText()), "a relay page opened without a link offers the Wiki");
+  await stranger.click("#vc-relay-wiki-link");
+  await stranger.waitForFunction(function () { var h = document.querySelector("#wiki-article h2"); return h && /Overview/.test(h.textContent); }, null, { timeout: 15000 });
+  check(stranger.url().indexOf(base + "/") === 0, "following it opens the public Wiki", stranger.url());
+
+  var failed = results.filter(function (ok) { return !ok; }).length;
+  console.log("\nwiki site acceptance: " + (results.length - failed) + " passed, " + failed + " failed");
+  process.exitCode = failed ? 1 : 0;
+})().catch(function (error) {
+  console.error(error && error.stack || error);
+  process.exitCode = 1;
+}).finally(async function () {
+  if (browser) await browser.close().catch(function () {});
+  if (relay) await relay.close().catch(function () {});
+  site.close();
+  try { fs.rmSync(out, { recursive: true, force: true }); } catch (e) { /* temp */ }
+});

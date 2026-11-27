@@ -1,0 +1,163 @@
+{
+  "quickStart": [
+    "In the proxy, run /velocityconduit weditor to get a one-time link.",
+    "Open the link to start a short-lived browser session (a link cannot be reused).",
+    "Use Add command or Add trigger to create a new definition in the draft (a new trigger needs a starting event).",
+    "Pick a command or trigger, then add, copy, reorder, edit or remove blocks; a trigger also edits its event and scope.",
+    "Use Enable/Disable for an immediate one-field change; use Review & apply for normal field and action edits.",
+    "Review & apply shows the validation, semantic changes and exact diff. Drafts containing privileged console/backend actions still require the one-time /velocityconduit weditor apply [code] confirm command in proxy chat or console."
+  ],
+  "sourceLegend": [
+    {
+      "label": "managed",
+      "text": "Editor-managed file; writable."
+    },
+    {
+      "label": "default",
+      "text": "Built-in default file; writable and can be edited directly in the editor."
+    },
+    {
+      "label": "manual",
+      "text": "Hand-written file; writable and can be edited directly in the editor."
+    }
+  ],
+  "previewLegend": [
+    {
+      "label": "STATIC",
+      "text": "Rendered from the parsed configuration; nothing runs."
+    },
+    {
+      "label": "NOT_SIMULATED",
+      "text": "Would run a command or trigger; not executed in the preview."
+    }
+  ],
+  "workflows": [
+    {
+      "title": "Create a Command",
+      "description": "A new command starts as a disabled placeholder in your draft. It does not affect the running proxy.",
+      "steps": [
+        "Open the Commands tab and select Add command.",
+        "Enter a unique name using letters, digits, '_' or '-' (maximum 64 characters).",
+        "Choose the command type and fill the fields shown by the form. Required fields are marked with an asterisk.",
+        "For a sequence command, use the Actions block editor to add, edit, copy, remove and reorder actions.",
+        "When the definition is complete, use Enable in draft if you want it active after applying."
+      ]
+    },
+    {
+      "title": "Create a Trigger",
+      "description": "A new trigger needs a starting event and stays disabled until you enable it in the draft.",
+      "steps": [
+        "Open the Triggers tab and select Add trigger.",
+        "Enter a unique name and choose the starting event.",
+        "Section 1, When this trigger runs: select one or more events (scope appears only when it applies), then add only the limits you need: servers, timing, per-player limits and conditions. Conditions are a gate: when they are false nothing runs, not even on_failure.",
+        "Section 2, What it does: build the action list with the block editor. Below it, 'After it runs' starts other triggers once every action, including delays, has finished; run_trigger as an action starts one at that step instead.",
+        "Use Enable in draft only when the trigger is ready to activate after applying."
+      ]
+    },
+    {
+      "title": "How editing works",
+      "description": "Every definition follows the same three steps; only the Enabled switch skips the draft.",
+      "steps": [
+        "Edit: change settings, fields, actions or steps. A value is saved to the draft as soon as you press Enter or leave the field; nothing runs.",
+        "Review: open Review & apply in the draft banner to read the validation and the exact diff.",
+        "Apply: writes a backup, reloads the configuration and can roll back. Privileged actions need a console confirmation."
+      ]
+    },
+    {
+      "title": "Handle failures in a trigger",
+      "description": "A trigger has up to three action lists. Only the primary list runs on the normal path.",
+      "steps": [
+        "Select a trigger and use the tabs above the action list to switch between the primary list, on_failure and on_error.",
+        "on_failure runs when an action fails; on_error runs when one throws. Only these handlers can use %failure_reason%, %error% and %failed_action%.",
+        "Add, edit, copy, reorder and remove blocks in the selected list; the other lists are not touched.",
+        "A problem inside a handler is reported with the list name (for example on_failure.2) and the field is marked in the editor."
+      ]
+    },
+    {
+      "title": "Build a console command with steps and subcommands",
+      "description": "A console_command command keeps its steps as an ordered, keyed list and can group one level of subcommands.",
+      "steps": [
+        "Choose the console_command type, then open Steps. Each step keeps its stored key; use the arrows to reorder and Copy to duplicate with a fresh key.",
+        "Open Subcommands to add a child command with its own message, permission and steps. Subcommands cannot contain further subcommands, and child aliases are ignored.",
+        "Rename a subcommand in place; the other fields are kept. Fields that do not belong to the chosen type are kept in the file as inactive and return when you switch back.",
+        "Console steps and backend player commands are privileged: Review & apply asks for the console confirmation."
+      ]
+    },
+    {
+      "title": "Edit or copy a definition",
+      "description": "Select a row to open its details, source, current state and preview.",
+      "steps": [
+        "Editor-managed definitions can be changed in the draft using the available form and block controls.",
+        "Use Add action to insert a block; Edit changes a block, Copy duplicates it, Remove deletes it, and the arrows change its order.",
+        "Hand-written YAML definitions can be edited directly in the draft. Review and apply writes the validated changes back to the selected manual file.",
+        "The Preview is descriptive only: it does not execute commands, send messages or play sounds."
+      ]
+    },
+    {
+      "title": "Review and apply changes",
+      "description": "All edits made in the current draft are reviewed together.",
+      "steps": [
+        "Open Review & apply in the pending draft banner.",
+        "Read the validation messages first. Fix errors in the relevant definition or action before applying.",
+        "Review the semantic change list and exact diff, including the source file being changed.",
+        "Editor-managed, default and manual YAML changes can be confirmed in the browser; the server creates a backup and reloads the configuration.",
+        "Only drafts containing privileged console/backend actions require the one-time command shown by the UI to be run in proxy chat or console."
+      ]
+    },
+    {
+      "title": "Discard a draft",
+      "description": "Discard removes all unapplied changes in the current draft.",
+      "steps": [
+        "Use Discard in the pending draft banner only when you are sure none of its changes are needed.",
+        "Confirm the discard prompt. The live configuration remains unchanged.",
+        "If you only need to inspect a definition, close Review or select another row instead of discarding the draft."
+      ]
+    }
+  ],
+  "troubleshooting": [
+    {
+      "label": "Add or edit controls are missing",
+      "text": "Your session may only have browse permission. Ask an administrator to grant the editor edit permission."
+    },
+    {
+      "label": "The name is rejected",
+      "text": "Names must be unique across loaded sources and use letters, digits, '_' or '-' with a maximum of 64 characters."
+    },
+    {
+      "label": "Review cannot be applied",
+      "text": "Read the validation feedback and fix errors first. A draft with parser errors cannot be applied."
+    },
+    {
+      "label": "A source is read-only",
+      "text": "Hand-written YAML is protected. Use Copy to make an editor-managed version; the source file is not modified."
+    },
+    {
+      "label": "The session expired or the editor is unreachable",
+      "text": "Pairing links are single-use and expire. If the listener auto-stopped after inactivity, run /velocityconduit weditor again."
+    },
+    {
+      "label": "The editor says the draft changed elsewhere",
+      "text": "Another admin or the chat editor changed this draft. Your change was not applied; the latest version has been loaded, so repeat the edit."
+    },
+    {
+      "label": "Another definition is being edited",
+      "text": "A draft belongs to one definition at a time. Review and apply or discard it before editing a different definition."
+    },
+    {
+      "label": "My typed text is marked as unsaved",
+      "text": "Text you typed but did not save is kept and highlighted when the list redraws. Save it, or clear the field to drop it."
+    },
+    {
+      "label": "Console confirmation is required",
+      "text": "Copy the one-time /velocityconduit weditor apply [code] confirm command from the Review screen and run it in proxy chat or console."
+    }
+  ],
+  "safety": [
+    "Normal field/action edits stay in a detached draft until Review & apply. Enable/Disable is the narrow hot-toggle exception and saves immediately with validation, backup, reload and rollback. YAML file create, rename and delete operations are also immediate server-side changes with backups and a configuration reload.",
+    "A hot toggle is refused while any admin has an unapplied draft for the same YAML file; apply or discard that draft first.",
+    "A pairing link is one-time and expires; the browser session is short-lived and the listener can stop automatically after inactivity.",
+    "The preview never sends messages, plays sounds, runs commands or changes server state.",
+    "Discard loses all unapplied changes in the current draft. Successful apply writes through the shared backup and rollback path.",
+    "Deleting a default or manual YAML file requires a one-time command confirmed in the proxy console; the server keeps a backup and does not recreate a bundled default when its folder is intentionally left empty."
+  ]
+}

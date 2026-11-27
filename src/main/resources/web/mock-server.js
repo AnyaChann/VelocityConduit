@@ -1178,7 +1178,7 @@ http.createServer(function (req, res) {
       if (p === "/api/help" && req.method === "GET") {
         // A short stand-in for WebServer.handleHelp: the Wiki's "Step-by-step workflows" page renders it.
         return send(res, 200, {
-          quickStart: ["In the proxy, run /velocityconduit weditor start to get a one-time link.", "Open the link to start a short-lived browser session."],
+          quickStart: ["In the proxy, run /velocityconduit weditor to get a one-time link.", "Open the link to start a short-lived browser session."],
           workflows: [{ title: "Create a Command", description: "A new command starts as a disabled placeholder in your draft.", steps: ["Open the Commands tab and select Add command.", "Enter a unique name."] }],
           troubleshooting: [{ label: "Review cannot be applied", text: "Read the validation feedback and fix errors first." }],
           sourceLegend: [{ label: "managed", text: "Editor-managed file; writable." }],

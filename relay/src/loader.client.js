@@ -11,14 +11,15 @@
   var TEXT = {
     connecting: ["Connecting to your proxy through the relay…", "Đang kết nối tới proxy của bạn qua relay…"],
     loading: ["Loading Weditor from your proxy…", "Đang tải Weditor từ proxy của bạn…"],
-    noLink: ["This link is incomplete. Run /velocityconduit weditor relay again and open the new link.",
-      "Liên kết này không đầy đủ. Hãy chạy lại /velocityconduit weditor relay và mở liên kết mới."],
-    offline: ["Your proxy is not connected to the relay right now. If Weditor was stopped, run /velocityconduit weditor relay again.",
-      "Proxy của bạn hiện không kết nối với relay. Nếu Weditor đã dừng, hãy chạy lại /velocityconduit weditor relay."],
-    unknown: ["The relay does not know this link: it expired or Weditor was stopped. Run /velocityconduit weditor relay again.",
-      "Relay không nhận ra liên kết này: nó đã hết hạn hoặc Weditor đã dừng. Hãy chạy lại /velocityconduit weditor relay."],
+    noLink: ["This link is incomplete. Run /velocityconduit weditor again and open the new link.",
+      "Liên kết này không đầy đủ. Hãy chạy lại /velocityconduit weditor và mở liên kết mới."],
+    offline: ["Your proxy is not connected to the relay right now. If Weditor was stopped, run /velocityconduit weditor again.",
+      "Proxy của bạn hiện không kết nối với relay. Nếu Weditor đã dừng, hãy chạy lại /velocityconduit weditor."],
+    unknown: ["The relay does not know this link: it expired or Weditor was stopped. Run /velocityconduit weditor again.",
+      "Relay không nhận ra liên kết này: nó đã hết hạn hoặc Weditor đã dừng. Hãy chạy lại /velocityconduit weditor."],
     failed: ["Weditor could not be loaded from your proxy: ", "Không tải được Weditor từ proxy của bạn: "],
     reconnecting: ["Reconnecting to your proxy…", "Đang kết nối lại tới proxy…"],
+    wiki: ["Read the VelocityConduit Wiki", "Đọc Wiki của VelocityConduit"],
   };
 
   function text(key) {
@@ -58,6 +59,16 @@
     }
     banner.textContent = message;
     banner.hidden = false;
+  }
+
+  // M28: the relay's own page leads to the public Wiki (the relay's /wiki), never once Weditor runs.
+  function offerWiki() {
+    if (booted) return;
+    var holder = document.getElementById("vc-relay-wiki");
+    var link = document.getElementById("vc-relay-wiki-link");
+    if (!holder || !link) return;
+    link.textContent = text("wiki");
+    holder.hidden = false;
   }
 
   function hideBanner() {
@@ -422,6 +433,7 @@
     link = readLink();
     if (!link) {
       status(text("noLink"));
+      offerWiki();
       return;
     }
     crypto.subtle.importKey("raw", fromBase64Url(link.key), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]).then(function (imported) {
@@ -430,7 +442,10 @@
       connect();
       return boot();
     }).catch(function (error) {
-      if (!booted) status(text("failed") + (error && error.message ? error.message : String(error)));
+      if (!booted) {
+        status(text("failed") + (error && error.message ? error.message : String(error)));
+        offerWiki();
+      }
     });
   }
 

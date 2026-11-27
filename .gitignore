@@ -9,3 +9,7 @@ work.md
 relay/.wrangler/
 relay/node_modules/
 relay/dist/
+# M28: the public Wiki's build output and wrangler state
+wiki-site/dist/
+wiki-site/node_modules/
+wiki-site/.wrangler/

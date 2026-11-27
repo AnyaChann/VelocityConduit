@@ -12,6 +12,7 @@
 #     the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
+#     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
 # 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
@@ -152,6 +153,8 @@ if command -v node >/dev/null 2>&1; then
    node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
    # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
    VC_RELAY_JAVA_CP="$cp4:$out_checks" node_check "relay acceptance" "$project/tools/check/web-relay-acceptance.cjs"
+   # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it
+   node_check "wiki site acceptance" "$project/tools/check/wiki-site-acceptance.cjs"
 elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ]; then
    fail "node is not on PATH, but VC_REQUIRE_NODE_CHECKS=1"
 else

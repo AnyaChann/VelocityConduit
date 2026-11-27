@@ -1,6 +1,6 @@
 # VelocityConduit relay
 
-The relay lets `/velocityconduit weditor relay` open Weditor on a proxy that has no port open: the plugin connects out
+The relay lets `/velocityconduit weditor` open Weditor on a proxy that has no port open: the plugin connects out
 to the relay, the browser opens the relay's page, and the relay passes frames between them. It cannot read or change
 them: they are encrypted end to end with a key that only the link's `#fragment` carries. Design and protocol:
 [docs/M26_RELAY_MODE_SCOPE.md](../docs/M26_RELAY_MODE_SCOPE.md).
@@ -14,8 +14,8 @@ small frames.
 | File | What it is |
 |---|---|
 | `src/worker.js` | the Worker (loader page, routing) and the `Channel` Durable Object |
-| `src/channel-core.js` | the framing and limits, shared with the local copy |
-| `src/loader.html`, `src/loader.client.js` | the page the link opens; it loads Weditor from the plugin through the channel |
+| `src/channel-core.js` | the framing, the limits and the `/wiki` rule, shared with the local copy |
+| `src/loader.html`, `src/loader.client.js` | the page the link opens; it loads Weditor from the plugin through the channel, and links to the Wiki when there is nothing to load |
 | `test/local-relay.mjs` | the same relay on Node, for `tools/check/web-relay-acceptance.cjs` |
 | `wrangler.toml` | the Worker's settings, with the project's host name |
 | `package.json` | pins the `wrangler` version the deploy uses |
@@ -87,6 +87,22 @@ and run `/velocityconduit reload`.
 A channel belongs to the plugin that opened it: the plugin sends a random token on its first connection and the relay
 keeps only its SHA-256, so nobody else can take the channel over or listen as the plugin.
 
+## The Wiki: /wiki
+
+The relay leads to the public Wiki (M28, [wiki-site/](../wiki-site/README.md)); the Wiki is its own site, never served
+from the relay's origin, whose page holds the end-to-end key.
+
+| Request | Answer |
+|---|---|
+| `/wiki` | `302` to `WIKI_URL` |
+| `/wiki/<page>` | `302` to `WIKI_URL#<page>` |
+| `/wiki/<lang>/<page>` | `302` to `WIKI_URL?lang=<lang>#<page>` |
+| anything else under `/wiki/`, or no valid `WIKI_URL` | `404` |
+
+`WIKI_URL` is a `[vars]` entry in `wrangler.toml` on Cloudflare, and the `WIKI_URL` environment variable for the local
+relay. It must be an `https://` address (plain `http://` only for `localhost` and `127.0.0.1`). The relay's own page (a
+tab opened without a link, or a link that could not be loaded) shows a link to `/wiki`.
+
 ## What the relay sees
 
 Channel ids, the size and timing of frames, and the IP addresses of the proxy and the browser. Not the page, not a
@@ -100,4 +116,4 @@ NODE_PATH=<a folder with the ws package> node relay/test/local-relay.mjs 8787
 ```
 
 Then set `relay.url: "http://127.0.0.1:8787"` (plain http is accepted only for this machine) and run
-`/velocityconduit weditor relay`.
+`/velocityconduit weditor`. `WIKI_URL=https://… node relay/test/local-relay.mjs 8787` also gives it a `/wiki`.
