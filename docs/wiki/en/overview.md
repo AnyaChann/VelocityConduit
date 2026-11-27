@@ -4,7 +4,7 @@ Weditor is the built-in web editor of VelocityConduit. It lets an administrator 
 
 ## Sign in
 
-1. In the proxy console or in chat, run `/velocityconduit weditor start` (or the shorter `/vc weditor start`).
+1. In the proxy console or in chat, run `/velocityconduit weditor` (or the shorter `/vc weditor`). It opens through the relay, with no port to open; `/vc weditor mode local` uses a port on this machine instead.
 2. Open the one-time link it prints. A link works once and expires quickly.
 3. The browser session is short-lived. A clock next to the language picker shows the time left (press **+** beside it to add 15 minutes); when it has ended, paste the new link into the box on the page to continue where you left off.
 

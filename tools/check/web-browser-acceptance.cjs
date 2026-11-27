@@ -383,14 +383,14 @@ waitForServer(function () { (async () => {
   // A /velocityconduit command in the text has a button that copies it without the slash, for the console.
   {
     const labels = await page.locator('#wiki-article .wiki-cmd-copy').evaluateAll(b => b.map(x => x.getAttribute('aria-label')));
-    check(labels.length >= 2 && labels.includes('Copy without the /: velocityconduit weditor start') && labels.includes('Copy without the /: vc weditor start'),
+    check(labels.length >= 2 && labels.includes('Copy without the /: velocityconduit weditor') && labels.includes('Copy without the /: vc weditor'),
       'each /velocityconduit and /vc command in a Wiki page has a copy-without-slash button', JSON.stringify(labels));
     check(await page.locator('#wiki-article .wiki-heading .wiki-cmd-copy').count() === 0, 'a heading gets no copy button');
     await page.evaluate(() => { window.__copied = []; navigator.clipboard.writeText = text => { window.__copied.push(text); return Promise.resolve(); }; });
     const postsBeforeCopy = requests.length;
     await page.locator('#wiki-article .wiki-cmd-copy').first().click();
     await page.waitForFunction(() => window.__copied.length === 1);
-    check(await page.evaluate(() => window.__copied[0]) === 'velocityconduit weditor start' && requests.length === postsBeforeCopy,
+    check(await page.evaluate(() => window.__copied[0]) === 'velocityconduit weditor' && requests.length === postsBeforeCopy,
       'the button copies the command without its slash and sends nothing to the server', await page.evaluate(() => JSON.stringify(window.__copied)));
   }
   await page.click('.wiki-nav-item[data-wiki-page="configs"]');

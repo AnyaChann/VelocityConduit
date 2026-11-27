@@ -78,12 +78,16 @@ editor:
     journal: false
 
   web:
-    # Visual web editor. enabled permits use but does not open a port at proxy startup; run
-    # /velocityconduit weditor start to open it. The listener auto-stops after idle-timeout without authenticated
+    # Visual web editor. enabled permits use but opens nothing at proxy startup; run /velocityconduit weditor to open
+    # it (through the relay by default, see mode). The listener auto-stops after idle-timeout without authenticated
     # browser activity. Loopback-only by default. For remote access: an SSH port forward (any local port works); a
     # non-loopback bind with an HTTPS public-base-url; allow-lan-http on a trusted LAN or VPN; or, on a hosting panel,
     # allow-insecure-http.
     enabled: true
+    # How /velocityconduit weditor opens it. relay (default): through the relay below, with no port open on this
+    # proxy. local: the listener on this machine (bind, port and the settings after them). Either way can be picked
+    # each time with /velocityconduit weditor mode relay or /velocityconduit weditor mode local.
+    mode: relay
     # Address the listener binds to. auto (default): 127.0.0.1 on a normal machine, 0.0.0.0 when the proxy runs inside a
     # container (Docker, Podman, Kubernetes), because a published container port cannot reach a loopback-only listener.
     # In a container publish the port to the host's loopback only (-p 127.0.0.1:38123:38123) unless you add a public

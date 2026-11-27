@@ -246,12 +246,12 @@ public class M8hCheck {
          console.clear();
          run(env, console, "velocityconduit editor");
          String menu = console.plain();
-         check(menu.contains("Trình soạn cấu hình") && menu.contains("[Lệnh]") && menu.contains("[Trợ giúp]") && !menu.contains("editor search"),
+         check(menu.contains("Trình chỉnh sửa cấu hình") && menu.contains("[Lệnh]") && menu.contains("[Trợ giúp]") && !menu.contains("editor search"),
             "the front screen is a Vietnamese menu of buttons, not the syntax list");
          console.clear();
          run(env, console, "velocityconduit editor help");
          String usage = console.plain();
-         check(usage.contains("Trình soạn cấu hình") && usage.contains("velocityconduit editor commands [page]  - liệt kê các định nghĩa lệnh"),
+         check(usage.contains("Trình chỉnh sửa cấu hình") && usage.contains("velocityconduit editor commands [page]  - liệt kê các định nghĩa lệnh"),
             "help keeps each command's syntax and translates its description");
          console.clear();
          run(env, console, "velocityconduit editor show command nosuchthing");

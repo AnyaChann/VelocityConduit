@@ -2,7 +2,7 @@
 
 ## Open the editor
 
-1. In the proxy console or in chat, run `/velocityconduit weditor start` (or `/vc weditor start`). It needs `editor.web.enabled: true` and the edit permission; the console always qualifies.
+1. In the proxy console or in chat, run `/velocityconduit weditor` (or `/vc weditor`). It needs `editor.web.enabled: true` and the edit permission; the console always qualifies. By default it opens Weditor [through the relay](#without-a-port-the-relay), with no port open on the proxy; `/velocityconduit weditor mode local` opens the listener on this machine instead (see below). `editor.web.mode` sets which way plain `weditor` uses, and `weditor mode` shows it.
 2. Open the one-time link it prints. Players get a **Copy link** button, and the line says how long the link lasts. A link works once.
 3. Stop it with `/velocityconduit weditor stop`; that revokes every session and code.
 
@@ -22,12 +22,12 @@ If Weditor is open in a second tab of the same browser, both tabs show a note: t
 
 ## Opening it from another machine
 
-By default Weditor listens only on the proxy's own machine. Pick the line that matches where the proxy runs:
+The local way (`weditor mode local`, or `editor.web.mode: local`) listens only on the proxy's own machine by default. Pick the line that matches where the proxy runs:
 
 | Where the proxy runs | What to do |
 |---|---|
 | your own computer | nothing: open the printed link |
-| anywhere you cannot open or forward a port (a hosting panel, a home connection) | `/velocityconduit weditor relay`: see [Without a port](#without-a-port-the-relay) below |
+| anywhere you cannot open or forward a port (a hosting panel, a home connection) | `/velocityconduit weditor`, the default: see [Without a port](#without-a-port-the-relay) below |
 | a VPS or dedicated server you reach over SSH | `ssh -L 38123:127.0.0.1:38123 you@server`, then open the link on your computer. Any free local port works (`-L 8080:127.0.0.1:38123`, then use `localhost:8080` in the link) |
 | Docker you run yourself | `bind: auto` already listens inside the container; publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`, or another host port) and open the link on the host, or through SSH as above |
 | a home or office network, or a VPN (Tailscale, ZeroTier, WireGuard) | `bind: 0.0.0.0` and `allow-lan-http: true`. The link uses this machine's private address. For a name such as `mypc.local` or a MagicDNS name, list it in `lan-hosts` |
@@ -42,7 +42,7 @@ The LAN and hosting panel lines use plain http, so the link, the session and you
 
 **Experimental.** It works, but it is new: if something goes wrong, use one of the ways above and [report it](https://github.com/AnyaChann/VelocityConduit/issues).
 
-`/velocityconduit weditor relay` opens Weditor with nothing listening on the proxy, the way LuckPerms opens its editor. The proxy connects **out** to a relay, and the link it prints opens the relay's page, which reaches the proxy through that connection. It needs the same permission as `weditor start`.
+`/velocityconduit weditor` (or `weditor mode relay` when `editor.web.mode` is `local`) opens Weditor with nothing listening on the proxy, the way LuckPerms opens its editor. The proxy connects **out** to a relay, and the link it prints opens the relay's page, which reaches the proxy through that connection. It needs the same permission as `weditor start`.
 
 - **Private**: the page and every change are encrypted end to end. The key is in the link after `#`, a part of the address the browser never sends to the relay, so the relay only passes along data it cannot read or change. Treat the link like a local one: it signs in once and expires the same way.
 - **Same Weditor**: the page itself still comes from your proxy, so it always matches the plugin version you run. Sign-in, the session clock, drafts and console confirmations work as on a local link.
@@ -66,8 +66,8 @@ A failed start says why and which setting to change:
 | port already in use | stop the other program or change `editor.web.port` |
 | not allowed to listen | use a port above 1024 or another address |
 | address not on this machine | fix `editor.web.bind` |
-| relay turned off, or no relay set (`weditor relay`) | `editor.web.relay.enabled: true`, and a `url` if the project's relay is not set |
-| the relay did not answer (`weditor relay`) | check that the proxy can reach the relay's address (an outgoing firewall), then try again |
+| relay turned off, or no relay set | `editor.web.relay.enabled: true`, and a `url` if the project's relay is not set |
+| the relay did not answer | check that the proxy can reach the relay's address (an outgoing firewall), then try again; `weditor mode local` opens the listener meanwhile |
 
 There is no automatic port change: a moving port breaks bookmarks and firewall rules.
 

@@ -4,7 +4,7 @@ Weditor là trình soạn thảo web tích hợp của VelocityConduit. Quản t
 
 ## Đăng nhập
 
-1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor start` (hoặc ngắn hơn: `/vc weditor start`).
+1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc ngắn hơn: `/vc weditor`). Lệnh mở qua relay, không cần mở cổng; `/vc weditor mode local` thay vào đó dùng một cổng trên máy này.
 2. Mở liên kết dùng một lần được in ra. Liên kết chỉ dùng được một lần và hết hạn nhanh.
 3. Phiên trình duyệt có thời hạn ngắn. Một đồng hồ cạnh ô chọn ngôn ngữ cho biết thời gian còn lại (nhấn **+** bên cạnh để thêm 15 phút); khi phiên đã kết thúc, hãy dán liên kết mới vào ô trên trang để tiếp tục đúng chỗ đang làm.
 

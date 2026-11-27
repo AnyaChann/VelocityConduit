@@ -430,7 +430,7 @@ public final class M13I18nWikiCheck {
     */
    private static void noHardCodedChatText() throws Exception {
       Set<String> allowed = Set.of("VelocityConduit", "VelocityConduit Fork", "Modrinth", "  conditions: ", "  proxy_conditions: ",
-         "  bind=", "  url=", "  sessions=", "  listener=", "  relay=", "on: ");
+         "  bind=", "  url=", "  sessions=", "  listener=", "  relay=", "  mode=", "on: ");
       Pattern text = Pattern.compile("(?:Component\\.text|this\\.error\\(\\w+(?:\\.getSource\\(\\))?,)\\s*\\(?\\s*\"([^\"]*)\"");
       Set<String> offenders = new TreeSet<>();
       try (var files = Files.walk(Path.of("src/main/java"))) {

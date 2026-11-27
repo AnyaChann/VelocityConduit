@@ -51,7 +51,8 @@ public final class LanguageCatalog {
    static final String HASH_FILE = ".bundled-hashes";
    public static final Pattern CODE = Pattern.compile("[a-z]{2,3}(?:-[a-z0-9]{2,8})?");
    public static final Pattern WIKI_PAGE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+){0,7}");
-   static final int MAX_FILE_BYTES = 256 * 1024;
+   /** A language file larger than this is skipped. The bundled vi.yml alone is past 256 KiB (diacritics are two bytes). */
+   static final int MAX_FILE_BYTES = 1024 * 1024;
    static final int MAX_MESSAGES = 5_000;
    static final int MAX_VALUE_CHARS = 4_000;
    static final int MAX_WIKI_PAGE_BYTES = 64 * 1024;

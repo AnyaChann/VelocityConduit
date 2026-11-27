@@ -84,7 +84,7 @@ Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<g
 
 ## Edit in the browser: Weditor
 
-1. In the proxy console, or in game with the edit permission, run `/vc weditor start`.
+1. In the proxy console, or in game with the edit permission, run `/vc weditor`. It opens through the relay, so no port is needed; `/vc weditor mode local` opens it on this machine's port instead.
 2. Open the one-time link it prints.
 3. Change what you need, then press **Save** (or `Ctrl+S`). **Review changes** shows the validation and the exact diff first, if you want to look.
 
@@ -104,7 +104,7 @@ Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<g
   ```
 
   Any free local port works (`-L 8080:127.0.0.1:38123`). On a home network or a VPN such as Tailscale, set `allow-lan-http: true`; on a hosting panel such as Pterodactyl, give it the panel's IP and port with `allow-insecure-http: true`; with a domain, put it behind HTTPS with `editor.web.public-base-url`. Plain http shows **Not encrypted** in Weditor. See [Opening it from another machine](docs/wiki/en/connecting.md#opening-it-from-another-machine) and [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
-- **No port at all?** (experimental) `/vc weditor relay` opens Weditor through a relay instead, with nothing listening on the proxy, the way LuckPerms opens its editor. Everything is encrypted end to end with a key that only the link holds. See [Without a port](docs/wiki/en/connecting.md#without-a-port-the-relay).
+- **No port at all?** (experimental) That is the default: `/vc weditor` opens Weditor through a relay, with nothing listening on the proxy, the way LuckPerms opens its editor. Everything is encrypted end to end with a key that only the link holds. See [Without a port](docs/wiki/en/connecting.md#without-a-port-the-relay).
 - If the page will not open, `/vc weditor check` lists what is wrong.
 
 A change that adds or edits a console command is never applied from the browser alone. Weditor gives you a one-time code to confirm in the console or in chat.
@@ -126,8 +126,8 @@ All `/velocityconduit` (`/vc`) commands need `velocityconduit.admin`.
 | `/vc history [trigger <name> \| player <name>]` | What the triggers did recently, and why one did not run. |
 | `/vc debug on [player\|trigger\|command <name>]` · `off` | Watch, live, each trigger decision and command run (with the reason when one is skipped or fails), in chat and in the console. Switches itself off after 30 minutes. |
 | `/vc editor` | Open the chat editor. |
-| `/vc weditor start` · `stop` · `status` · `check` | Start, stop, inspect or troubleshoot the web editor. |
-| `/vc weditor relay` | Open the web editor through the relay, with no port open on the proxy (experimental). |
+| `/vc weditor` · `stop` · `status` · `check` | Open, stop, inspect or troubleshoot the web editor. |
+| `/vc weditor mode relay` · `mode local` | Open it through the relay (the default, no port; experimental) or on this machine's port. |
 | `/vc state reset <player> [trigger]` | Reset a player's `once` / `cooldown` / `max_times` counters. |
 | `/vc state forget <player>` | Treat a player as never seen, so `first_join` runs again. |
 | `/vc integrations` | Show the integrations (the proxy, VeloAuth) and their state. |

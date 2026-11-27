@@ -2,7 +2,7 @@
 
 ## Mở trình soạn thảo
 
-1. Trong console proxy hoặc chat, chạy `/velocityconduit weditor start` (hoặc `/vc weditor start`). Cần `editor.web.enabled: true` và quyền chỉnh sửa; console luôn đủ điều kiện.
+1. Trong console proxy hoặc chat, chạy `/velocityconduit weditor` (hoặc `/vc weditor`). Cần `editor.web.enabled: true` và quyền chỉnh sửa; console luôn đủ điều kiện. Mặc định lệnh mở Weditor [qua relay](#khong-can-cong-relay), proxy không mở cổng nào; `/velocityconduit weditor mode local` thay vào đó mở listener trên máy này (xem bên dưới). `editor.web.mode` quyết định `weditor` dùng cách nào, và `weditor mode` cho biết cách đang dùng.
 2. Mở liên kết dùng một lần mà lệnh in ra. Người chơi có nút **Sao chép liên kết**, và dòng đó nói liên kết còn hiệu lực bao lâu. Liên kết chỉ dùng được một lần.
 3. Dừng bằng `/velocityconduit weditor stop`; lệnh này thu hồi mọi phiên và mã.
 
@@ -22,12 +22,12 @@ Nếu Weditor mở ở tab thứ hai của cùng trình duyệt, cả hai tab đ
 
 ## Mở từ máy khác
 
-Mặc định Weditor chỉ lắng nghe trên chính máy chạy proxy. Chọn dòng đúng với nơi proxy đang chạy:
+Cách local (`weditor mode local`, hoặc `editor.web.mode: local`) mặc định chỉ lắng nghe trên chính máy chạy proxy. Chọn dòng đúng với nơi proxy đang chạy:
 
 | Proxy chạy ở đâu | Cần làm gì |
 |---|---|
 | máy tính của bạn | không cần gì: mở liên kết được in ra |
-| bất cứ nơi nào bạn không mở hay chuyển tiếp được cổng (hosting panel, mạng ở nhà) | `/velocityconduit weditor relay`: xem [Không cần cổng](#khong-can-cong-relay) bên dưới |
+| bất cứ nơi nào bạn không mở hay chuyển tiếp được cổng (hosting panel, mạng ở nhà) | `/velocityconduit weditor`, cách mặc định: xem [Không cần cổng](#khong-can-cong-relay) bên dưới |
 | VPS hoặc máy chủ riêng bạn vào bằng SSH | `ssh -L 38123:127.0.0.1:38123 you@server`, rồi mở liên kết trên máy tính của bạn. Cổng cục bộ nào còn trống cũng được (`-L 8080:127.0.0.1:38123`, rồi dùng `localhost:8080` trong liên kết) |
 | Docker do bạn tự chạy | `bind: auto` đã lắng nghe trong container; publish cổng vào loopback của máy chủ (`-p 127.0.0.1:38123:38123`, hoặc cổng khác trên máy chủ) rồi mở liên kết trên máy chủ, hoặc qua SSH như trên |
 | mạng ở nhà, văn phòng, hoặc VPN (Tailscale, ZeroTier, WireGuard) | `bind: 0.0.0.0` và `allow-lan-http: true`. Liên kết dùng địa chỉ riêng của máy này. Muốn dùng tên như `mypc.local` hay tên MagicDNS thì ghi vào `lan-hosts` |
@@ -42,7 +42,7 @@ Hai dòng LAN và hosting panel dùng http thuần, nên liên kết, phiên và
 
 **Thử nghiệm.** Tính năng đã chạy được nhưng còn mới: nếu gặp trục trặc, hãy dùng một trong các cách ở trên và [báo lỗi](https://github.com/AnyaChann/VelocityConduit/issues).
 
-`/velocityconduit weditor relay` mở Weditor mà proxy không lắng nghe cổng nào, giống cách LuckPerms mở trình soạn của nó. Proxy kết nối **ra ngoài** tới một relay, và liên kết được in ra mở trang của relay, trang này tới được proxy qua kết nối đó. Lệnh cần cùng quyền như `weditor start`.
+`/velocityconduit weditor` (hoặc `weditor mode relay` khi `editor.web.mode` là `local`) mở Weditor mà proxy không lắng nghe cổng nào, giống cách LuckPerms mở trình soạn của nó. Proxy kết nối **ra ngoài** tới một relay, và liên kết được in ra mở trang của relay, trang này tới được proxy qua kết nối đó. Lệnh cần cùng quyền như `weditor start`.
 
 - **Riêng tư**: trang và mọi thay đổi được mã hoá đầu-cuối. Khoá nằm trong liên kết sau dấu `#`, phần địa chỉ mà trình duyệt không bao giờ gửi cho relay, nên relay chỉ chuyển tiếp dữ liệu mà nó không đọc hay sửa được. Hãy giữ liên kết như liên kết cục bộ: nó đăng nhập một lần và hết hạn theo cùng cách.
 - **Vẫn là Weditor**: bản thân trang vẫn được tải từ proxy của bạn, nên luôn khớp phiên bản plugin đang chạy. Đăng nhập, đồng hồ phiên, bản nháp và xác nhận trên console hoạt động như với liên kết cục bộ.
@@ -66,8 +66,8 @@ Khởi động thất bại sẽ nói lý do và thiết lập cần đổi:
 | cổng đã được dùng | dừng chương trình kia hoặc đổi `editor.web.port` |
 | không được phép lắng nghe | dùng cổng trên 1024 hoặc địa chỉ khác |
 | địa chỉ không thuộc máy này | sửa `editor.web.bind` |
-| relay đang tắt, hoặc chưa đặt relay (`weditor relay`) | `editor.web.relay.enabled: true`, và một `url` nếu relay của dự án chưa được đặt |
-| relay không trả lời (`weditor relay`) | kiểm tra proxy kết nối được tới địa chỉ của relay (tường lửa chiều đi), rồi thử lại |
+| relay đang tắt, hoặc chưa đặt relay | `editor.web.relay.enabled: true`, và một `url` nếu relay của dự án chưa được đặt |
+| relay không trả lời | kiểm tra proxy kết nối được tới địa chỉ của relay (tường lửa chiều đi), rồi thử lại; trong lúc đó `weditor mode local` mở listener |
 
 Không có việc tự đổi cổng: cổng thay đổi sẽ làm hỏng dấu trang và quy tắc tường lửa.
 

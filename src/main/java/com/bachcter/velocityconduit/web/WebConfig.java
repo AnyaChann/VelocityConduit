@@ -41,6 +41,8 @@ import java.util.Locale;
  *                      is the address printed when there is no public base URL.
  * @param relayEnabled  whether {@code weditor relay} may open Weditor through a relay (M26), with no listener on the proxy.
  * @param relayUrl      the relay's base URL ({@code https://host}); empty when none is configured.
+ * @param mode          how {@code /velocityconduit weditor} opens Weditor: {@link #MODE_RELAY} (through the relay, no
+ *                      port) or {@link #MODE_LOCAL} (the local listener). {@code weditor mode <mode>} picks one each time.
  */
 public record WebConfig(
    boolean enabled,
@@ -58,13 +60,32 @@ public record WebConfig(
    boolean allowInsecureHttp,
    List<String> lanHosts,
    boolean relayEnabled,
-   String relayUrl
+   String relayUrl,
+   String mode
 ) {
+   /** {@code /velocityconduit weditor} opens Weditor through the relay: nothing listens on the proxy (the default). */
+   public static final String MODE_RELAY = "relay";
+   /** {@code /velocityconduit weditor} opens the local listener, as before the relay existed. */
+   public static final String MODE_LOCAL = "local";
+   public static final List<String> MODES = List.of(MODE_RELAY, MODE_LOCAL);
+
    /** Normalises the lists so callers never see a null. */
    public WebConfig {
       trustedProxies = trustedProxies == null ? List.of() : List.copyOf(trustedProxies);
       lanHosts = lanHosts == null ? List.of() : List.copyOf(lanHosts);
       relayUrl = relayUrl == null ? "" : relayUrl;
+      mode = MODES.contains(mode) ? mode : MODE_LOCAL;
+   }
+
+   /** Source compatibility for tests/integrations that predate {@code mode}: the local listener, as they expect. */
+   public WebConfig(
+      boolean enabled, String bind, int port, String publicBaseUrl,
+      long sessionTtlMillis, long pairingTtlMillis, long applyTtlMillis, long idleTimeoutMillis,
+      boolean allowLanHttp, List<String> trustedProxies, boolean shortCode, boolean containerBind,
+      boolean allowInsecureHttp, List<String> lanHosts, boolean relayEnabled, String relayUrl
+   ) {
+      this(enabled, bind, port, publicBaseUrl, sessionTtlMillis, pairingTtlMillis, applyTtlMillis, idleTimeoutMillis, allowLanHttp, trustedProxies, shortCode,
+         containerBind, allowInsecureHttp, lanHosts, relayEnabled, relayUrl, MODE_LOCAL);
    }
 
    /** Source compatibility for tests/integrations that predate the relay settings (M26): the default relay. */
@@ -167,7 +188,7 @@ public record WebConfig(
    public static WebConfig defaults() {
       return new WebConfig(
          false, DEFAULT_BIND, DEFAULT_PORT, "", DEFAULT_SESSION_TTL_MILLIS, DEFAULT_PAIRING_TTL_MILLIS, DEFAULT_APPLY_TTL_MILLIS,
-         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false, false, List.of(), true, DEFAULT_RELAY_URL
+         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false, false, List.of(), true, DEFAULT_RELAY_URL, MODE_RELAY
       );
    }
 
@@ -217,8 +238,18 @@ public record WebConfig(
       } else if (relay != null) {
          problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.relaySection"));
       }
+      String mode = defaults.mode();
+      Object rawMode = web.get("mode");
+      if (rawMode != null) {
+         String value = String.valueOf(rawMode).trim().toLowerCase(Locale.ROOT);
+         if (MODES.contains(value)) {
+            mode = value;
+         } else {
+            problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.mode", "value", rawMode, "modes", String.join(", ", MODES)));
+         }
+      }
       return new WebConfig(enabled, bind, port, publicBaseUrl, sessionTtl, pairingTtl, applyTtl, idleTimeout, allowLanHttp, trustedProxies, shortCode, containerBind,
-         allowInsecureHttp, lanHosts, relayEnabled, relayUrl);
+         allowInsecureHttp, lanHosts, relayEnabled, relayUrl, mode);
    }
 
    /**

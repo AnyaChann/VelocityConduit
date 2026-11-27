@@ -41,9 +41,26 @@ public final class WebCommand {
 
    private LiteralArgumentBuilder<CommandSource> build(String root) {
       return LiteralArgumentBuilder.<CommandSource>literal(root)
-         .executes(context -> this.start(context.getSource()))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("start").executes(context -> this.start(context.getSource())))
+         .executes(context -> this.open(context.getSource()))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("start").executes(context -> this.open(context.getSource())))
+         // Kept from 1.4.0, where it was the only way to the relay: the same as "mode relay".
          .then(LiteralArgumentBuilder.<CommandSource>literal("relay").executes(context -> this.relay(context.getSource())))
+         .then(
+            LiteralArgumentBuilder.<CommandSource>literal("mode")
+               .executes(context -> this.showMode(context.getSource()))
+               .then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("mode", StringArgumentType.word())
+                     .suggests((context, builder) -> {
+                        for (String mode : com.bachcter.velocityconduit.web.WebConfig.MODES) {
+                           if (mode.startsWith(builder.getRemainingLowerCase())) {
+                              builder.suggest(mode);
+                           }
+                        }
+                        return builder.buildFuture();
+                     })
+                     .executes(context -> this.open(context.getSource(), StringArgumentType.getString(context, "mode")))
+               )
+         )
          .then(LiteralArgumentBuilder.<CommandSource>literal("stop").executes(context -> this.stop(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.stop(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("status").executes(context -> this.status(context.getSource())))
@@ -136,6 +153,35 @@ public final class WebCommand {
       return true;
    }
 
+   /** {@code /velocityconduit weditor} and {@code weditor start}: the way {@code editor.web.mode} says (relay by default). */
+   private int open(CommandSource source) {
+      return this.open(source, this.server.config().mode());
+   }
+
+   /** {@code /velocityconduit weditor mode <relay|local>}: that way, this time. */
+   private int open(CommandSource source, String mode) {
+      String chosen = mode == null ? "" : mode.trim().toLowerCase(java.util.Locale.ROOT);
+      if (chosen.equals(com.bachcter.velocityconduit.web.WebConfig.MODE_RELAY)) {
+         return this.relay(source);
+      }
+      if (chosen.equals(com.bachcter.velocityconduit.web.WebConfig.MODE_LOCAL)) {
+         return this.start(source);
+      }
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         Messages.tr(source, "chat.web.modeUnknown", "mode", mode, "modes", String.join(", ", com.bachcter.velocityconduit.web.WebConfig.MODES)),
+         NamedTextColor.YELLOW)));
+      return 0;
+   }
+
+   /** {@code /velocityconduit weditor mode}: which way {@code weditor} opens, and how to pick the other one. */
+   private int showMode(CommandSource source) {
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         Messages.tr(source, "chat.web.mode", "mode", this.server.config().mode(), "modes", String.join(", ", com.bachcter.velocityconduit.web.WebConfig.MODES)),
+         NamedTextColor.WHITE)));
+      return 1;
+   }
+
+   /** The local listener (what {@code weditor start} always did before the relay existed). */
    private int start(CommandSource source) {
       EditorActor actor = actor(source);
       if (!this.openListener(source, actor)) {
@@ -190,6 +236,11 @@ public final class WebCommand {
                : Messages.tr(source, "chat.web.relayFailedReason", "reason", Messages.render(source, reason)),
             NamedTextColor.YELLOW
          )));
+         // Never fall back to opening a port on its own: say how to, and let the owner choose.
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(
+            Messages.tr(source, "chat.web.relayFailedHint", "command", source instanceof ConsoleCommandSource
+               ? "velocityconduit weditor mode local" : "/velocityconduit weditor mode local"),
+            NamedTextColor.GRAY)));
          return 0;
       }
 
@@ -288,6 +339,7 @@ public final class WebCommand {
          // M26: Weditor may be open through the listener, a relay channel, or both
          .append(Component.text("  listener=" + (this.server.listening() ? "on" : "off"), NamedTextColor.GRAY))
          .append(Component.text("  relay=" + (this.server.relayOpen() ? config.relayUrl() : "off"), NamedTextColor.GRAY))
+         .append(Component.text("  mode=" + config.mode(), NamedTextColor.GRAY))
          .append(Component.text("  url=" + config.baseUrl(), NamedTextColor.GRAY))
          .append(Component.text("  sessions=" + this.server.sessionCount(), NamedTextColor.GRAY))
          .append(Component.text(

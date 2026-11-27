@@ -65,6 +65,7 @@ public final class RelayTunnelCheck {
       section("tunnel: a large answer comes in parts", RelayTunnelCheck::parts);
       section("lifecycle: open without a listener, stop closes the channel", RelayTunnelCheck::lifecycle);
       section("command: weditor relay without a relay", RelayTunnelCheck::command);
+      section("mode: what /velocityconduit weditor opens", RelayTunnelCheck::mode);
       System.out.println();
       System.out.println("RelayTunnelCheck: " + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -241,6 +242,48 @@ public final class RelayTunnelCheck {
          FakeSource status = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
          run(d, status, "weditor status");
          check(status.plain().contains("listener=off") && status.plain().contains("relay=off"), "status says whether the listener and a relay are open");
+      }
+   }
+
+   private static WebConfig modeConfig(String relayUrl, String mode) {
+      return new WebConfig(true, "127.0.0.1", 0, "", 600_000L, 300_000L, 300_000L, 1_800_000L, false, List.of(), false, false, false, List.of(), true, relayUrl, mode);
+   }
+
+   private static void mode() throws Exception {
+      check(WebConfig.defaults().mode().equals(WebConfig.MODE_RELAY), "Weditor opens through the relay by default");
+      check(WebConfig.parse(yaml("editor:\n  web:\n    mode: local\n"), new Problems()).mode().equals(WebConfig.MODE_LOCAL), "mode: local is read");
+      Problems warned = new Problems();
+      WebConfig bad = WebConfig.parse(yaml("editor:\n  web:\n    mode: tunnel\n"), warned);
+      check(bad.mode().equals(WebConfig.MODE_RELAY) && !warned.entries().isEmpty() && warned.entries().get(0).toString().contains("editor.web.mode"),
+         "an unknown mode warns and keeps relay");
+
+      try (Fixture f = new Fixture(modeConfig("", WebConfig.MODE_RELAY), false)) {
+         CommandDispatcher<CommandSource> d = new CommandDispatcher<>();
+         d.register(new WebCommand(f.server).build());
+         FakeSource admin = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, admin, "weditor") == 0 && admin.plain().contains("editor.web.relay.url"), "/velocityconduit weditor goes to the relay, and says why it cannot");
+         check(admin.plain().contains("/velocityconduit weditor mode local") && !f.server.listening(), "it names the local way and does not open a port on its own");
+         FakeSource start = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, start, "weditor start") == 0 && start.plain().contains("editor.web.relay.url"), "weditor start does the same");
+         FakeSource local = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, local, "weditor mode local") == 1 && f.server.listening() && local.plain().contains("http://127.0.0.1:"), "weditor mode local opens the listener and gives its link");
+         FakeSource show = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, show, "weditor mode") == 1 && show.plain().contains("relay") && show.plain().contains("relay, local"), "weditor mode says which way weditor opens, and the choices");
+         FakeSource unknown = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, unknown, "weditor mode tunnel") == 0 && unknown.plain().contains("'tunnel'"), "an unknown mode is named");
+         FakeSource status = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         run(d, status, "weditor status");
+         check(status.plain().contains("mode=relay") && status.plain().contains("listener=on"), "status shows the mode");
+         FakeSource viewer = new FakeSource(EditorPermission.BROWSE);
+         check(run(d, viewer, "weditor mode local") == 0 && viewer.plain().contains(EditorPermission.EDIT), "choosing a mode needs the edit permission too");
+      }
+      try (Fixture f = new Fixture(modeConfig("", WebConfig.MODE_LOCAL), false)) {
+         CommandDispatcher<CommandSource> d = new CommandDispatcher<>();
+         d.register(new WebCommand(f.server).build());
+         FakeSource admin = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, admin, "weditor") == 1 && f.server.listening() && !f.server.relayOpen(), "with mode: local, /velocityconduit weditor opens the listener as before");
+         FakeSource relay = new FakeSource(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, relay, "weditor relay") == 0 && relay.plain().contains("editor.web.relay.url"), "weditor relay (1.4.0) still goes to the relay");
       }
    }
 

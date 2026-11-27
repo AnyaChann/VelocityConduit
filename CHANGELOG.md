@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`/velocityconduit weditor` opens Weditor through the relay by default**, so there is nothing to forward or open. `/velocityconduit weditor mode local` opens the listener on this machine instead, `weditor mode` says which way is in use, and `editor.web.mode: local` makes the old way the default again (an upgraded `config.yaml` gets `mode: relay` with its comment). If the relay cannot be reached, the command says why and names `weditor mode local`; it never opens a port on its own. `weditor start` and `weditor relay` still work.
+- **A language file may be up to 1 MiB** (it was 256 KiB): the bundled Vietnamese file had grown to the old limit, where it would have been skipped.
+
 ## 1.4.1 — The project's relay (Release, 2026-11-27)
 
 Weditor opens without a port with no setting at all: the project's relay is online and is the default. The Vietnamese texts read more naturally.

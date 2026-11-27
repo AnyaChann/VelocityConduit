@@ -59,7 +59,7 @@ public final class ConfigMigrationCheck {
       }
       String initial = Files.readString(Path.of("tools/check/fixtures/config-history/initial.yaml"), StandardCharsets.UTF_8);
       ConfigMigrator.Result result = ConfigMigrator.migrate(initial, bundled);
-      check(result.added().equals(List.of("config-version", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
+      check(result.added().equals(List.of("config-version", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
          "the first release's file gets exactly what it lacks, outermost keys only: " + result.added());
       check(result.text().contains("# Weditor without a port") || result.text().contains("Weditor without a port"),
          "a new setting arrives with the comment that explains it");
