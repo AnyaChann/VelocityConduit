@@ -1,0 +1,19 @@
+# M26: VelocityConduit's relay (docs/M26_RELAY_MODE_SCOPE.md). Deploy steps: relay/README.md.
+name = "velocityconduit-relay"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# The loader page and its script are served as text, not run here.
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.client.js"]
+fallthrough = false
+
+[[durable_objects.bindings]]
+name = "CHANNELS"
+class_name = "Channel"
+
+# SQLite-backed Durable Objects are available on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Channel"]

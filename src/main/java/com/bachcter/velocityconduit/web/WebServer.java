@@ -129,6 +129,8 @@ public final class WebServer {
 
    private HttpServer server;
    private ExecutorService executor;
+   /** M26: the relay channel, when Weditor was opened with {@code weditor relay}; null otherwise. */
+   private volatile RelayTunnel relay;
    private ScheduledExecutorService idleWatchdog;
    /** Bind and configured port used for this listener; distinguishes current config from a live socket after reload. */
    private String listeningBind;
@@ -206,8 +208,14 @@ public final class WebServer {
       return this.configSource.get();
    }
 
+   /** Whether Weditor is open: through the local listener, a relay channel, or both. */
    public boolean running() {
       return this.running;
+   }
+
+   /** Whether the local HTTP listener is open (M26: Weditor can be open through a relay alone). */
+   public boolean listening() {
+      return this.server != null;
    }
 
    public int port() {
@@ -284,7 +292,7 @@ public final class WebServer {
     * logged and never throws: a bad web setting must not stop the proxy from starting.
     */
    public synchronized boolean start() {
-      if (this.running) {
+      if (this.server != null) {
          return true;
       }
 
@@ -323,6 +331,22 @@ public final class WebServer {
       this.server.start();
       this.listeningBind = config.bind();
       this.listeningConfiguredPort = config.port();
+      this.beginOpenPeriod(config);
+      this.info.accept(Messages.server("log.web.listening", "bind", config.bind(), "port", this.port(), "baseUrl", config.baseUrl(), "idleTimeoutMillis", config.idleTimeoutMillis()));
+      if (config.cleartextRemote()) {
+         this.warn.accept(Messages.server("log.web.cleartext", "url", config.baseUrl()));
+      }
+      return true;
+   }
+
+   /**
+    * Marks Weditor open and starts the idle watchdog, unless it already is (M26: the listener and a relay channel share
+    * one open period, one idle timeout and one set of credentials).
+    */
+   private void beginOpenPeriod(WebConfig config) {
+      if (this.running) {
+         return;
+      }
       this.lastActivityMillis = this.clock.getAsLong();
       this.idleExtendedUntil = 0L;
       this.running = true;
@@ -333,11 +357,6 @@ public final class WebServer {
          return thread;
       });
       this.idleWatchdog.scheduleWithFixedDelay(this::stopIfIdle, watchdogPeriod, watchdogPeriod, TimeUnit.MILLISECONDS);
-      this.info.accept(Messages.server("log.web.listening", "bind", config.bind(), "port", this.port(), "baseUrl", config.baseUrl(), "idleTimeoutMillis", config.idleTimeoutMillis()));
-      if (config.cleartextRemote()) {
-         this.warn.accept(Messages.server("log.web.cleartext", "url", config.baseUrl()));
-      }
-      return true;
    }
 
    /**
@@ -355,6 +374,12 @@ public final class WebServer {
       if (this.server != null) {
          this.server.stop(0);
          this.server = null;
+      }
+
+      RelayTunnel channel = this.relay;
+      this.relay = null;
+      if (channel != null) {
+         channel.close();
       }
 
       if (this.executor != null) {
@@ -386,7 +411,19 @@ public final class WebServer {
 
       // Config reloads may stop an active listener or restart it when its endpoint changes, but must never
       // activate an idle listener. Only /velocityconduit weditor start opts in to opening the port.
-      if (this.running && (!java.util.Objects.equals(this.listeningBind, config.bind())
+      // M26: a relay channel that was turned off or moved to another relay is closed; the listener, if any, stays.
+      RelayTunnel channel = this.relay;
+      if (channel != null && (!config.relayConfigured() || !channel.relayUrl().equals(config.relayUrl()))) {
+         this.relay = null;
+         channel.close();
+         this.info.accept(Messages.server("log.web.relayClosed"));
+         if (this.server == null) {
+            this.stop();
+            return;
+         }
+      }
+
+      if (this.server != null && (!java.util.Objects.equals(this.listeningBind, config.bind())
          || this.listeningConfiguredPort != config.port())) {
          this.info.accept(Messages.server("log.web.restarting"));
          this.stop();
@@ -456,7 +493,7 @@ public final class WebServer {
          "url", config.baseUrl(), "bind", bind, "class", bindClass, "port", config.port())));
 
       boolean publicSet = config.publicBaseUrl() != null && !config.publicBaseUrl().isBlank();
-      if (this.running) {
+      if (this.server != null) {
          out.add(new Check(CheckLevel.OK, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.running",
             "port", this.port(), "minutes", Math.max(0L, (this.idleMillisRemaining() + 59_999L) / 60_000L))));
       } else {
@@ -502,10 +539,27 @@ public final class WebServer {
          }
       }
 
-      if (this.running) {
+      if (this.server != null) {
          out.add(this.selfCheck(config, wildcard));
       }
+      out.add(this.relayCheck(config));
       return out;
+   }
+
+   /** M26: whether Weditor can be opened without a port, and whether a relay channel is open now. */
+   private Check relayCheck(WebConfig config) {
+      RelayTunnel channel = this.relay;
+      if (channel != null) {
+         return new Check(channel.connected() ? CheckLevel.OK : CheckLevel.WARN, com.bachcter.velocityconduit.i18n.Text.of(
+            channel.connected() ? "diag.web.check.relayOpen" : "diag.web.check.relayReconnecting", "url", channel.relayUrl()));
+      }
+      if (!config.relayEnabled()) {
+         return new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.relayOff"));
+      }
+      if (config.relayUrl().isBlank()) {
+         return new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.relayNoUrl"));
+      }
+      return new Check(CheckLevel.INFO, com.bachcter.velocityconduit.i18n.Text.of("diag.web.check.relayAvailable", "url", config.relayUrl()));
    }
 
    private Check selfCheck(WebConfig config, boolean wildcard) {
@@ -548,6 +602,99 @@ public final class WebServer {
 
       this.touchActivity();
       return this.sessions.startShortPairing(actor.id());
+   }
+
+   // ---- M26: relay mode ----------------------------------------------------------------------------
+
+   /** How long {@link #startRelay()} waits for the relay to accept the channel. */
+   static final long RELAY_CONNECT_TIMEOUT_MILLIS = 15_000L;
+
+   /**
+    * Opens Weditor through the configured relay, with no listener on this machine (docs/M26_RELAY_MODE_SCOPE.md).
+    * Returns whether a channel is open now; on false, {@link #lastStartFailure()} says why.
+    */
+   public synchronized boolean startRelay() {
+      this.lastStartFailure = null;
+      WebConfig config = this.config();
+      if (!config.enabled()) {
+         this.lastStartFailure = com.bachcter.velocityconduit.i18n.Text.of("diag.web.start.disabled");
+         return false;
+      }
+      if (!config.relayEnabled()) {
+         this.lastStartFailure = com.bachcter.velocityconduit.i18n.Text.of("diag.web.start.relayOff");
+         return false;
+      }
+      if (config.relayUrl().isBlank()) {
+         this.lastStartFailure = com.bachcter.velocityconduit.i18n.Text.of("diag.web.start.relayNoUrl");
+         return false;
+      }
+      RelayTunnel existing = this.relay;
+      if (existing != null && existing.isOpen() && existing.relayUrl().equals(config.relayUrl())) {
+         this.beginOpenPeriod(config);
+         return true;
+      }
+      if (existing != null) {
+         existing.close();
+         this.relay = null;
+      }
+
+      RelayTunnel channel = new RelayTunnel(config.relayUrl(), this::dispatchTunnel, this.warn);
+      boolean accepted;
+      try {
+         accepted = channel.open().get(RELAY_CONNECT_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+      } catch (Exception e) {
+         if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+         accepted = false;
+      }
+      if (!accepted) {
+         channel.close();
+         this.lastStartFailure = com.bachcter.velocityconduit.i18n.Text.of("diag.web.start.relayUnreachable", "url", config.relayUrl());
+         return false;
+      }
+      return this.useRelay(channel, config);
+   }
+
+   /** For checks: a channel to this server with a known id, host token and key, not yet connected. */
+   public RelayTunnel newRelayTunnel(String relayUrl, String channel, String hostToken, byte[] key) {
+      return new RelayTunnel(relayUrl, channel, hostToken, key, this::dispatchTunnel, this.warn);
+   }
+
+   /** Installs an open channel (also used by checks with an in-memory relay). */
+   public synchronized boolean useRelay(RelayTunnel channel, WebConfig config) {
+      this.relay = channel;
+      this.beginOpenPeriod(config);
+      this.info.accept(Messages.server("log.web.relayOpen", "url", config.relayUrl()));
+      return true;
+   }
+
+   /** Whether a relay channel is open. */
+   public boolean relayOpen() {
+      RelayTunnel channel = this.relay;
+      return channel != null && channel.isOpen();
+   }
+
+   /** Mints a one-time pairing token for {@code actor} and returns the relay link, or null with no channel open. */
+   public String startRelayPairing(EditorActor actor) {
+      RelayTunnel channel = this.relay;
+      if (channel == null) {
+         return null;
+      }
+      this.touchActivity();
+      return channel.link(this.sessions.startPairing(actor.id()));
+   }
+
+   /** One request from the relay, through the same handlers as the listener's. */
+   TunnelExchange dispatchTunnel(TunnelExchange exchange) {
+      try {
+         if (exchange.getRequestURI().getPath().startsWith(API_PREFIX)) {
+            this.handleApi(exchange);
+         } else {
+            this.handleStatic(exchange);
+         }
+      } catch (IOException e) {
+         // In memory: nothing to fail. A handler that threw has already answered 500.
+      }
+      return exchange;
    }
 
    // ---- request handling ---------------------------------------------------------------------------
@@ -2561,6 +2708,10 @@ public final class WebServer {
    }
 
    private boolean sameOrigin(HttpExchange exchange) {
+      if (exchange instanceof TunnelExchange) {
+         // M26: no other page can send on a channel; its frames are authenticated by the channel key.
+         return true;
+      }
       String origin = firstHeader(exchange.getRequestHeaders(), "Origin");
       if (origin == null || origin.isBlank() || origin.equals("null")) {
          return origin == null; // a browser always sends Origin on state-changing calls; allow non-browser clients only
@@ -2634,6 +2785,10 @@ public final class WebServer {
     * never deriving a browser URL from the request — the printed URL always comes from config.
     */
    private boolean hostAllowed(HttpExchange exchange) {
+      if (exchange instanceof TunnelExchange) {
+         // M26: no socket here to rebind; see TunnelExchange.
+         return true;
+      }
       String host = firstHeader(exchange.getRequestHeaders(), "Host");
       if (host == null || host.isBlank()) {
          return false;
@@ -2954,6 +3109,9 @@ public final class WebServer {
     * overwritten the client-supplied value.
     */
    String rateLimitKey(HttpExchange exchange) {
+      if (exchange instanceof TunnelExchange tunnel) {
+         return "relay:" + tunnel.client();
+      }
       String peer = this.remoteHost(exchange);
       List<String> trusted = this.config().trustedProxies();
       if (trusted.isEmpty() || !trusted.contains(peer)) {

@@ -10,6 +10,8 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs:
 #     the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
+#     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
+#     listener (optional: node + playwright + ws)
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
 # 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
@@ -107,7 +109,7 @@ pure_checks=(
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
    M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck
-   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck
+   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck
 )
 for file in "$project"/tools/check/*Check.java; do
    name="$(basename "$file" .java)"
@@ -148,6 +150,8 @@ if command -v node >/dev/null 2>&1; then
    node_check "browser acceptance" "$project/tools/check/web-browser-acceptance.cjs"
    node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"
    node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
+   # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
+   VC_RELAY_JAVA_CP="$cp4:$out_checks" node_check "relay acceptance" "$project/tools/check/web-relay-acceptance.cjs"
 elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ]; then
    fail "node is not on PATH, but VC_REQUIRE_NODE_CHECKS=1"
 else

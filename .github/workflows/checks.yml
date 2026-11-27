@@ -30,6 +30,8 @@ jobs:
       PLAYWRIGHT_VERSION: "1.63.0"
       AXE_CORE_VERSION: "4.14.0"
       JSDOM_VERSION: "31.0.0"
+      # M26: the local relay of web-relay-acceptance.cjs
+      WS_VERSION: "8.18.3"
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +53,7 @@ jobs:
         run: |
           tools="$RUNNER_TEMP/node-tools"
           npm install --prefix "$tools" --no-audit --no-fund \
-            "playwright@$PLAYWRIGHT_VERSION" "axe-core@$AXE_CORE_VERSION" "jsdom@$JSDOM_VERSION"
+            "playwright@$PLAYWRIGHT_VERSION" "axe-core@$AXE_CORE_VERSION" "jsdom@$JSDOM_VERSION" "ws@$WS_VERSION"
           "$tools/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
 

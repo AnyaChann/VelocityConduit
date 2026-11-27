@@ -499,6 +499,7 @@ Permission: `velocityconduit.admin`
 - `/velocityconduit debug off`: turn it off now.
 - `/velocityconduit weditor start` (or `/velocityconduit weditor`): start the listener and print a one-time pairing link (requires `editor.web.enabled: true` and edit permission, `velocityconduit.editor.edit`; the console always qualifies). Browsing alone does not open the port.
 - `/velocityconduit weditor code`: with `editor.web.short-code: true`, print a short single-use sign-in code and the address to enter it at (same permission as `start`).
+- `/velocityconduit weditor relay`: open Weditor through the relay, with no listener on the proxy, and print a one-time link to the relay's page (same permission as `start`; experimental, see *Weditor without a port* below).
 - `/velocityconduit weditor stop`: stop the listener and revoke its sessions, pairing tokens, and apply codes immediately.
 - `/velocityconduit weditor status`: show the listener state, address, session count, and time remaining before idle shutdown.
 - `/velocityconduit weditor check`: print a read-only checklist of the connection settings (enabled, effective URL, bind class, port, listener state, time left), hints for known bad combinations and a one-request self-check of the running listener. It needs the permission to open the listener and never prints a token. Players also get a **Check** button on `status`.
@@ -591,6 +592,20 @@ Two opt-in settings, both described under *Short sign-in code* and *Draft journa
 #### Short sign-in code (`editor.web.short-code`, default `false`)
 
 With it on, `/velocityconduit weditor code` (same permission as `start`) prints a code like `K7M2-QX9R` and the address to open, for "console on the server, browser on another device". 8 symbols from a 30-symbol alphabet (no `0 O 1 I L U`), about 39 bits, drawn with `SecureRandom`. It works once, lives at most 2 minutes (or `pairing-ttl` if shorter), one outstanding code per actor and at most 3 at a time. The 5th wrong guess while codes are outstanding revokes every outstanding code (logged, never naming a code), so one minted code faces at most 5 guesses out of 6.6 × 10¹¹; each client is also limited to 5 short-code attempts a minute. The sign-in box takes the code as `shortCode`; every failure gets the same generic 401 as a bad link. With the setting off, the command says which setting to change and a `shortCode` sent to the sign-in route is refused. A code is far weaker than a link, so leave it off unless you need it. Review: [M15D_SHORT_CODE_DESIGN.md](M15D_SHORT_CODE_DESIGN.md).
+
+#### Weditor without a port (`editor.web.relay`, M26, experimental)
+
+Experimental: the protocol and the settings may still change.
+
+```yaml
+editor:
+  web:
+    relay:
+      enabled: true   # default
+      url: ""         # empty: the project's relay; or https://your-relay.example
+```
+
+`/velocityconduit weditor relay` connects **out** to the relay over a WebSocket and prints `https://<relay>/#r=<channel>.<key>&pair=<token>`. Nothing listens on the proxy. The relay serves a small loader page; the loader fetches Weditor's own page, scripts and translations from the plugin through the channel, so they always match the running version, and from then on carries every request of the page. Frames are sealed with AES-256-GCM under a 256-bit key that only the link's `#fragment` holds (a browser never sends the fragment), with the channel and the direction in the associated data; the plugin refuses an altered, replayed, reflected or foreign frame without answering. A request goes through the same handlers as on the listener: the pairing token, the session cookie (kept by the loader for that tab), CSRF, permissions and console confirmations all apply; only the Host and Origin checks, which guard a listening socket, do not, and rate limits are counted per relay client. `weditor stop` and the idle timeout close the channel and revoke its sessions like the listener's; the listener and a channel can be open together. `url` must be `https://host[:port]` with no path (plain `http` only for a relay on this machine); a bad value warns and leaves no relay. `weditor status` shows `listener=` and `relay=`, and `weditor check` says whether the relay can be used. The relay's source and deploy steps are in `relay/` of the repository. Review: [M26_RELAY_MODE_SCOPE.md](M26_RELAY_MODE_SCOPE.md).
 
 #### Draft journal (`editor.drafts.journal`, default `false`)
 

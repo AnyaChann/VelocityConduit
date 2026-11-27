@@ -8,7 +8,8 @@
 #    when a check file is missing from the list below). run.sh runs the same list in the same order.
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs: the real Weditor page in Chromium
-#     against the dev mock server, with axe-core (optional: node + playwright + axe-core)
+#     against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
+#     the real page through the local relay against the plugin's web server with no listener (optional: + ws)
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
 #                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
 #                            with the same compiled classes
@@ -140,7 +141,7 @@ try {
    }
 
    Step '4. pure logic checks'
-   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck')
+   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck', 'RelayTunnelCheck')
    foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot '*Check.java')) {
       if ($pureChecks -notcontains $file.BaseName) { Fail "$($file.BaseName) is not in the check list of run.ps1 (and run.sh)" }
    }
@@ -171,6 +172,10 @@ try {
       if ($LASTEXITCODE -ne 0) { Fail 'M15 browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m16-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Fail 'M16 browser acceptance' }
+      # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
+      $env:VC_RELAY_JAVA_CP = "$cp4;$outChecks"
+      & node (Join-Path $PSScriptRoot 'web-relay-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Fail 'relay acceptance' }
    } else {
       Write-Host 'SKIP browser acceptance: node not on PATH'
    }

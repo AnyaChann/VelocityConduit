@@ -27,6 +27,7 @@ By default Weditor listens only on the proxy's own machine. Pick the line that m
 | Where the proxy runs | What to do |
 |---|---|
 | your own computer | nothing: open the printed link |
+| anywhere you cannot open or forward a port (a hosting panel, a home connection) | `/velocityconduit weditor relay`: see [Without a port](#without-a-port-the-relay) below |
 | a VPS or dedicated server you reach over SSH | `ssh -L 38123:127.0.0.1:38123 you@server`, then open the link on your computer. Any free local port works (`-L 8080:127.0.0.1:38123`, then use `localhost:8080` in the link) |
 | Docker you run yourself | `bind: auto` already listens inside the container; publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`, or another host port) and open the link on the host, or through SSH as above |
 | a home or office network, or a VPN (Tailscale, ZeroTier, WireGuard) | `bind: 0.0.0.0` and `allow-lan-http: true`. The link uses this machine's private address. For a name such as `mypc.local` or a MagicDNS name, list it in `lan-hosts` |
@@ -36,6 +37,19 @@ By default Weditor listens only on the proxy's own machine. Pick the line that m
 All of these are under `editor.web` in `config.yaml`; run `/velocityconduit reload` after a change.
 
 The LAN and hosting panel lines use plain http, so the link, the session and your edits are **not encrypted**. Weditor then shows **Not encrypted** in its top bar, and the console and `weditor check` say so too. On your own LAN or VPN that is usually fine. On a hosting panel it crosses the Internet: stop the editor with `/velocityconduit weditor stop` when you are done, and use a domain with HTTPS when you can. The LAN line accepts only private addresses (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), never the server's public address.
+
+## Without a port: the relay
+
+**Experimental.** It works, but it is new: if something goes wrong, use one of the ways above and [report it](https://github.com/AnyaChann/VelocityConduit/issues).
+
+`/velocityconduit weditor relay` opens Weditor with nothing listening on the proxy, the way LuckPerms opens its editor. The proxy connects **out** to a relay, and the link it prints opens the relay's page, which reaches the proxy through that connection. It needs the same permission as `weditor start`.
+
+- **Private**: the page and every change are encrypted end to end. The key is in the link after `#`, a part of the address the browser never sends to the relay, so the relay only passes along data it cannot read or change. Treat the link like a local one: it signs in once and expires the same way.
+- **Same Weditor**: the page itself still comes from your proxy, so it always matches the plugin version you run. Sign-in, the session clock, drafts and console confirmations work as on a local link.
+- **This tab**: a reload keeps you signed in; another tab or browser needs a new link.
+- **Stopping**: `/velocityconduit weditor stop`, or the idle timeout, closes the relay connection too. `weditor status` shows `relay=` and `listener=`.
+
+The relay is set under `editor.web.relay` in `config.yaml`: `enabled` (on by default) and `url` (empty for the project's relay, or the address of your own copy). A failed start names the setting to change.
 
 ## Signing in with a short code
 
@@ -52,6 +66,8 @@ A failed start says why and which setting to change:
 | port already in use | stop the other program or change `editor.web.port` |
 | not allowed to listen | use a port above 1024 or another address |
 | address not on this machine | fix `editor.web.bind` |
+| relay turned off, or no relay set (`weditor relay`) | `editor.web.relay.enabled: true`, and a `url` if the project's relay is not set |
+| the relay did not answer (`weditor relay`) | check that the proxy can reach the relay's address (an outgoing firewall), then try again |
 
 There is no automatic port change: a moving port breaks bookmarks and firewall rules.
 

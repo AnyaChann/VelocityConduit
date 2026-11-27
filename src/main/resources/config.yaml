@@ -113,6 +113,13 @@ editor:
     # and this to true. Off by default: the sign-in link, the session cookie and your edits then cross the Internet
     # unencrypted. The console, /velocityconduit weditor check and the page say so; stop the editor when you are done.
     allow-insecure-http: false
+    # Experimental. Weditor without a port: /velocityconduit weditor relay connects out to a relay and gives a link to it, so nothing
+    # listens on this proxy (a hosting panel, a home connection). The relay only passes frames along: the page and
+    # every change are encrypted end to end with a key that is only in the link, which the relay never sees. Leave url
+    # empty for the project's relay, or set the address of your own copy (relay/ in the plugin's repository).
+    relay:
+      enabled: true
+      url: ""
     # Optional reverse proxy: TCP peer IPs whose X-Forwarded-For header may supply the rate-limit key. Empty by default,
     # so the header is ignored and a direct client cannot raise its own rate-limit budget by spoofing it.
     trusted-proxies: []

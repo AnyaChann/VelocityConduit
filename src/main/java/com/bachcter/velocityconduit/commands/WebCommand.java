@@ -43,6 +43,7 @@ public final class WebCommand {
       return LiteralArgumentBuilder.<CommandSource>literal(root)
          .executes(context -> this.start(context.getSource()))
          .then(LiteralArgumentBuilder.<CommandSource>literal("start").executes(context -> this.start(context.getSource())))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("relay").executes(context -> this.relay(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("stop").executes(context -> this.stop(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.stop(context.getSource())))
          .then(LiteralArgumentBuilder.<CommandSource>literal("status").executes(context -> this.status(context.getSource())))
@@ -115,11 +116,12 @@ public final class WebCommand {
          return false;
       }
 
-      if (!this.server.running()) {
+      // M26: Weditor may already be open through a relay alone; the local link still needs the listener.
+      if (!this.server.listening()) {
          this.server.start();
       }
 
-      if (!this.server.running()) {
+      if (!this.server.listening()) {
          // M15d.3: say which of the usual causes it is and which setting to change, instead of one generic line.
          var reason = this.server.lastStartFailure();
          source.sendMessage(Usefuls.PREFIX.append(Component.text(
@@ -154,6 +156,61 @@ public final class WebCommand {
       }
       source.sendMessage(line);
       this.cleartextNote(source);
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         Messages.tr(source, "chat.web.linkValidity", "duration", formatDuration(this.server.config().pairingTtlMillis())),
+         NamedTextColor.GRAY
+      )));
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         Messages.tr(source, "chat.web.autoStop", "duration", formatDuration(this.server.config().idleTimeoutMillis())),
+         NamedTextColor.GRAY
+      )));
+      return 1;
+   }
+
+   /**
+    * M26: opens Weditor through the relay, with no port open on this machine, and gives a one-time link. The link holds
+    * the channel's key in its #fragment, so it is as private as a local link: shown once, to whoever asked.
+    */
+   private int relay(CommandSource source) {
+      EditorActor actor = actor(source);
+      if (!this.server.canOpenListener(actor)) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(
+            Messages.tr(source, "chat.web.noPermission", "permission", EditorPermission.EDIT), NamedTextColor.RED)));
+         return 0;
+      }
+      if (!this.server.config().enabled()) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.web.disabled"), NamedTextColor.YELLOW)));
+         return 0;
+      }
+      if (!this.server.relayOpen() && !this.server.startRelay()) {
+         var reason = this.server.lastStartFailure();
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(
+            reason == null
+               ? Messages.tr(source, "chat.web.relayFailed")
+               : Messages.tr(source, "chat.web.relayFailedReason", "reason", Messages.render(source, reason)),
+            NamedTextColor.YELLOW
+         )));
+         return 0;
+      }
+
+      String url = this.server.startRelayPairing(actor);
+      if (url == null) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.web.relayFailed"), NamedTextColor.YELLOW)));
+         return 0;
+      }
+      Component line = Usefuls.PREFIX
+         .append(Component.text(Messages.tr(source, "chat.web.link") + " ", NamedTextColor.WHITE))
+         .append(this.link(source, url));
+      if (!(source instanceof ConsoleCommandSource)) {
+         line = line.append(Component.text(" ")).append(
+            Component.text("[" + Messages.tr(source, "chat.web.copyLink") + "]", NamedTextColor.GREEN)
+               .decoration(net.kyori.adventure.text.format.TextDecoration.UNDERLINED, true)
+               .clickEvent(ClickEvent.copyToClipboard(url))
+               .hoverEvent(HoverEvent.showText(Component.text(Messages.tr(source, "chat.web.copyLinkHover"), NamedTextColor.GRAY))));
+      }
+      source.sendMessage(line);
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         Messages.tr(source, "chat.web.relayNote", "relay", this.server.config().relayUrl()), NamedTextColor.GRAY)));
       source.sendMessage(Usefuls.PREFIX.append(Component.text(
          Messages.tr(source, "chat.web.linkValidity", "duration", formatDuration(this.server.config().pairingTtlMillis())),
          NamedTextColor.GRAY
@@ -228,6 +285,9 @@ public final class WebCommand {
          .append(Component.text(Messages.tr(source, "chat.web.status") + " ", NamedTextColor.WHITE))
          .append(Component.text(Messages.tr(source, this.server.running() ? "chat.web.running" : (config.enabled() ? "chat.web.notStarted" : "chat.web.statusDisabled")), this.server.running() ? NamedTextColor.GREEN : NamedTextColor.YELLOW))
          .append(Component.text("  bind=" + config.bind() + ":" + config.port(), NamedTextColor.GRAY))
+         // M26: Weditor may be open through the listener, a relay channel, or both
+         .append(Component.text("  listener=" + (this.server.listening() ? "on" : "off"), NamedTextColor.GRAY))
+         .append(Component.text("  relay=" + (this.server.relayOpen() ? config.relayUrl() : "off"), NamedTextColor.GRAY))
          .append(Component.text("  url=" + config.baseUrl(), NamedTextColor.GRAY))
          .append(Component.text("  sessions=" + this.server.sessionCount(), NamedTextColor.GRAY))
          .append(Component.text(

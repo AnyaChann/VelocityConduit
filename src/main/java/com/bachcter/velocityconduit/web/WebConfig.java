@@ -39,6 +39,8 @@ import java.util.Locale;
  * @param lanHosts      host names (no scheme, no port) a browser may use on the cleartext LAN/VPN path, such as a
  *                      Tailscale MagicDNS name or {@code mypc.local}. Only used with {@code allowLanHttp}; the first one
  *                      is the address printed when there is no public base URL.
+ * @param relayEnabled  whether {@code weditor relay} may open Weditor through a relay (M26), with no listener on the proxy.
+ * @param relayUrl      the relay's base URL ({@code https://host}); empty when none is configured.
  */
 public record WebConfig(
    boolean enabled,
@@ -54,12 +56,26 @@ public record WebConfig(
    boolean shortCode,
    boolean containerBind,
    boolean allowInsecureHttp,
-   List<String> lanHosts
+   List<String> lanHosts,
+   boolean relayEnabled,
+   String relayUrl
 ) {
    /** Normalises the lists so callers never see a null. */
    public WebConfig {
       trustedProxies = trustedProxies == null ? List.of() : List.copyOf(trustedProxies);
       lanHosts = lanHosts == null ? List.of() : List.copyOf(lanHosts);
+      relayUrl = relayUrl == null ? "" : relayUrl;
+   }
+
+   /** Source compatibility for tests/integrations that predate the relay settings (M26): the default relay. */
+   public WebConfig(
+      boolean enabled, String bind, int port, String publicBaseUrl,
+      long sessionTtlMillis, long pairingTtlMillis, long applyTtlMillis, long idleTimeoutMillis,
+      boolean allowLanHttp, List<String> trustedProxies, boolean shortCode, boolean containerBind,
+      boolean allowInsecureHttp, List<String> lanHosts
+   ) {
+      this(enabled, bind, port, publicBaseUrl, sessionTtlMillis, pairingTtlMillis, applyTtlMillis, idleTimeoutMillis, allowLanHttp, trustedProxies, shortCode,
+         containerBind, allowInsecureHttp, lanHosts, true, DEFAULT_RELAY_URL);
    }
 
    /** Source compatibility for tests/integrations that predate the panel and LAN host settings. */
@@ -145,11 +161,13 @@ public record WebConfig(
    /** Absolute cap on a renewed session, measured from sign-in. */
    public static final long DEFAULT_SESSION_MAX_LIFETIME_MILLIS = 8L * 60 * 60 * 1000;
    public static final long DEFAULT_IDLE_TIMEOUT_MILLIS = 30L * 60 * 1000;
+   /** M26: the project's relay; empty until it is deployed, then {@code weditor relay} works out of the box. */
+   public static final String DEFAULT_RELAY_URL = "";
 
    public static WebConfig defaults() {
       return new WebConfig(
          false, DEFAULT_BIND, DEFAULT_PORT, "", DEFAULT_SESSION_TTL_MILLIS, DEFAULT_PAIRING_TTL_MILLIS, DEFAULT_APPLY_TTL_MILLIS,
-         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false, false, List.of()
+         DEFAULT_IDLE_TIMEOUT_MILLIS, false, List.of(), false, false, false, List.of(), true, DEFAULT_RELAY_URL
       );
    }
 
@@ -187,8 +205,20 @@ public record WebConfig(
       boolean shortCode = boolValue(web.get("short-code"), defaults.shortCode());
       boolean allowInsecureHttp = boolValue(web.get("allow-insecure-http"), defaults.allowInsecureHttp());
       List<String> lanHosts = hostList(web.get("lan-hosts"), "editor.web.lan-hosts", problems);
+      boolean relayEnabled = defaults.relayEnabled();
+      String relayUrl = defaults.relayUrl();
+      Object relay = web.get("relay");
+      if (relay instanceof Section section) {
+         relayEnabled = boolValue(section.get("enabled"), relayEnabled);
+         Object url = section.get("url");
+         if (url != null && !String.valueOf(url).isBlank()) {
+            relayUrl = relayUrl(String.valueOf(url), problems);
+         }
+      } else if (relay != null) {
+         problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.relaySection"));
+      }
       return new WebConfig(enabled, bind, port, publicBaseUrl, sessionTtl, pairingTtl, applyTtl, idleTimeout, allowLanHttp, trustedProxies, shortCode, containerBind,
-         allowInsecureHttp, lanHosts);
+         allowInsecureHttp, lanHosts, relayEnabled, relayUrl);
    }
 
    /**
@@ -365,6 +395,42 @@ public record WebConfig(
     * {@code https://mc.example.com/editor} would 404 and break the same-origin check. Rather than half-work, a
     * non-root path (or a query/fragment) is refused with a warning and the default empty base URL is kept.
     */
+   /**
+    * M26: the relay's base URL, {@code https://host[:port]} with no path, query or fragment. Plain {@code http} only for a
+    * loopback host (a relay running on this machine, for tests). Anything else warns and leaves no relay configured.
+    */
+   static String relayUrl(String value, Problems problems) {
+      String trimmed = value.trim();
+      while (trimmed.endsWith("/")) {
+         trimmed = trimmed.substring(0, trimmed.length() - 1);
+      }
+      boolean valid = false;
+      try {
+         URI uri = URI.create(trimmed);
+         String host = uri.getHost();
+         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+         boolean loopback = host != null && (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]"));
+         valid = host != null
+            && (scheme.equals("https") || (scheme.equals("http") && loopback))
+            && (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+            && uri.getRawQuery() == null
+            && uri.getRawFragment() == null
+            && uri.getRawUserInfo() == null;
+      } catch (IllegalArgumentException ignored) {
+         valid = false;
+      }
+      if (!valid) {
+         problems.warn("config.yaml", com.bachcter.velocityconduit.i18n.Text.of("diag.webConfig.relayUrl", "value", value));
+         return "";
+      }
+      return trimmed;
+   }
+
+   /** M26: a relay can be used (on, with a URL). */
+   public boolean relayConfigured() {
+      return this.relayEnabled && this.relayUrl != null && !this.relayUrl.isBlank();
+   }
+
    private static String rootPublicBaseUrl(String value, Problems problems) {
       if (value == null || value.isBlank()) {
          return "";

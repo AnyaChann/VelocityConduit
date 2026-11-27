@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Weditor without a port (experimental)
+
+- **`/velocityconduit weditor relay` opens Weditor with nothing listening on the proxy**, for a hosting panel or a home connection where you cannot open or forward a port. The proxy connects out to a relay and the link opens the relay's page, the way LuckPerms opens its editor.
+- **The relay cannot read or change anything.** The page and every change are encrypted end to end (AES-256-GCM) with a key that is only in the link after `#`, which a browser never sends; an altered, replayed or misdirected frame is refused.
+- **It is the same Weditor.** Its page still comes from your proxy, so it always matches the plugin version; sign-in, the session clock, drafts and console confirmations work as on a local link, and a reload keeps you signed in in that tab.
+- Settings under `editor.web.relay`: `enabled` (on by default) and `url` (your own relay, or empty for the project's). `weditor status` shows `listener=` and `relay=`, and `weditor check` says whether the relay can be used.
+- The relay's source is in `relay/` (a Cloudflare Worker), with deploy steps in `relay/README.md`. The checks run the real Weditor page in Chromium through a local copy of it.
+
 ## 1.3.1 — Runs on Velocity 3.3.0 (Release, 2026-11-26)
 
 VelocityConduit now runs on Velocity 3.3.0 as well as 3.4.0 and newer. It was checked on Velocity 3.3.0, 3.4.0, 3.5.1, 4.0.0, 4.1.1, 4.2.0 and 4.3.1, and every change is now checked on 3.3.0, 3.4.0 and 4.3.1.
