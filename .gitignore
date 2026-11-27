@@ -8,3 +8,4 @@ work.md
 # M26: wrangler dev/deploy state of the relay
 relay/.wrangler/
 relay/node_modules/
+relay/dist/

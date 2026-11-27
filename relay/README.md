@@ -17,32 +17,63 @@ small frames.
 | `src/channel-core.js` | the framing and limits, shared with the local copy |
 | `src/loader.html`, `src/loader.client.js` | the page the link opens; it loads Weditor from the plugin through the channel |
 | `test/local-relay.mjs` | the same relay on Node, for `tools/check/web-relay-acceptance.cjs` |
-| `wrangler.toml` | the Worker's settings |
+| `wrangler.toml` | the Worker's settings, with the project's host name |
+| `package.json` | pins the `wrangler` version the deploy uses |
 
 ## Deploy
 
-You need a Cloudflare account and Node.js 18 or newer.
+The project's relay is `https://weditor.2c2tmc.io.vn`, the plugin's default (`DEFAULT_RELAY_URL` in
+`src/main/java/com/bachcter/velocityconduit/web/WebConfig.java`). `wrangler.toml` holds that host name as a Custom
+Domain (`routes`), so every deploy keeps it; its zone must be in the same Cloudflare account.
+
+### From the repository (Workers Builds)
+
+Cloudflare builds and deploys the relay on every push that touches `relay/`:
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a repository** → GitHub (allow the Cloudflare
+   app on this repository; a private repository works) → choose the repository.
+2. Settings:
+
+   | Setting | Value |
+   |---|---|
+   | Project name | `velocityconduit-relay` (the `name` in `wrangler.toml`) |
+   | Production branch | `master` |
+   | Root directory | `relay` |
+   | Build command | *(empty)* |
+   | Deploy command | `npx wrangler deploy` |
+
+3. After the first build, under the Worker's **Settings → Build → Build watch paths**, include only `relay/*`, so a
+   change elsewhere in the repository does not redeploy the relay.
+4. Check it: `curl https://weditor.2c2tmc.io.vn/health` answers `ok`.
+
+If the host name already has a DNS record (for example an old `A` or `CNAME`), the first deploy says so: delete that
+record in the zone's **DNS** tab and run the build again.
+
+### From your computer
+
+You need Node.js 18 or newer.
 
 ```bash
 cd relay
+npm install
 npx wrangler login
 npx wrangler deploy
 ```
 
-`wrangler deploy` prints the address, for example `https://velocityconduit-relay.<your-subdomain>.workers.dev`.
-Check it with `curl https://<that address>/health` (it answers `ok`), then either:
+`npm run check` builds without deploying (`wrangler deploy --dry-run`).
 
-- set it on one proxy, under `editor.web` in `config.yaml`:
-  ```yaml
-  relay:
-    url: "https://velocityconduit-relay.<your-subdomain>.workers.dev"
-  ```
-  and run `/velocityconduit reload`; or
-- make it the default for everyone: `DEFAULT_RELAY_URL` in
-  `src/main/java/com/bachcter/velocityconduit/web/WebConfig.java`.
+### Your own copy
 
-A custom domain works too: add a route in the Cloudflare dashboard (Workers → your Worker → Settings → Domains &
-Routes), then use that `https://` address.
+Change the host name in `routes` in `wrangler.toml` to one of yours (or remove `routes` to use
+`https://velocityconduit-relay.<your-subdomain>.workers.dev`), deploy, then point your proxies at it, under `editor.web`
+in `config.yaml`:
+
+```yaml
+relay:
+  url: "https://relay.your-domain.example"
+```
+
+and run `/velocityconduit reload`.
 
 ## Limits
 

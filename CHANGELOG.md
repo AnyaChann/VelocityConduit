@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`/velocityconduit weditor relay` works without a setting**: the project's relay (`https://weditor.2c2tmc.io.vn`) is now the default for `editor.web.relay.url`. Your own relay still takes precedence when you set one. The relay is still experimental.
+- **Vietnamese**: 172 texts reworded to read naturally.
+
 ## 1.4.0 — Settings follow upgrades (Release, 2026-11-27)
 
 `config.yaml` now takes in the settings each new version adds, a player can no longer slip arguments into a console command, a command's `sequence` can run commands, and Weditor can be opened without a port (experimental).

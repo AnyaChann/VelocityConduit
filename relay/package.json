@@ -1,0 +1,13 @@
+{
+  "name": "velocityconduit-relay",
+  "private": true,
+  "description": "VelocityConduit's relay for Weditor without a port (docs/M26_RELAY_MODE_SCOPE.md)",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run --outdir dist"
+  },
+  "devDependencies": {
+    "wrangler": "4.168.0"
+  }
+}
