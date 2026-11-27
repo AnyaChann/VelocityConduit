@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 
 # The project's relay, the plugin's default (WebConfig.DEFAULT_RELAY_URL). Its zone must be in the same Cloudflare
 # account. Deploying your own copy: change this to your own host name, or remove it to use *.workers.dev only.
-routes = [{ pattern = "weditor.2c2tmc.io.vn", custom_domain = true }]
+routes = [{ pattern = "relay.2c2tmc.io.vn", custom_domain = true }]
 workers_dev = true
 
 # The loader page and its script are served as text, not run here.

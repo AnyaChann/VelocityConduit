@@ -22,7 +22,7 @@ small frames.
 
 ## Deploy
 
-The project's relay is `https://weditor.2c2tmc.io.vn`, the plugin's default (`DEFAULT_RELAY_URL` in
+The project's relay is `https://relay.2c2tmc.io.vn`, the plugin's default (`DEFAULT_RELAY_URL` in
 `src/main/java/com/bachcter/velocityconduit/web/WebConfig.java`). `wrangler.toml` holds that host name as a Custom
 Domain (`routes`), so every deploy keeps it; its zone must be in the same Cloudflare account.
 
@@ -44,7 +44,7 @@ Cloudflare builds and deploys the relay on every push that touches `relay/`:
 
 3. After the first build, under the Worker's **Settings → Build → Build watch paths**, include only `relay/*`, so a
    change elsewhere in the repository does not redeploy the relay.
-4. Check it: `curl https://weditor.2c2tmc.io.vn/health` answers `ok`.
+4. Check it: `curl https://relay.2c2tmc.io.vn/health` answers `ok`.
 
 If the host name already has a DNS record (for example an old `A` or `CNAME`), the first deploy says so: delete that
 record in the zone's **DNS** tab and run the build again.

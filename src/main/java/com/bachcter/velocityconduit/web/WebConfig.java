@@ -162,7 +162,7 @@ public record WebConfig(
    public static final long DEFAULT_SESSION_MAX_LIFETIME_MILLIS = 8L * 60 * 60 * 1000;
    public static final long DEFAULT_IDLE_TIMEOUT_MILLIS = 30L * 60 * 1000;
    /** M26: the project's relay (relay/ deployed on Cloudflare Workers), so {@code weditor relay} works with no setting. */
-   public static final String DEFAULT_RELAY_URL = "https://weditor.2c2tmc.io.vn";
+   public static final String DEFAULT_RELAY_URL = "https://relay.2c2tmc.io.vn";
 
    public static WebConfig defaults() {
       return new WebConfig(
