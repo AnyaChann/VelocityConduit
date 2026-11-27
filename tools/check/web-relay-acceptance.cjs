@@ -103,7 +103,9 @@ function startHost(relayUrl) {
   check(page.url().indexOf(key) < 0 && page.url().indexOf("r=") < 0, "the key is taken out of the address bar", page.url());
   var blobs = await page.evaluate(function () { return document.querySelectorAll('script[src^="blob:"]').length; });
   check(blobs >= 20, "Weditor's own scripts came from the plugin through the tunnel (" + blobs + " blob scripts)");
-  check(httpToRelay.every(function (p) { return p === "/" || p === "/loader.js"; }), "the relay served only the loader: every other request went through the tunnel", httpToRelay.join(", "));
+  // /cdn-cgi/… is Cloudflare's own edge (Speed Brain's speculation rules, for example), answered before the Worker.
+  check(httpToRelay.every(function (p) { return p === "/" || p === "/loader.js" || p.indexOf("/cdn-cgi/") === 0; }),
+    "the relay served only the loader: every other request went through the tunnel", httpToRelay.join(", "));
 
   await page.waitForSelector('#list :text("builtin")', { timeout: 15000 });
   check(true, "the commands are listed (an API call with the session cookie, through the tunnel)");
