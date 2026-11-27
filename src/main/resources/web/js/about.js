@@ -55,6 +55,44 @@ function aboutSummary(info) {
   ].filter(Boolean).join(" · ");
 }
 
+// The body of a bug report: the project's own template (.github/ISSUE_TEMPLATE/bug_report.md) with the environment filled
+// in. It stays in English, the language of the issue tracker, whatever the page's language. Nothing is sent from here:
+// the report is opened in a new tab or copied, and the reader decides what to submit.
+function aboutBugReport(info) {
+  var proxy = info.proxy || {}, java = info.java || {};
+  var connection = state.session && state.session.connection ? state.session.connection.via : "";
+  return [
+    "## Describe the bug",
+    "",
+    "<!-- What happened, and what did you expect instead? -->",
+    "",
+    "## Steps to reproduce",
+    "",
+    "1.",
+    "2.",
+    "3.",
+    "",
+    "## Environment",
+    "",
+    "- VelocityConduit version: " + aboutText(info.version) + (info.prerelease ? " (pre-release)" : ""),
+    "- Velocity version: " + [aboutText(proxy.name), aboutText(proxy.version)].filter(Boolean).join(" "),
+    "- Java version: " + aboutText(java.version) + (aboutText(java.vendor) ? " (" + aboutText(java.vendor) + ")" : ""),
+    "- Weditor: " + (connection === "relay" ? "through the relay" : connection === "local" ? "this proxy's listener" : "-")
+      + ", interface language " + I18N.locale,
+    "- Browser: " + String(navigator.userAgent || "-").slice(0, 300),
+    "- Relevant `config.yaml` / command / trigger YAML (if applicable):",
+    "",
+    "## Logs",
+    "",
+    "<!-- Paste relevant proxy console output or `/velocityconduit debug` output. -->",
+    ""
+  ].join("\n");
+}
+
+function aboutIssueUrl(url, body) {
+  return url + "/issues/new?labels=bug&body=" + encodeURIComponent(body);
+}
+
 function renderAbout() {
   var host = document.getElementById("about-host");
   if (!host || !state.aboutOpen) return;
@@ -96,6 +134,22 @@ function renderAbout() {
     ))
   ]);
 
+  // Report a bug: a new issue with the environment already filled in, or the same report copied for another channel.
+  var bugCopy = withIcon(el("button", { type: "button", class: "link about-bug-copy", text: t("ui.about.bugCopy") }), "copy");
+  bugCopy.addEventListener("click", function () {
+    var report = aboutBugReport(info);
+    var done = function () { setButtonLabel(bugCopy, t("ui.about.copied")); setTimeout(function () { setButtonLabel(bugCopy, t("ui.about.bugCopy")); }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(report).then(done, function () { toast(t("ui.about.bugCopyFailed"), "error"); });
+    else toast(t("ui.about.bugCopyFailed"), "error");
+  });
+  var bugOpen = url ? el("a", { class: "primary about-bug-open", target: "_blank", rel: "noopener noreferrer",
+    href: aboutIssueUrl(url, aboutBugReport(info)), text: t("ui.about.bugOpen") }) : null;
+  var bug = el("section", { class: "about-section", "aria-labelledby": "about-bug" }, [
+    el("h3", { id: "about-bug", text: t("ui.about.bug") }),
+    el("p", { class: "muted", text: url ? t("ui.about.bugIntro") : t("ui.about.bugIntroCopy") }),
+    el("div", { class: "about-bug-actions" }, [bugOpen, bugCopy])
+  ]);
+
   var wikiLink = el("a", { href: "#", text: t("ui.about.wiki") });
   wikiLink.addEventListener("click", function (event) { event.preventDefault(); showHelp(); });
   var links = el("section", { class: "about-section", "aria-labelledby": "about-links" }, [
@@ -112,5 +166,5 @@ function renderAbout() {
     el("p", { class: "muted small", text: t("ui.about.inspired") }),
     el("p", { class: "muted small", text: t("ui.about.license") })
   ]);
-  host.appendChild(el("div", { class: "about-page" }, [head, intro, versions, links, credits]));
+  host.appendChild(el("div", { class: "about-page" }, [head, intro, versions, bug, links, credits]));
 }

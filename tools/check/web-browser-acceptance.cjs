@@ -1422,6 +1422,23 @@ waitForServer(function () { (async () => {
     const copied = await ap.evaluate(() => navigator.clipboard.readText().catch(() => ''));
     check(copied.indexOf('VelocityConduit ' + version) === 0 && /Velocity /.test(copied) && /Java /.test(copied) && /Copied/.test(await ap.locator('.about-copy').innerText()),
       'Copy for a bug report copies the three versions in one line', copied);
+    // Report a bug: a new issue on the project page from the bug template, the environment filled in; or the same, copied
+    const bug = await ap.evaluate(() => {
+      const open = document.querySelector('.about-bug-open');
+      if (!open) return null;
+      const href = open.getAttribute('href');
+      const at = href.indexOf('&body=');
+      return { href, target: open.getAttribute('target'), rel: open.getAttribute('rel'), body: at < 0 ? '' : decodeURIComponent(href.slice(at + 6)) };
+    });
+    check(bug && bug.href.indexOf('https://github.com/AnyaChann/VelocityConduit/issues/new?labels=bug&body=') === 0 && bug.target === '_blank' && /noopener/.test(bug.rel)
+      && /## Describe the bug/.test(bug.body) && /## Steps to reproduce/.test(bug.body) && bug.body.indexOf('- VelocityConduit version: ' + version) >= 0
+      && /- Velocity version: Velocity \S/.test(bug.body) && /- Java version: \d/.test(bug.body) && /- Weditor: this proxy's listener, interface language en/.test(bug.body) && /## Logs/.test(bug.body),
+      'Report a bug opens a new issue from the bug template, with the versions and the connection filled in', JSON.stringify(bug));
+    await ap.click('.about-bug-copy');
+    await ap.waitForTimeout(300);
+    // the clipboard on Windows turns \n into \r\n
+    const report = (await ap.evaluate(() => navigator.clipboard.readText().catch(() => ''))).replace(/\r\n/g, '\n');
+    check(bug && report === bug.body && /Copied/.test(await ap.locator('.about-bug-copy').innerText()), 'Copy the report copies the same report, for another channel', report.slice(0, 200));
     await ap.reload();
     await ap.waitForSelector('.about-page', { timeout: 6000 }).catch(() => {});
     const restored = await ap.locator('.about-page').count() === 1;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Report a bug from the About tab.** **Report on GitHub** opens a new issue from the project's bug template with the
+  plugin, Velocity and Java versions, the connection (relay or listener), the interface language and the browser already
+  filled in; nothing is sent until you submit it there. **Copy the report** copies the same report for another channel.
+
 ## 1.4.3 — A public Wiki, and your sign-in in Configs (Release, 2026-11-27)
 
 The Wiki can be read without a proxy, on its own site that the relay links to; the Configs tab shows who is signed in and for how long; the Vietnamese Wiki reads naturally.
