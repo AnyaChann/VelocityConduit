@@ -659,11 +659,9 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .explorer-empty { padding: 6px 0; }
 
 /* Fold the Explorer to a slim rail on a wide screen (button, Ctrl+B, or dragging it narrow); the same button in the rail
-   brings it back, and the rail keeps the Commands / Triggers switch. On a narrow screen the Explorer already stacks above
-   the editor, so none of this is offered there. */
-.explorer-header .link.explorer-collapse-toggle, .explorer-rail-kinds, .explorer-resizer { display: none; }
-.explorer-rail-kinds .explorer-rail-kind[aria-pressed="true"] { color: var(--accent-fg); background: var(--accent-soft); }
-@keyframes explorer-fade { from { opacity: 0; } to { opacity: 1; } }
+   brings it back. Commands / Triggers stay in the navigation rail beside it, so the slim rail does not repeat them. On a
+   narrow screen the Explorer already stacks above the editor, so none of this is offered there. */
+.explorer-header .link.explorer-collapse-toggle, .explorer-resizer { display: none; }
 @media (min-width: 821px) {
   .explorer-header .link.explorer-collapse-toggle { display: inline-flex; }
   .columns { transition: grid-template-columns .18s ease; }
@@ -677,9 +675,8 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   .columns.explorer-collapsed .explorer-header { flex-direction: column; justify-content: flex-start; gap: 6px; margin: 0; padding: 8px 0; border-bottom: 0; background: transparent; cursor: e-resize; }
   .columns.explorer-collapsed .explorer-header-actions { flex-direction: column; gap: 6px; cursor: default; }
   .columns.explorer-collapsed .explorer-heading,
-  .columns.explorer-collapsed .explorer-header-actions > :not(.explorer-collapse-toggle):not(.explorer-rail-kinds) { display: none; }
+  .columns.explorer-collapsed .explorer-header-actions > :not(.explorer-collapse-toggle) { display: none; }
   .columns.explorer-collapsed .explorer-header-add { display: none; }
-  .columns.explorer-collapsed .explorer-rail-kinds { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); animation: explorer-fade .2s ease; }
   /* the drag handle straddles the Explorer's right edge */
   .explorer-resizer { display: block; position: absolute; z-index: 5; top: 0; bottom: 0; left: calc(var(--explorer-w, 310px) - 3px); width: 7px; cursor: col-resize; touch-action: none; transition: left .18s ease, background .12s ease; }
   /* on the rail the handle sits on the rail's edge, so it can be dragged back out */
@@ -688,7 +685,7 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   .explorer-resizer:hover, .explorer-resizer:focus-visible, .columns.explorer-resizing > .explorer-resizer { background: var(--accent-soft); box-shadow: inset -2px 0 0 var(--accent); }
   .columns.explorer-resizing-snap > .explorer-resizer { background: var(--danger-soft, rgba(255, 90, 90, .18)); box-shadow: inset -2px 0 0 var(--danger, #ff6b6b); }
 }
-@media (prefers-reduced-motion: reduce) { .columns, .explorer-resizer, .explorer-caret svg { transition: none; } .explorer-rail-kinds { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .columns, .explorer-resizer, .explorer-caret svg { transition: none; } }
 
 .explorer-toggle {
   display: flex;

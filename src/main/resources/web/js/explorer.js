@@ -399,17 +399,6 @@ function renderList(body) {
   foldToggle.setAttribute("aria-controls", "list");
   foldToggle.setAttribute("aria-keyshortcuts", "Control+B Meta+B");
   foldToggle.setAttribute("aria-label", foldLabel);
-  // The rail that stays when the Explorer is hidden keeps the Commands / Triggers switch within reach.
-  var railKinds = el("div", { class: "explorer-rail-kinds" }, ["commands", "triggers"].map(function (kind) {
-    var tab = document.querySelector('.tab[data-kind="' + kind + '"]');
-    var label = tab ? tab.textContent.trim() : kind;
-    var button = explorerActionButton(kind === "triggers" ? "trigger" : "command", label, function () {
-      if (tab && state.kind !== kind) tab.click();
-    }, false);
-    button.classList.add("explorer-rail-kind");
-    button.setAttribute("aria-pressed", String(state.kind === kind));
-    return button;
-  }));
   // One button folds or unfolds every file, whichever is next; unfolding also reopens collapsed folders.
   var foldAll = explorerActionButton(anyFileOpen ? "collapse" : "expand",
     anyFileOpen ? t("ui.renderList.collapseAllFiles") : t("ui.renderList.expandAllFiles"), function () {
@@ -431,7 +420,6 @@ function renderList(body) {
     el("span", { class: "explorer-heading", id: "explorer-breadcrumb" }),
     el("div", { class: "explorer-header-actions" }, [
       foldToggle,
-      railKinds,
       foldAll,
       explorerActionButton("download", t("ui.export.all"), function () { openExportDialog({ scope: "all", kind: "both" }); }, false),
       state.canEdit ? explorerActionButton("upload", t("ui.import.open"), function () { openImportDialog(); }, false) : null,

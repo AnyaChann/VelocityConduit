@@ -1618,7 +1618,7 @@ waitForServer(function () { (async () => {
     await ep.waitForTimeout(250);
     check((await listWidth()) <= 310 && (await listWidth()) >= 260, 'Explorer: Enter on the separator restores the default width', String(await listWidth()));
 
-    // dragging it shut folds it into the rail, which keeps the Commands / Triggers switch
+    // dragging it shut folds it into the rail: only its unfold button, since Commands / Triggers stay in the navigation rail
     const box2 = await ep.locator('#explorer-resizer').boundingBox();
     await ep.mouse.move(box2.x + box2.width / 2, box2.y + 200);
     await ep.mouse.down();
@@ -1626,8 +1626,9 @@ waitForServer(function () { (async () => {
     await ep.mouse.up();
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 46, 'Explorer: dragging it narrow folds it into the slim rail', String(await listWidth()));
-    const kindButtons = ep.locator('#list .explorer-rail-kind');
-    check(await kindButtons.count() === 2 && await kindButtons.first().isVisible() && await ep.locator('#list .explorer-fold-all').isHidden(), 'Explorer: the rail shows the Commands / Triggers switch and hides the file tools');
+    check(await ep.locator('#list .explorer-header-actions > *:visible').count() === 1 && await ep.locator('#list .explorer-collapse-toggle').isVisible()
+          && await ep.locator('#list .explorer-fold-all').isHidden() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
+      'Explorer: the rail keeps only its unfold button; Commands / Triggers stay in the navigation rail');
     const railBox = await ep.locator('#explorer-resizer').boundingBox();
     check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 44) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
     await ep.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
@@ -1638,9 +1639,10 @@ waitForServer(function () { (async () => {
     check(await ep.locator('.columns.explorer-collapsed').count() === 0 && Math.abs((await listWidth()) - 380) <= 24, 'Explorer: dragging the rail edge out opens it to that width', String(await listWidth()));
     await ep.keyboard.press('Control+b');
     await ep.waitForTimeout(300);
-    await kindButtons.nth(1).click();
+    await ep.click('.nav-rail .tab[data-kind="triggers"]');
     await ep.waitForTimeout(400);
-    check(await ep.locator('#list .explorer-rail-kind[aria-pressed="true"]').getAttribute('aria-label') === 'Triggers' && await ep.locator('.tab[data-kind="triggers"].active').count() === 1, 'Explorer: a rail button switches between Commands and Triggers');
+    check(await ep.locator('.tab[data-kind="triggers"].active').count() === 1 && await ep.locator('.columns.explorer-collapsed').count() === 1,
+      'Explorer: with the Explorer folded, the navigation rail switches to Triggers and the Explorer stays folded');
     await ep.keyboard.press('Control+b');
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 0 && (await listWidth()) >= 220, 'Explorer: Ctrl+B shows it again');

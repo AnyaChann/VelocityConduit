@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The folded Explorer no longer repeats Commands / Triggers.** Folded to its slim rail, it keeps only the button that
+  opens it again; the navigation rail beside it already switches between Commands and Triggers.
+
 ## 1.4.4 — Report a bug from Weditor (Release, 2026-11-27)
 
 The About tab can open a bug report with your versions already filled in.
