@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.4.1 — The project's relay (Release, 2026-11-27)
+
+Weditor opens without a port with no setting at all: the project's relay is online and is the default. The Vietnamese texts read more naturally.
+
 - **`/velocityconduit weditor relay` works without a setting**: the project's relay (`https://relay.2c2tmc.io.vn`) is now the default for `editor.web.relay.url`. Your own relay still takes precedence when you set one. The relay is still experimental.
 - **Vietnamese**: 172 texts reworded to read naturally.
 
