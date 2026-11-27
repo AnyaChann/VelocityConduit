@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.4.4 — Report a bug from Weditor (Release, 2026-11-27)
+
+The About tab can open a bug report with your versions already filled in.
+
 - **Report a bug from the About tab.** **Report on GitHub** opens a new issue from the project's bug template with the
   plugin, Velocity and Java versions, the connection (relay or listener), the interface language and the browser already
   filled in; nothing is sent until you submit it there. **Copy the report** copies the same report for another channel.
