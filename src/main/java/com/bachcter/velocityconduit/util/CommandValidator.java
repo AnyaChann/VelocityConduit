@@ -271,6 +271,55 @@ public final class CommandValidator {
       }
    }
 
+   /** Trigger values a player can put spaces in: what they typed after a command, a failed line built from it. */
+   private static final Set<String> PLAYER_TEXT_VALUES = Set.of("command_args", "failed_command");
+   /** Client-sent placeholders that may hold spaces (the locale cannot). */
+   private static final Set<String> SPACED_CLIENT_PLACEHOLDERS = Set.of("var", "proxy_client_brand", "proxy_virtual_host", "proxy_mods");
+
+   /**
+    * M27c: warns about a value from a player that may hold a space in a line the proxy console runs. At run time such a
+    * value is refused (the command does not run), because it would add arguments to the console's command. The one
+    * place a player's free text is accepted is a greedy_string parameter (or %command_args%) at the very end.
+    */
+   public static void warnConsoleValues(String text, List<CommandParameter> parameters, String field, String where, Problems problems) {
+      if (text == null || text.indexOf('%') < 0) {
+         return;
+      }
+      Set<String> reported = new LinkedHashSet<>();
+      String trimmed = text.stripTrailing();
+      for (CommandParameter parameter : parameters) {
+         if (parameter == null || parameter.name == null) {
+            continue;
+         }
+         String token = "%" + parameter.name + "%";
+         int at = trimmed.indexOf(token);
+         if (at < 0) {
+            continue;
+         }
+         String type = parameter.type == null ? "" : parameter.type.replace("?", "").trim().toLowerCase(java.util.Locale.ROOT);
+         boolean ends = trimmed.endsWith(token) && trimmed.indexOf(token) == trimmed.length() - token.length();
+         boolean spaced;
+         if (PLAYER_TEXT_VALUES.contains(parameter.name)) {
+            spaced = !(parameter.name.equals("command_args") && ends);
+         } else if (com.bachcter.velocityconduit.actions.ActionSlotRegistry.isTriggerValue(parameter.name)) {
+            spaced = false;
+         } else {
+            spaced = type.equals("string") || (type.equals("greedy_string") && !ends);
+         }
+         if (spaced && reported.add(parameter.name)) {
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.consoleValueMaySpace", "placeholder", token, "field", field),
+               Diagnostic.field(Diagnostic.Codes.PLACEHOLDER_CONSOLE_SPACE, field));
+         }
+      }
+      for (com.bachcter.velocityconduit.registry.PlaceholderRegistry.Reference reference : com.bachcter.velocityconduit.registry.PlaceholderRegistry.references(text)) {
+         if (SPACED_CLIENT_PLACEHOLDERS.contains(reference.name()) && reported.add(reference.name())) {
+            String token = "%" + reference.name() + (reference.argument() == null ? "" : ":" + reference.argument()) + "%";
+            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.consoleValueMaySpace", "placeholder", token, "field", field),
+               Diagnostic.field(Diagnostic.Codes.PLACEHOLDER_CONSOLE_SPACE, field));
+         }
+      }
+   }
+
    /** Warns about %something% in a text that is neither a parameter of the command nor a built-in placeholder. */
    public static void warnUnknownPlaceholders(String text, List<CommandParameter> parameters, String field, String where, Problems problems) {
       Set<String> known = parameters.stream().map(parameter -> parameter.name).collect(Collectors.toSet());

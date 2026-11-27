@@ -2954,6 +2954,14 @@ public final class WebServer {
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Referrer-Policy", "no-referrer");
       headers.set("X-Frame-Options", "DENY");
+      // M27d: no device or sensor access, no window of another site keeps a handle on this one, no other site embeds
+      // its responses; and over the public https address, the browser never falls back to plain http.
+      headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), usb=(), payment=(), interest-cohort=()");
+      headers.set("Cross-Origin-Opener-Policy", "same-origin");
+      headers.set("Cross-Origin-Resource-Policy", "same-origin");
+      if (!(exchange instanceof TunnelExchange) && this.requestUsesPublicHttpsHost(exchange)) {
+         headers.set("Strict-Transport-Security", "max-age=31536000");
+      }
    }
 
    void send(HttpExchange exchange, int status, Object body, String setCookie) throws IOException {

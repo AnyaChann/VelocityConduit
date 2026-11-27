@@ -1,0 +1,110 @@
+# VelocityConduit plugin settings. Commands are defined in the 'commands' folder (see commands/default.yaml),
+# triggers in the 'triggers' folder (see triggers/default.yaml).
+# Message formatting is detected independently for each message: MiniMessage, Legacy codes, or plain Raw text.
+
+language:
+  # Language of the plugin's own chat and console text (the editor, /velocityconduit replies). Bundled: en, vi.
+  # Add a language by placing lang/<code>.yml next to this file (copy of the bundled English text, translated) and
+  # running /velocityconduit reload; anything not translated stays English. Your own command and trigger messages
+  # are never translated.
+  default: en
+  # true: each player sees their Minecraft client language when it is available, otherwise the default above.
+  # The console always uses the default.
+  follow-client: true
+
+state:
+  # Triggers remember each player in state.json (first join, once / cooldown / max_times counters).
+  # Set prune-after to a duration (at least 1d, for example 365d) to delete players who have not been on the
+  # proxy for that long. Players who are online are never deleted. Off by default.
+  # Trade-off: a deleted player who comes back counts as new, so first_join fires again and their once /
+  # cooldown / max_times counters start from zero.
+  prune-after: off
+
+chain:
+  # Limits for triggers that start other triggers ('then' and 'type: run_trigger', see triggers/default.yaml).
+  # Everything one real event (a join, a server switch, ...) sets off is one chain.
+  # max-depth: how many levels a chain may have (1-32). Triggers that call each other in a loop count as one level.
+  #            Checked when triggers load: a trigger whose chain is deeper is an error.
+  max-depth: 8
+  # max-runs: how many trigger runs one chain may make (1-500), counting every call and every turn of a loop.
+  #           This is what ends a loop that nothing else stops. When it is reached the rest of that branch is skipped.
+  max-runs: 32
+  # retries / retry-delay: a called trigger that is refused because its conditions do not pass or it is on cooldown
+  #                        is tried again this many times (0-10), this long apart (100ms-5m). A trigger that has used up
+  #                        once / max_times is refused for good straight away. When the retries run out, the whole chain
+  #                        stops (inside a loop it starts over at the loop's first trigger instead).
+  retries: 3
+  retry-delay: 1s
+
+integrations:
+  # How this plugin uses other plugins and the proxy's own API (see /velocityconduit integrations).
+  # veloauth: auto = use VeloAuth when it is installed and has the login event (one source of logins: veloauth_auth_success); off = never
+  #           bind it (veloauth_auth_success then never runs; logins come from /velocityconduit auth or online-mode-auth). Changing this
+  #           needs a proxy restart.
+  veloauth: auto
+  # A call into another plugin that takes longer than this is abandoned and counted as an error (100ms-10s).
+  call-timeout: 1s
+  # An integration that makes this many errors within one minute is switched off until you run
+  # /velocityconduit integrations check (0-1000, 0 = never switch it off).
+  failure-threshold: 20
+  # How often the proxy asks each backend server whether it is up (5s-10m), for the %proxy_server_status:<server>%,
+  # %proxy_server_players:<server>% and %proxy_server_max:<server>% placeholders and the server_up condition.
+  # off (the default) sends no ping: the placeholders say unknown and server_up is false. A reload applies a change.
+  server-status: off
+  # Whether a player whose account Mojang has checked (online mode) counts as logged in when they join: online_mode_auth_success
+  # triggers then run for them with %auth_method% premium. Other login plugins can report logins with the console
+  # command /velocityconduit auth <player> [method] [server]. Each source counts one login per visit. Default false.
+  online-mode-auth: false
+
+editor:
+  backups:
+    # How many backups of each edited file to keep in .editor-backups/ next to the target file (1-100).
+    # Every editor save copies the file here before writing, so a rejected reload can be rolled back. The oldest
+    # backups for that exact file are pruned first; backups of other files are never touched. Default 20.
+    # Zero is not allowed: the backup just taken may be needed immediately if the write or reload fails.
+    max-per-file: 20
+
+  drafts:
+    # Keep open editor drafts on disk (.editor-drafts/, owner-only, one small file per admin) so they survive a proxy
+    # restart. Off by default: a draft normally lives in memory only and is discarded after 10 idle minutes. When on, a
+    # draft is written within a few seconds of each change and a restored draft is an ordinary pending draft: it must
+    # still be reviewed, validated and confirmed, and it is refused if the file changed meanwhile. Entries older than
+    # 24 hours are deleted; turning this off deletes the folder's files.
+    journal: false
+
+  web:
+    # Visual web editor. enabled permits use but does not open a port at proxy startup; run
+    # /velocityconduit weditor start to open it. The listener auto-stops after idle-timeout without authenticated
+    # browser activity. Loopback-only by default. For remote access, set a non-loopback bind AND an HTTPS public-base-url.
+    enabled: true
+    # Address the listener binds to. auto (default): 127.0.0.1 on a normal machine, 0.0.0.0 when the proxy runs inside a
+    # container (Docker, Podman, Kubernetes), because a published container port cannot reach a loopback-only listener.
+    # In a container publish the port to the host's loopback only (-p 127.0.0.1:38123:38123) unless you add a public
+    # HTTPS address. Any other value is used as written (a non-loopback address needs an https public-base-url).
+    bind: auto
+    # Uncommon local port. Existing config.yaml files are preserved on upgrade; change this value there manually.
+    port: 38123
+    # The address your browser opens, for example https://mc.example.com (required for a remote browser). It must be a
+    # root URL with no path: the UI loads /app.js, /style.css and /api from the site root. A value with a path is
+    # refused with a warning and the default loopback URL is used instead.
+    public-base-url: ""
+    # How long a browser session stays valid without activity. Every authenticated request renews it, so an active
+    # editor is never signed out mid-edit; sessions are capped at 8 hours after sign-in.
+    session-ttl: 30m
+    # How long a one-time pairing link stays redeemable.
+    pairing-ttl: 5m
+    # How long a one-time apply code stays usable before it must be reissued.
+    apply-ttl: 5m
+    # Close the web listener and revoke all browser credentials after this much time without browser activity.
+    idle-timeout: 30m
+    # Allow cleartext LAN HTTP access on a wildcard bind: accept the machine's local IPv4 addresses as Host/Origin.
+    # Off by default because the session cookie cannot be marked Secure on a plain-HTTP path (the pair travels in the
+    # clear). Only enable this on a trusted LAN; prefer a non-loopback bind with an HTTPS public-base-url instead.
+    allow-lan-http: false
+    # Optional reverse proxy: TCP peer IPs whose X-Forwarded-For header may supply the rate-limit key. Empty by default,
+    # so the header is ignored and a direct client cannot raise its own rate-limit budget by spoofing it.
+    trusted-proxies: []
+    # Let `/velocityconduit weditor code` print a short sign-in code (8 characters, e.g. K7M2-QX9R) for the case "console
+    # on the server, browser on another device". Off by default: a code has about 39 bits of randomness against 256 for a
+    # link. It works once, lives at most 2 minutes, and after 5 wrong guesses every outstanding code is revoked.
+    short-code: true

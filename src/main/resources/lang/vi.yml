@@ -1281,6 +1281,7 @@ diag:
     optionalParameterLastParameter: "tham số tuỳ chọn '{parameter}' phải là tham số cuối cùng"
     placeholderNeedsPlayerTriggerRuns: "placeholder %{placeholder}% trong {field} cần một người chơi, mà trigger chạy cho proxy thì không có (có sẵn: %proxy_total_players%, %trigger%)"
     placeholderNeedsArgument: "%{placeholder}% trong {field} cần một đối số, viết là %{placeholder}:tên%, nên sẽ hiện nguyên văn"
+    consoleValueMaySpace: "{placeholder} trong {field} đến từ người chơi và có thể chứa dấu cách; khi đó lệnh console này không chạy, vì dấu cách sẽ thêm tham số vào lệnh. Muốn nhận văn bản tự do, hãy kết thúc lệnh bằng một tham số greedy_string"
     unknownPlaceholderParameterBuiltPlaceholder: "placeholder không xác định %{placeholder}% trong {field} (không phải tham số hay placeholder có sẵn, nó sẽ hiện nguyên văn)"
   commandsManager:
     invalidCommandNameUseLetters: "tên lệnh không hợp lệ (dùng chữ cái, chữ số, '_' hoặc '-')"
@@ -3506,6 +3507,7 @@ preview:
 
 runtime:
   commandFailed: "Lệnh '{command}' của một trigger bị lỗi"
+  consoleValueRefused: "{placeholder} có chứa dấu cách nên không được đưa vào lệnh console: giá trị từ người chơi không được thêm tham số vào lệnh đó. Muốn nhận văn bản tự do, hãy dùng tham số greedy_string ở cuối lệnh"
   nullFuture: "Velocity CommandManager trả về future rỗng"
   runTriggerOutside: "run_trigger chỉ chạy được bên trong một trigger ({where})"
   nullStage: "hành động trả về completion stage rỗng"
@@ -3588,6 +3590,12 @@ log:
     commandFiles: "{commands}/*.yml, {commands2}/*.yaml"
     triggerFiles: "{triggers}/*.yml, {triggers2}/*.yaml"
     migrated: "Đã chuyển {legacy} sang {commands}/{fileName} và tạo {config}"
+    upgraded: "config.yaml đã lên phiên bản thiết lập {version}: đã thêm {keys}, kèm chú thích. Giá trị của bạn giữ nguyên; file cũ là .editor-backups/{backup}"
+    upgradeRenamed: "config.yaml: đã đổi tên {keys}"
+    upgradeMarked: "config.yaml: đã đánh dấu không còn dùng: {keys}"
+    upgradeSkipped: "config.yaml: không thêm được {keys}, vì mục chứa chúng đang là một giá trị đơn; hãy tự thêm từ config.yaml đi kèm plugin"
+    upgradeRefused: "config.yaml không được cập nhật ({reason}); vẫn dùng như hiện tại"
+    upgradeFailed: "config.yaml không cập nhật được ({reason}); vẫn dùng như hiện tại"
     webReadFailed: "Trình soạn web không đọc được nguồn {kind}: {problem}"
   startup:
     configuration: "Cấu hình"

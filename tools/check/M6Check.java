@@ -172,16 +172,23 @@ public class M6Check {
    }
 
    private static void typedCommands() {
+      // A typed command's sequence takes console_command and player_command too (before, only triggers did).
       List<Object> consoleEntry = List.of(Map.of("type", "console_command", "command", "say hi"));
       Problems console = new Problems();
-      check(ActionParser.parse("c", consoleEntry, List.of(), "commands/x", console) == null && has(console, Problems.Level.ERROR, "console_command is only available in triggers"),
-         "a typed command rejects console_command " + describe(console));
+      check(ActionParser.parse("c", consoleEntry, List.of(), "commands/x", console) != null && !console.hasErrors(),
+         "a typed command's sequence accepts console_command " + describe(console));
 
       Problems player = new Problems();
-      check(ActionParser.parse("c", List.of(Map.of("type", "player_command", "command", "say hi")), List.of(), "commands/x", player) == null
-         && has(player, Problems.Level.ERROR, "player_command is only available in triggers"), "and player_command " + describe(player));
+      check(ActionParser.parse("c", List.of(Map.of("type", "player_command", "command", "spawn")), List.of(), "commands/x", player) != null
+         && !player.hasErrors(), "and player_command " + describe(player));
 
-      check(has(console, Problems.Level.ERROR, "valid types here: message, broadcast, title, actionbar, bossbar, sound, set_var, connect, tablist, clear_title, kick, resource_pack, transfer)"), "the list it offers is the registry's (M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer) " + describe(console));
+      Problems unknown = new Problems();
+      check(ActionParser.parse("c", List.of(Map.of("type", "teleport", "command", "x")), List.of(), "commands/x", unknown) == null
+         && has(unknown, Problems.Level.ERROR, "valid types: message, broadcast, title, actionbar, bossbar, sound, set_var, connect, tablist, clear_title, kick, resource_pack, transfer, console_command, player_command)"),
+         "the list it offers is the registry's (M17F added set_var … transfer; console_command and player_command now too) " + describe(unknown));
+      Problems runTrigger = new Problems();
+      check(ActionParser.parse("c", List.of(Map.of("type", "run_trigger", "trigger", "t")), List.of(), "commands/x", runTrigger) == null
+         && has(runTrigger, Problems.Level.ERROR, "run_trigger is only available in triggers"), "run_trigger stays trigger-only (it needs a chain) " + describe(runTrigger));
    }
 
    // ---------------------------------------------------------------- interval

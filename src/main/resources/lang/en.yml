@@ -1283,6 +1283,7 @@ diag:
     optionalParameterLastParameter: "optional parameter '{parameter}' must be the last parameter"
     placeholderNeedsPlayerTriggerRuns: "placeholder %{placeholder}% in {field} needs a player, and a trigger that runs for the proxy has none (available: %proxy_total_players%, %trigger%)"
     placeholderNeedsArgument: "%{placeholder}% in {field} needs an argument, written %{placeholder}:name%, so it would show up as written"
+    consoleValueMaySpace: "{placeholder} in {field} comes from the player and may hold a space; then this console command does not run, because the space would add arguments to it. For free text, end the command with a greedy_string parameter"
     unknownPlaceholderParameterBuiltPlaceholder: "unknown placeholder %{placeholder}% in {field} (not a parameter or built-in placeholder, it will be shown as-is)"
   commandsManager:
     invalidCommandNameUseLetters: "invalid command name (use letters, digits, '_' or '-')"
@@ -2965,6 +2966,7 @@ preview:
 
 runtime:
   commandFailed: "The command '{command}' of a trigger failed"
+  consoleValueRefused: "{placeholder} holds a space, so it was not put into a console command: a value from a player may not add arguments to it. For free text, use a greedy_string parameter at the end of the command"
   nullFuture: "Velocity CommandManager returned a null future"
   runTriggerOutside: "run_trigger can only run inside a trigger ({where})"
   nullStage: "action returned a null completion stage"
@@ -3047,6 +3049,12 @@ log:
     commandFiles: "{commands}/*.yml, {commands2}/*.yaml"
     triggerFiles: "{triggers}/*.yml, {triggers2}/*.yaml"
     migrated: "Moved {legacy} to {commands}/{fileName} and created {config}"
+    upgraded: "config.yaml is now settings version {version}: added {keys}, with their comments. Your values are unchanged; the previous file is .editor-backups/{backup}"
+    upgradeRenamed: "config.yaml: renamed {keys}"
+    upgradeMarked: "config.yaml: marked as no longer used: {keys}"
+    upgradeSkipped: "config.yaml: could not add {keys}, because the section above them holds a plain value; add them by hand from the bundled config.yaml"
+    upgradeRefused: "config.yaml was not brought up to date ({reason}); it is used as it is"
+    upgradeFailed: "config.yaml could not be brought up to date ({reason}); it is used as it is"
     webReadFailed: "Web editor could not read {kind} source: {problem}"
   startup:
     configuration: "Configuration"

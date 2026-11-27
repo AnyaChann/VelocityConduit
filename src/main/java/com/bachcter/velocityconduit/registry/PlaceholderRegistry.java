@@ -180,6 +180,22 @@ public final class PlaceholderRegistry {
       return values;
    }
 
+   /**
+    * M27c: placeholders whose value the player's client sends, or the player wrote earlier (a variable): anything may
+    * be in them. A console command refuses one that holds whitespace.
+    */
+   public static final java.util.Set<String> CLIENT_SUPPLIED = java.util.Set.of(
+      "var", "player_locale", "proxy_client_brand", "proxy_virtual_host", "proxy_mods");
+
+   public static boolean clientSupplied(String name) {
+      return name != null && CLIENT_SUPPLIED.contains(name);
+   }
+
+   /** M27b: the pattern of a {@code %name%} or {@code %name:argument%} token. */
+   public static Pattern tokenPattern() {
+      return TOKEN;
+   }
+
    /** Every {@code %name%} and {@code %name:argument%} in a text, in order, whether or not the name is known. */
    public static List<Reference> references(String text) {
       List<Reference> found = new ArrayList<>();

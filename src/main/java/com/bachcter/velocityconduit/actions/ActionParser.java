@@ -327,6 +327,9 @@ public final class ActionParser {
       }
 
       CommandValidator.warnUnknownPlaceholders(command, parameters, "command", at.where(), problems);
+      if (mode == CommandAction.Mode.CONSOLE) {
+         CommandValidator.warnConsoleValues(command, parameters, "command", at.where(), problems);
+      }
       return new CommandAction(mode, command, parameters);
    }
    static Action parseMessage(Map<String, Object> fields, List<CommandParameter> parameters, ActionLocation at, Problems problems) {

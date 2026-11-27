@@ -2,6 +2,10 @@
 # triggers in the 'triggers' folder (see triggers/default.yaml).
 # Message formatting is detected independently for each message: MiniMessage, Legacy codes, or plain Raw text.
 
+# The version of this file's settings. After an upgrade the plugin adds the new settings here, with their comments,
+# and raises this number; your values are never changed, and a backup is kept in .editor-backups/. Leave it as it is.
+config-version: 2
+
 language:
   # Language of the plugin's own chat and console text (the editor, /velocityconduit replies). Bundled: en, vi.
   # Add a language by placing lang/<code>.yml next to this file (copy of the bundled English text, translated) and
@@ -85,7 +89,7 @@ editor:
     # In a container publish the port to the host's loopback only (-p 127.0.0.1:38123:38123) unless you add a public
     # HTTPS address. Any other value is used as written (a non-loopback address needs an https public-base-url).
     bind: auto
-    # Uncommon local port. Existing config.yaml files are preserved on upgrade; change this value there manually.
+    # Uncommon local port. An upgrade never changes a value you set here; it only adds settings the file lacks.
     port: 38123
     # The address your browser opens, for example https://mc.example.com (required for a remote browser). It must be a
     # root URL with no path: the UI loads /app.js, /style.css and /api from the site root. A value with a path is
@@ -113,10 +117,10 @@ editor:
     # and this to true. Off by default: the sign-in link, the session cookie and your edits then cross the Internet
     # unencrypted. The console, /velocityconduit weditor check and the page say so; stop the editor when you are done.
     allow-insecure-http: false
-    # Experimental. Weditor without a port: /velocityconduit weditor relay connects out to a relay and gives a link to it, so nothing
-    # listens on this proxy (a hosting panel, a home connection). The relay only passes frames along: the page and
-    # every change are encrypted end to end with a key that is only in the link, which the relay never sees. Leave url
-    # empty for the project's relay, or set the address of your own copy (relay/ in the plugin's repository).
+    # Experimental. Weditor without a port: /velocityconduit weditor relay connects out to a relay and gives a link
+    # to it, so nothing listens on this proxy (a hosting panel, a home connection). The relay only passes frames along:
+    # the page and every change are encrypted end to end with a key that is only in the link, which the relay never
+    # sees. Leave url empty for the project's relay, or set the address of your own copy (relay/ in the repository).
     relay:
       enabled: true
       url: ""

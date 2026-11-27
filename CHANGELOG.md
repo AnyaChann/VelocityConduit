@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Commands
+
+- **A command's `sequence` can run commands.** `console_command` and `player_command` now work in a typed command's actions, between messages, titles and delays, not only in triggers. A sequence with a `console_command` needs the console confirmation to save, like a trigger with one, and a player's argument cannot add arguments to the console command (see Security).
+
+### Settings follow upgrades
+
+- **`config.yaml` is brought up to date when the plugin starts.** Settings a new version adds are written into your file with their comments, at the right place and in your indentation; renamed settings get their new name. Your values, comments and own keys are never changed, the old file is kept in Backups first, and the console lists what was added. Before, an upgraded proxy never saw new settings in its file, and Weditor's Configs tab could not edit them.
+
+### Security
+
+- **A player can no longer add arguments to a console command.** In a `console_command` or a console `to-run` step, a value from a player that holds a space (a `string` parameter, `%command_args%`, the client brand, a player variable…) is refused, and the action fails with the reason. Free text still works with a `greedy_string` parameter at the end, such as `say %message%`. Loading and Weditor warn about a template that would refuse.
+- **What a player types is put in as it is.** A `%placeholder%` inside an argument or a variable is no longer expanded, and control characters are dropped.
+- **Weditor sends stricter headers**: `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and `Strict-Transport-Security` over the public https address.
+
 ### Weditor without a port (experimental)
 
 - **`/velocityconduit weditor relay` opens Weditor with nothing listening on the proxy**, for a hosting panel or a home connection where you cannot open or forward a port. The proxy connects out to a relay and the link opens the relay's page, the way LuckPerms opens its editor.

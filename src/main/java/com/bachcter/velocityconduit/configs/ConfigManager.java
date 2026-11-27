@@ -5,6 +5,7 @@ import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.ManagedFileWriter;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.util.Usefuls;
 import com.bachcter.velocityconduit.util.DurationParser;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.util.StartupConsole;
@@ -93,6 +94,7 @@ public class ConfigManager {
          }
 
          this.ensureConfigExists(configFile);
+         this.upgradeConfig(configFile, true);
          this.ensureDefaultWhenEmpty(commandsDirectory, DEFAULT_COMMANDS_FILE, "/default-commands.yaml");
 
          File triggersDirectory = new File(dataDirectory, TRIGGERS_DIRECTORY);
@@ -125,6 +127,51 @@ public class ConfigManager {
 
       Files.move(legacyFile.toPath(), target);
       StartupConsole.info(Messages.server("log.label.migration"), Messages.server("log.config.migrated", "legacy", LEGACY_FILE, "commands", COMMANDS_DIRECTORY, "fileName", target.getFileName(), "config", CONFIG_FILE));
+   }
+
+   /**
+    * M27a: brings config.yaml up to date with the bundled one (new settings with their comments, renamed and retired
+    * keys), backing the old file up first. Never throws and never blocks loading: on any problem the file is used as
+    * it is and the console says why once.
+    */
+   private void upgradeConfig(File file, boolean startup) {
+      try {
+         Path path = file.toPath();
+         String current = Files.readString(path, StandardCharsets.UTF_8);
+         ConfigMigrator.Result result = ConfigMigrator.migrate(current, readResource("/config.yaml"));
+         if (result.refusal() != null) {
+            this.upgradeNote(startup, Messages.server("log.config.upgradeRefused", "reason", result.refusal()));
+            return;
+         }
+         if (!result.skipped().isEmpty()) {
+            this.upgradeNote(startup, Messages.server("log.config.upgradeSkipped", "keys", String.join(", ", result.skipped())));
+         }
+         if (!result.changed()) {
+            return;
+         }
+         String backup = new ManagedFileWriter(() -> null, this.backupRetention, java.time.Clock.systemDefaultZone()).snapshot(path);
+         ManagedFileWriter.writeAtomically(path, result.text().getBytes(StandardCharsets.UTF_8));
+         if (!result.added().isEmpty()) {
+            this.upgradeNote(startup, Messages.server("log.config.upgraded", "version", result.toVersion(),
+               "keys", String.join(", ", result.added()), "backup", backup == null ? "-" : backup));
+         }
+         if (!result.renamed().isEmpty()) {
+            this.upgradeNote(startup, Messages.server("log.config.upgradeRenamed", "keys", String.join(", ", result.renamed())));
+         }
+         if (!result.marked().isEmpty()) {
+            this.upgradeNote(startup, Messages.server("log.config.upgradeMarked", "keys", String.join(", ", result.marked())));
+         }
+      } catch (Exception e) {
+         this.upgradeNote(startup, Messages.server("log.config.upgradeFailed", "reason", describe(e)));
+      }
+   }
+
+   private void upgradeNote(boolean startup, String message) {
+      if (startup) {
+         StartupConsole.info(Messages.server("log.label.migration"), message);
+      } else {
+         Usefuls.log(message);
+      }
    }
 
    private void ensureConfigExists(File file) throws Exception {
@@ -202,6 +249,7 @@ public class ConfigManager {
 
       try {
          this.ensureConfigExists(configFile);
+         this.upgradeConfig(configFile, false);
 
          for (File directory : new File[]{commandsDirectory, triggersDirectory}) {
             if (!directory.exists() && !directory.mkdirs()) {

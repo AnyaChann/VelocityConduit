@@ -119,6 +119,8 @@ public record Diagnostic(
       public static final String PLACEHOLDER_UNKNOWN = "placeholder.unknown";
       /** M17g: a value only some events fill, used in a trigger none of whose events fills it. */
       public static final String PLACEHOLDER_WRONG_EVENT = "placeholder.wrong_event";
+      /** M27c: a value from a player that may hold a space, in a line the proxy console runs. */
+      public static final String PLACEHOLDER_CONSOLE_SPACE = "placeholder.console_space";
 
       // Action lists
       public static final String ACTIONS_EMPTY = "actions.empty";

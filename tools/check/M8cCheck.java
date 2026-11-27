@@ -250,8 +250,8 @@ public class M8cCheck {
    private static void actionSchemaDrift() throws Exception {
       List<String> offered = ActionSchema.types(RegistrySet.builtIns().build().actions(), ActionTypeRegistry.Scope.COMMAND);
       check(offered.contains("message") && offered.contains("delay"), "a command sequence offers the player actions and delay");
-      check(!offered.contains("run_trigger") && !offered.contains("console_command") && !offered.contains("player_command"),
-         "a command sequence does not offer trigger-only or command actions");
+      check(!offered.contains("run_trigger") && !offered.contains("run_random"), "a command sequence does not offer the chain actions (trigger-only)");
+      check(offered.contains("console_command") && offered.contains("player_command"), "it offers console_command and player_command");
 
       for (String type : offered) {
          Problems problems = parseCommand("alpha", sequenceSample(actionSample(type)));
@@ -264,9 +264,11 @@ public class M8cCheck {
       Problems smuggled = parseCommand("alpha", sequenceSample("- type: message\n  message: hi\n  view_permission: vc.view\n"));
       check(mentions(smuggled, "unknown field 'view_permission'"), "the parser refuses a field the schema does not allow for the type");
 
-      for (String triggerOnly : List.of("run_trigger", "console_command", "player_command")) {
-         Problems problems = parseCommand("alpha", sequenceSample("- type: " + triggerOnly + "\n  command: say hi\n  trigger: other\n"));
-         check(problems.hasErrors(), "the parser rejects '" + triggerOnly + "' inside a command sequence");
+      Problems chain = parseCommand("alpha", sequenceSample("- type: run_trigger\n  trigger: other\n"));
+      check(chain.hasErrors(), "the parser rejects 'run_trigger' inside a command sequence (it needs a chain)");
+      for (String commandAction : List.of("console_command", "player_command")) {
+         Problems problems = parseCommand("alpha", sequenceSample("- type: " + commandAction + "\n  command: say hi\n"));
+         check(!problems.hasErrors(), "the parser accepts '" + commandAction + "' inside a command sequence " + problems.entries());
       }
    }
 

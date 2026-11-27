@@ -15,6 +15,8 @@ The data directory `plugins/velocityconduit/` contains:
 | `triggers/*.yml` / `*.yaml` | Triggers: run automatically when an event occurs, without anyone entering a command. Same rules as `commands/` |
 | `.internal/` | Plugin-owned bookkeeping: `state.json` (trigger memory) and `.editor-owned-sources` (editor provenance). Moved here automatically from older installs; do not edit while the proxy is running. `state.json` holds players seen and `once` / `cooldown` / `max_times` counters |
 
+**After an upgrade** (M27a) the plugin brings `config.yaml` up to date when it starts and on `/velocityconduit reload`: every setting the new version adds is written into your file with its comment, after the setting that comes before it in the bundled file, in your file's indentation and line endings; a renamed setting gets its new name, and one the plugin no longer reads gets a `# Not used since config-version <n>` line. Your values, your comments and keys you added are never changed. The old file is kept in `.editor-backups/` first (restorable from Weditor's Backups tab), the console lists what was added, and `config-version` at the top records the version. If the result would not parse, or would change a value, nothing is written and the console says why.
+
 On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with examples that are **disabled** (`enabled: false`). Read the comments in those two files; they are the most complete documentation for each field.
 Each file can wrap its contents in a `commands:` or `triggers:` section (recommended).
 
@@ -177,7 +179,7 @@ See [the detailed M7 design notes](ERROR_HANDLING_PROXY_CONDITIONS.md) for the o
 
 ### Commands in actions: `console_command`, `player_command`
 
-Only available in triggers; commands use placeholders just like a `message`.
+Available in triggers and in a command's `sequence` (before, a command needed `type: console_command` with `to-run` steps). The text uses placeholders and the command's parameters just like a `message`. A typed command run from the console has no player: its `player_command` actions are skipped.
 
 ```yaml
 actions:
@@ -187,6 +189,8 @@ actions:
     command: "server lobby"
     runs-on: velocity              # backend = sends it as a chat line to the player's server, requiring '/' at the beginning
 ```
+
+A value from a player may not add arguments to a console line (M27c). In a `console_command`, or a `to-run` step with `executes-on: console`, a value that holds a space is refused, and the action fails with the reason (so `on_failure` can react; a step is skipped and the console says so), when it comes from the player: a `string` or `greedy_string` parameter, a command trigger's `%command_args%` or `%failed_command%`, what the client sends (`%proxy_client_brand%`, `%proxy_virtual_host%`, `%proxy_mods%`, `%player_locale%`) or a player variable (`%var:<name>%`). The one exception is free text the owner asked for: a `greedy_string` parameter, or `%command_args%`, that ends the line (`say %message%`). Loading and Weditor warn about a template that would refuse. In every line, a value is put in as it is: a `%placeholder%` the player types is not expanded, and control characters are dropped.
 
 Write proxy commands **without** a leading `/` (it is stripped and a warning is issued if present). These actions run with full permissions, like `console` commands: only people trusted to edit these files should have access. `player_command` is skipped if the player has left; `console_command` still runs.
 

@@ -46,6 +46,18 @@ public final class ActionSlotRegistry {
       new CommandParameter("error", "string")
    );
 
+   /** Whether {@code name} is one of the values a trigger supplies (as opposed to a command's own parameter). */
+   public static boolean isTriggerValue(String name) {
+      for (List<CommandParameter> list : List.of(TRIGGER_VARIABLES, PROXY_TRIGGER_VARIABLES, FAILURE_VARIABLES)) {
+         for (CommandParameter parameter : list) {
+            if (parameter.name.equals(name)) {
+               return true;
+            }
+         }
+      }
+      return false;
+   }
+
    /** What owns the list. */
    public enum Owner {
       /** A command; only a {@code sequence} command has the list. */

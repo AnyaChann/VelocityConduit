@@ -28,7 +28,15 @@ public final class ConsoleStepsAction implements Action {
       ProxyServer proxy = VelocityConduit.instance.getProxy();
 
       for (ConsoleCommandType step : this.steps) {
-         String line = context.fill(step.getCommand(), this.parameters);
+         boolean console = step.getExecutesOn().equals(ConsoleCommandType.ConsoleExecutesOn.CONSOLE);
+         ExecutionContext.Filled filled = console ? context.fillConsole(step.getCommand(), this.parameters)
+            : new ExecutionContext.Filled(context.fill(step.getCommand(), this.parameters), null);
+         if (filled.refused() != null) {
+            // M27c: a player's value with a space would add arguments to the console's command; this step is skipped
+            Usefuls.log(Messages.server("runtime.consoleValueRefused", "placeholder", filled.refused()));
+            continue;
+         }
+         String line = filled.text();
          if (step.getExecutesOn().equals(ConsoleCommandType.ConsoleExecutesOn.PLAYER)) {
             if (step.getRunsOn().equals(ConsoleCommandType.ConsoleCommandServer.VELOCITY)) {
                proxy.getCommandManager().executeAsync(player, line);

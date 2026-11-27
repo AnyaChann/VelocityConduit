@@ -15,6 +15,8 @@ The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`
 
 Each field shows its description, the current value, the default and the allowed range. A key that is absent from the file uses its default; the tab says so instead of pretending the default is written in the file.
 
+After an upgrade the plugin adds the settings the new version brings to your `config.yaml` when it starts, each with its comment, without changing your values; the old file is kept in Backups. So a setting introduced later shows up here, editable, like the others.
+
 ## How a change is saved
 
 1. Type a new value. The change stays in the page until you press **Review & apply**.

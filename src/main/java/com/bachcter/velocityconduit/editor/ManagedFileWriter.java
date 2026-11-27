@@ -620,6 +620,14 @@ public final class ManagedFileWriter {
       return this.backup(target, null);
    }
 
+   /**
+    * M27a: a snapshot of {@code target} in its {@code .editor-backups/}, named and pruned like an editor save's, for a
+    * change made outside the editor (the plugin bringing config.yaml up to date). Null when the file does not exist.
+    */
+   public String snapshot(Path target) throws IOException {
+      return this.backup(target);
+   }
+
    private String backup(Path target, String protectedBackup) throws IOException {
       if (!Files.exists(target)) {
          return null;

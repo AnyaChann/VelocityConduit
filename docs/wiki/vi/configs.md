@@ -15,6 +15,8 @@ Thẻ **Configs** chỉnh sửa một danh sách cố định các thiết lập
 
 Mỗi trường hiển thị mô tả, giá trị hiện tại, giá trị mặc định và khoảng cho phép. Khoá không có trong file sẽ dùng giá trị mặc định; thẻ ghi rõ điều đó thay vì giả vờ rằng giá trị mặc định đã được ghi vào file.
 
+Sau khi nâng cấp, plugin thêm các thiết lập mà phiên bản mới đem lại vào `config.yaml` của bạn khi khởi động, kèm chú thích, mà không đổi giá trị của bạn; file cũ được giữ trong Sao lưu. Nhờ vậy một thiết lập ra đời sau cũng hiện ở đây và sửa được như các thiết lập khác.
+
 ## Cách lưu một thay đổi
 
 1. Nhập giá trị mới. Thay đổi chỉ nằm trên trang cho tới khi bạn nhấn **Review & apply**.

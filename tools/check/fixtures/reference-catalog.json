@@ -558,6 +558,54 @@
       "example": "- type: transfer\n  host: play.example.net\n  port: 25565"
     },
     {
+      "id": "console_command",
+      "label": "Console command",
+      "description": "Runs a command as the proxy console.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "command",
+          "required": true,
+          "kind": "string",
+          "help": "console command text (no leading '/')",
+          "formatted": false
+        }
+      ],
+      "privileged": "always",
+      "example": "- type: console_command\n  command: \"send %player_name% lobby\""
+    },
+    {
+      "id": "player_command",
+      "label": "Player command",
+      "description": "Makes the player run a command, on the proxy or on the backend server they are on.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "command",
+          "required": true,
+          "kind": "string",
+          "help": "command the player runs",
+          "formatted": false
+        },
+        {
+          "key": "runs-on",
+          "required": false,
+          "kind": "string",
+          "help": "velocity (default) or backend",
+          "formatted": false
+        }
+      ],
+      "privileged": "on_backend",
+      "example": "- type: player_command\n  command: \"spawn\"\n  runs-on: velocity"
+    },
+    {
       "id": "run_trigger",
       "label": "Start a trigger",
       "description": "Starts another trigger, one that listens to the chain event, for the same player.",
@@ -601,52 +649,6 @@
       ],
       "privileged": "never",
       "example": "- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"
-    },
-    {
-      "id": "console_command",
-      "label": "Console command",
-      "description": "Runs a command as the proxy console.",
-      "scopes": [
-        "trigger",
-        "proxy_trigger"
-      ],
-      "fields": [
-        {
-          "key": "command",
-          "required": true,
-          "kind": "string",
-          "help": "console command text (no leading '/')",
-          "formatted": false
-        }
-      ],
-      "privileged": "always",
-      "example": "- type: console_command\n  command: \"send %player_name% lobby\""
-    },
-    {
-      "id": "player_command",
-      "label": "Player command",
-      "description": "Makes the player run a command, on the proxy or on the backend server they are on.",
-      "scopes": [
-        "trigger"
-      ],
-      "fields": [
-        {
-          "key": "command",
-          "required": true,
-          "kind": "string",
-          "help": "command the player runs",
-          "formatted": false
-        },
-        {
-          "key": "runs-on",
-          "required": false,
-          "kind": "string",
-          "help": "velocity (default) or backend",
-          "formatted": false
-        }
-      ],
-      "privileged": "on_backend",
-      "example": "- type: player_command\n  command: \"spawn\"\n  runs-on: velocity"
     }
   ],
   "events": [

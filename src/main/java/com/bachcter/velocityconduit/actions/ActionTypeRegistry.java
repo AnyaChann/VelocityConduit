@@ -381,12 +381,12 @@ public final class ActionTypeRegistry {
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseRunRandom(fields, at, problems)).withPreview("trigger", false)
          .shown("Start a random trigger", "Starts one of several triggers that listen to the chain event, picked at random each time; weights make some more likely.")
          .withExample("- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"));
-      builder.add(new Type("console_command", EnumSet.of(Scope.TRIGGER, Scope.PROXY_TRIGGER),
+      builder.add(new Type("console_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(Field.required("command", "console command text (no leading '/')").inSummary()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseCommand(fields, parameters, true, proxyWide, at, problems)).withPreview("command", false)
          .shown("Console command", "Runs a command as the proxy console.")
          .withExample("- type: console_command\n  command: \"send %player_name% lobby\""));
-      builder.add(new Type("player_command", EnumSet.of(Scope.TRIGGER),
+      builder.add(new Type("player_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
          List.of(
             Field.required("command", "command the player runs").inSummary(),
             Field.optional("runs-on", "velocity (default) or backend")

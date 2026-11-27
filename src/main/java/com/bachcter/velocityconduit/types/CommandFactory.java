@@ -142,6 +142,9 @@ public final class CommandFactory {
                if (steps != null) {
                   for (ConsoleCommandType step : steps) {
                      CommandValidator.warnUnknownPlaceholders(step.getCommand(), base.parameters, "to-run command", where, problems);
+                     if (step.getExecutesOn() == ConsoleCommandType.ConsoleExecutesOn.CONSOLE) {
+                        CommandValidator.warnConsoleValues(step.getCommand(), base.parameters, "to-run command", where, problems);
+                     }
                   }
 
                   return new ConsoleCommand(base, steps);

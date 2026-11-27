@@ -34,7 +34,7 @@ public class M11cCheck {
    private static int failed;
 
    // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound.
-   private static final List<String> COMMAND_TYPES = List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "delay");
+   private static final List<String> COMMAND_TYPES = List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", "delay");
    private static final List<String> TRIGGER_TYPES = List.of(
       "message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command", "delay"
    );
@@ -84,7 +84,7 @@ public class M11cCheck {
    // ---- sections ------------------------------------------------------------------------------------
 
    private static void backwardsCompatible() throws Exception {
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers exactly the player actions and delay");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers exactly the player actions, the two command actions and delay");
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.TRIGGER).equals(TRIGGER_TYPES), "a trigger offers exactly the player, trigger and command actions and delay");
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers exactly broadcast, console_command and delay");
 
@@ -216,7 +216,7 @@ public class M11cCheck {
       check(!mine.allFieldKeys().contains("leak"), "the field key set of a built registry cannot leak a mutation");
 
       // Registration order is deterministic.
-      check(mine.types(Scope.COMMAND).equals(List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", TEST_TYPE)),
+      check(mine.types(Scope.COMMAND).equals(List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", TEST_TYPE)),
          "registration order is kept, the added Type last");
       check(RegistrySet.builtIns().build().actions().types(Scope.TRIGGER).equals(TRIGGER_TYPES.subList(0, TRIGGER_TYPES.size() - 1)),
          "two builds of the built-in set have identical order");

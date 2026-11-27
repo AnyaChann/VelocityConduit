@@ -111,14 +111,106 @@ public final class ExecutionContext {
          .build());
    }
 
-   /** Replaces %parameter% placeholders first, then the built-in placeholders (same order as before the refactor). */
+   /**
+    * The template with every {@code %parameter%} and built-in placeholder filled in one pass (M27b): a value is put in
+    * as it is and never searched for tokens again, so a player who types {@code %proxy_virtual_host%} as an argument
+    * gets those characters, not the value. Control characters are dropped from every value.
+    */
    public String fill(String template, List<CommandParameter> parameters) {
-      String result = template;
+      return this.fill(template, parameters, false).text();
+   }
 
-      for (CommandParameter parameter : parameters) {
-         result = result.replace("%" + parameter.name + "%", this.argument(parameter.name));
+   /**
+    * A line for the proxy console (M27c): like {@link #fill}, but a value that comes from the player (a typed argument,
+    * what the client sends, a player variable) must not contain whitespace, which would add arguments to the console's
+    * command. The one exception is a {@code greedy_string} parameter (or a command trigger's {@code %command_args%})
+    * that ends the template: free text the owner asked for. {@link Filled#refused()} names the token that was refused.
+    */
+   public Filled fillConsole(String template, List<CommandParameter> parameters) {
+      return this.fill(template, parameters, true);
+   }
+
+   /** A filled line; {@code refused} is the first token whose value a console line may not take, or null. */
+   public record Filled(String text, String refused) {
+   }
+
+   /** Trigger values that come from what the player typed or the client sent; the other trigger values are the proxy's. */
+   private static final java.util.Set<String> PLAYER_TRIGGER_VALUES = java.util.Set.of("command_args", "failed_command", "previous_locale");
+
+   private Filled fill(String template, List<CommandParameter> parameters, boolean console) {
+      if (template == null || template.indexOf('%') < 0) {
+         return new Filled(template, null);
       }
+      Map<String, CommandParameter> byToken = new java.util.LinkedHashMap<>();
+      for (CommandParameter parameter : parameters) {
+         if (parameter != null && parameter.name != null && !parameter.name.isEmpty()) {
+            byToken.putIfAbsent("%" + parameter.name + "%", parameter);
+         }
+      }
+      StringBuilder alternatives = new StringBuilder();
+      byToken.keySet().stream().sorted((a, b) -> b.length() - a.length())
+         .forEach(token -> alternatives.append(java.util.regex.Pattern.quote(token)).append('|'));
+      java.util.regex.Pattern tokens = java.util.regex.Pattern.compile(alternatives + com.bachcter.velocityconduit.registry.PlaceholderRegistry.tokenPattern().pattern());
+      Map<String, String> placeholders = Usefuls.placeholders().valuesIn(template, this.player);
 
-      return Usefuls.placeholders().replace(result, this.player);
+      java.util.regex.Matcher matcher = tokens.matcher(template);
+      StringBuilder out = new StringBuilder();
+      String refused = null;
+      int last = 0;
+      while (matcher.find()) {
+         String token = matcher.group();
+         CommandParameter parameter = byToken.get(token);
+         String value;
+         boolean fromPlayer;
+         boolean freeText = false;
+         if (parameter != null) {
+            value = this.argument(parameter.name);
+            fromPlayer = !TRIGGER_VALUE_NAMES.contains(parameter.name) || PLAYER_TRIGGER_VALUES.contains(parameter.name);
+            String type = parameter.type == null ? "" : parameter.type.replace("?", "").trim();
+            freeText = template.substring(matcher.end()).isBlank() && (type.equalsIgnoreCase("greedy_string") || parameter.name.equals("command_args"));
+         } else if (placeholders.containsKey(token)) {
+            value = placeholders.get(token);
+            String name = token.substring(1, token.length() - 1);
+            int colon = name.indexOf(':');
+            fromPlayer = com.bachcter.velocityconduit.registry.PlaceholderRegistry.clientSupplied(colon < 0 ? name : name.substring(0, colon));
+         } else {
+            continue;
+         }
+         value = withoutControlCharacters(value);
+         if (console && fromPlayer && !freeText && refused == null && hasWhitespace(value)) {
+            refused = token;
+         }
+         out.append(template, last, matcher.start()).append(value);
+         last = matcher.end();
+      }
+      out.append(template, last, template.length());
+      return new Filled(out.toString(), refused);
+   }
+
+   /** Every trigger value the trigger manager supplies, so a command's own parameters can be told from them. */
+   private static final java.util.Set<String> TRIGGER_VALUE_NAMES = triggerValueNames();
+
+   private static java.util.Set<String> triggerValueNames() {
+      java.util.Set<String> names = new java.util.HashSet<>();
+      for (List<CommandParameter> list : List.of(ActionSlotRegistry.TRIGGER_VARIABLES, ActionSlotRegistry.PROXY_TRIGGER_VARIABLES, ActionSlotRegistry.FAILURE_VARIABLES)) {
+         for (CommandParameter parameter : list) {
+            names.add(parameter.name);
+         }
+      }
+      return java.util.Set.copyOf(names);
+   }
+
+   static String withoutControlCharacters(String value) {
+      if (value == null || value.isEmpty()) {
+         return "";
+      }
+      StringBuilder out = new StringBuilder(value.length());
+      value.codePoints().filter(c -> !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT || c == 0x200D)
+         .forEach(out::appendCodePoint);
+      return out.toString();
+   }
+
+   static boolean hasWhitespace(String value) {
+      return value != null && value.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
    }
 }

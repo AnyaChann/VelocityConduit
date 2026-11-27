@@ -52,7 +52,14 @@ public final class CommandAction implements OutcomeAction {
 
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
-      String line = context.fill(this.command, this.parameters).trim();
+      ExecutionContext.Filled filled = this.mode == Mode.CONSOLE
+         ? context.fillConsole(this.command, this.parameters)
+         : new ExecutionContext.Filled(context.fill(this.command, this.parameters), null);
+      if (filled.refused() != null) {
+         // M27c: a player's value with a space would add arguments to the console's command
+         return CompletableFuture.completedFuture(ActionOutcome.failure(Text.of("runtime.consoleValueRefused", "placeholder", filled.refused())));
+      }
+      String line = filled.text().trim();
       if (line.isEmpty()) {
          return CompletableFuture.completedFuture(ActionOutcome.success());
       }

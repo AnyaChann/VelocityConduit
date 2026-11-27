@@ -62,6 +62,7 @@ public final class ConnectAnywhereCheck {
       section("server: lan-hosts names on the LAN path", ConnectAnywhereCheck::lanHosts);
       section("server: a hosting panel's http IP and port", ConnectAnywhereCheck::panel);
       section("check and chat: the hints and the unencrypted warning", ConnectAnywhereCheck::hints);
+      section("server: security headers (M27d)", ConnectAnywhereCheck::securityHeaders);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }
@@ -239,6 +240,23 @@ public final class ConnectAnywhereCheck {
       List<String> quiet = new ArrayList<>();
       try (Fixture f = new Fixture(web("127.0.0.1", 0, "", false, false, false, List.of()), quiet)) {
          check(quiet.stream().noneMatch(line -> line.contains("plain http")), "loopback starts without the warning");
+      }
+   }
+
+   private static void securityHeaders() throws Exception {
+      try (Fixture f = new Fixture(web("127.0.0.1", 0, "", false, false, false, List.of()))) {
+         String local = f.raw("GET /api/health", "127.0.0.1:" + f.server.port(), Map.of(), null);
+         check(String.valueOf(header(local, "Permissions-Policy")).contains("camera=()") && String.valueOf(header(local, "Permissions-Policy")).contains("geolocation=()"),
+            "no device or sensor access (Permissions-Policy)");
+         check("same-origin".equals(header(local, "Cross-Origin-Opener-Policy")) && "same-origin".equals(header(local, "Cross-Origin-Resource-Policy")),
+            "no other site keeps a window handle on Weditor or embeds its answers (COOP, CORP)");
+         check(header(local, "Strict-Transport-Security") == null, "no HSTS on a local http address");
+      }
+      try (Fixture f = new Fixture(web("127.0.0.1", 0, "https://mc.example.com", false, false, false, List.of()))) {
+         String viaProxy = f.raw("GET /api/health", "mc.example.com", Map.of(), null);
+         check("max-age=31536000".equals(header(viaProxy, "Strict-Transport-Security")), "over the public https address the browser is told to stay on https (HSTS): " + header(viaProxy, "Strict-Transport-Security"));
+         String direct = f.raw("GET /api/health", "127.0.0.1:" + f.server.port(), Map.of(), null);
+         check(header(direct, "Strict-Transport-Security") == null, "but not on the loopback address of the same listener");
       }
    }
 
