@@ -1,45 +1,45 @@
 # Lệnh và Trigger
 
-Thẻ **Commands** và **Triggers** dùng chung một bố cục: Explorer bên trái và định nghĩa đang chọn bên phải.
+Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: Explorer ở bên trái, định nghĩa đang chọn ở bên phải.
 
 ## Explorer
 
 - Các định nghĩa được nhóm theo file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.
-- Cạnh mỗi thư mục hoặc file, bạn có thể thêm định nghĩa, thêm file YAML, đổi tên hoặc xoá file, hay mở các bản sao lưu của nó.
-- Nhãn trên mỗi dòng cho biết nguồn: **managed** (do trình soạn thảo tạo), **default** (file mặc định đi kèm) hoặc **manual** (file viết tay). Cả ba đều sửa được.
+- Cạnh mỗi thư mục hoặc file, bạn có thể thêm định nghĩa, thêm file YAML, đổi tên hoặc xoá file, hoặc mở các bản sao lưu của file đó.
+- Nhãn trên mỗi dòng cho biết nguồn gốc của file: **editor** (do trình chỉnh sửa tạo), **default** (file mặc định đi kèm plugin) hoặc **manual** (file viết tay). Cả ba loại đều chỉnh sửa được.
 
 ## Một lệnh
 
 - Bộ chọn loại quyết định biểu mẫu hiển thị những trường nào. Trường bắt buộc có dấu sao.
-- Lệnh `sequence` có danh sách **Actions**. Thêm, sửa, sao chép, sắp xếp lại hoặc xoá khối; các hành động chạy từ trên xuống dưới.
-- Lệnh `console_command` giữ danh sách **Steps** có thứ tự và có thể nhóm một cấp **Subcommands**.
+- Lệnh `sequence` có danh sách **Hành động**. Bạn có thể thêm, sửa, sao chép, sắp xếp lại hoặc xoá từng khối; các hành động chạy lần lượt từ trên xuống dưới.
+- Lệnh `console_command` có danh sách **Các bước** chạy theo thứ tự, và có thể có thêm một cấp **Lệnh con**.
 
 ## Một trigger
 
-1. **Khi nào trigger chạy** — chọn một hoặc nhiều sự kiện, rồi chỉ thêm những giới hạn cần thiết: máy chủ, thời gian, giới hạn theo người chơi và điều kiện.
-2. **Trigger làm gì** — xây dựng danh sách hành động chính. Các thẻ `on_failure` và `on_error` chứa danh sách xử lý lỗi.
-3. **Sau khi chạy** — khởi động trigger khác khi mọi hành động đã hoàn tất.
+1. **Khi nào chạy**: chọn một hoặc nhiều sự kiện, rồi chỉ thêm những giới hạn thật sự cần: server, thời gian, giới hạn theo người chơi và điều kiện.
+2. **Làm gì**: xây dựng danh sách hành động chính. Các thẻ `on_failure` và `on_error` chứa danh sách hành động xử lý khi có lỗi.
+3. **Sau khi chạy**: khởi chạy một trigger khác sau khi mọi hành động đã hoàn tất.
 
-> Điều kiện là một cổng chặn. Khi điều kiện sai thì không có gì chạy, kể cả `on_failure`.
+> Điều kiện đóng vai trò như một cổng chặn. Khi điều kiện không đạt, không có gì được chạy, kể cả `on_failure`.
 
 ## Xem trước
 
-Bản xem trước chỉ mang tính mô tả. Nó không bao giờ gửi tin nhắn, phát âm thanh hay chạy lệnh. Các thẻ được gắn nhãn **raw** (đúng văn bản đã cấu hình) hoặc **rendered** (hiển thị gần đúng), và các trường tin nhắn cho biết định dạng mà máy chủ nhận diện. Xem [Định dạng tin nhắn](text-formats).
+Bản xem trước chỉ mang tính minh hoạ: nó không bao giờ gửi tin nhắn, phát âm thanh hay chạy lệnh. Các thẻ được gắn nhãn **nguyên văn** (đúng văn bản đã cấu hình) hoặc **đã hiển thị** (mô phỏng cách hiển thị), và mỗi trường tin nhắn cho biết định dạng mà máy chủ nhận diện được. Xem [Định dạng tin nhắn](text-formats).
 
-## Kiểm tra hợp lệ
+## Kiểm tra tính hợp lệ
 
-Các lỗi do máy chủ phát hiện được liệt kê trong phần Review và đánh dấu tại trường liên quan. Bản nháp có lỗi không thể áp dụng. Bản nháp chứa hành động console hoặc backend đặc quyền cần chạy lệnh dùng một lần `/velocityconduit weditor apply <code> confirm` trong console của proxy.
+Các lỗi do máy chủ phát hiện được liệt kê trong màn hình **Xem thay đổi** và được đánh dấu ngay tại trường liên quan. Không thể áp dụng một bản nháp còn lỗi. Bản nháp chứa hành động console hoặc backend đặc quyền cần được xác nhận bằng lệnh dùng một lần `/velocityconduit weditor apply <code> confirm` trong console của proxy.
 
 ## Lần chạy gần đây
 
-Trang của một trigger kết thúc bằng **Lần chạy gần đây**: những gì đã xảy ra với nó gần đây, mới nhất trước. Mỗi dòng cho biết nó **đã chạy**, bị **bỏ qua** (kèm lý do: điều kiện không đạt, đúng như bạn đã viết; thời gian chờ; `once` / `max_times` đã dùng hết; một lượt chuyển server mà `from` / `to` không yêu cầu), bị **lỗi** (action nào, và vì sao) hay chuỗi của nó bị **dừng**, cho người chơi nào và ở sự kiện nào. Cùng một quyết định lặp lại được gộp thành một dòng kèm số lần; di chuột lên thời gian để xem lần đầu và lần cuối. Khi chưa ghi nhận gì, mục này cho biết trigger có đang được nạp không và nó chờ những sự kiện nào.
+Trang của một trigger kết thúc bằng mục **Lần chạy gần đây**: những gì đã xảy ra với trigger đó gần đây, mới nhất ở trên cùng. Mỗi dòng cho biết trigger **đã chạy**, bị **bỏ qua** (kèm lý do: điều kiện không đạt, nêu đúng như bạn đã viết; đang trong thời gian chờ; `once` / `max_times` đã dùng hết; hoặc một lượt chuyển server không khớp `from` / `to`), bị **lỗi** (hành động nào lỗi và vì sao) hay chuỗi của nó bị **dừng**, cùng với người chơi và sự kiện liên quan. Cùng một kết quả lặp lại được gộp thành một dòng kèm số lần; di chuột lên thời gian để xem lần đầu và lần cuối. Khi chưa có lần chạy nào được ghi nhận, mục này cho biết trigger có đang được nạp hay không và nó đang chờ những sự kiện nào.
 
-Mục này được tải khi bạn mở nó và khi bạn bấm **Làm mới**. Plugin chỉ giữ các quyết định mới nhất về mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Từ chat hoặc console, `/velocityconduit history` cho xem cùng nội dung.
+Mục này được tải khi bạn mở nó và khi bạn nhấn **Làm mới**. Plugin chỉ giữ các kết quả gần nhất của mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 
 ## Xuất và nhập
 
-**Xuất** và **Nhập** (đầu Explorer) chuyển định nghĩa, file hoặc cả bộ giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).
+Nút **Xuất** và **Nhập** (ở đầu Explorer) chuyển định nghĩa, file hoặc toàn bộ cấu hình giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).
 
 ## Nội dung được khôi phục
 
-Nội dung bạn đã gõ nhưng chưa lưu được giữ trong tab trình duyệt này. Sau khi tải lại, tab bị lỗi hoặc đăng nhập lại, Weditor đưa nó trở lại với **Khôi phục** hoặc **Bỏ**; không có gì tự được áp dụng. Trường mà giá trị đã lưu thay đổi trong lúc đó sẽ không bị ghi đè: nội dung của bạn được hiện ra để bạn sao chép. Đóng tab, đăng xuất, áp dụng hoặc bỏ bản nháp sẽ xóa nó.
+Nội dung bạn đã nhập nhưng chưa lưu được giữ lại trong tab trình duyệt này. Sau khi tải lại trang, khi tab gặp sự cố, hoặc sau khi đăng nhập lại, Weditor đề xuất lại nội dung đó với hai lựa chọn **Khôi phục** hoặc **Bỏ**; không có gì được tự động áp dụng. Nếu giá trị đã lưu của một trường thay đổi trong lúc đó, trường đó sẽ không bị ghi đè: nội dung của bạn được hiển thị để bạn tự sao chép. Đóng tab, đăng xuất, áp dụng hoặc bỏ bản nháp sẽ xoá nội dung này.

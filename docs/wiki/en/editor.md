@@ -6,7 +6,7 @@ The **Commands** and **Triggers** tabs share one layout: an Explorer on the left
 
 - Definitions are grouped by YAML file. Use the search box (press `/`) to filter by name, type, summary or file.
 - Beside a folder or file you can add a definition, add a YAML file, rename or delete a file, or open its backups.
-- The badge on a row shows its source: **managed** (created by the editor), **default** (a bundled default file) or **manual** (a hand-written file). All three can be edited.
+- The badge on a row shows its source: **editor** (created by the editor), **default** (a bundled default file) or **manual** (a hand-written file). All three can be edited.
 
 ## A command
 

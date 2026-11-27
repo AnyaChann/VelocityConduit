@@ -1,10 +1,10 @@
 # Ví dụ hoàn chỉnh
 
-Các định nghĩa hoàn chỉnh để sao chép vào một file. Mỗi khối là một file trọn vẹn: đặt khối `commands:` vào thư mục commands và khối `triggers:` vào thư mục triggers, hoặc dán vào [Nhập](import-export). Mọi khối ở đây đều được chính bộ kiểm tra của plugin nạp thử, nên chúng hợp lệ đúng như đã viết.
+Các định nghĩa hoàn chỉnh để bạn sao chép vào một file. Mỗi khối là một file trọn vẹn: đặt khối `commands:` vào thư mục commands và khối `triggers:` vào thư mục triggers, hoặc dán vào chức năng [Nhập](import-export). Mọi khối ở đây đều được chính bộ kiểm tra của plugin nạp thử, nên chúng hợp lệ đúng như được viết.
 
 ## Lệnh chào mừng
 
-Một [chuỗi hành động](command-types#sequence) chào người chơi bằng tiêu đề, chờ một chút rồi hướng dẫn việc cần làm.
+Một lệnh [sequence](command-types#sequence) chào người chơi bằng tiêu đề, chờ một lát rồi hướng dẫn họ bắt đầu.
 
 ```yaml
 commands:
@@ -22,9 +22,9 @@ commands:
         message: "<gray>Type <white>/help</white> to get started."
 ```
 
-## Chuyến làm quen lần đầu, tiếp tục ở trigger thứ hai
+## Hướng dẫn cho người mới, tiếp nối bằng trigger thứ hai
 
-Trigger đầu chạy khi người chơi [vào lần đầu](trigger-events#first-join), sau đó khởi động `show-rules`, trigger nghe [sự kiện chain](trigger-events#chain). Xem [Chuỗi trigger](chains).
+Trigger đầu tiên chạy khi người chơi [vào mạng lần đầu](trigger-events#first-join), sau đó khởi chạy `show-rules`, một trigger lắng nghe [sự kiện chain](trigger-events#chain). Xem [Chuỗi trigger](chains).
 
 ```yaml
 triggers:
@@ -44,7 +44,7 @@ triggers:
 
 ## Thông báo theo lịch
 
-Chạy [vào giờ đã định](trigger-events#schedule), một lần cho cả proxy, và chỉ vào hai ngày trong tuần.
+Chạy [vào giờ đã hẹn](trigger-events#schedule), mỗi lần chỉ chạy một lần cho cả proxy, và chỉ vào hai ngày trong tuần.
 
 ```yaml
 triggers:
@@ -60,9 +60,9 @@ triggers:
         message: "<red>Restarting now."
 ```
 
-## Tin nhắn khi người chơi đổi server
+## Thông báo khi người chơi chuyển server
 
-Chỉ khi đi từ `lobby` sang `survival` hoặc `creative`, và tối đa mười giây một lần cho mỗi người chơi. Xem [server_switch](trigger-events#server-switch).
+Chỉ chạy khi người chơi đi từ `lobby` sang `survival` hoặc `creative`, và mỗi người chơi tối đa một lần trong mười giây. Xem [server_switch](trigger-events#server-switch).
 
 ```yaml
 triggers:
@@ -78,7 +78,7 @@ triggers:
 
 ## Lời chào sau khi đăng nhập VeloAuth
 
-[Người chơi đăng nhập bằng VeloAuth](trigger-events#veloauth-auth-success) cần VeloAuth. Điều kiện [auth_method](conditions#auth-method) giới hạn ở đăng nhập bằng mật khẩu, và trigger chỉ chạy ở lần vào đầu tiên.
+Sự kiện [Người chơi đăng nhập bằng VeloAuth](trigger-events#veloauth-auth-success) cần có VeloAuth. Điều kiện [auth_method](conditions#auth-method) chỉ nhận lượt đăng nhập hoặc đăng ký bằng mật khẩu, và trigger chỉ chạy ở lần vào mạng đầu tiên.
 
 ```yaml
 triggers:
@@ -93,9 +93,9 @@ triggers:
         subtitle: "<gray>Signed in (%auth_method%)"
 ```
 
-## Lời nhắc chỉ một số người chơi nhận
+## Lời nhắc chỉ gửi cho một số người chơi
 
-Mỗi mười phút, cho người chơi ở lobby chưa có quyền đánh dấu đã đọc luật. Nhóm `not` được mô tả trong [Điều kiện](conditions#group-not).
+Cứ mười phút một lần, nhắc những người chơi ở lobby chưa có quyền xác nhận đã đọc luật. Nhóm `not` được mô tả trong [Điều kiện](conditions#group-not).
 
 ```yaml
 triggers:
@@ -113,7 +113,7 @@ triggers:
 
 ## Đếm số lần người chơi ghé thăm
 
-Một [biến](action-types#set-var) cho mỗi người chơi, cộng thêm mỗi lần vào mạng và hiển thị bằng `%var:visits%`; trigger thứ hai đọc nó bằng điều kiện [var](conditions#var). Biến được giữ trong `state.json` qua các lần khởi động lại.
+Một [biến](action-types#set-var) riêng cho mỗi người chơi, tăng thêm một mỗi lần họ vào mạng và được hiển thị bằng `%var:visits%`; trigger thứ hai đọc biến này bằng điều kiện [var](conditions#var). Biến được lưu trong `state.json` nên vẫn còn sau khi khởi động lại.
 
 ```yaml
 triggers:
@@ -136,7 +136,7 @@ triggers:
 
 ## Chặn một lệnh trên một server
 
-Một [trigger theo lệnh](trigger-events#command) với `cancel: true` chặn `/spawn` và mọi `/warp …` trên server `arena`, kèm lời giải thích. Lệnh có đối số được client ký (như `/msg`) không chặn được; console sẽ báo một lần.
+Một [trigger theo lệnh](trigger-events#command) với `cancel: true` chặn `/spawn` và mọi lệnh `/warp …` trên server `arena`, kèm lời giải thích. Những lệnh có đối số được client ký (như `/msg`) thì không chặn được; console sẽ báo điều này một lần.
 
 ```yaml
 triggers:
@@ -151,9 +151,9 @@ triggers:
         message: "<red>/%command% is disabled in the arena."
 ```
 
-## Báo cho mọi người khi một server ngừng chạy
+## Báo cho mọi người khi một server ngừng hoạt động
 
-Cần bật `integrations.server-status` trong `config.yaml` (ví dụ `30s`). Cứ năm phút, một trigger toàn proxy kiểm tra [server_up](conditions#server-up-proxy) và thông báo khi `survival` không trả lời.
+Cần bật `integrations.server-status` trong `config.yaml` (ví dụ `30s`). Cứ năm phút, một trigger áp dụng cho toàn proxy kiểm tra điều kiện [server_up](conditions#server-up-proxy) và thông báo khi `survival` không phản hồi.
 
 ```yaml
 triggers:
@@ -171,7 +171,7 @@ triggers:
 
 ## Lối tắt tới server: /lobby và /survival
 
-Hai [lối tắt tới server](command-types#server). Người chơi đã ở sẵn server đó sẽ được báo; nếu server đang tắt hoặc từ chối, họ được báo lý do bằng ngôn ngữ của họ.
+Hai [lối tắt tới server](command-types#server). Người chơi đang ở sẵn server đó sẽ được thông báo; nếu server đang tắt hoặc từ chối kết nối, họ sẽ được báo lý do bằng ngôn ngữ của mình.
 
 ```yaml
 commands:
@@ -190,7 +190,7 @@ commands:
 
 ## Tab list cho mọi người và một bất ngờ buổi tối
 
-Mỗi khi vào mạng, [tab list](action-types#tablist) hiện tên mạng và server người chơi đang ở. Từ 20:00 đến 23:00, cứ mười người thì có một người nhận thêm một bất ngờ nhỏ: điều kiện [time](conditions#time) và [chance](conditions#chance) quyết định.
+Mỗi khi vào mạng, [tab list](action-types#tablist) hiển thị tên mạng và server người chơi đang ở. Từ 20:00 đến 23:00, cứ khoảng mười người thì có một người nhận thêm một bất ngờ nhỏ, do điều kiện [time](conditions#time) và [chance](conditions#chance) quyết định.
 
 ```yaml
 triggers:
@@ -212,9 +212,9 @@ triggers:
         subtitle: "<gray>Rolled %random:1-100%"
 ```
 
-## Đưa người chơi mới vào hướng dẫn, và bắt các lần bị kick
+## Đưa người chơi mới vào khu hướng dẫn và thông báo khi bị kick
 
-Lần đầu vào mạng, người chơi được [chuyển](action-types#connect) tới `tutorial`; nếu không được, `on_failure` báo lý do. Khi một server backend [kick](trigger-events#kicked) người chơi, trigger thứ hai cho họ biết đó là server nào và nó đã nói gì.
+Lần đầu vào mạng, người chơi được [chuyển](action-types#connect) tới `tutorial`; nếu không chuyển được, `on_failure` sẽ báo lý do. Khi một server backend [kick](trigger-events#kicked) người chơi, trigger thứ hai cho họ biết đó là server nào và server đã nói gì.
 
 ```yaml
 triggers:
@@ -233,9 +233,9 @@ triggers:
         message: "<red>%kicked_from% sent you away: <gray>%kick_reason%"
 ```
 
-## Đề nghị resource pack, và giúp người chơi từ chối nó
+## Đề nghị resource pack và hỗ trợ người chơi từ chối
 
-Lần đầu vào mạng, người chơi được đề nghị [resource pack](action-types#resource-pack) của mạng. Một [trigger resource pack](trigger-events#resource-pack) chỉ phản ứng với `declined` và `failed`. Ở đây gói là tuỳ chọn; với `required: true`, người chơi từ chối sẽ bị ngắt kết nối và việc lưu cần xác nhận đặc quyền.
+Lần đầu vào mạng, người chơi được đề nghị tải [resource pack](action-types#resource-pack) của mạng. Một [trigger resource pack](trigger-events#resource-pack) chỉ phản hồi khi trạng thái là `declined` hoặc `failed`. Ở đây gói tài nguyên là không bắt buộc; với `required: true`, người chơi từ chối sẽ bị ngắt kết nối và việc lưu cần được xác nhận đặc quyền.
 
 ```yaml
 triggers:
@@ -257,7 +257,7 @@ triggers:
 
 ## Alias ngắn: /h và /l
 
-Hai [alias](command-types#alias). `/h` chuyển đối số tuỳ chọn của nó cho `/home` của server backend; `/l` chạy lệnh `/server lobby` của chính proxy. Cả hai chạy với tư cách người chơi, bằng quyền của chính họ.
+Hai [alias](command-types#alias). `/h` chuyển đối số tuỳ chọn của nó cho lệnh `/home` của server backend; `/l` chạy lệnh `/server lobby` của chính proxy. Cả hai đều chạy dưới danh nghĩa người chơi, với quyền của chính họ.
 
 ```yaml
 commands:
@@ -273,7 +273,7 @@ commands:
 
 ## Báo cho staff khi server được thêm hoặc gỡ
 
-Hai trigger toàn proxy với [server_registered](trigger-events#server-registered) và [server_unregistered](trigger-events#server-unregistered), cho các mạng có plugin thêm và gỡ server trong lúc proxy chạy.
+Hai trigger áp dụng cho toàn proxy, dùng [server_registered](trigger-events#server-registered) và [server_unregistered](trigger-events#server-unregistered), dành cho các mạng có plugin thêm hoặc gỡ server trong lúc proxy đang chạy.
 
 ```yaml
 triggers:
@@ -293,7 +293,7 @@ triggers:
 
 ## Chào mừng trở lại kèm quà ngẫu nhiên
 
-Người chơi vắng mặt hơn một tuần ([last_seen](conditions#last-seen)) nhận một trong ba món quà, chọn bằng [run_random](action-types#run-random): coin là thường gặp nhất, danh hiệu thì hiếm. Mỗi món quà là một trigger nghe sự kiện `chain`.
+Người chơi vắng mặt hơn một tuần ([last_seen](conditions#last-seen)) nhận một trong ba món quà, được chọn bằng [run_random](action-types#run-random): coin là phổ biến nhất, còn danh hiệu thì hiếm. Mỗi món quà là một trigger lắng nghe sự kiện `chain`.
 
 ```yaml
 triggers:
@@ -324,9 +324,9 @@ triggers:
         title: "<light_purple>Lucky you!"
 ```
 
-## Lời chào khi đăng nhập cho mọi plugin đăng nhập, và server chỉ dành cho VIP
+## Lời chào sau khi đăng nhập với mọi plugin đăng nhập, và server chỉ dành cho VIP
 
-Mỗi nguồn đăng nhập có event riêng, nên trigger chọn nguồn mà nó tin: [VeloAuth](trigger-events#veloauth-auth-success), [kiểm tra online mode của proxy](trigger-events#online-mode-auth-success) hoặc, ở dưới, [plugin đăng nhập khác](trigger-events#external-auth-success). Event cuối chào người chơi khi plugin đó báo một lượt đăng nhập: thêm `velocityconduit auth %player% nlogin` (theo cú pháp placeholder của plugin đó) vào danh sách lệnh chạy sau khi đăng nhập của plugin. Liệt kê nhiều event trong `on` để phản ứng với nhiều nguồn. Một trigger [server_connect](trigger-events#server-connect) không cho người không có quyền vào `vip`.
+Mỗi nguồn đăng nhập có sự kiện riêng, nên trigger chọn nguồn mà nó tin cậy: [VeloAuth](trigger-events#veloauth-auth-success), [kiểm tra online mode của proxy](trigger-events#online-mode-auth-success), hoặc như bên dưới, [một plugin đăng nhập khác](trigger-events#external-auth-success). Sự kiện cuối cùng chào người chơi khi plugin đó báo một lượt đăng nhập: hãy thêm `velocityconduit auth %player% nlogin` (theo cú pháp placeholder của plugin đó) vào danh sách lệnh chạy sau khi đăng nhập của plugin. Liệt kê nhiều sự kiện trong `on` để phản hồi nhiều nguồn cùng lúc. Một trigger [server_connect](trigger-events#server-connect) chặn người không có quyền vào server `vip`.
 
 ```yaml
 triggers:

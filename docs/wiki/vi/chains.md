@@ -1,13 +1,13 @@
 # Chuỗi trigger
 
-Một trigger có thể khởi động các trigger khác cho cùng người chơi. Mọi thứ mà một sự kiện thật (vào mạng, đổi server, hẹn giờ) kéo theo là một **chuỗi**.
+Một trigger có thể khởi chạy các trigger khác cho cùng một người chơi. Toàn bộ những gì được kéo theo từ một sự kiện thật (người chơi vào mạng, chuyển server, đến giờ hẹn) được gọi là một **chuỗi**.
 
-## Hai cách khởi động một trigger
+## Hai cách khởi chạy một trigger
 
-- `then: [tên, …]` khởi động các trigger được nêu sau khi mọi hành động của trigger này đã xong, kể cả các bước chờ.
-- Một hành động `- type: run_trigger` ([Khởi động một trigger](action-types#run-trigger)) khởi động trigger ngay tại bước đó, không chờ nó chạy xong.
+- `then: [tên, …]` khởi chạy các trigger được liệt kê sau khi mọi hành động của trigger hiện tại đã hoàn tất, kể cả các bước chờ.
+- Hành động `- type: run_trigger` ([Khởi chạy một trigger](action-types#run-trigger)) khởi chạy trigger ngay tại bước đó, không chờ trigger kia chạy xong.
 
-Trigger được khởi động phải nghe [sự kiện chain](trigger-events#chain): `on: chain`, hoặc ví dụ `on: [join, chain]` để chạy cả khi người chơi vào mạng.
+Trigger được khởi chạy phải lắng nghe [sự kiện chain](trigger-events#chain): `on: chain`, hoặc chẳng hạn `on: [join, chain]` nếu muốn nó chạy cả khi người chơi vào mạng.
 
 ```yaml
 triggers:
@@ -25,40 +25,40 @@ triggers:
         message: "<white>Please read the rules with /rules."
 ```
 
-## Trigger được khởi động thấy gì
+## Trigger được khởi chạy nhận được gì
 
-- Điều kiện, cooldown, `once` và `max_times` của chính nó vẫn áp dụng, xét theo sự kiện gốc. `from` và `to` chỉ áp dụng cho sự kiện thật.
-- Các giá trị như `%trigger%` và `%first_join%` thuộc về sự kiện gốc.
+- Điều kiện, thời gian chờ (cooldown), `once` và `max_times` của chính nó vẫn được áp dụng, và được xét theo sự kiện gốc. `from` và `to` chỉ áp dụng cho sự kiện thật.
+- Các giá trị như `%trigger%` và `%first_join%` là của sự kiện gốc.
 
 ## Khi một liên kết không chạy được
 
-- **Trigger đích không tồn tại, bị tắt, bị bỏ vì lỗi, hoặc không nghe `chain`:** cả chuỗi dừng và console ghi lý do. Lúc nạp đã có cảnh báo, và chế độ xem luồng của trình soạn thảo đánh dấu liên kết đó.
-- **Trigger đích từ chối vì điều kiện hoặc cooldown:** nó được thử lại `chain.retries` lần, cách nhau `chain.retry-delay`. Hết lượt thử lại thì chuỗi dừng.
-- **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Hãy đặt `once` và `max_times` ở trigger đầu chuỗi, không phải ở một trigger giữa chuỗi.
+- **Trigger đích không tồn tại, đang tắt, bị loại vì lỗi, hoặc không lắng nghe `chain`:** cả chuỗi dừng lại và console ghi lý do. Plugin đã cảnh báo ngay khi nạp cấu hình, và chế độ xem luồng của trình chỉnh sửa cũng đánh dấu liên kết đó.
+- **Trigger đích từ chối chạy vì điều kiện hoặc thời gian chờ:** plugin thử lại `chain.retries` lần, mỗi lần cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
+- **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Vì vậy, hãy đặt `once` và `max_times` ở trigger đầu chuỗi chứ không đặt ở một trigger giữa chuỗi.
 
 ## Vòng lặp
 
-Một trigger có thể khởi động chính nó hoặc một trigger dẫn ngược về nó. Khi một trigger trong vòng từ chối, vòng quay về trigger đầu tiên; khi trigger đó cũng từ chối, vòng kết thúc lặng lẽ. Một vòng không có gì chặn sẽ chạy tới `chain.max-runs`; thêm một bước `delay` để chạy chậm lại.
+Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một trigger khác dẫn ngược về nó. Khi một trigger trong vòng từ chối chạy, vòng quay về trigger đầu tiên; nếu trigger đó cũng từ chối, vòng lặp kết thúc mà không báo gì. Một vòng lặp không có gì chặn lại sẽ chạy cho tới khi chạm `chain.max-runs`; hãy thêm một bước `delay` để nó chạy chậm lại.
 
 ## Giới hạn trong config.yaml
 
-| Thiết lập | Mặc định | Khoảng | Giới hạn điều gì |
+| Thiết lập | Mặc định | Khoảng cho phép | Giới hạn điều gì |
 |---|---|---|---|
-| `chain.max-depth` | 8 | 1–32 | Số cấp của chuỗi; cả một vòng lặp tính là một cấp. Chuỗi sâu hơn là lỗi lúc nạp. |
-| `chain.max-runs` | 32 | 1–500 | Số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. |
-| `chain.retries` | 3 | 0–10 | Số lần thử lại một trigger đích đã từ chối. |
-| `chain.retry-delay` | 1s | 100ms–5m | Thời gian giữa hai lần thử lại. |
+| `chain.max-depth` | 8 | 1–32 | Số cấp của chuỗi; cả một vòng lặp chỉ tính là một cấp. Chuỗi sâu hơn giới hạn này bị báo lỗi khi nạp. |
+| `chain.max-runs` | 32 | 1–500 | Tổng số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. |
+| `chain.retries` | 3 | 0–10 | Số lần thử lại một trigger đích đã từ chối chạy. |
+| `chain.retry-delay` | 1s | 100ms–5m | Khoảng thời gian giữa hai lần thử lại. |
 
-Cả bốn đều sửa được trong [tab Configs](configs).
+Cả bốn thiết lập đều chỉnh được trong [thẻ Cấu hình](configs).
 
 ## Khi một hành động thất bại: on_failure và on_error
 
-Một trigger cũng có thể liệt kê các hành động chạy khi một hành động của nó gặp trục trặc. Chúng không dừng danh sách chính, và không tính là thêm một lần chạy trigger.
+Một trigger cũng có thể khai báo các hành động sẽ chạy khi một hành động của nó gặp sự cố. Các hành động này không làm dừng danh sách chính, và không được tính là một lần chạy trigger.
 
-- `on_failure` chạy khi một hành động báo thất bại, ví dụ một lệnh trả lời rằng nó không thành công.
-- `on_error` chạy khi một hành động hỏng vì lỗi.
-- Cả hai dùng được `%failed_action%`, `%failed_command%`, `%failure_reason%` và `%error%`.
+- `on_failure` chạy khi một hành động báo thất bại, ví dụ một lệnh trả về kết quả không thành công.
+- `on_error` chạy khi một hành động bị lỗi giữa chừng.
+- Cả hai đều dùng được `%failed_action%`, `%failed_command%`, `%failure_reason%` và `%error%`.
 
 ## Đọc chế độ xem luồng
 
-Chế độ **Flow** của một trigger đọc từ trái sang phải: các trigger khởi động nó, rồi chính nó, rồi các trigger nó khởi động; mỗi liên kết ghi `then` hoặc `action n`. Liên kết nào không chạy được thì ghi lý do. Trong chat, `/velocityconduit editor flow trigger <tên>` cho thấy điều tương tự.
+Chế độ **Luồng** của một trigger được đọc từ trái sang phải: các trigger khởi chạy nó, rồi đến chính nó, rồi đến các trigger mà nó khởi chạy. Mỗi liên kết ghi rõ là `then` hay `action n`, và liên kết nào không chạy được thì ghi kèm lý do. Trong chat, lệnh `/velocityconduit editor flow trigger <tên>` cho xem cùng nội dung.

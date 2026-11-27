@@ -1,17 +1,17 @@
 # Sao lưu và khôi phục
 
-Mỗi lần trình soạn thảo lưu, nó sao chép file đích vào thư mục `.editor-backups/` bên cạnh trước. Nếu việc tải lại sau khi lưu thất bại, nội dung cũ được khôi phục tự động. Bật/tắt lệnh và trigger dùng chung một bản sao lưu: khi file chỉ khác bản sao lưu mới nhất ở các dòng `enabled:`, bản đó đã giữ trạng thái trước các lần bật/tắt nên không tạo thêm bản mới.
+Mỗi lần trình chỉnh sửa lưu một file, file đó sẽ được sao chép vào thư mục `.editor-backups/` bên cạnh trước tiên. Nếu việc tải lại sau khi lưu thất bại, nội dung cũ sẽ được khôi phục tự động. Các lần bật/tắt lệnh và trigger dùng chung một bản sao lưu: khi file chỉ khác bản sao lưu gần nhất ở các dòng `enabled:`, bản đó đã lưu trạng thái trước các lần bật/tắt, nên không cần tạo thêm bản mới.
 
-## Thẻ Backups
+## Thẻ Sao lưu
 
-- Chọn một file để xem dòng thời gian các bản chụp, mới nhất ở trên.
-- Mở một bản chụp để xem nội dung và so sánh với file hiện tại.
-- **Ghim** một bản chụp để nó không bị dọn tự động. Các bản chụp không ghim vượt quá `editor.backups.max-per-file` sẽ bị xoá, cũ nhất trước, theo từng file.
+- Chọn một file để xem dòng thời gian các bản sao lưu của nó, mới nhất ở trên cùng.
+- Mở một bản sao lưu để xem nội dung và so sánh với file hiện tại.
+- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với mỗi file, các bản không được ghim vượt quá `editor.backups.max-per-file` sẽ bị xoá, bắt đầu từ bản cũ nhất.
 
 ## Khôi phục
 
-Việc khôi phục không bao giờ được áp dụng từ trình duyệt. Trang yêu cầu máy chủ cấp một mã dùng một lần, và bạn xác nhận trong console hoặc chat của proxy bằng lệnh được hiển thị. File hiện tại được sao lưu trước khi khôi phục, nên chính việc khôi phục cũng có thể hoàn tác.
+Việc khôi phục không bao giờ được áp dụng trực tiếp từ trình duyệt. Trang sẽ yêu cầu máy chủ cấp một mã dùng một lần, và bạn xác nhận bằng lệnh được hiển thị trong console hoặc chat của proxy. File hiện tại được sao lưu trước khi khôi phục, nên chính việc khôi phục cũng có thể được hoàn tác.
 
 ## Thiết lập liên quan
 
-`editor.backups.max-per-file` (mặc định 20, cho phép 1–100) có thể đổi trong [thẻ Configs](configs).
+`editor.backups.max-per-file` (mặc định 20, cho phép từ 1 đến 100) có thể thay đổi trong [thẻ Cấu hình](configs).
