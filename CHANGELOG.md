@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.5.1 — A logo, and Weditor in its colours (Release, 2026-11-28)
+
+VelocityConduit has a logo, and Weditor, the public Wiki and the relay's page take its colours.
+
 - **VelocityConduit has a logo**: the letters V and C drawn as circuit traces, cyan to green on navy. It is in
   Weditor's top bar and About tab, the favicon of Weditor, the public Wiki and the relay's page, on the relay's page
   itself, and at the top of the README. The files are `docs/images/logo.svg` and `docs/images/logo-512.png`; the checks
