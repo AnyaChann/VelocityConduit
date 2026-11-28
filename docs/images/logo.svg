@@ -32,7 +32,7 @@
 </g>
 </g>
 </defs>
-<rect width="1024" height="1024" fill="#0c1421"/>
+<rect width="1024" height="1024" rx="100" fill="#0c1421"/>
 <use href="#vcink" xlink:href="#vcink" filter="url(#vcglow)" opacity=".3"/>
 <use href="#vcink" xlink:href="#vcink"/>
 </svg>

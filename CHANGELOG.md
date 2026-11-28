@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The Wiki's page list no longer stays open on its own.** Folded behind **Pages** (in the floating Wiki and on a
+  phone), it stayed open after a reload, after reopening the window or after an "In the Wiki" link, which looked like a
+  stuck menu. It now starts folded whenever the Wiki is drawn or a page is opened, and opens only from **Pages**.
+- **Switching the language measures the top bar at once**, so the Explorer and the Wiki's page list sit right under it
+  even when the new labels change its height (they wrap in Vietnamese with some fonts). It used to wait for the next
+  resize notice, and CI caught the page list a few pixels low.
+- The README's Weditor screenshots show the new logo and colours, with slightly rounded corners; the logo's navy ground has slightly rounded corners too.
+
 ## 1.5.1 — A logo, and Weditor in its colours (Release, 2026-11-28)
 
 VelocityConduit has a logo, and Weditor, the public Wiki and the relay's page take its colours.
