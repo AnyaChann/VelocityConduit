@@ -18,7 +18,18 @@ tools/check/run.sh      # Linux/macOS
 powershell -File tools/check/run.ps1   # Windows
 ```
 
-CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`).
+CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`), as five
+parts side by side, so it takes about as long as the longest part.
+
+`run.sh` runs the Java checks several at a time (`VC_CHECK_JOBS`, the number of cores by default, at most 8;
+`VC_CHECK_JOBS=1` runs them one by one) and can run only some parts (`VC_STEPS`, a comma list): `java` (the logic
+checks), `runtime` (the runtime checks on both Adventures), `web-browser` (the longest browser check), `web-rest` (the
+other browser checks and jsdom), `web` (both), `velocity-oldest`, `velocity-newest`, `velocity` (both). Without
+`VC_STEPS` it runs everything. For example, while working on Weditor:
+
+```bash
+VC_STEPS=web tools/check/run.sh
+```
 
 The plugin is built against the Velocity API in `pom.xml` (`velocity.version`), and the suite also runs the built
 plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.3.1, step 7). When a new Velocity is released,

@@ -298,11 +298,39 @@ public class M13F5Check {
    // ---- the parity sweep -----------------------------------------------------------------------------
 
    private static void parity() throws Exception {
+      // Every event combination is independent of the others and parsing touches no shared state, so the sweep runs on
+      // every core; the results are gathered in combination order, so the counts and the offenders listed are exactly
+      // those of a one-by-one sweep. It is the longest check of the suite (over a million parses).
+      List<SweepResult> results = java.util.stream.IntStream.range(1, 1 << EVENT_IDS.size()).parallel()
+         .mapToObj(M13F5Check::sweep)
+         .toList();
       List<String> offenders = new ArrayList<>();
       int combos = 0;
       int probes = 0;
-      String[] scopes = {null, "player", "proxy"};
-      for (int mask = 1; mask < (1 << EVENT_IDS.size()); mask++) {
+      for (SweepResult result : results) {
+         offenders.addAll(result.offenders());
+         combos += result.combos();
+         probes += result.probes();
+      }
+
+      for (String offender : offenders.stream().limit(25).toList()) {
+         System.out.println("        " + offender);
+      }
+
+      check(combos > 100 && probes > 1000, "the sweep covered " + combos + " event/scope combinations and " + probes + " field probes");
+      check(offenders.isEmpty(), "no applicability disagreement between the editor and the parser (" + offenders.size() + " found)");
+   }
+
+   private record SweepResult(List<String> offenders, int combos, int probes) {
+   }
+
+   /** One event combination (a bit mask over EVENT_IDS), with every scope and every field sample. */
+   private static SweepResult sweep(int mask) {
+      try {
+         List<String> offenders = new ArrayList<>();
+         int combos = 0;
+         int probes = 0;
+         String[] scopes = {null, "player", "proxy"};
          Set<String> events = new LinkedHashSet<>();
          for (int bit = 0; bit < EVENT_IDS.size(); bit++) {
             if ((mask & (1 << bit)) != 0) {
@@ -352,14 +380,11 @@ public class M13F5Check {
                offenders.add("editor hides 'scope: " + value + "' but the parser honours it silently: " + events);
             }
          }
-      }
 
-      for (String offender : offenders.stream().limit(25).toList()) {
-         System.out.println("        " + offender);
+         return new SweepResult(offenders, combos, probes);
+      } catch (Exception e) {
+         throw new IllegalStateException("parity sweep failed for mask " + mask, e);
       }
-
-      check(combos > 100 && probes > 1000, "the sweep covered " + combos + " event/scope combinations and " + probes + " field probes");
-      check(offenders.isEmpty(), "no applicability disagreement between the editor and the parser (" + offenders.size() + " found)");
    }
 
    /** A field "reacts" when the parser rejects the trigger or warns that the field is ignored. */

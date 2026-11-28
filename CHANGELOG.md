@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The regression suite runs in about a third of the time.** CI runs it as five parts side by side (the Java and
+  runtime checks, the longest browser check, the other browser checks, and the plugin on the oldest and on the newest
+  Velocity), `run.sh` runs the Java checks several at a time, and the longest check, the editor/parser parity sweep
+  over every event combination, uses every core. Nothing is checked less: the sweep still covers every combination and
+  gives the same counts. `run.sh` can run some parts only (`VC_STEPS`), see CONTRIBUTING.md.
+
 ## 1.5.2 — Steadier Wiki page list (Release, 2026-11-28)
 
 The Wiki's page list no longer opens by itself, the top bar is measured right after a language switch, and the logo and README screenshots have slightly rounded corners.

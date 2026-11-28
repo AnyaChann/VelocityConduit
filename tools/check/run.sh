@@ -24,7 +24,8 @@
 # the Velocity APIs of step 7 and, when absent from the local Maven repository, Maven Dependency Plugin 3.11.0 (step 1
 # runs offline: build once online, for example with "mvn clean package", to fill the cache). The optional Node checks
 # print SKIP when their tools are missing; CI sets VC_REQUIRE_NODE_CHECKS=1 to turn a SKIP into a failure. Prints "ALL CHECKS PASSED" on success and exits
-# non-zero on the first failure.
+# non-zero at the first step that fails (a step of Java checks runs them all, several at a time, and names every one that
+# failed). VC_STEPS runs some steps only and VC_CHECK_JOBS sets how many Java checks run at once (see below).
 set -euo pipefail
 
 project="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -61,6 +62,45 @@ fi
 
 step() { printf '\n=== %s\n' "$1"; }
 fail() { printf 'FAILED: %s\n' "$1" >&2; exit 1; }
+
+# Which parts run. By hand: everything. CI runs the parts as parallel jobs (.github/workflows/checks.yml), so the
+# suite takes as long as its longest part. VC_STEPS is a comma list of:
+#   java              step 4, the pure logic checks
+#   web-rest          step 4b (jsdom) and the browser checks of 4c but the longest: M15, M16, relay, public Wiki
+#   web-browser       the longest browser check, web-browser-acceptance.cjs
+#   runtime           steps 5 and 6
+#   velocity-oldest   step 7 on the oldest Velocity
+#   velocity-newest   step 7 on the newest Velocity
+# with "web" for web-rest,web-browser and "velocity" for both Velocities. Steps 1 to 3 (build, the sources against
+# Adventure 5.2.0, the check programs) always run. Unset or "all": every step.
+steps=",${VC_STEPS:-all},"
+steps="${steps//,web,/,web-rest,web-browser,}"
+steps="${steps//,velocity,/,velocity-oldest,velocity-newest,}"
+want() { [[ "$steps" == *",all,"* || "$steps" == *",$1,"* ]]; }
+
+# Java check programs run this many at a time, each in its own JVM (they share no file or port: the whole list was run
+# in parallel repeatedly with the same results). VC_CHECK_JOBS=1 runs them one by one.
+check_jobs="${VC_CHECK_JOBS:-$(nproc 2>/dev/null || echo 4)}"
+[ "$check_jobs" -ge 1 ] 2>/dev/null || check_jobs=4
+[ "$check_jobs" -le 8 ] || check_jobs=8
+
+# run_java_checks <label> <JVM options> <classpath> <check>...
+# Runs the checks check_jobs at a time, then prints each one's whole output in list order and fails naming every check
+# that failed (not only the first).
+run_java_checks() {
+   local label="$1" options="$2" classpath="$3"; shift 3
+   local logs="$work/logs-$label"
+   rm -rf "$logs"; mkdir -p "$logs"
+   printf '%s\n' "$@" | xargs -P "$check_jobs" -I{} bash -c \
+      'java $1 -cp "$2" "$3" > "$4/$3.log" 2>&1; echo $? > "$4/$3.code"' _ "$options" "$classpath" {} "$logs"
+   local failed=() check
+   for check in "$@"; do
+      echo "-- $check"
+      cat "$logs/$check.log"
+      [ "$(cat "$logs/$check.code" 2>/dev/null)" = "0" ] || failed+=("$check")
+   done
+   [ "${#failed[@]}" -eq 0 ] || fail "${failed[*]} ($label)"
+}
 
 cd "$project"
 
@@ -99,7 +139,7 @@ rm -rf "$out_checks"; mkdir -p "$out_checks"
 javac -encoding UTF-8 -proc:none -nowarn -cp "$cp4" -d "$out_checks" tools/check/*.java \
    || fail "check programs do not compile"
 
-step "4. pure logic checks"
+step "4. pure logic checks ($check_jobs at a time)"
 # The same list, in the same order, as run.ps1.
 pure_checks=(
    M1Check M2Check M3Check M4Check M5Check M6Check M6bCheck M7Check DebugLogCheck StartupConsoleCheck M8aCheck
@@ -116,10 +156,11 @@ for file in "$project"/tools/check/*Check.java; do
    name="$(basename "$file" .java)"
    [[ " ${pure_checks[*]} " == *" $name "* ]] || fail "$name is not in the check list of run.sh (and run.ps1)"
 done
-for check in "${pure_checks[@]}"; do
-   echo "-- $check"
-   java -cp "$cp4:$out_checks" "$check" || fail "$check"
-done
+if want java; then
+   run_java_checks pure "" "$cp4:$out_checks" "${pure_checks[@]}"
+else
+   echo "SKIP: not in VC_STEPS"
+fi
 
 # A Node check prints SKIP and exits 0 when its tools are missing. CI sets VC_REQUIRE_NODE_CHECKS=1: then a skip fails.
 node_check() {
@@ -136,7 +177,9 @@ node_check() {
 step "4b. web runtime validation check (optional: node + jsdom)"
 # Drives the real page script (web/js/*.js, in index.html order) in jsdom to prove per-field mapping at runtime. Optional tooling: with no node or no
 # jsdom the harness prints SKIP and exits 0, so the Java-only path is never blocked (and no dependency is added).
-if command -v node >/dev/null 2>&1; then
+if ! want web-rest; then
+   echo "SKIP: not in VC_STEPS"
+elif command -v node >/dev/null 2>&1; then
    node_check "web validation runtime check" "$project/tools/check/web-validation-runtime.cjs"
 elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ]; then
    fail "node is not on PATH, but VC_REQUIRE_NODE_CHECKS=1"
@@ -147,37 +190,52 @@ fi
 step "4c. real-browser acceptance (optional: node + playwright + axe-core)"
 # Drives the real Weditor page in Chromium against the dev mock server. Optional tooling: with no node, playwright or
 # Chromium each harness prints SKIP and exits 0. It does not replace a run against the real plugin on a Velocity proxy.
-if command -v node >/dev/null 2>&1; then
-   node_check "browser acceptance" "$project/tools/check/web-browser-acceptance.cjs"
-   node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"
-   node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
-   # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
-   VC_RELAY_JAVA_CP="$cp4:$out_checks" node_check "relay acceptance" "$project/tools/check/web-relay-acceptance.cjs"
-   # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it
-   node_check "wiki site acceptance" "$project/tools/check/wiki-site-acceptance.cjs"
+if ! want web-browser && ! want web-rest; then
+   echo "SKIP: not in VC_STEPS"
+elif command -v node >/dev/null 2>&1; then
+   if want web-browser; then
+      node_check "browser acceptance" "$project/tools/check/web-browser-acceptance.cjs"
+   fi
+   if want web-rest; then
+      node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"
+      node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
+      # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
+      VC_RELAY_JAVA_CP="$cp4:$out_checks" node_check "relay acceptance" "$project/tools/check/web-relay-acceptance.cjs"
+      # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it
+      node_check "wiki site acceptance" "$project/tools/check/wiki-site-acceptance.cjs"
+   fi
 elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ]; then
    fail "node is not on PATH, but VC_REQUIRE_NODE_CHECKS=1"
 else
    echo "SKIP browser acceptance: node not on PATH"
 fi
 
+runtime_checks=(M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime)
 step "5. runtime checks on Adventure 4.26.1"
-for check in M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime; do
-   echo "-- $check"
-   java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp4:$out_checks" "$check" || fail "$check on 4.26.1"
-done
+if want runtime; then
+   run_java_checks runtime-4 "--add-opens java.base/java.lang=ALL-UNNAMED" "$cp4:$out_checks" "${runtime_checks[@]}"
+else
+   echo "SKIP: not in VC_STEPS"
+fi
 
 step "6. runtime checks on Adventure 5.2.0"
-for check in M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime; do
-   echo "-- $check"
-   java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cp5:$out_checks" "$check" || fail "$check on 5.2.0"
-done
+if want runtime; then
+   run_java_checks runtime-5 "--add-opens java.base/java.lang=ALL-UNNAMED" "$cp5:$out_checks" "${runtime_checks[@]}"
+else
+   echo "SKIP: not in VC_STEPS"
+fi
 
 # The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
 # field the plugin links to that the oldest lacks or the newest changed fails here, not on a server.
 java_feature="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p' | cut -d. -f1)"
 for velocity in "$velocity_oldest" "$velocity_newest"; do
    step "7. the built plugin on Velocity $velocity"
+   part=velocity-newest
+   [ "$velocity" = "$velocity_oldest" ] && part=velocity-oldest
+   if ! want "$part"; then
+      echo "SKIP: not in VC_STEPS"
+      continue
+   fi
    if [ "$velocity" = "$velocity_newest" ] && [ "${java_feature:-0}" -lt "$velocity_newest_java" ]; then
       [ "${VC_REQUIRE_NEWEST_VELOCITY:-}" = "1" ] \
          && fail "Velocity $velocity needs Java $velocity_newest_java, this is Java $java_feature (VC_REQUIRE_NEWEST_VELOCITY=1)"
@@ -193,11 +251,8 @@ for velocity in "$velocity_oldest" "$velocity_newest"; do
       javac -encoding UTF-8 -proc:none -nowarn -cp "$cpv" -d "$out_v" @"$work/sources.txt" \
          || fail "sources do not compile against Velocity $velocity"
    fi
-   for check in "${pure_checks[@]}" M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime; do
-      echo "-- $check"
-      java --add-opens java.base/java.lang=ALL-UNNAMED -cp "$cpv:$project/target/classes:$out_checks" "$check" \
-         || fail "$check on Velocity $velocity"
-   done
+   run_java_checks "velocity-$velocity" "--add-opens java.base/java.lang=ALL-UNNAMED" "$cpv:$project/target/classes:$out_checks" \
+      "${pure_checks[@]}" "${runtime_checks[@]}"
 done
 
-printf '\nALL CHECKS PASSED\n'
+printf '\nALL CHECKS PASSED (VC_STEPS=%s)\n' "${VC_STEPS:-all}"
