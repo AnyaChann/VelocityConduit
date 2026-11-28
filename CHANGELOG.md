@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.5.0 — The Wiki beside the editor (Release, 2026-11-28)
+
+The Wiki opens in a floating window over Weditor, so a page can be read next to the command or trigger it explains.
+
 - **A floating Wiki beside the editor** (M29). The book button in the top bar, or F1, opens the Wiki in a window over
   Weditor, so a page can be read next to the command or trigger it explains. Every "In the Wiki" link opens there, at its
   entry, instead of leaving the editor. Drag its title bar (or use its move button and the arrow keys) to move it, its
