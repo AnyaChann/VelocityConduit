@@ -180,10 +180,20 @@ help:
 
 wiki:
   tableRegion: "Table, scrolls sideways"
+  codeRegion: "Code, scrolls sideways"
   loading: "Loading…"
   indexUnavailable: "The Wiki could not be loaded. The rest of Weditor keeps working."
   navLabel: "Wiki pages"
   pagesToggle: "Pages"
+  float:
+    title: "Wiki"
+    open: "Wiki beside the editor (F1)"
+    hide: "Close the Wiki beside the editor (F1)"
+    dock: "Open in the Wiki tab"
+    minimize: "Minimize"
+    restore: "Restore"
+    close: "Close the Wiki (Esc)"
+    move: "Move the Wiki window: drag, or use the arrow keys"
   ref:
     learnMore: "In the Wiki"
     learnMoreAbout: "Open {name} in the Wiki"

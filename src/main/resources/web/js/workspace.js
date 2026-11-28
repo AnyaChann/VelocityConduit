@@ -684,6 +684,7 @@ function clearWorkspaceSnapshot() {
 }
 
 function syncWorkspaceTabs() {
+  syncWikiFloatToggle(); // M29: the floating Wiki's button is hidden on the Wiki tab
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     var on = !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen && tab.dataset.kind === state.kind;
     tab.classList.toggle("active", on);

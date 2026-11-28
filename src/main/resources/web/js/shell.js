@@ -322,6 +322,8 @@ function loadSession() {
       }
     }
     restoreReviewOrPendingApply();
+    // M29: the floating Wiki comes back where this tab left it
+    restoreWikiFloat();
     saveWorkspace();
     pollRestoreEdit(0);
   }).catch(function (error) {
@@ -376,6 +378,9 @@ function gate(message, retry, title, key) {
   captureRecoveryNow();
   tabsStop();
   hideSessionClock();
+  // M29: the floating Wiki needs a session; it is kept (stored) and comes back after signing in again
+  closeWikiFloat({ quiet: true });
+  syncWikiFloatToggle();
   hide("workspace");
   show("gate");
   navRenderBack();

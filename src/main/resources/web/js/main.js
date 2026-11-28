@@ -59,6 +59,7 @@ function bind() {
     themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme()), themeToggle); });
     renderThemeToggle();
   }
+  bindWikiFloat(); // M29: the floating Wiki's top bar button and F1
   var helpTab = document.getElementById("help-tab");
   if (helpTab) {
     helpTab.addEventListener("click", function () {
@@ -138,7 +139,10 @@ function bind() {
     }
     if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
       var wikiSearch = document.getElementById("wiki-query");
-      if (wikiSearch && wikiSearch.offsetParent !== null && !document.getElementById("confirm-overlay-host")) {
+      // the floating Wiki's search takes "/" only while the focus is in that window; elsewhere "/" stays the page's
+      var floatWindow = document.getElementById("wiki-float");
+      var wikiHere = !wiki.floating || (floatWindow && floatWindow.contains(document.activeElement));
+      if (wikiSearch && wikiHere && wikiSearch.offsetParent !== null && !document.getElementById("confirm-overlay-host")) {
         e.preventDefault();
         wikiSearch.focus();
         wikiSearch.select();

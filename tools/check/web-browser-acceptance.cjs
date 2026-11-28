@@ -712,10 +712,12 @@ waitForServer(function () { (async () => {
       await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
       await lp.waitForSelector('.event-chip[data-event="join"] .wiki-ref-link');
       await lp.click('.event-chip[data-event="join"] .wiki-ref-link');
-      await lp.waitForSelector('#wiki-h-join');
+      await lp.waitForSelector('#wiki-float #wiki-h-join');
       await lp.waitForTimeout(300);
-      check(await lp.evaluate(() => document.activeElement && document.activeElement.id) === 'wiki-h-join' && await lp.locator('#help-tab.active').count() === 1,
+      // M29: it opens in the floating Wiki, beside the trigger, focused on the entry
+      check(await lp.evaluate(() => document.activeElement && document.activeElement.id) === 'wiki-h-join' && await lp.locator('#help-tab.active').count() === 0,
         'a chosen event links to its entry in the Wiki');
+      await lp.keyboard.press('Escape');
       check(!(await lp.evaluate(() => document.getElementById('trigger-event-join') && document.getElementById('trigger-event-join').checked === false)), 'following the link does not change the event choice');
       await lp.click('.tab[data-kind="commands"]');
       await lp.click('#configs-tab');
@@ -1446,6 +1448,114 @@ waitForServer(function () { (async () => {
     const back = await ap.evaluate(() => !state.aboutOpen && document.getElementById('about-host').classList.contains('hidden'));
     check(restored && back, 'About survives a reload, and Back leaves it', JSON.stringify({ restored, back }));
     await actx.close();
+  }
+
+  // ---- M29: the floating Wiki ----
+  // A "learn more" link opens it at its entry beside the editor; it moves, minimizes, closes with Esc, opens with F1,
+  // comes back after a reload where it was, and the Wiki tab takes it over on its page.
+  {
+    const fctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const fp = await fctx.newPage();
+    fp.on('pageerror', e => errors.push(String(e)));
+    await fp.goto(base + '/dev-login');
+    await fp.waitForSelector('#workspace:not(.hidden)');
+    check(await fp.locator('#wiki-float-toggle').isVisible() && await fp.locator('#wiki-float').count() === 0,
+      'M29: the top bar offers the floating Wiki once signed in; the window is not built until it is opened');
+    await fp.click('.tab[data-kind="triggers"]');
+    await fp.waitForTimeout(300);
+    await fp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await fp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"] .wiki-ref-link');
+    await fp.click('#trigger-event-chips .event-chip[data-event="join"] .wiki-ref-link');
+    await fp.waitForSelector('#wiki-float:not(.hidden) #wiki-h-join', { timeout: 8000 });
+    const opened = await fp.evaluate(() => ({ helpOpen: state.helpOpen, detail: !!document.querySelector('#detail h2'), tab: !!document.querySelector('.tab[data-kind="triggers"].active'),
+      inFloat: !!document.querySelector('#wiki-float #wiki-article'), inTab: !!document.querySelector('#help-host #wiki-article'), pressed: document.getElementById('wiki-float-toggle').getAttribute('aria-pressed'),
+      dialog: document.getElementById('wiki-float').getAttribute('role') + ' ' + document.getElementById('wiki-float').getAttribute('aria-modal') }));
+    check(!opened.helpOpen && opened.detail && opened.tab && opened.inFloat && !opened.inTab && opened.pressed === 'true' && opened.dialog === 'dialog false',
+      'M29: "learn more" opens the floating Wiki at its entry, beside the trigger, without leaving it', JSON.stringify(opened));
+    const floatBox = () => fp.locator('#wiki-float').boundingBox();
+    const before = await floatBox();
+    const title = await fp.locator('.wiki-float-title').boundingBox();
+    await fp.mouse.move(title.x + 10, title.y + title.height / 2);
+    await fp.mouse.down();
+    await fp.mouse.move(title.x - 400, title.y + 150, { steps: 6 });
+    await fp.mouse.up();
+    const dragged = await floatBox();
+    check(Math.abs(dragged.x - (before.x - 410)) <= 12 && Math.abs(dragged.y - (before.y + 150)) <= 12, 'M29: the title bar drags the window', JSON.stringify({ before, dragged }));
+    await fp.mouse.move(dragged.x + 60, dragged.y + 10);
+    await fp.mouse.down();
+    await fp.mouse.move(-2000, -2000, { steps: 4 });
+    await fp.mouse.up();
+    const clamped = await floatBox();
+    check(clamped.x >= 0 && clamped.y >= 40 && await fp.locator('.wiki-float-dock').isVisible() && (await fp.locator('.wiki-float-close').boundingBox()).x + 28 <= 1440,
+      'M29: dragged off the screen, the whole title bar and its buttons stay on screen', JSON.stringify(clamped));
+    await fp.focus('.wiki-float-move');
+    const atKeys = await floatBox();
+    await fp.keyboard.press('ArrowRight');
+    await fp.keyboard.press('ArrowDown');
+    const moved = await floatBox();
+    check(Math.round(moved.x - atKeys.x) === 16 && Math.round(moved.y - atKeys.y) === 16, 'M29: the move button moves the window with the arrow keys', JSON.stringify({ atKeys, moved }));
+    await fp.click('.wiki-float-min');
+    const small = await floatBox();
+    check(small.height < 60 && await fp.locator('#wiki-float-body').isHidden() && await fp.locator('.wiki-float-min').getAttribute('aria-expanded') === 'false',
+      'M29: minimize folds the window to its title bar', JSON.stringify(small));
+    await fp.click('.wiki-float-min');
+    check((await floatBox()).height > 200 && await fp.locator('#wiki-float-body').isVisible(), 'M29: restore unfolds it again');
+    await fp.focus('#wiki-float .wiki-float-body');
+    await fp.keyboard.press('Escape');
+    check(await fp.evaluate(() => !wiki.floating && document.getElementById('wiki-float').classList.contains('hidden')), 'M29: Esc closes the floating Wiki');
+    await fp.locator('#detail h2').first().click();
+    await fp.keyboard.press('F1');
+    await fp.waitForFunction(() => document.activeElement && document.activeElement.id === 'wiki-query' && document.getElementById('wiki-float').contains(document.activeElement), null, { timeout: 6000 });
+    check(true, 'M29: F1 opens the floating Wiki with the cursor in its search box');
+    await fp.locator('#detail h2').first().click();
+    await fp.keyboard.press('/');
+    check(await fp.evaluate(() => document.activeElement && document.activeElement.id) === 'query', 'M29: "/" outside the window still searches the Explorer');
+    await fp.locator('#wiki-float .wiki-pages-toggle').click();
+    await fp.locator('#wiki-float .wiki-nav-item[data-wiki-page="chains"]').click();
+    await fp.waitForFunction(() => /Trigger chains/.test((document.querySelector('#wiki-float #wiki-article h2') || {}).textContent || ''), null, { timeout: 6000 });
+    await fp.evaluate(axeSource);
+    const axeFloat = await fp.evaluate(async () => (await axe.run(document.getElementById('wiki-float'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations.map(v => v.id + ' x' + v.nodes.length));
+    check(axeFloat.length === 0, 'M29: no WCAG 2 A/AA violations (axe-core) in the floating Wiki', axeFloat.join(', '));
+    const placed = await floatBox();
+    await fp.reload();
+    await fp.waitForSelector('#wiki-float:not(.hidden) #wiki-article h2', { timeout: 8000 });
+    const back = await floatBox();
+    check(/Trigger chains/.test(await fp.locator('#wiki-float #wiki-article h2').first().innerText()) && Math.abs(back.x - placed.x) <= 2 && Math.abs(back.y - placed.y) <= 2,
+      'M29: after a reload the window comes back where it was, on the page it showed', JSON.stringify({ placed, back }));
+    await fp.click('.wiki-float-dock');
+    await fp.waitForSelector('#help-host #wiki-article h2');
+    const docked = await fp.evaluate(() => ({ helpOpen: state.helpOpen, floating: wiki.floating, hidden: document.getElementById('wiki-float').classList.contains('hidden'),
+      toggleHidden: document.getElementById('wiki-float-toggle').classList.contains('hidden'), page: document.querySelector('#help-host #wiki-article h2').textContent }));
+    check(docked.helpOpen && !docked.floating && docked.hidden && docked.toggleHidden && /Trigger chains/.test(docked.page),
+      'M29: "Open in the Wiki tab" moves it into the tab, on the same page; the top bar button hides there', JSON.stringify(docked));
+    await fp.click('.tab[data-kind="commands"]');
+    await fp.waitForTimeout(300);
+    await fp.selectOption('#locale-select', 'vi').catch(() => {});
+    await fp.click('#wiki-float-toggle');
+    await fp.waitForFunction(() => /Chuỗi trigger/.test((document.querySelector('#wiki-float #wiki-article h2') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    check(/Chuỗi trigger/.test(await fp.locator('#wiki-float #wiki-article h2').first().innerText().catch(() => '')) && await fp.locator('.wiki-float-close').getAttribute('aria-label') === 'Đóng Wiki (Esc)',
+      'M29: the floating Wiki follows the interface language');
+    await fp.selectOption('#locale-select', 'en').catch(() => {});
+    await fp.waitForFunction(() => /Trigger chains/.test((document.querySelector('#wiki-float #wiki-article h2') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+    check(/Trigger chains/.test(await fp.locator('#wiki-float #wiki-article h2').first().innerText().catch(() => '')) && await fp.locator('.wiki-float-close').getAttribute('aria-label') === 'Close the Wiki (Esc)'
+      && await fp.locator('#wiki-float-title').innerText() === 'Wiki',
+      'M29: switching the language while it is open redraws the page and relabels its title bar');
+    await fctx.close();
+
+    // a phone: a full-screen sheet with its own close button, nothing to drag
+    const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce', isMobile: true, hasTouch: true });
+    const pp = await pctx.newPage();
+    pp.on('pageerror', e => errors.push(String(e)));
+    await pp.goto(base + '/dev-login');
+    await pp.waitForSelector('#workspace:not(.hidden)');
+    await pp.click('#wiki-float-toggle');
+    await pp.waitForSelector('#wiki-float:not(.hidden) #wiki-article h2', { timeout: 8000 });
+    const sheet = await pp.locator('#wiki-float').boundingBox();
+    check(sheet.x === 0 && sheet.width === 390 && sheet.height >= 800 && await pp.locator('.wiki-float-move').isHidden() && await pp.locator('.wiki-float-close').isVisible(),
+      'M29: on a phone the floating Wiki is a full-screen sheet with a close button', JSON.stringify(sheet));
+    await pp.click('.wiki-float-close');
+    check(await pp.evaluate(() => !wiki.floating), 'M29: its close button closes it');
+    await pctx.close();
   }
 
   // ---- Not encrypted ----

@@ -36,6 +36,14 @@ A trigger's page ends with **Recent runs**: what happened to it lately, newest f
 
 It is fetched when you open the section and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
 
+## The Wiki beside the editor
+
+The book button in the top bar, or **F1**, opens the Wiki in a window over Weditor, so a page can be read next to what you are editing. Every **In the Wiki** link in the editors opens there, at the entry it names.
+
+- Drag its title bar to move it (or focus its move button and use the arrow keys); drag its bottom-right corner to resize it.
+- **Minimize** folds it to its title bar; **Esc** or its close button closes it. It keeps its place, size and page for this browser tab, even after a reload.
+- **Open in the Wiki tab** shows the same page full size. On a phone it fills the screen.
+
 ## Export and import
 
 **Export** and **Import** (Explorer header) move definitions, files and whole sets between servers as YAML. See [Export and import](import-export).

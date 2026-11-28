@@ -1,7 +1,8 @@
 # M26: Weditor without an open port (relay mode)
 
-**Status: experimental.** Shipped behind `/velocityconduit weditor relay`, marked experimental in the command's output,
-the Wiki, the README and the reference. The protocol (`vc-relay/1`) and the settings may still change.
+**Status: experimental.** Shipped in 1.4.0 behind `/velocityconduit weditor relay`; since 1.4.2 `/velocityconduit weditor`
+opens through the relay by default (`editor.web.mode`). Marked experimental in the command's output, the Wiki, the
+README and the reference. The protocol (`vc-relay/1`) and the settings may still change.
 
 ## Goal
 

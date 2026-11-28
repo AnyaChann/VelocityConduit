@@ -178,10 +178,20 @@ help:
 
 wiki:
   tableRegion: "Bảng, cuộn ngang được"
+  codeRegion: "Mã, cuộn ngang được"
   loading: "Đang tải…"
   indexUnavailable: "Không tải được Wiki. Các phần khác của Weditor vẫn hoạt động."
   navLabel: "Các trang Wiki"
   pagesToggle: "Các trang"
+  float:
+    title: "Wiki"
+    open: "Mở Wiki cạnh trình chỉnh sửa (F1)"
+    hide: "Đóng Wiki cạnh trình chỉnh sửa (F1)"
+    dock: "Mở trong thẻ Wiki"
+    minimize: "Thu nhỏ"
+    restore: "Mở lại"
+    close: "Đóng Wiki (Esc)"
+    move: "Di chuyển cửa sổ Wiki: kéo, hoặc dùng các phím mũi tên"
   ref:
     learnMore: "Xem trong Wiki"
     learnMoreAbout: "Mở {name} trong Wiki"

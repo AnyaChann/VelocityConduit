@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A floating Wiki beside the editor** (M29). The book button in the top bar, or F1, opens the Wiki in a window over
+  Weditor, so a page can be read next to the command or trigger it explains. Every "In the Wiki" link opens there, at its
+  entry, instead of leaving the editor. Drag its title bar (or use its move button and the arrow keys) to move it, its
+  corner to resize it; minimize it to its title bar, close it with Esc. It keeps its place, size and page for the tab,
+  even after a reload. "Open in the Wiki tab" shows the same page full size. On a phone it is a full-screen sheet.
+- **A long line of code in the Wiki can be scrolled with the keyboard**, like a wide table.
+
 ## 1.4.5 — A tidier folded Explorer (Release, 2026-11-27)
 
 The folded Explorer keeps only the button that opens it again.

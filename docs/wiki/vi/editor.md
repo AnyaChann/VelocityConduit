@@ -36,6 +36,14 @@ Trang của một trigger kết thúc bằng mục **Lần chạy gần đây**:
 
 Mục này được tải khi bạn mở nó và khi bạn nhấn **Làm mới**. Plugin chỉ giữ các kết quả gần nhất của mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 
+## Wiki cạnh trình chỉnh sửa
+
+Nút hình quyển sách trên thanh trên cùng, hoặc phím **F1**, mở Wiki trong một cửa sổ nổi phía trên Weditor, để bạn đọc một trang ngay cạnh thứ đang chỉnh sửa. Mọi liên kết **Xem trong Wiki** trong trình chỉnh sửa cũng mở vào đó, đúng mục được nhắc tới.
+
+- Kéo thanh tiêu đề để di chuyển cửa sổ (hoặc chọn nút di chuyển rồi dùng các phím mũi tên); kéo góc dưới bên phải để đổi kích thước.
+- **Thu nhỏ** gập cửa sổ lại chỉ còn thanh tiêu đề; **Esc** hoặc nút đóng sẽ đóng nó. Cửa sổ giữ nguyên vị trí, kích thước và trang đang mở trong tab trình duyệt này, kể cả sau khi tải lại trang.
+- **Mở trong thẻ Wiki** hiển thị cùng trang đó ở kích thước đầy đủ. Trên điện thoại, cửa sổ chiếm cả màn hình.
+
 ## Xuất và nhập
 
 Nút **Xuất** và **Nhập** (ở đầu Explorer) chuyển định nghĩa, file hoặc toàn bộ cấu hình giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).

@@ -13,7 +13,15 @@ var WIKI_INDEX_PAGE = "index";
 var WIKI_DEFAULT_PAGE = "overview";
 var WIKI_MAX_PAGE_CHARS = 64 * 1024;
 var WIKI_MAX_LINES = 2000;
-var wiki = { index: null, indexPromise: null, pages: Object.create(null), page: WIKI_DEFAULT_PAGE, anchor: null, query: "", seq: 0, searchTimer: null, navOpen: false };
+var wiki = { index: null, indexPromise: null, pages: Object.create(null), page: WIKI_DEFAULT_PAGE, anchor: null, query: "", seq: 0, searchTimer: null, navOpen: false, floating: false };
+
+// M29: the Wiki is drawn in one place at a time: the Wiki tab, or the floating Wiki window over the editor
+// (wiki-float.js). The same renderer, the same element ids; opening the tab moves the floating Wiki into it.
+function wikiHost() {
+  if (wiki.floating) return document.getElementById("wiki-float-body");
+  return state.helpOpen ? document.getElementById("help-host") : null;
+}
+function wikiShown() { return !!wiki.floating || !!state.helpOpen; }
 
 function sanitizeWikiPageId(raw) {
   var id = typeof raw === "string" ? raw : "";
@@ -169,7 +177,9 @@ function wikiCodeBlock(lines) {
     // Copies text only; nothing is executed. copyText also works on plain http, where navigator.clipboard is missing.
     copyText(code, t("wiki.copied"), t("wiki.copyFailed"));
   });
-  return el("div", { class: "wiki-code" }, [copy, el("pre", null, [el("code", { text: code })])]);
+  // A long line scrolls sideways (the floating Wiki is narrow): like a wide table, the block takes keyboard focus and is a
+  // named region, so it can be scrolled without a mouse (axe: scrollable-region-focusable).
+  return el("div", { class: "wiki-code" }, [copy, el("pre", { tabindex: "0", role: "region", "aria-label": t("wiki.codeRegion") }, [el("code", { text: code })])]);
 }
 
 function wikiTableCells(line) {
@@ -259,6 +269,8 @@ function renderWikiMarkdown(text) {
 // workspaces and older checks still restore the same view.
 function showHelp() {
    state.navigationSeq++;
+   // M29: the tab takes over the floating Wiki, on the page it showed
+   if (wiki.floating && typeof closeWikiFloat === "function") closeWikiFloat({ docking: true });
    if (state.backupsOpen) hideBackups();
    if (state.configsOpen) hideConfigs();
    if (state.aboutOpen) hideAbout();
@@ -275,16 +287,16 @@ function showHelp() {
 }
 
 function renderWikiView() {
-  var host = document.getElementById("help-host");
-  if (!host || !state.helpOpen) return;
+  var host = wikiHost();
+  if (!host) return;
   var seq = ++wiki.seq;
   host.textContent = "";
   host.appendChild(el("p", { class: "muted", role: "status", text: t("wiki.loading") }));
   loadWikiIndex().then(function () {
-    if (seq !== wiki.seq || !state.helpOpen) return;
+    if (seq !== wiki.seq || !wikiShown() || wikiHost() !== host) return;
     renderWikiShell(host);
   }).catch(function (error) {
-    if (seq !== wiki.seq || !state.helpOpen) return;
+    if (seq !== wiki.seq || !wikiShown() || wikiHost() !== host) return;
     console.warn("The Wiki index could not be loaded.", error);
     host.textContent = "";
     host.appendChild(errorBox(t("wiki.indexUnavailable"), function () { wiki.index = null; renderWikiView(); }));
@@ -387,6 +399,7 @@ function openWikiPage(id, anchor) {
   var query = document.getElementById("wiki-query");
   if (query) query.value = "";
   saveWorkspace();
+  if (wiki.floating && typeof saveWikiFloat === "function") saveWikiFloat();
   renderWikiArticle();
 }
 
@@ -396,6 +409,10 @@ function wikiScrollToAnchor(article) {
   if (target) {
     target.focus({ preventScroll: true });
     if (target.scrollIntoView) target.scrollIntoView({ block: "start" });
+  } else if (wiki.floating) {
+    // the floating Wiki scrolls inside its own window: a new page starts at its top
+    var floatBody = document.getElementById("wiki-float-body");
+    if (floatBody) floatBody.scrollTop = 0;
   } else if (article && article.scrollIntoView && article.getBoundingClientRect && article.getBoundingClientRect().top < 0) {
     article.scrollIntoView({ block: "start" });
   }
@@ -504,7 +521,8 @@ function loadReference() {
   return wiki.referencePromise;
 }
 
-// A link from an editor to one entry of a reference page; it opens the Wiki tab at that entry and never leaves the page.
+// A link from an editor to one entry of a reference page; it opens the floating Wiki (M29) at that entry, beside what is
+// being edited, and never leaves the page. Without the floating Wiki (the public Wiki site) it opens the Wiki itself.
 function wikiReferenceLink(pageId, id) {
   // the title is the name where only the icon shows (a row of the event list)
   var link = withIcon(el("a", { href: "#", class: "wiki-ref-link", text: t("wiki.ref.learnMore"), "aria-label": t("wiki.ref.learnMoreAbout", { name: id }), title: t("wiki.ref.learnMoreAbout", { name: id }) }), "book");
@@ -517,6 +535,10 @@ function wikiReferenceLink(pageId, id) {
 }
 
 function openWikiReference(pageId, id) {
+  if (typeof openWikiFloat === "function" && state.session && !state.helpOpen) {
+    openWikiFloat(pageId, id ? wikiSlug(id) : null, "article");
+    return;
+  }
   wiki.page = pageId;
   wiki.anchor = id ? wikiSlug(id) : null;
   wiki.query = "";

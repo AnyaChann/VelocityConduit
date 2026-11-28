@@ -52,7 +52,11 @@ function explorerActionIcon(name) {
     // the top bar's Back button
     back: ["M19 12H5", "M12 19l-7-7 7-7"],
     // the event picker's bar for events the choice locks
-    lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"]
+    lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
+    // M29: the floating Wiki's window controls
+    move: ["M12 3v18", "M3 12h18", "M9 6l3-3 3 3", "M9 18l3 3 3-3", "M6 9l-3 3 3 3", "M18 9l3 3-3 3"],
+    minimize: ["M5 12h14"],
+    maximize: ["M4 4h16v16H4z", "M4 9h16"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");

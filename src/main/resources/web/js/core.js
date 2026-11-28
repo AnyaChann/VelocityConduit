@@ -414,7 +414,7 @@ function setLocale(locale) {
     else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
     if (state.configsOpen && state.configSnapshot) renderConfigs();
     if (state.aboutOpen) renderAbout();
-    if (state.helpOpen) renderWikiView();
+    if (state.helpOpen || (typeof wiki !== "undefined" && wiki.floating)) renderWikiView();
     // Commands/Triggers: the Explorer and the draft banner redraw from memory. The open definition is read again (a
     // GET, no draft change) and redrawn in place: text typed into its forms, the Add/Edit action form included, is
     // carried over, so a language switch never loses input.

@@ -2706,6 +2706,7 @@ span.flow-more { cursor: default; }
 .wiki-article code { font-family: var(--mono); font-size: .92em; }
 .wiki-article p code, .wiki-article li code, .wiki-article td code { padding: 1px 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
 .wiki-table-wrap { max-width: 100%; min-width: 0; margin: 0 0 14px; overflow-x: auto; overscroll-behavior-x: contain; }
+.wiki-code pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wiki-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 .wiki-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; }
 .wiki-table th, .wiki-table td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -2740,6 +2741,59 @@ span.flow-more { cursor: default; }
   .wiki-pages-toggle { display: flex; }
   .wiki-nav:not(.open) .wiki-pages { display: none; }
   .wiki-article { padding-left: 0; }
+}
+
+/* M29: the floating Wiki, over the editor. Moved by its title bar, resized from its corner (CSS resize), minimized to its
+   title bar. Above the draft bar and the review panel, below toasts and dialogs. Inside it the Wiki takes its narrow
+   layout: the page list folds behind one button above the article. On a phone (where the top bar scrolls with the page)
+   it is a full-screen sheet with its own title bar and close button. */
+.wiki-float {
+  position: fixed; z-index: 46; display: flex; flex-direction: column;
+  min-width: 320px; min-height: 240px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+  box-shadow: 0 18px 48px rgba(var(--shadow-rgb), .45); overflow: hidden; resize: both;
+}
+.wiki-float.is-minimized { height: auto !important; min-height: 0; resize: none; }
+.wiki-float.is-dragging { user-select: none; }
+.wiki-float-head {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-bottom: 1px solid var(--line);
+  background: var(--panel-2); cursor: grab; touch-action: none; user-select: none;
+}
+.wiki-float.is-dragging .wiki-float-head, .wiki-float.is-dragging .wiki-float-move { cursor: grabbing; }
+.wiki-float.is-minimized .wiki-float-head { border-bottom: 0; }
+.wiki-float-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; font-weight: 650; }
+.wiki-float-actions { flex: none; display: flex; gap: 2px; }
+.wiki-float-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted); cursor: pointer;
+}
+.wiki-float-btn .btn-label { display: none; }
+.wiki-float-btn:hover { color: var(--text); background: var(--panel-hover); }
+.wiki-float-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wiki-float-move { cursor: grab; }
+.wiki-float-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.wiki-float-body:focus { outline: none; }
+.wiki-float .wiki { display: block; min-height: 0; }
+.wiki-float .wiki-nav { position: sticky; top: 0; z-index: 2; height: auto; max-height: none; overflow: visible; padding: 8px 10px 6px; border-right: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+.wiki-float .wiki-search { position: static; margin: 0 0 6px; padding: 0; background: transparent; }
+.wiki-float .wiki-pages-toggle { display: flex; min-height: 34px; margin: 0; }
+.wiki-float .wiki-nav:not(.open) .wiki-pages { display: none; }
+.wiki-float .wiki-nav.open .wiki-pages { max-height: min(50vh, 360px); overflow: auto; }
+.wiki-float .wiki-article { max-width: none; padding: 14px 16px 20px; }
+.wiki-float .wiki-article h2 { font-size: 18px; }
+.wiki-float .wiki-heading { scroll-margin-top: 104px; }
+.wiki-float-toggle svg { display: block; }
+.wiki-float-toggle[aria-pressed="true"] { color: var(--accent-fg); border-color: var(--accent); background: var(--accent-soft); }
+@keyframes wiki-float-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wiki-float:not(.hidden) { animation: wiki-float-in .14s ease; }
+@media (prefers-reduced-motion: reduce) { .wiki-float:not(.hidden) { animation: none; } }
+@media (max-width: 640px) {
+  .wiki-float {
+    inset: var(--banner-h, 0px) 0 0 0 !important; width: auto !important; height: auto !important;
+    max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none; resize: none;
+  }
+  .wiki-float-move { display: none; }
+  .wiki-float-head { cursor: default; }
 }
 
 /* M15c.6: another tab of this browser is signed in (flows with the page, scrolls away) */

@@ -31,3 +31,7 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M23: APCA palette and icons](../M23_APCA_PALETTE_AND_ICONS.md) — how the text colours were measured and tuned, the targets, and which buttons carry an icon.
 - [M24: Conduit identity and comfort](../M24_CONDUIT_IDENTITY_AND_COMFORT.md) — the flow colour, the background motif, the theme animation and the softer light theme.
 - [M25: Unified dropdowns](../M25_UNIFIED_DROPDOWNS.md) — every select drawn by one control, and how new ones are picked up.
+- [M26: Relay mode](../M26_RELAY_MODE_SCOPE.md) — Weditor without an open port: the proxy connects out to a relay, end-to-end encrypted with a key only the link carries; the relay itself is in [relay/](../../relay/README.md).
+- [M27: Settings that follow upgrades, and security reinforcement](../M27_UPGRADES_AND_HARDENING_SCOPE.md) — `config.yaml` migration on start, values inserted and never expanded, no injection into console commands, web headers.
+- [M28: Public Wiki](../M28_PUBLIC_WIKI_SCOPE.md) — the Wiki as a static site built from the sources ([wiki-site/](../../wiki-site/README.md)), and the relay's `/wiki`.
+- [M29: Floating Wiki](../M29_FLOATING_WIKI_SCOPE.md) — the Wiki in a movable window beside the editor, and how it shares the renderer with the Wiki tab.
