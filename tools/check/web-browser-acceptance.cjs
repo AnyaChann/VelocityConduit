@@ -763,11 +763,16 @@ waitForServer(function () { (async () => {
     await tp.waitForFunction(() => document.documentElement.lang === 'en');
     await tp.click('#help-tab');
     await tp.waitForSelector('.wiki-nav .wiki-search');
+    // the top bar's height follows the language (on Linux the Vietnamese labels wrap): let --topbar-h catch up first
+    await tp.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').trim() === document.querySelector('.topbar').offsetHeight + 'px', null, { timeout: 3000 }).catch(() => {});
     const wiki = await tp.evaluate(() => {
       const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
       const nav = document.querySelector('.wiki-nav').getBoundingClientRect();
       const search = document.querySelector('.wiki-search input').getBoundingClientRect();
-      return { gap: Math.round(nav.top - top), searchGap: Math.round(search.top - nav.top), navBottom: Math.round(nav.bottom), vh: innerHeight };
+      // context for a failure: the measured bar, the variable, the scroll and where the page content starts
+      return { gap: Math.round(nav.top - top), searchGap: Math.round(search.top - nav.top), navBottom: Math.round(nav.bottom), vh: innerHeight,
+        topbarH: getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').trim(), topbarOffset: document.querySelector('.topbar').offsetHeight,
+        scrollY: Math.round(window.scrollY), mainTop: Math.round(document.querySelector('main').getBoundingClientRect().top) };
     });
     check(Math.abs(wiki.gap) <= 1 && wiki.searchGap <= 14 && wiki.navBottom >= wiki.vh - 1,
       'the Wiki page list starts right under the top bar, search first, and runs the full height', JSON.stringify(wiki));
@@ -1539,15 +1544,24 @@ waitForServer(function () { (async () => {
     await fp.keyboard.press('/');
     check(await fp.evaluate(() => document.activeElement && document.activeElement.id) === 'query', 'M29: "/" outside the window still searches the Explorer');
     await fp.locator('#wiki-float .wiki-pages-toggle').click();
+    check(await fp.locator('#wiki-float .wiki-nav.open').count() === 1, 'M29: "Pages" unfolds the page list in the window');
+    await fp.keyboard.press('Escape');
+    await fp.keyboard.press('F1');
+    await fp.waitForSelector('#wiki-float:not(.hidden) #wiki-article h2', { timeout: 6000 });
+    check(await fp.locator('#wiki-float .wiki-nav.open').count() === 0 && await fp.locator('#wiki-float .wiki-pages-toggle').getAttribute('aria-expanded') === 'false',
+      'M29: reopened, the window starts with its page list folded');
+    await fp.locator('#wiki-float .wiki-pages-toggle').click();
     await fp.locator('#wiki-float .wiki-nav-item[data-wiki-page="chains"]').click();
     await fp.waitForFunction(() => /Trigger chains/.test((document.querySelector('#wiki-float #wiki-article h2') || {}).textContent || ''), null, { timeout: 6000 });
     await fp.evaluate(axeSource);
     const axeFloat = await fp.evaluate(async () => (await axe.run(document.getElementById('wiki-float'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations.map(v => v.id + ' x' + v.nodes.length));
     check(axeFloat.length === 0, 'M29: no WCAG 2 A/AA violations (axe-core) in the floating Wiki', axeFloat.join(', '));
     const placed = await floatBox();
+    await fp.locator('#wiki-float .wiki-pages-toggle').click(); // left open on purpose: the reload must fold it
     await fp.reload();
     await fp.waitForSelector('#wiki-float:not(.hidden) #wiki-article h2', { timeout: 8000 });
     const back = await floatBox();
+    check(await fp.locator('#wiki-float .wiki-nav.open').count() === 0, 'M29: after a reload the page list is folded');
     check(/Trigger chains/.test(await fp.locator('#wiki-float #wiki-article h2').first().innerText()) && Math.abs(back.x - placed.x) <= 2 && Math.abs(back.y - placed.y) <= 2,
       'M29: after a reload the window comes back where it was, on the page it showed', JSON.stringify({ placed, back }));
     await fp.click('.wiki-float-dock');

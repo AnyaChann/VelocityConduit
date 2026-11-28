@@ -305,6 +305,9 @@ function renderWikiView() {
 
 function renderWikiShell(host) {
   host.textContent = "";
+  // The page list (folded behind "Pages" on a phone and in the floating Wiki) starts folded every time the Wiki is drawn:
+  // left open from before, it looked like a menu stuck open after a reload or reopening the window.
+  wiki.navOpen = false;
   var layout = el("div", { class: "wiki" });
   var nav = el("aside", { class: "wiki-nav", "aria-label": t("wiki.navLabel") });
   var search = el("input", {
@@ -392,6 +395,7 @@ function syncWikiNav() {
 }
 
 function openWikiPage(id, anchor) {
+  setWikiNavOpen(false); // a page opened from a link in the article folds the page list too
   var page = sanitizeWikiPageId(id) || WIKI_DEFAULT_PAGE;
   wiki.page = page;
   wiki.anchor = anchor || null;

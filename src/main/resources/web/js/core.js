@@ -402,6 +402,9 @@ function setLocale(locale) {
   return loadLocale(target).then(function (active) {
     applyStaticTranslations();
     renderLocalePicker();
+    // The top bar's height changes with the language (longer labels can wrap); measure it now rather than waiting for
+    // its ResizeObserver, so the sticky Explorer and Wiki page list sit right under it in the very next frame.
+    if (typeof syncBannerOffset === "function") syncBannerOffset();
     // M19d: applyStaticTranslations just reset the top bar's section breadcrumb to its static fallback text;
     // syncWorkspaceTabs is what redraws it (and the rail's active state) from the current, language-independent state.
     if (state.session) syncWorkspaceTabs();

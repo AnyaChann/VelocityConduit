@@ -198,6 +198,7 @@ function openWikiFloat(pageId, anchor, focus) {
   setWikiFloatMinimized(false);
   syncWikiFloatToggle();
   if (wasOpen && document.getElementById("wiki-article")) {
+    setWikiNavOpen(false); // a "learn more" link into the open window folds its page list
     var query = document.getElementById("wiki-query");
     if (query) query.value = wiki.query;
     renderWikiArticle();
