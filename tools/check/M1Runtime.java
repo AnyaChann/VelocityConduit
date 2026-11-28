@@ -36,7 +36,6 @@ import net.kyori.adventure.text.ComponentLike;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.title.Title;
 import org.slf4j.Logger;
-import sun.misc.Unsafe;
 
 /**
  * Runs the real Title / ActionBar / BossBar / Sound / Message code paths of M1 against a recording fake Player and a
@@ -325,16 +324,27 @@ public class M1Runtime {
    }
 
    static void installFakePlugin() throws Exception {
-      Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
-      theUnsafe.setAccessible(true);
-      Unsafe unsafe = (Unsafe)theUnsafe.get(null);
-      // allocateInstance: no constructors run, so no config files and no Velocity needed
-      VelocityConduit plugin = (VelocityConduit)unsafe.allocateInstance(VelocityConduit.class);
-      ConfigManager configManager = (ConfigManager)unsafe.allocateInstance(ConfigManager.class);
-      setField(plugin, "configManager", configManager);
+      // The plugin as Velocity makes it (it has no constructor of its own), with the fields Velocity injects set by hand,
+      // and a real ConfigManager on a data directory of its own: no Velocity needed, and no internal JDK API either.
+      VelocityConduit plugin = new VelocityConduit();
       setField(plugin, "proxy", newProxy());
       setField(plugin, "logger", newLogger());
+      setField(plugin, "dataDirectory", newDataDirectory());
       VelocityConduit.instance = plugin;
+      setField(plugin, "configManager", new ConfigManager(plugin));
+   }
+
+   /** A fresh, empty data directory, removed with everything in it when the check ends. */
+   static java.nio.file.Path newDataDirectory() throws Exception {
+      java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("vc-runtime-");
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+         try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.walk(directory)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+         } catch (Exception ignored) {
+            // best effort: it is a temporary directory
+         }
+      }));
+      return directory;
    }
 
    static void setField(Object target, String name, Object value) throws Exception {
