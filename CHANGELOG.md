@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.5.2 — Steadier Wiki page list (Release, 2026-11-28)
+
+The Wiki's page list no longer opens by itself, the top bar is measured right after a language switch, and the logo and README screenshots have slightly rounded corners.
+
 - **The Wiki's page list no longer stays open on its own.** Folded behind **Pages** (in the floating Wiki and on a
   phone), it stayed open after a reload, after reopening the window or after an "In the Wiki" link, which looked like a
   stuck menu. It now starts folded whenever the Wiki is drawn or a page is opened, and opens only from **Pages**.
