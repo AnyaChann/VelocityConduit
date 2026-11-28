@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="88" height="88" alt="VelocityConduit logo">
+
 # VelocityConduit
 
 Custom commands and automatic triggers for your Velocity proxy. Write them in YAML, or build them in a web editor or with buttons in chat. Every change shows its diff before it is saved, is backed up, and is rolled back if the reload fails.

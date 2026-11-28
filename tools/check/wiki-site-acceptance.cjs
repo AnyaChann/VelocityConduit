@@ -242,6 +242,8 @@ function rawGet(address) {
   await stranger.goto(relay.url + "/");
   await stranger.waitForSelector("#vc-relay-wiki:not([hidden])", { timeout: 15000 });
   check(/Wiki/.test(await stranger.locator("#vc-relay-wiki-link").innerText()), "a relay page opened without a link offers the Wiki");
+  check(await stranger.evaluate(function () { var logo = document.getElementById("vc-relay-logo"); return !!logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width === 56; }),
+    "the relay's page shows the logo (allowed by its CSP)");
   await stranger.click("#vc-relay-wiki-link");
   await stranger.waitForFunction(function () { var h = document.querySelector("#wiki-article h2"); return h && /Overview/.test(h.textContent); }, null, { timeout: 15000 });
   check(stranger.url().indexOf(base + "/") === 0, "following it opens the public Wiki", stranger.url());

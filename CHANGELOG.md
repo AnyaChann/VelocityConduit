@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **VelocityConduit has a logo**: the letters V and C drawn as circuit traces, cyan to green on navy. It is in
+  Weditor's top bar and About tab, the favicon of Weditor, the public Wiki and the relay's page, on the relay's page
+  itself, and at the top of the README. The files are `docs/images/logo.svg` and `docs/images/logo-512.png`; the checks
+  keep every embedded copy identical to the SVG.
+- **Weditor takes the logo's colours.** The accent is the logo's cyan (buttons, links, the chosen row, focus rings) and
+  the flow colour its green (the line under the top bar, the steps of a trigger), in both themes; the dark theme's
+  ground is the logo's navy. Primary buttons in the dark theme have navy text on cyan. Every text still measures APCA
+  Lc 60 or more in both themes.
+
 ## 1.5.0 — The Wiki beside the editor (Release, 2026-11-28)
 
 The Wiki opens in a floating window over Weditor, so a page can be read next to the command or trigger it explains.

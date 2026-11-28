@@ -1,0 +1,38 @@
+<!-- VelocityConduit logo: the V and the C drawn as circuit traces (drawn from docs/images/vc_logo.jpg). The checks compare every embedded copy with this file. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="vcg" x1="150" y1="260" x2="900" y2="780" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#00c4fa"/>
+<stop offset="0.45" stop-color="#0bd2c8"/>
+<stop offset="1" stop-color="#0fe47d"/>
+</linearGradient>
+<filter id="vcglow" x="-10%" y="-10%" width="120%" height="120%">
+<feGaussianBlur stdDeviation="6"/>
+</filter>
+<g id="vcink">
+<g fill="none" stroke="url(#vcg)" stroke-linejoin="miter">
+<path d="M176 345L301 680" stroke-width="38"/>
+<path d="M344 690L459 454L562 405" stroke-width="38"/>
+<path d="M585 380V325L635 275H808L860 327V378" stroke-width="37"/>
+<path d="M585 470V700L635 750H808L860 698V648" stroke-width="37"/>
+<path d="M792 335.5H669L645 359.5V663.5L669 687.5H792" stroke-width="21"/>
+</g>
+<g fill="url(#vcg)">
+<path d="M435.2 331.2 L307.1 576.1 L324.9 623.9 L468.8 348.8Z"/>
+<path d="M786.0 346.0 L816.5 346.0 L795.5 325.0 L786.0 325.0Z"/>
+<path d="M786.0 698.0 L795.5 698.0 L816.5 677.0 L786.0 677.0Z"/>
+</g>
+<g fill="#0c1421" stroke="url(#vcg)">
+<circle cx="165" cy="302" r="35.5" stroke-width="27"/>
+<circle cx="470" cy="302" r="35.5" stroke-width="27"/>
+<circle cx="318" cy="718" r="35.5" stroke-width="27"/>
+<circle cx="582" cy="402" r="27" stroke-width="21"/>
+<circle cx="858" cy="410" r="35.5" stroke-width="27"/>
+<circle cx="858" cy="613" r="35.5" stroke-width="27"/>
+</g>
+</g>
+</defs>
+<rect width="1024" height="1024" fill="#0c1421"/>
+<use href="#vcink" xlink:href="#vcink" filter="url(#vcglow)" opacity=".3"/>
+<use href="#vcink" xlink:href="#vcink"/>
+</svg>

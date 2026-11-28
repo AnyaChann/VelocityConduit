@@ -1450,6 +1450,34 @@ waitForServer(function () { (async () => {
     await actx.close();
   }
 
+  // ---- The logo (docs/images/logo.svg): every embedded copy is the same drawing ----
+  {
+    const canonical = fs.readFileSync(path.join(root, 'docs/images/logo.svg'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\r?\n/g, '').replace(/"/g, "'").trim();
+    const decode = uri => decodeURIComponent(String(uri || '').replace(/^data:image\/svg\+xml,/, ''));
+    const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+    const iconOf = html => decode((/<link rel="icon" type="image\/svg\+xml" href="([^"]+)">/.exec(html) || [])[1]);
+    const copies = {
+      weditor: iconOf(read('src/main/resources/web/index.html')),
+      wiki: iconOf(read('wiki-site/src/index.html')),
+      relayIcon: iconOf(read('relay/src/loader.html')),
+      relayLogo: decode((/<img id="vc-relay-logo" src="([^"]+)"/.exec(read('relay/src/loader.html')) || [])[1])
+    };
+    const mark = decode((/--vc-logo: url\("([^"]+)"\)/.exec(read('src/main/resources/web/style.css')) || [])[1]);
+    const differ = Object.keys(copies).filter(k => copies[k] !== canonical);
+    check(differ.length === 0 && mark === canonical, 'the favicon (Weditor, public Wiki, relay), the relay page logo and the brand mark are docs/images/logo.svg',
+      JSON.stringify({ differ, mark: mark === canonical }));
+    const lp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await lp.goto(base + '/dev-login');
+    await lp.waitForSelector('#workspace:not(.hidden)');
+    const shown = await lp.evaluate(() => {
+      const icon = document.querySelector('link[rel="icon"]');
+      return { mask: /data:image\/svg\+xml/.test(getComputedStyle(document.querySelector('.topbar .brand-mark')).backgroundImage), icon: !!icon && /^data:image\/svg\+xml/.test(icon.getAttribute('href')),
+        size: Math.round(document.querySelector('.topbar .brand-mark').getBoundingClientRect().width) };
+    });
+    check(shown.mask && shown.icon && shown.size === 24, 'Weditor shows the logo in its top bar and as its favicon', JSON.stringify(shown));
+    await lp.close();
+  }
+
   // ---- M29: the floating Wiki ----
   // A "learn more" link opens it at its entry beside the editor; it moves, minimizes, closes with Esc, opens with F1,
   // comes back after a reload where it was, and the Wiki tab takes it over on its page.
@@ -1623,7 +1651,7 @@ waitForServer(function () { (async () => {
     await lp.click('#theme-toggle');
     s = await themeState();
     const darkBg = await bg();
-    check(s.attr === 'dark' && s.stored === 'dark' && darkBg === '#0d1117', 'the next chooses Dark, which wins over a light system', JSON.stringify([s, darkBg]));
+    check(s.attr === 'dark' && s.stored === 'dark' && darkBg === '#0d1320', 'the next chooses Dark, which wins over a light system', JSON.stringify([s, darkBg]));
     await lp.reload();
     await lp.waitForSelector('#workspace:not(.hidden)');
     s = await themeState();

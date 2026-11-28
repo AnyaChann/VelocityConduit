@@ -84,6 +84,8 @@
     main.style.margin = "18vh auto";
     main.style.padding = "0 16px";
     main.style.lineHeight = "1.5";
+    var logo = document.getElementById("vc-relay-logo");
+    if (logo) { logo.style.display = "block"; logo.style.marginBottom = "16px"; }
   }
 
   // ---- the link ----

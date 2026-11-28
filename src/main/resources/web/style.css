@@ -9,7 +9,7 @@
 /* ───────── Tokens ───────── */
 :root {
   --pin: #e4b545;
-  --bg: #0d1117;
+  --bg: #0d1320; /* the logo's navy */
   --panel: #161c26;
   --panel-2: #1d2530;
   --panel-3: #263040;
@@ -19,9 +19,9 @@
   --text: #eef1f6;
   --muted: #bec5cf;
   --faint: #b6bec8; /* APCA Lc >= 60 on every dark surface (was #98a2b1, #8f99a7, #6b7482) */
-  --accent: #2f6bd6;
-  --accent-hover: #3d7ae6;
-  --accent-soft: rgba(56, 132, 240, .16);
+  --accent: #2ccaf2; /* the logo's cyan; text on it is --on-accent (navy), APCA Lc 66 */
+  --accent-hover: #5fdaf6;
+  --accent-soft: rgba(44, 202, 242, .14);
   --ok: #2ea043;
   --warn: #d29922;
   --off: #8b949e;
@@ -29,7 +29,7 @@
   --err: #da3633;
   --danger-text: #ffa59f;
   --danger-soft: rgba(248, 81, 73, .10);
-  --focus-ring: rgba(56, 132, 240, .40);
+  --focus-ring: rgba(44, 202, 242, .40);
   /* Corners: crisp, a tool rather than a toy. 4 / 6 / 8px; pills only where the shape itself means something (the switch). */
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -38,7 +38,7 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* M21: every other colour is one of these, so the light theme below only has to redefine them. The *-rgb channels
      feed the translucent tints: rgba(var(--accent-rgb), .14). */
-  --accent-rgb: 56, 132, 240;
+  --accent-rgb: 44, 202, 242;
   --ok-rgb: 63, 185, 80;
   --warn-rgb: 210, 153, 34;
   --danger-rgb: 248, 81, 73;
@@ -49,7 +49,7 @@
   --overlay-rgb: 255, 255, 255;
   --purple: #d3abff;
   --orange: #f5ac79;
-  --on-accent: #ffffff;
+  --on-accent: #06141c;
   --on-danger: #fff;
   --border-hover: #4a586b;
   --switch-thumb: #aab3c0;
@@ -67,11 +67,11 @@
   --diff-del-strong: #ffa59f;
   --chain-plain: #5a6e8c;
   /* M24: the conduit's second hue (brand mark, the top bar's line, the stage rail, the background) */
-  --flow: #2fb3a3;
-  --flow-rgb: 47, 179, 163;
+  --flow: #1ee07e; /* the logo's green */
+  --flow-rgb: 30, 224, 126;
   --grain-alpha: .07; --wash-accent: .12; --wash-flow: .09;
   /* M23 (APCA): text in a colour has its own token, so fills (buttons, borders, tints) and text can differ */
-  --accent-fg: #94bffe;
+  --accent-fg: #6fd6f6;
   --ok-fg: #73cf80;
   --warn-fg: #e3b553;
   --off-fg: #b7bdc3;
@@ -97,9 +97,9 @@
     --text: #1f2328;
     --muted: #424a53;
     --faint: #57606a;
-    --accent: #0550ae;
-    --accent-hover: #033d8b;
-    --accent-soft: rgba(5, 80, 174, .10);
+    --accent: #00739a;
+    --accent-hover: #005b7a;
+    --accent-soft: rgba(0, 115, 154, .10);
     --ok: #1a7f37;
     --warn: #9a6700;
     --off: #57606a;
@@ -107,8 +107,8 @@
     --err: #cf222e;
     --danger-text: #a40e26;
     --danger-soft: rgba(207, 34, 46, .08);
-    --focus-ring: rgba(5, 80, 174, .30);
-    --accent-rgb: 5, 80, 174;
+    --focus-ring: rgba(0, 115, 154, .30);
+    --accent-rgb: 0, 115, 154;
     --ok-rgb: 26, 127, 55;
     --warn-rgb: 154, 103, 0;
     --danger-rgb: 207, 34, 46;
@@ -136,10 +136,10 @@
     --diff-add-strong: #116329;
     --diff-del-strong: #82071e;
     --chain-plain: #8c959f;
-    --flow: #0e8a7d;
-    --flow-rgb: 14, 138, 125;
+    --flow: #0a8f4f;
+    --flow-rgb: 10, 143, 79;
     --grain-alpha: .05; --wash-accent: .07; --wash-flow: .06;
-    --accent-fg: #0550ae;
+    --accent-fg: #006a8e;
     --ok-fg: #176e30;
     --warn-fg: #835800;
     --off-fg: #57606a;
@@ -158,9 +158,9 @@
   --text: #1f2328;
   --muted: #424a53;
   --faint: #57606a;
-  --accent: #0550ae;
-  --accent-hover: #033d8b;
-  --accent-soft: rgba(5, 80, 174, .10);
+  --accent: #00739a;
+  --accent-hover: #005b7a;
+  --accent-soft: rgba(0, 115, 154, .10);
   --ok: #1a7f37;
   --warn: #9a6700;
   --off: #57606a;
@@ -168,8 +168,8 @@
   --err: #cf222e;
   --danger-text: #a40e26;
   --danger-soft: rgba(207, 34, 46, .08);
-  --focus-ring: rgba(5, 80, 174, .30);
-  --accent-rgb: 5, 80, 174;
+  --focus-ring: rgba(0, 115, 154, .30);
+  --accent-rgb: 0, 115, 154;
   --ok-rgb: 26, 127, 55;
   --warn-rgb: 154, 103, 0;
   --danger-rgb: 207, 34, 46;
@@ -197,10 +197,10 @@
   --diff-add-strong: #116329;
   --diff-del-strong: #82071e;
   --chain-plain: #8c959f;
-  --flow: #0e8a7d;
-  --flow-rgb: 14, 138, 125;
+  --flow: #0a8f4f;
+  --flow-rgb: 10, 143, 79;
   --grain-alpha: .05; --wash-accent: .07; --wash-flow: .06;
-  --accent-fg: #0550ae;
+  --accent-fg: #006a8e;
   --ok-fg: #176e30;
   --warn-fg: #835800;
   --off-fg: #57606a;
@@ -2002,7 +2002,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .about-page { display: grid; gap: 22px; max-width: 720px; margin: 8px 0 0; }
 .about-head { display: flex; align-items: center; gap: 16px; }
 .brand-mark.about-mark { width: 52px; height: 52px; border-radius: var(--radius-lg); }
-.brand-mark.about-mark::after { inset: 12px; }
+.brand-mark.about-mark::after { inset: 0; }
 .about-title h2 { margin: 0; font-size: 22px; font-weight: 650; }
 .about-version { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
 .about-version code { font-size: 14px; color: var(--text); }
@@ -2357,8 +2357,10 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 /* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
-.brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; border-radius: var(--radius-sm); background: linear-gradient(135deg, var(--accent), var(--flow)); }
-.brand-mark::after { position: absolute; inset: 5px; color: var(--on-accent); --ic: var(--ic-terminal); }
+.brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; }
+/* The logo (docs/images/logo.svg), on its own navy ground in both themes */
+.brand-mark { --vc-logo: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%201024%201024'%3E%3Cdefs%3E%3ClinearGradient%20id='vcg'%20x1='150'%20y1='260'%20x2='900'%20y2='780'%20gradientUnits='userSpaceOnUse'%3E%3Cstop%20offset='0'%20stop-color='%2300c4fa'/%3E%3Cstop%20offset='0.45'%20stop-color='%230bd2c8'/%3E%3Cstop%20offset='1'%20stop-color='%230fe47d'/%3E%3C/linearGradient%3E%3Cfilter%20id='vcglow'%20x='-10%25'%20y='-10%25'%20width='120%25'%20height='120%25'%3E%3CfeGaussianBlur%20stdDeviation='6'/%3E%3C/filter%3E%3Cg%20id='vcink'%3E%3Cg%20fill='none'%20stroke='url(%23vcg)'%20stroke-linejoin='miter'%3E%3Cpath%20d='M176%20345L301%20680'%20stroke-width='38'/%3E%3Cpath%20d='M344%20690L459%20454L562%20405'%20stroke-width='38'/%3E%3Cpath%20d='M585%20380V325L635%20275H808L860%20327V378'%20stroke-width='37'/%3E%3Cpath%20d='M585%20470V700L635%20750H808L860%20698V648'%20stroke-width='37'/%3E%3Cpath%20d='M792%20335.5H669L645%20359.5V663.5L669%20687.5H792'%20stroke-width='21'/%3E%3C/g%3E%3Cg%20fill='url(%23vcg)'%3E%3Cpath%20d='M435.2%20331.2%20L307.1%20576.1%20L324.9%20623.9%20L468.8%20348.8Z'/%3E%3Cpath%20d='M786.0%20346.0%20L816.5%20346.0%20L795.5%20325.0%20L786.0%20325.0Z'/%3E%3Cpath%20d='M786.0%20698.0%20L795.5%20698.0%20L816.5%20677.0%20L786.0%20677.0Z'/%3E%3C/g%3E%3Cg%20fill='%230c1421'%20stroke='url(%23vcg)'%3E%3Ccircle%20cx='165'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='470'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='318'%20cy='718'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='582'%20cy='402'%20r='27'%20stroke-width='21'/%3E%3Ccircle%20cx='858'%20cy='410'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='858'%20cy='613'%20r='35.5'%20stroke-width='27'/%3E%3C/g%3E%3C/g%3E%3C/defs%3E%3Crect%20width='1024'%20height='1024'%20fill='%230c1421'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'%20filter='url(%23vcglow)'%20opacity='.3'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'/%3E%3C/svg%3E"); background: var(--vc-logo) center / contain no-repeat; border-radius: 0; }
+.brand-mark::after { display: none; }
 .tab::before, .tab-configs::before, .tab-recovery::before, .tab-help::before { width: 17px; height: 17px; opacity: .8; flex: 0 0 17px; }
 .tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before { opacity: 1; color: var(--accent-fg); }
 .tab[data-kind="commands"]::before { --ic: var(--ic-terminal); }
