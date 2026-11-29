@@ -73,6 +73,10 @@ seconds if one of them doesn't. Then it runs the whole regression suite (`checks
 the jar and publishes it with a `.sha256` checksum. A version with a `-` (`-beta.N`, `-rc.N`) is published as a
 pre-release.
 
+Then it publishes the same jar and notes on Modrinth (`.github/workflows/modrinth.yml`), and copies
+`docs/modrinth/DESCRIPTION.md` to the project page. Setting that up, and publishing a release that is already on GitHub:
+[docs/modrinth/README.md](docs/modrinth/README.md).
+
 If a run fails for a reason outside the code (a network error, a flaky runner), re-run it from the Actions tab. An
 existing release for the tag gets its jar, checksum and notes replaced. A re-run builds the same commit, so if the fix
 needs a new commit, move the tag to it instead (`git tag -f v… && git push -f origin v…`): pushing the moved tag

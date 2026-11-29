@@ -1,0 +1,65 @@
+# Publishing on Modrinth
+
+VelocityConduit is published on Modrinth from GitHub: every release tag (`release.yml`) also runs
+`.github/workflows/modrinth.yml`, which uploads the released jar as a Modrinth version, with the GitHub release notes as
+its changelog, and copies [DESCRIPTION.md](DESCRIPTION.md) to the project page. Edit the page here, not on Modrinth:
+the next release overwrites it.
+
+## Setting it up once
+
+1. **Create the project** on [modrinth.com](https://modrinth.com) (Create a project → Plugin), with the values below. It
+   starts as a draft, visible only to you.
+2. **Fill in the project settings** (below): icon, summary, categories, environment, license, links, gallery. The
+   description can stay empty: step 5 fills it in.
+3. **Create a personal access token** (Settings → Personal access tokens) with the scopes *Create versions*,
+   *Read versions*, *Write versions*, *Read projects* and *Write projects* (*Write versions* marks each version as
+   server-only). Add it to the GitHub repository as the **secret**
+   `MODRINTH_TOKEN` (Settings → Secrets and variables → Actions → Secrets).
+4. Add the **variable** `MODRINTH_PROJECT_ID` (same page, Variables tab): the project's ID (project settings) or its
+   slug, `velocityconduit`.
+5. **Publish the current release**: Actions → Modrinth → Run workflow, tag `v1.6.1`. It uploads that jar and the page
+   text. Running it again does not upload a version twice.
+6. On Modrinth, **submit the project for review**. Once approved it is public; from then on each release appears there
+   by itself.
+
+Without the secret and the variable the Modrinth step only notes that it is not set up; the GitHub release is not
+affected.
+
+## Project settings
+
+| Field | Value |
+|---|---|
+| Name | Velocity Conduit |
+| Slug | `velocityconduit` |
+| Project type | Plugin |
+| Summary | Custom commands and automatic triggers for Velocity, built in a web editor or in chat. Every change is previewed, backed up and rolled back if it breaks. |
+| Categories | Utility, Management |
+| Environment | Server-side only (client: unsupported, server: required) |
+| License | MIT |
+| Source code | https://github.com/AnyaChann/VelocityConduit |
+| Issue tracker | https://github.com/AnyaChann/VelocityConduit/issues |
+| Wiki | https://wiki.2c2tmc.io.vn |
+| Icon | [docs/images/logo-512.png](../images/logo-512.png) |
+| Gallery | [weditor-commands.png](../images/weditor-commands.png) (Weditor, a command and its actions), [weditor-commands-light.png](../images/weditor-commands-light.png) (the light theme), [weditor-phone.png](../images/weditor-phone.png) (on a phone) |
+
+What each version gets (set by `tools/release/modrinth.py`): loader **Velocity**; environment **server only**; game versions **every Minecraft
+release from 1.7.2 on**, read from Modrinth when it runs (Velocity proxies them all); version type *release*, or *beta*
+for a version with a `-` (`1.7.0-beta.1`); no dependencies (VeloAuth is optional and not on Modrinth).
+
+## Before going public
+
+- **The relay and the Wiki are on a temporary domain** (`relay.2c2tmc.io.vn`, `wiki.2c2tmc.io.vn`). The page says so
+  under *Network use*. When they move, change `WebConfig.DEFAULT_RELAY_URL`, the relay's `WIKI_URL`, and the addresses
+  in DESCRIPTION.md and above, and release a version; servers still on an older one can set `editor.web.relay.url`.
+- Modrinth's reviewers read the page: keep *Network use* true. The plugin connects out only to the relay while Weditor
+  is open in relay mode; it has no telemetry and no update check.
+
+## Trying it without publishing
+
+```
+TAG=v1.6.1 JAR=<a jar> RELEASE_JSON=<gh release view v1.6.1 --json name,body,isPrerelease> \
+  DESCRIPTION=docs/modrinth/DESCRIPTION.md python3 tools/release/modrinth.py --dry-run
+```
+
+prints what would be sent. `MODRINTH_API=https://staging-api.modrinth.com/v2` sends it to Modrinth's staging site
+instead, with a token and project made there.

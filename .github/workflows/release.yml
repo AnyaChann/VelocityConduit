@@ -5,6 +5,7 @@
 #    seconds, before the long regression run.
 # 2. checks:  the whole regression suite (checks.yml), exactly as on a push or pull request.
 # 3. publish: build the jar, attach it with a SHA-256 checksum. A version with a "-" (beta, rc) is a pre-release.
+# 4. modrinth: the same jar and notes on Modrinth (modrinth.yml), once its secret and variable are set.
 #
 # Re-running a failed run is safe: an existing release for the tag gets its jar, checksum and notes replaced.
 # How to cut a release: CONTRIBUTING.md, "Releasing".
@@ -155,3 +156,11 @@ jobs:
               --title "$TITLE" --notes-file release-notes.md --prerelease="$PRERELEASE"
           fi
           echo "### Released [$TITLE]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+
+  modrinth:
+    name: Publish on Modrinth
+    needs: publish
+    uses: ./.github/workflows/modrinth.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

@@ -1,0 +1,61 @@
+# Publishes a GitHub release on Modrinth: its jar as a version (the release notes become the changelog), and
+# docs/modrinth/DESCRIPTION.md as the project page. release.yml calls it after each release; run it by hand
+# (Actions > Modrinth > Run workflow) to publish a release that is already on GitHub, such as the first one.
+#
+# Set up once (docs/modrinth/README.md): the repository secret MODRINTH_TOKEN (a Modrinth personal access token
+# with "Create versions", "Read versions", "Write versions", "Read projects" and "Write projects") and the variable
+# MODRINTH_PROJECT_ID (the project's ID or slug). Until both are set this does nothing, and says so.
+name: Modrinth
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag to publish, for example v1.6.1"
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      MODRINTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish on Modrinth
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Upload the version and the page text
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MODRINTH_TOKEN:-}" ] || [ -z "${MODRINTH_PROJECT_ID:-}" ]; then
+            echo "::notice::Modrinth is not set up (the MODRINTH_TOKEN secret and the MODRINTH_PROJECT_ID variable); nothing published."
+            exit 0
+          fi
+          version="${TAG#v}"
+          mkdir -p dist
+          gh release download "$TAG" --pattern "velocity-conduit-$version.jar" --dir dist --clobber
+          gh release view "$TAG" --json name,body,isPrerelease > dist/release.json
+          JAR="dist/velocity-conduit-$version.jar" RELEASE_JSON=dist/release.json DESCRIPTION=docs/modrinth/DESCRIPTION.md \
+            python3 tools/release/modrinth.py
+          echo "### Published $TAG on [Modrinth](https://modrinth.com/plugin/$MODRINTH_PROJECT_ID)" >> "$GITHUB_STEP_SUMMARY"
