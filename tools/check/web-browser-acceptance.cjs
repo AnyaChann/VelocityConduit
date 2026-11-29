@@ -765,6 +765,9 @@ waitForServer(function () { (async () => {
     await tp.waitForSelector('.wiki-nav .wiki-search');
     // the top bar's height follows the language (on Linux the Vietnamese labels wrap): let --topbar-h catch up first
     await tp.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--topbar-h').trim() === document.querySelector('.topbar').offsetHeight + 'px', null, { timeout: 3000 }).catch(() => {});
+    // the Wiki rises into place (vc-rise, translateY(6px)); even shortened by reduced motion its first frame can still
+    // be measured on a slow machine, so measure once it has finished
+    await tp.evaluate(() => Promise.all(document.getElementById('help-host').getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
     const wiki = await tp.evaluate(() => {
       const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
       const nav = document.querySelector('.wiki-nav').getBoundingClientRect();

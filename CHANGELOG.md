@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **With reduced motion, Weditor's screens appear without their entrance animation** (the rise, pop and fade, and the
+  draft bar sliding in) instead of a shortened one. Shortened, a slow machine could still paint its first frame: the
+  Wiki 6px low or a dialog transparent for a moment. The check of the Wiki's page list also waits for any animation to
+  finish before it measures.
+
 ## 1.5.4 — Chat and Weditor in step (Release, 2026-11-29)
 
 Chat and Weditor can do the same things again: what was only in one of them is now in both.

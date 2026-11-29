@@ -1948,6 +1948,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
+  /* The entrance animations (rise, pop, fade, the draft bar sliding in) end on the element's own style, so with
+     reduced motion they are simply left out: shortened to .01ms they still drew their first frame (6px low, or
+     transparent) whenever a slow machine painted before they finished. */
+  .detail.enter > *, .draft-panel, .review, .help, .confirm-overlay, .confirm-dialog, .select-menu, .state-box,
+  .backups, .backup-dialog, .configs, .about { animation: none !important; }
 }
 
 
