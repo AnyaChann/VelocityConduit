@@ -369,6 +369,19 @@ public final class M13I18nWikiCheck {
       used.addAll(LanguageCatalog.registryDefaults().keySet());
       // The preview and dry-run state words are named as "preview.state." + the state's name.
       en.keySet().stream().filter(key -> key.startsWith("preview.state.")).forEach(used::add);
+      // M31: the facts a dry run names are "preview.fact." + the fact's name: one for every fact a condition reads
+      List<String> factsWithoutText = new java.util.ArrayList<>();
+      for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.values()) {
+         if (fact == com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.NONE) {
+            continue;
+         }
+         String key = "preview.fact." + fact.name();
+         used.add(key);
+         if (!en.containsKey(key)) {
+            factsWithoutText.add(key);
+         }
+      }
+      check(factsWithoutText.isEmpty(), "every condition fact has a name for the dry run" + (factsWithoutText.isEmpty() ? "" : " " + factsWithoutText));
       Set<String> unused = new TreeSet<>(en.keySet());
       unused.removeAll(used);
       check(used.size() > 50, "the Weditor uses translation keys (" + used.size() + ")");

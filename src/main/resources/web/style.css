@@ -2590,6 +2590,12 @@ a.has-icon { display: inline-flex; gap: 4px; }
 /* M31: a command's line spans the whole row */
 .dryrun-field-wide { grid-column: 1 / -1; }
 .dryrun-field-wide input { width: 100%; }
+.dryrun-field[hidden] { display: none; }
+/* M31: fields line up at their labels, whatever hint sits under a neighbour; the rarely read facts fold away */
+.dryrun-grid { align-items: start; }
+.dryrun-more { margin: 10px 0 0; }
+.dryrun-more > summary { cursor: pointer; width: max-content; font-size: 13px; color: var(--muted); }
+.dryrun-more[open] > .dryrun-grid { margin: 8px 0 6px; }
 .dryrun-check { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; }
 .dryrun-actions { margin: 12px 0 0; }
 .dryrun-result { margin-top: 12px; }

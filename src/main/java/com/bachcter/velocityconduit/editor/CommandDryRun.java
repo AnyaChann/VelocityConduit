@@ -109,6 +109,15 @@ final class CommandDryRun {
       CommandDispatcher<CommandSource> dispatcher = new CommandDispatcher<>();
       dispatcher.register(tree);
       String input = label + (space < 0 ? "" : typed.substring(space));
+      // say in words why a line does not fit (too short, a word too many, not a subcommand) instead of Brigadier's
+      // "Unknown command at position 15"
+      Text unfit = unfit(dispatcher.parse(input, ASSUMED), command, children);
+      if (unfit != null) {
+         lines.add(new Line(0, State.FAIL, unfit));
+         lines.add(new Line(0, Text.of("preview.dry.cmd.syntaxRuns")));
+         notes.add(Text.of("preview.dry.cmd.noteSyntax", "usage", usage(command, children)));
+         return new Trace(command.name, State.FAIL, lines, notes);
+      }
       try {
          dispatcher.execute(input, ASSUMED);
       } catch (CommandSyntaxException e) {
@@ -146,6 +155,8 @@ final class CommandDryRun {
          lines.add(new Line(0, State.FAIL, Text.of("preview.dry.cmd.permissionMissing", "permission", permission)));
          lines.add(new Line(0, Text.of("preview.dry.cmd.actionsPermissionMissing")));
          return new Trace(command.name, State.FAIL, lines, notes);
+      } else if (facts.hasAllPermissions()) {
+         lines.add(new Line(0, State.PASS, Text.of("preview.dry.cmd.permissionHeldAll", "permission", permission)));
       } else {
          lines.add(new Line(0, State.PASS, Text.of("preview.dry.cmd.permissionHeld", "permission", permission)));
       }
@@ -239,6 +250,55 @@ final class CommandDryRun {
          notes.add(Text.of("preview.dry.cmd.notePlaceholders"));
       }
       return path;
+   }
+
+   /**
+    * Why a line does not fit the tree, in words, or null when it does. The parse says how far the line got: a word
+    * left over is a word too many (or, right after the command, not one of its subcommands); a line that ends on a
+    * node that cannot run is missing the parameters still to come.
+    */
+   private static Text unfit(com.mojang.brigadier.ParseResults<CommandSource> parse, BaseCommand command, List<BaseCommand> children) {
+      BaseCommand reached = command;
+      int consumed = 0;
+      List<com.mojang.brigadier.context.ParsedCommandNode<CommandSource>> nodes = parse.getContext().getNodes();
+      for (int i = 1; i < nodes.size(); i++) {
+         if (nodes.get(i).getNode() instanceof com.mojang.brigadier.tree.LiteralCommandNode<CommandSource> literal) {
+            reached = children.stream().filter(child -> child.name.equals(literal.getLiteral())).findFirst().orElse(command);
+            consumed = 0;
+         } else {
+            consumed++;
+         }
+      }
+
+      if (parse.getReader().canRead()) {
+         String rest = parse.getReader().getRemaining().trim();
+         int space = indexOfWhitespace(rest);
+         String word = space < 0 ? rest : rest.substring(0, space);
+         if (!parse.getExceptions().isEmpty()) {
+            CommandSyntaxException error = parse.getExceptions().values().iterator().next();
+            return Text.of("preview.dry.cmd.syntaxInvalid", "word", word, "error", error.getRawMessage().getString());
+         }
+         boolean takesNothing = command.parameters == null || command.parameters.isEmpty();
+         if (reached == command && consumed == 0 && takesNothing && !children.isEmpty()) {
+            return Text.of("preview.dry.cmd.syntaxSubcommand", "word", word, "name", "/" + command.name,
+               "list", String.join(", ", children.stream().map(child -> child.name).toList()));
+         }
+         return Text.of("preview.dry.cmd.syntaxExtra", "extra", rest);
+      }
+
+      if (parse.getContext().getCommand() == null) {
+         List<String> missing = new ArrayList<>();
+         List<CommandParameter> parameters = reached.parameters == null ? List.of() : reached.parameters;
+         for (int i = consumed; i < parameters.size(); i++) {
+            if (!parameters.get(i).isOptional()) {
+               missing.add("<" + parameters.get(i).name + ">");
+            }
+         }
+         if (!missing.isEmpty()) {
+            return Text.of("preview.dry.cmd.syntaxMissing", "missing", String.join(" ", missing));
+         }
+      }
+      return null;
    }
 
    /** A command typed alone runs when it has no parameter or its first one is optional (CommandRegisterer). */

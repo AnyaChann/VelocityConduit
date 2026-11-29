@@ -1169,12 +1169,16 @@ waitForServer(function () { (async () => {
     await mp.waitForSelector('#dryrun-event');
     const events = await mp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-event option')).map(o => o.value));
     check(events[0] === 'join' && events[events.length - 1] === '', 'the event list starts with the trigger\'s own event and ends with "no event"', JSON.stringify(events));
-    const labels = await mp.evaluate(() => ['dryrun-event', 'dryrun-player', 'dryrun-server', 'dryrun-permissions', 'dryrun-auth', 'dryrun-online', 'dryrun-firstjoin']
+    const labels = await mp.evaluate(() => ['dryrun-event', 'dryrun-player', 'dryrun-server', 'dryrun-permission-mode', 'dryrun-permissions', 'dryrun-auth', 'dryrun-online', 'dryrun-firstjoin']
       .every(id => !!document.querySelector('label[for="' + id + '"], label[for="' + id + '-control"]')));
     check(labels, 'every dry-run field has a label (the event\'s is on its styled select)');
+    check(await mp.inputValue('#dryrun-permission-mode') === 'none' && !(await mp.locator('#dryrun-permissions').isVisible())
+      && !(await mp.evaluate(() => document.getElementById('dryrun-more').open)),
+      'a trigger assumes an ordinary player (no permissions) at first; the rarely read facts are folded away');
 
     await mp.fill('#dryrun-player', 'Alex');
     await mp.fill('#dryrun-server', 'lobby');
+    await mp.selectOption('#dryrun-permission-mode', 'some');
     await mp.fill('#dryrun-permissions', 'network.vip, network.staff');
     await mp.click('#dryrun-run');
     await mp.waitForSelector('#dryrun-result .dryrun-verdict');
@@ -1233,6 +1237,22 @@ waitForServer(function () { (async () => {
     await mp.click('#history-body .history-back');
     await mp.waitForSelector('#history-body .history-player-link');
     check(await mp.locator('#history-body .history-player-title').count() === 0, 'Back returns to the trigger\'s runs');
+
+    // M31: a first_join event is a first visit, so the box follows it instead of asking twice
+    // what was typed into the dry run is assumed facts, not draft input: leaving asks nothing
+    await mp.locator('#list').getByText('on-first-join', { exact: true }).first().click();
+    await mp.waitForTimeout(300);
+    check(await mp.locator('.confirm-dialog').count() === 0, 'leaving after typing into the dry run asks nothing (it is not unsaved draft input)');
+    await mp.waitForSelector('#detail h2:has-text("on-first-join")');
+    await mp.waitForSelector('#dryrun-event');
+    await mp.selectOption('#dryrun-event', 'first_join');
+    check(await mp.evaluate(() => { const box = document.getElementById('dryrun-firstjoin'); return box.checked && box.disabled; }),
+      'choosing first_join ticks "first visit" and holds it');
+    await mp.click('#dryrun-run');
+    await mp.waitForSelector('#dryrun-result .dryrun-verdict');
+    const firstSent = dryRunBodies[dryRunBodies.length - 1] || {};
+    check(firstSent.event === 'first_join' && firstSent.firstJoin === 'true' && JSON.stringify(firstSent.permissions) === '[]',
+      'it is sent as a first visit, by a player without permissions', JSON.stringify(firstSent));
     await mctx.close();
 
     // a read-only session can dry-run and open a player's runs, but is not offered the reset
@@ -1275,15 +1295,18 @@ waitForServer(function () { (async () => {
     await cp.waitForSelector('#dryrun-line');
     check(await cp.inputValue('#dryrun-line') === '/welcome ' && await cp.locator('#dryrun-event').count() === 0,
       'the form asks for the typed line, starting with the command, and for no event');
-    check(await cp.evaluate(() => ['dryrun-line', 'dryrun-player', 'dryrun-server', 'dryrun-permissions', 'dryrun-nopermissions']
-      .every(id => !!document.querySelector('label[for="' + id + '"]'))), 'every field of the command form has a label');
+    check(await cp.evaluate(() => ['dryrun-line', 'dryrun-player', 'dryrun-server', 'dryrun-permission-mode', 'dryrun-permissions']
+      .every(id => !!document.querySelector('label[for="' + id + '"], label[for="' + id + '-control"]'))), 'every field of the command form has a label');
+    check(/Who types it/.test(await cp.locator('label[for="dryrun-player"]').innerText()) && !(await cp.locator('#dryrun-permissions').isVisible()),
+      'the player field is who types the line; a permission list is asked only when chosen');
     await cp.fill('#dryrun-player', 'Steve');
     await cp.fill('#dryrun-line', '/welcome   ');
     await cp.press('#dryrun-line', 'Enter');
     await cp.waitForSelector('#dryrun-result .dryrun-verdict');
-    check(sent.length === 1 && sent[0].line === '/welcome' && sent[0].player === 'Steve' && !('permissions' in sent[0]),
-      'Enter in the line runs it; the line is trimmed and no permission is assumed unless asked', JSON.stringify(sent));
-    check(/Would run/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the command would run');
+    check(sent.length === 1 && sent[0].line === '/welcome' && sent[0].player === 'Steve' && JSON.stringify(sent[0].permissions) === '["*"]',
+      'Enter in the line runs it; the line is trimmed and every permission is assumed by default', JSON.stringify(sent));
+    check(/Would run/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText())
+      && /The command as saved/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the command would run, as saved (not "the trigger")');
     const trace = await cp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-result .dryrun-line')).map(li => ({
       badge: (li.querySelector('.badge') || {}).textContent || '', text: (li.querySelector('.dryrun-text') || {}).textContent || '' })));
     check(trace.some(line => line.badge === 'pass' && line.text === 'matches /welcome')
@@ -1291,7 +1314,9 @@ waitForServer(function () { (async () => {
       && trace.some(line => line.badge === 'not simulated' && /command/.test(line.text)),
       'the trace shows the match, the actions that would run and the command that is not simulated', JSON.stringify(trace));
 
-    await cp.check('#dryrun-nopermissions');
+    await cp.selectOption('#dryrun-permission-mode', 'some');
+    check(await cp.locator('#dryrun-permissions').isVisible(), '"Only these" asks for the permissions');
+    await cp.selectOption('#dryrun-permission-mode', 'none');
     await cp.fill('#dryrun-line', '/spawn');
     await cp.click('#dryrun-run');
     await cp.waitForFunction(() => /Would not run/.test((document.querySelector('#dryrun-result .dryrun-verdict') || {}).textContent || ''));

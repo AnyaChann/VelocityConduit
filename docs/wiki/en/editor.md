@@ -32,9 +32,44 @@ Problems found by the server are listed in Review and marked on the related fiel
 
 ## Dry run
 
-Above Recent runs, **Dry run** asks what would happen without anything happening. Choose one of the trigger's events (or none, to check only the conditions) and fill in what to assume: a player, a server, their permissions, a login method, how many players are online, whether it is their first visit. **Dry run** then says whether the trigger would run, lists each check with **pass** or **fail**, and the actions that would run. Nothing runs, nothing is sent and nothing is saved. It uses your unsaved changes to this trigger when you have some, otherwise the trigger as saved. From chat or the console, `/velocityconduit editor dryrun` does the same for your open draft.
+**Dry run** shows what would happen, without anything happening: nothing runs, nothing is sent, nothing is saved. Open it at the end of a trigger's or a command's page. It uses your unsaved changes to that definition when you have some, otherwise the definition as saved.
 
-A command has a **Dry run** too. Type what a player would type (for example `/warp lobby fast`), and optionally who, on which server and with which permissions. The line is read exactly as the proxy reads it, so you see which arguments it gets (or why it does not fit), which subcommand it reaches, whether the permission is held, and what it would do with the typed values filled in. Console and backend commands are listed but not simulated; other placeholders are filled only when it really runs. Leave the permissions empty and the dry run cannot tell whether it runs; tick **The player has no permissions** to check a player without any. From chat: `/velocityconduit editor dryrun player Steve permission vc.warp line /warp lobby fast` (`line` comes last).
+### A trigger
+
+1. Choose one of the trigger's **events**, or none to check only its conditions.
+2. Fill in what to assume: the **player**, the **server** they are on, and **their permissions**. Permissions start as **No permissions** (an ordinary player); choose **Every permission** (like an admin) or **Only these…** to type a list.
+3. Open **More facts** only when the trigger reads them: the login method, how many players are online, a first visit. A `first_join` event is always a first visit.
+4. Press **Dry run**.
+
+The result says whether the trigger **would run**, then each check (the event, the conditions) and the actions that would run.
+
+### A command
+
+1. In **What the player types**, type the line, for example `/warp lobby fast`. The command's own line is shown under it (`/warp [target:word] [note:greedy_string?]`). Press **Enter** or **Dry run**.
+2. **Who types it** and **The server they are on** are about the player typing, not the line: a player name the command takes goes in the line.
+3. **Their permissions** start as **Every permission**, to see what the command does; choose **No permissions** or **Only these…** to see who may use it.
+
+The line is read exactly as the proxy reads it, so the result shows which arguments it gets, which subcommand it reaches, whether the permission is held, and what it would do with the typed values filled in. A line that does not fit says why: what is still missing, what is left over, or which subcommands there are.
+
+### Reading the result
+
+| Mark | Meaning |
+|---|---|
+| **pass** / **fail** | the check holds, or does not, for what you assumed |
+| **would run** | this action would run |
+| **unknown** | a fact is missing; the line under it names what is still to assume |
+| **not simulated** | something a dry run cannot tell |
+
+Not simulated are console and backend commands, a move to another server, and the facts a dry run cannot assume: the time, a random draw, a variable. At the top, **Would run**, **Would not run** or **Cannot tell from these facts** sums it up. Placeholders other than a command's own arguments are filled only when it really runs.
+
+### From chat or the console
+
+`/velocityconduit editor dryrun` dry-runs your open draft, with the facts typed after it: `event <e>`, `player <name>`, `server <s>`, `permission <node>` (again for more; `permission all` for every permission, `permission none` for none), `auth <method>`, `online <n>`, `firstjoin true|false`, and for a command `line /<command> …`, which comes last. For example:
+
+```
+/velocityconduit editor dryrun event join player Steve server lobby permission none
+/velocityconduit editor dryrun player Steve permission all line /warp lobby fast
+```
 
 ## Recent runs
 

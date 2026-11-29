@@ -158,6 +158,15 @@ public final class DryRun {
 
    private static final Object UNAVAILABLE = new Object();
 
+   /** M31: the facts a dry run can be told (the rest, such as the clock or a variable, it cannot assume). */
+   private static final Set<com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact> ASKED = java.util.EnumSet.of(
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.PLAYER_NAME,
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.SERVER,
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.PERMISSIONS,
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.FIRST_JOIN,
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.AUTH_METHOD,
+      com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.ONLINE_PLAYERS);
+
    private DryRun() {
    }
 
@@ -316,6 +325,20 @@ public final class DryRun {
                   this.rootMatch = state(result);
                }
 
+               // M31: say which facts are missing: the ones the form asks for, and the ones a dry run cannot assume
+               if (raw != UNAVAILABLE) {
+                  List<Object> ask = new ArrayList<>();
+                  List<Object> cannot = new ArrayList<>();
+                  for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : DryRunConditions.missingFacts(raw, this.context)) {
+                     (ASKED.contains(fact) ? ask : cannot).add(Text.of("preview.fact." + fact.name()));
+                  }
+                  if (!ask.isEmpty()) {
+                     this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.missingFacts", "list", Text.join(", ", ask))));
+                  }
+                  if (!cannot.isEmpty()) {
+                     this.lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.dry.unassumableFacts", "list", Text.join(", ", cannot))));
+                  }
+               }
                this.lines.add(new Line(depth, state(result),
                   Text.of("preview.dry.actionsConditionsUnknown", "result", Text.of("preview.state." + result.name()))));
                this.notes.add(Text.of("preview.dry.noteConditions", "name", trigger.name()));

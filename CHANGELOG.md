@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **A command's dry run reads more plainly.** A line that does not fit says why in words (what is still missing, what
+  is left over, which subcommands there are) instead of the parser's "Unknown command at position 15". The player
+  field is who types the line, apart from the line's own arguments, and their permissions are a choice: every
+  permission (the default, to see what the command does), none, or a list (`permission all` in chat). The result says
+  "the command as saved", not "the trigger", and a step marked "not simulated" no longer repeats it in its text.
+- **A trigger's dry run is easier to use.** Its permissions are a choice too, an ordinary player (no permissions) at
+  first, so a permission condition has an answer instead of "cannot tell". A `first_join` event counts as a first
+  visit without ticking it again. The login method, the online count and the first visit are folded under **More
+  facts**. When a result cannot tell, it names what is still to assume (the server, the permissions...) or what a dry
+  run cannot assume at all (the time, a random draw, a variable).
+- The Wiki's **Dry run** section is a step-by-step guide: a trigger, a command, what each mark in the result means,
+  and the chat syntax.
+- Fixed: typing into a dry run counted as unsaved draft input: leaving the definition asked to discard it, and the
+  first keystroke closed an open review.
+
 ## 1.6.0 — A dry run for commands (Release, 2026-11-29)
 
 Commands get a dry run: type what a player would type and see what happens, nothing runs. A command whose last parameter is optional can now be used without it.

@@ -32,9 +32,44 @@ Các lỗi do máy chủ phát hiện được liệt kê trong màn hình **Xem
 
 ## Chạy thử
 
-Phía trên Lần chạy gần đây, mục **Chạy thử** cho biết điều gì sẽ xảy ra mà không có gì thực sự xảy ra. Chọn một sự kiện của trigger (hoặc không chọn, để chỉ xét điều kiện) rồi điền những gì cần giả định: người chơi, server, quyền của họ, phương thức đăng nhập, số người chơi online, có phải lần đầu họ vào mạng hay không. Nhấn **Chạy thử**, trình chỉnh sửa cho biết trigger có chạy không, liệt kê từng bước kiểm tra kèm **đạt** hoặc **không đạt**, cùng các hành động sẽ chạy. Không có gì được chạy, gửi đi hay lưu lại. Nếu bạn đang có thay đổi chưa lưu cho trigger này thì các thay đổi đó được dùng, nếu không thì dùng trigger như đã lưu. Trong chat hoặc console, lệnh `/velocityconduit editor dryrun` làm điều tương tự với bản nháp đang mở của bạn.
+**Chạy thử** cho thấy điều gì sẽ xảy ra mà không có gì thực sự xảy ra: không có gì được chạy, gửi đi hay lưu lại. Mục này nằm cuối trang của một trigger hoặc một lệnh. Nếu bạn đang có thay đổi chưa lưu cho định nghĩa đó thì các thay đổi đó được dùng, nếu không thì dùng định nghĩa như đã lưu.
 
-Command cũng có mục **Chạy thử**. Gõ điều người chơi sẽ gõ (ví dụ `/warp lobby fast`), và nếu muốn thì thêm ai gõ, ở server nào, với những quyền nào. Dòng lệnh được đọc đúng như proxy đọc, nên bạn thấy lệnh nhận đối số nào (hoặc vì sao không khớp), tới subcommand nào, người chơi có quyền hay không, và lệnh sẽ làm gì với các giá trị đã gõ được điền vào. Lệnh console và lệnh ở backend được liệt kê nhưng không mô phỏng; các placeholder khác chỉ được điền khi lệnh thực sự chạy. Để trống ô quyền thì chạy thử không biết được lệnh có chạy hay không; đánh dấu **Người chơi không có quyền nào** để thử với một người chơi không có quyền gì. Trong chat: `/velocityconduit editor dryrun player Steve permission vc.warp line /warp lobby fast` (`line` đặt cuối cùng).
+### Một trigger
+
+1. Chọn một **sự kiện** của trigger, hoặc không chọn để chỉ xét điều kiện.
+2. Điền những gì cần giả định: **người chơi**, **server** họ đang ở và **quyền của họ**. Quyền mặc định là **Không có quyền nào** (người chơi thường); chọn **Mọi quyền** (như admin) hoặc **Chỉ những quyền này…** để nhập danh sách.
+3. Chỉ mở **Dữ kiện khác** khi trigger cần tới: phương thức đăng nhập, số người chơi online, lần đầu vào mạng. Sự kiện `first_join` luôn được tính là lần đầu vào mạng.
+4. Nhấn **Chạy thử**.
+
+Kết quả cho biết trigger **có chạy không**, rồi liệt kê từng bước kiểm tra (sự kiện, điều kiện) và các hành động sẽ chạy.
+
+### Một lệnh
+
+1. Ở ô **Người chơi gõ**, nhập dòng lệnh, ví dụ `/warp lobby fast`. Dòng lệnh như viết trong lệnh được hiện ngay bên dưới (`/warp [target:word] [note:greedy_string?]`). Nhấn **Enter** hoặc **Chạy thử**.
+2. **Ai gõ lệnh** và **Server họ đang ở** là về người gõ, không phải dòng lệnh: tên người chơi mà lệnh nhận làm đối số thì gõ trong dòng lệnh.
+3. **Quyền của họ** mặc định là **Mọi quyền**, để thấy lệnh làm gì; chọn **Không có quyền nào** hoặc **Chỉ những quyền này…** để xem ai được dùng lệnh.
+
+Dòng lệnh được đọc đúng như proxy đọc, nên kết quả cho thấy lệnh nhận đối số nào, tới subcommand nào, người chơi có quyền hay không, và lệnh sẽ làm gì với các giá trị đã gõ được điền vào. Dòng lệnh không khớp sẽ được giải thích: còn thiếu gì, thừa gì, hoặc có những subcommand nào.
+
+### Đọc kết quả
+
+| Nhãn | Ý nghĩa |
+|---|---|
+| **đạt** / **không đạt** | bước kiểm tra đúng hoặc sai với những gì bạn giả định |
+| **sẽ chạy** | hành động này sẽ chạy |
+| **chưa rõ** | còn thiếu một dữ kiện; dòng bên dưới nêu rõ còn cần giả định gì |
+| **không mô phỏng** | điều chạy thử không biết được |
+
+Không mô phỏng là các lệnh console hoặc ở backend, việc chuyển sang server khác, và những dữ kiện chạy thử không giả định được: thời gian, lượt rút ngẫu nhiên, biến. Ở trên cùng, **Sẽ chạy**, **Sẽ không chạy** hoặc **Không xác định được với các giả định này** tóm tắt lại. Các placeholder khác ngoài đối số của lệnh chỉ được điền khi lệnh thực sự chạy.
+
+### Trong chat hoặc console
+
+`/velocityconduit editor dryrun` chạy thử bản nháp đang mở của bạn, với các dữ kiện gõ phía sau: `event <e>`, `player <name>`, `server <s>`, `permission <node>` (lặp lại để thêm; `permission all` là mọi quyền, `permission none` là không có quyền nào), `auth <method>`, `online <n>`, `firstjoin true|false`, và với một lệnh là `line /<lệnh> …`, đặt cuối cùng. Ví dụ:
+
+```
+/velocityconduit editor dryrun event join player Steve server lobby permission none
+/velocityconduit editor dryrun player Steve permission all line /warp lobby fast
+```
 
 ## Lần chạy gần đây
 

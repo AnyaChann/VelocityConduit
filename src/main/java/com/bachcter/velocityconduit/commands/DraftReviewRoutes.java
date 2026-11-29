@@ -230,7 +230,7 @@ final class DraftReviewRoutes {
             Component tries = Component.text("  " + EditorCommand.tr(source, "chat.editor.dryrun.tryLabel") + " ", NamedTextColor.GRAY)
                .append(EditorCommand.control(source, "[" + line + "]", EditorCommand.ROOT + " dryrun line " + line, EditorCommand.tr(source, "chat.editor.dryrun.lineHover", "line", line)))
                .append(Component.text(" "))
-               .append(EditorCommand.promptButton("[" + EditorCommand.tr(source, "chat.editor.dryrun.moreFacts") + "]", EditorCommand.ROOT + " dryrun permission none line " + line + " ",
+               .append(EditorCommand.promptButton("[" + EditorCommand.tr(source, "chat.editor.dryrun.moreFacts") + "]", EditorCommand.ROOT + " dryrun permission all line " + line + " ",
                   EditorCommand.tr(source, "chat.editor.dryrun.lineMoreHover", "syntax", DryRunInput.USAGE)));
             source.sendMessage(tries);
             source.sendMessage(this.draftNav(source, openKind, "dryrun"));

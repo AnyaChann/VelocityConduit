@@ -72,6 +72,7 @@ public class M31CommandDryRunCheck {
       section("a sequence is traced like a trigger's actions", M31CommandDryRunCheck::sequence);
       section("the open draft is traced before the saved command; nothing is written", M31CommandDryRunCheck::draft);
       section("chat: dryrun line for a command draft, and the Dry run button", M31CommandDryRunCheck::chat);
+      section("a trigger's dry run names the facts still to assume", M31CommandDryRunCheck::triggerFacts);
       section("web: POST /api/commands/<name>/dryrun", M31CommandDryRunCheck::web);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -201,6 +202,23 @@ public class M31CommandDryRunCheck {
       "    actions:",
       "    - type: message",
       "      message: welcome",
+      "  greet:",
+      "    on: [join, first_join]",
+      "    conditions:",
+      "    - server: lobby",
+      "    - not:",
+      "      - permission: vc.skip",
+      "    - first_join: true",
+      "    actions:",
+      "    - type: message",
+      "      message: hello",
+      "  lucky:",
+      "    on: join",
+      "    conditions:",
+      "    - chance: 10%",
+      "    actions:",
+      "    - type: message",
+      "      message: lucky",
       "");
 
    private static final class Env {
@@ -340,12 +358,18 @@ public class M31CommandDryRunCheck {
    private static void refusals() throws Exception {
       Env env = env();
       DryRun.Trace missing = trace(env, "warp", "permission vc.warp line /warp");
-      check(missing.match() == DryRun.State.FAIL && has(missing, DryRun.State.FAIL, "does not fit"), "a required argument left out does not fit", text(missing));
+      check(missing.match() == DryRun.State.FAIL && has(missing, DryRun.State.FAIL, "the line stops too early: <target> still to come"),
+         "a required argument left out is named, in words", text(missing));
+      check(missing.lines().stream().noneMatch(line -> line.text().contains("<--[HERE]")), "no raw parser message");
       check(missing.notes().stream().anyMatch(note -> note.contains("/warp <target> [note]")), "the note says what the command accepts");
       check(missing.lines().stream().noneMatch(line -> line.state() == DryRun.State.WOULD_EXECUTE), "and nothing would run");
 
       DryRun.Trace extra = trace(env, "hello", "line /hello Bob and more");
-      check(extra.match() == DryRun.State.FAIL, "a word too many does not fit", text(extra));
+      check(extra.match() == DryRun.State.FAIL && has(extra, DryRun.State.FAIL, "\"and more\" is more than this command takes"), "words too many are named", text(extra));
+      DryRun.Trace two = trace(env, "punish", "line /punish Griefer");
+      check(has(two, DryRun.State.FAIL, "the line stops too early: <reason> still to come"), "only what is still missing is named", text(two));
+      DryRun.Trace unclosed = trace(env, "quote", "line /quote \"to be");
+      check(unclosed.match() == DryRun.State.FAIL && unclosed.lines().stream().anyMatch(line -> line.text().contains("does not fit here")), "a value that cannot be read says where", text(unclosed));
 
       DryRun.Trace other = trace(env, "warp", "line /spawn");
       check(other.match() == DryRun.State.FAIL && has(other, DryRun.State.FAIL, "/spawn is not /warp"), "another command's line is refused", text(other));
@@ -373,6 +397,9 @@ public class M31CommandDryRunCheck {
       check(refused.match() == DryRun.State.FAIL && has(refused, DryRun.State.FAIL, "permission vc.warp: not held"), "known to have none: it does not run", text(refused));
       DryRun.Trace other = trace(env, "warp", "permission vc.other line /warp lobby");
       check(other.match() == DryRun.State.FAIL, "another permission is not this one");
+      DryRun.Trace all = trace(env, "warp", "permission all line /warp lobby");
+      check(all.match() == DryRun.State.PASS && has(all, DryRun.State.PASS, "permission vc.warp: held (every permission assumed)"), "permission all holds every permission", text(all));
+      check(DryRunInput.parse("permission *").context().hasAllPermissions(), "* means the same");
       DryRun.Trace free = trace(env, "hello", "line /hello");
       check(free.match() == DryRun.State.PASS && has(free, DryRun.State.PASS, "permission: none needed"), "a command without a permission runs for anyone");
    }
@@ -389,7 +416,10 @@ public class M31CommandDryRunCheck {
       DryRun.Trace root = trace(env, "info", "line /info");
       check(root.match() == DryRun.State.PASS && has(root, DryRun.State.WOULD_EXECUTE, "menu"), "the command alone runs the parent");
       DryRun.Trace unknown = trace(env, "info", "line /info nothing");
-      check(unknown.match() == DryRun.State.FAIL, "an unknown subcommand does not fit", text(unknown));
+      check(unknown.match() == DryRun.State.FAIL && has(unknown, DryRun.State.FAIL, "\"nothing\" is not a subcommand of /info (it has: rules, page)"),
+         "an unknown subcommand is named with the ones there are", text(unknown));
+      DryRun.Trace pageAlone = trace(env, "info", "line /info page");
+      check(has(pageAlone, DryRun.State.FAIL, "the line stops too early: <number> still to come"), "a subcommand's missing argument is named", text(pageAlone));
    }
 
    private static void types() throws Exception {
@@ -422,7 +452,8 @@ public class M31CommandDryRunCheck {
    private static void console() throws Exception {
       Env env = env();
       DryRun.Trace plain = trace(env, "punish", "player Steve line /punish Griefer for breaking the spawn");
-      check(has(plain, DryRun.State.NOT_SIMULATED, "1. the console runs: kick Griefer"), "a console step is not simulated, with its line filled", text(plain));
+      check(has(plain, DryRun.State.NOT_SIMULATED, "1. the console runs: kick Griefer") && !text(plain).contains("(NOT_SIMULATED)"),
+         "a console step is not simulated, with its line filled (the state is not repeated in the text)", text(plain));
       check(has(plain, DryRun.State.NOT_SIMULATED, "2. the console runs: alert for breaking the spawn"), "a greedy value that ends a console line may have spaces");
       check(has(plain, DryRun.State.NOT_SIMULATED, "3. Steve runs on their server: /say for breaking the spawn"), "a player step on the backend says where it runs");
       DryRun.Trace spaced = trace(env, "punish", "line /punish \"Bad Guy\" spam");
@@ -449,6 +480,32 @@ public class M31CommandDryRunCheck {
       DryRun.Trace saved = trace(env, "warp", "permission none line /warp lobby");
       check(saved.match() == DryRun.State.FAIL, "the saved command still needs it");
       check(Files.readString(env.dir.resolve("commands/shop.yml"), StandardCharsets.UTF_8).equals(before), "nothing was written");
+   }
+
+   // ---- trigger facts ----------------------------------------------------------------------------------
+
+   private static DryRun.Trace triggerTrace(Env env, String name, String facts) {
+      EditorBrowser.View view = env.browser.dryRunSaved(admin(), name, DryRunInput.parse(facts).context());
+      if (!(view instanceof EditorBrowser.DryRunView dry)) {
+         throw new IllegalStateException("no trace for " + name + ": " + view);
+      }
+      return dry.trace();
+   }
+
+   private static void triggerFacts() throws Exception {
+      Env env = env();
+      DryRun.Trace bare = triggerTrace(env, "greet", "event join player Steve");
+      check(bare.match() == DryRun.State.UNKNOWN && has(bare, DryRun.State.UNKNOWN, "still to assume: the server, the permissions, whether it is their first visit"),
+         "an unknown result names the facts the form asks for", text(bare));
+      DryRun.Trace first = triggerTrace(env, "greet", "event first_join player Steve server lobby permission none");
+      check(first.match() == DryRun.State.PASS && "first_join".equals(DryRunInput.parse("event first_join").context().event())
+         && Boolean.TRUE.equals(DryRunInput.parse("event first_join").context().firstJoin()), "a first_join event is a first visit without saying so", text(first));
+      check(Boolean.FALSE.equals(DryRunInput.parse("event first_join firstjoin false").context().firstJoin()), "unless said otherwise");
+      DryRun.Trace admin = triggerTrace(env, "greet", "event first_join server lobby permission all");
+      check(admin.match() == DryRun.State.FAIL, "permission all holds vc.skip, so 'not permission' fails", text(admin));
+      DryRun.Trace lucky = triggerTrace(env, "lucky", "event join player Steve");
+      check(has(lucky, DryRun.State.NOT_SIMULATED, "a dry run cannot assume: a random draw"), "a fact a dry run cannot assume is named as such", text(lucky));
+      check(!has(lucky, DryRun.State.UNKNOWN, "still to assume"), "and not asked for");
    }
 
    // ---- chat -------------------------------------------------------------------------------------------
@@ -509,7 +566,7 @@ public class M31CommandDryRunCheck {
       String text = dry.plain();
       check(text.contains("matches /warp") && text.contains("send Steve to lobby") && text.contains("line: /warp lobby fast"), "it shows the trace and the assumed line", text);
       check(dry.clicks().contains(ROOT + " dryrun line /warp"), "it offers to try the command alone");
-      check(dry.clicks().stream().anyMatch(click -> click.startsWith(ROOT + " dryrun permission none line /warp")), "and to type more facts before the line");
+      check(dry.clicks().stream().anyMatch(click -> click.startsWith(ROOT + " dryrun permission all line /warp")), "and to type more facts before the line, every permission assumed");
 
       FakeConsole console = new FakeConsole();
       Env other = env();
@@ -566,6 +623,8 @@ public class M31CommandDryRunCheck {
          check(sends, "the trace says where the player is sent");
          check(json(post.apply("/api/commands/warp/dryrun", "{\"permissions\":[],\"line\":\"/warp lobby\"}").body()).getAsJsonObject().get("match").getAsString().equals("FAIL"),
             "with no permissions it would not run");
+         check(json(post.apply("/api/commands/warp/dryrun", "{\"permissions\":[\"*\"],\"line\":\"/warp lobby\"}").body()).getAsJsonObject().get("match").getAsString().equals("PASS"),
+            "every permission (\"*\") lets it run");
          check(json(post.apply("/api/commands/warp/dryrun", "{}").body()).getAsJsonObject().get("match").getAsString().equals("UNDETERMINED"),
             "with no line it cannot tell");
          check(post.apply("/api/commands/warp/dryrun", "{\"line\":\"" + "x".repeat(257) + "\"}").statusCode() == 400, "an over-long line is refused");

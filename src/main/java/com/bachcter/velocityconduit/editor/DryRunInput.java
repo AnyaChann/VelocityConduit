@@ -23,7 +23,7 @@ import java.util.Set;
 public final class DryRunInput {
    /** One-line grammar shown in chat and in the usage text. */
    public static final String USAGE =
-      "event <e> | player <name> | server <s> | permission <node> | auth <method> | online <n> | firstjoin <true|false> | line </command ...>";
+      "event <e> | player <name> | server <s> | permission <node|all|none> | auth <method> | online <n> | firstjoin <true|false> | line </command ...>";
 
    private DryRunInput() {
    }
@@ -53,6 +53,8 @@ public final class DryRunInput {
       DryRunContext.Builder builder = DryRunContext.builder();
       Set<String> permissions = new LinkedHashSet<>();
       boolean permissionsSet = false;
+      String event = null;
+      boolean firstJoinSet = false;
       List<com.bachcter.velocityconduit.i18n.Text> problems = new ArrayList<>();
 
       int index = 0;
@@ -71,7 +73,10 @@ public final class DryRunInput {
          String value = tokens.get(index + 1);
          index += 2;
          switch (key) {
-            case "event" -> builder.event(value);
+            case "event" -> {
+               builder.event(value);
+               event = value;
+            }
             case "player", "player_name" -> builder.playerName(value);
             case "server" -> builder.server(value);
             case "auth", "auth_method" -> builder.authMethod(value);
@@ -83,6 +88,7 @@ public final class DryRunInput {
                }
             }
             case "firstjoin", "first_join" -> {
+               firstJoinSet = true;
                if (value.equalsIgnoreCase("true")) {
                   builder.firstJoin(true);
                } else if (value.equalsIgnoreCase("false")) {
@@ -93,7 +99,9 @@ public final class DryRunInput {
             }
             case "permission", "perm" -> {
                permissionsSet = true;
-               if (!value.equalsIgnoreCase("none")) {
+               if (value.equalsIgnoreCase("all") || value.equals(DryRunContext.ALL_PERMISSIONS)) {
+                  permissions.add(DryRunContext.ALL_PERMISSIONS); // M31: every permission, like an admin
+               } else if (!value.equalsIgnoreCase("none")) {
                   permissions.add(value);
                }
             }
@@ -103,6 +111,11 @@ public final class DryRunInput {
 
       if (permissionsSet) {
          builder.permissions(permissions);
+      }
+
+      // M31: a first_join event is a first visit; it need not be said twice
+      if (!firstJoinSet && "first_join".equalsIgnoreCase(event)) {
+         builder.firstJoin(true);
       }
 
       return new Result(builder.build(), problems);

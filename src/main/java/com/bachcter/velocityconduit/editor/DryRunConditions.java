@@ -126,6 +126,40 @@ public final class DryRunConditions {
       return FlowPreview.Result.NOT_SIMULATED;
    }
 
+   /**
+    * M31: the facts the tree reads that the context does not supply, in the order of {@link ConditionRegistry.Fact}:
+    * why a result is UNKNOWN, so the dry run can say what to fill in (or that it cannot be assumed at all).
+    */
+   public static java.util.Set<ConditionRegistry.Fact> missingFacts(Object raw, DryRunContext context) {
+      java.util.Set<ConditionRegistry.Fact> missing = java.util.EnumSet.noneOf(ConditionRegistry.Fact.class);
+      List<ConditionTree> nodes = raw == null ? null : ConditionTree.fromList(raw);
+      if (nodes != null) {
+         for (ConditionTree node : nodes) {
+            collectMissing(node, context, ConditionRegistry.builtIn(), missing);
+         }
+      }
+      missing.remove(ConditionRegistry.Fact.NONE);
+      return missing;
+   }
+
+   private static void collectMissing(ConditionTree node, DryRunContext context, ConditionRegistry registry, java.util.Set<ConditionRegistry.Fact> missing) {
+      if (node instanceof ConditionTree.Group group) {
+         for (ConditionTree child : group.children()) {
+            collectMissing(child, context, registry, missing);
+         }
+         return;
+      }
+
+      ConditionTree.Leaf leaf = (ConditionTree.Leaf)node;
+      ConditionRegistry.Leaf found = registry.find(ConditionRegistry.Scope.PLAYER, leaf.type());
+      if (found == null || found.player() == null) {
+         found = registry.find(ConditionRegistry.Scope.PROXY, leaf.type());
+      }
+      if (found != null && !context.knows(found.fact())) {
+         missing.add(found.fact());
+      }
+   }
+
    // ---- group combination ------------------------------------------------------------------------------
 
    static FlowPreview.Result and(List<FlowPreview.Result> parts) {

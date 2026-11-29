@@ -8,6 +8,9 @@ function bind() {
   var detailRoot = document.getElementById("detail");
   if (detailRoot) {
     var markDirty = function (event) {
+      // M31: a scratch form (the dry run's assumed facts) is not part of the draft: typing there changes nothing to
+      // save, closes no review and asks nothing when you leave
+      if (event.target && event.target.closest && event.target.closest("[data-scratch='true']")) return;
       if (state.reviewOpen) hideReview();
       else state.reviewSeq++;
       syncUnsavedInputMarker(event.target);

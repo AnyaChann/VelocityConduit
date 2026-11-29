@@ -107,9 +107,17 @@ public record DryRunContext(
       );
    }
 
+   /** M31: the permission "*" stands for every permission (a player imagined to hold them all, like an admin). */
+   public static final String ALL_PERMISSIONS = "*";
+
    /** Whether the player was imagined to hold {@code node}; false when the permission fact is absent. */
    public boolean hasPermission(String node) {
-      return this.permissions != null && node != null && this.permissions.contains(node);
+      return this.permissions != null && node != null && (this.permissions.contains(node) || this.permissions.contains(ALL_PERMISSIONS));
+   }
+
+   /** M31: whether every permission was imagined ({@code permission all}). */
+   public boolean hasAllPermissions() {
+      return this.permissions != null && this.permissions.contains(ALL_PERMISSIONS);
    }
 
    /**
