@@ -83,8 +83,16 @@ jobs:
           echo "NODE_PATH=$tools/node_modules" >> "$GITHUB_ENV"
 
       # The same goals as run.sh's offline build (clean package), so every plugin it needs is in the cache.
+      # A runner's connection to Maven Central sometimes breaks mid-download (bad_record_mac, early EOF): it is
+      # tried up to three times, and a later try fetches only what is still missing.
       - name: Fill the Maven cache (run.sh builds offline)
-        run: mvn -B -q clean package
+        run: |
+          for attempt in 1 2 3; do
+            mvn -B -q clean package && exit 0
+            echo "::warning::Maven could not finish (attempt $attempt of 3)."
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 20))
+          done
+          exit 1
 
       - name: Run tools/check/run.sh (${{ matrix.steps }})
         env:

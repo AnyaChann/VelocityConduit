@@ -130,7 +130,13 @@ jobs:
       - name: Build the jar
         run: |
           set -euo pipefail
-          mvn -B -q clean package
+          # tried up to three times: a runner's connection to Maven Central sometimes breaks mid-download
+          for attempt in 1 2 3; do
+            mvn -B -q clean package && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Maven could not finish (attempt $attempt of 3)."
+            sleep $((attempt * 20))
+          done
           jar="target/velocity-conduit-$VERSION.jar"
           [ -s "$jar" ] || { echo "::error::$jar was not built."; exit 1; }
           (cd target && sha256sum "velocity-conduit-$VERSION.jar" > "velocity-conduit-$VERSION.jar.sha256")
