@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.5.4 — Chat and Weditor in step (Release, 2026-11-29)
+
 Chat and Weditor can do the same things again: what was only in one of them is now in both.
 
 - **YAML files from chat and the console.** `/velocityconduit editor files commands|triggers` lists the files with
