@@ -132,7 +132,7 @@ public final class DraftValidator {
     * @param commands the enabled, valid commands the draft (in context) produces
     * @param triggers the enabled, valid triggers the draft (in context) produces, linked into their chain graph
     */
-   public record Parsed(Problems problems, List<BaseCommand> commands, TriggerSet triggers) {
+   public record Parsed(Problems problems, List<BaseCommand> commands, java.util.Map<String, List<BaseCommand>> subcommands, TriggerSet triggers) {
       public boolean ok() {
          return !this.problems.hasErrors();
       }
@@ -158,7 +158,7 @@ public final class DraftValidator {
       CommandsManager.ParsedCommands parsedCommands = CommandsManager.parseCommands(commands, problems, base.registries());
       TriggerSet triggerSet = TriggerFactory.parse(triggers, problems, base.chain(), base.registries());
       integrationWarnings(base, commands, triggers, triggerSet, problems);
-      return new Parsed(problems, parsedCommands.commands(), triggerSet);
+      return new Parsed(problems, parsedCommands.commands(), parsedCommands.subcommands(), triggerSet);
    }
 
    /**

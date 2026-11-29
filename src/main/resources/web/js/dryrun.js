@@ -4,6 +4,7 @@
 // facts are assumed (an event, a player, a server, permissions, a login method, how many are online, a first join);
 // the trace says which checks pass and which actions would run. Your open draft of this trigger when there is one,
 // else the trigger as saved. Nothing runs, nothing is sent, nothing is opened or written.
+// M31: beside a command too (POST /api/commands/{name}/dryrun): the line a player types, read as the proxy reads it.
 var dryRunSeq = 0;
 
 function dryRunFold(d) {
@@ -13,10 +14,12 @@ function dryRunFold(d) {
     body
   ]);
   var built = false;
+  var kind = state.kind === "commands" ? "commands" : "triggers";
   function build() {
     if (built) return;
     built = true;
-    renderDryRunForm(d, body);
+    if (kind === "commands") renderCommandDryRunForm(d, body);
+    else renderDryRunForm(d, body);
   }
   fold.open = !!(state.openFolds && state.openFolds["dryrun-fold"]);
   fold.addEventListener("toggle", function () {
@@ -99,6 +102,78 @@ function renderDryRunForm(d, body) {
   });
   body.appendChild(grid);
   body.appendChild(firstJoinRow);
+  body.appendChild(players);
+  body.appendChild(servers);
+  body.appendChild(el("div", { class: "dryrun-actions" }, [run]));
+  body.appendChild(result);
+}
+
+// ---- M31: a command ----
+// The command's own line as written ("/warp [target:word]"), shown as what the line may hold.
+function dryRunCommandUsage(d) {
+  var fields = d && d.form && Array.isArray(d.form.fields) ? d.form.fields : [];
+  for (var i = 0; i < fields.length; i++) {
+    if (fields[i] && fields[i].key === "command" && fields[i].value) return String(fields[i].value);
+  }
+  return "";
+}
+
+function renderCommandDryRunForm(d, body) {
+  body.textContent = "";
+  body.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.commandIntro") }));
+  var usage = dryRunCommandUsage(d);
+  var line = el("input", { id: "dryrun-line", type: "text", maxlength: "256", autocomplete: "off", spellcheck: "false", class: "mono",
+    placeholder: t("ui.dryRun.linePlaceholder", { line: "/" + d.name }) });
+  line.value = "/" + d.name + " ";
+  var player = el("input", { id: "dryrun-player", type: "text", maxlength: "32", autocomplete: "off", list: "dryrun-players", placeholder: t("ui.dryRun.playerPlaceholder") });
+  var players = el("datalist", { id: "dryrun-players" });
+  var server = el("input", { id: "dryrun-server", type: "text", maxlength: "64", autocomplete: "off", list: "dryrun-servers", placeholder: t("ui.dryRun.serverPlaceholder") });
+  var servers = el("datalist", { id: "dryrun-servers" });
+  var permissions = el("input", { id: "dryrun-permissions", type: "text", maxlength: "512", autocomplete: "off", placeholder: t("ui.dryRun.permissionsPlaceholder") });
+  var noPermissions = el("input", { id: "dryrun-nopermissions", type: "checkbox" });
+  loadLiveFacts().then(function (facts) {
+    (facts && Array.isArray(facts.players) ? facts.players : []).forEach(function (name) { players.appendChild(el("option", { value: String(name) })); });
+    (facts && Array.isArray(facts.servers) ? facts.servers : []).forEach(function (name) { servers.appendChild(el("option", { value: String(name) })); });
+  });
+
+  var lineField = dryRunField(t("ui.dryRun.line"), line, usage ? t("ui.dryRun.lineHint", { usage: usage }) : t("ui.dryRun.lineHintPlain"));
+  lineField.classList.add("dryrun-field-wide");
+  var grid = el("div", { class: "dryrun-grid" }, [
+    lineField,
+    dryRunField(t("ui.dryRun.player"), player),
+    dryRunField(t("ui.dryRun.server"), server),
+    dryRunField(t("ui.dryRun.permissions"), permissions, t("ui.dryRun.commandPermissionsHint"))
+  ]);
+  var noPermissionsRow = el("label", { class: "dryrun-check", for: "dryrun-nopermissions" }, [noPermissions, el("span", { text: t("ui.dryRun.noPermissions") })]);
+  var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
+  var result = el("div", { id: "dryrun-result", class: "dryrun-result", "aria-live": "polite" });
+  function submit() {
+    var request = {};
+    if (line.value.trim()) request.line = line.value.trim();
+    if (player.value.trim()) request.player = player.value.trim();
+    if (server.value.trim()) request.server = server.value.trim();
+    var nodes = permissions.value.split(/[\s,]+/).map(function (node) { return node.trim(); }).filter(Boolean);
+    if (nodes.length) request.permissions = nodes;
+    else if (noPermissions.checked) request.permissions = [];
+    var seq = ++dryRunSeq;
+    run.disabled = true;
+    result.textContent = "";
+    result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.running") }));
+    api("/api/commands/" + encodeURIComponent(d.name) + "/dryrun", { method: "POST", body: request }).then(function (resp) {
+      if (seq === dryRunSeq && result.isConnected) renderDryRunResult(result, resp || {});
+    }, function (error) {
+      if (seq !== dryRunSeq || !result.isConnected) return;
+      result.textContent = "";
+      result.appendChild(el("p", { class: "error small", text: t("ui.dryRun.failed", { message: str(error && error.message) }) }));
+    }).then(function () { run.disabled = false; });
+  }
+  run.addEventListener("click", submit);
+  // Enter in the line runs it, as typing the command would
+  line.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); submit(); }
+  });
+  body.appendChild(grid);
+  body.appendChild(noPermissionsRow);
   body.appendChild(players);
   body.appendChild(servers);
   body.appendChild(el("div", { class: "dryrun-actions" }, [run]));

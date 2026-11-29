@@ -192,13 +192,12 @@ public final class DryRun {
          return new Trace(target.name(), State.FAIL, lines, List.of());
       }
 
+      String name = resolveName(document, baseText, target);
       if (target.kind() != DraftTarget.Kind.TRIGGER) {
-         List<Line> lines = new ArrayList<>();
-         lines.add(new Line(0, State.INFO, Text.of("preview.dry.commandTarget")));
-         return new Trace(target.name(), State.NOT_SIMULATED, lines, List.of());
+         // M31: a command is traced from the line a player types, through the very tree the proxy registers
+         return CommandDryRun.run(parsed, context.chain(), sourceConditions(context.triggerSources()), name, dry);
       }
 
-      String name = resolveName(document, baseText, target);
       Trigger root = name == null ? null : parsed.triggers().find(name);
       if (root == null) {
          List<Line> lines = new ArrayList<>();
@@ -211,14 +210,14 @@ public final class DryRun {
 
    // ---- trace ----------------------------------------------------------------------------------------
 
-   private static final class Walk {
-      /** Result of the path walk, used to avoid predicting caller actions after an unresolved chain branch. */
-      private enum PathOutcome {
-         CONTINUE,
-         STOPPED,
-         NOT_PREDICTED
-      }
+   /** Result of the path walk, used to avoid predicting caller actions after an unresolved chain branch. */
+   private enum PathOutcome {
+      CONTINUE,
+      STOPPED,
+      NOT_PREDICTED
+   }
 
+   private static final class Walk {
       private final TriggerSet set;
       private final ChainSettings chain;
       private final DryRunContext context;
@@ -340,7 +339,7 @@ public final class DryRun {
             }
 
             this.lines.add(new Line(depth, Text.of("preview.dry.actions")));
-            return steps(trigger, depth + 1, level);
+            return steps(trigger.actions(), depth + 1, level);
          } finally {
             this.onPath.remove(key);
          }
@@ -396,8 +395,7 @@ public final class DryRun {
             && (!trigger.from().isEmpty() || !trigger.to().isEmpty());
       }
 
-      private PathOutcome steps(Trigger trigger, int depth, int level) {
-         ActionSequence sequence = trigger.actions();
+      private PathOutcome steps(ActionSequence sequence, int depth, int level) {
          if (sequence == null || sequence.steps().isEmpty()) {
             this.lines.add(new Line(depth, Text.of("preview.none")));
             return PathOutcome.CONTINUE;
@@ -507,6 +505,21 @@ public final class DryRun {
       }
    }
 
+   /**
+    * M31: traces a command's action list (a {@code sequence} command) exactly as a trigger's: each action would run,
+    * a command action is not simulated, a {@code run_trigger} is followed into the trigger it calls.
+    *
+    * @return the state of the path: {@code PASS} when it completed, {@code FAIL} when a chain call stops it,
+    *         {@code UNKNOWN} when a called trigger's path cannot be predicted
+    */
+   static State traceSequence(TriggerSet set, ChainSettings chain, DryRunContext context, Conditions conditions, ActionSequence sequence, int depth, List<Line> lines, List<Text> notes) {
+      Walk walk = new Walk(set, chain, context, conditions);
+      PathOutcome outcome = walk.steps(sequence, depth, 1);
+      lines.addAll(walk.lines);
+      notes.addAll(walk.notes);
+      return outcome == PathOutcome.STOPPED ? State.FAIL : outcome == PathOutcome.NOT_PREDICTED ? State.UNKNOWN : State.PASS;
+   }
+
    // ---- helpers --------------------------------------------------------------------------------------
 
    private static State state(FlowPreview.Result result) {
@@ -538,6 +551,32 @@ public final class DryRun {
    private static Object describeConditions(Object raw) {
       List<ConditionTree> nodes = ConditionTree.fromList(raw);
       return nodes == null ? Text.of("preview.dry.unrecognisedShape") : ConditionTree.describe(nodes);
+   }
+
+   /** M31: the raw condition trees of the saved triggers, for the triggers a command's run_trigger calls. */
+   private static Conditions sourceConditions(List<com.bachcter.velocityconduit.configs.ConfigManager.Source> sources) {
+      Map<String, Section> sections = new LinkedHashMap<>();
+      for (com.bachcter.velocityconduit.configs.ConfigManager.Source source : sources == null ? List.<com.bachcter.velocityconduit.configs.ConfigManager.Source>of() : sources) {
+         Section definitions = source.definitions();
+         for (String route : definitions.getRoutesAsStrings(false)) {
+            if (definitions.isSection(route)) {
+               sections.putIfAbsent(triggerKey(route), definitions.getSection(route));
+            }
+         }
+      }
+
+      return new Conditions() {
+         @Override
+         public boolean applies(String triggerName) {
+            return sections.containsKey(triggerKey(triggerName));
+         }
+
+         @Override
+         public Object raw(String triggerName, boolean proxyWide) {
+            Section section = sections.get(triggerKey(triggerName));
+            return section == null ? null : section.get(proxyWide ? "proxy_conditions" : "conditions");
+         }
+      };
    }
 
    private static Conditions documentConditions(YamlDocument document, DraftTarget.Kind kind) {

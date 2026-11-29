@@ -15,4 +15,9 @@ public class ConsoleCommand extends BaseCommand {
       this.commandsToRun = List.copyOf(steps);
       this.action = new ConsoleStepsAction(this.commandsToRun, base.parameters);
    }
+
+   /** The steps in order (M31: the dry run describes them, it never runs one). */
+   public List<ConsoleCommandType> steps() {
+      return this.commandsToRun;
+   }
 }

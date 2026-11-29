@@ -347,6 +347,8 @@ function renderDetail(d) {
   if (state.kind === "triggers") {
     detail.appendChild(dryRunFold(d)); // M30: a dry run beside the trigger, the twin of editor dryrun
     detail.appendChild(historyFold(d.name));
+  } else {
+    detail.appendChild(dryRunFold(d)); // M31: and beside a command, from the line a player types
   }
 
   if (d.extraFields && d.extraFields.length) detail.appendChild(extraFields(d.extraFields));

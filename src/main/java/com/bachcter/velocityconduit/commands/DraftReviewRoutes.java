@@ -78,7 +78,7 @@ final class DraftReviewRoutes {
       return row.append(this.draftViewButtons(source, kind, current));
    }
 
-   /** The read-only views of the open draft (diff, flow, dry run for a trigger) as buttons, leaving out {@code current}. */
+   /** The read-only views of the open draft (diff, flow, dry run) as buttons, leaving out {@code current}. */
    private Component draftViewButtons(CommandSource source, DraftTarget.Kind kind, String current) {
       Component row = Component.empty();
       String[][] views = {
@@ -87,7 +87,7 @@ final class DraftReviewRoutes {
          {"dryrun", "chat.button.dryRun", "chat.editor.drafts.dryRunHover"}
       };
       for (String[] view : views) {
-         if (view[0].equals(current) || view[0].equals("dryrun") && kind != DraftTarget.Kind.TRIGGER) {
+         if (view[0].equals(current)) {
             continue;
          }
 
@@ -225,6 +225,14 @@ final class DraftReviewRoutes {
          DraftSession open = this.owner.browser.service().sessions().find(this.owner.actor(source).id()).orElse(null);
          DraftTarget.Kind openKind = open == null ? DraftTarget.Kind.TRIGGER : open.target().kind();
          if (openKind != DraftTarget.Kind.TRIGGER) {
+            // M31: a command is tried with the line a player types
+            String line = "/" + (open == null ? rendered.name() : open.target().name());
+            Component tries = Component.text("  " + EditorCommand.tr(source, "chat.editor.dryrun.tryLabel") + " ", NamedTextColor.GRAY)
+               .append(EditorCommand.control(source, "[" + line + "]", EditorCommand.ROOT + " dryrun line " + line, EditorCommand.tr(source, "chat.editor.dryrun.lineHover", "line", line)))
+               .append(Component.text(" "))
+               .append(EditorCommand.promptButton("[" + EditorCommand.tr(source, "chat.editor.dryrun.moreFacts") + "]", EditorCommand.ROOT + " dryrun permission none line " + line + " ",
+                  EditorCommand.tr(source, "chat.editor.dryrun.lineMoreHover", "syntax", DryRunInput.USAGE)));
+            source.sendMessage(tries);
             source.sendMessage(this.draftNav(source, openKind, "dryrun"));
             return 1;
          }

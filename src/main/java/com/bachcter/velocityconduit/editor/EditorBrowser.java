@@ -541,16 +541,21 @@ public final class EditorBrowser {
     * draft (the file is parsed as a reload would, then the trigger is traced). Nothing is opened, run or written.
     */
    public View dryRunSaved(EditorActor actor, String name, DryRunContext context) {
+      return this.dryRunSaved(actor, DraftTarget.Kind.TRIGGER, name, context);
+   }
+
+   /** M31: the same for a command, traced from the line a player types ({@link DryRunContext#line()}). */
+   public View dryRunSaved(EditorActor actor, DraftTarget.Kind kind, String name, DryRunContext context) {
       this.requireBrowse(actor);
-      Optional<DefinitionEntry> found = this.resolveEntry(actor, DraftTarget.Kind.TRIGGER, name);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
       if (found.isEmpty()) {
-         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(DraftTarget.Kind.TRIGGER), "name", name));
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
       }
 
       DefinitionEntry entry = found.get();
       EditorService.SavedSource saved;
       try {
-         saved = this.service.readSaved(actor, new DraftTarget(DraftTarget.Kind.TRIGGER, entry.name(), Path.of(entry.file())));
+         saved = this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file())));
       } catch (EditorService.EditorPermissionException e) {
          throw e;
       } catch (Exception e) {
@@ -559,7 +564,7 @@ public final class EditorBrowser {
 
       DryRunContext facts = context == null ? DryRunContext.empty() : context;
       DryRun.Trace trace = DryRun.run(this.service.context(), saved.target(), saved.document(), saved.text(), facts);
-      return new DryRunView(DraftTarget.Kind.TRIGGER, entry.name(), entry.file(), 0, facts, trace);
+      return new DryRunView(kind, entry.name(), entry.file(), 0, facts, trace);
    }
 
    /**

@@ -983,9 +983,10 @@ public final class WebServer {
     * M30: a dry run of a trigger (POST /api/triggers/{name}/dryrun), the twin of {@code /velocityconduit editor dryrun}:
     * the person's open draft of this trigger when there is one, else the trigger as saved. The facts are the dry run's
     * ({@code event}, {@code player}, {@code server}, {@code permissions}, {@code auth}, {@code online}, {@code firstJoin});
-    * nothing runs, nothing is sent, nothing is opened or written.
+    * nothing runs, nothing is sent, nothing is opened or written. M31: a command too
+    * ({@code POST /api/commands/{name}/dryrun}), traced from {@code line}, the line a player types.
     */
-   private void handleDryRun(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+   private void handleDryRun(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
       if (!EditorPermission.canBrowse(actor)) {
          this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
          return;
@@ -1016,6 +1017,19 @@ public final class WebServer {
          }
       }
 
+      // M31: the line a player types for a command; it comes last, as it takes the rest
+      if (body.get("line") != null) {
+         String line = String.valueOf(body.get("line")).trim();
+         if (line.length() > 256) {
+            this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.dryRunLine"));
+            return;
+         }
+         if (!line.isEmpty()) {
+            tokens.add("line");
+            tokens.add(line);
+         }
+      }
+
       com.bachcter.velocityconduit.editor.DryRunInput.Result parsed = com.bachcter.velocityconduit.editor.DryRunInput.parse(tokens);
       if (!parsed.ok()) {
          this.error(exchange, 400, parsed.problemTexts().get(0));
@@ -1023,10 +1037,10 @@ public final class WebServer {
       }
 
       boolean fromDraft = this.browser.currentDraft(actor)
-         .map(draft -> draft.kind() == DraftTarget.Kind.TRIGGER && draft.name().equalsIgnoreCase(name)).orElse(false);
+         .map(draft -> draft.kind() == kind && draft.name().equalsIgnoreCase(name)).orElse(false);
       EditorBrowser.View view = fromDraft
          ? this.browser.dryRun(actor, parsed.context())
-         : this.browser.dryRunSaved(actor, name, parsed.context());
+         : this.browser.dryRunSaved(actor, kind, name, parsed.context());
       if (!(view instanceof EditorBrowser.DryRunView rendered)) {
          this.error(exchange, 404, view instanceof EditorBrowser.Failure failure ? failure.text() : com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
          return;
@@ -2421,15 +2435,15 @@ public final class WebServer {
    private void handleDefinitionAction(
       HttpExchange exchange, String method, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, String action
    ) throws IOException {
-      // M30: a dry run of the trigger, and clearing one player's counters of it
+      // M30: a dry run of the trigger (M31: or of the command), and clearing one player's counters of a trigger
       if (action.equals("dryrun") || action.equals("reset")) {
-         if (kind != DraftTarget.Kind.TRIGGER) {
+         if (action.equals("reset") && kind != DraftTarget.Kind.TRIGGER) {
             this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
             return;
          }
 
          this.requireMethod(exchange, method, "POST");
-         if (action.equals("dryrun")) this.handleDryRun(exchange, actor, name);
+         if (action.equals("dryrun")) this.handleDryRun(exchange, actor, kind, name);
          else this.handleCounterReset(exchange, actor, name);
          return;
       }

@@ -15,93 +15,125 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 
 public class CommandRegisterer {
-   public static void registerCommand(BaseCommand var0) {
-      registerCommand(var0, List.of());
+   /**
+    * What a node of the tree does when the typed line ends there: the proxy checks the permission and runs the
+    * command; the editor's dry run (M31) only records which command it was and what was typed.
+    */
+   @FunctionalInterface
+   public interface Executor {
+      int execute(BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException;
    }
 
-   public static void registerCommand(BaseCommand var0, List<BaseCommand> var1) {
-      LiteralArgumentBuilder<CommandSource> var2 = BrigadierCommand.literalArgumentBuilder(var0.name);
-      boolean var3 = hasParameters(var0);
-      if (!var3 || firstParameterOptional(var0)) {
-         var2.executes(var1x -> executeWithPermission(var0, var1x));
+   public static void registerCommand(BaseCommand command) {
+      registerCommand(command, List.of());
+   }
+
+   public static void registerCommand(BaseCommand command, List<BaseCommand> children) {
+      LiteralArgumentBuilder<CommandSource> root = tree(command.name, command, children, CommandRegisterer::executeWithPermission, true);
+      if (root == null) {
+         return;
       }
 
-      if (var3) {
-         if (!validateParameters(var0)) {
-            return;
+      CommandManager manager = VelocityConduit.instance.getProxy().getCommandManager();
+      String[] aliases = command.aliases == null ? new String[0] : command.aliases.toArray(new String[0]);
+      BrigadierCommand brigadier = new BrigadierCommand(root);
+      manager.register(manager.metaBuilder(brigadier).aliases(aliases).build(), brigadier);
+   }
+
+   /**
+    * The Brigadier tree of one command under {@code label} (its name, or one of its aliases): its parameters in order,
+    * then one literal per subcommand with that subcommand's own parameters. The proxy registers this tree and the
+    * dry run parses a typed line with the very same one, so both read a line alike. Null when the command's own
+    * parameters cannot be registered (a greedy or optional parameter that is not the last one).
+    *
+    * @param log whether to log why a command or subcommand is skipped (the proxy does; the dry run reports it itself)
+    */
+   public static LiteralArgumentBuilder<CommandSource> tree(String label, BaseCommand command, List<BaseCommand> children, Executor executor, boolean log) {
+      LiteralArgumentBuilder<CommandSource> root = BrigadierCommand.literalArgumentBuilder(label);
+      boolean parameters = hasParameters(command);
+      if (!parameters || firstParameterOptional(command)) {
+         root.executes(context -> executor.execute(command, context));
+      }
+
+      if (parameters) {
+         if (!validateParameters(command, log)) {
+            return null;
          }
 
-         var2.then(buildParameterChain(var0, 0));
+         root.then(buildParameterChain(command, 0, executor));
       }
 
-      if (var1 != null) {
-         for (BaseCommand var5 : var1) {
-            var2.then(buildSubcommand(var5));
+      if (children != null) {
+         for (BaseCommand child : children) {
+            root.then(buildSubcommand(child, executor, log));
          }
       }
 
-      CommandManager var6 = VelocityConduit.instance.getProxy().getCommandManager();
-      String[] var7 = var0.aliases == null ? new String[0] : var0.aliases.toArray(new String[0]);
-      BrigadierCommand var8 = new BrigadierCommand(var2);
-      var6.register(var6.metaBuilder(var8).aliases(var7).build(), var8);
+      return root;
    }
 
-   private static LiteralArgumentBuilder<CommandSource> buildSubcommand(BaseCommand var0) {
-      LiteralArgumentBuilder<CommandSource> var1 = BrigadierCommand.literalArgumentBuilder(var0.name);
-      boolean var2 = hasParameters(var0);
-      if (!var2 || firstParameterOptional(var0)) {
-         var1.executes(var1x -> executeWithPermission(var0, var1x));
+   private static LiteralArgumentBuilder<CommandSource> buildSubcommand(BaseCommand command, Executor executor, boolean log) {
+      LiteralArgumentBuilder<CommandSource> node = BrigadierCommand.literalArgumentBuilder(command.name);
+      boolean parameters = hasParameters(command);
+      if (!parameters || firstParameterOptional(command)) {
+         node.executes(context -> executor.execute(command, context));
       }
 
-      if (var2) {
-         if (!validateParameters(var0)) {
-            return var1;
+      if (parameters) {
+         if (!validateParameters(command, log)) {
+            return node;
          }
 
-         var1.then(buildParameterChain(var0, 0));
+         node.then(buildParameterChain(command, 0, executor));
       }
 
-      return var1;
+      return node;
    }
 
-   static RequiredArgumentBuilder<CommandSource, ?> buildParameterChain(BaseCommand var0, int var1) {
-      CommandParameter var2 = var0.parameters.get(var1);
-      RequiredArgumentBuilder<CommandSource, String> var3 = var2.createArgumentBuilder();
-      boolean var4 = var1 == var0.parameters.size() - 1;
-      if (var4 || var2.isOptional()) {
-         var3.executes(var1x -> executeWithPermission(var0, var1x));
+   static RequiredArgumentBuilder<CommandSource, ?> buildParameterChain(BaseCommand command, int index, Executor executor) {
+      CommandParameter parameter = command.parameters.get(index);
+      RequiredArgumentBuilder<CommandSource, String> node = parameter.createArgumentBuilder();
+      boolean last = index == command.parameters.size() - 1;
+      // the line may end here when this is the last parameter, or when the next one (which is then the last) is
+      // optional: "/warp lobby" for "/warp [target:word] [note:greedy_string?]"
+      if (last || command.parameters.get(index + 1).isOptional()) {
+         node.executes(context -> executor.execute(command, context));
       }
 
-      if (!var4) {
-         var3.then(buildParameterChain(var0, var1 + 1));
+      if (!last) {
+         node.then(buildParameterChain(command, index + 1, executor));
       }
 
-      return var3;
+      return node;
    }
 
-   private static boolean hasParameters(BaseCommand var0) {
-      return var0.parameters != null && !var0.parameters.isEmpty();
+   private static boolean hasParameters(BaseCommand command) {
+      return command.parameters != null && !command.parameters.isEmpty();
    }
 
-   private static boolean firstParameterOptional(BaseCommand var0) {
-      return hasParameters(var0) && var0.parameters.get(0).isOptional();
+   private static boolean firstParameterOptional(BaseCommand command) {
+      return hasParameters(command) && command.parameters.get(0).isOptional();
    }
 
-   private static boolean validateParameters(BaseCommand var0) {
-      List<CommandParameter> var1 = var0.parameters;
+   private static boolean validateParameters(BaseCommand command, boolean log) {
+      List<CommandParameter> parameters = command.parameters;
 
-      for (int var2 = 0; var2 < var1.size(); var2++) {
-         CommandParameter var3 = var1.get(var2);
-         String var4 = var3.type == null ? "" : var3.type.replace("?", "");
-         if ("greedy_string".equalsIgnoreCase(var4) && var2 != var1.size() - 1) {
-            Usefuls.log(Messages.server("log.register.greedyLast", "parameter", var3.name));
-            Usefuls.log(Messages.server("log.register.skipped", "command", var0.name));
+      for (int index = 0; index < parameters.size(); index++) {
+         CommandParameter parameter = parameters.get(index);
+         String type = parameter.type == null ? "" : parameter.type.replace("?", "");
+         if ("greedy_string".equalsIgnoreCase(type) && index != parameters.size() - 1) {
+            if (log) {
+               Usefuls.log(Messages.server("log.register.greedyLast", "parameter", parameter.name));
+               Usefuls.log(Messages.server("log.register.skipped", "command", command.name));
+            }
             return false;
          }
 
-         if (var3.isOptional() && var2 != var1.size() - 1) {
-            Usefuls.log(Messages.server("log.register.optionalLast", "parameter", var3.name));
-            Usefuls.log(Messages.server("log.register.skipped", "command", var0.name));
+         if (parameter.isOptional() && index != parameters.size() - 1) {
+            if (log) {
+               Usefuls.log(Messages.server("log.register.optionalLast", "parameter", parameter.name));
+               Usefuls.log(Messages.server("log.register.skipped", "command", command.name));
+            }
             return false;
          }
       }
@@ -109,21 +141,21 @@ public class CommandRegisterer {
       return true;
    }
 
-   private static boolean hasPermission(CommandSource var0, String var1) {
-      return var1 == null || var1.isEmpty() || var0.hasPermission(var1);
+   private static boolean hasPermission(CommandSource source, String permission) {
+      return permission == null || permission.isEmpty() || source.hasPermission(permission);
    }
 
-   private static void sendNoPermission(CommandSource var0) {
-      var0.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(var0, "chat.command.noPermission"))));
+   private static void sendNoPermission(CommandSource source) {
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.command.noPermission"))));
    }
 
-   private static int executeWithPermission(BaseCommand var0, CommandContext<CommandSource> var1) throws CommandSyntaxException {
-      CommandSource var2 = (CommandSource)var1.getSource();
-      if (!hasPermission(var2, var0.permission)) {
-         sendNoPermission(var2);
+   private static int executeWithPermission(BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException {
+      CommandSource source = context.getSource();
+      if (!hasPermission(source, command.permission)) {
+         sendNoPermission(source);
          return 1;
       } else {
-         return var0.run(var1);
+         return command.run(context);
       }
    }
 }

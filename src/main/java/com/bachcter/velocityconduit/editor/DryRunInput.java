@@ -16,11 +16,14 @@ import java.util.Set;
  * {@code server lobby player Admin permission vc.welcome}. A repeated {@code permission} adds another node;
  * {@code permission none} marks the permission fact as known-to-be-empty. An unknown key, a missing value or a
  * malformed number is collected as a problem and the caller shows it instead of running the trace.
+ *
+ * <p>M31: {@code line} comes last and takes the rest, spaces included: the line a player types for a command
+ * ({@code player Steve permission vc.warp line /warp lobby fast}).
  */
 public final class DryRunInput {
    /** One-line grammar shown in chat and in the usage text. */
    public static final String USAGE =
-      "event <e> | player <name> | server <s> | permission <node> | auth <method> | online <n> | firstjoin <true|false>";
+      "event <e> | player <name> | server <s> | permission <node> | auth <method> | online <n> | firstjoin <true|false> | line </command ...>";
 
    private DryRunInput() {
    }
@@ -57,6 +60,11 @@ public final class DryRunInput {
          String key = tokens.get(index).toLowerCase(Locale.ROOT);
          if (index + 1 >= tokens.size()) {
             problems.add(com.bachcter.velocityconduit.i18n.Text.of("diag.dryRunInput.needsValue", "key", key, "usage", USAGE));
+            break;
+         }
+
+         if (key.equals("line")) {
+            builder.line(String.join(" ", tokens.subList(index + 1, tokens.size())));
             break;
          }
 

@@ -702,7 +702,7 @@ public class M30ParityCheck {
          check(bad.statusCode() == 400, "an unreadable fact is refused with 400");
          check(web.send("POST", "/api/triggers/missing/dryrun", "{}").statusCode() == 404, "an unknown trigger is 404");
          check(web.send("GET", "/api/triggers/welcome/dryrun", null).statusCode() == 405, "only POST");
-         check(web.send("POST", "/api/commands/hello/dryrun", "{}").statusCode() == 404, "commands have no dry run route");
+         check(web.send("POST", "/api/commands/hello/dryrun", "{}").statusCode() == 200, "a command has a dry run route too (M31)");
          check(read(web.env.dir.resolve("triggers/welcome.yml")).equals(WELCOME), "a dry run writes nothing");
       }
 

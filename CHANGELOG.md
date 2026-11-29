@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Dry run for commands.** Beside each command in Weditor, and from chat with
+  `/velocityconduit editor dryrun … line /<command> …`: type what a player would type, and optionally who, on which
+  server and with which permissions. The line is read by the very command tree the proxy registers, so the dry run
+  shows which arguments it gets (or why it does not fit), which subcommand it reaches, whether the permission is held,
+  and what it would do with the typed values filled in. Console and backend commands are listed but not simulated, and a
+  console value with a space is refused as the proxy refuses it. Nothing runs.
+- Fixed: a command whose last parameter is optional, after a required one (`/warp [target:word] [note:greedy_string?]`),
+  could not be used without that last value: `/warp lobby` was "unknown or incomplete". It now runs with the optional
+  value left empty. (The dry run above found it.)
 - **With reduced motion, Weditor's screens appear without their entrance animation** (the rise, pop and fade, and the
   draft bar sliding in) instead of a shortened one. Shortened, a slow machine could still paint its first frame: the
   Wiki 6px low or a dialog transparent for a moment. The check of the Wiki's page list also waits for any animation to

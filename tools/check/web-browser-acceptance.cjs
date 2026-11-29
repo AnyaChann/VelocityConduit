@@ -1258,6 +1258,53 @@ waitForServer(function () { (async () => {
     await rctx.close();
   }
 
+  // ---- M31: a dry run beside a command, from the line a player types ----
+  {
+    const cctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const cp = await cctx.newPage();
+    cp.on('pageerror', e => errors.push(String(e)));
+    const sent = [];
+    cp.on('request', req => { if (/\/api\/commands\/[^/]+\/dryrun$/.test(req.url())) sent.push(req.postDataJSON()); });
+    await cp.goto(base + '/dev-login');
+    await cp.waitForSelector('#workspace:not(.hidden)');
+    await cp.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await cp.waitForSelector('#detail h2:has-text("welcome")');
+    check(await cp.locator('#detail #dryrun-fold').count() === 1 && await cp.locator('#detail #history-fold').count() === 0,
+      'a command has a Dry run section (and no Recent runs, which are a trigger\'s)');
+    await cp.click('#dryrun-fold > summary');
+    await cp.waitForSelector('#dryrun-line');
+    check(await cp.inputValue('#dryrun-line') === '/welcome ' && await cp.locator('#dryrun-event').count() === 0,
+      'the form asks for the typed line, starting with the command, and for no event');
+    check(await cp.evaluate(() => ['dryrun-line', 'dryrun-player', 'dryrun-server', 'dryrun-permissions', 'dryrun-nopermissions']
+      .every(id => !!document.querySelector('label[for="' + id + '"]'))), 'every field of the command form has a label');
+    await cp.fill('#dryrun-player', 'Steve');
+    await cp.fill('#dryrun-line', '/welcome   ');
+    await cp.press('#dryrun-line', 'Enter');
+    await cp.waitForSelector('#dryrun-result .dryrun-verdict');
+    check(sent.length === 1 && sent[0].line === '/welcome' && sent[0].player === 'Steve' && !('permissions' in sent[0]),
+      'Enter in the line runs it; the line is trimmed and no permission is assumed unless asked', JSON.stringify(sent));
+    check(/Would run/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the command would run');
+    const trace = await cp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-result .dryrun-line')).map(li => ({
+      badge: (li.querySelector('.badge') || {}).textContent || '', text: (li.querySelector('.dryrun-text') || {}).textContent || '' })));
+    check(trace.some(line => line.badge === 'pass' && line.text === 'matches /welcome')
+      && trace.some(line => line.badge === 'would run' && /message/.test(line.text))
+      && trace.some(line => line.badge === 'not simulated' && /command/.test(line.text)),
+      'the trace shows the match, the actions that would run and the command that is not simulated', JSON.stringify(trace));
+
+    await cp.check('#dryrun-nopermissions');
+    await cp.fill('#dryrun-line', '/spawn');
+    await cp.click('#dryrun-run');
+    await cp.waitForFunction(() => /Would not run/.test((document.querySelector('#dryrun-result .dryrun-verdict') || {}).textContent || ''));
+    check(JSON.stringify(sent[sent.length - 1].permissions) === '[]', '"no permissions" sends an empty list', JSON.stringify(sent[sent.length - 1]));
+    check(/another command/.test(await cp.locator('#dryrun-result').innerText()), 'another command\'s line would not run, and the notes say why');
+
+    await cp.evaluate(axeSource);
+    const axeCommand = await cp.evaluate(async () => await axe.run(document.getElementById('dryrun-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeCommand.violations.length === 0, 'axe: no WCAG A/AA violation in a command\'s Dry run',
+      axeCommand.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+    await cctx.close();
+  }
+
   // ---- M24: the Backups timeline's dots sit on its line (current, plain, selected and pinned), in both themes ----
   for (const scheme of ['dark', 'light']) {
     const bctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme });

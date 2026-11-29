@@ -16,4 +16,14 @@ public class ServerCommand extends BaseCommand {
       this.message = message;
       this.action = new ServerShortcutAction(new ConnectAction(server, base.parameters), server, message, base.parameters);
    }
+
+   /** The server as written, which may hold placeholders (M31: the dry run fills the typed values). */
+   public String server() {
+      return this.server;
+   }
+
+   /** The message shown after the player arrives, or null. */
+   public String message() {
+      return this.message;
+   }
 }

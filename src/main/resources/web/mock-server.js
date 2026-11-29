@@ -910,6 +910,28 @@ function api(req, res, url, session, body) {
     return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: match, lines: lines,
       notes: matched ? [] : [{ message: "Only the assumed facts were checked.", text: null }] });
   }
+  // M31: a command's dry run, from the line a player types (this mock reads only the command name)
+  if (parts[2] === "dryrun" && kind === "commands") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    var typed = String(body.line || "").trim().replace(/^\/+/, "");
+    var label = (typed.split(/\s+/)[0] || name).toLowerCase();
+    var who = body.player ? String(body.player) : "the player";
+    var cmdLines = [{ depth: 0, state: "INFO", message: "/" + name + " (" + e.type + ")", text: null },
+      { depth: 0, state: "INFO", message: typed ? "line: /" + typed : "line: (not supplied) -> /" + name + ", typed alone", text: null }];
+    if (label !== name.toLowerCase()) {
+      cmdLines.push({ depth: 0, state: "FAIL", message: "/" + label + " is not /" + name + " or one of its aliases", text: null });
+      return send(res, 200, { name: name, fromDraft: false, match: "FAIL", lines: cmdLines, notes: [{ message: "/" + label + " is another command: dry-run that one instead", text: null }] });
+    }
+    cmdLines.push({ depth: 0, state: "PASS", message: "matches /" + name, text: null });
+    cmdLines.push({ depth: 0, state: "PASS", message: "permission: none needed", text: null });
+    cmdLines.push({ depth: 0, state: "INFO", message: "actions (would execute):", text: null });
+    (Array.isArray(e.actions) ? e.actions : []).forEach(function (action, index) {
+      var type = String(action && action.type || "action");
+      cmdLines.push({ depth: 1, state: type === "command" ? "NOT_SIMULATED" : "WOULD_EXECUTE", message: (index + 1) + ". " + type, text: null });
+    });
+    if (!Array.isArray(e.actions)) cmdLines.push({ depth: 1, state: "WOULD_EXECUTE", message: "message to " + who, text: null });
+    return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: "PASS", lines: cmdLines, notes: [] });
+  }
   if (parts[2] === "reset" && kind === "triggers") {
     if (method !== "POST") return send(res, 405, { message: "method not allowed" });
     if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });

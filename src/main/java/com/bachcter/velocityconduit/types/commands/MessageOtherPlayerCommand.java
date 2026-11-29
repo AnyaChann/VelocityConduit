@@ -12,4 +12,9 @@ public class MessageOtherPlayerCommand extends BaseCommand {
       this.message = message;
       this.action = new MessageOtherPlayerAction(message, base.parameters);
    }
+
+   /** The message as written (M31: the dry run shows it with the typed values). */
+   public String message() {
+      return this.message;
+   }
 }

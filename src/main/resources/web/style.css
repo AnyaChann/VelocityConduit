@@ -2587,6 +2587,9 @@ a.has-icon { display: inline-flex; gap: 4px; }
 .dryrun-field { display: grid; gap: 4px; min-width: 0; }
 .dryrun-field label { font-size: 12.5px; color: var(--muted); }
 .dryrun-field p { margin: 0; }
+/* M31: a command's line spans the whole row */
+.dryrun-field-wide { grid-column: 1 / -1; }
+.dryrun-field-wide input { width: 100%; }
 .dryrun-check { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; }
 .dryrun-actions { margin: 12px 0 0; }
 .dryrun-result { margin-top: 12px; }

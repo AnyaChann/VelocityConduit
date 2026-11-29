@@ -1189,7 +1189,7 @@ public final class EditorCommand {
          root + " review  - " + tr(source, "chat.usage.review"),
          root + " diff  - " + tr(source, "chat.usage.diff"),
          root + " preview  - " + tr(source, "chat.usage.preview"),
-         root + " dryrun [event <e>] [player <name>] [server <s>] [permission <node>] [auth <method>] [online <n>] [firstjoin <t|f>]",
+         root + " dryrun [event <e>] [player <name>] [server <s>] [permission <node>] [auth <method>] [online <n>] [firstjoin <t|f>] [line </command ...>]",
          "  - " + tr(source, "chat.usage.dryrun"),
          root + " backups  - " + tr(source, "chat.usage.backups") + "; " + root + " backups pin|unpin <id>",
          root + " confirm <token> | cancel <token> | drafts  - " + tr(source, "chat.usage.confirm")

@@ -134,6 +134,47 @@ public final class ExecutionContext {
    public record Filled(String text, String refused) {
    }
 
+   /**
+    * M31: fills only a command's own {@code %parameter%} tokens with the given values, by the rules {@link #fill} and
+    * {@link #fillConsole} use for them (control characters dropped; for a console line, a value with whitespace is
+    * refused unless it is a {@code greedy_string} that ends the line). Every other placeholder is left as written: the
+    * dry run reads nothing from the proxy.
+    */
+   public static Filled fillArguments(String template, List<CommandParameter> parameters, Function<String, String> values, boolean console) {
+      if (template == null || template.indexOf('%') < 0 || parameters == null || parameters.isEmpty()) {
+         return new Filled(template, null);
+      }
+      Map<String, CommandParameter> byToken = new java.util.LinkedHashMap<>();
+      for (CommandParameter parameter : parameters) {
+         if (parameter != null && parameter.name != null && !parameter.name.isEmpty()) {
+            byToken.putIfAbsent("%" + parameter.name + "%", parameter);
+         }
+      }
+      if (byToken.isEmpty()) {
+         return new Filled(template, null);
+      }
+      String alternatives = String.join("|", byToken.keySet().stream().sorted((a, b) -> b.length() - a.length())
+         .map(java.util.regex.Pattern::quote).toList());
+      java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(alternatives).matcher(template);
+      StringBuilder out = new StringBuilder();
+      String refused = null;
+      int last = 0;
+      while (matcher.find()) {
+         CommandParameter parameter = byToken.get(matcher.group());
+         String raw = values.apply(parameter.name);
+         String value = withoutControlCharacters(raw == null ? "" : raw);
+         String type = parameter.type == null ? "" : parameter.type.replace("?", "").trim();
+         boolean freeText = template.substring(matcher.end()).isBlank() && type.equalsIgnoreCase("greedy_string");
+         if (console && !freeText && refused == null && hasWhitespace(value)) {
+            refused = matcher.group();
+         }
+         out.append(template, last, matcher.start()).append(value);
+         last = matcher.end();
+      }
+      out.append(template, last, template.length());
+      return new Filled(out.toString(), refused);
+   }
+
    /** Trigger values that come from what the player typed or the client sent; the other trigger values are the proxy's. */
    private static final java.util.Set<String> PLAYER_TRIGGER_VALUES = java.util.Set.of("command_args", "failed_command", "previous_locale");
 

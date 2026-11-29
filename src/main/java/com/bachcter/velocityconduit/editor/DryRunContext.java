@@ -26,6 +26,8 @@ import java.util.Set;
  * @param authMethod    the imagined VeloAuth method (lower case), or null/blank when the fact is absent
  * @param onlinePlayers the imagined proxy player count, or null when the fact is absent
  * @param firstJoin     whether the imagined join is a first join, or null when the fact is absent
+ * @param line          M31: the line the player is imagined to type for a command (for example {@code /warp lobby}),
+ *                      or null when the fact is absent
  */
 public record DryRunContext(
    String event,
@@ -34,7 +36,8 @@ public record DryRunContext(
    Set<String> permissions,
    String authMethod,
    Integer onlinePlayers,
-   Boolean firstJoin
+   Boolean firstJoin,
+   String line
 ) {
    public DryRunContext {
       permissions = permissions == null ? null : Set.copyOf(permissions);
@@ -43,6 +46,7 @@ public record DryRunContext(
       }
 
       authMethod = authMethod == null || authMethod.isBlank() ? null : authMethod.toLowerCase(Locale.ROOT);
+      line = line == null || line.isBlank() ? null : line.trim();
    }
 
    /** A context with every fact absent; useful as a starting point in tests. */
@@ -56,6 +60,11 @@ public record DryRunContext(
 
    public boolean hasServer() {
       return this.server != null;
+   }
+
+   /** M31: whether a typed command line was imagined. */
+   public boolean hasLine() {
+      return this.line != null;
    }
 
    /** Whether the permission fact is known (an empty set is known to have none). */
@@ -116,6 +125,9 @@ public record DryRunContext(
       lines.add(line("auth_method", this.authMethod));
       lines.add(line("online_players", this.onlinePlayers == null ? null : this.onlinePlayers.toString()));
       lines.add(line("first_join", this.firstJoin == null ? null : this.firstJoin.toString()));
+      if (this.line != null) {
+         lines.add(line("line", this.line));
+      }
       return List.copyOf(lines);
    }
 
@@ -137,6 +149,7 @@ public record DryRunContext(
       private String authMethod;
       private Integer onlinePlayers;
       private Boolean firstJoin;
+      private String line;
 
       private Builder() {
       }
@@ -182,6 +195,12 @@ public record DryRunContext(
          return this;
       }
 
+      /** M31: the line a player types for a command. */
+      public Builder line(String line) {
+         this.line = line;
+         return this;
+      }
+
       public DryRunContext build() {
          return new DryRunContext(
             this.event,
@@ -190,7 +209,8 @@ public record DryRunContext(
             this.permissionsSet ? Set.copyOf(this.permissions) : null,
             this.authMethod,
             this.onlinePlayers,
-            this.firstJoin
+            this.firstJoin,
+            this.line
          );
       }
    }
