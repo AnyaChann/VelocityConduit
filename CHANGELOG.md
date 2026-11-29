@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+Chat and Weditor can do the same things again: what was only in one of them is now in both.
+
+- **YAML files from chat and the console.** `/velocityconduit editor files commands|triggers` lists the files with
+  their origin and how many definitions each holds; `file create`, `file rename` and `file delete` change them, and
+  `new <kind> <name> <file>` adds a definition inside a chosen file. The rules are Weditor's: renaming a default or
+  hand-written file asks first, deleting always asks, a default or hand-written file is deleted only from the console,
+  and a file changed after the question is refused instead of replaced.
+- **Pin backups from chat**: `/velocityconduit editor backups pin <id>` and `unpin <id>`; a pinned version shows ★.
+- **Test a trigger's conditions from chat**: `/velocityconduit editor trigger <name> condition test [player]` checks
+  them against an online player, `… proxy test` the proxy conditions against the online count. Your open draft of that
+  trigger is used first. Nothing runs.
+- **Report a bug from `/velocityconduit info`**: a [Report a bug] button opens a new issue with the versions filled in
+  (the console prints the link).
+- **Dry run in Weditor**: a **Dry run** section beside each trigger. Assume an event, a player, a server, permissions,
+  a login method, the online count or a first visit, and see whether it would run, each check, and the actions that
+  would run. It uses your unsaved changes to that trigger when there are some. Nothing runs or is sent.
+- **One player's runs in Weditor**: a player's name in **Recent runs** opens their runs across every trigger. With the
+  edit permission you can clear that player's counters for the trigger there (`once`, `max_times`, the cooldown), as
+  `/velocityconduit state reset` does, after a confirmation.
+- The parity matrix (`docs/M13F_PARITY_MATRIX.md`) lists the operations added since M17 and what stays in one of the
+  two on purpose; `M30ParityCheck` (110 checks) covers the new chat and web routes.
+
 ## 1.5.3 — A faster regression suite (Release, 2026-11-28)
 
 The regression suite, which gates every release, takes about 4 minutes instead of 17. Nothing in the plugin changed.

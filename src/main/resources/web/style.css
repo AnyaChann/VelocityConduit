@@ -2568,6 +2568,29 @@ a.has-icon { display: inline-flex; gap: 4px; }
 .history-count { color: var(--accent-fg); font-size: 12px; }
 .history-detail { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .history-empty { margin: 8px 0 4px; }
+/* M30: a player's runs across every trigger, and clearing their counters */
+.history-player-link { padding: 0; min-height: 0; font-weight: 600; }
+.history-player-title { margin: 6px 0; font-weight: 600; }
+.history-back { flex: none; }
+.history-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 0 8px; }
+.history-actions p { margin: 0; }
+.history-trigger { font-size: 12.5px; color: var(--text); }
+/* M30: a dry run beside the trigger */
+.dryrun-fold { margin-top: 18px; }
+.dryrun-body > p { margin: 6px 0 10px; }
+.dryrun-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; }
+.dryrun-field { display: grid; gap: 4px; min-width: 0; }
+.dryrun-field label { font-size: 12.5px; color: var(--muted); }
+.dryrun-field p { margin: 0; }
+.dryrun-check { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; }
+.dryrun-actions { margin: 12px 0 0; }
+.dryrun-result { margin-top: 12px; }
+.dryrun-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.dryrun-trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dryrun-line { display: flex; align-items: baseline; gap: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.dryrun-line .badge { flex: none; }
+.dryrun-notes-title { margin: 10px 0 2px; font-size: 12.5px; font-weight: 600; }
+.dryrun-notes { margin: 0; padding-left: 18px; }
 .flow-chips, .flow-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; }
 .flow-links { gap: 6px; }
 .flow-chips > li { display: flex; align-items: center; }

@@ -5,7 +5,7 @@
 # 1.  mvn -o clean package                         (must build)
 # 2.  compile ALL sources against Adventure 5.2.0   (catches removed/changed Adventure API at compile time)
 # 3.  compile the check programs (every *.java next to this script)
-# 4.  the pure logic checks, no proxy: M1Check .. M20HistoryCheck (every *Check.java here; the run refuses to start
+# 4.  the pure logic checks, no proxy: M1Check .. M30ParityCheck (every *Check.java here; the run refuses to start
 #     when a check file is missing from the list below, so the two runners cannot drift apart again)
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 # 4c. web-browser-acceptance.cjs, web-m15-acceptance.cjs, web-m16-acceptance.cjs:
@@ -149,7 +149,7 @@ pure_checks=(
    M13ConfigsCheck M13I18nWikiCheck M13GateBCheck M13F2Check M13F3Check M13F4Check M13F4StepCheck M13F4SubCheck
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
-   M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck
+   M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck M30ParityCheck
    DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ConfigMigrationCheck InjectionGuardCheck
 )
 for file in "$project"/tools/check/*Check.java; do

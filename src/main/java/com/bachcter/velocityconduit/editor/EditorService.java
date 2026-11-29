@@ -168,6 +168,20 @@ public final class EditorService {
       return this.sessions.open(actor.id(), resolved, document, fingerprint, originalSourceText);
    }
 
+   /** M30: a saved definition's file, read as it is on disk; nothing is opened or written. */
+   public record SavedSource(DraftTarget target, YamlDocument document, String text) {
+   }
+
+   /** M30: reads the saved file of a definition for a dry run of what is saved (Weditor without a draft). */
+   public SavedSource readSaved(EditorActor actor, DraftTarget target) throws Exception {
+      if (!EditorPermission.canBrowse(actor)) {
+         throw new EditorPermissionException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.youDoHavePermissionBrowse"));
+      }
+      DraftTarget resolved = this.resolve(target);
+      byte[] bytes = Files.exists(resolved.file()) ? Files.readAllBytes(resolved.file()) : new byte[0];
+      return new SavedSource(resolved, DraftDocuments.load(bytes), new String(bytes, StandardCharsets.UTF_8));
+   }
+
    /** Opens an Add-to-file draft with the explicit append-only policy carried by its server-validated target. */
    public DraftSession openForCreate(EditorActor actor, DraftTarget target) throws Exception {
       requireEdit(actor);

@@ -207,10 +207,15 @@ final class BackupBrowserRoutes {
          if (!(source instanceof ConsoleCommandSource)) {
             Component time = Component.text(backupTimeShort(source, backup.timestamp()), NamedTextColor.WHITE)
                .hoverEvent(HoverEvent.showText(Component.text(backupTime(source, backup.timestamp()) + "\n" + EditorCommand.tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "\n" + status, NamedTextColor.GRAY)));
-            Component row = Component.text("  ", NamedTextColor.WHITE).append(time).append(Component.text(" "))
+            Component row = Component.text("  ", NamedTextColor.WHITE).append(time)
+               .append(backup.protectedSnapshot() ? Component.text(" ★", NamedTextColor.GOLD) : Component.empty())
+               .append(Component.text(" "))
                .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.inspect") + "]", EditorCommand.ROOT + " backups show " + backup.id(), EditorCommand.tr(source, "chat.backups.inspectHover")));
             if (snapshots.canEdit() && backup.restorable()) {
                row = row.append(Component.text(" ")).append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.restore") + "]", EditorCommand.ROOT + " backups restore " + backup.id(), EditorCommand.tr(source, "chat.backups.restoreHover")));
+            }
+            if (snapshots.canEdit()) {
+               row = row.append(Component.text(" ")).append(this.pinButton(source, backup));
             }
 
             source.sendMessage(row);
@@ -224,7 +229,8 @@ final class BackupBrowserRoutes {
          source.sendMessage(
             Component.text("  " + (window.firstIndex() + i) + ". ", NamedTextColor.DARK_GRAY)
                .append(Component.text(backupTime(source, backup.timestamp()), NamedTextColor.WHITE))
-               .append(Component.text("  |  " + EditorCommand.tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "  |  " + status, NamedTextColor.GRAY))
+               .append(Component.text("  |  " + EditorCommand.tr(source, "chat.backups.bytes", "size", backup.sizeBytes()) + "  |  " + status
+                  + (backup.protectedSnapshot() ? "  |  " + EditorCommand.tr(source, "chat.backups.pin.mark") : ""), NamedTextColor.GRAY))
          );
          if (!backup.restorable()) {
             source.sendMessage(Component.text("      " + EditorCommand.tr(source, "chat.backups.list.unavailable", "reason", Messages.render(source, backup.unavailableText())), NamedTextColor.YELLOW));
@@ -236,6 +242,9 @@ final class BackupBrowserRoutes {
             actions = actions
                .append(Component.text("  ", NamedTextColor.WHITE))
                .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.restore") + "]", EditorCommand.ROOT + " backups restore " + backup.id(), EditorCommand.tr(source, "chat.backups.restoreHover")));
+         }
+         if (snapshots.canEdit()) {
+            actions = actions.append(Component.text("  ", NamedTextColor.WHITE)).append(this.pinButton(source, backup));
          }
 
          source.sendMessage(actions);
@@ -307,8 +316,49 @@ final class BackupBrowserRoutes {
             .append(Component.text("  ", NamedTextColor.WHITE))
             .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.restore") + "]", EditorCommand.ROOT + " backups restore " + backup.id(), EditorCommand.tr(source, "chat.backups.restoreHover")));
       }
+      if (inspect.canEdit()) {
+         actions = actions.append(Component.text("  ", NamedTextColor.WHITE)).append(this.pinButton(source, backup));
+      }
 
       source.sendMessage(actions);
+      return 1;
+   }
+
+   /** M30: [Pin] / [Unpin]: a pinned version is never removed by the automatic clean-up (editor.backups.max-per-file). */
+   private Component pinButton(CommandSource source, BackupService.Backup backup) {
+      boolean pinned = backup.protectedSnapshot();
+      return EditorCommand.control(source,
+         "[" + EditorCommand.tr(source, pinned ? "chat.backups.pin.unpinButton" : "chat.backups.pin.pinButton") + "]",
+         EditorCommand.ROOT + " backups " + (pinned ? "unpin " : "pin ") + backup.id(),
+         EditorCommand.tr(source, pinned ? "chat.backups.pin.unpinHover" : "chat.backups.pin.pinHover"));
+   }
+
+   /** M30: {@code editor backups pin|unpin <id>}: keeps a version from the automatic clean-up, or lets it go again. */
+   int backupPin(CommandSource source, String id, boolean pin) {
+      BackupService backups = this.backupService(source);
+      if (backups == null) {
+         return 1;
+      }
+
+      Optional<BackupService.Backup> updated;
+      try {
+         updated = backups.setProtected(this.owner.actor(source), id, pin);
+      } catch (EditorService.EditorPermissionException e) {
+         return this.owner.error(source, Messages.render(source, e));
+      } catch (java.io.IOException e) {
+         return this.owner.error(source, EditorCommand.tr(source, "chat.backups.pin.failed", "error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+      }
+      if (updated.isEmpty()) {
+         return this.owner.error(source, EditorCommand.tr(source, "chat.backups.pin.missing"));
+      }
+
+      BackupService.Backup backup = updated.get();
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(
+         EditorCommand.tr(source, backup.protectedSnapshot() ? "chat.backups.pin.pinned" : "chat.backups.pin.unpinned",
+            "file", backup.targetName(), "time", backupTime(source, backup.timestamp())),
+         NamedTextColor.GREEN)));
+      source.sendMessage(Component.text("  ").append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.back") + "]",
+         EditorCommand.ROOT + " backups snapshots " + EditorCommand.singular(backup.kind()) + " " + backup.targetName(), EditorCommand.tr(source, "chat.backups.backHover"))));
       return 1;
    }
 

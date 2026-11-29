@@ -6,11 +6,11 @@ import com.bachcter.velocityconduit.web.LiveFacts;
 import java.util.List;
 import java.util.Optional;
 
-/** {@link LiveFacts} read from the running Velocity proxy at the moment they are asked for. */
-final class ProxyLiveFacts implements LiveFacts {
+/** {@link LiveFacts} read from the running Velocity proxy at the moment they are asked for (Weditor, and the chat condition test). */
+public final class ProxyLiveFacts implements LiveFacts {
    private final ProxyServer proxy;
 
-   ProxyLiveFacts(ProxyServer proxy) {
+   public ProxyLiveFacts(ProxyServer proxy) {
       this.proxy = proxy;
    }
 

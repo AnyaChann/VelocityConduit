@@ -6,7 +6,7 @@ Every save made by the editor first copies the target file into a `.editor-backu
 
 - Pick a file to see its timeline of snapshots, newest first.
 - Open a snapshot to preview its content and compare it with the current file.
-- **Pin** a snapshot to keep it from automatic cleanup. Unpinned snapshots beyond `editor.backups.max-per-file` are pruned, oldest first, per file.
+- **Pin** a snapshot to keep it from automatic cleanup. Unpinned snapshots beyond `editor.backups.max-per-file` are pruned, oldest first, per file. From chat or the console: `/velocityconduit editor backups pin <id>` and `unpin <id>`.
 
 ## Restoring
 

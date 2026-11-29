@@ -691,10 +691,27 @@ function matchesIfNoneMatch(header, etag) {
   });
 }
 
+// M30: a stand-in for WebServer.handlePlayerHistory: one player's runs across every trigger, each row naming its trigger.
+function mockPlayerHistory(res, player) {
+  var now = Date.now();
+  var lower = String(player).toLowerCase();
+  var all = [
+    { first: now - 20000, last: now - 20000, count: 1, outcome: "ran", trigger: "on-join", event: "join", player: "Alex", message: null, text: null },
+    { first: now - 70000, last: now - 70000, count: 1, outcome: "ran", trigger: "on-first-join", event: "first_join", player: "Alex", message: null, text: null },
+    { first: now - 90000, last: now - 90000, count: 1, outcome: "failed", trigger: "on-join", event: "join", player: "Alex", message: "action connect failed: the server 'lobby' is offline",
+      text: { key: "runtime.history.failed.action", params: { action: "connect", reason: { key: "raw", params: { text: "the server 'lobby' is offline" } } } } },
+    { first: now - 45000, last: now - 45000, count: 3, outcome: "skipped", trigger: "on-join", event: "join", player: "Bea", message: "condition not met: server: [survival]",
+      text: { key: "runtime.history.skipped.conditions", params: { condition: "server: [survival]" } } }
+  ];
+  var entries = all.filter(function (row) { return String(row.player).toLowerCase() === lower; });
+  return send(res, 200, { player: player, available: true, capacity: 500, since: MOCK_STARTED, total: entries.length, entries: entries });
+}
+
 // M20b: a stand-in for WebServer.handleHistory. on-join has one entry of every outcome; a disabled trigger is not loaded;
 // every other loaded trigger has nothing yet. Texts come as English plus { key, params }, as the plugin sends them.
 var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
-function mockHistory(res, name) {
+function mockHistory(res, name, player) {
+  if (player) return mockPlayerHistory(res, player);
   if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
   var entry = store.triggers[name];
   var loaded = !!entry && entry.enabled !== false;
@@ -874,6 +891,32 @@ function api(req, res, url, session, body) {
   var e = store[kind][name];
   if (!e) return send(res, 404, { message: "Definition '" + name + "' not found." });
   if (parts.length === 2) return send(res, 200, detail(kind, name, session.role));
+
+  // M30: a dry run (any signed-in session, nothing changes) and clearing one player's counters (the edit permission)
+  if (parts[2] === "dryrun" && kind === "triggers") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    var on = (Array.isArray(e.on) ? e.on : [e.on]).filter(Boolean).map(String);
+    var assumed = body.event ? String(body.event) : "";
+    var matched = !!assumed && on.indexOf(assumed) >= 0;
+    var match = !assumed ? "UNDETERMINED" : matched ? "PASS" : "FAIL";
+    var lines = [{ depth: 0, state: match, message: !assumed ? "No event assumed: whether it fires cannot be told."
+      : matched ? "on: " + assumed + " matches" : "on: " + assumed + " is not one of " + on.join(", "), text: null }];
+    if (matched) {
+      lines.push({ depth: 1, state: "PASS", message: "conditions pass for " + (body.player || "the player"), text: null });
+      (Array.isArray(e.actions) ? e.actions : []).forEach(function (action) {
+        lines.push({ depth: 1, state: "WOULD_EXECUTE", message: String(action && action.type || "action"), text: null });
+      });
+    }
+    return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: match, lines: lines,
+      notes: matched ? [] : [{ message: "Only the assumed facts were checked.", text: null }] });
+  }
+  if (parts[2] === "reset" && kind === "triggers") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+    if (!body.player) return send(res, 400, { message: "choose a player" });
+    return send(res, 200, { changed: String(body.player) !== "Nobody", player: String(body.player), trigger: name });
+  }
+
   if (session.role !== "editor" && method !== "GET") return send(res, 403, { message: "Read-only session." });
 
   // M13F F2: mirror the real server's guarded mutation routes: compare-and-set revision, and no implicit Draft switch.
@@ -1256,7 +1299,7 @@ http.createServer(function (req, res) {
           ] });
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
-      if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"));
+      if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
       if (p === "/api/live") return send(res, 200, { available: true, servers: ["lobby", "minigames", "survival"], players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
       api(req, res, url, session, body);

@@ -30,9 +30,15 @@ Bản xem trước chỉ mang tính minh hoạ: nó không bao giờ gửi tin n
 
 Các lỗi do máy chủ phát hiện được liệt kê trong màn hình **Xem thay đổi** và được đánh dấu ngay tại trường liên quan. Không thể áp dụng một bản nháp còn lỗi. Bản nháp chứa hành động console hoặc backend đặc quyền cần được xác nhận bằng lệnh dùng một lần `/velocityconduit weditor apply <code> confirm` trong console của proxy.
 
+## Chạy thử
+
+Phía trên Lần chạy gần đây, mục **Chạy thử** cho biết điều gì sẽ xảy ra mà không có gì thực sự xảy ra. Chọn một sự kiện của trigger (hoặc không chọn, để chỉ xét điều kiện) rồi điền những gì cần giả định: người chơi, server, quyền của họ, phương thức đăng nhập, số người chơi online, có phải lần đầu họ vào mạng hay không. Nhấn **Chạy thử**, trình chỉnh sửa cho biết trigger có chạy không, liệt kê từng bước kiểm tra kèm **đạt** hoặc **không đạt**, cùng các hành động sẽ chạy. Không có gì được chạy, gửi đi hay lưu lại. Nếu bạn đang có thay đổi chưa lưu cho trigger này thì các thay đổi đó được dùng, nếu không thì dùng trigger như đã lưu. Trong chat hoặc console, lệnh `/velocityconduit editor dryrun` làm điều tương tự với bản nháp đang mở của bạn.
+
 ## Lần chạy gần đây
 
 Trang của một trigger kết thúc bằng mục **Lần chạy gần đây**: những gì đã xảy ra với trigger đó gần đây, mới nhất ở trên cùng. Mỗi dòng cho biết trigger **đã chạy**, bị **bỏ qua** (kèm lý do: điều kiện không đạt, nêu đúng như bạn đã viết; đang trong thời gian chờ; `once` / `max_times` đã dùng hết; hoặc một lượt chuyển server không khớp `from` / `to`), bị **lỗi** (hành động nào lỗi và vì sao) hay chuỗi của nó bị **dừng**, cùng với người chơi và sự kiện liên quan. Cùng một kết quả lặp lại được gộp thành một dòng kèm số lần; di chuột lên thời gian để xem lần đầu và lần cuối. Khi chưa có lần chạy nào được ghi nhận, mục này cho biết trigger có đang được nạp hay không và nó đang chờ những sự kiện nào.
+
+Nhấn vào tên một người chơi để xem các lần chạy **của họ** ở mọi trigger, mỗi dòng ghi rõ trigger nào; **Quay lại** để trở về trigger. Nếu có quyền chỉnh sửa, màn hình này còn cho phép xoá bộ đếm của người chơi đó cho trigger này (`once`, `max_times` và thời gian chờ được tính lại từ đầu cho họ, giống lệnh `/velocityconduit state reset`); trình chỉnh sửa hỏi lại trước, và bản thân trigger không thay đổi.
 
 Mục này được tải khi bạn mở nó và khi bạn nhấn **Làm mới**. Plugin chỉ giữ các kết quả gần nhất của mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 

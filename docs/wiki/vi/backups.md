@@ -6,7 +6,7 @@ Mỗi lần trình chỉnh sửa lưu một file, file đó sẽ được sao ch
 
 - Chọn một file để xem dòng thời gian các bản sao lưu của nó, mới nhất ở trên cùng.
 - Mở một bản sao lưu để xem nội dung và so sánh với file hiện tại.
-- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với mỗi file, các bản không được ghim vượt quá `editor.backups.max-per-file` sẽ bị xoá, bắt đầu từ bản cũ nhất.
+- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với mỗi file, các bản không được ghim vượt quá `editor.backups.max-per-file` sẽ bị xoá, bắt đầu từ bản cũ nhất. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
 
 ## Khôi phục
 

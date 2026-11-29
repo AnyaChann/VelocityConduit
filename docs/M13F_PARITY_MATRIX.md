@@ -44,6 +44,46 @@ operations the Web adapter calls, from identical files, and requires equal Draft
 | Proxy conditions: same operations | `trigger <name> proxy add|set|remove|group|clear …` | condition builder | M8d, M13F6Check |
 | Unsupported condition tree (unknown / other-scope / malformed node) | shown, refused for node edits | shown raw | read-only in both |
 | Action lists `actions`, `on_failure`, `on_error`: add, edit, copy, move, delete | `action … trigger[.on_failure|.on_error] …` | list tabs on `/actions` | **T** |
+| Test the conditions against an online player, or the proxy conditions against the online count (M17F, chat M30) | `trigger <name> condition test [player]`, `trigger <name> proxy test` (the open draft of that trigger first, else as saved) | **Test** beside the conditions (`/api/conditions/test`) | M30ParityCheck, M17FCheck |
+| Dry run a trigger without opening a draft (chat M9, web M30) | `dryrun …` (the open draft) | **Dry run** section beside the trigger: `POST /api/triggers/<name>/dryrun` (the open draft of that trigger, else as saved) | M30ParityCheck, M9a–M9d, web-browser-acceptance |
+
+## YAML files (M10, chat M30)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| List the YAML files of a kind with their origin and how many definitions each holds | `files commands|triggers` | the Explorer's files | M30ParityCheck, M10 |
+| Create an empty YAML file | `file create <kind> <file>` | **New YAML file** (`POST /api/<kind>/files`) | M30ParityCheck, M10 |
+| A new definition inside a chosen file | `new <kind> <name> <file>` | **Add** beside a file (`targetFile`) | M30ParityCheck, M10h |
+| Rename a file (a default or hand-written one asks first; the question carries the file's fingerprint) | `file rename <kind> <file> <new> [confirm <fingerprint>]` | **Rename** (`PATCH /api/<kind>/files/<file>`) | M30ParityCheck, M10 |
+| Delete a file and the definitions in it (always asks; a default or hand-written one is confirmed only from the console) | `file delete <kind> <file> [confirm <fingerprint>]` (a player is shown the console command) | **Delete** (a console code for those files) | M30ParityCheck, M10 |
+
+Both call `DefinitionFileManager`. A file holding the person's own open draft is not renamed or deleted under it; a file
+changed after the question is refused instead of replaced.
+
+## Backups (M12, M24, chat pin M30)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| Browse the backed-up files and their versions, inspect one with its diff | `backups`, `backups snapshots …`, `backups show <id>` | the Backups tab | M12bCheck, M12cCheck |
+| Restore a version through review and confirm | `backups restore <id>`, `confirm <token>`, `cancel` | **Restore this version** | M12bCheck, M12cCheck |
+| Pin a version so the automatic clean-up keeps it, and unpin it | `backups pin|unpin <id>` (★ on the row) | the pin button (`POST /api/backups/protect`) | M30ParityCheck, M12cCheck |
+| Delete one retained version | not offered (accepted gap) | **Delete** with a console code | M12cCheck |
+
+## Runs and counters (M20, web M30)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| One trigger's recent runs (ran, skipped and why, failed, stopped) | `history trigger <name>` | **Recent runs** beside the trigger (`GET /api/history?trigger=`) | M20HistoryCheck, web-browser-acceptance |
+| One player's runs across every trigger | `history player <name>` | a player's name in Recent runs (`GET /api/history?player=`) | M30ParityCheck, M20HistoryCheck, web-browser-acceptance |
+| Clear one player's counters of one trigger (`once`, `max_times`, the cooldown) | `state reset <player> <trigger>` | **Clear … counters** in that player's runs, after a confirmation, edit permission (`POST /api/triggers/<name>/reset`) | M30ParityCheck, web-browser-acceptance |
+| Clear the whole history; make a player count as new everywhere | `history clear`, `state forget <player>` | not offered (proxy-wide; kept to Chat and the console) | M20HistoryCheck |
+
+## About (M17, chat M30)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| Versions and links | `/velocityconduit info` | the About tab | M17ReferenceCheck |
+| Report a bug with the versions filled in | **[Report a bug]** on `info` (the console prints the link) | **Report a bug** on the About tab | web-browser-acceptance (web); the chat link is not automated |
 
 ## Export (M15a)
 
@@ -90,6 +130,11 @@ session cannot. The two Chat/console-visible parts, the start reason and the con
 
 Rebase, merge, durable undo, several Drafts per actor and arbitrary YAML editing are non-goals (design 17). Configs
 (`ConfigDraft`) is Weditor-only by design and does not use these registries.
+
+Weditor-only by design as well: the Wiki and the floating Wiki (M13, M29; Chat links to it instead), the light and dark
+themes, Ctrl+S and the other keyboard shortcuts, and the relay (M26), which only changes how the page reaches the proxy.
+Chat-only by design: `reload`, `debug`, `integrations check`, `weditor start|stop|code`, `history clear` and
+`state forget`, which act on the whole proxy rather than on one definition.
 
 ## Interaction contract (Weditor)
 

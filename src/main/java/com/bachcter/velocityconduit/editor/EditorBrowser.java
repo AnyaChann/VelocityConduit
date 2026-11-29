@@ -536,6 +536,59 @@ public final class EditorBrowser {
       return new DryRunView(session.target().kind(), session.target().name(), session.target().sourceName(), session.revision(), facts, trace);
    }
 
+   /**
+    * M30: dry-runs a trigger as it is saved, without opening a draft: the same trace as {@link #dryRun} gives for a
+    * draft (the file is parsed as a reload would, then the trigger is traced). Nothing is opened, run or written.
+    */
+   public View dryRunSaved(EditorActor actor, String name, DryRunContext context) {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, DraftTarget.Kind.TRIGGER, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(DraftTarget.Kind.TRIGGER), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      EditorService.SavedSource saved;
+      try {
+         saved = this.service.readSaved(actor, new DraftTarget(DraftTarget.Kind.TRIGGER, entry.name(), Path.of(entry.file())));
+      } catch (EditorService.EditorPermissionException e) {
+         throw e;
+      } catch (Exception e) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.dryRunRead", "error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+      }
+
+      DryRunContext facts = context == null ? DryRunContext.empty() : context;
+      DryRun.Trace trace = DryRun.run(this.service.context(), saved.target(), saved.document(), saved.text(), facts);
+      return new DryRunView(DraftTarget.Kind.TRIGGER, entry.name(), entry.file(), 0, facts, trace);
+   }
+
+   /**
+    * M30: a trigger's player or proxy conditions as stored (the raw list a condition test reads): from the person's open
+    * draft of that trigger when there is one, else as saved. Nothing is opened. Null when the trigger has none.
+    */
+   public Object conditionsOf(EditorActor actor, String name, boolean proxy) throws Exception {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, DraftTarget.Kind.TRIGGER, name);
+      if (found.isEmpty()) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(DraftTarget.Kind.TRIGGER), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      dev.dejvokep.boostedyaml.YamlDocument document = null;
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      if (session != null && session.target().kind() == DraftTarget.Kind.TRIGGER
+         && session.target().name().equalsIgnoreCase(entry.name())
+         && session.target().sourceName().equalsIgnoreCase(entry.file())) {
+         document = session.document();
+      }
+      if (document == null) {
+         document = this.service.readSaved(actor, new DraftTarget(DraftTarget.Kind.TRIGGER, entry.name(), Path.of(entry.file()))).document();
+      }
+
+      dev.dejvokep.boostedyaml.block.implementation.Section section = DraftRoutes.section(document, DraftTarget.Kind.TRIGGER, entry.name());
+      return section == null ? null : section.get(proxy ? "proxy_conditions" : "conditions");
+   }
+
    // ---- M12b: backup browser (read-only; restore happens through the shared BackupService) -------------
 
    /**

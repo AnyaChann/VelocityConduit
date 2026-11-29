@@ -184,6 +184,13 @@ public final class WebServer {
       this.loadedTriggers = triggers == null ? List::of : triggers;
    }
 
+   /** M30: who a name means, and their trigger counters (Recent runs: one player's runs, clearing a player's counters). */
+   private volatile PlayerState playerState = PlayerState.NONE;
+
+   public void setPlayerState(PlayerState state) {
+      this.playerState = state == null ? PlayerState.NONE : state;
+   }
+
    /** The proxy the plugin runs on, for the About tab (GET /api/about); empty until the plugin wires it. */
    private volatile String proxyName = "";
    private volatile String proxyVersion = "";
@@ -838,7 +845,14 @@ public final class WebServer {
          return;
       }
 
-      String name = parseQuery(exchange.getRequestURI().getRawQuery()).getOrDefault("trigger", "").trim();
+      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+      String playerText = query.getOrDefault("player", "").trim();
+      if (!playerText.isEmpty()) {
+         this.handlePlayerHistory(exchange, playerText);
+         return;
+      }
+
+      String name = query.getOrDefault("trigger", "").trim();
       if (name.isEmpty() || name.length() > 128) {
          this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.historyTrigger"));
          return;
@@ -883,6 +897,163 @@ public final class WebServer {
       }
 
       out.put("entries", entries);
+      this.send(exchange, 200, out, null);
+   }
+
+   /**
+    * M30: one player's runs across every trigger (GET /api/history?player=), the twin of
+    * {@code /velocityconduit history player <name>}: a UUID, an online name, a name the state knows, or a name only the
+    * history has seen. Each row names its trigger.
+    */
+   private void handlePlayerHistory(HttpExchange exchange, String playerText) throws IOException {
+      if (playerText.length() > 64) {
+         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.historyPlayer"));
+         return;
+      }
+
+      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("player", playerText);
+      out.put("available", history != null);
+      out.put("capacity", com.bachcter.velocityconduit.triggers.RunHistory.CAPACITY);
+      List<Map<String, Object>> entries = new ArrayList<>();
+      if (history != null) {
+         java.util.Optional<java.util.UUID> id = this.playerState.resolve(playerText);
+         String lower = playerText.toLowerCase(Locale.ROOT);
+         java.util.function.Predicate<com.bachcter.velocityconduit.triggers.RunHistory.Entry> filter = id.isPresent()
+            ? com.bachcter.velocityconduit.triggers.RunHistory.forPlayer(id.get())
+            : entry -> entry.player() != null && entry.player().toLowerCase(Locale.ROOT).equals(lower);
+         out.put("since", history.since());
+         out.put("total", history.count(filter));
+         for (com.bachcter.velocityconduit.triggers.RunHistory.Entry entry : history.newest(filter, HISTORY_LIMIT)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("first", entry.first());
+            row.put("last", entry.last());
+            row.put("count", entry.count());
+            row.put("outcome", entry.outcome().id());
+            row.put("trigger", entry.trigger());
+            row.put("event", entry.event());
+            row.put("player", entry.player());
+            row.put("message", entry.detail() == null ? null : entry.detail().english());
+            row.put("text", entry.detail() == null ? null : entry.detail().toJson());
+            entries.add(row);
+         }
+      } else {
+         out.put("since", 0L);
+         out.put("total", 0);
+      }
+
+      out.put("entries", entries);
+      this.send(exchange, 200, out, null);
+   }
+
+   /**
+    * M30: clears one player's counters of one trigger (POST /api/triggers/{name}/reset, {"player": name or UUID}), the
+    * twin of {@code /velocityconduit state reset <player> <trigger>}: its once, max_times and cooldown. Needs the edit
+    * permission, like changing the trigger itself (which could remove those limits altogether).
+    */
+   private void handleCounterReset(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+      if (!EditorPermission.canEdit(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      Map<String, Object> body = this.objectBody(exchange);
+      String player = body.get("player") == null ? "" : String.valueOf(body.get("player")).trim();
+      if (player.isEmpty() || player.length() > 64) {
+         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.choosePlayer"));
+         return;
+      }
+
+      java.util.Optional<java.util.UUID> id = this.playerState.resolve(player);
+      if (id.isEmpty()) {
+         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.playerUnknown", "name", player));
+         return;
+      }
+
+      boolean changed = this.playerState.resetTriggers(id.get(), name.toLowerCase(Locale.ROOT));
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("changed", changed);
+      out.put("player", player);
+      out.put("trigger", name);
+      this.send(exchange, 200, out, null);
+   }
+
+   /**
+    * M30: a dry run of a trigger (POST /api/triggers/{name}/dryrun), the twin of {@code /velocityconduit editor dryrun}:
+    * the person's open draft of this trigger when there is one, else the trigger as saved. The facts are the dry run's
+    * ({@code event}, {@code player}, {@code server}, {@code permissions}, {@code auth}, {@code online}, {@code firstJoin});
+    * nothing runs, nothing is sent, nothing is opened or written.
+    */
+   private void handleDryRun(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+      if (!EditorPermission.canBrowse(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      Map<String, Object> body = this.objectBody(exchange);
+      List<String> tokens = new ArrayList<>();
+      for (String[] fact : new String[][] {{"event", "event"}, {"player", "player"}, {"server", "server"}, {"auth", "auth"}, {"online", "online"}, {"firstJoin", "firstjoin"}}) {
+         Object value = body.get(fact[0]);
+         if (value == null) continue;
+         String text = String.valueOf(value).trim();
+         if (value instanceof Number number) text = String.valueOf(number.longValue());
+         if (text.isEmpty() || text.length() > 128) continue;
+         tokens.add(fact[1]);
+         tokens.add(text);
+      }
+      if (body.get("permissions") instanceof List<?> permissions) {
+         if (permissions.isEmpty()) {
+            tokens.add("permission");
+            tokens.add("none");
+         }
+         for (Object permission : permissions.stream().limit(32).toList()) {
+            String node = permission == null ? "" : String.valueOf(permission).trim();
+            if (!node.isEmpty() && node.length() <= 128) {
+               tokens.add("permission");
+               tokens.add(node);
+            }
+         }
+      }
+
+      com.bachcter.velocityconduit.editor.DryRunInput.Result parsed = com.bachcter.velocityconduit.editor.DryRunInput.parse(tokens);
+      if (!parsed.ok()) {
+         this.error(exchange, 400, parsed.problemTexts().get(0));
+         return;
+      }
+
+      boolean fromDraft = this.browser.currentDraft(actor)
+         .map(draft -> draft.kind() == DraftTarget.Kind.TRIGGER && draft.name().equalsIgnoreCase(name)).orElse(false);
+      EditorBrowser.View view = fromDraft
+         ? this.browser.dryRun(actor, parsed.context())
+         : this.browser.dryRunSaved(actor, name, parsed.context());
+      if (!(view instanceof EditorBrowser.DryRunView rendered)) {
+         this.error(exchange, 404, view instanceof EditorBrowser.Failure failure ? failure.text() : com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+         return;
+      }
+
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("name", rendered.name());
+      out.put("fromDraft", fromDraft);
+      out.put("match", rendered.trace().match().name());
+      List<Map<String, Object>> lines = new ArrayList<>();
+      for (com.bachcter.velocityconduit.editor.DryRun.Line line : rendered.trace().lines()) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("depth", line.depth());
+         row.put("state", line.state().name());
+         row.put("message", line.message().english());
+         row.put("text", line.message().toJson());
+         lines.add(row);
+      }
+      out.put("lines", lines);
+      List<Map<String, Object>> notes = new ArrayList<>();
+      for (com.bachcter.velocityconduit.i18n.Text note : rendered.trace().noteTexts()) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("message", note.english());
+         row.put("text", note.toJson());
+         notes.add(row);
+      }
+      out.put("notes", notes);
       this.send(exchange, 200, out, null);
    }
 
@@ -2250,6 +2421,19 @@ public final class WebServer {
    private void handleDefinitionAction(
       HttpExchange exchange, String method, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, String action
    ) throws IOException {
+      // M30: a dry run of the trigger, and clearing one player's counters of it
+      if (action.equals("dryrun") || action.equals("reset")) {
+         if (kind != DraftTarget.Kind.TRIGGER) {
+            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+            return;
+         }
+
+         this.requireMethod(exchange, method, "POST");
+         if (action.equals("dryrun")) this.handleDryRun(exchange, actor, name);
+         else this.handleCounterReset(exchange, actor, name);
+         return;
+      }
+
       if (action.equals("enabled")) {
          this.requireMethod(exchange, method, "POST");
          Map<String, Object> body = objectBody(exchange);

@@ -1138,6 +1138,123 @@ waitForServer(function () { (async () => {
     await hctx.close();
   }
 
+  // ---- M30: a dry run beside a trigger, one player's runs, and clearing their counters ----
+  // The twins of /velocityconduit editor dryrun, history player and state reset. The dry run sends only the assumed
+  // facts and shows the verdict and trace; a player's name in Recent runs opens their runs across every trigger; an
+  // editor can clear that player's counters after a confirmation, a read-only session is not offered it.
+  {
+    const mctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const mp = await mctx.newPage();
+    mp.on('pageerror', e => errors.push(String(e)));
+    const dryRunBodies = [];
+    const resetBodies = [];
+    mp.on('request', req => {
+      if (/\/api\/triggers\/[^/]+\/dryrun$/.test(req.url())) dryRunBodies.push(req.postDataJSON());
+      if (/\/api\/triggers\/[^/]+\/reset$/.test(req.url())) resetBodies.push(req.postDataJSON());
+    });
+    await mp.goto(base + '/dev-login');
+    await mp.waitForSelector('#workspace:not(.hidden)');
+    await mp.click('.tab[data-kind="triggers"]');
+    await mp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await mp.waitForSelector('#detail h2:has-text("on-join")');
+
+    const order = await mp.evaluate(() => Array.from(document.querySelectorAll('#detail details')).map(d => d.id).filter(id => id === 'dryrun-fold' || id === 'history-fold'));
+    check(order.join() === 'dryrun-fold,history-fold', 'a trigger has a Dry run section just above Recent runs', JSON.stringify(order));
+    check(!(await mp.evaluate(() => document.getElementById('dryrun-fold').open)) && await mp.locator('#dryrun-event').count() === 0,
+      'the Dry run section is folded at first and builds nothing until opened');
+    await mp.click('#dryrun-fold > summary');
+    await mp.waitForSelector('#dryrun-event');
+    const events = await mp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-event option')).map(o => o.value));
+    check(events[0] === 'join' && events[events.length - 1] === '', 'the event list starts with the trigger\'s own event and ends with "no event"', JSON.stringify(events));
+    const labels = await mp.evaluate(() => ['dryrun-event', 'dryrun-player', 'dryrun-server', 'dryrun-permissions', 'dryrun-auth', 'dryrun-online', 'dryrun-firstjoin']
+      .every(id => !!document.querySelector('label[for="' + id + '"], label[for="' + id + '-control"]')));
+    check(labels, 'every dry-run field has a label (the event\'s is on its styled select)');
+
+    await mp.fill('#dryrun-player', 'Alex');
+    await mp.fill('#dryrun-server', 'lobby');
+    await mp.fill('#dryrun-permissions', 'network.vip, network.staff');
+    await mp.click('#dryrun-run');
+    await mp.waitForSelector('#dryrun-result .dryrun-verdict');
+    const sent = dryRunBodies[dryRunBodies.length - 1] || {};
+    check(sent.event === 'join' && sent.player === 'Alex' && sent.server === 'lobby' && JSON.stringify(sent.permissions) === '["network.vip","network.staff"]' && !('auth' in sent),
+      'only the facts filled in are sent, permissions as a list', JSON.stringify(sent));
+    const verdict = await mp.locator('#dryrun-result .dryrun-verdict .badge').innerText();
+    const trace = await mp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-result .dryrun-line')).map(li => ({
+      badge: (li.querySelector('.badge') || {}).textContent || '', text: (li.querySelector('.dryrun-text') || {}).textContent || '', indent: li.style.marginLeft })));
+    check(verdict === 'Would run' && /saved/i.test(await mp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the verdict says it would run, and from the trigger as saved', verdict);
+    check(trace.length >= 2 && trace[0].badge === 'pass' && trace.some(line => line.badge === 'would run' && line.indent === '16px'),
+      'the trace lists each check and each action that would run, indented by depth', JSON.stringify(trace));
+    check(/nothing ran/i.test(await mp.locator('#dryrun-result').innerText()), 'it says nothing ran');
+
+    await mp.selectOption('#dryrun-event', '');
+    await mp.click('#dryrun-run');
+    await mp.waitForFunction(() => /Cannot tell/.test((document.querySelector('#dryrun-result .dryrun-verdict') || {}).textContent || ''));
+    check(!('event' in (dryRunBodies[dryRunBodies.length - 1] || {})) && /Only the assumed facts/.test(await mp.locator('#dryrun-result .dryrun-notes').innerText()),
+      'without an event it cannot tell, and the notes are listed');
+
+    await mp.evaluate(axeSource);
+    const axeDry = await mp.evaluate(async () => await axe.run(document.getElementById('dryrun-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axeDry.violations.length === 0, 'axe: no WCAG A/AA violation in Dry run',
+      axeDry.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+
+    // Recent runs: a player's name opens their runs across every trigger
+    await mp.click('#history-fold > summary');
+    await mp.waitForSelector('#history-body .history-row');
+    const link = mp.locator('#history-body .history-player-link', { hasText: 'Alex' }).first();
+    check(await link.count() === 1 && /Runs of Alex across every trigger/.test(await link.getAttribute('title')), 'a player\'s name is a button to their runs');
+    await link.click();
+    await mp.waitForSelector('#history-body .history-player-title');
+    check(/Runs of Alex, every trigger/.test(await mp.locator('#history-body .history-player-title').innerText()), 'the player view names the player');
+    const playerRows = await mp.evaluate(() => Array.from(document.querySelectorAll('#history-body .history-row')).map(r => ({
+      trigger: (r.querySelector('.history-trigger') || {}).textContent || '', player: !!r.querySelector('.history-player') })));
+    check(playerRows.length === 3 && playerRows.map(r => r.trigger).join() === 'on-join,on-first-join,on-join' && playerRows.every(r => !r.player),
+      'each row names its trigger instead of the player', JSON.stringify(playerRows));
+
+    // clearing the counters asks first; Keep them sends nothing
+    await mp.click('#history-body .history-reset');
+    await mp.waitForSelector('.confirm-dialog');
+    check(/Clear this player's counters\?/.test(await mp.locator('#confirm-dialog-title').innerText())
+      && /Alex can run on-join again/.test(await mp.locator('#confirm-dialog-message').innerText()), 'clearing the counters asks first and says what it does');
+    await mp.click('.confirm-dialog button:has-text("Keep them")');
+    await mp.waitForTimeout(200);
+    check(resetBodies.length === 0 && await mp.locator('.confirm-dialog').count() === 0, 'Keep them closes the question and sends nothing');
+    await mp.click('#history-body .history-reset');
+    await mp.click('.confirm-dialog button:has-text("Clear the counters")');
+    await mp.waitForFunction(() => /counters for on-join are cleared/.test((document.getElementById('toasts') || {}).textContent || ''));
+    check(resetBodies.length === 1 && resetBodies[0].player === 'Alex', 'Clear the counters posts the player to the trigger\'s reset', JSON.stringify(resetBodies));
+
+    const axePlayer = await mp.evaluate(async () => await axe.run(document.getElementById('history-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
+    check(axePlayer.violations.length === 0, 'axe: no WCAG A/AA violation in a player\'s runs',
+      axePlayer.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
+
+    await mp.click('#history-body .history-back');
+    await mp.waitForSelector('#history-body .history-player-link');
+    check(await mp.locator('#history-body .history-player-title').count() === 0, 'Back returns to the trigger\'s runs');
+    await mctx.close();
+
+    // a read-only session can dry-run and open a player's runs, but is not offered the reset
+    const rctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const rp = await rctx.newPage();
+    rp.on('pageerror', e => errors.push(String(e)));
+    await rp.goto(base + '/dev-login?role=viewer');
+    await rp.waitForSelector('#workspace:not(.hidden)');
+    await rp.click('.tab[data-kind="triggers"]');
+    await rp.locator('#list').getByText('on-join', { exact: true }).first().click();
+    await rp.waitForSelector('#detail h2:has-text("on-join")');
+    // the folds stay as they were left in this browser's state; open them if they are closed
+    if (!(await rp.evaluate(() => document.getElementById('dryrun-fold').open))) await rp.click('#dryrun-fold > summary');
+    await rp.waitForSelector('#dryrun-run');
+    await rp.click('#dryrun-run');
+    await rp.waitForSelector('#dryrun-result .dryrun-verdict');
+    check(/Would run/.test(await rp.locator('#dryrun-result .dryrun-verdict').innerText()), 'a read-only session can dry-run');
+    if (!(await rp.evaluate(() => document.getElementById('history-fold').open))) await rp.click('#history-fold > summary');
+    await rp.waitForSelector('#history-body .history-player-link');
+    await rp.locator('#history-body .history-player-link', { hasText: 'Alex' }).first().click();
+    await rp.waitForSelector('#history-body .history-player-title');
+    check(await rp.locator('#history-body .history-reset').count() === 0, 'a read-only session is not offered the reset');
+    await rctx.close();
+  }
+
   // ---- M24: the Backups timeline's dots sit on its line (current, plain, selected and pinned), in both themes ----
   for (const scheme of ['dark', 'light']) {
     const bctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme });

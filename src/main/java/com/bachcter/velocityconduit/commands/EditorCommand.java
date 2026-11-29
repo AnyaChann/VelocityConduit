@@ -75,6 +75,8 @@ public final class EditorCommand {
 
    /** M14 drafts/review views, M8-F1 diff/flow preview and M9-F2 dry run; see the nested {@code DraftReviewRoutes}. */
    private final DraftReviewRoutes draftReviewRoutes = new DraftReviewRoutes(this);
+   /** M30: the YAML files themselves (create, rename, delete), the twin of Weditor's file actions. */
+   private final FileRoutes fileRoutes = new FileRoutes(this);
    static final String EXPORT_FOLDER = "plugins/velocityconduit/";
 
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
@@ -123,6 +125,9 @@ public final class EditorCommand {
          .then(LiteralArgumentBuilder.<CommandSource>literal("search").then(this.search()))
          .then(LiteralArgumentBuilder.<CommandSource>literal("show").then(this.show()))
          .then(this.simple("new", "name", this::create))
+         .then(this.newInFile())
+         .then(this.files())
+         .then(this.file())
          .then(this.two("copy", "source", "name", this::copy))
          .then(this.two("rename", "from", "to", this::rename))
          .then(this.simple("enable", "name", (source, actor, kind, name) -> this.setEnabled(source, actor, kind, name, true)))
@@ -159,6 +164,97 @@ public final class EditorCommand {
             )
             .then(this.trigger())
             .then(this.backups());
+   }
+
+   /** M30: {@code editor new <kind> <name> <file>}: a new definition inside one YAML file (merged with {@code new}). */
+   private LiteralArgumentBuilder<CommandSource> newInFile() {
+      return LiteralArgumentBuilder.<CommandSource>literal("new")
+         .then(
+            this.kindArg().then(
+               RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
+                     .suggests(this.fileSuggestions())
+                     .executes(context -> {
+                        DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+                        return kind == null ? 1 : this.fileRoutes.createIn(context.getSource(), kind,
+                           StringArgumentType.getString(context, "name"), StringArgumentType.getString(context, "file"));
+                     })
+               )
+            )
+         );
+   }
+
+   /** M30: {@code editor files commands|triggers}: the YAML files of one kind. */
+   private LiteralArgumentBuilder<CommandSource> files() {
+      return LiteralArgumentBuilder.<CommandSource>literal("files")
+         .executes(context -> this.fileRoutes.files(context.getSource(), DraftTarget.Kind.COMMAND))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("commands").executes(context -> this.fileRoutes.files(context.getSource(), DraftTarget.Kind.COMMAND)))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> this.fileRoutes.files(context.getSource(), DraftTarget.Kind.TRIGGER)));
+   }
+
+   /** M30: {@code editor file create|rename|delete <kind> <file> ...}. */
+   private LiteralArgumentBuilder<CommandSource> file() {
+      return LiteralArgumentBuilder.<CommandSource>literal("file")
+         .then(LiteralArgumentBuilder.<CommandSource>literal("create").then(
+            this.kindArg().then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
+               .executes(context -> {
+                  DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+                  return kind == null ? 1 : this.fileRoutes.create(context.getSource(), kind, StringArgumentType.getString(context, "file"));
+               }))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("rename").then(
+            this.kindArg().then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word()).suggests(this.fileSuggestions())
+               .then(RequiredArgumentBuilder.<CommandSource, String>argument("to", StringArgumentType.word())
+                  .executes(context -> this.fileRename(context, null))
+                  .then(LiteralArgumentBuilder.<CommandSource>literal("confirm").then(
+                     RequiredArgumentBuilder.<CommandSource, String>argument("fingerprint", StringArgumentType.greedyString())
+                        .executes(context -> this.fileRename(context, StringArgumentType.getString(context, "fingerprint")))))))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("delete").then(
+            this.kindArg().then(RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word()).suggests(this.fileSuggestions())
+               .executes(context -> this.fileDelete(context, null))
+               .then(LiteralArgumentBuilder.<CommandSource>literal("confirm").then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("fingerprint", StringArgumentType.greedyString())
+                     .executes(context -> this.fileDelete(context, StringArgumentType.getString(context, "fingerprint"))))))));
+   }
+
+   private int fileRename(com.mojang.brigadier.context.CommandContext<CommandSource> context, String fingerprint) {
+      DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+      return kind == null ? 1 : this.fileRoutes.rename(context.getSource(), kind,
+         StringArgumentType.getString(context, "file"), StringArgumentType.getString(context, "to"), fingerprint);
+   }
+
+   private int fileDelete(com.mojang.brigadier.context.CommandContext<CommandSource> context, String fingerprint) {
+      DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));
+      return kind == null ? 1 : this.fileRoutes.delete(context.getSource(), kind, StringArgumentType.getString(context, "file"), fingerprint);
+   }
+
+   /** The YAML file names of the kind typed before, for tab completion. */
+   private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> fileSuggestions() {
+      return (context, builder) -> {
+         try {
+            DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
+            if (kind != null) {
+               this.browser.service().files().list(kind, List.of()).forEach(file -> builder.suggest(file.name()));
+            }
+         } catch (Exception ignored) {
+            // no suggestions
+         }
+         return builder.buildFuture();
+      };
+   }
+
+   /** M30: who is online for the chat condition test; set by the checks, else read from the proxy when asked. */
+   private volatile com.bachcter.velocityconduit.web.LiveFacts liveFacts;
+
+   public EditorCommand withLiveFacts(com.bachcter.velocityconduit.web.LiveFacts facts) {
+      this.liveFacts = facts;
+      return this;
+   }
+
+   com.bachcter.velocityconduit.web.LiveFacts liveFacts() {
+      if (this.liveFacts != null) {
+         return this.liveFacts;
+      }
+      return this.proxy == null ? com.bachcter.velocityconduit.web.LiveFacts.NONE : new com.bachcter.velocityconduit.ProxyLiveFacts(this.proxy);
    }
 
    /** {@code editor trigger <name> ...}: the M8d guided trigger, condition, chain and handler editor. */
@@ -202,7 +298,20 @@ public final class EditorCommand {
 
    /** {@code ... condition ...} / {@code ... proxy ...}: add, remove, group or clear a condition tree. */
    private LiteralArgumentBuilder<CommandSource> conditionBranch(String literal, boolean proxy) {
+      // M30: "test": the conditions against an online player (player conditions) or the online count (proxy ones)
+      LiteralArgumentBuilder<CommandSource> test = LiteralArgumentBuilder.<CommandSource>literal("test")
+         .executes(context -> this.triggerRoutes.conditionTest(context.getSource(), StringArgumentType.getString(context, "name"), proxy, null));
+      if (!proxy) {
+         test.then(RequiredArgumentBuilder.<CommandSource, String>argument("player", StringArgumentType.word())
+            .suggests((context, builder) -> {
+               this.liveFacts().players().forEach(builder::suggest);
+               return builder.buildFuture();
+            })
+            .executes(context -> this.triggerRoutes.conditionTest(context.getSource(), StringArgumentType.getString(context, "name"), false,
+               StringArgumentType.getString(context, "player"))));
+      }
       return LiteralArgumentBuilder.<CommandSource>literal(literal)
+         .then(test)
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("clear")
                .executes(context -> this.triggerRoutes.conditionMutate(
@@ -327,6 +436,21 @@ public final class EditorCommand {
                   RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
                       .executes(context -> this.backupRoutes.backupRestore(context.getSource(), StringArgumentType.getString(context, "id")))
                 )
+         )
+         // M30: pin a version so the automatic clean-up keeps it, or unpin it
+         .then(
+            LiteralArgumentBuilder.<CommandSource>literal("pin")
+               .then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
+                     .executes(context -> this.backupRoutes.backupPin(context.getSource(), StringArgumentType.getString(context, "id"), true))
+               )
+         )
+         .then(
+            LiteralArgumentBuilder.<CommandSource>literal("unpin")
+               .then(
+                  RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
+                     .executes(context -> this.backupRoutes.backupPin(context.getSource(), StringArgumentType.getString(context, "id"), false))
+               )
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("confirm")
@@ -1038,13 +1162,16 @@ public final class EditorCommand {
          root + " triggers [page]  - " + tr(source, "chat.usage.triggers"),
          root + " search <command|trigger> <text>  - " + tr(source, "chat.usage.search"),
          root + " show <command|trigger> <name>  - " + tr(source, "chat.usage.show"),
-         root + " new <command|trigger> <name>  - " + tr(source, "chat.usage.new"),
+         root + " new <command|trigger> <name> [file]  - " + tr(source, "chat.usage.new"),
+         root + " files commands|triggers  - " + tr(source, "chat.usage.files"),
+         root + " file create|rename|delete <command|trigger> <file> ...  - " + tr(source, "chat.usage.file"),
          root + " copy <command|trigger> <source> <name>  - " + tr(source, "chat.usage.copy"),
          root + " rename <command|trigger> <from> <to>  - " + tr(source, "chat.usage.rename"),
          "  " + tr(source, "chat.usage.prompts"),
          root + " enable|disable <command|trigger> <name>  - " + tr(source, "chat.usage.enable"),
          root + " delete <command|trigger> <name>  - " + tr(source, "chat.usage.delete"),
          root + " trigger <name>  - " + tr(source, "chat.usage.trigger"),
+         root + " trigger <name> condition test [player] | proxy test  - " + tr(source, "chat.usage.conditionTest"),
          root + " trigger <name> set <field> <value> | unset <field>",
          root + " trigger <name> condition|proxy add|remove|group|clear ...",
          root + " form command <name>  - " + tr(source, "chat.usage.form"),
@@ -1064,7 +1191,7 @@ public final class EditorCommand {
          root + " preview  - " + tr(source, "chat.usage.preview"),
          root + " dryrun [event <e>] [player <name>] [server <s>] [permission <node>] [auth <method>] [online <n>] [firstjoin <t|f>]",
          "  - " + tr(source, "chat.usage.dryrun"),
-         root + " backups  - " + tr(source, "chat.usage.backups"),
+         root + " backups  - " + tr(source, "chat.usage.backups") + "; " + root + " backups pin|unpin <id>",
          root + " confirm <token> | cancel <token> | drafts  - " + tr(source, "chat.usage.confirm")
       )) {
          source.sendMessage(Component.text(line, NamedTextColor.GRAY));

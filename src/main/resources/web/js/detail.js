@@ -344,7 +344,10 @@ function renderDetail(d) {
   }
   renderDependencyTree(d, state.kind, dependencyHost);
   // M20b: what happened to this trigger lately, fetched only while the section is open
-  if (state.kind === "triggers") detail.appendChild(historyFold(d.name));
+  if (state.kind === "triggers") {
+    detail.appendChild(dryRunFold(d)); // M30: a dry run beside the trigger, the twin of editor dryrun
+    detail.appendChild(historyFold(d.name));
+  }
 
   if (d.extraFields && d.extraFields.length) detail.appendChild(extraFields(d.extraFields));
   var note = (d.canEditHere ? "" : t("ui.renderDetail.readOnlyPreviewRendered"));

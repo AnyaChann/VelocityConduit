@@ -209,6 +209,28 @@ public class VelocityConduit {
       this.webServer.setProxyVersion(this.proxy.getVersion().getName(), this.proxy.getVersion().getVersion());
       // M20b: the "Recent runs" section beside a trigger
       this.webServer.setRunHistory(this.triggerManager.history(), () -> this.triggerManager.current().all());
+      // M30: Recent runs can show one player's runs and clear their counters, as /velocityconduit history and state do
+      this.webServer.setPlayerState(new com.bachcter.velocityconduit.web.PlayerState() {
+         @Override
+         public java.util.Optional<java.util.UUID> resolve(String nameOrId) {
+            try {
+               return java.util.Optional.of(java.util.UUID.fromString(nameOrId));
+            } catch (IllegalArgumentException notAUuid) {
+               // a name, below
+            }
+            java.util.Optional<com.velocitypowered.api.proxy.Player> online = VelocityConduit.this.proxy.getPlayer(nameOrId);
+            if (online.isPresent()) {
+               return java.util.Optional.of(online.get().getUniqueId());
+            }
+            java.util.List<java.util.UUID> known = VelocityConduit.this.stateStore.findByName(nameOrId);
+            return known.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(known.get(0));
+         }
+
+         @Override
+         public boolean resetTriggers(java.util.UUID player, String trigger) {
+            return VelocityConduit.this.stateStore.resetTriggers(player, trigger);
+         }
+      });
       this.webServer.setLanguages(this.configManager::getLanguages);
       // Removes long-gone players from the trigger state when state.prune-after is set. The setting is read on every
       // run, so a reload that changes it needs no rescheduling; with the default (off) a run does nothing.
@@ -254,6 +276,17 @@ public class VelocityConduit {
                               .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.maintainer", "name", "BachCter"), NamedTextColor.AQUA))
                         )
                   );
+                  // M30: report a bug, as from Weditor's About tab: a new issue with the versions filled in
+                  String issue = this.bugReportUrl();
+                  if (context.getSource() instanceof com.velocitypowered.api.proxy.ConsoleCommandSource) {
+                     context.getSource().sendMessage(Component.text("  " + com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.bugConsole", "url", URL + "/issues/new?labels=bug"), NamedTextColor.GRAY));
+                  } else {
+                     context.getSource().sendMessage(Component.text("  ")
+                        .append(Component.text("[" + com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.bug") + "]", NamedTextColor.GREEN)
+                           .decorate(net.kyori.adventure.text.format.TextDecoration.UNDERLINED)
+                           .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(issue))
+                           .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.bugHover"))))));
+                  }
                   return 1;
                })
          )
@@ -524,6 +557,25 @@ public class VelocityConduit {
 
    public ProxyServer getProxy() {
       return this.proxy;
+   }
+
+   /**
+    * M30: a new issue from the project's bug template with the environment filled in (the same report Weditor's About
+    * tab opens). English, the issue tracker's language. Nothing is sent: the reader's browser opens the page.
+    */
+   String bugReportUrl() {
+      String proxyText = this.proxy == null ? "-" : this.proxy.getVersion().getName() + " " + this.proxy.getVersion().getVersion();
+      String body = String.join("\n",
+         "## Describe the bug", "", "<!-- What happened, and what did you expect instead? -->", "",
+         "## Steps to reproduce", "", "1.", "2.", "3.", "",
+         "## Environment", "",
+         "- VelocityConduit version: " + VERSION,
+         "- Velocity version: " + proxyText,
+         "- Java version: " + System.getProperty("java.version") + " (" + System.getProperty("java.vendor") + ")",
+         "- Reported from: /velocityconduit info",
+         "- Relevant `config.yaml` / command / trigger YAML (if applicable):", "",
+         "## Logs", "", "<!-- Paste relevant proxy console output or `/velocityconduit debug` output. -->", "");
+      return URL + "/issues/new?labels=bug&body=" + java.net.URLEncoder.encode(body, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
    }
 
    public Path getDataDirectory() {

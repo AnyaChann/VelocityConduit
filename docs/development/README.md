@@ -35,3 +35,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M27: Settings that follow upgrades, and security reinforcement](../M27_UPGRADES_AND_HARDENING_SCOPE.md) — `config.yaml` migration on start, values inserted and never expanded, no injection into console commands, web headers.
 - [M28: Public Wiki](../M28_PUBLIC_WIKI_SCOPE.md) — the Wiki as a static site built from the sources ([wiki-site/](../../wiki-site/README.md)), and the relay's `/wiki`.
 - [M29: Floating Wiki](../M29_FLOATING_WIKI_SCOPE.md) — the Wiki in a movable window beside the editor, and how it shares the renderer with the Wiki tab.
+- [M30: Chat and Weditor parity](../M30_CHAT_WEDITOR_PARITY_SCOPE.md) — what each editor gained so both do the same, and what stays in one on purpose ([the matrix](../M13F_PARITY_MATRIX.md)).

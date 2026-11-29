@@ -30,9 +30,15 @@ The preview is descriptive only. It never sends a message, plays a sound or runs
 
 Problems found by the server are listed in Review and marked on the related field. A draft with errors cannot be applied. Drafts that contain privileged console or backend actions need the one-time `/velocityconduit weditor apply <code> confirm` command in the proxy console.
 
+## Dry run
+
+Above Recent runs, **Dry run** asks what would happen without anything happening. Choose one of the trigger's events (or none, to check only the conditions) and fill in what to assume: a player, a server, their permissions, a login method, how many players are online, whether it is their first visit. **Dry run** then says whether the trigger would run, lists each check with **pass** or **fail**, and the actions that would run. Nothing runs, nothing is sent and nothing is saved. It uses your unsaved changes to this trigger when you have some, otherwise the trigger as saved. From chat or the console, `/velocityconduit editor dryrun` does the same for your open draft.
+
 ## Recent runs
 
 A trigger's page ends with **Recent runs**: what happened to it lately, newest first. Each line says whether it **ran**, was **skipped** (with the reason: the condition that did not hold, as you wrote it; the cooldown; `once` / `max_times` used up; a server move that `from` / `to` did not ask for), **failed** (which action, and why) or had its chain **stopped**, for which player and on which event. The same decision repeated is one line with a count; hover the time to see when it first and last happened. With nothing recorded, the section says whether the trigger is loaded at all and which events it waits for.
+
+A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
 It is fetched when you open the section and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
 

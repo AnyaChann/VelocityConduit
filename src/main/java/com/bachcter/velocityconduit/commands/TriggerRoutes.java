@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
+import com.bachcter.velocityconduit.editor.ConditionProbe;
 import com.bachcter.velocityconduit.editor.ConditionTree;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.editor.DraftTarget;
@@ -273,6 +274,82 @@ final class TriggerRoutes {
             default -> throw new EditorBrowser.EditorOperationException(EditorCommand.tr(source, "chat.trigger.unknownAction", "action", action));
          };
       }, EditorCommand.tr(source, proxy ? "chat.editor.op.updateProxyConditions" : "chat.editor.op.updateConditions", "name", name));
+   }
+
+   /**
+    * M30: {@code editor trigger <name> condition test [player]} and {@code ... proxy test}: the chat twin of Weditor's
+    * "Test" beside the conditions. The trigger's conditions, from the person's open draft of it or else as saved, are
+    * checked against an online player (the one typing by default) or against the online count; nothing runs and
+    * nothing is opened. As in Weditor, the test assumes no first join and no login method.
+    */
+   int conditionTest(CommandSource source, String name, boolean proxy, String playerName) {
+      EditorActor actor = this.owner.actor(source);
+      Object tree;
+      try {
+         tree = this.owner.browser.conditionsOf(actor, name, proxy);
+      } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
+         return this.owner.error(source, Messages.render(source, e));
+      } catch (Exception e) {
+         return this.owner.error(source, EditorCommand.tr(source, "chat.trigger.test.failed", "error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+      }
+      if (tree == null || (tree instanceof List<?> list && list.isEmpty())) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(EditorCommand.tr(source, proxy ? "chat.trigger.test.noProxy" : "chat.trigger.test.none", "name", name), NamedTextColor.GRAY)));
+         return 1;
+      }
+
+      com.bachcter.velocityconduit.web.LiveFacts facts = this.owner.liveFacts();
+      var registry = this.owner.browser.registries().conditions();
+      ConditionProbe.Result result;
+      String subject;
+      if (proxy) {
+         int online = facts.onlinePlayers();
+         result = ConditionProbe.proxy(registry, tree, online);
+         subject = EditorCommand.tr(source, "chat.trigger.test.proxySubject", "online", online);
+      } else {
+         String who = playerName != null ? playerName
+            : source instanceof com.velocitypowered.api.proxy.Player player ? player.getUsername() : null;
+         if (who == null || who.isBlank()) {
+            return this.owner.error(source, EditorCommand.tr(source, "chat.trigger.test.choosePlayer", "command", this.owner.commandRoot(source) + " trigger " + name + " condition test <player>"));
+         }
+         var online = facts.player(who);
+         if (online.isEmpty()) {
+            return this.owner.error(source, EditorCommand.tr(source, "chat.trigger.test.notOnline", "player", who));
+         }
+         var player = online.get();
+         var context = new com.bachcter.velocityconduit.triggers.ConditionContext(
+            player.username(),
+            player.server() == null ? null : player.server().toLowerCase(Locale.ROOT),
+            null,
+            false,
+            player.permission(),
+            "",
+            player.id(),
+            player.protocol(),
+            player.locale(),
+            player.brand()
+         );
+         result = ConditionProbe.player(registry, tree, context);
+         subject = EditorCommand.tr(source, "chat.trigger.test.playerSubject", "player", player.username(), "server", player.server() == null ? "-" : player.server());
+      }
+
+      if (result.errorText() != null) {
+         return this.owner.error(source, Messages.render(source, result.errorText()));
+      }
+
+      source.sendMessage(Usefuls.PREFIX
+         .append(Component.text(EditorCommand.tr(source, "chat.trigger.test.heading", "name", name, "subject", subject) + " ", NamedTextColor.GOLD))
+         .append(Component.text(EditorCommand.tr(source, result.pass() ? "chat.trigger.test.pass" : "chat.trigger.test.fail"), result.pass() ? NamedTextColor.GREEN : NamedTextColor.RED)));
+      List<ConditionTree> rows = ConditionTree.fromList(tree, registry, proxy ? ConditionRegistry.Scope.PROXY : ConditionRegistry.Scope.PLAYER);
+      for (int i = 0; i < result.rows().size(); i++) {
+         boolean pass = result.rows().get(i);
+         String text = rows != null && i < rows.size() ? ConditionTree.describe(List.of(rows.get(i))) : "#" + (i + 1);
+         source.sendMessage(Component.text("  " + (pass ? "\u2714 " : "\u2718 "), pass ? NamedTextColor.GREEN : NamedTextColor.RED)
+            .append(Component.text(text, NamedTextColor.WHITE)));
+      }
+      if (!proxy) {
+         source.sendMessage(Component.text("  " + EditorCommand.tr(source, "chat.trigger.test.assumed"), NamedTextColor.DARK_GRAY));
+      }
+      return 1;
    }
 
    /** Builds a leaf condition from a chat value with the registry's grammar; the parser still validates the result. */
