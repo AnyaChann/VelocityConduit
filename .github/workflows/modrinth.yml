@@ -5,6 +5,8 @@
 # Set up once (docs/modrinth/README.md): the repository secret MODRINTH_TOKEN (a Modrinth personal access token
 # with "Create versions", "Read versions", "Write versions", "Read projects" and "Write projects") and the variable
 # MODRINTH_PROJECT_ID (the project's ID or slug). Until both are set this does nothing, and says so.
+# The optional variable MODRINTH_VERSION_TYPE (release, beta or alpha) sets every version's channel: beta for the
+# open beta.
 name: Modrinth
 
 on:
@@ -46,6 +48,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+          MODRINTH_VERSION_TYPE: ${{ vars.MODRINTH_VERSION_TYPE }}
         run: |
           set -euo pipefail
           if [ -z "${MODRINTH_TOKEN:-}" ] || [ -z "${MODRINTH_PROJECT_ID:-}" ]; then

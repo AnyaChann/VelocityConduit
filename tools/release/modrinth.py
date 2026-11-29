@@ -13,6 +13,9 @@ Environment:
   JAR                  the jar to upload
   RELEASE_JSON         `gh release view <tag> --json name,body,isPrerelease` of that release
   DESCRIPTION          the page text (optional; docs/modrinth/DESCRIPTION.md)
+  MODRINTH_VERSION_TYPE  release, beta or alpha for every version (optional; the open beta sets beta). Without it a
+                       version with a "-" (1.7.0-beta.1) is a beta and any other a release. A version already on
+                       Modrinth is changed to it too.
   MODRINTH_API         another API base, for example https://staging-api.modrinth.com/v2 (optional)
 
 With --dry-run nothing is written: it prints what it would send (it still reads Modrinth's list of game versions).
@@ -100,6 +103,11 @@ def main():
     description_path = os.environ.get("DESCRIPTION", "")
 
     prerelease = bool(release.get("isPrerelease"))
+    channel = os.environ.get("MODRINTH_VERSION_TYPE", "").strip().lower()
+    if channel and channel not in ("release", "beta", "alpha"):
+        raise SystemExit("::error::MODRINTH_VERSION_TYPE is '%s'; it can be release, beta or alpha" % channel)
+    if not channel:
+        channel = ("alpha" if "alpha" in version else "beta") if prerelease else "release"
     data = {
         "project_id": project or "<project>",
         "name": release.get("name") or "VelocityConduit " + version,
@@ -107,7 +115,7 @@ def main():
         "changelog": release.get("body") or "",
         "dependencies": [],
         "game_versions": game_versions(version),
-        "version_type": ("alpha" if "alpha" in version else "beta") if prerelease else "release",
+        "version_type": channel,
         "loaders": ["velocity"],
         "featured": False,
         "status": "listed",
@@ -130,6 +138,12 @@ def main():
     if found:
         version_id = found.get("id")
         print("::notice::Modrinth already has %s; nothing uploaded." % version)
+        # the channel follows MODRINTH_VERSION_TYPE, so the open beta (and its end) reaches versions already there
+        if found.get("version_type") != channel:
+            status, _ = call("PATCH", "/version/%s" % version_id, version, token, json.dumps({"version_type": channel}).encode("utf-8"),
+                             "application/json", soft=True)
+            if status < 300:
+                print("::notice::%s is now a %s version." % (version, channel))
     else:
         with open(jar, "rb") as handle:
             content = handle.read()

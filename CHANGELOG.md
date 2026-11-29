@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Open beta, and on Modrinth.** VelocityConduit is published on Modrinth as an open beta: each release goes there
+  in the beta channel, and the README and the Modrinth page say so. Please report anything odd.
+
 ## 1.6.1 — Dry runs that read plainly (Release, 2026-11-29)
 
 The dry runs of commands and triggers explain themselves: why a line does not fit, which fact is still to assume, and whose permissions are assumed. Typing into a dry run no longer counts as unsaved input.

@@ -1,5 +1,7 @@
 **Custom commands and automatic triggers for your Velocity proxy, built in a web editor instead of a YAML file, and never able to break what is running.**
 
+> 🧪 **Open beta.** VelocityConduit is feature-complete and tested on every change, but it is new to public networks and may still have bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [report anything odd](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md): every report helps.
+
 ![Weditor, the built-in web editor, with the "welcome" command open: the Explorer lists the command files and the editor shows its actions in order](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-commands.png)
 
 ## Why VelocityConduit?

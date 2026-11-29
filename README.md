@@ -6,6 +6,8 @@ Custom commands and automatic triggers for your Velocity proxy. Write them in YA
 
 **Current version:** `1.6.1` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
+> **Open beta.** VelocityConduit is feature-complete and tested by an automated suite on every change, but it is new to public servers and may still have bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) when something looks wrong.
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-commands-light.png">
   <img src="docs/images/weditor-commands.png" alt="Weditor, the built-in web editor, with the &quot;welcome&quot; command open: the Explorer on the left lists command files, and the editor shows its six actions in order">

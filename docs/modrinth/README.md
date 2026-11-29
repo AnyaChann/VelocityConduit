@@ -46,6 +46,15 @@ What each version gets (set by `tools/release/modrinth.py`): loader **Velocity**
 release from 1.7.2 on**, read from Modrinth when it runs (Velocity proxies them all); version type *release*, or *beta*
 for a version with a `-` (`1.7.0-beta.1`); no dependencies (VeloAuth is optional and not on Modrinth).
 
+## The open beta
+
+While VelocityConduit is in open beta, the repository **variable** `MODRINTH_VERSION_TYPE` is `beta`: every version
+goes to Modrinth's beta channel, and running the Modrinth workflow again for a version already there moves it to
+that channel too. The page ([DESCRIPTION.md](DESCRIPTION.md)) and the [README](../../README.md) say *Open beta* at the top.
+
+To leave the beta: set `MODRINTH_VERSION_TYPE` to `release` (or delete it: then a version with a `-` is a beta and
+any other a release), remove the *Open beta* lines from DESCRIPTION.md and the README, and release a version.
+
 ## Before going public
 
 - **The relay and the Wiki are on a temporary domain** (`relay.2c2tmc.io.vn`, `wiki.2c2tmc.io.vn`). The page says so
