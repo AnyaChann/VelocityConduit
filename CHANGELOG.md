@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.6.0 — A dry run for commands (Release, 2026-11-29)
+
+Commands get a dry run: type what a player would type and see what happens, nothing runs. A command whose last parameter is optional can now be used without it.
+
 - **Dry run for commands.** Beside each command in Weditor, and from chat with
   `/velocityconduit editor dryrun … line /<command> …`: type what a player would type, and optionally who, on which
   server and with which permissions. The line is read by the very command tree the proxy registers, so the dry run
