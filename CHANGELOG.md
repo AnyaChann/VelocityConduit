@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.6.1 — Dry runs that read plainly (Release, 2026-11-29)
+
+The dry runs of commands and triggers explain themselves: why a line does not fit, which fact is still to assume, and whose permissions are assumed. Typing into a dry run no longer counts as unsaved input.
+
 - **A command's dry run reads more plainly.** A line that does not fit says why in words (what is still missing, what
   is left over, which subcommands there are) instead of the parser's "Unknown command at position 15". The player
   field is who types the line, apart from the line's own arguments, and their permissions are a choice: every
