@@ -36,6 +36,22 @@ public interface ConduitApi {
    History history();
 
    /**
+    * Starting the triggers the admin marked {@code external: true}, for your plugin.
+    *
+    * @param plugin your plugin's main instance (usually {@code this})
+    * @throws IllegalArgumentException when {@code plugin} is not a plugin instance known to Velocity, or is VelocityConduit
+    */
+   Triggers triggers(Object plugin);
+
+   /**
+    * Player variables: read any, write your plugin's own.
+    *
+    * @param plugin your plugin's main instance (usually {@code this})
+    * @throws IllegalArgumentException when {@code plugin} is not a plugin instance known to Velocity, or is VelocityConduit
+    */
+   PlayerVariables variables(Object plugin);
+
+   /**
     * Your plugin's handle for adding to VelocityConduit's vocabulary. Call it during the proxy's
     * {@code ProxyInitializeEvent}, from a handler at any order but {@code PostOrder.LAST}, or from your plugin's
     * constructor: VelocityConduit builds its vocabulary in its own {@code LAST} handler, and the window closes there.

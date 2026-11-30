@@ -36,6 +36,27 @@ triggers:
 - **Trigger đích từ chối chạy vì điều kiện hoặc thời gian chờ:** plugin thử lại `chain.retries` lần, mỗi lần cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
 - **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Vì vậy, hãy đặt `once` và `max_times` ở trigger đầu chuỗi chứ không đặt ở một trigger giữa chuỗi.
 
+## Được plugin khác khởi chạy
+
+Một trigger lắng nghe `chain` và có `external: true` (**Plugin khác có thể khởi động** trong trình chỉnh sửa) cũng có
+thể được một plugin khác trên proxy khởi chạy qua API của VelocityConduit, cho một người chơi đang online. Ngoài ra
+không có gì thay đổi: điều kiện, thời gian chờ, `once` và `max_times` của nó vẫn áp dụng, và nó là trigger đầu tiên
+của một chuỗi riêng. Không có `external: true` thì không plugin nào khởi chạy được nó.
+
+```yaml
+triggers:
+  daily-reward:
+    on: chain
+    external: true
+    cooldown: 20h
+    actions:
+      - type: message
+        message: "<gold>Đã nhận phần thưởng hằng ngày!"
+```
+
+**Lần chạy gần đây** và `/velocityconduit history` ghi tên plugin đã khởi chạy nó. Một plugin cũng có thể xoá thời
+gian chờ và bộ đếm của người chơi cho trigger như vậy, nhưng không cho trigger nào khác.
+
 ## Vòng lặp
 
 Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một trigger khác dẫn ngược về nó. Khi một trigger trong vòng từ chối chạy, vòng quay về trigger đầu tiên; nếu trigger đó cũng từ chối, vòng lặp kết thúc mà không báo gì. Một vòng lặp không có gì chặn lại sẽ chạy cho tới khi chạm `chain.max-runs`; hãy thêm một bước `delay` để nó chạy chậm lại.

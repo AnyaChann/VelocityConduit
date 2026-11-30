@@ -177,7 +177,7 @@ public final class M32ApiCheck {
       check(service.registrar(questsPlus) == quests, "asking again gives the same registrar");
       check(throwsWith(() -> service.registrar(new Object()), IllegalArgumentException.class, "not a plugin instance"),
          "an object Velocity does not know as a plugin is refused");
-      check(throwsWith(() -> service.registrar(self), IllegalArgumentException.class, "does not register into itself"),
+      check(throwsWith(() -> service.registrar(self), IllegalArgumentException.class, "does not use its own API"),
          "VelocityConduit itself is refused");
       check(throwsWith(() -> service.registrar(null), NullPointerException.class, null), "null is refused");
       service.registrar(vote);

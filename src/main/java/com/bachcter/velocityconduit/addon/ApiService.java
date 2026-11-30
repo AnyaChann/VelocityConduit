@@ -7,13 +7,26 @@ import com.bachcter.velocityconduit.api.Definitions;
 import com.bachcter.velocityconduit.api.History;
 import com.bachcter.velocityconduit.api.HistoryQuery;
 import com.bachcter.velocityconduit.api.IntegrationInfo;
+import com.bachcter.velocityconduit.api.PlayerVariables;
 import com.bachcter.velocityconduit.api.RunRecord;
+import com.bachcter.velocityconduit.api.RunResult;
 import com.bachcter.velocityconduit.api.TriggerInfo;
+import com.bachcter.velocityconduit.api.Triggers;
+import com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent;
+import com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent;
 import com.bachcter.velocityconduit.api.event.ConduitReadyEvent;
+import com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.integration.IntegrationReport;
+import com.bachcter.velocityconduit.state.PlayerVars;
+import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.triggers.TriggerManager;
 import com.bachcter.velocityconduit.types.BaseCommand;
+import com.velocitypowered.api.proxy.Player;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.LongSupplier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,13 +49,18 @@ public final class ApiService implements ConduitApi {
    /** The API's major version (see {@link ConduitApi#apiVersion()}). */
    public static final int API_VERSION = 1;
 
-   /** Where the reads come from once the plugin has started. Each supplier reads the live value at the time of the call. */
+   /**
+    * Where the API reads and acts once the plugin has started. Each supplier reads the live value at the time of the
+    * call. {@code runtime} and {@code store} (M32b) may be null for a read-only use (a check of the reads alone).
+    */
    public record Live(
       Supplier<List<BaseCommand>> commands,
       Supplier<Map<String, List<BaseCommand>>> subcommands,
       Supplier<List<Trigger>> triggers,
       Supplier<List<IntegrationReport>> integrations,
-      RunHistory history
+      RunHistory history,
+      TriggerManager runtime,
+      StateStore store
    ) {
       public Live {
          Objects.requireNonNull(commands, "commands");
@@ -51,6 +69,21 @@ public final class ApiService implements ConduitApi {
          Objects.requireNonNull(integrations, "integrations");
          Objects.requireNonNull(history, "history");
       }
+
+      /** The reads only. */
+      public Live(
+         Supplier<List<BaseCommand>> commands, Supplier<Map<String, List<BaseCommand>>> subcommands, Supplier<List<Trigger>> triggers,
+         Supplier<List<IntegrationReport>> integrations, RunHistory history
+      ) {
+         this(commands, subcommands, triggers, integrations, history, null, null);
+      }
+   }
+
+   /** Why the definitions were loaded (M32b), as {@link ConduitDefinitionsLoadEvent.Cause}. */
+   public enum LoadCause {
+      STARTUP,
+      RELOAD,
+      EDITOR
    }
 
    private final String pluginVersion;
@@ -58,6 +91,8 @@ public final class ApiService implements ConduitApi {
    private final Consumer<Object> events;
    private final Definitions definitions = new LiveDefinitions();
    private final History history = new LiveHistory();
+   private final LongSupplier clock;
+   private final RateLimit runs;
    /** Null until {@link #ready}, and again after {@link #stop}. */
    private volatile Live live;
 
@@ -68,9 +103,16 @@ public final class ApiService implements ConduitApi {
     * @param events        posts an event without waiting for it ({@code EventManager.fireAndForget})
     */
    public ApiService(String pluginVersion, String selfId, Function<Object, Optional<String>> pluginIdOf, Consumer<Object> events) {
+      this(pluginVersion, selfId, pluginIdOf, events, System::currentTimeMillis);
+   }
+
+   /** @param clock milliseconds, for the rate limit and the time of a decision posted as an event */
+   public ApiService(String pluginVersion, String selfId, Function<Object, Optional<String>> pluginIdOf, Consumer<Object> events, LongSupplier clock) {
       this.pluginVersion = Objects.requireNonNull(pluginVersion, "pluginVersion");
       this.window = new AddonWindow(pluginIdOf, selfId);
       this.events = Objects.requireNonNull(events, "events");
+      this.clock = Objects.requireNonNull(clock, "clock");
+      this.runs = new RateLimit(Triggers.MAX_RUNS_PER_SECOND, 1000L, clock);
    }
 
    @Override
@@ -118,6 +160,47 @@ public final class ApiService implements ConduitApi {
       return this.window.registrar(plugin);
    }
 
+   @Override
+   public Triggers triggers(Object plugin) {
+      return new PluginTriggers(this.window.idOf(plugin));
+   }
+
+   @Override
+   public PlayerVariables variables(Object plugin) {
+      String id = this.window.idOf(plugin);
+      String namespace = AddonWindow.namespaceOf(id);
+      // from now on this plugin's variables have a pool of their own
+      PlayerVars.claimNamespace(namespace);
+      return new PluginVariables(namespace);
+   }
+
+   // ---------------------------------------------------------------- M32b: events out
+
+   /** A decision the run history recorded (its listener calls this); posted as {@link ConduitTriggerRunEvent}. */
+   public void triggerDecision(String trigger, UUID playerId, String player, String event, RunHistory.Outcome outcome, Text detail) {
+      long now = this.clock.getAsLong();
+      RunRecord record = ApiViews.run(new RunHistory.Entry(now, now, 1, trigger, playerId, player, event, outcome, detail));
+      Object plugin = detail == null ? null : switch (detail.key() == null ? "" : detail.key()) {
+         case "runtime.history.ran.external", "runtime.history.skipped.external", "runtime.history.skipped.notExternal" -> detail.params().get("plugin");
+         default -> null;
+      };
+      this.events.accept(new ConduitTriggerRunEvent(record, plugin == null ? null : String.valueOf(plugin)));
+   }
+
+   /** A player used a command definition (the executor every registered command runs through calls this). */
+   public void commandUsed(String command, String subcommand, Player player, String line) {
+      String typed = line == null ? "" : line.startsWith("/") ? line.substring(1) : line;
+      int space = typed.indexOf(' ');
+      String label = space < 0 ? typed : typed.substring(0, space);
+      this.events.accept(new ConduitCommandUseEvent(command, subcommand, player, label.isEmpty() ? command : label, typed));
+   }
+
+   /** The definitions were loaded; posted as {@link ConduitDefinitionsLoadEvent}. */
+   public void definitionsLoaded(LoadCause cause, boolean applied, int commands, int triggers, int errors, int warnings) {
+      this.events.accept(new ConduitDefinitionsLoadEvent(
+         ConduitDefinitionsLoadEvent.Cause.valueOf(cause.name()), applied, commands, triggers, errors, warnings));
+   }
+
    /** Closes the registration window. Called first in the {@code PostOrder.LAST} start-up handler, before the registries are built. */
    public void closeRegistrations() {
       this.window.close();
@@ -150,6 +233,134 @@ public final class ApiService implements ConduitApi {
    public void stop() {
       this.window.close();
       this.live = null;
+   }
+
+   private Live readyOrThrow() {
+      Live now = this.live;
+      if (now == null) {
+         throw new IllegalStateException("VelocityConduit has not loaded its definitions yet (wait for ConduitReadyEvent) or is stopping");
+      }
+
+      return now;
+   }
+
+   /** M32b: one plugin's handle for the triggers the admin marked external. */
+   private final class PluginTriggers implements Triggers {
+      private final String plugin;
+
+      private PluginTriggers(String plugin) {
+         this.plugin = plugin;
+      }
+
+      @Override
+      public CompletableFuture<RunResult> run(String trigger, Player player) {
+         Objects.requireNonNull(trigger, "trigger");
+         Objects.requireNonNull(player, "player");
+         Live now = ApiService.this.readyOrThrow();
+         if (now.runtime() == null) {
+            throw new IllegalStateException("VelocityConduit's trigger runtime is not available");
+         }
+
+         if (!ApiService.this.runs.tryTake(this.plugin)) {
+            // not recorded: the history would fill with them
+            return CompletableFuture.completedFuture(
+               ApiViews.result(TriggerManager.ExternalStatus.REFUSED, Text.of("runtime.api.rateLimit", "plugin", this.plugin, "max", MAX_RUNS_PER_SECOND)));
+         }
+
+         return now.runtime().runExternal(trigger, player, this.plugin).thenApply(run -> ApiViews.result(run.status(), run.reason()));
+      }
+
+      @Override
+      public boolean resetCounters(UUID player, String trigger) {
+         Objects.requireNonNull(player, "player");
+         Objects.requireNonNull(trigger, "trigger");
+         Live now = ApiService.this.live;
+         return now != null && now.runtime() != null && now.runtime().resetExternal(player, trigger);
+      }
+
+      @Override
+      public String toString() {
+         return "Triggers[" + this.plugin + "]";
+      }
+   }
+
+   /** M32b: one plugin's view of the player variables: reads any, writes its own namespace. */
+   private final class PluginVariables implements PlayerVariables {
+      private final String namespace;
+
+      private PluginVariables(String namespace) {
+         this.namespace = namespace;
+      }
+
+      @Override
+      public String namespace() {
+         return this.namespace;
+      }
+
+      @Override
+      public Optional<String> get(UUID player, String name) {
+         Objects.requireNonNull(player, "player");
+         Objects.requireNonNull(name, "name");
+         Live now = ApiService.this.live;
+         return now == null || now.store() == null ? Optional.empty() : Optional.ofNullable(now.store().var(player, name));
+      }
+
+      @Override
+      public Map<String, String> all(UUID player) {
+         Objects.requireNonNull(player, "player");
+         Live now = ApiService.this.live;
+         return now == null || now.store() == null ? Map.of() : Map.copyOf(now.store().vars(player));
+      }
+
+      @Override
+      public void set(UUID player, String name, String value) {
+         Objects.requireNonNull(player, "player");
+         Objects.requireNonNull(value, "value");
+         this.checkName(name);
+         if (value.length() > MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("a variable's value is at most " + MAX_VALUE_LENGTH + " characters, not " + value.length());
+         }
+
+         PlayerVars.Change change = this.store().changeVar(player, name, PlayerVars.Op.SET, value);
+         if (!change.ok()) {
+            throw new IllegalStateException(change.reason() == null ? "the variable was not set" : change.reason().english());
+         }
+      }
+
+      @Override
+      public boolean remove(UUID player, String name) {
+         Objects.requireNonNull(player, "player");
+         this.checkName(name);
+         StateStore store = this.store();
+         boolean was = store.var(player, name) != null;
+         PlayerVars.Change change = store.changeVar(player, name, PlayerVars.Op.REMOVE, null);
+         return was && change.ok();
+      }
+
+      private StateStore store() {
+         Live now = ApiService.this.readyOrThrow();
+         if (now.store() == null) {
+            throw new IllegalStateException("VelocityConduit's state store is not available");
+         }
+
+         return now.store();
+      }
+
+      private void checkName(String name) {
+         Objects.requireNonNull(name, "name");
+         if (!name.startsWith(this.namespace + "_")) {
+            throw new IllegalArgumentException("'" + name + "' is not one of this plugin's variables: they start with " + this.namespace + "_");
+         }
+
+         if (!PlayerVars.validName(name)) {
+            throw new IllegalArgumentException("'" + name + "' is not a variable name: lower case letters, digits and _, at most 32 characters");
+         }
+      }
+
+      @Override
+      public String toString() {
+         return "PlayerVariables[" + this.namespace + "]";
+      }
    }
 
    private final class LiveDefinitions implements Definitions {

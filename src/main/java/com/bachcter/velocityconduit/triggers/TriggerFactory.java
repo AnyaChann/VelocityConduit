@@ -256,6 +256,12 @@ public final class TriggerFactory {
       List<String> commands = readCommands(section, where, problems);
       boolean cancel = readCancel(section, where, problems);
       boolean arguments = readFlag(section, "arguments", where, problems);
+      // M32b: another plugin may start this chain target through the API
+      boolean external = readFlag(section, "external", where, problems);
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.CHAIN_TARGET) && section.contains("external")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.externalOnlyChain"));
+      }
+
       List<String> packStatuses = readPackStatuses(section, where, problems);
       if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.COMMAND) && section.contains("arguments")) {
          problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.argumentsOnlyCommand"));
@@ -312,7 +318,7 @@ public final class TriggerFactory {
 
       return new Trigger(
          name, file, Collections.unmodifiableSet(on), from, to, condition, cooldownMillis, maxTimes, actions, everyMillis,
-         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses
+         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external
       );
    }
 

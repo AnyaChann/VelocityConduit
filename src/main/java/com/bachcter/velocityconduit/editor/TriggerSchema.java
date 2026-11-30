@@ -51,6 +51,7 @@ public final class TriggerSchema {
       CANCEL,
       ARGUMENTS,
       PACK_STATUS,
+      EXTERNAL,
       ONCE,
       MAX_TIMES,
       COOLDOWN,
@@ -250,6 +251,9 @@ public final class TriggerSchema {
             "Where it runs", false, false, when);
          case ARGUMENTS -> view(key, "Pass the arguments", "boolean", null,
             "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.",
+            "Where it runs", false, false, when);
+         case EXTERNAL -> view(key, "Other plugins may start it", "boolean", null,
+            "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
             "Where it runs", false, false, when);
          case PACK_STATUS -> view(key, "Answers", "list", "declined, failed",
             "The answers this trigger reacts to: loaded, declined, failed, discarded. Empty: every answer.",

@@ -1578,6 +1578,7 @@ diag:
     commandPatternInvalid: "'commands' nhận tên lệnh hoặc mẫu như spawn hay \"warp *\", không phải '{value}'"
     fieldCancelTrueFalse: "'cancel' phải là true hoặc false, nhận được '{value}'"
     argumentsOnlyCommand: "'arguments' chỉ áp dụng cho trigger có on: command; ở đây nó bị bỏ qua"
+    externalOnlyChain: "'external' chỉ áp dụng cho trigger có on: chain; ở đây nó bị bỏ qua"
     packStatusOnlyResourcePack: "'pack_status' chỉ áp dụng cho trigger có on: resource_pack; ở đây nó bị bỏ qua"
     packStatusInvalid: "pack_status '{value}' không phải một câu trả lời (hợp lệ: {valid})"
     fieldTrueFalse: "trường '{key}' phải là true hoặc false, không phải '{value}'"
@@ -1619,6 +1620,7 @@ diag:
     invalidWriteNumberUnit: "{field} không hợp lệ '{text}' (viết một số kèm đơn vị: {examples})"
     cancelBoolean: "cancel phải là true hoặc false"
     argumentsBoolean: "'arguments' là true hoặc false"
+    externalBoolean: "'external' là true hoặc false"
   editorBrowser:
     dryRunRead: "không đọc được trigger đã lưu: {error}"
     draftChangedYouSawRevision: "bản nháp đã thay đổi (bạn thấy bản sửa {expectedRevision}, giờ là bản sửa {currentRevision}); hãy làm mới trước khi sửa tiếp"
@@ -3225,6 +3227,9 @@ registry:
     pack_status:
       label: "Câu trả lời"
       help: "Các câu trả lời trigger này phản ứng: loaded, declined, failed, discarded. Để trống: mọi câu trả lời."
+    external:
+      label: "Plugin khác có thể khởi động"
+      help: "Một plugin khác trên proxy có thể khởi động trigger này cho người chơi qua API của VelocityConduit. Điều kiện và giới hạn của nó vẫn áp dụng. Tắt: chỉ các trigger khác khởi động nó."
   triggerGroup:
     where-it-runs:
       label: "Chạy ở đâu"
@@ -3767,12 +3772,15 @@ runtime:
       exception: "trigger dừng vì lỗi: {error}"
     ran:
       chain: "được gọi bởi '{caller}'"
+      external: "được plugin {plugin} khởi động"
     skipped:
       chainLoop: "{reason} (được gọi bởi '{caller}'; vòng lặp của nó bắt đầu lại hoặc kết thúc ở đây)"
       chainStopped: "{reason} (được gọi bởi '{caller}'); chuỗi dừng ở đây"
       conditions: "điều kiện không đạt: {condition}"
       cooldown: "đang trong thời gian chờ ({cooldown} giữa hai lần chạy)"
+      external: "{reason} (được plugin {plugin} khởi động)"
       maxTimes: "đã chạy {count}/{max} lần (once / max_times)"
+      notExternal: "plugin {plugin} yêu cầu khởi động, nhưng trigger này không có external: true"
       packStatus: "pack_status không có '{status}'"
       proxyConditions: "proxy_conditions không đạt ({players} người chơi online)"
       retry: "{reason} (được gọi bởi '{caller}'); thử lại sau {delay}"
@@ -3780,6 +3788,10 @@ runtime:
     stopped:
       limit: "đã chạm {limit} (được gọi bởi '{caller}'); phần còn lại của nhánh này không chạy"
       outOfStack: "chuỗi hết stack ở đây; hãy giảm chain.max-depth hoặc chain.max-runs"
+  api:
+    unknownTrigger: "không có trigger nào tên {trigger} đang được nạp"
+    playerOffline: "{player} không online"
+    rateLimit: "plugin {plugin} đã khởi động hơn {max} trigger trong một giây"
 log:
   lang:
     englishMissing: "thiếu văn bản giao diện tiếng Anh đi kèm; giao diện sẽ hiện tên khoá"

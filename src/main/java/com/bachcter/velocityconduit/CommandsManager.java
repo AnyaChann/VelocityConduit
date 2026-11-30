@@ -31,6 +31,10 @@ public class CommandsManager {
    private volatile Map<String, List<BaseCommand>> subcommands = Map.of();
 
    private final RegistrySet registries;
+   /** M32b: what the first load found, for the API's start-up ConduitDefinitionsLoadEvent. */
+   private final LoadReport startupReport;
+   /** M32b: told after every reload, with whether it came from {@code /velocityconduit reload} or an editor. */
+   private volatile java.util.function.BiConsumer<Boolean, LoadReport> reloadListener;
 
    public CommandsManager(VelocityConduit plugin, RegistrySet registries) {
       this.registries = registries;
@@ -43,6 +47,35 @@ public class CommandsManager {
       LoadReport report = this.load(true, problems);
       this.register(true);
       this.logStartupReport(report);
+      this.startupReport = report;
+   }
+
+   /** M32b: what the first load found. */
+   public LoadReport startupReport() {
+      return this.startupReport;
+   }
+
+   /** M32b: the one listener of reloads; its Boolean is true for a reload an editor made, false for the reload command. */
+   public void onReload(java.util.function.BiConsumer<Boolean, LoadReport> listener) {
+      this.reloadListener = listener;
+   }
+
+   /** M32b: a reload an editor makes (apply, restore, import, the rollback of a failed write). */
+   public LoadReport reloadForEditor() {
+      return this.told(true, this.reloadNow());
+   }
+
+   private LoadReport told(boolean editor, LoadReport report) {
+      java.util.function.BiConsumer<Boolean, LoadReport> listener = this.reloadListener;
+      if (listener != null) {
+         try {
+            listener.accept(editor, report);
+         } catch (RuntimeException ignored) {
+            // telling other plugins must never break a reload
+         }
+      }
+
+      return report;
    }
 
    /**
@@ -232,6 +265,10 @@ public class CommandsManager {
     * commands that are currently registered stay exactly as they were.
     */
    public LoadReport reload() {
+      return this.told(false, this.reloadNow());
+   }
+
+   private LoadReport reloadNow() {
       Problems problems = new Problems();
       ConfigManager configManager = this.plugin.getConfigManager();
       if (!configManager.reload(problems, false)) {

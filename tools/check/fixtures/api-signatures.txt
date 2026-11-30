@@ -10,6 +10,8 @@ type public interface com.bachcter.velocityconduit.api.ConduitApi
   method public abstract com.bachcter.velocityconduit.api.ConduitRegistrar com.bachcter.velocityconduit.api.ConduitApi.registrar(java.lang.Object)
   method public abstract com.bachcter.velocityconduit.api.Definitions com.bachcter.velocityconduit.api.ConduitApi.definitions()
   method public abstract com.bachcter.velocityconduit.api.History com.bachcter.velocityconduit.api.ConduitApi.history()
+  method public abstract com.bachcter.velocityconduit.api.PlayerVariables com.bachcter.velocityconduit.api.ConduitApi.variables(java.lang.Object)
+  method public abstract com.bachcter.velocityconduit.api.Triggers com.bachcter.velocityconduit.api.ConduitApi.triggers(java.lang.Object)
   method public abstract int com.bachcter.velocityconduit.api.ConduitApi.apiVersion()
   method public abstract java.lang.String com.bachcter.velocityconduit.api.ConduitApi.pluginVersion()
   method public abstract java.util.List<com.bachcter.velocityconduit.api.IntegrationInfo> com.bachcter.velocityconduit.api.ConduitApi.integrations()
@@ -66,6 +68,14 @@ type public static final enum com.bachcter.velocityconduit.api.IntegrationInfo$S
   field public static final com.bachcter.velocityconduit.api.IntegrationInfo$State com.bachcter.velocityconduit.api.IntegrationInfo$State.INCOMPATIBLE
   method public static com.bachcter.velocityconduit.api.IntegrationInfo$State com.bachcter.velocityconduit.api.IntegrationInfo$State.valueOf(java.lang.String)
   method public static com.bachcter.velocityconduit.api.IntegrationInfo$State[] com.bachcter.velocityconduit.api.IntegrationInfo$State.values()
+type public interface com.bachcter.velocityconduit.api.PlayerVariables
+  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_PER_PLUGIN = 16
+  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_VALUE_LENGTH = 256
+  method public abstract boolean com.bachcter.velocityconduit.api.PlayerVariables.remove(java.util.UUID,java.lang.String)
+  method public abstract java.lang.String com.bachcter.velocityconduit.api.PlayerVariables.namespace()
+  method public abstract java.util.Map<java.lang.String, java.lang.String> com.bachcter.velocityconduit.api.PlayerVariables.all(java.util.UUID)
+  method public abstract java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.PlayerVariables.get(java.util.UUID,java.lang.String)
+  method public abstract void com.bachcter.velocityconduit.api.PlayerVariables.set(java.util.UUID,java.lang.String,java.lang.String)
 type public interface com.bachcter.velocityconduit.api.RunRecord
   method public abstract com.bachcter.velocityconduit.api.RunRecord$Outcome com.bachcter.velocityconduit.api.RunRecord.outcome()
   method public abstract int com.bachcter.velocityconduit.api.RunRecord.count()
@@ -84,12 +94,54 @@ type public static final enum com.bachcter.velocityconduit.api.RunRecord$Outcome
   field public static final com.bachcter.velocityconduit.api.RunRecord$Outcome com.bachcter.velocityconduit.api.RunRecord$Outcome.STOPPED
   method public static com.bachcter.velocityconduit.api.RunRecord$Outcome com.bachcter.velocityconduit.api.RunRecord$Outcome.valueOf(java.lang.String)
   method public static com.bachcter.velocityconduit.api.RunRecord$Outcome[] com.bachcter.velocityconduit.api.RunRecord$Outcome.values()
+type public interface com.bachcter.velocityconduit.api.RunResult
+  method public abstract com.bachcter.velocityconduit.api.RunResult$Status com.bachcter.velocityconduit.api.RunResult.status()
+  method public abstract java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.RunResult.reason()
+  method public abstract java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.RunResult.reasonCode()
+type public static final enum com.bachcter.velocityconduit.api.RunResult$Status
+  field public static final com.bachcter.velocityconduit.api.RunResult$Status com.bachcter.velocityconduit.api.RunResult$Status.RAN
+  field public static final com.bachcter.velocityconduit.api.RunResult$Status com.bachcter.velocityconduit.api.RunResult$Status.REFUSED
+  field public static final com.bachcter.velocityconduit.api.RunResult$Status com.bachcter.velocityconduit.api.RunResult$Status.SKIPPED
+  method public static com.bachcter.velocityconduit.api.RunResult$Status com.bachcter.velocityconduit.api.RunResult$Status.valueOf(java.lang.String)
+  method public static com.bachcter.velocityconduit.api.RunResult$Status[] com.bachcter.velocityconduit.api.RunResult$Status.values()
 type public interface com.bachcter.velocityconduit.api.TriggerInfo
   method public abstract boolean com.bachcter.velocityconduit.api.TriggerInfo.proxyWide()
   method public abstract java.lang.String com.bachcter.velocityconduit.api.TriggerInfo.file()
   method public abstract java.lang.String com.bachcter.velocityconduit.api.TriggerInfo.name()
   method public abstract java.util.List<java.lang.String> com.bachcter.velocityconduit.api.TriggerInfo.events()
+type public interface com.bachcter.velocityconduit.api.Triggers
+  field public static final int com.bachcter.velocityconduit.api.Triggers.MAX_RUNS_PER_SECOND = 20
+  method public abstract boolean com.bachcter.velocityconduit.api.Triggers.resetCounters(java.util.UUID,java.lang.String)
+  method public abstract java.util.concurrent.CompletableFuture<com.bachcter.velocityconduit.api.RunResult> com.bachcter.velocityconduit.api.Triggers.run(java.lang.String,com.velocitypowered.api.proxy.Player)
+type public final class com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent
+  constructor public com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent(java.lang.String,java.lang.String,com.velocitypowered.api.proxy.Player,java.lang.String,java.lang.String)
+  method public com.velocitypowered.api.proxy.Player com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.player()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.command()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.label()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.line()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.toString()
+  method public java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent.subcommand()
+type public final class com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent
+  constructor public com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent(com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause,boolean,int,int,int,int)
+  method public boolean com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.applied()
+  method public com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.cause()
+  method public int com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.commands()
+  method public int com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.errors()
+  method public int com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.triggers()
+  method public int com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.warnings()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent.toString()
+type public static final enum com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause
+  field public static final com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause.EDITOR
+  field public static final com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause.RELOAD
+  field public static final com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause.STARTUP
+  method public static com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause.valueOf(java.lang.String)
+  method public static com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause[] com.bachcter.velocityconduit.api.event.ConduitDefinitionsLoadEvent$Cause.values()
 type public final class com.bachcter.velocityconduit.api.event.ConduitReadyEvent
   constructor public com.bachcter.velocityconduit.api.event.ConduitReadyEvent(com.bachcter.velocityconduit.api.ConduitApi)
   method public com.bachcter.velocityconduit.api.ConduitApi com.bachcter.velocityconduit.api.event.ConduitReadyEvent.api()
   method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitReadyEvent.toString()
+type public final class com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent
+  constructor public com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent(com.bachcter.velocityconduit.api.RunRecord,java.lang.String)
+  method public com.bachcter.velocityconduit.api.RunRecord com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent.record()
+  method public java.lang.String com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent.toString()
+  method public java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.event.ConduitTriggerRunEvent.plugin()

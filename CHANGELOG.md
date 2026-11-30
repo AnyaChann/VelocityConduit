@@ -9,6 +9,13 @@
   recent run history; `ConduitReadyEvent` says when the definitions are loaded. Each release also attaches
   `velocity-conduit-<version>-api.jar` and its sources, to build against (provided scope, never shaded). What other
   plugins can do and add comes in the next parts; the guide comes with them.
+- **Other plugins can act where you let them** (M32b, experimental). A trigger that listens to `chain` and says
+  `external: true` (**Other plugins may start it** in both editors) may be started by another plugin for an online
+  player; its conditions, `once`, `max_times` and cooldown still apply, at most 20 runs a second per plugin, and Recent
+  runs and `/velocityconduit history` name the plugin. Such a plugin may also clear a player's counters of that trigger,
+  of no other. Without `external: true` nothing changes. A plugin can read every player variable and keep up to 16 of
+  its own per player (named after it, such as `quests_plus_stage`), beside the 32 `set_var` uses; they show as plain
+  text. Plugins can also hear each trigger decision, each use of a command and each reload.
 - **VelocityConduit starts at the end of the proxy's start-up** instead of in the middle of the other plugins (so they
   can register with it first). Its start-up lines print after theirs, and the integrations are looked for once every
   other plugin has started. Players see no difference: the proxy accepts connections only after all of it.

@@ -49,7 +49,7 @@ public final class EditorBrowser {
    );
    private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
       "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
-      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status"
+      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external"
    );
 
    /**

@@ -148,6 +148,27 @@ triggers:
 - Safe size limits, fixed in the plugin (not configurable): 100 conditions and groups per `conditions` / `proxy_conditions` tree, 50 values per list-valued condition, 256 characters per condition value, 8 levels of condition nesting, 100 actions per action list, 50 steps per `to-run`. A definition over a limit is a load error that names the limit.
 - Limits in `config.yaml`, under `chain`: `max-depth` (1-32, default 8; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-500, default 32), `retries` (0-10, default 3), `retry-delay` (100ms-5m, default 1s).
 
+#### Started by another plugin: `external: true` (M32b)
+
+A chain target with `external: true` may also be started by another plugin on the proxy, through VelocityConduit's
+API (`triggers(plugin).run(trigger, player)`), for an online player. Default `false`, so no trigger is callable unless
+it says so; written on a trigger that does not listen to `chain` it is ignored with a warning.
+
+```yaml
+daily-reward:
+  on: chain
+  external: true
+  cooldown: 20h
+  actions:
+    - type: message
+      message: "<gold>Daily reward claimed!"
+```
+
+Its conditions, `once`, `max_times` and cooldown apply as for an event, and it starts a chain of its own. The run
+history records the run on `chain` and names the plugin ("started by the plugin quests-plus"); a plugin that asks for a
+trigger without `external: true` is recorded as skipped. A plugin may also clear a player's counters of such a trigger,
+as `/velocityconduit state reset` does, but of no other trigger. One plugin may start at most 20 triggers a second.
+
 ### Action failure/error handlers: `on_failure` and `on_error`
 
 A trigger can define an optional action list for a normal action failure and a separate list for an exceptional action error:

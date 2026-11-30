@@ -1092,6 +1092,7 @@
       "note": "",
       "context": "player",
       "settings": [
+        "external",
         "once",
         "max_times",
         "cooldown",

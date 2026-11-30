@@ -179,7 +179,7 @@ public class M13F5Check {
    private static void fields() throws Exception {
       TriggerFieldRegistry registry = TriggerFieldRegistry.builtIn();
       check(registry.keys().equals(new LinkedHashSet<>(List.of(
-            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "once", "max_times", "cooldown",
+            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "external", "once", "max_times", "cooldown",
             "conditions", "proxy_conditions", "then", "on_failure", "on_error", "actions"))),
          "the registry lists every top-level trigger field");
       check(registry.find("on").required() && registry.find("actions").required() && !registry.find("every").required(), "required fields are marked");

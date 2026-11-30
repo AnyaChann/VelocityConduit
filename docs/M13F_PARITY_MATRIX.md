@@ -34,6 +34,7 @@ operations the Web adapter calls, from identical files, and requires equal Draft
 | Subcommand `actions` / `to-run` | text refused | "kept as stored" | read-only in both |
 | Nested subcommands | refused | not offered | not supported by the parser |
 | Dry run a command from the line a player types (M31): the arguments, the subcommand, the permission, what it would do | `dryrun … line /<command> …` (the open draft) | **Dry run** section beside the command: `POST /api/commands/<name>/dryrun` (the open draft of that command, else as saved) | M31CommandDryRunCheck, web-browser-acceptance |
+| Let other plugins start a chain target (M32b): the `external` trigger setting | `editor trigger <name> set external true\|false` (and the trigger's settings screen) | **Other plugins may start it** under *Where it runs*, from the trigger-field registry (`capability:chain_target`) | M32bCheck, M13F5Check |
 
 ## Triggers
 

@@ -37,6 +37,16 @@ final class AddonWindow {
          );
       }
 
+      return this.registrars.computeIfAbsent(this.idOf(plugin), Registrar::new);
+   }
+
+   /**
+    * The Velocity id of a plugin's main instance.
+    *
+    * @throws IllegalArgumentException when Velocity does not know it as a plugin, or it is VelocityConduit itself
+    */
+   String idOf(Object plugin) {
+      Objects.requireNonNull(plugin, "plugin");
       Optional<String> found = this.pluginIdOf.apply(plugin);
       if (found.isEmpty()) {
          throw new IllegalArgumentException("not a plugin instance Velocity knows: pass your plugin's main instance (this), not "
@@ -45,10 +55,10 @@ final class AddonWindow {
 
       String id = found.get();
       if (id.equals(this.selfId)) {
-         throw new IllegalArgumentException("VelocityConduit does not register into itself");
+         throw new IllegalArgumentException("VelocityConduit does not use its own API");
       }
 
-      return this.registrars.computeIfAbsent(id, Registrar::new);
+      return id;
    }
 
    synchronized void close() {

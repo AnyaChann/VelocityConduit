@@ -1580,6 +1580,7 @@ diag:
     commandPatternInvalid: "'commands' takes command names or patterns such as spawn or \"warp *\", not '{value}'"
     fieldCancelTrueFalse: "'cancel' must be true or false, got '{value}'"
     argumentsOnlyCommand: "'arguments' only applies to a trigger with on: command; it is ignored here"
+    externalOnlyChain: "'external' only applies to a trigger with on: chain; it is ignored here"
     packStatusOnlyResourcePack: "'pack_status' only applies to a trigger with on: resource_pack; it is ignored here"
     packStatusInvalid: "pack_status '{value}' is not an answer (valid: {valid})"
     fieldTrueFalse: "field '{key}' must be true or false, not '{value}'"
@@ -1621,6 +1622,7 @@ diag:
     invalidWriteNumberUnit: "invalid {field} '{text}' (write a number with a unit: {examples})"
     cancelBoolean: "cancel must be true or false"
     argumentsBoolean: "'arguments' is true or false"
+    externalBoolean: "'external' is true or false"
   editorBrowser:
     dryRunRead: "the saved trigger could not be read: {error}"
     draftChangedYouSawRevision: "the draft changed (you saw revision {expectedRevision}, it is now revision {currentRevision}); refresh before editing again"
@@ -3226,12 +3228,15 @@ runtime:
       exception: "the trigger stopped with an error: {error}"
     ran:
       chain: "started by '{caller}'"
+      external: "started by the plugin {plugin}"
     skipped:
       chainLoop: "{reason} (called by '{caller}'; its loop starts over or ends here)"
       chainStopped: "{reason} (called by '{caller}'); the chain stopped here"
       conditions: "condition not met: {condition}"
       cooldown: "on cooldown ({cooldown} between runs)"
+      external: "{reason} (started by the plugin {plugin})"
       maxTimes: "already ran {count} of {max} times (once / max_times)"
+      notExternal: "the plugin {plugin} asked to start it, but it is not marked external: true"
       packStatus: "pack_status does not list '{status}'"
       proxyConditions: "proxy_conditions not met ({players} players online)"
       retry: "{reason} (called by '{caller}'); trying again in {delay}"
@@ -3239,6 +3244,10 @@ runtime:
     stopped:
       limit: "{limit} reached (called by '{caller}'); the rest of this branch did not run"
       outOfStack: "the chain ran out of stack here; lower chain.max-depth or chain.max-runs"
+  api:
+    unknownTrigger: "no trigger named {trigger} is loaded"
+    playerOffline: "{player} is not online"
+    rateLimit: "the plugin {plugin} started more than {max} triggers in one second"
 log:
   lang:
     englishMissing: "the bundled English interface text is missing; the interfaces show plain key names"

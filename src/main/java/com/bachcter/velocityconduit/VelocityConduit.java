@@ -159,7 +159,11 @@ public class VelocityConduit {
          },
          System::currentTimeMillis);
       DebugMonitor.install(this.debugMonitor);
-      this.triggerManager.history().setListener(this.debugMonitor::trigger);
+      // M32b: every decision also reaches other plugins as ConduitTriggerRunEvent
+      this.triggerManager.history().setListener((trigger, playerId, player, runEvent, outcome, detail) -> {
+         this.debugMonitor.trigger(trigger, playerId, player, runEvent, outcome, detail);
+         this.api.triggerDecision(trigger, playerId, player, runEvent, outcome, detail);
+      });
       com.bachcter.velocityconduit.registry.Clocks.markStarted();
       // M17i: integrations.online-mode-auth, read on every join so a reload applies it
       this.triggerManager.onlineModeAuth(() -> this.configManager.getIntegrationSettings().onlineModeAuth());
@@ -194,7 +198,14 @@ public class VelocityConduit {
       this.triggerManager.integrations(this.integrations::report);
       this.integrations.start(new Integration.Services((player, method, server) -> this.triggerManager.authenticated(player, com.bachcter.velocityconduit.triggers.TriggerType.VELOAUTH_AUTH_SUCCESS, method, server)));
       this.announceIntegrations();
+      // M32b: a player's use of a command definition reaches other plugins as ConduitCommandUseEvent
+      com.bachcter.velocityconduit.util.CommandRegisterer.onUse((command, reached, player, line) ->
+         this.api.commandUsed(command.name, reached == command ? null : reached.name, player, line));
       this.commandsManager = new CommandsManager(this, this.registries);
+      // M32b: and every reload as ConduitDefinitionsLoadEvent
+      this.commandsManager.onReload((editor, report) -> this.api.definitionsLoaded(
+         editor ? com.bachcter.velocityconduit.addon.ApiService.LoadCause.EDITOR : com.bachcter.velocityconduit.addon.ApiService.LoadCause.RELOAD,
+         report.applied(), report.loaded(), report.triggers(), report.problems().errors(), report.problems().warnings()));
       // M8a-2 foundation: sessions, permissions, draft validation and the safe writer. The chat browser/CRUD (M8b)
       // drives it; nothing here registers commands or executes actions.
       this.editorService = new EditorService(
@@ -202,7 +213,7 @@ public class VelocityConduit {
          () -> new DraftValidator.Context(
             this.configManager.getSources(), this.configManager.getTriggerSources(), this.configManager.getChainSettings(), this.registries, this.integrations::report
          ),
-         this.commandsManager::reload,
+         this.commandsManager::reloadForEditor,
          this.configManager::getBackupRetention
       );
       // M16f: Weditor's Configs page lists the integrations (read-only).
@@ -407,8 +418,15 @@ public class VelocityConduit {
          () -> this.commandsManager.getSubcommands(),
          () -> this.triggerManager.current().all(),
          this.integrations::reports,
-         this.triggerManager.history()
+         this.triggerManager.history(),
+         this.triggerManager,
+         this.stateStore
       ));
+      LoadReport first = this.commandsManager.startupReport();
+      if (first != null) {
+         this.api.definitionsLoaded(com.bachcter.velocityconduit.addon.ApiService.LoadCause.STARTUP, first.applied(), first.loaded(), first.triggers(),
+            first.problems().errors(), first.problems().warnings());
+      }
    }
 
    /** One start-up console line per integration, from the manager's reports. */

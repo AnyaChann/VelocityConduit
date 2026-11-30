@@ -36,6 +36,27 @@ triggers:
 - **The target refuses because of a condition or its cooldown:** it is tried again `chain.retries` times, `chain.retry-delay` apart. When the retries run out, the chain stops.
 - **The target has used up `once` or `max_times`:** the chain stops at once, without retries. Put `once` and `max_times` on the first trigger of a chain, not on one in the middle.
 
+## Started by another plugin
+
+A trigger that listens to `chain` and says `external: true` (**Other plugins may start it** in the editor) may also be
+started by another plugin on the proxy, through VelocityConduit's API, for a player who is online. Nothing else
+changes: its conditions, cooldown, `once` and `max_times` still apply, and it is the first trigger of a chain of its
+own. Without `external: true`, no plugin can start it.
+
+```yaml
+triggers:
+  daily-reward:
+    on: chain
+    external: true
+    cooldown: 20h
+    actions:
+      - type: message
+        message: "<gold>Daily reward claimed!"
+```
+
+**Recent runs** and `/velocityconduit history` name the plugin that started it. A plugin may also clear a player's
+cooldown and counters of such a trigger, but of no other one.
+
 ## Loops
 
 A trigger may start itself or a trigger that leads back to it. When a trigger in the loop refuses, the loop goes back to its first trigger; when that one refuses as well, the loop ends quietly. A loop that nothing stops runs until `chain.max-runs`; add a `delay` to slow it down.

@@ -3,6 +3,7 @@ package com.bachcter.velocityconduit.addon;
 import com.bachcter.velocityconduit.api.CommandInfo;
 import com.bachcter.velocityconduit.api.IntegrationInfo;
 import com.bachcter.velocityconduit.api.RunRecord;
+import com.bachcter.velocityconduit.api.RunResult;
 import com.bachcter.velocityconduit.api.TriggerInfo;
 import com.bachcter.velocityconduit.integration.IntegrationReport;
 import com.bachcter.velocityconduit.triggers.RunHistory;
@@ -38,6 +39,18 @@ final class ApiViews {
       Instant first, Instant last, int count, String trigger, Optional<UUID> playerId, Optional<String> playerName, String event,
       Outcome outcome, Optional<String> reasonCode, Optional<String> reason
    ) implements RunRecord {
+   }
+
+   record Result(Status status, Optional<String> reasonCode, Optional<String> reason) implements RunResult {
+   }
+
+   /** M32b: what a run another plugin asked for did. */
+   static RunResult result(com.bachcter.velocityconduit.triggers.TriggerManager.ExternalStatus status, com.bachcter.velocityconduit.i18n.Text reason) {
+      return new Result(
+         RunResult.Status.valueOf(status.name()),
+         reason == null || reason.isRaw() ? Optional.empty() : Optional.ofNullable(reason.key()),
+         reason == null ? Optional.empty() : Optional.of(reason.english())
+      );
    }
 
    static CommandInfo command(BaseCommand command, List<BaseCommand> children) {
