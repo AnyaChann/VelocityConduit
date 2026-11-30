@@ -1330,6 +1330,75 @@ waitForServer(function () { (async () => {
     await cctx.close();
   }
 
+  // ---- M32: another plugin's vocabulary (QuestsPlus, switched off by the admin), in both themes ----
+  // Its event under its own name in the event list, its condition beside the built-ins, both with a "Needs QuestsPlus"
+  // badge; its row in Configs (kind addon, the integrations.<id> switch); its entries in the Wiki reference.
+  for (const scheme of ['dark', 'light']) {
+    const actx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: scheme });
+    const ap = await actx.newPage();
+    ap.on('pageerror', e => errors.push(String(e)));
+    const axeIn = async (selector) => {
+      await ap.evaluate(axeSource);
+      return ap.evaluate(async sel => await axe.run(document.querySelector(sel), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }), selector);
+    };
+    const axeText = result => result.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; ');
+    await ap.goto(base + '/dev-login');
+    await ap.waitForSelector('#workspace:not(.hidden)');
+    await ap.click('.tab[data-kind="triggers"]');
+    await ap.locator('#list').getByText('on-interval', { exact: true }).first().click();
+    await ap.waitForSelector('#detail h2:has-text("on-interval")');
+    // the event list is folded behind the chosen events: open it
+    await ap.waitForSelector('#trigger-events', { state: 'attached' });
+    if (!(await ap.locator('#trigger-events').isVisible())) await ap.click('#trigger-events-toggle');
+    await ap.waitForSelector('#trigger-events');
+    await ap.waitForSelector('#trigger-event-quests_plus_quest_done', { state: 'attached' });
+    const event = await ap.evaluate(() => {
+      const box = document.getElementById('trigger-event-quests_plus_quest_done');
+      const source = box.closest('.event-source');
+      const card = box.closest('.event-card');
+      return { source: (source.querySelector('.event-source-title') || {}).textContent || '', label: (card.querySelector('.event-card-label strong') || {}).textContent || '',
+        badge: (card.querySelector('.integration-needs') || {}).textContent || '', otherSources: Array.from(document.querySelectorAll('#trigger-events .event-source-title')).map(h => h.textContent) };
+    });
+    check(event.source === 'QuestsPlus' && event.label === 'A quest is finished' && event.otherSources.indexOf('VeloAuth') >= 0,
+      scheme + ': another plugin\'s event is listed under its own name, beside VeloAuth\'s', JSON.stringify(event));
+    check(event.badge === 'Needs QuestsPlus: Off in config.yaml', scheme + ': with a badge saying it is switched off', event.badge);
+    const conditionOption = await ap.evaluate(() => Array.from(document.querySelectorAll('#detail select.trigger-condition-type option')).map(o => o.textContent)
+      .find(text => /has the quest/.test(text)) || '');
+    check(conditionOption === 'has the quest (Needs QuestsPlus: Off in config.yaml)', scheme + ': its condition is offered beside the built-ins, with the badge', conditionOption);
+    const axeEvents = await axeIn('#trigger-events');
+    check(axeEvents.violations.length === 0, scheme + ': axe: no WCAG A/AA violation in the event list with another plugin\'s event', axeText(axeEvents));
+
+    await ap.click('#configs-tab');
+    await ap.waitForSelector('.config-integrations');
+    await ap.evaluate(() => { document.querySelector('.config-integrations').open = true; });
+    const row = await ap.evaluate(() => {
+      const code = Array.from(document.querySelectorAll('.config-integrations dt code')).find(c => c.textContent === 'integrations.quests_plus');
+      if (!code) return null;
+      const dt = code.closest('dt');
+      const dd = dt.nextElementSibling;
+      return { name: dt.querySelector('span').textContent, state: (dd.querySelector('.integration-badge') || {}).textContent || '', version: dd.textContent.indexOf('1.2.0') >= 0,
+        provides: /quests_plus_quest_done/.test(dd.textContent) };
+    });
+    check(!!row && row.name === 'QuestsPlus' && row.state === 'Off in config.yaml' && row.version && row.provides,
+      scheme + ': Configs lists the plugin with its switch, state, version and what it adds', JSON.stringify(row));
+    const axeConfigs = await axeIn('.config-integrations');
+    check(axeConfigs.violations.length === 0, scheme + ': axe: no WCAG A/AA violation in the integrations with a plugin', axeText(axeConfigs));
+
+    await ap.click('#help-tab');
+    await ap.waitForSelector('.wiki-nav .wiki-search');
+    for (const [page, id, words] of [['trigger-events', 'quests_plus_quest_done', 'A quest is finished'], ['conditions', 'quests_plus_has_quest', 'has the quest'],
+      ['placeholders', 'quests_plus_level', 'the player\'s quest level']]) {
+      await ap.evaluate(p => openWikiPage(p, null), page);
+      await ap.waitForFunction(w => (document.querySelector('.wiki-article') || {}).textContent.indexOf(w) >= 0, words, { timeout: 10000 }).catch(() => {});
+      const text = await ap.evaluate(() => (document.querySelector('.wiki-article') || {}).textContent || '');
+      check(text.indexOf(id) >= 0 && text.indexOf(words) >= 0 && text.indexOf('Needs QuestsPlus: Off in config.yaml') >= 0,
+        scheme + ': the Wiki reference (' + page + ') shows the plugin\'s entry with the badge', page);
+    }
+    const axeWiki = await axeIn('.wiki-article');
+    check(axeWiki.violations.length === 0, scheme + ': axe: no WCAG A/AA violation in a reference page with a plugin\'s entry', axeText(axeWiki));
+    await actx.close();
+  }
+
   // ---- M24: the Backups timeline's dots sit on its line (current, plain, selected and pinned), in both themes ----
   for (const scheme of ['dark', 'light']) {
     const bctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme });

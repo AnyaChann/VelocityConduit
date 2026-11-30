@@ -175,7 +175,13 @@ Object.keys(store).forEach(function (kind) {
     fileRegistry[kind][filename] = { origin: entry.origin };
   });
 });
-var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "chain"];
+var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "chain", "quests_plus_quest_done"];
+// M32c: one plugin built on the API (QuestsPlus), switched off by the admin (integrations.quests_plus: off): its
+// vocabulary stays declared, so the editors list it under its own name with a "Needs QuestsPlus" badge.
+var MOCK_ADDON = { id: "quests_plus", name: "QuestsPlus", state: "disabled" };
+function mockAddonNeeds(item) {
+  return Object.assign(item, { requires: MOCK_ADDON.id, requiresName: MOCK_ADDON.name, needsName: MOCK_ADDON.name, needsState: MOCK_ADDON.state });
+}
 var FORM_TYPES = ["alias", "redirect", "sequence", "console_command", "broadcast", "message_self", "message_other_player"];
 var COMMAND_LINE_SPEC = { key: "command", required: true, help: "What players type, with parameters: /name [param:type]." };
 var MESSAGE_COMMAND_TAIL = [{ key: "aliases", help: "Other names for the command, separated by commas." }, { key: "permission", help: "Who may use it; empty lets everybody." }, { key: "sound", help: "A sound played to the player who ran it." }];
@@ -416,11 +422,12 @@ function triggerForm(name, e) {
         { id: "permission", kind: "text_or_list", default: "", help: "Permission node", label: "has permission", negLabel: "does not have permission" },
         { id: "auth_method", kind: "text_or_list", default: "", help: "how VeloAuth authenticated the player", label: "logged in with", negLabel: "did not log in with", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
         { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" },
-        { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" }], subject: "the player" },
+        { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" },
+        mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
       proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "" }] }
     },
-    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"] },
-    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", chain: "player" },
+    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
+    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", chain: "player", quests_plus_quest_done: "player" },
     eventInfo: {
       join: { source: "Velocity proxy", label: "A player joins", description: "Every time a player connects to the network.", group: "Joining and leaving" },
       first_join: { source: "Velocity proxy", label: "A player joins for the first time", description: "Only the first time a player ever connects.", group: "Joining and leaving" },
@@ -437,7 +444,8 @@ function triggerForm(name, e) {
       server_unregistered: { source: "Velocity proxy", label: "A server is removed", description: "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
       interval: { source: "Velocity proxy", label: "Repeatedly", description: "Again and again after a fixed time, for each player or once for the whole proxy.", group: "On a timer" },
       schedule: { source: "Velocity proxy", label: "At set times", description: "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", group: "On a timer" },
-      chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" }
+      chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" },
+      quests_plus_quest_done: mockAddonNeeds({ source: "QuestsPlus", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.", group: "Other", provides: "quests_plus_quest,quests_plus_reward" })
     },
     name: name, events: events, scope: e.scope || null, proxyWide: proxyWide, options: TRIGGER_EVENTS,
     shownFields: shown, hiddenFields: hidden, values: values, actionSlots: ACTION_SLOTS, dedicatedFields: ["on", "scope", "enabled", "actions", "on_failure", "on_error"]
@@ -1307,7 +1315,16 @@ http.createServer(function (req, res) {
         // M17c: the real catalogue, exported by M17ReferenceCheck into tools/check/fixtures, not a hand-written copy.
         var catalogue = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json");
         if (!fs.existsSync(catalogue)) return send(res, 404, { message: "Mock: run M17ReferenceCheck to export the reference catalogue" });
-        return send(res, 200, JSON.parse(fs.readFileSync(catalogue, "utf8")));
+        // M32c: plus one plugin's vocabulary, as the live catalogue lists it (the fixture holds the built-ins only)
+        var reference = JSON.parse(fs.readFileSync(catalogue, "utf8"));
+        reference.events.push(mockAddonNeeds({ id: "quests_plus_quest_done", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.",
+          group: "Other", source: "QuestsPlus", note: "", context: "player", settings: ["once", "max_times", "cooldown", "conditions", "then", "on_failure", "on_error"],
+          provides: ["quests_plus_quest", "quests_plus_reward"], example: "quest-done:\n  on: quests_plus_quest_done\n  actions:\n    - type: title\n      title: \"<gold>%quests_plus_quest% done!\"" }));
+        reference.conditions.leaves.push(mockAddonNeeds({ id: "quests_plus_has_quest", scope: "player", label: "has the quest", negLabel: "does not have the quest",
+          help: "a quest the player has started (one id or a list)", kind: "text_or_list", default: "", options: [], example: "conditions:\n  - quests_plus_has_quest: dragon" }));
+        reference.placeholders.push(mockAddonNeeds({ id: "quests_plus_level", token: "%quests_plus_level%", scope: "player", description: "the player's quest level",
+          parameterised: false, example: "message: \"Level %quests_plus_level%\"" }));
+        return send(res, 200, reference);
       }
       if (p === "/api/configs" && req.method === "GET") {
         // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
@@ -1317,6 +1334,8 @@ http.createServer(function (req, res) {
           fields: cfg, defaults: cfg, effective: cfg, explicit: all, editable: all, draft: null, web: {},
           integrations: [
             { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },
+            { id: MOCK_ADDON.id, name: MOCK_ADDON.name, kind: "addon", state: MOCK_ADDON.state, version: "1.2.0", reason: "Switched off in config.yaml", errors: 0,
+              provides: ["on: quests_plus_quest_done", "quests_plus_has_quest", "%quests_plus_level%"], dependents: 0, dependentNames: [] },
             { id: "veloauth", name: "VeloAuth", kind: "plugin", state: "absent", version: "", reason: "Not installed; veloauth_auth_success triggers will not run", errors: 0, provides: ["on: veloauth_auth_success", "auth_method"], dependents: 1, dependentNames: ["welcome-login"] }
           ] });
       }

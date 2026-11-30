@@ -6,6 +6,7 @@ import com.bachcter.velocityconduit.addon.AddonIntegration;
 import com.bachcter.velocityconduit.addon.ApiService;
 import com.bachcter.velocityconduit.api.ConditionValue;
 import com.bachcter.velocityconduit.api.ConduitEvent;
+import com.bachcter.velocityconduit.api.RunResult;
 import com.bachcter.velocityconduit.api.ConduitRegistrar;
 import com.bachcter.velocityconduit.api.IntegrationInfo;
 import com.bachcter.velocityconduit.api.TriggerInfo;
@@ -42,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -366,7 +368,13 @@ public final class M32cCheck {
          "    on: quests_plus_season_start",
          "    actions:",
          "      - type: broadcast",
-         "        message: \"Season %quests_plus_season%\"");
+         "        message: \"Season %quests_plus_season%\"",
+         "  callable:",
+         "    on: chain",
+         "    external: true",
+         "    actions:",
+         "      - type: message",
+         "        message: Callable");
       check(!problems.hasErrors() && problems.entries().stream().noneMatch(entry -> String.valueOf(entry).contains("quests_plus")),
          "they load without a problem: the event, its values, the placeholders and the conditions are known " + problems.entries());
       Problems wrongValue = new Problems();
@@ -472,7 +480,33 @@ public final class M32cCheck {
       addons.get(0).activeWhen(() -> offManager.isActive("quests_plus"));
       check(!questDone.fire(alex, Map.of()) && offRegistries.placeholders().find("quests_plus_level").value(alex).isEmpty(),
          "nothing fires and its placeholders are empty");
+      // the scope's "off": nothing runs or is written either (a run, a counter reset, a variable)
+      CompletableFuture<RunResult> offRun = service.triggers(questsPlus).run("callable", alex);
+      drain();
+      RunResult offResult = offRun.getNow(null);
+      check(offResult != null && offResult.status() == RunResult.Status.REFUSED && offResult.reasonCode().equals(Optional.of("runtime.addon.inactive")),
+         "switched off: it starts no trigger " + offResult);
+      check(!service.triggers(questsPlus).resetCounters(alex.getUniqueId(), "callable"), "nor clears counters");
+      check(throwsWith(() -> service.variables(questsPlus).set(alex.getUniqueId(), "quests_plus_stage", "3"), IllegalStateException.class, "switched off")
+         && throwsWith(() -> service.variables(questsPlus).remove(alex.getUniqueId(), "quests_plus_stage"), IllegalStateException.class, "switched off"),
+         "nor writes a variable");
+      check(service.variables(questsPlus).get(alex.getUniqueId(), "quests_plus_stage").isEmpty(), "reading stays allowed");
       addons.get(0).activeWhen(() -> manager.isActive("quests_plus"));
+      heard.clear();
+      CompletableFuture<RunResult> onRun = service.triggers(questsPlus).run("callable", alex);
+      drain();
+      RunResult onResult = onRun.getNow(null);
+      service.variables(questsPlus).set(alex.getUniqueId(), "quests_plus_stage", "3");
+      check(onResult != null && onResult.status() == RunResult.Status.RAN && heard.contains("Callable")
+         && service.variables(questsPlus).get(alex.getUniqueId(), "quests_plus_stage").equals(Optional.of("3")), "switched on again: it runs and writes " + onResult);
+
+      section("a plugin's values in a console command");
+      // a console line refuses a value with whitespace from anything outside: the client, a variable, another plugin
+      check(registries.placeholders().outsideText("quests_plus_level") && registries.placeholders().outsideText("quests_plus_tag")
+         && registries.placeholders().find("quests_plus_level").outside(), "another plugin's placeholders count as outside text");
+      check(registries.placeholders().outsideText("var") && registries.placeholders().outsideText("player_locale")
+         && !registries.placeholders().outsideText("player_name") && !registries.placeholders().outsideText("proxy_total_players"),
+         "as the client's and the variables do; the proxy's own values do not");
 
       section("the API's view");
       IntegrationInfo seen = service.integrations().stream().filter(one -> one.id().equals("quests_plus")).findFirst().orElseThrow();

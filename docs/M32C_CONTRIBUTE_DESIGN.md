@@ -34,7 +34,8 @@ its version (it is installed: it called the API). Everything of M16 then applies
 
 - `/velocityconduit integrations` and `integrations info`, the start-up line, Weditor's Configs section;
 - `integrations.<namespace>: off` in `config.yaml` (addon ids are accepted beside `veloauth`): the vocabulary stays
-  declared, so definitions that use it still load, but nothing fires, conditions are not met, placeholders are empty;
+  declared, so definitions that use it still load, but nothing fires, conditions are not met, placeholders are empty,
+  and (as the scope's section 6 asks) it starts no trigger, clears no counter and writes no variable;
 - the trial build: a contribution the registries reject (a name that clashes with a built-in or with another plugin)
   marks that plugin `INCOMPATIBLE` and leaves the others alone;
 - the breaker: an error is counted against the plugin, and `integrations.failure-threshold` errors in a minute switch it

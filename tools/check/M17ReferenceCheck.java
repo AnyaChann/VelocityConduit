@@ -347,7 +347,7 @@ public final class M17ReferenceCheck {
       Path fixture = Path.of("tools/check/fixtures/reference-catalog.json");
       String expected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
          .toJson(com.google.gson.JsonParser.parseString(Json.write(absent))) + "\n";
-      boolean same = Files.isRegularFile(fixture) && Files.readString(fixture, StandardCharsets.UTF_8).equals(expected);
+      boolean same = Files.isRegularFile(fixture) && lf(Files.readString(fixture, StandardCharsets.UTF_8)).equals(expected);
       if (!same && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
          Files.writeString(fixture, expected, StandardCharsets.UTF_8);
          same = true;
@@ -361,13 +361,18 @@ public final class M17ReferenceCheck {
       Path helpFixture = Path.of("tools/check/fixtures/help.json");
       String helpExpected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
          .toJson(com.google.gson.JsonParser.parseString(Json.write(help))) + "\n";
-      boolean helpSame = Files.isRegularFile(helpFixture) && Files.readString(helpFixture, StandardCharsets.UTF_8).equals(helpExpected);
+      boolean helpSame = Files.isRegularFile(helpFixture) && lf(Files.readString(helpFixture, StandardCharsets.UTF_8)).equals(helpExpected);
       if (!helpSame && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
          Files.writeString(helpFixture, helpExpected, StandardCharsets.UTF_8);
          helpSame = true;
       }
 
       check(helpSame, "tools/check/fixtures/help.json matches the help body (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
+   }
+
+   /** A file as the repository stores it: a Windows checkout (core.autocrlf) turns its line ends into CRLF. */
+   private static String lf(String text) {
+      return text.replace("\r\n", "\n");
    }
 
    private static List<String> ids(List<Map<String, Object>> items) {
@@ -387,7 +392,7 @@ public final class M17ReferenceCheck {
          Path page = Path.of("docs/wiki/" + locale + "/examples.md");
          check(Files.isRegularFile(page), locale + "/examples.md exists");
          if (!Files.isRegularFile(page)) continue;
-         Matcher matcher = block.matcher(Files.readString(page, StandardCharsets.UTF_8));
+         Matcher matcher = block.matcher(lf(Files.readString(page, StandardCharsets.UTF_8)));
          int blocks = 0;
          while (matcher.find()) {
             blocks++;

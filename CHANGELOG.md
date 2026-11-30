@@ -22,7 +22,8 @@
   work like the built-in ones. Each such plugin is listed in `/velocityconduit integrations` and Weditor's Configs tab,
   can be switched off with `integrations.<name>: off`, and is switched off by itself after too many errors or slow
   answers (more than 50 ms) until `integrations check`. While it is off your definitions still load; its events never
-  fire, its conditions are not met and its placeholders are empty. Its values are always plain text. Its vocabulary
+  fire, its conditions are not met, its placeholders are empty, and it starts no trigger and writes no variable. Its
+  values are always plain text, and a console command refuses one that holds a space. Its vocabulary
   exists only while it is installed: after removing the plugin, a trigger that uses its event or condition no longer
   loads.
 - **Other plugins can add actions** (M32d, experimental), written `- type: quests_plus_give_points` with the fields

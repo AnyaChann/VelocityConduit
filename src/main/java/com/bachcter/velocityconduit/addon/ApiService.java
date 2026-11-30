@@ -229,7 +229,7 @@ public final class ApiService implements ConduitApi {
       String namespace = AddonWindow.namespaceOf(id);
       // from now on this plugin's variables have a pool of their own
       PlayerVars.claimNamespace(namespace);
-      return new PluginVariables(namespace);
+      return new PluginVariables(namespace, id);
    }
 
    // ---------------------------------------------------------------- M32b: events out
@@ -293,6 +293,16 @@ public final class ApiService implements ConduitApi {
       this.live = null;
    }
 
+   /**
+    * M32c/M32b: the integration of a plugin that registered something, while the admin switched it off
+    * ({@code integrations.<id>: off}) or the breaker did (FAILED); empty when it is active, or when the plugin never
+    * registered (then it is no integration the admin can switch off).
+    */
+   private Optional<AddonIntegration> switchedOff(String pluginId) {
+      String namespace = AddonWindow.namespaceOf(pluginId);
+      return this.window.addons().stream().filter(addon -> addon.id().equals(namespace) && !addon.isActive()).findFirst();
+   }
+
    private Live readyOrThrow() {
       Live now = this.live;
       if (now == null) {
@@ -319,6 +329,13 @@ public final class ApiService implements ConduitApi {
             throw new IllegalStateException("VelocityConduit's trigger runtime is not available");
          }
 
+         // a plugin the admin (or the breaker) switched off starts nothing, as its events fire nothing
+         Optional<AddonIntegration> off = ApiService.this.switchedOff(this.plugin);
+         if (off.isPresent()) {
+            return CompletableFuture.completedFuture(
+               ApiViews.result(TriggerManager.ExternalStatus.REFUSED, Text.of("runtime.addon.inactive", "name", off.get().displayName())));
+         }
+
          if (!ApiService.this.runs.tryTake(this.plugin)) {
             // not recorded: the history would fill with them
             return CompletableFuture.completedFuture(
@@ -333,7 +350,8 @@ public final class ApiService implements ConduitApi {
          Objects.requireNonNull(player, "player");
          Objects.requireNonNull(trigger, "trigger");
          Live now = ApiService.this.live;
-         return now != null && now.runtime() != null && now.runtime().resetExternal(player, trigger);
+         return now != null && now.runtime() != null && ApiService.this.switchedOff(this.plugin).isEmpty()
+            && now.runtime().resetExternal(player, trigger);
       }
 
       @Override
@@ -345,9 +363,11 @@ public final class ApiService implements ConduitApi {
    /** M32b: one plugin's view of the player variables: reads any, writes its own namespace. */
    private final class PluginVariables implements PlayerVariables {
       private final String namespace;
+      private final String plugin;
 
-      private PluginVariables(String namespace) {
+      private PluginVariables(String namespace, String plugin) {
          this.namespace = namespace;
+         this.plugin = plugin;
       }
 
       @Override
@@ -379,6 +399,7 @@ public final class ApiService implements ConduitApi {
             throw new IllegalArgumentException("a variable's value is at most " + MAX_VALUE_LENGTH + " characters, not " + value.length());
          }
 
+         this.checkActive();
          PlayerVars.Change change = this.store().changeVar(player, name, PlayerVars.Op.SET, value);
          if (!change.ok()) {
             throw new IllegalStateException(change.reason() == null ? "the variable was not set" : change.reason().english());
@@ -389,6 +410,7 @@ public final class ApiService implements ConduitApi {
       public boolean remove(UUID player, String name) {
          Objects.requireNonNull(player, "player");
          this.checkName(name);
+         this.checkActive();
          StateStore store = this.store();
          boolean was = store.var(player, name) != null;
          PlayerVars.Change change = store.changeVar(player, name, PlayerVars.Op.REMOVE, null);
@@ -402,6 +424,15 @@ public final class ApiService implements ConduitApi {
          }
 
          return now.store();
+      }
+
+      /** A plugin the admin (or the breaker) switched off writes no variable; reading stays allowed. */
+      private void checkActive() {
+         Optional<AddonIntegration> off = ApiService.this.switchedOff(this.plugin);
+         if (off.isPresent()) {
+            throw new IllegalStateException(off.get().displayName() + " is switched off in VelocityConduit (integrations." + off.get().id()
+               + " in config.yaml, or too many errors: /velocityconduit integrations): its variables are not written");
+         }
       }
 
       private void checkName(String name) {

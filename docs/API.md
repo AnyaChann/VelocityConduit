@@ -177,6 +177,9 @@ r.placeholder("level", (context, argument) -> String.valueOf(levels.cached(conte
    .register();
 ```
 
+Its value is plain text, cut at 256 characters. Inside a `console_command` a value that holds a space is refused (the
+command is not run), as a value the player typed is: it may not add arguments to the console's command.
+
 **A condition**, `- quests_plus_has_quest: dragon` (`TEXT`), `[dragon, goblin]` (`TEXT_OR_LIST`: any of them), or
 `true` / `false` (`BOOLEAN`: the check says whether the fact holds):
 
@@ -230,7 +233,10 @@ VelocityConduit stops calling your plugin until an admin runs `/velocityconduit 
 Your plugin is listed as an integration (`/velocityconduit integrations`, Weditor's Configs tab, the start-up log) with
 its state, version and what it adds. The admin can switch it off with `integrations.<namespace>: off`: definitions that
 use your vocabulary still load, but your events do not fire, your conditions are not met, your placeholders are empty
-and your actions fail with "… is not active". A dry run never calls your plugin. If your plugin is removed, definitions
+and your actions fail with "… is not active"; `triggers(this).run` is refused with the same reason, `resetCounters`
+answers `false`, and `variables(this).set` / `remove` throw an `IllegalStateException` (reading stays allowed). The
+breaker does the same after too many errors. This concerns a plugin that registered something: one that only reads or
+uses variables and triggers is no integration, and the admin controls it through `external: true` alone. A dry run never calls your plugin. If your plugin is removed, definitions
 that use its events, conditions or actions no longer load until it is back.
 
 ## 9. Versioning, and what this is not

@@ -372,7 +372,8 @@ public final class M32ApiCheck {
       check(open == number(PostOrder.FIRST), "openApi runs at PostOrder.FIRST, before any other plugin's ordinary handler");
       check(start == number(PostOrder.LAST), "onProxyInitialization runs at PostOrder.LAST, after every other plugin's EARLY, NORMAL and LATE handler");
 
-      String source = Files.readString(Path.of("src/main/java/com/bachcter/velocityconduit/VelocityConduit.java"), StandardCharsets.UTF_8);
+      // line ends as the repository stores them: a Windows checkout (core.autocrlf) turns them into CRLF
+      String source = Files.readString(Path.of("src/main/java/com/bachcter/velocityconduit/VelocityConduit.java"), StandardCharsets.UTF_8).replace("\r\n", "\n");
       int openAt = source.indexOf("public void openApi(");
       String openBody = openAt < 0 ? "" : source.substring(source.indexOf('{', openAt) + 1, source.indexOf("\n   }\n", openAt)).strip();
       check(openBody.equals("instance = this;\n      this.publishApi();"), "the first phase only publishes the API (no file read, nothing printed)");

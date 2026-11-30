@@ -203,7 +203,7 @@ public final class AddonIntegration implements Integration {
          PlaceholderRegistry.ArgResolver resolver = (player, argument) -> this.guarded("%" + decl.id() + "%",
             () -> decl.resolver().resolve(contextOf(player), decl.argument() ? argument : null), "");
          entries.add(new PlaceholderRegistry.Entry(decl.id(), decl.withoutPlayer() ? PlaceholderRegistry.Scope.PROXY : PlaceholderRegistry.Scope.PLAYER,
-            decl.description(), "", resolver, decl.argument()).withExample(decl.example()));
+            decl.description(), "", resolver, decl.argument()).withExample(decl.example()).fromOutside());
       }
 
       return entries;
