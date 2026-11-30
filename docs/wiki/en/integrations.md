@@ -37,6 +37,12 @@ often it is switched off until `integrations check`. While it is off or switched
 its events never fire, its conditions are not met and its placeholders are empty. Its values are always shown as plain
 text. A dry run cannot ask another plugin, so it cannot tell whether such a condition holds.
 
+It may also add **actions**, written `- type: quests_plus_give_points` with the fields it declares. Every action
+from another plugin is privileged, like `console_command`: saving a definition that uses one needs the privileged
+permission and, from Weditor, a confirmation in the console. Previews and dry runs show it as not simulated. While the
+plugin is off, the action fails (your `on_failure` runs and says the plugin is not active); if the plugin throws an
+error, `on_error` runs.
+
 Unlike VeloAuth's, a plugin's vocabulary exists only while the plugin is installed. If you remove the plugin, a trigger
 that listens to one of its events, or uses one of its conditions, no longer loads (the start-up report names it), and
 its placeholders are shown as written. Install the plugin again, or remove those parts.

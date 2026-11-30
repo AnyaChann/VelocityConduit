@@ -150,13 +150,18 @@ public final class ActionTypeRegistry {
     * @param example     M17c: one short YAML action entry, as written in an action list (not translated)
     */
    public record Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler, Preview preview,
-                      String label, String description, String example) {
+                      String label, String description, String example, String requires) {
       public Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler) {
          this(id, scopes, fields, handler, Preview.OTHER);
       }
 
       public Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler, Preview preview) {
          this(id, scopes, fields, handler, preview, "", "", "");
+      }
+
+      /** Every part but M32d's {@code requires}: the integration (another plugin) the action comes from. */
+      public Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler, Preview preview, String label, String description, String example) {
+         this(id, scopes, fields, handler, preview, label, description, example, "");
       }
 
       public Type {
@@ -179,21 +184,27 @@ public final class ActionTypeRegistry {
          label = label == null ? "" : label.trim();
          description = description == null ? "" : description.trim();
          example = example == null ? "" : example.strip();
+         requires = requires == null ? "" : requires.trim().toLowerCase(java.util.Locale.ROOT);
+      }
+
+      /** M32d: a copy that declares the integration (another plugin) it comes from. */
+      public Type needing(String integrationId) {
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, this.example, integrationId);
       }
 
       /** The same type with this preview classification. */
       public Type withPreview(String effect, boolean renderable) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, new Preview(effect, renderable), this.label, this.description, this.example);
+         return new Type(this.id, this.scopes, this.fields, this.handler, new Preview(effect, renderable), this.label, this.description, this.example, this.requires);
       }
 
       /** M17c: the same type with the name and sentence people read it by. */
       public Type shown(String label, String description) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, label, description, this.example);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, label, description, this.example, this.requires);
       }
 
       /** M17c: the same type with its documented example (one YAML action entry). */
       public Type withExample(String yaml) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, yaml);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, yaml, this.requires);
       }
 
       /** Every key the parser accepts for this type: {@code type} plus its fields. Anything else is unknown. */

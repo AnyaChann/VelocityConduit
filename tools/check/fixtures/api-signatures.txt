@@ -1,3 +1,22 @@
+type public interface com.bachcter.velocityconduit.api.ActionBuilder
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ActionBuilder.example(java.lang.String)
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ActionBuilder.field(java.lang.String,java.lang.String)
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ActionBuilder.optionalField(java.lang.String,java.lang.String)
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ActionBuilder.shown(java.lang.String,java.lang.String)
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ActionBuilder.withoutPlayer()
+  method public abstract void com.bachcter.velocityconduit.api.ActionBuilder.register()
+type public interface com.bachcter.velocityconduit.api.ActionContext
+  method public abstract java.lang.String com.bachcter.velocityconduit.api.ActionContext.field(java.lang.String)
+  method public abstract java.util.Map<java.lang.String, java.lang.String> com.bachcter.velocityconduit.api.ActionContext.fields()
+  method public abstract java.util.Optional<com.velocitypowered.api.proxy.Player> com.bachcter.velocityconduit.api.ActionContext.player()
+type public final class com.bachcter.velocityconduit.api.ActionResult
+  method public boolean com.bachcter.velocityconduit.api.ActionResult.isSuccess()
+  method public java.lang.String com.bachcter.velocityconduit.api.ActionResult.toString()
+  method public java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.ActionResult.reason()
+  method public static com.bachcter.velocityconduit.api.ActionResult com.bachcter.velocityconduit.api.ActionResult.failure(java.lang.String)
+  method public static com.bachcter.velocityconduit.api.ActionResult com.bachcter.velocityconduit.api.ActionResult.success()
+type public interface com.bachcter.velocityconduit.api.ActionRunner
+  method public abstract com.bachcter.velocityconduit.api.ActionResult com.bachcter.velocityconduit.api.ActionRunner.run(com.bachcter.velocityconduit.api.ActionContext) throws java.lang.Exception
 type public interface com.bachcter.velocityconduit.api.CommandInfo
   method public abstract java.lang.String com.bachcter.velocityconduit.api.CommandInfo.file()
   method public abstract java.lang.String com.bachcter.velocityconduit.api.CommandInfo.name()
@@ -41,11 +60,14 @@ type public final class com.bachcter.velocityconduit.api.ConduitProvider
   method public static synchronized void com.bachcter.velocityconduit.api.ConduitProvider.register(com.bachcter.velocityconduit.api.ConduitApi)
   method public static synchronized void com.bachcter.velocityconduit.api.ConduitProvider.unregister(com.bachcter.velocityconduit.api.ConduitApi)
 type public interface com.bachcter.velocityconduit.api.ConduitRegistrar
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_ACTIONS = 8
   field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_CONDITIONS = 16
   field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_EVENTS = 16
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_FIELDS_PER_ACTION = 8
   field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_PLACEHOLDERS = 32
   field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_VALUES_PER_EVENT = 8
   method public abstract boolean com.bachcter.velocityconduit.api.ConduitRegistrar.isOpen()
+  method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.action(java.lang.String,com.bachcter.velocityconduit.api.ActionRunner)
   method public abstract com.bachcter.velocityconduit.api.ConditionBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.condition(java.lang.String,com.bachcter.velocityconduit.api.ConditionValue,com.bachcter.velocityconduit.api.ConditionCheck)
   method public abstract com.bachcter.velocityconduit.api.EventBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.event(java.lang.String)
   method public abstract com.bachcter.velocityconduit.api.PlaceholderBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.placeholder(java.lang.String,com.bachcter.velocityconduit.api.PlaceholderResolver)

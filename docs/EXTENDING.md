@@ -35,8 +35,9 @@ Rules (Gate A, checked by `M13F*Check`):
 - *Other plugins* do not change these registries' code: they add trigger events, placeholders and conditions through
   the public API (`ConduitRegistrar`, M32c), during the proxy's start, before `build()`. Each such plugin becomes an
   integration of kind `ADDON` (`addon/AddonIntegration`), contributed like VeloAuth's vocabulary; its events run under
-  spare `TriggerType` tags (`PLUGIN_EVENT_01` … `64`). Adding a command type or an action still means changing this
-  plugin's code. See the [M32 scope](M32_PUBLIC_API_SCOPE.md).
+  spare `TriggerType` tags (`PLUGIN_EVENT_01` … `64`). They may add actions too (M32d), which `DraftInspector` always
+  treats as privileged (`DraftInspector.pluginActions`, set at start-up from the action types that `needing()` an
+  integration). Adding a command type still means changing this plugin's code. See the [M32 scope](M32_PUBLIC_API_SCOPE.md).
 
 ## Add an integration (another plugin, or a part of the proxy)
 

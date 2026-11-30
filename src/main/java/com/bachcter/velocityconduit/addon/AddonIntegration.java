@@ -1,6 +1,14 @@
 package com.bachcter.velocityconduit.addon;
 
+import com.bachcter.velocityconduit.actions.ActionOutcome;
+import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.api.ActionContext;
+import com.bachcter.velocityconduit.api.ActionResult;
+import com.bachcter.velocityconduit.api.ActionRunner;
 import com.bachcter.velocityconduit.api.ConditionCheck;
+import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.util.Diagnostic;
 import com.bachcter.velocityconduit.api.ConditionValue;
 import com.bachcter.velocityconduit.api.PlaceholderResolver;
 import com.bachcter.velocityconduit.api.PlayerContext;
@@ -48,6 +56,14 @@ public final class AddonIntegration implements Integration {
    record ConditionDecl(String id, ConditionValue kind, ConditionCheck check, String label, String negatedLabel, String help, String example) {
    }
 
+   /** M32d: one field of a plugin's action. */
+   record FieldDecl(String key, String help, boolean required) {
+   }
+
+   /** M32d: one declared action. */
+   record ActionDecl(String id, ActionRunner runner, List<FieldDecl> fields, boolean withoutPlayer, String label, String description, String example) {
+   }
+
    private final String pluginId;
    private final String namespace;
    private final String displayName;
@@ -56,6 +72,7 @@ public final class AddonIntegration implements Integration {
    private final List<EventDecl> events = new ArrayList<>();
    private final List<PlaceholderDecl> placeholders = new ArrayList<>();
    private final List<ConditionDecl> conditions = new ArrayList<>();
+   private final List<ActionDecl> actions = new ArrayList<>();
    /** The full names used so far (events, their values, placeholders, conditions), so none is used twice. */
    private final Set<String> names = ConcurrentHashMap.newKeySet();
    /** Entries dropped because their example does not load. */
@@ -128,7 +145,16 @@ public final class AddonIntegration implements Integration {
    }
 
    synchronized int count(Class<?> kind) {
-      return kind == EventDecl.class ? this.events.size() : kind == PlaceholderDecl.class ? this.placeholders.size() : this.conditions.size();
+      return kind == EventDecl.class ? this.events.size() : kind == PlaceholderDecl.class ? this.placeholders.size()
+         : kind == ActionDecl.class ? this.actions.size() : this.conditions.size();
+   }
+
+   synchronized void add(ActionDecl decl) {
+      this.actions.add(decl);
+   }
+
+   synchronized List<ActionDecl> actionDecls() {
+      return List.copyOf(this.actions);
    }
 
    synchronized void add(EventDecl decl) {
@@ -217,6 +243,108 @@ public final class AddonIntegration implements Integration {
             .needing(this.namespace)
             .withExample(decl.example());
          builder.condition(leaf, decl.label(), decl.negatedLabel());
+      }
+
+      this.contributeActions(builder);
+   }
+
+   // ---------------------------------------------------------------- M32d: actions
+
+   private void contributeActions(RegistrySet.Builder builder) {
+      for (ActionDecl decl : this.actionDecls()) {
+         if (this.rejected.contains(decl.id())) {
+            continue;
+         }
+
+         List<ActionTypeRegistry.Field> fields = new ArrayList<>();
+         for (FieldDecl field : decl.fields()) {
+            fields.add(field.required() ? ActionTypeRegistry.Field.required(field.key(), field.help()) : ActionTypeRegistry.Field.optional(field.key(), field.help()));
+         }
+
+         java.util.Set<ActionTypeRegistry.Scope> scopes = decl.withoutPlayer()
+            ? java.util.EnumSet.of(ActionTypeRegistry.Scope.COMMAND, ActionTypeRegistry.Scope.TRIGGER, ActionTypeRegistry.Scope.PROXY_TRIGGER)
+            : java.util.EnumSet.of(ActionTypeRegistry.Scope.COMMAND, ActionTypeRegistry.Scope.TRIGGER);
+         // the preview stays OTHER (not renderable): a preview or a dry run never calls another plugin
+         builder.action(new ActionTypeRegistry.Type(decl.id(), scopes, fields, this.actionHandler(decl))
+            .shown(decl.label(), decl.description())
+            .withExample(decl.example())
+            .needing(this.namespace));
+      }
+   }
+
+   /** Reads an action entry's fields as text templates; they are filled when the action runs. */
+   private ActionTypeRegistry.Handler actionHandler(ActionDecl decl) {
+      return (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> {
+         Map<String, String> templates = new java.util.LinkedHashMap<>();
+         boolean ok = true;
+         for (FieldDecl field : decl.fields()) {
+            Object raw = fields.get(field.key());
+            if (raw == null) {
+               if (field.required()) {
+                  problems.error(at.where(), Text.of("diag.actionParser.missingRequiredField", "key", field.key()), at.diagnostic(Diagnostic.Codes.FIELD_MISSING, field.key()));
+                  ok = false;
+               }
+
+               continue;
+            }
+
+            if (raw instanceof List<?> || raw instanceof Map<?, ?> || raw instanceof dev.dejvokep.boostedyaml.block.implementation.Section) {
+               problems.error(at.where(), Text.of("diag.actionParser.fieldText", "key", field.key()), at.diagnostic(Diagnostic.Codes.FIELD_NOT_TEXT, field.key()));
+               ok = false;
+               continue;
+            }
+
+            String value = String.valueOf(raw);
+            if (field.required() && value.isBlank()) {
+               problems.error(at.where(), Text.of("diag.actionParser.fieldEmpty", "key", field.key()), at.diagnostic(Diagnostic.Codes.FIELD_EMPTY, field.key()));
+               ok = false;
+               continue;
+            }
+
+            templates.put(field.key(), value);
+         }
+
+         return ok ? new PluginAction(this, decl, java.util.Collections.unmodifiableMap(templates), List.copyOf(parameters)) : null;
+      };
+   }
+
+   private record Run(Optional<Player> player, Map<String, String> fields) implements ActionContext {
+      @Override
+      public String field(String key) {
+         return this.fields.getOrDefault(key, "");
+      }
+   }
+
+   /**
+    * Runs one of the plugin's actions: its fields filled as plain text, the call guarded. A plugin that is not active
+    * gives a failure (on_failure reacts, the history says why); its failure carries its reason; an exception is an error.
+    */
+   ActionOutcome run(ActionDecl decl, ExecutionContext context, Map<String, String> templates, List<CommandParameter> parameters) {
+      if (!this.active.getAsBoolean()) {
+         return ActionOutcome.failure(Text.of("runtime.addon.inactive", "name", this.displayName));
+      }
+
+      Map<String, String> filled = new java.util.LinkedHashMap<>();
+      templates.forEach((key, template) -> filled.put(key, context.fill(template, parameters)));
+      ActionContext run = new Run(Optional.ofNullable(context.player()), java.util.Collections.unmodifiableMap(filled));
+      String what = "type: " + decl.id();
+      long start = this.nanos.getAsLong();
+      try {
+         ActionResult result = decl.runner().run(run);
+         if (result == null || result.isSuccess()) {
+            return ActionOutcome.success();
+         }
+
+         // the plugin's own words: shown as plain text, never as formatting
+         return ActionOutcome.failure(Text.raw(result.reason().orElse("failed")));
+      } catch (Exception | LinkageError error) {
+         this.report(Messages.server("log.addon.callFailed", "name", this.displayName, "what", what), error);
+         return ActionOutcome.error(error);
+      } finally {
+         long millis = (this.nanos.getAsLong() - start) / 1_000_000L;
+         if (millis > SLOW_MILLIS) {
+            this.report(Messages.server("log.addon.slow", "name", this.displayName, "millis", millis, "what", what), null);
+         }
       }
    }
 

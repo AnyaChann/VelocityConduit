@@ -58,7 +58,8 @@ public final class ActionParser {
          return this.listKey + "." + this.index + "." + key;
       }
 
-      Diagnostic diagnostic(String code, String key) {
+      /** M32d: public so another plugin's action (parsed outside this package) can mark the field it is about. */
+      public Diagnostic diagnostic(String code, String key) {
          return Diagnostic.of(code, key == null ? this.path() : this.path(key), this.index, this.kind);
       }
    }

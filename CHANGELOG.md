@@ -25,6 +25,11 @@
   fire, its conditions are not met and its placeholders are empty. Its values are always plain text. Its vocabulary
   exists only while it is installed: after removing the plugin, a trigger that uses its event or condition no longer
   loads.
+- **Other plugins can add actions** (M32d, experimental), written `- type: quests_plus_give_points` with the fields
+  the plugin declares. Every action from another plugin is **privileged**, like `console_command`: saving a definition
+  that uses one needs `velocityconduit.editor.privileged` and, from Weditor, the console confirmation. Previews and dry
+  runs show it as not simulated. A failure it reports runs `on_failure` with its reason; an error runs `on_error`; while
+  the plugin is off the action fails and says so.
 - **VelocityConduit starts at the end of the proxy's start-up** instead of in the middle of the other plugins (so they
   can register with it first). Its start-up lines print after theirs, and the integrations are looked for once every
   other plugin has started. Players see no difference: the proxy accepts connections only after all of it.

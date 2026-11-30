@@ -3745,6 +3745,8 @@ preview:
     items: "[{count} mục]"
 
 runtime:
+  addon:
+    inactive: "{name} đang không hoạt động (xem /velocityconduit integrations)"
   commandFailed: "Lệnh '{command}' của một trigger bị lỗi"
   consoleValueRefused: "{placeholder} có chứa dấu cách nên không được đưa vào lệnh console: giá trị từ người chơi không được thêm tham số vào lệnh đó. Muốn nhận văn bản tự do, hãy dùng tham số greedy_string ở cuối lệnh"
   nullFuture: "Velocity CommandManager trả về future rỗng"

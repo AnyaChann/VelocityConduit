@@ -37,6 +37,11 @@ thì nó bị tắt cho tới khi chạy `integrations check`. Khi nó bị tắ
 của nó không bao giờ chạy, điều kiện của nó không đạt và placeholder của nó để trống. Giá trị của nó luôn hiện dưới dạng
 chữ thường. Chạy thử không thể hỏi plugin khác, nên không biết điều kiện như vậy có đạt hay không.
 
+Nó cũng có thể thêm **hành động**, viết `- type: quests_plus_give_points` kèm các trường mà nó khai báo. Mọi hành
+động đến từ plugin khác đều là hành động đặc quyền, giống `console_command`: lưu một định nghĩa dùng nó cần quyền đặc
+quyền và, từ Weditor, một lần xác nhận ở console. Xem trước và chạy thử hiện nó là không mô phỏng. Khi plugin bị tắt,
+hành động thất bại (`on_failure` của bạn chạy và cho biết plugin không hoạt động); nếu plugin ném lỗi, `on_error` chạy.
+
 Khác với VeloAuth, từ vựng của một plugin chỉ tồn tại khi plugin đó được cài. Nếu bạn gỡ plugin, trigger lắng nghe một
 sự kiện của nó hoặc dùng một điều kiện của nó sẽ không nạp được (báo cáo khởi động có ghi tên), còn placeholder của nó
 hiện nguyên như đã viết. Hãy cài lại plugin, hoặc bỏ những phần đó đi.

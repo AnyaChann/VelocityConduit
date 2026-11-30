@@ -22,6 +22,7 @@ public final class AddonExamples {
    private static final String PLAYER_HEAD = "triggers:\n  example:\n    on: join\n    actions:\n      - type: message\n        message: \"hi\"\n";
    private static final String PROXY_ACTIONS = "triggers:\n  example:\n    on: interval\n    scope: proxy\n    every: 5m\n    actions:\n      - type: broadcast\n";
    private static final String PLAYER_ACTIONS = "triggers:\n  example:\n    on: join\n    actions:\n      - type: message\n";
+   private static final String PLAYER_LIST = "triggers:\n  example:\n    on: join\n    actions:\n";
 
    private AddonExamples() {
    }
@@ -45,6 +46,11 @@ public final class AddonExamples {
 
          for (AddonIntegration.ConditionDecl condition : addon.conditionDecls()) {
             dropped |= check(addon, condition.id(), PLAYER_HEAD + indent(condition.example(), 4), registries, warn);
+         }
+
+         for (AddonIntegration.ActionDecl action : addon.actionDecls()) {
+            // one action entry in a player trigger's list: every plugin action is offered there
+            dropped |= check(addon, action.id(), PLAYER_LIST + indent(action.example(), 6), registries, warn);
          }
 
          for (AddonIntegration.PlaceholderDecl placeholder : addon.placeholderDecls()) {

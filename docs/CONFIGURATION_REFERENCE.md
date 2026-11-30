@@ -289,6 +289,12 @@ kind *a plugin that uses VelocityConduit's API*, under its namespace (its plugin
 they run on the caller's thread, and one slower than 50 ms counts as an error towards `failure-threshold`. Design:
 [M32c](M32C_CONTRIBUTE_DESIGN.md).
 
+Such a plugin may also add **actions** (M32d), written `- type: <namespace>_<name>` with the fields it declares. Every
+one of them is **privileged**, like `console_command`: saving a draft that adds or keeps one needs
+`velocityconduit.editor.privileged` and, from Weditor, the console confirmation. A preview or dry run shows it as not
+simulated. While the plugin is off or switched off the action is a failure (`on_failure` runs, with "… is not active"
+as `%failure_reason%`); an exception in the plugin is an error (`on_error`). Design: [M32d](M32D_ACTIONS_DESIGN.md).
+
 ### Player variables: `set_var`, `var`, `%var:<name>%` (M17F)
 
 ```yaml
@@ -548,7 +554,7 @@ Permission: `velocityconduit.admin`
 |---|---|
 | `velocityconduit.editor` | Open the editor and browse (read-only). |
 | `velocityconduit.editor.edit` | Create and change definitions, and Apply them. |
-| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged `console_command` / backend `player_command`. |
+| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged action: `console_command`, backend `player_command`, `kick`, `transfer`, a required `resource_pack`, or (M32d) any action another plugin added. |
 
 **Players** get buttons; the **console** gets the same screens as plain text with the typed command printed beside each control. `/velocityconduit editor help` lists every typed command, so everything a button does can also be typed (for scripts and the console).
 

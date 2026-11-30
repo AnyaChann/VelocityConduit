@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.addon;
 
+import com.bachcter.velocityconduit.api.ActionBuilder;
+import com.bachcter.velocityconduit.api.ActionRunner;
 import com.bachcter.velocityconduit.api.ConditionBuilder;
 import com.bachcter.velocityconduit.api.ConditionCheck;
 import com.bachcter.velocityconduit.api.ConditionValue;
@@ -180,6 +182,11 @@ final class AddonWindow {
          return new Conditions(this.fullName(name), Objects.requireNonNull(kind, "kind"), Objects.requireNonNull(check, "check"));
       }
 
+      @Override
+      public ActionBuilder action(String name, ActionRunner runner) {
+         return new Actions(this.fullName(name), Objects.requireNonNull(runner, "runner"));
+      }
+
       /** {@code <namespace>_<name>}, checked. */
       private String fullName(String name) {
          Objects.requireNonNull(name, "name");
@@ -345,6 +352,76 @@ final class AddonWindow {
             Registrar.this.claim(List.of(this.id), AddonIntegration.PlaceholderDecl.class, MAX_PLACEHOLDERS, "placeholder", this.description, this.example);
             Registrar.this.addon.add(new AddonIntegration.PlaceholderDecl(this.id, this.resolver, this.argument, this.withoutPlayer,
                this.description.strip(), this.example));
+         }
+      }
+
+      /** M32d: one action; its field keys may not be {@code type} or {@code delay}, which an action entry reads itself. */
+      private final class Actions implements ActionBuilder {
+         private final String id;
+         private final ActionRunner runner;
+         private final List<AddonIntegration.FieldDecl> fields = new ArrayList<>();
+         private boolean withoutPlayer;
+         private String label;
+         private String description;
+         private String example;
+
+         private Actions(String id, ActionRunner runner) {
+            this.id = id;
+            this.runner = runner;
+         }
+
+         @Override
+         public ActionBuilder field(String key, String help) {
+            return this.add(key, help, true);
+         }
+
+         @Override
+         public ActionBuilder optionalField(String key, String help) {
+            return this.add(key, help, false);
+         }
+
+         private ActionBuilder add(String key, String help, boolean required) {
+            Objects.requireNonNull(key, "key");
+            if (!NAME.matcher(key).matches() || key.equals("type") || key.equals("delay")) {
+               throw new IllegalArgumentException("'" + key + "' is not a field name: lower case letters, digits and _, not type or delay");
+            }
+
+            if (this.fields.stream().anyMatch(field -> field.key().equals(key))) {
+               throw new IllegalArgumentException("the field '" + key + "' is declared twice");
+            }
+
+            if (this.fields.size() >= MAX_FIELDS_PER_ACTION) {
+               throw new IllegalArgumentException("an action has at most " + MAX_FIELDS_PER_ACTION + " fields");
+            }
+
+            this.fields.add(new AddonIntegration.FieldDecl(key, help == null ? "" : help.strip(), required));
+            return this;
+         }
+
+         @Override
+         public ActionBuilder withoutPlayer() {
+            this.withoutPlayer = true;
+            return this;
+         }
+
+         @Override
+         public ActionBuilder shown(String label, String description) {
+            this.label = label;
+            this.description = description;
+            return this;
+         }
+
+         @Override
+         public ActionBuilder example(String yaml) {
+            this.example = yaml;
+            return this;
+         }
+
+         @Override
+         public void register() {
+            Registrar.this.claim(List.of(this.id), AddonIntegration.ActionDecl.class, MAX_ACTIONS, "action", this.label, this.description, this.example);
+            Registrar.this.addon.add(new AddonIntegration.ActionDecl(this.id, this.runner, List.copyOf(this.fields), this.withoutPlayer,
+               this.label.strip(), this.description.strip(), this.example));
          }
       }
 

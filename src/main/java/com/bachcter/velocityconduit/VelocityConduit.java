@@ -167,6 +167,9 @@ public class VelocityConduit {
 
       // M32c: calls into another plugin are made only while its integration is ACTIVE
       addons.forEach(addon -> addon.activeWhen(() -> this.integrations.isActive(addon.id())));
+      // M32d: every action another plugin added is privileged, like console_command
+      com.bachcter.velocityconduit.editor.DraftInspector.pluginActions(
+         com.bachcter.velocityconduit.integration.IntegrationView.pluginActionTypes(this.registries, ""));
       this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
       // /velocityconduit debug: hears every trigger decision through the run history, and commands through active()
       this.debugMonitor = new DebugMonitor(

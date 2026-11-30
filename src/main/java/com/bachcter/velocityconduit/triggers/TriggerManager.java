@@ -849,6 +849,11 @@ public final class TriggerManager {
       if (action instanceof com.bachcter.velocityconduit.actions.ResourcePackAction) {
          return "resource_pack";
       }
+
+      // M32d: another plugin's action is named by the type it was written as
+      if (action instanceof com.bachcter.velocityconduit.addon.PluginAction plugin) {
+         return plugin.type();
+      }
       String name = action.getClass().getSimpleName();
       return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
    }

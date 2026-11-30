@@ -3201,6 +3201,8 @@ preview:
     items: "[{count} item(s)]"
 
 runtime:
+  addon:
+    inactive: "{name} is not active (see /velocityconduit integrations)"
   commandFailed: "The command '{command}' of a trigger failed"
   consoleValueRefused: "{placeholder} holds a space, so it was not put into a console command: a value from a player may not add arguments to it. For free text, use a greedy_string parameter at the end of the command"
   nullFuture: "Velocity CommandManager returned a null future"

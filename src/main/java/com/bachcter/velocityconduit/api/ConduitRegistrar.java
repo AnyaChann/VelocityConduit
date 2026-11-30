@@ -2,8 +2,8 @@ package com.bachcter.velocityconduit.api;
 
 /**
  * One plugin's handle for adding to VelocityConduit's vocabulary, from {@link ConduitApi#registrar(Object)}: trigger
- * events, placeholders and conditions, which the admin then uses in YAML and finds in both editors and the Wiki like
- * VelocityConduit's own.
+ * events, placeholders, conditions and actions, which the admin then uses in YAML and finds in both editors and the
+ * Wiki like VelocityConduit's own.
  *
  * <p>Everything a plugin adds is named after it: {@link #namespace()}, an underscore, then the name it chooses (for a
  * plugin {@code quests-plus}, an event {@code quest_done} becomes {@code on: quests_plus_quest_done}). Names are lower
@@ -24,6 +24,10 @@ public interface ConduitRegistrar {
    int MAX_PLACEHOLDERS = 32;
    /** How many conditions one plugin may declare. */
    int MAX_CONDITIONS = 16;
+   /** How many actions one plugin may declare. */
+   int MAX_ACTIONS = 8;
+   /** How many fields one action may have. */
+   int MAX_FIELDS_PER_ACTION = 8;
 
    /** The plugin's id, as Velocity knows it. */
    String pluginId();
@@ -42,4 +46,7 @@ public interface ConduitRegistrar {
 
    /** Starts declaring a condition, {@code - <namespace>_<name>: <value>}. */
    ConditionBuilder condition(String name, ConditionValue kind, ConditionCheck check);
+
+   /** Starts declaring an action, {@code - type: <namespace>_<name>}; always reviewed as privileged. */
+   ActionBuilder action(String name, ActionRunner runner);
 }
