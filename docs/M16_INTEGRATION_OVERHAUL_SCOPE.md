@@ -105,7 +105,7 @@ Delivery order is in section 9 (decision 1). Each part ships separately and keep
 
 ### M16e — Optional public API for other plugins (potential, not implemented in M16)
 
-Marked as a potential follow-up by the owner (2026-11-08): not part of this milestone's delivery, kept here as a design sketch for a later one (section 9, decision 1). It is the "manage APIs from other plugins" half of the idea in the other direction: other plugins call VelocityConduit.
+Marked as a potential follow-up by the owner (2026-11-08): not part of this milestone's delivery, kept here as a design sketch for a later one (section 9, decision 1). It is the "manage APIs from other plugins" half of the idea in the other direction: other plugins call VelocityConduit. **Taken up by [M32](M32_PUBLIC_API_SCOPE.md) (drafted 2026-11-30), which supersedes this sketch.**
 
 1. **Shape.** A small, versioned, additive-only Java interface obtained through the Integration Manager (for example a service looked up by interface, with an `apiVersion` integer):
    - read: `integrations()`, state of an integration, list of definitions (names only);
