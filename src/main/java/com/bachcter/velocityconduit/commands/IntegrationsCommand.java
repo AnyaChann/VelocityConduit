@@ -94,7 +94,11 @@ public final class IntegrationsCommand {
       send(source, report.displayName() + " (" + report.id() + ")", NamedTextColor.GOLD);
       source.sendMessage(Component.text(" " + Messages.tr(source, "chat.integrations.stateTitle") + ": ", NamedTextColor.GRAY)
          .append(Component.text(stateLabel(source, report.state()), colour(report.state()))));
-      send(source, " " + Messages.tr(source, "chat.integrations.kindTitle") + ": " + Messages.tr(source, report.kind() == com.bachcter.velocityconduit.integration.Integration.Kind.PROXY ? "chat.integrations.kindProxy" : "chat.integrations.kindPlugin"), NamedTextColor.GRAY);
+      send(source, " " + Messages.tr(source, "chat.integrations.kindTitle") + ": " + Messages.tr(source, switch (report.kind()) {
+         case PROXY -> "chat.integrations.kindProxy";
+         case PLUGIN -> "chat.integrations.kindPlugin";
+         case ADDON -> "chat.integrations.kindAddon";
+      }), NamedTextColor.GRAY);
       if (!report.version().isEmpty()) {
          send(source, " " + Messages.tr(source, "chat.integrations.version") + ": " + report.version(), NamedTextColor.GRAY);
       }

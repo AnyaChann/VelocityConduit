@@ -256,6 +256,12 @@ public final class TriggerFactory {
       List<String> commands = readCommands(section, where, problems);
       boolean cancel = readCancel(section, where, problems);
       boolean arguments = readFlag(section, "arguments", where, problems);
+      // M32b: another plugin may start this chain target through the API
+      boolean external = readFlag(section, "external", where, problems);
+      if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.CHAIN_TARGET) && section.contains("external")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.externalOnlyChain"));
+      }
+
       List<String> packStatuses = readPackStatuses(section, where, problems);
       if (on != null && !events.hasCapabilityOf(on, TriggerEventRegistry.Capability.COMMAND) && section.contains("arguments")) {
          problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.argumentsOnlyCommand"));
@@ -278,8 +284,10 @@ public final class TriggerFactory {
          problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cancelEveryCommand"));
       }
 
-      ActionSequence onFailure = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_FAILURE), name, proxyWide, where, problems, actionTypes);
-      ActionSequence onError = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_ERROR), name, proxyWide, where, problems, actionTypes);
+      // M32c: the values another plugin's event fills are read like the built-in events' values
+      List<CommandParameter> pluginValues = pluginValues(on, events);
+      ActionSequence onFailure = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_FAILURE), name, proxyWide, where, problems, actionTypes, pluginValues);
+      ActionSequence onError = readHandler(section, registries.slots().find(ActionSlotRegistry.TRIGGER_ON_ERROR), name, proxyWide, where, problems, actionTypes, pluginValues);
 
       ActionSequence actions = null;
       Object rawActions = section.get("actions");
@@ -291,13 +299,13 @@ public final class TriggerFactory {
          // The slot names the scope, the placeholders and whether 'then' calls follow; ActionParser is bound to it.
          ActionSlotRegistry.Slot slot = registries.slots().find(ActionSlotRegistry.TRIGGER_ACTIONS);
          actions = ActionParser.parse(
-            "trigger " + name, entries, slot.variables(proxyWide), where, problems, slot.allowRunTrigger(),
+            "trigger " + name, entries, with(slot.variables(proxyWide), pluginValues), where, problems, slot.allowRunTrigger(),
             proxyWide || !slot.withThen() ? List.of() : thenCalls, proxyWide, actionTypes, slot.key()
          );
       }
 
       if (on != null) {
-         warnValuesFromOtherEvents(section, on, events, registries.slots().find(ActionSlotRegistry.TRIGGER_ACTIONS).variables(proxyWide), where, problems);
+         warnValuesFromOtherEvents(section, on, events, with(registries.slots().find(ActionSlotRegistry.TRIGGER_ACTIONS).variables(proxyWide), pluginValues), where, problems);
       }
 
       for (String key : section.getRoutesAsStrings(false)) {
@@ -312,7 +320,7 @@ public final class TriggerFactory {
 
       return new Trigger(
          name, file, Collections.unmodifiableSet(on), from, to, condition, cooldownMillis, maxTimes, actions, everyMillis,
-         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses
+         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external
       );
    }
 
@@ -452,7 +460,8 @@ public final class TriggerFactory {
       boolean proxyWide,
       String where,
       Problems problems,
-      ActionTypeRegistry actionTypes
+      ActionTypeRegistry actionTypes,
+      List<CommandParameter> pluginValues
    ) {
       String key = slot.key();
       Object raw = section.get(key);
@@ -466,7 +475,36 @@ public final class TriggerFactory {
          return null;
       }
 
-      return ActionParser.parse("trigger " + name + " > " + key, entries, slot.variables(proxyWide), at, problems, slot.allowRunTrigger(), List.of(), proxyWide, actionTypes, slot.key());
+      return ActionParser.parse("trigger " + name + " > " + key, entries, with(slot.variables(proxyWide), pluginValues), at, problems, slot.allowRunTrigger(), List.of(), proxyWide, actionTypes, slot.key());
+   }
+
+   /** M32c: the values the trigger's events from other plugins fill, as parameters its actions may use. */
+   private static List<CommandParameter> pluginValues(Set<TriggerType> on, TriggerEventRegistry events) {
+      if (on == null) {
+         return List.of();
+      }
+
+      List<CommandParameter> values = new ArrayList<>();
+      for (TriggerType type : on) {
+         TriggerEventRegistry.Event event = type.isPluginEvent() ? events.of(type) : null;
+         if (event != null) {
+            for (String value : event.provides()) {
+               values.add(new CommandParameter(value, "string"));
+            }
+         }
+      }
+
+      return values;
+   }
+
+   private static List<CommandParameter> with(List<CommandParameter> base, List<CommandParameter> extra) {
+      if (extra.isEmpty()) {
+         return base;
+      }
+
+      List<CommandParameter> all = new ArrayList<>(base);
+      all.addAll(extra);
+      return all;
    }
 
    /**

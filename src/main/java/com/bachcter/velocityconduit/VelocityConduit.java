@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.event.PostOrder;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -51,7 +52,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.slf4j.Logger;
 
 @Plugin(
-   id = "velocityconduit",
+   id = VelocityConduit.ID,
    name = "VelocityConduit",
    version = VelocityConduit.VERSION,
    description = "Configurable commands and event-driven triggers for the Velocity proxy. Originally inspired by VelocityCommands by Daniel Banks (Dann).",
@@ -62,6 +63,8 @@ import org.slf4j.Logger;
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
    public static final String VERSION = "1.6.1";
+   /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
+   public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
    public static final String URL = "https://github.com/AnyaChann/VelocityConduit";
    public static final String AUTHOR = "BachCter";
@@ -88,10 +91,54 @@ public class VelocityConduit {
    private Path dataDirectory;
    private RegistrySet registries;
    private IntegrationManager integrations;
+   /** M32: the public API, published in {@link #openApi} and ready at the end of {@link #onProxyInitialization}. */
+   private com.bachcter.velocityconduit.addon.ApiService api;
 
-   @Subscribe
+   /**
+    * M32a, first phase of the start: publishes the API with its registration window open, before any other plugin's
+    * {@code ProxyInitializeEvent} handler (Velocity runs FIRST before EARLY, NORMAL and LATE). Reads no file and prints
+    * nothing; everything else waits for {@link #onProxyInitialization}.
+    */
+   @Subscribe(order = PostOrder.FIRST)
+   @SuppressWarnings("deprecation") // order is deprecated for priority, which 3.3.0 reads only with order = CUSTOM; order works on every Velocity
+   public void openApi(ProxyInitializeEvent event) {
+      instance = this;
+      this.publishApi();
+   }
+
+   private void publishApi() {
+      if (this.api != null) {
+         return;
+      }
+
+      this.api = new com.bachcter.velocityconduit.addon.ApiService(
+         VERSION, ID,
+         plugin -> this.proxy.getPluginManager().fromInstance(plugin).map(container -> container.getDescription().getId()),
+         event -> this.proxy.getEventManager().fireAndForget(event)
+      );
+      // M32c: a plugin that registers is reported under its own name and version
+      this.api.describePlugins(id -> this.proxy.getPluginManager().getPlugin(id)
+         .map(container -> new com.bachcter.velocityconduit.addon.ApiService.PluginInfo(
+            container.getDescription().getName().orElse(id), container.getDescription().getVersion().orElse("")))
+         .orElse(new com.bachcter.velocityconduit.addon.ApiService.PluginInfo(id, "")));
+      com.bachcter.velocityconduit.api.ConduitProvider.register(this.api);
+   }
+
+   /**
+    * The start, second phase (M32a): after every other plugin's ordinary {@code ProxyInitializeEvent} handler, so their
+    * registrations are in before the vocabulary is built. The proxy opens its port only after this event, so players
+    * never see the difference.
+    */
+   @Subscribe(order = PostOrder.LAST)
+   @SuppressWarnings("deprecation") // see openApi
    public void onProxyInitialization(ProxyInitializeEvent event) {
       instance = this;
+      this.publishApi();
+      // M32a: no registration after this point; the vocabulary is built below
+      this.api.closeRegistrations();
+      // M32c: each plugin that registered is an integration of its own; config.yaml may switch it off by its id
+      List<com.bachcter.velocityconduit.addon.AddonIntegration> addons = this.api.addons();
+      IntegrationManager.acceptAddonIds(addons.stream().map(com.bachcter.velocityconduit.addon.AddonIntegration::id).toList());
       Messages.preload(this.dataDirectory);
       StartupConsole.begin(VERSION);
       StartupConsole.section(Messages.server("log.startup.configuration"));
@@ -104,11 +151,25 @@ public class VelocityConduit {
       // M16a: integrations are discovered before the registries are built (so later parts can contribute vocabulary) and
       // started once the trigger runtime exists. Discovery never throws; a broken integration is reported and left unbound.
       StartupConsole.section(Messages.server("log.startup.integrations"));
-      this.integrations = IntegrationManager.builtIns(new Integration.Context(this, this.proxy, this.logger), this.configManager::getIntegrationSettings);
+      this.integrations = IntegrationManager.builtIns(new Integration.Context(this, this.proxy, this.logger), this.configManager::getIntegrationSettings, addons);
       this.integrations.discover();
       RegistrySet.Builder vocabulary = RegistrySet.coreBuilder();
       this.integrations.contribute(vocabulary);
       this.registries = vocabulary.build();
+      // M32c: another plugin's examples must load (the Wiki shows them); one that does not is dropped and the set rebuilt
+      if (com.bachcter.velocityconduit.addon.AddonExamples.dropInvalid(addons, this.registries,
+            addon -> this.integrations.report(addon.id()).map(report -> report.state() != com.bachcter.velocityconduit.integration.IntegrationState.INCOMPATIBLE).orElse(false),
+            (addon, text) -> StartupConsole.warning(addon.displayName(), text))) {
+         RegistrySet.Builder again = RegistrySet.coreBuilder();
+         this.integrations.contribute(again);
+         this.registries = again.build();
+      }
+
+      // M32c: calls into another plugin are made only while its integration is ACTIVE
+      addons.forEach(addon -> addon.activeWhen(() -> this.integrations.isActive(addon.id())));
+      // M32d: every action another plugin added is privileged, like console_command
+      com.bachcter.velocityconduit.editor.DraftInspector.pluginActions(
+         com.bachcter.velocityconduit.integration.IntegrationView.pluginActionTypes(this.registries, ""));
       this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
       // /velocityconduit debug: hears every trigger decision through the run history, and commands through active()
       this.debugMonitor = new DebugMonitor(
@@ -120,7 +181,11 @@ public class VelocityConduit {
          },
          System::currentTimeMillis);
       DebugMonitor.install(this.debugMonitor);
-      this.triggerManager.history().setListener(this.debugMonitor::trigger);
+      // M32b: every decision also reaches other plugins as ConduitTriggerRunEvent
+      this.triggerManager.history().setListener((trigger, playerId, player, runEvent, outcome, detail) -> {
+         this.debugMonitor.trigger(trigger, playerId, player, runEvent, outcome, detail);
+         this.api.triggerDecision(trigger, playerId, player, runEvent, outcome, detail);
+      });
       com.bachcter.velocityconduit.registry.Clocks.markStarted();
       // M17i: integrations.online-mode-auth, read on every join so a reload applies it
       this.triggerManager.onlineModeAuth(() -> this.configManager.getIntegrationSettings().onlineModeAuth());
@@ -155,7 +220,14 @@ public class VelocityConduit {
       this.triggerManager.integrations(this.integrations::report);
       this.integrations.start(new Integration.Services((player, method, server) -> this.triggerManager.authenticated(player, com.bachcter.velocityconduit.triggers.TriggerType.VELOAUTH_AUTH_SUCCESS, method, server)));
       this.announceIntegrations();
+      // M32b: a player's use of a command definition reaches other plugins as ConduitCommandUseEvent
+      com.bachcter.velocityconduit.util.CommandRegisterer.onUse((command, reached, player, line) ->
+         this.api.commandUsed(command.name, reached == command ? null : reached.name, player, line));
       this.commandsManager = new CommandsManager(this, this.registries);
+      // M32b: and every reload as ConduitDefinitionsLoadEvent
+      this.commandsManager.onReload((editor, report) -> this.api.definitionsLoaded(
+         editor ? com.bachcter.velocityconduit.addon.ApiService.LoadCause.EDITOR : com.bachcter.velocityconduit.addon.ApiService.LoadCause.RELOAD,
+         report.applied(), report.loaded(), report.triggers(), report.problems().errors(), report.problems().warnings()));
       // M8a-2 foundation: sessions, permissions, draft validation and the safe writer. The chat browser/CRUD (M8b)
       // drives it; nothing here registers commands or executes actions.
       this.editorService = new EditorService(
@@ -163,7 +235,7 @@ public class VelocityConduit {
          () -> new DraftValidator.Context(
             this.configManager.getSources(), this.configManager.getTriggerSources(), this.configManager.getChainSettings(), this.registries, this.integrations::report
          ),
-         this.commandsManager::reload,
+         this.commandsManager::reloadForEditor,
          this.configManager::getBackupRetention
       );
       // M16f: Weditor's Configs page lists the integrations (read-only).
@@ -362,6 +434,22 @@ public class VelocityConduit {
          StartupConsole.info(Messages.server("log.label.status"), Messages.server("log.startup.webDisabled"));
       }
       StartupConsole.finish();
+      // M32a: the definitions are loaded; the API answers from the live objects and posts ConduitReadyEvent
+      this.api.ready(new com.bachcter.velocityconduit.addon.ApiService.Live(
+         () -> this.commandsManager.getCommands(),
+         () -> this.commandsManager.getSubcommands(),
+         () -> this.triggerManager.current().all(),
+         this.integrations::reports,
+         this.triggerManager.history(),
+         this.triggerManager,
+         this.stateStore,
+         this.proxy::getPlayerCount
+      ));
+      LoadReport first = this.commandsManager.startupReport();
+      if (first != null) {
+         this.api.definitionsLoaded(com.bachcter.velocityconduit.addon.ApiService.LoadCause.STARTUP, first.applied(), first.loaded(), first.triggers(),
+            first.problems().errors(), first.problems().warnings());
+      }
    }
 
    /** One start-up console line per integration, from the manager's reports. */
@@ -462,6 +550,12 @@ public class VelocityConduit {
 
       if (this.stateStore != null) {
          this.stateStore.close();
+      }
+
+      // M32a: last, so another plugin's shutdown work that runs before this can still read the API
+      if (this.api != null) {
+         this.api.stop();
+         com.bachcter.velocityconduit.api.ConduitProvider.unregister(this.api);
       }
    }
 

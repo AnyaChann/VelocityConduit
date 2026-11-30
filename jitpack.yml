@@ -1,0 +1,8 @@
+# M32e: JitPack builds a release tag on demand, so another plugin can depend on the public API with Maven or Gradle:
+#   repository https://jitpack.io
+#   com.github.AnyaChann:VelocityConduit:<tag>, classifier "api" (scope provided / compileOnly; never shade it)
+# See docs/API.md.
+jdk:
+  - openjdk21
+install:
+  - mvn -B -q -DskipTests clean install

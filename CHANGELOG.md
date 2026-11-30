@@ -4,6 +4,40 @@
 
 - **Open beta, and on Modrinth.** VelocityConduit is published on Modrinth as an open beta: each release goes there
   in the beta channel, and the README and the Modrinth page say so. Please report anything odd.
+- **The first part of a public API for other plugins** (M32a, experimental). Another Velocity plugin can reach
+  VelocityConduit through `ConduitProvider.get()` and read the loaded commands and triggers, the integrations and the
+  recent run history; `ConduitReadyEvent` says when the definitions are loaded. Each release also attaches
+  `velocity-conduit-<version>-api.jar` and its sources, to build against (provided scope, never shaded). What other
+  plugins can do and add comes in the next parts; the guide comes with them.
+- **Other plugins can act where you let them** (M32b, experimental). A trigger that listens to `chain` and says
+  `external: true` (**Other plugins may start it** in both editors) may be started by another plugin for an online
+  player; its conditions, `once`, `max_times` and cooldown still apply, at most 20 runs a second per plugin, and Recent
+  runs and `/velocityconduit history` name the plugin. Such a plugin may also clear a player's counters of that trigger,
+  of no other. Without `external: true` nothing changes. A plugin can read every player variable and keep up to 16 of
+  its own per player (named after it, such as `quests_plus_stage`), beside the 32 `set_var` uses; they show as plain
+  text. Plugins can also hear each trigger decision, each use of a command and each reload.
+- **Other plugins can add events, placeholders and conditions** (M32c, experimental). A plugin registers them while
+  the proxy starts, named after it (`on: quests_plus_quest_done`, `%quests_plus_level%`, `- quests_plus_has_quest:
+  dragon`); they appear in both editors under the plugin's name, in the Wiki's reference with the plugin's example, and
+  work like the built-in ones. Each such plugin is listed in `/velocityconduit integrations` and Weditor's Configs tab,
+  can be switched off with `integrations.<name>: off`, and is switched off by itself after too many errors or slow
+  answers (more than 50 ms) until `integrations check`. While it is off your definitions still load; its events never
+  fire, its conditions are not met, its placeholders are empty, and it starts no trigger and writes no variable. Its
+  values are always plain text, and a console command refuses one that holds a space. Its vocabulary
+  exists only while it is installed: after removing the plugin, a trigger that uses its event or condition no longer
+  loads.
+- **Other plugins can add actions** (M32d, experimental), written `- type: quests_plus_give_points` with the fields
+  the plugin declares. Every action from another plugin is **privileged**, like `console_command`: saving a definition
+  that uses one needs `velocityconduit.editor.privileged` and, from Weditor, the console confirmation. Previews and dry
+  runs show it as not simulated. A failure it reports runs `on_failure` with its reason; an error runs `on_error`; while
+  the plugin is off the action fails and says so.
+- **A guide for plugin developers** (M32e): [docs/API.md](docs/API.md) and a Wiki page, *Plugins that build on it*,
+  for the owner of the proxy. Each release also attaches the API's Javadoc, and JitPack builds the API from a release
+  tag (`com.github.AnyaChann:VelocityConduit:<tag>:api`). A small example plugin, `tools/example-addon`, shows every
+  part; the regression suite compiles it against the API alone and runs it with the plugin.
+- **VelocityConduit starts at the end of the proxy's start-up** instead of in the middle of the other plugins (so they
+  can register with it first). Its start-up lines print after theirs, and the integrations are looked for once every
+  other plugin has started. Players see no difference: the proxy accepts connections only after all of it.
 
 ## 1.6.1 — Dry runs that read plainly (Release, 2026-11-29)
 

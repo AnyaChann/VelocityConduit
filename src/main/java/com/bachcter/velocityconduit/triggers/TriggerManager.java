@@ -849,6 +849,11 @@ public final class TriggerManager {
       if (action instanceof com.bachcter.velocityconduit.actions.ResourcePackAction) {
          return "resource_pack";
       }
+
+      // M32d: another plugin's action is named by the type it was written as
+      if (action instanceof com.bachcter.velocityconduit.addon.PluginAction plugin) {
+         return plugin.type();
+      }
       String name = action.getClass().getSimpleName();
       return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
    }
@@ -1087,6 +1092,130 @@ public final class TriggerManager {
          throw e;
       }
    }
+   // ---------------------------------------------------------------- M32b: started by another plugin
+
+   /** How a run another plugin asked for ended. */
+   public enum ExternalStatus {
+      /** It started. */
+      RAN,
+      /** Its conditions or limits said no; the reason says which. */
+      SKIPPED,
+      /** It was not started at all (not loaded, not callable, the player offline...). */
+      REFUSED
+   }
+
+   /** What {@link #runExternal} decided, and why (null for an ordinary run). */
+   public record ExternalRun(ExternalStatus status, Text reason) {
+   }
+
+   /**
+    * M32b: another plugin starts a trigger for a player through the API. Only a loaded chain target with
+    * {@code external: true} starts; its conditions and limits apply as for an event, it gets a chain of its own, and the
+    * history records it on {@code chain}, naming the plugin. The work runs on the scheduler, never on the caller's
+    * thread.
+    *
+    * @param plugin the id of the plugin that asked
+    */
+   public java.util.concurrent.CompletableFuture<ExternalRun> runExternal(String name, Player player, String plugin) {
+      java.util.concurrent.CompletableFuture<ExternalRun> result = new java.util.concurrent.CompletableFuture<>();
+      this.scheduler.schedule(0L, () -> {
+         try {
+            result.complete(this.startExternal(name, player, plugin));
+         } catch (Throwable error) {
+            result.completeExceptionally(error);
+         }
+      });
+      return result;
+   }
+
+   private ExternalRun startExternal(String name, Player player, String plugin) {
+      Live current = this.live;
+      Trigger trigger = current.set().find(name);
+      if (trigger == null) {
+         // not recorded: a plugin could fill the history with names that do not exist
+         return new ExternalRun(ExternalStatus.REFUSED, Text.of("runtime.api.unknownTrigger", "trigger", name));
+      }
+
+      String event = TriggerType.CHAIN.id;
+      if (!trigger.listensToChain() || !trigger.external()) {
+         // recorded, so the admin sees that a plugin wants it
+         Text reason = Text.of("runtime.history.skipped.notExternal", "plugin", plugin);
+         this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, reason);
+         return new ExternalRun(ExternalStatus.REFUSED, reason);
+      }
+
+      if (!player.isActive()) {
+         return new ExternalRun(ExternalStatus.REFUSED, Text.of("runtime.api.playerOffline", "player", player.getUsername()));
+      }
+
+      ChainRun run = null;
+      boolean started = false;
+      try {
+         String server = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+         Map<String, String> variables = Map.of("trigger", event, "first_join", "false", "previous_server", "", "auth_method", "");
+         ExecutionContext context = new ExecutionContext(player, variables::get);
+         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(server), null, false, player::hasPermission, "",
+            player.getUniqueId(), protocol(player), locale(player), brand(player));
+         Decision decision = this.evaluate(trigger, player, conditions);
+         if (decision != null) {
+            this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED,
+               Text.of("runtime.history.skipped.external", "reason", decision.detail(), "plugin", plugin));
+            return new ExternalRun(ExternalStatus.SKIPPED, decision.detail());
+         }
+
+         run = new ChainRun(current.chain(), trigger, conditions);
+         run.takeRun();
+         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, Text.of("runtime.history.ran.external", "plugin", plugin));
+         started = true;
+         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+         return new ExternalRun(ExternalStatus.RAN, null);
+      } catch (StackOverflowError overflow) {
+         if (run != null) {
+            this.outOfStack(run, trigger);
+         }
+
+         return new ExternalRun(started ? ExternalStatus.RAN : ExternalStatus.REFUSED, Text.of("runtime.history.stopped.outOfStack"));
+      } catch (Exception e) {
+         Text reason = Text.of("runtime.history.failed.exception", "error", errorText(e));
+         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, reason);
+         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         return new ExternalRun(started ? ExternalStatus.RAN : ExternalStatus.REFUSED, reason);
+      }
+   }
+
+   /**
+    * M32c: another plugin's player event (a spare tag bound to its id) happened: its triggers run as for any event, with
+    * the event's values. Handed to the scheduler, never run on the caller's thread.
+    */
+   public void pluginEvent(TriggerType tag, Player player, Map<String, String> values) {
+      this.scheduler.schedule(0L, () -> {
+         try {
+            this.fire(tag, player, null, false, "", values);
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+         }
+      });
+   }
+
+   /** M32c: another plugin's proxy event happened: its triggers run once for the proxy. */
+   public void pluginProxyEvent(TriggerType tag, int onlinePlayers, Map<String, String> values) {
+      this.scheduler.schedule(0L, () -> this.proxyEvent(tag, onlinePlayers, values));
+   }
+
+   /**
+    * M32b: forgets one player's counters of a trigger another plugin may start ({@code external: true}), as
+    * {@code /velocityconduit state reset} does. False when nothing was removed, or the trigger is not loaded or not
+    * callable: a plugin cannot re-arm a trigger the admin did not hand it.
+    */
+   public boolean resetExternal(UUID player, String name) {
+      Trigger trigger = this.live.set().find(name);
+      if (trigger == null || !trigger.listensToChain() || !trigger.external() || player == null) {
+         return false;
+      }
+
+      return this.store.resetTriggers(player, trigger.stateKey());
+   }
+
    // ---------------------------------------------------------------- chains
    /** A 'run_trigger' step or a 'then' entry of the trigger whose link is given. */
    void call(ChainContext from, String targetName, ExecutionContext context) {

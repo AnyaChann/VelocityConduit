@@ -40,6 +40,22 @@ raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together,
 
 See [Extending VelocityConduit](docs/EXTENDING.md) for the registry-based checklist and which check proves each change.
 
+## Changing the public API
+
+`com.bachcter.velocityconduit.api` (and `api.event`) is what other plugins compile against ([M32](docs/M32_PUBLIC_API_SCOPE.md)).
+`ApiBoundaryCheck` keeps it to the API itself, `java.*`, the Velocity API and Adventure, and compares every public
+signature with `tools/check/fixtures/api-signatures.txt`. Within an `apiVersion` the API only grows: add methods with a
+default, never remove, rename or repurpose one. After a deliberate addition, refresh the fixture (and the other
+fixtures, which stay as they are when nothing changed) and review its diff:
+
+```bash
+VC_UPDATE_FIXTURES=1 VC_STEPS=java tools/check/run.sh
+```
+
+The build also makes the API's Javadoc (`-api-javadoc.jar`); a Javadoc error fails it. Keep the guide
+([docs/API.md](docs/API.md)) and the example plugin ([tools/example-addon](tools/example-addon/)) in step with the API:
+`M32eCheck` compiles the example against the `-api` jar alone and runs it with the plugin.
+
 ## Pull requests
 
 - Keep changes focused; split unrelated fixes into separate PRs.

@@ -192,7 +192,8 @@ public final class ExecutionContext {
       byToken.keySet().stream().sorted((a, b) -> b.length() - a.length())
          .forEach(token -> alternatives.append(java.util.regex.Pattern.quote(token)).append('|'));
       java.util.regex.Pattern tokens = java.util.regex.Pattern.compile(alternatives + com.bachcter.velocityconduit.registry.PlaceholderRegistry.tokenPattern().pattern());
-      Map<String, String> placeholders = Usefuls.placeholders().valuesIn(template, this.player);
+      com.bachcter.velocityconduit.registry.PlaceholderRegistry registry = Usefuls.placeholders();
+      Map<String, String> placeholders = registry.valuesIn(template, this.player);
 
       java.util.regex.Matcher matcher = tokens.matcher(template);
       StringBuilder out = new StringBuilder();
@@ -213,7 +214,8 @@ public final class ExecutionContext {
             value = placeholders.get(token);
             String name = token.substring(1, token.length() - 1);
             int colon = name.indexOf(':');
-            fromPlayer = com.bachcter.velocityconduit.registry.PlaceholderRegistry.clientSupplied(colon < 0 ? name : name.substring(0, colon));
+            // the client's text, the player's variables and (M32c) another plugin's values: anything may be in them
+            fromPlayer = registry.outsideText(colon < 0 ? name : name.substring(0, colon));
          } else {
             continue;
          }

@@ -55,9 +55,14 @@ public final class PlaceholderRegistry {
     * @param parameterised true when it is written {@code %name:argument%}; a plain {@code %name%} (or an argument on a
     *                      plain placeholder) is then left as written
     */
-   public record Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised, String example) {
+   public record Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised, String example,
+                       boolean outside) {
       public Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised) {
-         this(name, scope, description, requires, resolver, parameterised, "");
+         this(name, scope, description, requires, resolver, parameterised, "", false);
+      }
+
+      public Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised, String example) {
+         this(name, scope, description, requires, resolver, parameterised, example, false);
       }
 
       public Entry {
@@ -84,17 +89,25 @@ public final class PlaceholderRegistry {
       }
 
       public Entry requiring(String integrationId) {
-         return new Entry(this.name, this.scope, this.description, integrationId, this.resolver, this.parameterised, this.example);
+         return new Entry(this.name, this.scope, this.description, integrationId, this.resolver, this.parameterised, this.example, this.outside);
       }
 
       /** The same placeholder with its resolver wrapped (the manager uses it to guard and gate an integration's value). */
       public Entry around(java.util.function.UnaryOperator<ArgResolver> wrapper) {
-         return new Entry(this.name, this.scope, this.description, this.requires, wrapper.apply(this.resolver), this.parameterised, this.example);
+         return new Entry(this.name, this.scope, this.description, this.requires, wrapper.apply(this.resolver), this.parameterised, this.example, this.outside);
       }
 
       /** M17c: a copy with its documented example (a message line that uses it, not translated). */
       public Entry withExample(String yaml) {
-         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, yaml);
+         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, yaml, this.outside);
+      }
+
+      /**
+       * M32c: a copy whose value comes from outside VelocityConduit (another plugin's placeholder), so anything may be
+       * in it: a console command refuses it when it holds whitespace, as it does a value the player's client sends.
+       */
+      public Entry fromOutside() {
+         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, this.example, true);
       }
 
       /** The value as safe plain text: never null, never longer than the limit, empty when the resolver fails. */
@@ -189,6 +202,20 @@ public final class PlaceholderRegistry {
 
    public static boolean clientSupplied(String name) {
       return name != null && CLIENT_SUPPLIED.contains(name);
+   }
+
+   /**
+    * Whether a placeholder's value may hold anything: one the client sends or the player wrote ({@link #clientSupplied}),
+    * or (M32c) one another plugin supplies ({@link Entry#fromOutside}). A console command refuses such a value when it
+    * holds whitespace.
+    */
+   public boolean outsideText(String name) {
+      if (clientSupplied(name)) {
+         return true;
+      }
+
+      Entry entry = name == null ? null : this.entries.get(name);
+      return entry != null && entry.outside();
    }
 
    /** M27b: the pattern of a {@code %name%} or {@code %name:argument%} token. */

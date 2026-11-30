@@ -120,6 +120,8 @@
   "registry.triggerField.arguments.help": "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.",
   "registry.triggerField.pack_status.label": "Answers",
   "registry.triggerField.pack_status.help": "The answers this trigger reacts to: loaded, declined, failed, discarded. Empty: every answer.",
+  "registry.triggerField.external.label": "Other plugins may start it",
+  "registry.triggerField.external.help": "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
   "registry.triggerField.every.label": "Run interval",
   "registry.triggerField.every.help": "How often the trigger runs. Accepted range: 5 seconds to 7 days.",
   "registry.triggerGroup.timing.label": "Timing",

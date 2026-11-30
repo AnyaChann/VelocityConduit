@@ -45,7 +45,27 @@ public final class IntegrationView {
          }
       }
 
+      // M32d: actions another plugin adds
+      for (String type : pluginActionTypes(set, id)) {
+         names.add("type: " + type);
+      }
+
       return names;
+   }
+
+   /** M32d: the action types that need integration {@code id} (an empty id: every action type that needs any). */
+   public static List<String> pluginActionTypes(RegistrySet set, String id) {
+      java.util.Set<String> types = new java.util.LinkedHashSet<>();
+      for (com.bachcter.velocityconduit.actions.ActionTypeRegistry.Scope scope : com.bachcter.velocityconduit.actions.ActionTypeRegistry.Scope.values()) {
+         for (String type : set.actions().types(scope)) {
+            String requires = set.actions().find(type).requires();
+            if (!requires.isEmpty() && (id.isEmpty() || requires.equals(id))) {
+               types.add(type);
+            }
+         }
+      }
+
+      return List.copyOf(types);
    }
 
    /** Names of the loaded triggers that listen to an event {@code id} provides. */

@@ -13,7 +13,8 @@ import org.slf4j.Logger;
  * time; they look it up by name, as {@link VeloAuthBridge} does.
  */
 public interface Integration {
-   enum Kind { PROXY, PLUGIN }
+   /** M32c: ADDON is another plugin that adds vocabulary through VelocityConduit's API. */
+   enum Kind { PROXY, PLUGIN, ADDON }
 
    /** What discovery found. {@code state} is never DISABLED or FAILED here; the manager assigns those. */
    record Discovery(IntegrationState state, String version, String reason) {

@@ -1,6 +1,8 @@
 # Ví dụ hoàn chỉnh
 
-Các định nghĩa hoàn chỉnh để bạn sao chép vào một file. Mỗi khối là một file trọn vẹn: đặt khối `commands:` vào thư mục commands và khối `triggers:` vào thư mục triggers, hoặc dán vào chức năng [Nhập](import-export). Mọi khối ở đây đều được chính bộ kiểm tra của plugin nạp thử, nên chúng hợp lệ đúng như được viết.
+Trang này cung cấp các mẫu cấu hình hoàn chỉnh để bạn có thể sao chép và sử dụng. Mỗi khối code tương ứng với một file riêng: đặt khối `commands:` trong thư mục `commands`, khối `triggers:` trong thư mục `triggers`, hoặc dùng chức năng [Nhập](import-export) của Weditor.
+
+Tất cả ví dụ đều đã được chạy qua bộ kiểm tra cấu hình của plugin, nên bạn có thể sử dụng đúng theo nội dung được cung cấp.
 
 ## Lệnh chào mừng
 
@@ -13,13 +15,13 @@ commands:
     command: /welcome
     actions:
       - type: title
-        title: "<gold>Welcome %player_name%"
-        subtitle: "<gray>to the network"
+        title: "<gold>Chào mừng %player_name%"
+        subtitle: "<gray>đến với máy chủ"
       - type: sound
         sound: entity.player.levelup
       - delay: 2s
       - type: message
-        message: "<gray>Type <white>/help</white> to get started."
+        message: "<gray>Nhập <white>/help</white> để bắt đầu."
 ```
 
 ## Hướng dẫn cho người mới, tiếp nối bằng trigger thứ hai
@@ -32,14 +34,14 @@ triggers:
     on: first_join
     actions:
       - type: title
-        title: "<gold>Welcome %player_name%"
+        title: "<gold>Chào mừng %player_name%"
       - delay: 3s
     then: [show-rules]
   show-rules:
     on: chain
     actions:
       - type: message
-        message: "<white>Please read the rules with /rules."
+        message: "<white>Vui lòng đọc nội quy bằng lệnh /rules."
 ```
 
 ## Thông báo theo lịch
@@ -54,15 +56,15 @@ triggers:
     days: [mon, thu]
     actions:
       - type: broadcast
-        message: "<red>The network restarts in 5 minutes."
+        message: "<red>Máy chủ sẽ khởi động lại sau 5 phút."
       - delay: 5m
       - type: broadcast
-        message: "<red>Restarting now."
+        message: "<red>Đang khởi động lại máy chủ."
 ```
 
 ## Thông báo khi người chơi chuyển server
 
-Chỉ chạy khi người chơi đi từ `lobby` sang `survival` hoặc `creative`, và mỗi người chơi tối đa một lần trong mười giây. Xem [server_switch](trigger-events#server-switch).
+Chỉ kích hoạt khi người chơi chuyển từ `lobby` sang `survival` hoặc `creative`. Với mỗi người chơi, trigger chỉ có thể chạy một lần trong mỗi khoảng thời gian 10 giây. Xem [server_switch](trigger-events#server-switch).
 
 ```yaml
 triggers:
@@ -73,7 +75,7 @@ triggers:
     cooldown: 10s
     actions:
       - type: actionbar
-        message: "<aqua>Now on %server_name%"
+        message: "<aqua>Bạn đang ở %server_name%"
 ```
 
 ## Lời chào sau khi đăng nhập VeloAuth
@@ -89,13 +91,13 @@ triggers:
       - first_join: true
     actions:
       - type: title
-        title: "<gold>Welcome %player_name%"
-        subtitle: "<gray>Signed in (%auth_method%)"
+        title: "<gold>Chào mừng %player_name%"
+        subtitle: "<gray>Đăng nhập bằng %auth_method%"
 ```
 
 ## Lời nhắc chỉ gửi cho một số người chơi
 
-Cứ mười phút một lần, nhắc những người chơi ở lobby chưa có quyền xác nhận đã đọc luật. Nhóm `not` được mô tả trong [Điều kiện](conditions#group-not).
+Cứ mỗi 10 phút, trigger kiểm tra những người chơi đang ở `lobby` và gửi lời nhắc cho những ai chưa có quyền xác nhận đã đọc nội quy. Nhóm `not` được mô tả trong [Điều kiện](conditions#group-not).
 
 ```yaml
 triggers:
@@ -108,12 +110,14 @@ triggers:
           - permission: network.rules.read
     actions:
       - type: actionbar
-        message: "<aqua>Type /rules to read the server rules"
+        message: "<aqua>Nhập /rules để đọc nội quy máy chủ"
 ```
 
-## Đếm số lần người chơi ghé thăm
+## Đếm số lần người chơi truy cập máy chủ
 
-Một [biến](action-types#set-var) riêng cho mỗi người chơi, tăng thêm một mỗi lần họ vào mạng và được hiển thị bằng `%var:visits%`; trigger thứ hai đọc biến này bằng điều kiện [var](conditions#var). Biến được lưu trong `state.json` nên vẫn còn sau khi khởi động lại.
+Ví dụ này dùng một [biến](action-types#set-var) riêng cho từng người chơi. Mỗi lần người chơi vào mạng, giá trị biến tăng thêm 1 và có thể hiển thị bằng `%var:visits%`. Trigger thứ hai sử dụng điều kiện [var](conditions#var) để kiểm tra giá trị đó.
+
+Các biến được lưu trong `state.json`, vì vậy dữ liệu vẫn được giữ sau khi proxy khởi động lại.
 
 ```yaml
 triggers:
@@ -124,14 +128,14 @@ triggers:
         name: visits
         op: add
       - type: message
-        message: "<gray>Welcome back! This is visit number %var:visits%."
+        message: "<gray>Chào mừng trở lại! Đây là lần truy cập thứ %var:visits% của bạn."
   tenth-visit:
     on: join
     conditions:
       - var: "visits = 10"
     actions:
       - type: title
-        title: "<gold>10 visits, thank you!"
+        title: "<gold>Cảm ơn bạn đã ghé thăm 10 lần!"
 ```
 
 ## Chặn một lệnh trên một server
@@ -148,12 +152,12 @@ triggers:
       - server: arena
     actions:
       - type: message
-        message: "<red>/%command% is disabled in the arena."
+        message: "<red>Lệnh /%command% đã bị vô hiệu hóa tại arena."
 ```
 
 ## Báo cho mọi người khi một server ngừng hoạt động
 
-Cần bật `integrations.server-status` trong `config.yaml` (ví dụ `30s`). Cứ năm phút, một trigger áp dụng cho toàn proxy kiểm tra điều kiện [server_up](conditions#server-up-proxy) và thông báo khi `survival` không phản hồi.
+Ví dụ này yêu cầu bật tích hợp `integrations.server-status` trong `config.yaml` (chẳng hạn đặt chu kỳ kiểm tra là `30s`). Cứ mỗi 5 phút, một trigger áp dụng trên toàn proxy sẽ kiểm tra điều kiện [server_up](conditions#server-up-proxy). Nếu máy chủ `survival` không phản hồi, trigger sẽ gửi thông báo.
 
 ```yaml
 triggers:
@@ -166,12 +170,12 @@ triggers:
           - server_up: survival
     actions:
       - type: broadcast
-        message: "<red>Survival is not answering. We are on it."
+        message: "<red>Máy chủ Survival không phản hồi. Chúng tôi đang kiểm tra."
 ```
 
 ## Lối tắt tới server: /lobby và /survival
 
-Hai [lối tắt tới server](command-types#server). Người chơi đang ở sẵn server đó sẽ được thông báo; nếu server đang tắt hoặc từ chối kết nối, họ sẽ được báo lý do bằng ngôn ngữ của mình.
+Đây là hai [lệnh chuyển nhanh đến máy chủ](command-types#server). Nếu người chơi đã ở máy chủ đích, plugin sẽ thông báo để họ biết. Nếu máy chủ không hoạt động hoặc từ chối kết nối, plugin sẽ hiển thị lý do bằng ngôn ngữ của người chơi.
 
 ```yaml
 commands:
@@ -185,10 +189,10 @@ commands:
     command: /survival
     permission: network.survival
     server: survival
-    message: "<green>Welcome to Survival, %player_name%!"
+    message: "<green>Chào mừng %player_name% đến với Survival!"
 ```
 
-## Tab list cho mọi người và một bất ngờ buổi tối
+## Danh sách người chơi (tab list) và phần thưởng bất ngờ buổi tối
 
 Mỗi khi vào mạng, [tab list](action-types#tablist) hiển thị tên mạng và server người chơi đang ở. Từ 20:00 đến 23:00, cứ khoảng mười người thì có một người nhận thêm một bất ngờ nhỏ, do điều kiện [time](conditions#time) và [chance](conditions#chance) quyết định.
 
@@ -198,8 +202,8 @@ triggers:
     on: [join, server_switch]
     actions:
       - type: tablist
-        header: "<gold><bold>My Network"
-        footer: "<gray>You are on %server_name% · %time%"
+        header: "<gold><bold>Mạng máy chủ của tôi"
+        footer: "<gray>Bạn đang ở %server_name% · %time%"
   evening-surprise:
     on: join
     cooldown: 1d
@@ -208,8 +212,8 @@ triggers:
       - chance: 10%
     actions:
       - type: title
-        title: "<light_purple>Lucky evening!"
-        subtitle: "<gray>Rolled %random:1-100%"
+        title: "<light_purple>Buổi tối may mắn!"
+        subtitle: "<gray>Kết quả ngẫu nhiên: %random:1-100%"
 ```
 
 ## Đưa người chơi mới vào khu hướng dẫn và thông báo khi bị kick
@@ -225,15 +229,15 @@ triggers:
         server: tutorial
     on_failure:
       - type: message
-        message: "<red>The tutorial is not available: %failure_reason%"
+        message: "<red>Khu hướng dẫn hiện không khả dụng: %failure_reason%"
   kicked-notice:
     on: kicked
     actions:
       - type: message
-        message: "<red>%kicked_from% sent you away: <gray>%kick_reason%"
+        message: "<red>%kicked_from% đã ngắt kết nối bạn: <gray>%kick_reason%"
 ```
 
-## Đề nghị resource pack và hỗ trợ người chơi từ chối
+## Gửi resource pack và xử lý khi người chơi từ chối
 
 Lần đầu vào mạng, người chơi được đề nghị tải [resource pack](action-types#resource-pack) của mạng. Một [trigger resource pack](trigger-events#resource-pack) chỉ phản hồi khi trạng thái là `declined` hoặc `failed`. Ở đây gói tài nguyên là không bắt buộc; với `required: true`, người chơi từ chối sẽ bị ngắt kết nối và việc lưu cần được xác nhận đặc quyền.
 
@@ -246,18 +250,18 @@ triggers:
       - type: resource_pack
         url: "https://example.com/packs/network.zip"
         hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12
-        prompt: "<gold>Our pack adds the custom items"
+        prompt: "<gold>Gói tài nguyên này bổ sung các vật phẩm riêng của máy chủ"
   pack-declined:
     on: resource_pack
     pack_status: [declined, failed]
     actions:
       - type: message
-        message: "<yellow>Without the pack some items look wrong. Rejoin to get it again."
+        message: "<yellow>Nếu không có gói tài nguyên, một số vật phẩm có thể hiển thị không đúng. Hãy vào lại để tải gói."
 ```
 
 ## Alias ngắn: /h và /l
 
-Hai [alias](command-types#alias). `/h` chuyển đối số tuỳ chọn của nó cho lệnh `/home` của server backend; `/l` chạy lệnh `/server lobby` của chính proxy. Cả hai đều chạy dưới danh nghĩa người chơi, với quyền của chính họ.
+Đây là hai [lệnh bí danh (alias)](command-types#alias). `/h` chuyển đối số tùy chọn cho lệnh `/home` trên máy chủ backend; `/l` thực thi lệnh `/server lobby` của proxy. Cả hai đều chạy dưới quyền của chính người chơi, không dùng quyền console.
 
 ```yaml
 commands:
@@ -271,7 +275,7 @@ commands:
     runs: "server lobby"
 ```
 
-## Báo cho staff khi server được thêm hoặc gỡ
+## Thông báo cho đội ngũ quản trị khi máy chủ được thêm hoặc gỡ
 
 Hai trigger áp dụng cho toàn proxy, dùng [server_registered](trigger-events#server-registered) và [server_unregistered](trigger-events#server-unregistered), dành cho các mạng có plugin thêm hoặc gỡ server trong lúc proxy đang chạy.
 
@@ -303,7 +307,7 @@ triggers:
       - last_seen: "> 7d"
     actions:
       - type: message
-        message: "<green>Welcome back, %player_name%! Here is a gift."
+        message: "<green>Chào mừng trở lại, %player_name%! Đây là một món quà dành cho bạn."
       - type: run_random
         triggers: [gift-coins, gift-key, gift-title]
         weights: [6, 3, 1]
@@ -321,7 +325,7 @@ triggers:
     on: chain
     actions:
       - type: title
-        title: "<light_purple>Lucky you!"
+        title: "<light_purple>Bạn thật may mắn!"
 ```
 
 ## Lời chào sau khi đăng nhập với mọi plugin đăng nhập, và server chỉ dành cho VIP
@@ -334,8 +338,8 @@ triggers:
     on: external_auth_success
     actions:
       - type: title
-        title: "<green>Welcome, %player_name%"
-        subtitle: "<gray>Logged in with %auth_method%"
+        title: "<green>Chào mừng, %player_name%!"
+        subtitle: "<gray>Đăng nhập bằng %auth_method%"
   vip-only:
     on: server_connect
     to: vip
@@ -345,5 +349,5 @@ triggers:
           - permission: network.vip
     actions:
       - type: message
-        message: "<red>%target_server% is for VIP players."
+        message: "<red>%target_server% chỉ dành cho người chơi VIP."
 ```

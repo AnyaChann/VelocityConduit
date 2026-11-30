@@ -24,12 +24,29 @@ public class CommandRegisterer {
       int execute(BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException;
    }
 
+   /** M32b: told when a player uses a command definition and holds its permission (the API posts ConduitCommandUseEvent). */
+   @FunctionalInterface
+   public interface UseListener {
+      /**
+       * @param command the command definition the line names
+       * @param reached the definition that runs: {@code command} itself, or one of its subcommands
+       */
+      void used(BaseCommand command, BaseCommand reached, com.velocitypowered.api.proxy.Player player, String line);
+   }
+
+   private static volatile UseListener useListener;
+
+   /** M32b: the one listener of command uses, or null for none. */
+   public static void onUse(UseListener listener) {
+      useListener = listener;
+   }
+
    public static void registerCommand(BaseCommand command) {
       registerCommand(command, List.of());
    }
 
    public static void registerCommand(BaseCommand command, List<BaseCommand> children) {
-      LiteralArgumentBuilder<CommandSource> root = tree(command.name, command, children, CommandRegisterer::executeWithPermission, true);
+      LiteralArgumentBuilder<CommandSource> root = tree(command.name, command, children, proxyExecutor(command), true);
       if (root == null) {
          return;
       }
@@ -149,13 +166,30 @@ public class CommandRegisterer {
       source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.command.noPermission"))));
    }
 
-   private static int executeWithPermission(BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException {
+   /**
+    * What the proxy's tree of {@code root} runs at each executable node: the permission check, the use reported to
+    * {@link #onUse} (M32b), then the command. Public so a check can drive the very same executor.
+    */
+   public static Executor proxyExecutor(BaseCommand root) {
+      return (reached, context) -> executeWithPermission(root, reached, context);
+   }
+
+   private static int executeWithPermission(BaseCommand root, BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException {
       CommandSource source = context.getSource();
       if (!hasPermission(source, command.permission)) {
          sendNoPermission(source);
          return 1;
-      } else {
-         return command.run(context);
       }
+
+      UseListener listener = useListener;
+      if (listener != null && source instanceof com.velocitypowered.api.proxy.Player player) {
+         try {
+            listener.used(root, command, player, context.getInput());
+         } catch (RuntimeException ignored) {
+            // telling other plugins must never stop the command
+         }
+      }
+
+      return command.run(context);
    }
 }

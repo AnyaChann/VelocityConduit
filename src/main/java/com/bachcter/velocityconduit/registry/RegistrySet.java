@@ -157,6 +157,13 @@ public final class RegistrySet {
          return this;
       }
 
+      /** M32c: adds a condition at the end, with the words the editor reads it with. */
+      public Builder condition(ConditionRegistry.Leaf leaf, String label, String negatedLabel) {
+         this.conditions.add(leaf);
+         this.conditions.leafLabel(leaf.id(), label, negatedLabel);
+         return this;
+      }
+
       public Builder triggerField(TriggerFieldRegistry.Field field) {
          this.triggerFields.add(field);
          return this;

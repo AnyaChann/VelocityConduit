@@ -2,21 +2,21 @@
 
 ## Mở trình chỉnh sửa
 
-1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc `/vc weditor`). Lệnh yêu cầu `editor.web.enabled: true` và quyền chỉnh sửa; console luôn đủ điều kiện. Mặc định, Weditor được mở [qua relay](#khong-can-cong-relay) nên proxy không phải mở cổng nào; nếu muốn mở máy chủ web trên chính máy này, hãy dùng `/velocityconduit weditor mode local` (xem bên dưới). Thiết lập `editor.web.mode` quyết định `weditor` mở theo cách nào, và `weditor mode` cho biết cách đang được dùng.
+1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc `/vc weditor`). Để mở Weditor, `editor.web.enabled` phải được đặt thành `true` và người chạy lệnh phải có quyền chỉnh sửa. Lệnh chạy từ console của proxy luôn được phép. Mặc định, Weditor kết nối [thông qua relay](#khong-can-cong-relay), vì vậy bạn không cần mở cổng trên proxy. Nếu muốn truy cập trực tiếp qua máy chủ web chạy trên chính máy proxy, hãy dùng `/velocityconduit weditor mode local` (xem hướng dẫn bên dưới). Thiết lập `editor.web.mode` xác định chế độ được dùng khi chạy lệnh `weditor` thông thường. Chạy `weditor mode` để xem chế độ hiện tại.
 2. Mở liên kết đăng nhập mà lệnh in ra. Người chơi có thêm nút **Sao chép liên kết**, và dòng thông báo cho biết liên kết còn hiệu lực trong bao lâu. Mỗi liên kết chỉ dùng được một lần.
 3. Để dừng, chạy `/velocityconduit weditor stop`; lệnh này thu hồi mọi phiên và mọi mã đang có hiệu lực.
 
 ## Khi phiên sắp hết hạn
 
-Phiên kết thúc sau 30 phút không hoạt động, hoặc khi chạm giới hạn đăng nhập 8 giờ; máy chủ web tự đóng sau 30 phút không có hoạt động từ trình duyệt. Một đồng hồ nhỏ cạnh ô chọn ngôn ngữ luôn cho biết thời gian còn lại nếu bạn không thao tác gì: đồng hồ chuyển sang màu hổ phách trong hai phút cuối và màu đỏ trong nửa phút cuối. Nút **+** bên cạnh thêm 15 phút cho phiên và cho thời gian trước khi trình chỉnh sửa web tự đóng (nhấn tiếp để thêm, tối đa một giờ tính từ hiện tại). Khi chạm giới hạn 8 giờ thì không thể gia hạn nữa: nút **+** biến mất và một banner đề nghị **Đăng nhập lại**. Mọi thao tác trên trang đều làm mới thời gian. Một tab bị ẩn không giữ máy chủ web hoạt động; đồng hồ sẽ cập nhật lại khi bạn quay lại tab.
+Phiên đăng nhập sẽ hết hạn nếu bạn không hoạt động trong 30 phút hoặc khi đạt giới hạn tối đa 8 giờ kể từ lúc đăng nhập. Ngoài ra, máy chủ web sẽ tự đóng nếu không nhận được hoạt động nào từ trình duyệt trong 30 phút. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết thời gian còn lại của phiên nếu bạn ngừng thao tác. Đồng hồ chuyển sang màu vàng cam khi còn dưới 2 phút và chuyển đỏ khi còn dưới 30 giây. Nhấn nút **+** để cộng thêm 15 phút cho phiên đăng nhập và thời gian máy chủ web tiếp tục hoạt động. Bạn có thể nhấn nhiều lần, nhưng chỉ gia hạn tối đa thêm 1 giờ so với thời điểm hiện tại. Khi chạm giới hạn 8 giờ thì không thể gia hạn nữa: nút **+** biến mất và một banner đề nghị **Đăng nhập lại**. Mỗi thao tác trên trang đều làm mới bộ đếm thời gian của phiên. Một tab bị ẩn không giữ máy chủ web hoạt động; đồng hồ sẽ cập nhật lại khi bạn quay lại tab.
 
 Khi phiên đã kết thúc, trang hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ danh sách Lệnh.
 
 ## Tải lại trang không làm mất gì
 
-Weditor ghi nhớ vị trí bạn đang làm việc (danh sách, hành động đang mở, các phần đang thu gọn, các file đã gấp lại). Nội dung bạn đã nhập nhưng chưa lưu được giữ trong tab này và được đề xuất lại với hai lựa chọn **Khôi phục** / **Bỏ**; xem [Lệnh và Trigger](editor). Nếu tạm thời không kết nối được tới máy chủ, trang tự thử lại (sau 2, 4, 8, 15, rồi 30 giây, tối đa mười hai lần) và tiếp tục vào không gian làm việc đã lưu. Sau lần thử cuối, trang sẽ yêu cầu một liên kết mới.
+Weditor ghi nhớ trạng thái làm việc của bạn, bao gồm danh sách đang xem, hành động đang mở, các mục đã thu gọn và những file đã gấp lại. Nội dung bạn đã nhập nhưng chưa lưu được giữ trong tab này và được đề xuất lại với hai lựa chọn **Khôi phục** / **Bỏ**; xem [Lệnh và Trigger](editor). Nếu kết nối tới máy chủ tạm thời bị gián đoạn, trang sẽ tự thử kết nối lại sau 2, 4, 8, 15 rồi 30 giây (tối đa 12 lần). Khi kết nối thành công, Weditor mở lại đúng không gian làm việc đã lưu. Sau lần thử cuối, trang sẽ yêu cầu một liên kết mới.
 
-Bản nháp nằm trong bộ nhớ của máy chủ: dừng rồi mở lại máy chủ web vẫn giữ bản nháp, nhưng bản nháp sẽ mất sau 10 phút không hoạt động, khi người chơi ngắt kết nối, và khi proxy khởi động lại. Ngoại lệ là khi quản trị viên bật nhật ký bản nháp (`editor.drafts.journal: true`): khi đó các bản nháp đang mở được lưu trong `.editor-drafts/` và được khôi phục sau khi khởi động lại. Bản nháp được khôi phục là một bản nháp chờ xử lý bình thường: Weditor báo cho bạn biết, bạn xem lại nó, và nó sẽ bị từ chối nếu file đã thay đổi trong lúc đó. Trong lúc bạn đang dùng trang (trang đang hiển thị và bạn đã di chuột hoặc nhập trong phút vừa qua), bản nháp của bạn được giữ cho khỏi hết hạn; một tab bị ẩn hoặc bị bỏ quên thì không. Sau khi đăng nhập lại, trang cho biết bản nháp vẫn còn mở và còn bao nhiêu phút.
+Bản nháp được lưu tạm trong bộ nhớ của máy chủ: dừng rồi mở lại máy chủ web vẫn giữ bản nháp, nhưng bản nháp sẽ mất sau 10 phút không hoạt động, khi người chơi ngắt kết nối, và khi proxy khởi động lại. Ngoại lệ là khi quản trị viên bật nhật ký bản nháp (`editor.drafts.journal: true`): khi đó các bản nháp đang mở được lưu trong `.editor-drafts/` và được khôi phục sau khi khởi động lại. Bản nháp được khôi phục là một bản nháp chờ xử lý bình thường: Weditor báo cho bạn biết, bạn xem lại nó, và nó sẽ bị từ chối nếu file đã thay đổi trong lúc đó. Trong lúc bạn đang dùng trang (trang đang hiển thị và bạn đã di chuột hoặc nhập trong phút vừa qua), bản nháp của bạn được giữ cho khỏi hết hạn; một tab bị ẩn hoặc bị bỏ quên thì không. Sau khi đăng nhập lại, trang cho biết bản nháp vẫn còn mở và còn bao nhiêu phút.
 
 Nếu bạn đã áp dụng một bản nháp cần xác nhận trong console (có hành động đặc quyền, hoặc sửa file đi kèm plugin) rồi tải lại trang trước khi chạy lệnh xác nhận, trang sẽ hiển thị lại đúng lệnh đó và tự nhận ra khi console đã xác nhận.
 
@@ -24,7 +24,7 @@ Nếu Weditor được mở ở hai tab của cùng một trình duyệt, cả h
 
 ## Mở từ máy khác
 
-Với cách local (`weditor mode local`, hoặc `editor.web.mode: local`), máy chủ web mặc định chỉ lắng nghe trên chính máy chạy proxy. Hãy chọn dòng phù hợp với nơi proxy đang chạy:
+Ở chế độ local (`weditor mode local` hoặc `editor.web.mode: local`), máy chủ web mặc định chỉ chấp nhận kết nối từ chính máy đang chạy proxy. Hãy chọn dòng phù hợp với nơi proxy đang chạy:
 
 | Proxy chạy ở đâu | Cần làm gì |
 |---|---|
@@ -38,7 +38,7 @@ Với cách local (`weditor mode local`, hoặc `editor.web.mode: local`), máy 
 
 Tất cả các thiết lập này nằm trong mục `editor.web` của `config.yaml`; chạy `/velocityconduit reload` sau khi thay đổi.
 
-Hai dòng LAN và hosting panel dùng HTTP không mã hoá, nên liên kết, phiên làm việc và các thay đổi của bạn **không được mã hoá**. Khi đó Weditor hiển thị **Không mã hoá** trên thanh trên cùng, và console cùng `weditor check` cũng cảnh báo. Trên mạng LAN hoặc VPN của riêng bạn thì thường không sao. Trên hosting panel, dữ liệu đi qua Internet: hãy dừng trình chỉnh sửa bằng `/velocityconduit weditor stop` khi xong việc, và chuyển sang tên miền có HTTPS khi có thể. Dòng LAN chỉ chấp nhận địa chỉ nội bộ (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), không bao giờ chấp nhận địa chỉ công khai của máy chủ.
+Các phương án LAN và hosting panel bên trên sử dụng HTTP thường, không có mã hóa. Vì vậy, liên kết đăng nhập, dữ liệu phiên và nội dung chỉnh sửa **có thể bị đọc khi truyền qua mạng**. Khi đó Weditor hiển thị **Không mã hoá** trên thanh trên cùng, và console cùng `weditor check` cũng cảnh báo. Trên mạng LAN hoặc VPN của riêng bạn thì thường không sao. Trên hosting panel, dữ liệu đi qua Internet: hãy dừng trình chỉnh sửa bằng `/velocityconduit weditor stop` khi xong việc, và chuyển sang tên miền có HTTPS khi có thể. Dòng LAN chỉ chấp nhận địa chỉ nội bộ (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), không bao giờ chấp nhận địa chỉ công khai của máy chủ.
 
 ## Không cần cổng: relay
 
@@ -55,7 +55,7 @@ Relay được thiết lập trong mục `editor.web.relay` của `config.yaml`:
 
 ## Đăng nhập bằng mã ngắn
 
-Nếu quản trị viên đặt `editor.web.short-code: true`, lệnh `/velocityconduit weditor code` sẽ in ra một mã như `K7M2-QX9R` thay cho liên kết. Mở địa chỉ mà lệnh hiển thị trên bất kỳ thiết bị nào và nhập mã vào ô đăng nhập (chính là ô dùng để dán liên kết). Mã chỉ dùng được một lần và hết hạn sau tối đa 2 phút. Vì mã ngắn có ít khả năng kết hợp hơn nhiều so với liên kết, sau 5 lần nhập sai, mọi mã còn hiệu lực sẽ bị thu hồi và bạn cần chạy lại lệnh. Hãy ưu tiên dùng liên kết, trừ khi thật sự không thể sao chép.
+Nếu quản trị viên đặt `editor.web.short-code: true`, lệnh `/velocityconduit weditor code` sẽ in ra một mã như `K7M2-QX9R` thay cho liên kết. Mở địa chỉ mà lệnh hiển thị trên bất kỳ thiết bị nào và nhập mã vào ô đăng nhập (chính là ô dùng để dán liên kết). Mỗi mã chỉ sử dụng được một lần và có hiệu lực tối đa 2 phút. Vì mã ngắn có ít khả năng kết hợp hơn nhiều so với liên kết, sau 5 lần nhập sai, mọi mã còn hiệu lực sẽ bị thu hồi và bạn cần chạy lại lệnh. Hãy ưu tiên dùng liên kết, trừ khi thật sự không thể sao chép.
 
 ## Khi không khởi động hoặc không mở được
 
@@ -71,7 +71,7 @@ Nếu không khởi động được, thông báo sẽ nêu lý do và thiết l
 | relay đang tắt, hoặc chưa thiết lập relay | `editor.web.relay.enabled: true`, và một `url` nếu relay của dự án chưa được thiết lập |
 | relay không phản hồi | kiểm tra proxy có kết nối được tới địa chỉ của relay hay không (tường lửa chiều đi), rồi thử lại; trong lúc đó có thể dùng `weditor mode local` để mở máy chủ web |
 
-Plugin không tự đổi sang cổng khác: một cổng thay đổi liên tục sẽ làm hỏng dấu trang và các quy tắc tường lửa.
+Plugin không tự chuyển sang cổng khác khi cổng đã chọn bị chiếm dụng. Việc tự đổi cổng có thể khiến dấu trang và quy tắc tường lửa đã cấu hình không còn đúng.
 
 Hãy chạy `/velocityconduit weditor check` (người chơi có thêm nút **Kiểm tra** trong `status`). Lệnh liệt kê các thiết lập kết nối, giải thích các tổ hợp sai thường gặp và kiểm tra máy chủ web có phản hồi hay không. Lệnh không in ra token nào và chỉ dành cho người được phép mở máy chủ web. Các gợi ý thường gặp:
 

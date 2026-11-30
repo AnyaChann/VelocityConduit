@@ -131,7 +131,7 @@ public class M13F5Check {
       TriggerEventRegistry registry = TriggerEventRegistry.builtIn();
       check(registry.ids().equals(EVENT_IDS), "the display order is the registry's, with M17F's and M17i's events");
       check(registry.validText().equals(TriggerType.validValues()), "the parser's valid-triggers text equals the runtime enum's");
-      check(Arrays.stream(TriggerType.values()).allMatch(type -> registry.of(type) != null && registry.of(type).id().equals(type.id)),
+      check(Arrays.stream(TriggerType.values()).filter(type -> !type.isPluginEvent()).allMatch(type -> registry.of(type) != null && registry.of(type).id().equals(type.id)),
          "every runtime tag is registered once, under its own id");
       check(registry.parse(" First-Join ") == TriggerType.FIRST_JOIN && registry.parse("leave") == null && registry.parse(null) == null,
          "lookup is case/separator insensitive and rejects near misses");
@@ -179,7 +179,7 @@ public class M13F5Check {
    private static void fields() throws Exception {
       TriggerFieldRegistry registry = TriggerFieldRegistry.builtIn();
       check(registry.keys().equals(new LinkedHashSet<>(List.of(
-            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "once", "max_times", "cooldown",
+            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "external", "once", "max_times", "cooldown",
             "conditions", "proxy_conditions", "then", "on_failure", "on_error", "actions"))),
          "the registry lists every top-level trigger field");
       check(registry.find("on").required() && registry.find("actions").required() && !registry.find("every").required(), "required fields are marked");

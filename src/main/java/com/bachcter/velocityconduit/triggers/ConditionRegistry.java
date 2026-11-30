@@ -89,6 +89,8 @@ public final class ConditionRegistry {
       SERVER_PLAYERS,
       /** M17F.3: when the player was last seen before this visit */
       LAST_SEEN,
+      /** M32c: what another plugin answers through the API; a dry run never asks it */
+      PLUGIN,
       /** No fact declared: a preview cannot evaluate it. */
       NONE
    }

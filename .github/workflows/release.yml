@@ -137,8 +137,11 @@ jobs:
             echo "::warning::Maven could not finish (attempt $attempt of 3)."
             sleep $((attempt * 20))
           done
-          jar="target/velocity-conduit-$VERSION.jar"
-          [ -s "$jar" ] || { echo "::error::$jar was not built."; exit 1; }
+          # the plugin, and (M32) the public API with its sources for other plugins to build against
+          for jar in "velocity-conduit-$VERSION.jar" "velocity-conduit-$VERSION-api.jar" "velocity-conduit-$VERSION-api-sources.jar" \
+            "velocity-conduit-$VERSION-api-javadoc.jar"; do
+            [ -s "target/$jar" ] || { echo "::error::target/$jar was not built."; exit 1; }
+          done
           (cd target && sha256sum "velocity-conduit-$VERSION.jar" > "velocity-conduit-$VERSION.jar.sha256")
           cat "target/velocity-conduit-$VERSION.jar.sha256"
 
@@ -153,7 +156,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
-          assets=("target/velocity-conduit-$VERSION.jar" "target/velocity-conduit-$VERSION.jar.sha256")
+          assets=("target/velocity-conduit-$VERSION.jar" "target/velocity-conduit-$VERSION.jar.sha256"
+            "target/velocity-conduit-$VERSION-api.jar" "target/velocity-conduit-$VERSION-api-sources.jar"
+            "target/velocity-conduit-$VERSION-api-javadoc.jar")
           if gh release view "$tag" > /dev/null 2>&1; then
             gh release upload "$tag" "${assets[@]}" --clobber
             gh release edit "$tag" --title "$TITLE" --notes-file release-notes.md --prerelease="$PRERELEASE"

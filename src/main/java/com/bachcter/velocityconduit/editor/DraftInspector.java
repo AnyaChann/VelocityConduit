@@ -16,6 +16,22 @@ public final class DraftInspector {
    }
 
    /**
+    * M32d: the action types other plugins contributed. Every one is privileged, whatever the plugin says: set once the
+    * registries are built, never shrunk below the hand-written list below.
+    */
+   private static volatile java.util.Set<String> pluginActions = java.util.Set.of();
+
+   /** M32d: the action types other plugins contributed this run (all privileged). */
+   public static void pluginActions(java.util.Collection<String> types) {
+      java.util.Set<String> normalised = new java.util.HashSet<>();
+      for (String type : types) {
+         normalised.add(type.trim().toLowerCase(Locale.ROOT));
+      }
+
+      pluginActions = java.util.Set.copyOf(normalised);
+   }
+
+   /**
     * Whether the draft adds or keeps a privileged action: a {@code console_command}, or a {@code player_command} that
     * runs on the backend (or whose {@code runs-on} cannot be read). Saving such a draft requires the privileged
     * permission and a second confirmation.
@@ -110,6 +126,11 @@ public final class DraftInspector {
       String type = String.valueOf(typeNode).trim().toLowerCase(Locale.ROOT);
       // M17F: kick removes a player from the network; transfer sends them to a host outside it.
       if (type.equals("console_command") || type.equals("kick") || type.equals("transfer")) {
+         return true;
+      }
+
+      // M32d: an action from another plugin does something this plugin cannot see: always privileged.
+      if (pluginActions.contains(type)) {
          return true;
       }
 

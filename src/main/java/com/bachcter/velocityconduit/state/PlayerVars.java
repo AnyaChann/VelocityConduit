@@ -20,8 +20,15 @@ public final class PlayerVars {
    public static final Pattern NAME = Pattern.compile("[a-z0-9_]{1,32}");
    /** The longest value kept, in characters. */
    public static final int MAX_VALUE = 256;
-   /** How many variables one player may have. */
+   /** How many variables one player may have in the shared pool (every variable no plugin claims). */
    public static final int MAX_PER_PLAYER = 32;
+   /** M32b: how many variables one player may have in one plugin's pool, on top of the shared ones. */
+   public static final int MAX_PER_PLUGIN = 16;
+   /**
+    * M32b: the namespaces plugins claimed through the API this run. A variable whose name starts with one of them and an
+    * underscore belongs to that plugin's pool (the longest when two match); every other one to the shared pool.
+    */
+   private static final java.util.Set<String> NAMESPACES = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
    /** What {@code set_var} does with the value. */
    public enum Op {
@@ -86,6 +93,25 @@ public final class PlayerVars {
       return name != null && NAME.matcher(name).matches();
    }
 
+   /** M32b: a plugin's namespace (its id, {@code -} turned into {@code _}) gets a pool of its own from now on. */
+   public static void claimNamespace(String namespace) {
+      if (namespace != null && !namespace.isEmpty()) {
+         NAMESPACES.add(namespace);
+      }
+   }
+
+   /** M32b: the namespace whose pool a variable belongs to, or null for the shared pool. */
+   public static String poolOf(String name) {
+      String owner = null;
+      for (String namespace : NAMESPACES) {
+         if (name.startsWith(namespace + "_") && (owner == null || namespace.length() > owner.length())) {
+            owner = namespace;
+         }
+      }
+
+      return owner;
+   }
+
    /** Applies one change to a copy of {@code current}. Never throws; a refused change leaves {@code current} as it was. */
    public static Change apply(Map<String, String> current, String name, Op op, String value) {
       Map<String, String> vars = current == null ? Map.of() : current;
@@ -124,8 +150,14 @@ public final class PlayerVars {
          return Change.refused(vars, Text.of("diag.playerVars.tooLong", "name", name, "max", MAX_VALUE));
       }
 
-      if (!vars.containsKey(name) && vars.size() >= MAX_PER_PLAYER) {
-         return Change.refused(vars, Text.of("diag.playerVars.tooMany", "name", name, "max", MAX_PER_PLAYER));
+      if (!vars.containsKey(name)) {
+         // M32b: a new variable needs room in its pool; with no plugin namespace every variable is in the shared one
+         String pool = poolOf(name);
+         int max = pool == null ? MAX_PER_PLAYER : MAX_PER_PLUGIN;
+         long used = NAMESPACES.isEmpty() ? vars.size() : vars.keySet().stream().filter(key -> java.util.Objects.equals(poolOf(key), pool)).count();
+         if (used >= max) {
+            return Change.refused(vars, Text.of("diag.playerVars.tooMany", "name", name, "max", max));
+         }
       }
 
       Map<String, String> next = new HashMap<>(vars);

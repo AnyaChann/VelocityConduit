@@ -148,6 +148,27 @@ triggers:
 - Safe size limits, fixed in the plugin (not configurable): 100 conditions and groups per `conditions` / `proxy_conditions` tree, 50 values per list-valued condition, 256 characters per condition value, 8 levels of condition nesting, 100 actions per action list, 50 steps per `to-run`. A definition over a limit is a load error that names the limit.
 - Limits in `config.yaml`, under `chain`: `max-depth` (1-32, default 8; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-500, default 32), `retries` (0-10, default 3), `retry-delay` (100ms-5m, default 1s).
 
+#### Started by another plugin: `external: true` (M32b)
+
+A chain target with `external: true` may also be started by another plugin on the proxy, through VelocityConduit's
+API (`triggers(plugin).run(trigger, player)`), for an online player. Default `false`, so no trigger is callable unless
+it says so; written on a trigger that does not listen to `chain` it is ignored with a warning.
+
+```yaml
+daily-reward:
+  on: chain
+  external: true
+  cooldown: 20h
+  actions:
+    - type: message
+      message: "<gold>Daily reward claimed!"
+```
+
+Its conditions, `once`, `max_times` and cooldown apply as for an event, and it starts a chain of its own. The run
+history records the run on `chain` and names the plugin ("started by the plugin quests-plus"); a plugin that asks for a
+trigger without `external: true` is recorded as skipped. A plugin may also clear a player's counters of such a trigger,
+as `/velocityconduit state reset` does, but of no other trigger. One plugin may start at most 20 triggers a second.
+
 ### Action failure/error handlers: `on_failure` and `on_error`
 
 A trigger can define an optional action list for a normal action failure and a separate list for an exceptional action error:
@@ -261,6 +282,18 @@ integrations:
 ```
 
 Missing keys keep these defaults. A wrong value is a warning and the default is used. `veloauth` is read at start-up (changing it needs a restart, because the events and conditions an integration provides are fixed at start-up); `call-timeout` and `failure-threshold` apply on reload. The proxy integration is always on. A trigger or command that uses an event, a condition (`auth_method`) or a placeholder of an integration that is not active still loads and stays editable, with one warning per item naming the state (`integration.unavailable`, `integration.incompatible`, `integration.failed`). Design: [M16b](M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md).
+
+A plugin that adds events, placeholders or conditions through VelocityConduit's API (M32c) is an integration too, of
+kind *a plugin that uses VelocityConduit's API*, under its namespace (its plugin id with `-` turned into `_`):
+`integrations.quests_plus: off` switches it off like `veloauth` (read at start-up). Its calls are bounded differently:
+they run on the caller's thread, and one slower than 50 ms counts as an error towards `failure-threshold`. Design:
+[M32c](M32C_CONTRIBUTE_DESIGN.md).
+
+Such a plugin may also add **actions** (M32d), written `- type: <namespace>_<name>` with the fields it declares. Every
+one of them is **privileged**, like `console_command`: saving a draft that adds or keeps one needs
+`velocityconduit.editor.privileged` and, from Weditor, the console confirmation. A preview or dry run shows it as not
+simulated. While the plugin is off or switched off the action is a failure (`on_failure` runs, with "… is not active"
+as `%failure_reason%`); an exception in the plugin is an error (`on_error`). Design: [M32d](M32D_ACTIONS_DESIGN.md).
 
 ### Player variables: `set_var`, `var`, `%var:<name>%` (M17F)
 
@@ -521,7 +554,7 @@ Permission: `velocityconduit.admin`
 |---|---|
 | `velocityconduit.editor` | Open the editor and browse (read-only). |
 | `velocityconduit.editor.edit` | Create and change definitions, and Apply them. |
-| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged `console_command` / backend `player_command`. |
+| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged action: `console_command`, backend `player_command`, `kick`, `transfer`, a required `resource_pack`, or (M32d) any action another plugin added. |
 
 **Players** get buttons; the **console** gets the same screens as plain text with the typed command printed beside each control. `/velocityconduit editor help` lists every typed command, so everything a button does can also be typed (for scripts and the console).
 

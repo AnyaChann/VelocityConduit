@@ -87,6 +87,53 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.1</version>
+                <executions>
+                    <!-- M32a: the public API alone, for other plugins to compile against (provided scope; never shaded) -->
+                    <execution>
+                        <id>api</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>api</classifier>
+                            <includes>
+                                <include>com/bachcter/velocityconduit/api/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>api-sources</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>api-sources</classifier>
+                            <classesDirectory>${project.basedir}/src/main/java</classesDirectory>
+                            <includes>
+                                <include>com/bachcter/velocityconduit/api/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- M32e: the public API's Javadoc, published next to the -api jar for other plugins' developers -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>3.11.2</version>
+                <executions>
+                    <execution>
+                        <id>api-javadoc</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>api-javadoc</classifier>
+                            <subpackages>com.bachcter.velocityconduit.api</subpackages>
+                            <doctitle>VelocityConduit API ${project.version}</doctitle>
+                            <windowtitle>VelocityConduit API ${project.version}</windowtitle>
+                            <doclint>all,-missing</doclint>
+                            <quiet>true</quiet>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

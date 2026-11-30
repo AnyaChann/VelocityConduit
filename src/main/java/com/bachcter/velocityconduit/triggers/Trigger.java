@@ -47,8 +47,20 @@ public record Trigger(
    List<String> commands,
    boolean cancel,
    boolean arguments,
-   List<String> packStatuses
+   List<String> packStatuses,
+   boolean external
 ) {
+   /** Every field but M32b's {@code external} (another plugin may start this chain target through the API). */
+   public Trigger(
+      String name, String file, Set<TriggerType> on, Set<String> from, Set<String> to, Condition condition, long cooldownMillis,
+      int maxTimes, ActionSequence actions, long everyMillis, boolean startOnJoin, boolean proxyWide, TriggerSchedule schedule,
+      ProxyCondition proxyCondition, ActionSequence onFailure, ActionSequence onError, List<String> commands, boolean cancel,
+      boolean arguments, List<String> packStatuses
+   ) {
+      this(name, file, on, from, to, condition, cooldownMillis, maxTimes, actions, everyMillis, startOnJoin, proxyWide, schedule,
+         proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, false);
+   }
+
    /**
     * Every field but M17F.2's {@code arguments} (a {@code command} trigger passes the command's arguments as
     * {@code %command_args%}) and {@code packStatuses} (the answers a {@code resource_pack} trigger reacts to; empty: all).
@@ -59,7 +71,7 @@ public record Trigger(
       ProxyCondition proxyCondition, ActionSequence onFailure, ActionSequence onError, List<String> commands, boolean cancel
    ) {
       this(name, file, on, from, to, condition, cooldownMillis, maxTimes, actions, everyMillis, startOnJoin, proxyWide, schedule,
-         proxyCondition, onFailure, onError, commands, cancel, false, List.of());
+         proxyCondition, onFailure, onError, commands, cancel, false, List.of(), false);
    }
 
    /**
@@ -72,7 +84,7 @@ public record Trigger(
       ProxyCondition proxyCondition, ActionSequence onFailure, ActionSequence onError
    ) {
       this(name, file, on, from, to, condition, cooldownMillis, maxTimes, actions, everyMillis, startOnJoin, proxyWide, schedule,
-         proxyCondition, onFailure, onError, List.of(), false, false, List.of());
+         proxyCondition, onFailure, onError, List.of(), false, false, List.of(), false);
    }
 
    public Trigger {

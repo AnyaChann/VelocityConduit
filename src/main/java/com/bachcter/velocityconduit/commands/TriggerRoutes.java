@@ -210,6 +210,7 @@ final class TriggerRoutes {
          case "commands" -> editor.setCommands(split(value));
          case "cancel" -> editor.setCancel(parseBoolean(source, value));
          case "arguments" -> editor.setArguments(parseBoolean(source, value));
+         case "external" -> editor.setExternal(parseBoolean(source, value));
          case "pack_status" -> editor.setPackStatus(split(value));
          case "once" -> editor.setOnce(parseBoolean(source, value));
          case "max_times" -> editor.setMaxTimes(parseInt(source, value, "max_times"));

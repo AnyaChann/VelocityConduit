@@ -87,6 +87,7 @@ public final class TriggerFieldRegistry {
          this.add(new Field("cancel", "capability:cancellable", "'cancel' only applies to command and server_connect triggers", false));
          this.add(new Field("arguments", "capability:command", "'arguments' only applies to command triggers", false));
          this.add(new Field("pack_status", "capability:resource_pack", "'pack_status' only applies to resource_pack triggers", false));
+         this.add(new Field("external", "capability:chain_target", "'external' only applies to a trigger another one can start (on: chain)", false));
          this.add(new Field("once", "context:player", "per-player run limits", false));
          this.add(new Field("max_times", "context:player", "per-player run limits", false));
          this.add(new Field("cooldown", "context:player", "per-player run limits", false));

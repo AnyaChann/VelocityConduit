@@ -305,6 +305,9 @@ wiki:
     integrations:
       title: "Integrations"
       summary: "How the plugin uses the proxy and other plugins such as VeloAuth, and what happens when one is missing."
+    developers:
+      title: "Plugins that build on it"
+      summary: "What other plugins can do through VelocityConduit's API, and what stays in your hands."
     language:
       title: "Language and translations"
       summary: "Choosing the interface language and adding a new locale."
@@ -981,6 +984,7 @@ chat:
     kindTitle: "Kind"
     kindProxy: "the proxy itself"
     kindPlugin: "another plugin"
+    kindAddon: "a plugin that uses VelocityConduit's API"
     version: "Version"
     reason: "Reason"
     errors: "Errors so far: {count}"
@@ -1168,6 +1172,10 @@ chat:
     done: "Login of {player} reported ({method}); external_auth_success triggers run once per visit."
 
 diag:
+  addon:
+    conditionText: "{condition} takes one text, not a list"
+    conditionTexts: "{condition} takes a text or a list of texts"
+    conditionBoolean: "{condition} is true or false, not '{value}'"
   playerVars:
     badName: "'{name}' is not a valid variable name: use 1 to 32 lower case letters, digits and _"
     badOp: "'op: {op}' is not known: use set, add or remove"
@@ -1580,6 +1588,7 @@ diag:
     commandPatternInvalid: "'commands' takes command names or patterns such as spawn or \"warp *\", not '{value}'"
     fieldCancelTrueFalse: "'cancel' must be true or false, got '{value}'"
     argumentsOnlyCommand: "'arguments' only applies to a trigger with on: command; it is ignored here"
+    externalOnlyChain: "'external' only applies to a trigger with on: chain; it is ignored here"
     packStatusOnlyResourcePack: "'pack_status' only applies to a trigger with on: resource_pack; it is ignored here"
     packStatusInvalid: "pack_status '{value}' is not an answer (valid: {valid})"
     fieldTrueFalse: "field '{key}' must be true or false, not '{value}'"
@@ -1621,6 +1630,7 @@ diag:
     invalidWriteNumberUnit: "invalid {field} '{text}' (write a number with a unit: {examples})"
     cancelBoolean: "cancel must be true or false"
     argumentsBoolean: "'arguments' is true or false"
+    externalBoolean: "'external' is true or false"
   editorBrowser:
     dryRunRead: "the saved trigger could not be read: {error}"
     draftChangedYouSawRevision: "the draft changed (you saw revision {expectedRevision}, it is now revision {currentRevision}); refresh before editing again"
@@ -3182,6 +3192,7 @@ preview:
     CLIENT_BRAND: "the client brand"
     SERVER_PLAYERS: "who is on a server"
     LAST_SEEN: "when the player was last seen"
+    PLUGIN: "what another plugin answers"
   diff:
     none: "(no changes)"
     more: "... and {count} more change(s); {summary}"
@@ -3193,6 +3204,8 @@ preview:
     items: "[{count} item(s)]"
 
 runtime:
+  addon:
+    inactive: "{name} is not active (see /velocityconduit integrations)"
   commandFailed: "The command '{command}' of a trigger failed"
   consoleValueRefused: "{placeholder} holds a space, so it was not put into a console command: a value from a player may not add arguments to it. For free text, use a greedy_string parameter at the end of the command"
   nullFuture: "Velocity CommandManager returned a null future"
@@ -3226,12 +3239,15 @@ runtime:
       exception: "the trigger stopped with an error: {error}"
     ran:
       chain: "started by '{caller}'"
+      external: "started by the plugin {plugin}"
     skipped:
       chainLoop: "{reason} (called by '{caller}'; its loop starts over or ends here)"
       chainStopped: "{reason} (called by '{caller}'); the chain stopped here"
       conditions: "condition not met: {condition}"
       cooldown: "on cooldown ({cooldown} between runs)"
+      external: "{reason} (started by the plugin {plugin})"
       maxTimes: "already ran {count} of {max} times (once / max_times)"
+      notExternal: "the plugin {plugin} asked to start it, but it is not marked external: true"
       packStatus: "pack_status does not list '{status}'"
       proxyConditions: "proxy_conditions not met ({players} players online)"
       retry: "{reason} (called by '{caller}'); trying again in {delay}"
@@ -3239,7 +3255,15 @@ runtime:
     stopped:
       limit: "{limit} reached (called by '{caller}'); the rest of this branch did not run"
       outOfStack: "the chain ran out of stack here; lower chain.max-depth or chain.max-runs"
+  api:
+    unknownTrigger: "no trigger named {trigger} is loaded"
+    playerOffline: "{player} is not online"
+    rateLimit: "the plugin {plugin} started more than {max} triggers in one second"
 log:
+  addon:
+    slow: "{name} took {millis} ms to answer {what}; a plugin must answer from its own data at once"
+    callFailed: "{name} failed while answering {what}"
+    exampleRejected: "{entry} was not added: its example does not load ({problem})"
   lang:
     englishMissing: "the bundled English interface text is missing; the interfaces show plain key names"
     mismatched: "{count} message(s) use different placeholders than English and were ignored; English is shown for them"

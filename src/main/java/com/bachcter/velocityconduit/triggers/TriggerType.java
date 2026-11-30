@@ -59,12 +59,126 @@ public enum TriggerType {
     */
    SCHEDULE("schedule"),
    /** Not an event: the trigger is started by another trigger ('then' or 'run_trigger'). */
-   CHAIN("chain");
+   CHAIN("chain"),
+   /*
+    * M32c: spare tags for the events other plugins declare through the API. The registries give every event a tag of its
+    * own, so each plugin event takes one of these when it is registered, and the tag takes the event's id (see
+    * bindPluginEvent). An unbound one is never parsed or listed.
+    */
+   PLUGIN_EVENT_01("plugin_event_01"),
+   PLUGIN_EVENT_02("plugin_event_02"),
+   PLUGIN_EVENT_03("plugin_event_03"),
+   PLUGIN_EVENT_04("plugin_event_04"),
+   PLUGIN_EVENT_05("plugin_event_05"),
+   PLUGIN_EVENT_06("plugin_event_06"),
+   PLUGIN_EVENT_07("plugin_event_07"),
+   PLUGIN_EVENT_08("plugin_event_08"),
+   PLUGIN_EVENT_09("plugin_event_09"),
+   PLUGIN_EVENT_10("plugin_event_10"),
+   PLUGIN_EVENT_11("plugin_event_11"),
+   PLUGIN_EVENT_12("plugin_event_12"),
+   PLUGIN_EVENT_13("plugin_event_13"),
+   PLUGIN_EVENT_14("plugin_event_14"),
+   PLUGIN_EVENT_15("plugin_event_15"),
+   PLUGIN_EVENT_16("plugin_event_16"),
+   PLUGIN_EVENT_17("plugin_event_17"),
+   PLUGIN_EVENT_18("plugin_event_18"),
+   PLUGIN_EVENT_19("plugin_event_19"),
+   PLUGIN_EVENT_20("plugin_event_20"),
+   PLUGIN_EVENT_21("plugin_event_21"),
+   PLUGIN_EVENT_22("plugin_event_22"),
+   PLUGIN_EVENT_23("plugin_event_23"),
+   PLUGIN_EVENT_24("plugin_event_24"),
+   PLUGIN_EVENT_25("plugin_event_25"),
+   PLUGIN_EVENT_26("plugin_event_26"),
+   PLUGIN_EVENT_27("plugin_event_27"),
+   PLUGIN_EVENT_28("plugin_event_28"),
+   PLUGIN_EVENT_29("plugin_event_29"),
+   PLUGIN_EVENT_30("plugin_event_30"),
+   PLUGIN_EVENT_31("plugin_event_31"),
+   PLUGIN_EVENT_32("plugin_event_32"),
+   PLUGIN_EVENT_33("plugin_event_33"),
+   PLUGIN_EVENT_34("plugin_event_34"),
+   PLUGIN_EVENT_35("plugin_event_35"),
+   PLUGIN_EVENT_36("plugin_event_36"),
+   PLUGIN_EVENT_37("plugin_event_37"),
+   PLUGIN_EVENT_38("plugin_event_38"),
+   PLUGIN_EVENT_39("plugin_event_39"),
+   PLUGIN_EVENT_40("plugin_event_40"),
+   PLUGIN_EVENT_41("plugin_event_41"),
+   PLUGIN_EVENT_42("plugin_event_42"),
+   PLUGIN_EVENT_43("plugin_event_43"),
+   PLUGIN_EVENT_44("plugin_event_44"),
+   PLUGIN_EVENT_45("plugin_event_45"),
+   PLUGIN_EVENT_46("plugin_event_46"),
+   PLUGIN_EVENT_47("plugin_event_47"),
+   PLUGIN_EVENT_48("plugin_event_48"),
+   PLUGIN_EVENT_49("plugin_event_49"),
+   PLUGIN_EVENT_50("plugin_event_50"),
+   PLUGIN_EVENT_51("plugin_event_51"),
+   PLUGIN_EVENT_52("plugin_event_52"),
+   PLUGIN_EVENT_53("plugin_event_53"),
+   PLUGIN_EVENT_54("plugin_event_54"),
+   PLUGIN_EVENT_55("plugin_event_55"),
+   PLUGIN_EVENT_56("plugin_event_56"),
+   PLUGIN_EVENT_57("plugin_event_57"),
+   PLUGIN_EVENT_58("plugin_event_58"),
+   PLUGIN_EVENT_59("plugin_event_59"),
+   PLUGIN_EVENT_60("plugin_event_60"),
+   PLUGIN_EVENT_61("plugin_event_61"),
+   PLUGIN_EVENT_62("plugin_event_62"),
+   PLUGIN_EVENT_63("plugin_event_63"),
+   PLUGIN_EVENT_64("plugin_event_64");
 
-   public final String id;
+   /**
+    * The event's id, as written after {@code on:}. Fixed for the built-in events; a spare tag (M32c) gets the id of the
+    * plugin event it is bound to, once, for the life of the proxy.
+    */
+   public volatile String id;
 
    TriggerType(String id) {
       this.id = id;
+   }
+
+   private static final String PLUGIN_PREFIX = "PLUGIN_EVENT_";
+   /** M32c: the plugin event ids bound so far, and their tags. */
+   private static final java.util.Map<String, TriggerType> BOUND = new java.util.concurrent.ConcurrentHashMap<>();
+
+   /** M32c: whether this is a spare tag for another plugin's event. */
+   public boolean isPluginEvent() {
+      return this.name().startsWith(PLUGIN_PREFIX);
+   }
+
+   /** M32c: whether this is a spare tag that no plugin event has taken. */
+   public boolean isUnboundPluginEvent() {
+      return this.isPluginEvent() && !BOUND.containsValue(this);
+   }
+
+   /**
+    * M32c: the tag of a plugin event: the one it already has, or a free spare one that takes its id.
+    *
+    * @throws IllegalStateException when every spare tag is taken
+    */
+   public static synchronized TriggerType bindPluginEvent(String eventId) {
+      TriggerType bound = BOUND.get(eventId);
+      if (bound != null) {
+         return bound;
+      }
+
+      for (TriggerType candidate : values()) {
+         if (candidate.isPluginEvent() && !BOUND.containsValue(candidate)) {
+            candidate.id = eventId;
+            BOUND.put(eventId, candidate);
+            return candidate;
+         }
+      }
+
+      throw new IllegalStateException("there is no room for more events from other plugins (" + pluginEventCapacity() + " at most)");
+   }
+
+   /** M32c: how many events other plugins can declare in all. */
+   public static int pluginEventCapacity() {
+      return (int) Arrays.stream(values()).filter(TriggerType::isPluginEvent).count();
    }
 
    /** Case-insensitive; accepts '-' or ' ' in place of '_'. Returns null if the value is not a known trigger. */
@@ -76,7 +190,7 @@ public enum TriggerType {
       String normalised = value.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
 
       for (TriggerType candidate : values()) {
-         if (candidate.id.equals(normalised)) {
+         if (candidate.id.equals(normalised) && !candidate.isUnboundPluginEvent()) {
             return candidate;
          }
       }
@@ -85,6 +199,6 @@ public enum TriggerType {
    }
 
    public static String validValues() {
-      return Arrays.stream(values()).map(candidate -> candidate.id).collect(Collectors.joining(", "));
+      return Arrays.stream(values()).filter(candidate -> !candidate.isUnboundPluginEvent()).map(candidate -> candidate.id).collect(Collectors.joining(", "));
    }
 }

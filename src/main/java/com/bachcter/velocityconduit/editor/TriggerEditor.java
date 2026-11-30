@@ -206,6 +206,12 @@ public final class TriggerEditor {
             }
             yield this.setArguments(enabled);
          }
+         case "external" -> {
+            if (!(value instanceof Boolean enabled)) {
+               throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.externalBoolean"));
+            }
+            yield this.setExternal(enabled);
+         }
          case "pack_status" -> this.setPackStatus(stringValues(value, key));
          case "once" -> {
             if (!(value instanceof Boolean enabled)) {
@@ -319,6 +325,12 @@ public final class TriggerEditor {
    public EditorBrowser.Operation setArguments(boolean arguments) {
       this.requireField(TriggerSchema.Field.ARGUMENTS);
       return this.apply(EditOp.set(this.route("arguments"), arguments));
+   }
+
+   /** M32b: whether another plugin may start this chain target through the API. */
+   public EditorBrowser.Operation setExternal(boolean external) {
+      this.requireField(TriggerSchema.Field.EXTERNAL);
+      return this.apply(EditOp.set(this.route("external"), external));
    }
 
    /** M17F.2: the answers an {@code on: resource_pack} trigger reacts to. */
