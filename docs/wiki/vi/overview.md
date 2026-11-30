@@ -1,12 +1,18 @@
 # Tổng quan và bắt đầu
 
-Weditor là trình chỉnh sửa web tích hợp sẵn trong VelocityConduit. Ngay trên trình duyệt, quản trị viên có thể duyệt, xem trước và chỉnh sửa các Lệnh, Trigger cùng một số thiết lập được hỗ trợ trong `config.yaml`. Toàn bộ Wiki này được đóng gói cùng plugin, nên vẫn đọc được khi không có Internet.
+Weditor là công cụ chỉnh sửa cấu hình VelocityConduit chạy trên trình duyệt và được tích hợp sẵn trong plugin. Quản trị viên có thể dùng Weditor để xem, xem trước và chỉnh sửa các cấu hình **Lệnh**, **Trigger** cùng một số tùy chọn trong `config.yaml`.
+
+Trong Wiki, **Trigger** là một quy tắc tự động: khi sự kiện tương ứng xảy ra và các điều kiện được đáp ứng, trigger sẽ chạy những hành động bạn đã cấu hình. **Placeholder** là biến thay thế, dùng để chèn thông tin như tên người chơi hoặc tên máy chủ vào tin nhắn.
+
+Các trang Wiki được đóng gói bên trong plugin, vì vậy bạn vẫn có thể đọc tài liệu ngay cả khi máy chủ không có kết nối Internet.
 
 ## Đăng nhập
 
 1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc gọn hơn: `/vc weditor`). Mặc định, Weditor được mở qua relay nên không cần mở cổng; nếu muốn dùng một cổng trên chính máy này, hãy chạy `/vc weditor mode local`.
-2. Mở liên kết đăng nhập được in ra. Liên kết chỉ dùng được một lần và sẽ hết hạn sau ít phút.
-3. Phiên làm việc trên trình duyệt có thời hạn. Đồng hồ cạnh ô chọn ngôn ngữ cho biết thời gian còn lại; nhấn **+** bên cạnh để thêm 15 phút. Khi phiên đã kết thúc, hãy dán liên kết mới vào ô trên trang để tiếp tục đúng chỗ bạn đang làm.
+2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn.
+3. Phiên đăng nhập trên trình duyệt có giới hạn thời gian. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết phiên còn bao lâu; nhấn nút **+** để gia hạn thêm 15 phút.
+
+Khi phiên hết hạn, hãy chạy lại lệnh để lấy liên kết mới rồi dán liên kết đó vào ô đăng nhập trên trang. Bạn có thể tiếp tục công việc đang làm mà không cần mở lại từ đầu.
 
 Nếu không mở được trang hoặc liên tục bị từ chối, hãy chạy `/velocityconduit weditor check`. Trang [Kết nối](connecting) giải thích về việc hết phiên, kết nối lại, lỗi khi khởi động và lệnh kiểm tra này.
 
@@ -14,19 +20,19 @@ Nếu không mở được trang hoặc liên tục bị từ chối, hãy chạ
 
 ## Sửa, xem lại và áp dụng
 
-Mọi thay đổi thông thường đều đi qua các bước sau:
+Với hầu hết thao tác chỉnh sửa, thay đổi chỉ có hiệu lực sau khi bạn hoàn tất quy trình gồm các bước sau:
 
 1. **Sửa**: thay đổi một trường, một hành động hoặc một thiết lập. Thay đổi được giữ trong một bản nháp riêng; chưa có gì được chạy và chưa có file nào bị ghi.
-2. **Lưu**: nhấn **Lưu** trên thanh bản nháp, hoặc `Ctrl+S` (`⌘S` trên Mac). Máy chủ kiểm tra bản nháp, tạo bản sao lưu, ghi file, tải lại cấu hình, và hoàn tác nếu việc tải lại thất bại. Bản nháp có lỗi sẽ không được lưu: màn hình **Xem thay đổi** mở ra và liệt kê các lỗi. Cảnh báo không chặn việc lưu; thông báo sau khi lưu sẽ nêu rõ chúng.
+2. **Lưu**: nhấn **Lưu** trên thanh bản nháp, hoặc `Ctrl+S` (`⌘S` trên Mac). Máy chủ sẽ kiểm tra bản nháp, tạo bản sao lưu rồi mới ghi nội dung vào file. Sau đó, plugin tải lại cấu hình. Nếu bước tải lại thất bại, file sẽ được khôi phục về trạng thái trước khi lưu. Nếu bản nháp có lỗi, Weditor sẽ không cho lưu. Màn hình **Xem thay đổi** sẽ mở ra và liệt kê những lỗi cần sửa. Cảnh báo không chặn việc lưu; thông báo sau khi lưu sẽ nêu rõ chúng.
 3. **Xem lại** (tuỳ chọn): **Xem thay đổi** hiển thị kết quả kiểm tra tính hợp lệ, danh sách thay đổi và bản diff chính xác, kèm nút **Xác nhận & áp dụng** để lưu ngay từ đó.
 
-Mỗi lúc chỉ có một bản nháp được mở. Nếu bạn sửa một lệnh hoặc trigger khác trong khi bản nháp hiện tại chưa được lưu, Weditor sẽ hỏi: **Lưu rồi tiếp tục**, **Bỏ rồi tiếp tục** hoặc **Ở lại**.
+Tại một thời điểm, Weditor chỉ cho phép mở một bản nháp. Nếu bạn sửa một lệnh hoặc trigger khác trong khi bản nháp hiện tại chưa được lưu, Weditor sẽ hỏi: **Lưu rồi tiếp tục**, **Bỏ rồi tiếp tục** hoặc **Ở lại**.
 
-Có hai ngoại lệ có hiệu lực ngay lập tức: công tắc **Bật** của một định nghĩa, và việc tạo, đổi tên hoặc xoá file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng định nghĩa có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
+Có hai loại thao tác được áp dụng ngay, không cần qua quy trình bản nháp thông thường: bật/tắt công tắc **Bật** của một mục cấu hình; hoặc tạo, đổi tên hay xóa file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng mục cấu hình có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
 
 ## Giao diện sáng và tối
 
-Weditor theo chế độ sáng hoặc tối của hệ thống. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Phần xem trước tin nhắn luôn giữ nền tối của khung chat Minecraft ở cả hai chế độ, để màu sắc hiển thị giống như trong game.
+Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
 
 ## Đọc tiếp
 

@@ -1,6 +1,6 @@
 # Định dạng tin nhắn: Legacy, Raw, MiniMessage
 
-VelocityConduit tự nhận diện định dạng của từng mẫu tin nhắn, nên không có công tắc chung nào cho việc này.
+VelocityConduit tự xác định cách hiển thị cho từng mẫu tin nhắn. Bạn không cần và cũng không có một tùy chọn chung để ép toàn bộ tin nhắn dùng cùng một định dạng.
 
 ## Ba định dạng
 
@@ -8,19 +8,19 @@ VelocityConduit tự nhận diện định dạng của từng mẫu tin nhắn,
 |---|---|---|
 | **MiniMessage** | văn bản chứa một thẻ MiniMessage hợp lệ | `<gold>Welcome</gold>` |
 | **Legacy** | không có thẻ MiniMessage nhưng có ít nhất một mã `&` hoặc `§` hợp lệ | `&aWelcome` |
-| **Raw** | không có cả hai loại trên; văn bản hiển thị đúng như đã viết | `Research & Development` |
+| **Raw (nguyên văn)** | Không chứa cú pháp MiniMessage hoặc mã màu Legacy hợp lệ; nội dung được hiển thị nguyên văn | `Research & Development` |
 
-Việc nhận diện chỉ dựa trên cú pháp thật sự. Những đoạn như `<3` hay một `<từ>` không phải thẻ hợp lệ vẫn được coi là Raw, và dấu `&` không đi kèm một mã hợp lệ thì không được tính là định dạng.
+Plugin chỉ nhận diện định dạng khi tìm thấy cú pháp hợp lệ, không dựa vào việc văn bản trông có vẻ giống một thẻ hay mã màu. Những đoạn như `<3` hay một `<từ>` không phải thẻ hợp lệ vẫn được coi là Raw, và dấu `&` không đi kèm một mã hợp lệ thì không được tính là định dạng.
 
 ## Quy tắc
 
-- Việc nhận diện diễn ra trên mẫu **trước khi** điền placeholder. Tên người chơi và tham số lệnh được chèn vào dưới dạng văn bản thường, nên người chơi không thể chèn màu hay thẻ.
+- Việc nhận diện diễn ra trên mẫu **trước khi** điền placeholder. Tên người chơi và đối số lệnh được thay vào sau bước nhận diện định dạng, dưới dạng văn bản thuần. Vì vậy, người chơi không thể lợi dụng placeholder để chèn mã màu hoặc thẻ MiniMessage vào mẫu tin nhắn.
 - Một mẫu không được trộn lẫn mã Legacy và thẻ MiniMessage. Bước kiểm tra sẽ báo lỗi này trước khi bản nháp được áp dụng.
 - Định dạng được nhận diện hiển thị cạnh các trường tin nhắn trong trình chỉnh sửa và trong bản xem trước.
 
 ## Hiển thị ký hiệu nguyên văn
 
-Đặt một dấu gạch chéo ngược trước ký hiệu:
+Nếu muốn hiển thị một chuỗi như `&a` hoặc `<gold>` dưới dạng ký tự thông thường, hãy thêm dấu gạch chéo ngược (`\`) ngay trước ký hiệu đó:
 
 ```
 message: '\&a is the code for green'
@@ -31,4 +31,4 @@ Trong chuỗi YAML đặt giữa dấu nháy kép, dấu gạch chéo ngược p
 
 ## Nâng cấp từ useLegacyColours
 
-`settings.useLegacyColours` đã ngừng được hỗ trợ. File cũ có khoá này vẫn nạp được và plugin in một cảnh báo khi khởi động, nhưng giá trị của nó không còn ảnh hưởng tới cách phân tích tin nhắn. File `config.yaml` mới không còn khoá này, và bạn có thể xoá nó bất cứ lúc nào.
+`settings.useLegacyColours` đã lỗi thời và không còn tác dụng. File cũ có khoá này vẫn nạp được và plugin in một cảnh báo khi khởi động, nhưng giá trị của nó không còn ảnh hưởng tới cách phân tích tin nhắn. File `config.yaml` mới không còn khoá này, và bạn có thể xoá nó bất cứ lúc nào.
