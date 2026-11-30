@@ -23,6 +23,8 @@ public class BaseCommand implements Command<CommandSource> {
    public CommandType type;
    /** The registry id this command was read as; set by {@link #from}, null on a disabled or hand-built instance. */
    String typeId;
+   /** M32a: the file it was loaded from (as {@code commands/default.yaml}); set by the loader, null on a hand-built instance. */
+   String file;
    public String command;
    public List<CommandParameter> parameters;
    boolean enabled;
@@ -92,6 +94,21 @@ public class BaseCommand implements Command<CommandSource> {
 
    public boolean isEnabled() {
       return this.enabled;
+   }
+
+   /** The registry id this command was read as ({@code message_self}, {@code sequence} ...), or null on a hand-built instance. */
+   public String typeId() {
+      return this.typeId;
+   }
+
+   /** The file it was loaded from, or null on a hand-built instance. */
+   public String file() {
+      return this.file;
+   }
+
+   /** Records the file the loader read this command from. */
+   public void loadedFrom(String file) {
+      this.file = file;
    }
 
    public ProxyServer getProxy() {

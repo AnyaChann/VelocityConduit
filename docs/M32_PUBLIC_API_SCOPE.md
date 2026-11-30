@@ -1,7 +1,7 @@
 # M32 — A public API for other plugins and developers: Scope
 
-**Status:** Drafted 2026-11-30, proposed. Nothing is implemented. The decisions in section 12 are open; each one has a
-recommendation that is applied below until the owner says otherwise.
+**Status:** Drafted 2026-11-30. Every decision in section 12 was taken as recommended the same day. **M32a implemented
+2026-11-30** at code level ([design note](M32A_FOUNDATION_DESIGN.md)); M32b–M32e to do.
 **Milestone:** M32, following M31 (`1.6.0`, dry run for commands). It takes up M16e, the API sketch that
 [M16](M16_INTEGRATION_OVERHAUL_SCOPE.md) left as a potential follow-up.
 **Audience:** Project owner, developers of other Velocity plugins, QA.
@@ -253,8 +253,8 @@ that calls in rather than code that is called.
 
 | | Milestone | Done when |
 |---|---|---|
-| M32a | Foundation | The API package, `ConduitProvider`, `apiVersion`, `@Experimental`; the two-phase start (section 5) proven on Velocity 3.3.0 and 4.3.1; the registrar window and its refusals; read-only snapshots (version, definitions, integrations, history); the `-api` jars; `ApiBoundaryCheck`. With no addon installed every existing check passes unchanged. |
-| M32b | Act and observe | Player variables (namespace, quota, literal values); counters reset; `external: true` (parser, both editors, the Wiki, the parity matrix) and `triggers().run`; the four events of section 4.4, posted without waiting; per-addon rate limits; the run history names the addon. |
+| M32a | Foundation | The API package, `ConduitProvider`, `apiVersion`, `@Experimental`; the two-phase start (section 5), its order checked against Velocity's source and the APIs of 3.3.0 and 4.3.1 (a real-proxy run stays with the owner); the registrar window and its refusals; read-only snapshots (version, definitions, integrations, history); `ConduitReadyEvent`; the `-api` jars; `ApiBoundaryCheck`. With no addon installed every existing check passes unchanged. **Done 2026-11-30** ([design note](M32A_FOUNDATION_DESIGN.md)). |
+| M32b | Act and observe | Player variables (namespace, quota, literal values); counters reset; `external: true` (parser, both editors, the Wiki, the parity matrix) and `triggers().run`; the other three events of section 4.4, posted without waiting; per-addon rate limits; the run history names the addon. |
 | M32c | Contribute | Events with values, placeholders and conditions from addons, through `RegistrySet.Builder` with `needing(<id>)` and `from(<plugin name>)`; a generic runtime tag for addon events (`TriggerType` is an enum) dispatched by event id; metadata validated at registration; the `ADDON` integration kind with its breaker and `integrations.<id>: off`; the editors' pickers, "values it fills" (M17g) and badges; the Wiki reference; the dry run assumes an addon event's values and answers UNKNOWN for an addon condition (a dry run never calls another plugin). |
 | M32d | Actions (decision 1) | Actions from addons in the scopes they declare, reviewed as privileged, reporting their outcome so `on_failure` / `on_error` react, shown as NOT SIMULATED in previews and dry runs. |
 | M32e | For developers | `docs/API.md` (getting started, each part with an example, threading, limits, versioning, what is not a sandbox); a Wiki page "For developers" (en, vi); Javadoc in the `-api-javadoc` jar; `EXTENDING.md`, `CONFIGURATION_REFERENCE.md`, the README and the parity matrix updated; an example addon in `tools/example-addon/`, compiled against the `-api` jar alone and run by the suite. |
@@ -302,7 +302,7 @@ that calls in rather than code that is called.
 - **Support load.** Bugs in third-party addons may be reported here; the integrations report and `/velocityconduit info`
   name the addon, its state and its error count.
 
-## 12. Decisions (open; the recommendation comes first)
+## 12. Decisions (taken 2026-11-30: the owner agreed to every recommendation, which comes first in each item)
 
 1. **Actions from addons.** Recommended: in, as M32d, after M32a–c, always reviewed as privileged. Otherwise: backlog,
    as M16 left them ("actions are the privileged surface").

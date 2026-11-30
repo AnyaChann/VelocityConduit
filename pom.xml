@@ -87,6 +87,32 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.5.1</version>
+                <executions>
+                    <!-- M32a: the public API alone, for other plugins to compile against (provided scope; never shaded) -->
+                    <execution>
+                        <id>api</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>api</classifier>
+                            <includes>
+                                <include>com/bachcter/velocityconduit/api/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>api-sources</id>
+                        <phase>package</phase>
+                        <goals><goal>jar</goal></goals>
+                        <configuration>
+                            <classifier>api-sources</classifier>
+                            <classesDirectory>${project.basedir}/src/main/java</classesDirectory>
+                            <includes>
+                                <include>com/bachcter/velocityconduit/api/**</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

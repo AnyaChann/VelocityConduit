@@ -25,14 +25,16 @@ import java.util.Map;
 
 public class CommandsManager {
    VelocityConduit plugin;
-   List<BaseCommand> commands;
-   private final Map<String, List<BaseCommand>> subcommands = new LinkedHashMap<>();
+   /** Swapped as a whole on each load (M32a: the API reads it from any thread). */
+   volatile List<BaseCommand> commands;
+   /** The subcommands of each command, by its name; swapped as a whole with {@link #commands}. */
+   private volatile Map<String, List<BaseCommand>> subcommands = Map.of();
 
    private final RegistrySet registries;
 
    public CommandsManager(VelocityConduit plugin, RegistrySet registries) {
       this.registries = registries;
-      this.commands = new ArrayList<>();
+      this.commands = List.of();
       this.plugin = plugin;
       StartupConsole.section(Messages.server("log.load.definitionLoading"));
       StartupConsole.progress(Messages.server("log.load.loading"));
@@ -70,8 +72,7 @@ public class CommandsManager {
       boolean applied = initial || !problems.hasErrors();
       if (applied) {
          this.commands = parsed.commands();
-         this.subcommands.clear();
-         this.subcommands.putAll(parsed.subcommands());
+         this.subcommands = parsed.subcommands();
          triggerManager.apply(triggerSet, chain);
       }
 
@@ -140,6 +141,7 @@ public class CommandsManager {
             } else if (!command.isEnabled()) {
                disabled++;
             } else {
+               command.loadedFrom(source.file());
                boolean aliasConflict = false;
                for (String alias : command.aliases) {
                   if (CommandValidator.isReservedCommandName(alias)) {
@@ -309,5 +311,10 @@ public class CommandsManager {
 
    public List<BaseCommand> getCommands() {
       return this.commands;
+   }
+
+   /** The subcommands of each loaded command, by the command's name. Immutable. */
+   public Map<String, List<BaseCommand>> getSubcommands() {
+      return this.subcommands;
    }
 }

@@ -51,6 +51,11 @@ public final class CommandFactory {
       int errorsBefore = problems.errors();
       CommandTypeRegistry.Type type = registry.find(base.typeId);
       BaseCommand result = type == null ? null : type.handler().build(name, section, base, registries, where, problems);
+      if (result != null && result.typeId == null) {
+         // each type builds its own subclass from the base; keep the id it was read as (M32a: the API shows it)
+         result.typeId = base.typeId;
+      }
+
       return problems.errors() > errorsBefore ? null : result;
    }
 

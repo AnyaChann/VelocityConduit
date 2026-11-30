@@ -32,8 +32,9 @@ Rules (Gate A, checked by `M13F*Check`):
 - **Do not** put an id list or an id comparison in the page script (`web/js/*.js`), `WebViews`, `EditorBrowser` or `EditorCommand`.
   `M13F9Check` fails if you do. If an editor needs to know something about a type, add it as metadata on the
   registry entry (a capability, a field flag, a preview) and read that.
-- There is no public API for *other plugins* to register into these registries yet. Extending means changing this
-  plugin's code.
+- There is no public API for *other plugins* to register into these registries yet: M32c adds one
+  ([M32 scope](M32_PUBLIC_API_SCOPE.md)). Until then extending means changing this plugin's code. Other plugins can
+  already read the loaded definitions, integrations and run history through `com.bachcter.velocityconduit.api` (M32a).
 
 ## Add an integration (another plugin, or a part of the proxy)
 
