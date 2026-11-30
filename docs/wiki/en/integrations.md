@@ -24,6 +24,23 @@ A command or trigger that uses something from an integration that is not active 
 - A placeholder from an inactive integration shows an empty value.
 - Events, conditions and bindings are fixed when the proxy starts. Installing, removing or switching off an integration therefore needs a restart. `integrations check` tells you what changed.
 
+## Plugins that add to the vocabulary
+
+Another plugin on the proxy can add its own trigger events, `%placeholders%` and conditions through VelocityConduit's
+API while the proxy starts. Each such plugin is an integration of its own, named after it: everything it adds starts
+with its name (`on: quests_plus_quest_done`, `%quests_plus_level%`, `- quests_plus_has_quest: dragon`). Its events
+are listed under the plugin's name in the event picker, its conditions and placeholders beside the built-in ones, and
+the reference pages of this Wiki show them with the plugin's own example.
+
+Everything above applies to it: switch it off with `integrations.<name>: off`; if it answers too slowly or fails too
+often it is switched off until `integrations check`. While it is off or switched off, your definitions still load, but
+its events never fire, its conditions are not met and its placeholders are empty. Its values are always shown as plain
+text. A dry run cannot ask another plugin, so it cannot tell whether such a condition holds.
+
+Unlike VeloAuth's, a plugin's vocabulary exists only while the plugin is installed. If you remove the plugin, a trigger
+that listens to one of its events, or uses one of its conditions, no longer loads (the start-up report names it), and
+its placeholders are shown as written. Install the plugin again, or remove those parts.
+
 ## Placeholders from the proxy
 
 These come from the proxy itself and are always available: `%proxy_server_count%`, `%proxy_server_online:<server>%` (players on that server, `Unknown` for a name the proxy does not know), `%proxy_client_brand%`, `%proxy_client_version%`, `%proxy_protocol%` and `%proxy_virtual_host%`. The first two also work in proxy-wide triggers, which have no player.

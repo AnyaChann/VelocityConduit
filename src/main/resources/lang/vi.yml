@@ -979,6 +979,7 @@ chat:
     kindTitle: "Loại"
     kindProxy: "chính proxy"
     kindPlugin: "plugin khác"
+    kindAddon: "plugin dùng API của VelocityConduit"
     version: "Phiên bản"
     reason: "Lý do"
     errors: "Số lỗi từ đầu: {count}"
@@ -1166,6 +1167,10 @@ chat:
     done: "Đã báo {player} đăng nhập ({method}); trigger external_auth_success chạy một lần mỗi lượt vào."
 
 diag:
+  addon:
+    conditionText: "{condition} nhận một đoạn chữ, không nhận danh sách"
+    conditionTexts: "{condition} nhận một đoạn chữ hoặc một danh sách"
+    conditionBoolean: "{condition} là true hoặc false, không phải '{value}'"
   playerVars:
     badName: "'{name}' không phải tên biến hợp lệ: dùng 1 đến 32 chữ thường, chữ số và _"
     badOp: "'op: {op}' không hợp lệ: dùng set, add hoặc remove"
@@ -3728,6 +3733,7 @@ preview:
     CLIENT_BRAND: "loại client"
     SERVER_PLAYERS: "ai đang ở một server"
     LAST_SEEN: "lần cuối người chơi được thấy"
+    PLUGIN: "câu trả lời của plugin khác"
   diff:
     none: "(không có thay đổi)"
     more: "... và {count} thay đổi nữa; {summary}"
@@ -3793,6 +3799,10 @@ runtime:
     playerOffline: "{player} không online"
     rateLimit: "plugin {plugin} đã khởi động hơn {max} trigger trong một giây"
 log:
+  addon:
+    slow: "{name} mất {millis} ms để trả lời {what}; plugin phải trả lời ngay từ dữ liệu của chính nó"
+    callFailed: "{name} bị lỗi khi trả lời {what}"
+    exampleRejected: "{entry} không được thêm: ví dụ của nó không nạp được ({problem})"
   lang:
     englishMissing: "thiếu văn bản giao diện tiếng Anh đi kèm; giao diện sẽ hiện tên khoá"
     mismatched: "{count} câu dùng placeholder khác với tiếng Anh nên bị bỏ qua; các câu đó hiện bằng tiếng Anh"

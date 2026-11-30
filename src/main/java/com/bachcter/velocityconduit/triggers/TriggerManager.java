@@ -1179,6 +1179,25 @@ public final class TriggerManager {
    }
 
    /**
+    * M32c: another plugin's player event (a spare tag bound to its id) happened: its triggers run as for any event, with
+    * the event's values. Handed to the scheduler, never run on the caller's thread.
+    */
+   public void pluginEvent(TriggerType tag, Player player, Map<String, String> values) {
+      this.scheduler.schedule(0L, () -> {
+         try {
+            this.fire(tag, player, null, false, "", values);
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+         }
+      });
+   }
+
+   /** M32c: another plugin's proxy event happened: its triggers run once for the proxy. */
+   public void pluginProxyEvent(TriggerType tag, int onlinePlayers, Map<String, String> values) {
+      this.scheduler.schedule(0L, () -> this.proxyEvent(tag, onlinePlayers, values));
+   }
+
+   /**
     * M32b: forgets one player's counters of a trigger another plugin may start ({@code external: true}), as
     * {@code /velocityconduit state reset} does. False when nothing was removed, or the trigger is not loaded or not
     * callable: a plugin cannot re-arm a trigger the admin did not hand it.

@@ -110,6 +110,34 @@ public final class IntegrationManager {
       this(context, integrations, () -> IntegrationSettings.disabling(disabled), System::currentTimeMillis);
    }
 
+   /** M32c: the ids of the plugins that use the API this run; {@code integrations.<id>} accepts them beside VeloAuth's. */
+   private static volatile Set<String> addonIds = Set.of();
+
+   /** M32c: records the plugins that use the API, before {@code config.yaml} is read. */
+   public static void acceptAddonIds(java.util.Collection<String> ids) {
+      addonIds = Set.copyOf(ids);
+   }
+
+   /** The ids {@code integrations.<id>: auto | off} accepts: VeloAuth's and (M32c) the plugins that use the API. */
+   public static Set<String> configurableIds() {
+      Set<String> ids = new java.util.HashSet<>(CONFIGURABLE_IDS);
+      ids.addAll(addonIds);
+      return Set.copyOf(ids);
+   }
+
+   /** M32c: the built-in integrations and, after them, the plugins that use the API. */
+   public static IntegrationManager builtIns(Integration.Context context, Supplier<IntegrationSettings> settings, List<? extends Integration> addons) {
+      List<Integration> all = new ArrayList<>(builtIns(context, settings).integrationList());
+      all.addAll(addons);
+      return new IntegrationManager(context, all, settings, System::currentTimeMillis);
+   }
+
+   private List<Integration> integrationList() {
+      List<Integration> list = new ArrayList<>();
+      this.entries.values().forEach(entry -> list.add(entry.integration));
+      return list;
+   }
+
    /** The integrations this plugin ships, proxy first. Settings are read live (reload changes thresholds at once). */
    public static IntegrationManager builtIns(Integration.Context context, Supplier<IntegrationSettings> settings) {
       return new IntegrationManager(context, List.of(new ProxyIntegration(() -> settings.get().serverStatusMillis()), new VeloAuthIntegration()), settings, System::currentTimeMillis);

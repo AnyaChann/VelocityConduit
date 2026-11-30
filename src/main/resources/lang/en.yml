@@ -981,6 +981,7 @@ chat:
     kindTitle: "Kind"
     kindProxy: "the proxy itself"
     kindPlugin: "another plugin"
+    kindAddon: "a plugin that uses VelocityConduit's API"
     version: "Version"
     reason: "Reason"
     errors: "Errors so far: {count}"
@@ -1168,6 +1169,10 @@ chat:
     done: "Login of {player} reported ({method}); external_auth_success triggers run once per visit."
 
 diag:
+  addon:
+    conditionText: "{condition} takes one text, not a list"
+    conditionTexts: "{condition} takes a text or a list of texts"
+    conditionBoolean: "{condition} is true or false, not '{value}'"
   playerVars:
     badName: "'{name}' is not a valid variable name: use 1 to 32 lower case letters, digits and _"
     badOp: "'op: {op}' is not known: use set, add or remove"
@@ -3184,6 +3189,7 @@ preview:
     CLIENT_BRAND: "the client brand"
     SERVER_PLAYERS: "who is on a server"
     LAST_SEEN: "when the player was last seen"
+    PLUGIN: "what another plugin answers"
   diff:
     none: "(no changes)"
     more: "... and {count} more change(s); {summary}"
@@ -3249,6 +3255,10 @@ runtime:
     playerOffline: "{player} is not online"
     rateLimit: "the plugin {plugin} started more than {max} triggers in one second"
 log:
+  addon:
+    slow: "{name} took {millis} ms to answer {what}; a plugin must answer from its own data at once"
+    callFailed: "{name} failed while answering {what}"
+    exampleRejected: "{entry} was not added: its example does not load ({problem})"
   lang:
     englishMissing: "the bundled English interface text is missing; the interfaces show plain key names"
     mismatched: "{count} message(s) use different placeholders than English and were ignored; English is shown for them"

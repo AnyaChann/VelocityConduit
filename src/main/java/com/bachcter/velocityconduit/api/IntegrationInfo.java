@@ -11,7 +11,9 @@ public interface IntegrationInfo {
       /** The Velocity proxy itself. */
       PROXY,
       /** Another plugin that VelocityConduit reads. */
-      PLUGIN
+      PLUGIN,
+      /** Another plugin that uses VelocityConduit's API to add events, placeholders or conditions. */
+      ADDON
    }
 
    /** Where an integration stands. More states may be added; do not rely on this list being complete. */

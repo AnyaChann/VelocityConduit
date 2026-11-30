@@ -60,7 +60,8 @@ public final class ApiService implements ConduitApi {
       Supplier<List<IntegrationReport>> integrations,
       RunHistory history,
       TriggerManager runtime,
-      StateStore store
+      StateStore store,
+      java.util.function.IntSupplier onlinePlayers
    ) {
       public Live {
          Objects.requireNonNull(commands, "commands");
@@ -68,6 +69,15 @@ public final class ApiService implements ConduitApi {
          Objects.requireNonNull(triggers, "triggers");
          Objects.requireNonNull(integrations, "integrations");
          Objects.requireNonNull(history, "history");
+         onlinePlayers = onlinePlayers == null ? () -> 0 : onlinePlayers;
+      }
+
+      /** Without the online count (a proxy event from another plugin then sees 0 players). */
+      public Live(
+         Supplier<List<BaseCommand>> commands, Supplier<Map<String, List<BaseCommand>>> subcommands, Supplier<List<Trigger>> triggers,
+         Supplier<List<IntegrationReport>> integrations, RunHistory history, TriggerManager runtime, StateStore store
+      ) {
+         this(commands, subcommands, triggers, integrations, history, runtime, store, null);
       }
 
       /** The reads only. */
@@ -75,8 +85,12 @@ public final class ApiService implements ConduitApi {
          Supplier<List<BaseCommand>> commands, Supplier<Map<String, List<BaseCommand>>> subcommands, Supplier<List<Trigger>> triggers,
          Supplier<List<IntegrationReport>> integrations, RunHistory history
       ) {
-         this(commands, subcommands, triggers, integrations, history, null, null);
+         this(commands, subcommands, triggers, integrations, history, null, null, null);
       }
+   }
+
+   /** M32c: a plugin's name and version, as Velocity describes it, for the integration reports. */
+   public record PluginInfo(String name, String version) {
    }
 
    /** Why the definitions were loaded (M32b), as {@link ConduitDefinitionsLoadEvent.Cause}. */
@@ -93,6 +107,8 @@ public final class ApiService implements ConduitApi {
    private final History history = new LiveHistory();
    private final LongSupplier clock;
    private final RateLimit runs;
+   /** M32c: the events each plugin fires. */
+   private final RateLimit fired;
    /** Null until {@link #ready}, and again after {@link #stop}. */
    private volatile Live live;
 
@@ -108,11 +124,53 @@ public final class ApiService implements ConduitApi {
 
    /** @param clock milliseconds, for the rate limit and the time of a decision posted as an event */
    public ApiService(String pluginVersion, String selfId, Function<Object, Optional<String>> pluginIdOf, Consumer<Object> events, LongSupplier clock) {
+      this(pluginVersion, selfId, pluginIdOf, events, clock, System::nanoTime);
+   }
+
+   /** @param nanos nanoseconds, to time each call into another plugin (M32c) */
+   public ApiService(String pluginVersion, String selfId, Function<Object, Optional<String>> pluginIdOf, Consumer<Object> events, LongSupplier clock,
+                     LongSupplier nanos) {
       this.pluginVersion = Objects.requireNonNull(pluginVersion, "pluginVersion");
-      this.window = new AddonWindow(pluginIdOf, selfId);
+      this.window = new AddonWindow(pluginIdOf, selfId, nanos);
       this.events = Objects.requireNonNull(events, "events");
       this.clock = Objects.requireNonNull(clock, "clock");
       this.runs = new RateLimit(Triggers.MAX_RUNS_PER_SECOND, 1000L, clock);
+      this.fired = new RateLimit(com.bachcter.velocityconduit.api.ConduitEvent.MAX_FIRES_PER_SECOND, 1000L, clock);
+      this.window.fireWith(this::firePluginEvent);
+   }
+
+   /** M32c: how the plugins that register are named in the reports (their Velocity name and version). */
+   public void describePlugins(Function<String, PluginInfo> describe) {
+      this.window.describeWith(describe);
+   }
+
+   /** M32c: the plugins that asked for a registrar, as integrations, in the order they first asked. */
+   public List<AddonIntegration> addons() {
+      return this.window.addons();
+   }
+
+   /** M32c: a plugin fired one of its events. */
+   private boolean firePluginEvent(AddonIntegration addon, AddonIntegration.EventDecl event, Player player, Map<String, String> values) {
+      Live now = this.readyOrThrow();
+      if (now.runtime() == null) {
+         throw new IllegalStateException("VelocityConduit's trigger runtime is not available");
+      }
+
+      if (addon.isRejected(event.id()) || !addon.isActive() || (player != null && !player.isActive())) {
+         return false;
+      }
+
+      if (!this.fired.tryTake(addon.id())) {
+         return false;
+      }
+
+      if (player == null) {
+         now.runtime().pluginProxyEvent(event.tag(), now.onlinePlayers().getAsInt(), values);
+      } else {
+         now.runtime().pluginEvent(event.tag(), player, values);
+      }
+
+      return true;
    }
 
    @Override

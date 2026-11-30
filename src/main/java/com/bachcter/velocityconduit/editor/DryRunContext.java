@@ -95,7 +95,8 @@ public record DryRunContext(
          case ONLINE_PLAYERS -> this.hasOnlinePlayers();
          // A dry run imagines no stored variables, so a var condition is reported as not decided.
          // Nor the clock of the run, a random draw, a client or past runs (M17F).
-         case PLAYER_VARS, CLOCK, RANDOM, CLIENT_VERSION, TRIGGER_RUNS, LOCALE, CLIENT_BRAND, SERVER_PLAYERS, LAST_SEEN, NONE -> false;
+         // Nor another plugin's answer (M32c): a dry run never calls another plugin.
+         case PLAYER_VARS, CLOCK, RANDOM, CLIENT_VERSION, TRIGGER_RUNS, LOCALE, CLIENT_BRAND, SERVER_PLAYERS, LAST_SEEN, PLUGIN, NONE -> false;
       };
    }
 

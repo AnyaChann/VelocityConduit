@@ -116,6 +116,11 @@ public class VelocityConduit {
          plugin -> this.proxy.getPluginManager().fromInstance(plugin).map(container -> container.getDescription().getId()),
          event -> this.proxy.getEventManager().fireAndForget(event)
       );
+      // M32c: a plugin that registers is reported under its own name and version
+      this.api.describePlugins(id -> this.proxy.getPluginManager().getPlugin(id)
+         .map(container -> new com.bachcter.velocityconduit.addon.ApiService.PluginInfo(
+            container.getDescription().getName().orElse(id), container.getDescription().getVersion().orElse("")))
+         .orElse(new com.bachcter.velocityconduit.addon.ApiService.PluginInfo(id, "")));
       com.bachcter.velocityconduit.api.ConduitProvider.register(this.api);
    }
 
@@ -131,6 +136,9 @@ public class VelocityConduit {
       this.publishApi();
       // M32a: no registration after this point; the vocabulary is built below
       this.api.closeRegistrations();
+      // M32c: each plugin that registered is an integration of its own; config.yaml may switch it off by its id
+      List<com.bachcter.velocityconduit.addon.AddonIntegration> addons = this.api.addons();
+      IntegrationManager.acceptAddonIds(addons.stream().map(com.bachcter.velocityconduit.addon.AddonIntegration::id).toList());
       Messages.preload(this.dataDirectory);
       StartupConsole.begin(VERSION);
       StartupConsole.section(Messages.server("log.startup.configuration"));
@@ -143,11 +151,22 @@ public class VelocityConduit {
       // M16a: integrations are discovered before the registries are built (so later parts can contribute vocabulary) and
       // started once the trigger runtime exists. Discovery never throws; a broken integration is reported and left unbound.
       StartupConsole.section(Messages.server("log.startup.integrations"));
-      this.integrations = IntegrationManager.builtIns(new Integration.Context(this, this.proxy, this.logger), this.configManager::getIntegrationSettings);
+      this.integrations = IntegrationManager.builtIns(new Integration.Context(this, this.proxy, this.logger), this.configManager::getIntegrationSettings, addons);
       this.integrations.discover();
       RegistrySet.Builder vocabulary = RegistrySet.coreBuilder();
       this.integrations.contribute(vocabulary);
       this.registries = vocabulary.build();
+      // M32c: another plugin's examples must load (the Wiki shows them); one that does not is dropped and the set rebuilt
+      if (com.bachcter.velocityconduit.addon.AddonExamples.dropInvalid(addons, this.registries,
+            addon -> this.integrations.report(addon.id()).map(report -> report.state() != com.bachcter.velocityconduit.integration.IntegrationState.INCOMPATIBLE).orElse(false),
+            (addon, text) -> StartupConsole.warning(addon.displayName(), text))) {
+         RegistrySet.Builder again = RegistrySet.coreBuilder();
+         this.integrations.contribute(again);
+         this.registries = again.build();
+      }
+
+      // M32c: calls into another plugin are made only while its integration is ACTIVE
+      addons.forEach(addon -> addon.activeWhen(() -> this.integrations.isActive(addon.id())));
       this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
       // /velocityconduit debug: hears every trigger decision through the run history, and commands through active()
       this.debugMonitor = new DebugMonitor(
@@ -420,7 +439,8 @@ public class VelocityConduit {
          this.integrations::reports,
          this.triggerManager.history(),
          this.triggerManager,
-         this.stateStore
+         this.stateStore,
+         this.proxy::getPlayerCount
       ));
       LoadReport first = this.commandsManager.startupReport();
       if (first != null) {

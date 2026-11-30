@@ -272,7 +272,7 @@ public class ConfigManager {
       int newBackupRetention = newConfig == null ? ManagedFileWriter.DEFAULT_KEEP_BACKUPS : parseBackupRetention(newConfig, problems);
       com.bachcter.velocityconduit.integration.IntegrationSettings newIntegrations = newConfig == null
          ? com.bachcter.velocityconduit.integration.IntegrationSettings.DEFAULTS
-         : com.bachcter.velocityconduit.integration.IntegrationSettings.parse(newConfig, problems, com.bachcter.velocityconduit.integration.IntegrationManager.CONFIGURABLE_IDS);
+         : com.bachcter.velocityconduit.integration.IntegrationSettings.parse(newConfig, problems, com.bachcter.velocityconduit.integration.IntegrationManager.configurableIds());
       WebConfig newWebConfig = newConfig == null ? WebConfig.defaults() : WebConfig.parse(newConfig, problems);
       File languageDirectory = new File(dataDirectory, com.bachcter.velocityconduit.i18n.LanguageCatalog.FOLDER);
       if (!languageDirectory.exists() && !languageDirectory.mkdirs()) {

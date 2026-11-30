@@ -16,6 +16,15 @@
   of no other. Without `external: true` nothing changes. A plugin can read every player variable and keep up to 16 of
   its own per player (named after it, such as `quests_plus_stage`), beside the 32 `set_var` uses; they show as plain
   text. Plugins can also hear each trigger decision, each use of a command and each reload.
+- **Other plugins can add events, placeholders and conditions** (M32c, experimental). A plugin registers them while
+  the proxy starts, named after it (`on: quests_plus_quest_done`, `%quests_plus_level%`, `- quests_plus_has_quest:
+  dragon`); they appear in both editors under the plugin's name, in the Wiki's reference with the plugin's example, and
+  work like the built-in ones. Each such plugin is listed in `/velocityconduit integrations` and Weditor's Configs tab,
+  can be switched off with `integrations.<name>: off`, and is switched off by itself after too many errors or slow
+  answers (more than 50 ms) until `integrations check`. While it is off your definitions still load; its events never
+  fire, its conditions are not met and its placeholders are empty. Its values are always plain text. Its vocabulary
+  exists only while it is installed: after removing the plugin, a trigger that uses its event or condition no longer
+  loads.
 - **VelocityConduit starts at the end of the proxy's start-up** instead of in the middle of the other plugins (so they
   can register with it first). Its start-up lines print after theirs, and the integrations are looked for once every
   other plugin has started. Players see no difference: the proxy accepts connections only after all of it.

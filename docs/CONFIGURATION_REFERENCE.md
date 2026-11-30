@@ -283,6 +283,12 @@ integrations:
 
 Missing keys keep these defaults. A wrong value is a warning and the default is used. `veloauth` is read at start-up (changing it needs a restart, because the events and conditions an integration provides are fixed at start-up); `call-timeout` and `failure-threshold` apply on reload. The proxy integration is always on. A trigger or command that uses an event, a condition (`auth_method`) or a placeholder of an integration that is not active still loads and stays editable, with one warning per item naming the state (`integration.unavailable`, `integration.incompatible`, `integration.failed`). Design: [M16b](M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md).
 
+A plugin that adds events, placeholders or conditions through VelocityConduit's API (M32c) is an integration too, of
+kind *a plugin that uses VelocityConduit's API*, under its namespace (its plugin id with `-` turned into `_`):
+`integrations.quests_plus: off` switches it off like `veloauth` (read at start-up). Its calls are bounded differently:
+they run on the caller's thread, and one slower than 50 ms counts as an error towards `failure-threshold`. Design:
+[M32c](M32C_CONTRIBUTE_DESIGN.md).
+
 ### Player variables: `set_var`, `var`, `%var:<name>%` (M17F)
 
 ```yaml
