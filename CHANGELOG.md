@@ -2,13 +2,20 @@
 
 ## Unreleased
 
+## 1.7.0 — A public API for other plugins (Release, 2026-12-01)
+
+Other Velocity plugins can build on VelocityConduit: read what is loaded, start the triggers you mark `external: true`,
+keep their own player variables, hear what happens, and add events, placeholders, conditions and actions that appear
+in both editors and the Wiki like the built-in ones. You stay in control: each such plugin is listed as an integration
+and can be switched off, and its actions are always privileged. The API is experimental until 1.8.0. Nothing changes
+for a server without such plugins.
+
 - **Open beta, and on Modrinth.** VelocityConduit is published on Modrinth as an open beta: each release goes there
   in the beta channel, and the README and the Modrinth page say so. Please report anything odd.
 - **The first part of a public API for other plugins** (M32a, experimental). Another Velocity plugin can reach
   VelocityConduit through `ConduitProvider.get()` and read the loaded commands and triggers, the integrations and the
   recent run history; `ConduitReadyEvent` says when the definitions are loaded. Each release also attaches
-  `velocity-conduit-<version>-api.jar` and its sources, to build against (provided scope, never shaded). What other
-  plugins can do and add comes in the next parts; the guide comes with them.
+  `velocity-conduit-<version>-api.jar` and its sources, to build against (provided scope, never shaded).
 - **Other plugins can act where you let them** (M32b, experimental). A trigger that listens to `chain` and says
   `external: true` (**Other plugins may start it** in both editors) may be started by another plugin for an online
   player; its conditions, `once`, `max_times` and cooldown still apply, at most 20 runs a second per plugin, and Recent

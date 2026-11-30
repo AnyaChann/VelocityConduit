@@ -45,7 +45,7 @@ function hideAbout() {
 
 function aboutText(value) { return typeof value === "string" ? value : ""; }
 
-// "VelocityConduit 1.6.1 · Velocity 3.4.0 (git-…) · Java 21.0.5 (Eclipse Adoptium)": what a bug report needs.
+// "VelocityConduit 1.7.0 · Velocity 3.4.0 (git-…) · Java 21.0.5 (Eclipse Adoptium)": what a bug report needs.
 function aboutSummary(info) {
   var proxy = info.proxy || {}, java = info.java || {};
   return [
