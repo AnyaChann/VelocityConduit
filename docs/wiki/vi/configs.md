@@ -1,18 +1,18 @@
 # Thẻ Cấu hình
 
-Thẻ **Cấu hình** cho phép chỉnh sửa một danh sách cố định các thiết lập trong `config.yaml` của plugin. Thẻ này chỉ có trong Weditor; trình chỉnh sửa trong chat và console không có thẻ này.
+Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thiết lập được plugin hỗ trợ trong file `config.yaml`. Danh sách này được xác định sẵn; bạn không thể thêm tùy ý các khóa cấu hình tại đây. Thẻ Cấu hình chỉ có trong Weditor, không có trong trình chỉnh sửa qua chat hoặc console.
 
 ## Phiên đăng nhập
 
-Mục đầu tiên của thẻ cho biết ai đang dùng Weditor và phiên hiện tại còn bao lâu. Mục này chỉ để xem; không có gì ở đây được ghi vào `config.yaml`.
+Phần đầu thẻ cho biết tài khoản nào đang truy cập Weditor và phiên đăng nhập còn hiệu lực trong bao lâu. Đây chỉ là thông tin để xem, không phải các thiết lập có thể chỉnh sửa; nội dung ở phần này không được ghi vào `config.yaml`.
 
 | Dòng | Nội dung |
 |---|---|
-| Đăng nhập với | console của proxy, hoặc người chơi (kèm UUID) |
+| Tài khoản truy cập | Console của proxy hoặc người chơi (kèm UUID) |
 | Quyền | xem, chỉnh sửa, hành động đặc quyền |
-| Kết nối | qua relay (kèm địa chỉ, mã hoá đầu-cuối), hoặc tới cổng của proxy (kèm địa chỉ) |
-| Đăng nhập | thời điểm đăng nhập và cách đây bao lâu |
-| Phiên kết thúc | thời gian còn lại nếu không dùng trang; mọi thao tác đều gia hạn phiên |
+| Kết nối qua | Relay (hiển thị địa chỉ và cho biết kết nối có được mã hóa đầu cuối hay không), hoặc máy chủ web của proxy (hiển thị địa chỉ) |
+| Thời điểm đăng nhập | Thời điểm đăng nhập và khoảng thời gian đã trôi qua |
+| Phiên hết hạn | Thời gian còn lại nếu bạn không thao tác; mỗi lần sử dụng trang sẽ gia hạn phiên |
 | Giới hạn đăng nhập | 8 giờ kể từ lúc đăng nhập, và thời gian còn lại |
 
 Nút **+15 phút** gia hạn phiên giống nút **+** cạnh đồng hồ; nút **Đăng xuất** kết thúc phiên ngay.
@@ -28,7 +28,7 @@ Nút **+15 phút** gia hạn phiên giống nút **+** cạnh đồng hồ; nút
 | `chain.retry-delay` | 100ms–5m | 1s |
 | `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |
 
-Mỗi trường hiển thị mô tả, giá trị hiện tại, giá trị mặc định và khoảng giá trị cho phép. Một khoá không có trong file sẽ dùng giá trị mặc định; thẻ ghi rõ điều này, thay vì coi như giá trị mặc định đã được ghi vào file.
+Với mỗi thiết lập, Weditor hiển thị mô tả, giá trị hiện tại, giá trị mặc định và phạm vi giá trị được chấp nhận. Nếu một khóa chưa có trong file, plugin vẫn sử dụng giá trị mặc định. Weditor sẽ ghi rõ trường hợp này để bạn không nhầm rằng giá trị mặc định đã được lưu trong file.
 
 Sau khi nâng cấp, mỗi lần khởi động plugin sẽ thêm vào `config.yaml` của bạn các thiết lập mà phiên bản mới mang lại, kèm chú thích, mà không thay đổi giá trị nào của bạn; file cũ được giữ lại trong thẻ Sao lưu. Nhờ vậy, một thiết lập ra đời sau cũng hiển thị ở đây và chỉnh sửa được như các thiết lập khác.
 
@@ -36,7 +36,7 @@ Sau khi nâng cấp, mỗi lần khởi động plugin sẽ thêm vào `config.y
 
 1. Nhập giá trị mới. Thay đổi chỉ nằm trên trang cho tới khi bạn nhấn **Xem lại & áp dụng**.
 2. Màn hình xem lại liệt kê mọi đường dẫn đã thay đổi, kèm giá trị cũ và mới.
-3. **Xác nhận & áp dụng** chỉ sửa đúng các giá trị đó. Chú thích, thứ tự khoá và các khoá không được nhận diện đều được giữ nguyên. Máy chủ tạo bản sao lưu trước, sau đó tải lại cấu hình; nếu việc tải lại bị từ chối, file trước đó sẽ được khôi phục.
+3. **Xác nhận & áp dụng** chỉ sửa đúng các giá trị đó. Các chú thích, thứ tự khóa và cả những khóa mà Weditor không nhận diện đều được giữ nguyên. Máy chủ tạo bản sao lưu trước, sau đó tải lại cấu hình; nếu việc tải lại bị từ chối, file trước đó sẽ được khôi phục.
 
 Nếu `config.yaml` bị thay đổi trên đĩa sau khi bạn mở thẻ, bước xem lại sẽ bị từ chối. Hãy nhấn **Làm mới** rồi thực hiện lại thay đổi.
 

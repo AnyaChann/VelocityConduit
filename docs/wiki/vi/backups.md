@@ -1,12 +1,14 @@
 # Sao lưu và khôi phục
 
-Mỗi lần trình chỉnh sửa lưu một file, file đó sẽ được sao chép vào thư mục `.editor-backups/` bên cạnh trước tiên. Nếu việc tải lại sau khi lưu thất bại, nội dung cũ sẽ được khôi phục tự động. Các lần bật/tắt lệnh và trigger dùng chung một bản sao lưu: khi file chỉ khác bản sao lưu gần nhất ở các dòng `enabled:`, bản đó đã lưu trạng thái trước các lần bật/tắt, nên không cần tạo thêm bản mới.
+Trước mỗi lần lưu, trình chỉnh sửa tạo một bản sao của file trong thư mục `.editor-backups/` nằm cùng vị trí với file đó. Nếu cấu hình tải lại không thành công sau khi lưu, plugin sẽ tự khôi phục nội dung file trước đó.
+
+Các thao tác bật hoặc tắt lệnh và trigger cũng dùng chung cơ chế sao lưu. Nếu file hiện tại chỉ khác bản sao lưu mới nhất ở các dòng `enabled:`, bản sao lưu đó đã chứa trạng thái trước khi bật/tắt. Vì vậy, plugin không tạo thêm một bản sao lưu trùng lặp.
 
 ## Thẻ Sao lưu
 
-- Chọn một file để xem dòng thời gian các bản sao lưu của nó, mới nhất ở trên cùng.
-- Mở một bản sao lưu để xem nội dung và so sánh với file hiện tại.
-- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với mỗi file, các bản không được ghim vượt quá `editor.backups.max-per-file` sẽ bị xoá, bắt đầu từ bản cũ nhất. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
+- Chọn một file để xem lịch sử các bản sao lưu. Bản mới nhất được hiển thị trước.
+- Mở một bản sao lưu để xem nội dung tại thời điểm đó và đối chiếu với file hiện tại.
+- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với từng file, nếu số bản sao lưu chưa ghim vượt quá giới hạn `editor.backups.max-per-file`, plugin sẽ xóa các bản cũ nhất trước. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
 
 ## Khôi phục
 

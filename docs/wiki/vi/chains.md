@@ -1,11 +1,11 @@
 # Chuỗi trigger
 
-Một trigger có thể khởi chạy các trigger khác cho cùng một người chơi. Toàn bộ những gì được kéo theo từ một sự kiện thật (người chơi vào mạng, chuyển server, đến giờ hẹn) được gọi là một **chuỗi**.
+Một trigger có thể kích hoạt trigger khác cho cùng một người chơi. Ví dụ, khi người chơi vào máy chủ, chuyển sang máy chủ khác hoặc đến thời điểm đã hẹn, sự kiện đó có thể làm nhiều trigger chạy nối tiếp nhau. Toàn bộ các lần kích hoạt có liên quan như vậy được gọi là một **chuỗi trigger** (chain).
 
 ## Hai cách khởi chạy một trigger
 
-- `then: [tên, …]` khởi chạy các trigger được liệt kê sau khi mọi hành động của trigger hiện tại đã hoàn tất, kể cả các bước chờ.
-- Hành động `- type: run_trigger` ([Khởi chạy một trigger](action-types#run-trigger)) khởi chạy trigger ngay tại bước đó, không chờ trigger kia chạy xong.
+- `then: [tên, …]` chạy các trigger được liệt kê sau khi trigger hiện tại hoàn tất toàn bộ hành động, bao gồm cả những khoảng chờ (`delay`).
+- Hành động `- type: run_trigger` ([Khởi chạy một trigger](action-types#run-trigger)) bắt đầu trigger được chỉ định ngay tại bước đó, không chờ trigger hiện tại chạy xong.
 
 Trigger được khởi chạy phải lắng nghe [sự kiện chain](trigger-events#chain): `on: chain`, hoặc chẳng hạn `on: [join, chain]` nếu muốn nó chạy cả khi người chơi vào mạng.
 
@@ -15,33 +15,32 @@ triggers:
     on: first_join
     actions:
       - type: title
-        title: "<gold>Welcome %player_name%"
+        title: "<gold>Chào mừng %player_name%"
       - delay: 3s
     then: [show-rules]
   show-rules:
     on: chain
     actions:
       - type: message
-        message: "<white>Please read the rules with /rules."
+        message: "<white>Vui lòng đọc nội quy bằng lệnh /rules."
 ```
 
 ## Trigger được khởi chạy nhận được gì
 
-- Điều kiện, thời gian chờ (cooldown), `once` và `max_times` của chính nó vẫn được áp dụng, và được xét theo sự kiện gốc. `from` và `to` chỉ áp dụng cho sự kiện thật.
+- Các điều kiện, thời gian hồi (`cooldown`), `once` và `max_times` của trigger được kích hoạt vẫn có hiệu lực. Plugin kiểm tra chúng dựa trên sự kiện ban đầu. `from` và `to` chỉ áp dụng cho sự kiện thật.
 - Các giá trị như `%trigger%` và `%first_join%` là của sự kiện gốc.
 
 ## Khi một liên kết không chạy được
 
 - **Trigger đích không tồn tại, đang tắt, bị loại vì lỗi, hoặc không lắng nghe `chain`:** cả chuỗi dừng lại và console ghi lý do. Plugin đã cảnh báo ngay khi nạp cấu hình, và chế độ xem luồng của trình chỉnh sửa cũng đánh dấu liên kết đó.
-- **Trigger đích từ chối chạy vì điều kiện hoặc thời gian chờ:** plugin thử lại `chain.retries` lần, mỗi lần cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
+- **Trigger đích không chạy do điều kiện không thỏa mãn hoặc vẫn đang trong thời gian hồi:** plugin sẽ thử kích hoạt lại tối đa `chain.retries` lần. Mỗi lần thử cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
 - **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Vì vậy, hãy đặt `once` và `max_times` ở trigger đầu chuỗi chứ không đặt ở một trigger giữa chuỗi.
 
 ## Được plugin khác khởi chạy
 
-Một trigger lắng nghe `chain` và có `external: true` (**Plugin khác có thể khởi động** trong trình chỉnh sửa) cũng có
-thể được một plugin khác trên proxy khởi chạy qua API của VelocityConduit, cho một người chơi đang online. Ngoài ra
-không có gì thay đổi: điều kiện, thời gian chờ, `once` và `max_times` của nó vẫn áp dụng, và nó là trigger đầu tiên
-của một chuỗi riêng. Không có `external: true` thì không plugin nào khởi chạy được nó.
+Một trigger có `on: chain` và `external: true` (tùy chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa) cũng có thể được plugin khác trên cùng proxy kích hoạt thông qua API của VelocityConduit. Người chơi được kích hoạt phải đang online.
+
+Cơ chế chạy của trigger không thay đổi: các điều kiện, thời gian hồi (`cooldown`), `once` và `max_times` vẫn được kiểm tra. Trigger này sẽ mở đầu một chuỗi riêng. Nếu không bật `external: true`, plugin khác không thể kích hoạt trigger đó.
 
 ```yaml
 triggers:
@@ -54,12 +53,11 @@ triggers:
         message: "<gold>Đã nhận phần thưởng hằng ngày!"
 ```
 
-**Lần chạy gần đây** và `/velocityconduit history` ghi tên plugin đã khởi chạy nó. Một plugin cũng có thể xoá thời
-gian chờ và bộ đếm của người chơi cho trigger như vậy, nhưng không cho trigger nào khác.
+**Lịch sử chạy gần đây** và lệnh `/velocityconduit history` sẽ hiển thị tên plugin đã kích hoạt trigger. Plugin đó cũng có thể xóa thời gian hồi (`cooldown`) và bộ đếm của người chơi cho trigger này, nhưng không thể làm vậy với các trigger khác.
 
 ## Vòng lặp
 
-Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một trigger khác dẫn ngược về nó. Khi một trigger trong vòng từ chối chạy, vòng quay về trigger đầu tiên; nếu trigger đó cũng từ chối, vòng lặp kết thúc mà không báo gì. Một vòng lặp không có gì chặn lại sẽ chạy cho tới khi chạm `chain.max-runs`; hãy thêm một bước `delay` để nó chạy chậm lại.
+Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một trigger khác dẫn ngược về nó. Nếu một trigger trong vòng lặp không thể chạy, hệ thống quay lại thử trigger đầu tiên. Nếu trigger đầu tiên cũng không thể chạy, vòng lặp kết thúc mà không phát sinh thông báo. Một vòng lặp không có gì chặn lại sẽ chạy cho tới khi chạm `chain.max-runs`; hãy thêm một bước `delay` để nó chạy chậm lại.
 
 ## Giới hạn trong config.yaml
 
@@ -70,7 +68,7 @@ Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một tri
 | `chain.retries` | 3 | 0–10 | Số lần thử lại một trigger đích đã từ chối chạy. |
 | `chain.retry-delay` | 1s | 100ms–5m | Khoảng thời gian giữa hai lần thử lại. |
 
-Cả bốn thiết lập đều chỉnh được trong [thẻ Cấu hình](configs).
+Bạn có thể thay đổi cả bốn thiết lập này trong [thẻ Cấu hình](configs).
 
 ## Khi một hành động thất bại: on_failure và on_error
 
