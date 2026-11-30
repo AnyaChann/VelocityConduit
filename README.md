@@ -171,6 +171,12 @@ mvn clean package
 
 The jar is created at `target/velocity-conduit-1.6.1.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
+**Building another plugin on it?** VelocityConduit has a public API (experimental until 1.8.0): read the loaded
+definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,
+and add your own trigger events, placeholders, conditions and actions. Depend on the `-api` jar each release attaches
+(or JitPack: `com.github.AnyaChann:VelocityConduit:<tag>:api`, provided scope). The guide is [docs/API.md](docs/API.md),
+with a tested example plugin in [tools/example-addon](tools/example-addon/).
+
 ## Credits
 
 VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). It is not affiliated with or endorsed by the original author.

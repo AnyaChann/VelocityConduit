@@ -3,7 +3,10 @@
 **Status:** Drafted 2026-11-30. Every decision in section 12 was taken as recommended the same day. **M32a implemented
 2026-11-30** at code level ([design note](M32A_FOUNDATION_DESIGN.md)); **M32b implemented 2026-11-30**
 ([design note](M32B_ACT_AND_OBSERVE_DESIGN.md)); **M32c implemented 2026-11-30** ([design note](M32C_CONTRIBUTE_DESIGN.md));
-**M32d implemented 2026-11-30** ([design note](M32D_ACTIONS_DESIGN.md)); M32e to do.
+**M32d implemented 2026-11-30** ([design note](M32D_ACTIONS_DESIGN.md)); **M32e implemented 2026-11-30**: the guide
+[docs/API.md](API.md), the Wiki page *Plugins that build on it*, the `-api-javadoc` jar, JitPack, and the example
+plugin in [tools/example-addon](../tools/example-addon/) (`M32eCheck`). **Every part of M32 is in at code level**; a
+real-proxy run with the example plugin is still to do (M32A section 7, the example's README).
 **Milestone:** M32, following M31 (`1.6.0`, dry run for commands). It takes up M16e, the API sketch that
 [M16](M16_INTEGRATION_OVERHAUL_SCOPE.md) left as a potential follow-up.
 **Audience:** Project owner, developers of other Velocity plugins, QA.
@@ -259,7 +262,7 @@ that calls in rather than code that is called.
 | M32b | Act and observe | Player variables (namespace, quota, literal values); counters reset; `external: true` (parser, both editors, the Wiki, the parity matrix) and `triggers().run`; the other three events of section 4.4, posted without waiting; per-addon rate limits; the run history names the addon. **Done 2026-11-30** ([design note](M32B_ACT_AND_OBSERVE_DESIGN.md)). |
 | M32c | Contribute | Events with values, placeholders and conditions from addons, through `RegistrySet.Builder` with `needing(<id>)` and `from(<plugin name>)`; a generic runtime tag for addon events (`TriggerType` is an enum) dispatched by event id; metadata validated at registration; the `ADDON` integration kind with its breaker and `integrations.<id>: off`; the editors' pickers, "values it fills" (M17g) and badges; the Wiki reference; the dry run answers UNKNOWN for an addon condition (a dry run never calls another plugin; it fills no event's values, an addon's included). **Done 2026-11-30** ([design note](M32C_CONTRIBUTE_DESIGN.md)). |
 | M32d | Actions (decision 1) | Actions from addons in the scopes they declare, reviewed as privileged, reporting their outcome so `on_failure` / `on_error` react, shown as NOT SIMULATED in previews and dry runs. **Done 2026-11-30** ([design note](M32D_ACTIONS_DESIGN.md)). |
-| M32e | For developers | `docs/API.md` (getting started, each part with an example, threading, limits, versioning, what is not a sandbox); a Wiki page "For developers" (en, vi); Javadoc in the `-api-javadoc` jar; `EXTENDING.md`, `CONFIGURATION_REFERENCE.md`, the README and the parity matrix updated; an example addon in `tools/example-addon/`, compiled against the `-api` jar alone and run by the suite. |
+| M32e | For developers | `docs/API.md` (getting started, each part with an example, threading, limits, versioning, what is not a sandbox); a Wiki page "For developers" (en, vi); Javadoc in the `-api-javadoc` jar; `EXTENDING.md`, `CONFIGURATION_REFERENCE.md`, the README and the parity matrix updated; an example addon in `tools/example-addon/`, compiled against the `-api` jar alone and run by the suite. **Done 2026-11-30** (`M32eCheck`). |
 
 ## 9. Editors, Wiki and chat
 

@@ -153,6 +153,16 @@ public final class ApiBoundaryCheck {
          check(missing.isEmpty(), jar.getFileName() + " holds every API source" + (missing.isEmpty() ? "" : ", missing " + missing));
       }
 
+      // M32e: the Javadoc of the API and of nothing else
+      List<Path> javadocJars = jars("-api-javadoc.jar");
+      check(!javadocJars.isEmpty(), "target/velocity-conduit-<version>-api-javadoc.jar was built (mvn package)");
+      for (Path jar : javadocJars) {
+         Set<String> entries = entries(jar);
+         List<String> outside = entries.stream().filter(entry -> entry.startsWith("com/") && !entry.startsWith(API_PATH)).toList();
+         check(entries.contains(API_PATH + "ConduitApi.html") && entries.contains(API_PATH + "event/ConduitReadyEvent.html") && outside.isEmpty(),
+            jar.getFileName() + " documents the API package and nothing else" + (outside.isEmpty() ? "" : " " + outside));
+      }
+
       section("the contract: tools/check/fixtures/api-signatures.txt");
       String expected = String.join("\n", signatures) + "\n";
       String recorded = Files.isRegularFile(FIXTURE) ? Files.readString(FIXTURE, StandardCharsets.UTF_8).replace("\r\n", "\n") : "";
@@ -266,8 +276,7 @@ public final class ApiBoundaryCheck {
       try (Stream<Path> list = Files.list(target)) {
          return list.filter(path -> {
             String name = path.getFileName().toString();
-            return name.startsWith("velocity-conduit-") && name.endsWith(suffix)
-               && !(suffix.equals("-api.jar") && name.endsWith("-api-sources.jar"));
+            return name.startsWith("velocity-conduit-") && name.endsWith(suffix);
          }).sorted().toList();
       }
    }

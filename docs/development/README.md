@@ -7,6 +7,7 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [Changelog](../../CHANGELOG.md): what each release changed, with upgrade notes.
 - [Contributing](../../CONTRIBUTING.md): building, the regression suite and how to cut a release.
 - [Extending VelocityConduit](../EXTENDING.md): adding a command type, action, condition, trigger event or trigger setting.
+- [The public API](../API.md): the guide for another plugin's developer (M32), with an [example plugin](../../tools/example-addon/).
 
 ## Design documents by milestone
 
@@ -37,4 +38,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M29: Floating Wiki](../M29_FLOATING_WIKI_SCOPE.md) — the Wiki in a movable window beside the editor, and how it shares the renderer with the Wiki tab.
 - [M30: Chat and Weditor parity](../M30_CHAT_WEDITOR_PARITY_SCOPE.md) — what each editor gained so both do the same, and what stays in one on purpose ([the matrix](../M13F_PARITY_MATRIX.md)).
 - [M31: Command dry run](../M31_COMMAND_DRY_RUN_SCOPE.md) — what typing a line does, read by the tree the proxy registers.
-- [M32: Public API](../M32_PUBLIC_API_SCOPE.md) — a small, versioned Java API for other plugins (read, act where the admin allows it, observe, contribute events, placeholders and conditions), its start-up window, safety rules, packaging and decisions; M32a, the foundation ([design note](../M32A_FOUNDATION_DESIGN.md)), M32b, acting and observing ([design note](../M32B_ACT_AND_OBSERVE_DESIGN.md)), M32c, contributing vocabulary ([design note](../M32C_CONTRIBUTE_DESIGN.md)), and M32d, actions from other plugins ([design note](../M32D_ACTIONS_DESIGN.md)), are in.
+- [M32: Public API](../M32_PUBLIC_API_SCOPE.md) — a small, versioned Java API for other plugins (read, act where the admin allows it, observe, contribute events, placeholders and conditions), its start-up window, safety rules, packaging and decisions; M32a, the foundation ([design note](../M32A_FOUNDATION_DESIGN.md)), M32b, acting and observing ([design note](../M32B_ACT_AND_OBSERVE_DESIGN.md)), M32c, contributing vocabulary ([design note](../M32C_CONTRIBUTE_DESIGN.md)), M32d, actions from other plugins ([design note](../M32D_ACTIONS_DESIGN.md)), and M32e, the guide for plugin developers ([docs/API.md](../API.md)) with the example plugin ([tools/example-addon](../../tools/example-addon/)), are in.

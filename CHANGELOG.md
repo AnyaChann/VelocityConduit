@@ -30,6 +30,10 @@
   that uses one needs `velocityconduit.editor.privileged` and, from Weditor, the console confirmation. Previews and dry
   runs show it as not simulated. A failure it reports runs `on_failure` with its reason; an error runs `on_error`; while
   the plugin is off the action fails and says so.
+- **A guide for plugin developers** (M32e): [docs/API.md](docs/API.md) and a Wiki page, *Plugins that build on it*,
+  for the owner of the proxy. Each release also attaches the API's Javadoc, and JitPack builds the API from a release
+  tag (`com.github.AnyaChann:VelocityConduit:<tag>:api`). A small example plugin, `tools/example-addon`, shows every
+  part; the regression suite compiles it against the API alone and runs it with the plugin.
 - **VelocityConduit starts at the end of the proxy's start-up** instead of in the middle of the other plugins (so they
   can register with it first). Its start-up lines print after theirs, and the integrations are looked for once every
   other plugin has started. Players see no difference: the proxy accepts connections only after all of it.

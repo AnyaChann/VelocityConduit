@@ -52,6 +52,10 @@ fixtures, which stay as they are when nothing changed) and review its diff:
 VC_UPDATE_FIXTURES=1 VC_STEPS=java tools/check/run.sh
 ```
 
+The build also makes the API's Javadoc (`-api-javadoc.jar`); a Javadoc error fails it. Keep the guide
+([docs/API.md](docs/API.md)) and the example plugin ([tools/example-addon](tools/example-addon/)) in step with the API:
+`M32eCheck` compiles the example against the `-api` jar alone and runs it with the plugin.
+
 ## Pull requests
 
 - Keep changes focused; split unrelated fixes into separate PRs.

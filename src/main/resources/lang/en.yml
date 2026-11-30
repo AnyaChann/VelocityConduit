@@ -305,6 +305,9 @@ wiki:
     integrations:
       title: "Integrations"
       summary: "How the plugin uses the proxy and other plugins such as VeloAuth, and what happens when one is missing."
+    developers:
+      title: "Plugins that build on it"
+      summary: "What other plugins can do through VelocityConduit's API, and what stays in your hands."
     language:
       title: "Language and translations"
       summary: "Choosing the interface language and adding a new locale."

@@ -303,6 +303,9 @@ wiki:
     integrations:
       title: "Tích hợp"
       summary: "Cách plugin dùng proxy và các plugin khác như VeloAuth, và điều gì xảy ra khi thiếu một tích hợp."
+    developers:
+      title: "Plugin xây dựng trên nó"
+      summary: "Các plugin khác làm được gì qua API của VelocityConduit, và những gì vẫn do bạn quyết định."
     language:
       title: "Ngôn ngữ và bản dịch"
       summary: "Chọn ngôn ngữ giao diện và thêm ngôn ngữ mới."

@@ -138,6 +138,9 @@ themes, Ctrl+S and the other keyboard shortcuts, and the relay (M26), which only
 Chat-only by design: `reload`, `debug`, `integrations check`, `weditor start|stop|code`, `history clear` and
 `state forget`, which act on the whole proxy rather than on one definition.
 
+Neither editor's: the public API for other plugins (M32, [docs/API.md](API.md)). What it adds to the vocabulary
+(events, placeholders, conditions, actions) is edited in both like the built-in vocabulary, from the registries.
+
 ## Interaction contract (Weditor)
 
 - Every Draft write carries the revision the page last saw and runs one at a time (`GUARDED_ROUTE`: form, field, actions,

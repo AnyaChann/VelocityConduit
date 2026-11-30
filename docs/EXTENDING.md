@@ -1,5 +1,8 @@
 # Extending VelocityConduit: command types, actions, conditions and events
 
+> Writing **another plugin** that adds to VelocityConduit? Use the public API instead: [docs/API.md](API.md). This page
+> is for changing VelocityConduit's own code.
+
 This is the developer checklist for adding a new **command type**, **action**, **condition** or **trigger event** to
 this fork, as the code stands after M13F. Each section says what you must write, what you get for free, and which
 check proves it.

@@ -59,6 +59,11 @@
       "status": "ready"
     },
     {
+      "id": "developers",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
       "id": "language",
       "group": "editor",
       "status": "ready"
