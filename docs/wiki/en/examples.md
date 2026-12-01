@@ -78,14 +78,14 @@ triggers:
 
 ## A greeting after a VeloAuth login
 
-[A player logs in with VeloAuth](trigger-events#veloauth-auth-success) needs VeloAuth. The [auth_method](conditions#auth-method) condition limits it to password logins, and it runs only on the first join.
+[A player logs in with VeloAuth](trigger-events#veloauth-auth-success) needs VeloAuth. The [auth_method](conditions#auth-method) condition limits it to logins with a password (`offline` when VeloAuth is followed through its auth server, which also covers a session), and it runs only on the first join.
 
 ```yaml
 triggers:
   login-welcome:
     on: veloauth_auth_success
     conditions:
-      - auth_method: [login, register]
+      - auth_method: [login, register, offline]
       - first_join: true
     actions:
       - type: title

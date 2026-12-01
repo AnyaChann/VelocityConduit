@@ -35,7 +35,7 @@ public final class RunValues {
          "message: \"First visit: %first_join%\""),
       new Value("previous_server", Group.TRIGGER, "the server the player came from on a server switch; empty for other events",
          "message: \"You came from %previous_server%\""),
-      new Value("auth_method", Group.TRIGGER, "how the player logged in (login, register, totp, premium, session, or what the auth command named; external by default) on the login events (veloauth_auth_success, online_mode_auth_success, external_auth_success) and the chains they start; empty otherwise",
+      new Value("auth_method", Group.TRIGGER, "how the player logged in (login, register, totp, premium, session, offline, bedrock, or what the auth command named; external by default) on the login events (veloauth_auth_success, online_mode_auth_success, external_auth_success) and the chains they start; empty otherwise",
          "message: \"Logged in with %auth_method%\""),
       new Value("command", Group.EVENT, "the name of the command the player ran, without / and without its arguments",
          "message: \"/%command% is disabled here\""),

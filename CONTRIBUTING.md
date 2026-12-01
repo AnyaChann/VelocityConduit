@@ -70,6 +70,14 @@ NODE_PATH=/tmp/node-tools/node_modules node tools/check/real-proxy-acceptance.cj
 `VC_VELOCITY_VERSION` picks the Velocity (3.5.1 by default; 4.3.1 passes too). The other settings are at the top of the
 script.
 
+Before a release that touches VeloAuth or the login events, run its second scenario too. It uses VeloAuth from
+Modrinth (newest release, sha512 verified) on Velocity 4.3.1. A bot registers and logs in through VeloAuth's auth
+server, and `veloauth_auth_success` must run once per visit:
+
+```bash
+NODE_PATH=/tmp/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs veloauth
+```
+
 ## Pull requests
 
 - Keep changes focused; split unrelated fixes into separate PRs.

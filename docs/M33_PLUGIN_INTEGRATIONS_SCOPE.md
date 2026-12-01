@@ -1,7 +1,8 @@
 # M33 — VeloAuth as it is published, and the popular proxy plugins: Scope
 
 **Status:** Drafted 2026-12-01. Every decision in section 11 was taken the same day: the owner agreed to each
-recommendation, except that nothing is proposed to the VeloAuth repository (decision 1). Nothing implemented yet.
+recommendation, except that nothing is proposed to the VeloAuth repository (decision 1). **M33a implemented
+2026-12-01** ([note](M33A_VELOAUTH_DESIGN.md), [acceptance](M33_ACCEPTANCE.md)); the rest is not started.
 **Milestone:** M33, following M32 (`1.7.0`, the public API) and `1.7.1`. It takes up the candidates
 [M16](M16_INTEGRATION_OVERHAUL_SCOPE.md) section M16d left for later: permission and group data, a placeholder bridge,
 Bedrock identity, and more login plugins.
@@ -127,21 +128,23 @@ Everything below is the proposal the research notes confirm or trim.
 Three ways to know a player has logged in, tried in order at discovery. The report says which is in use:
 
 1. **An event**, the fork's `PlayerAuthenticatedEvent` (today's bridge, unchanged).
-2. **Observed.** The player connects to VeloAuth's auth server (its name read from `Settings.getAuthServerName()` by
-   reflection), then moves to a server that is not the auth server. That move is the login, and
-   `veloauth_auth_success` runs once per visit. `%auth_method%`:
-   - `password` when observed this way (VeloAuth does not say whether it was login, register or a session);
-   - `premium` when the player skipped the auth server (premium bypass) and VeloAuth's premium cache says so. If
-     reading that cache is not safe, `premium` comes only from `online_mode_auth_success`; the research note decides.
+2. **Observed.** The first time in a visit that the player is on a server VeloAuth does not count as its auth
+   server, they have logged in, and `veloauth_auth_success` runs once per visit. VeloAuth itself answers which server
+   is its auth server (`getConnectionManager().isAuthServer(RegisteredServer)`, by reflection). `%auth_method%`:
+   - `premium` for an online-mode account (through the auth server or past it);
+   - `bedrock` for a player who is not premium and went straight to a backend (VeloAuth's Floodgate bypass);
+   - `offline` for everyone else: a password login, a registration or a session (VeloAuth does not say which).
 3. **Neither:** *incompatible*, with the reason, as today.
 
-- **Embedded mode.** In `embedded` mode the auth server is VeloAuth's own limbo, not a Velocity server. The note finds
-  how a move out of it is seen (likely `ServerConnectedEvent` with no previous server, after a VeloAuth redirect). If it
-  cannot be seen reliably, observed mode supports `external` only and says so in `integrations info`.
-- **Safety: no false logins.** A player who disconnects from the auth server never fires. A player kicked to the auth
-  server again (a timeout) does not fire twice.
-- **A new fact:** `veloauth_logged_in` (true/false) as a condition. The `auth_method` condition stays core; observed
-  mode adds the value `password` to the ones listed in the Configuration Reference.
+- **Embedded mode.** VeloAuth's embedded auth server is registered with the proxy too (on loopback), and
+  `isAuthServer` recognises it, so both modes are covered the same way.
+- **Safety: no false logins.** VeloAuth denies every connection to another server until the player has logged in
+  (its `ServerPreConnectEvent` handler runs first and fails closed). A player who disconnects from the auth server
+  never fires. A player sent back to the auth server (`/logout`) does not fire twice in one visit.
+- **No `veloauth_logged_in` condition** (dropped while researching, 2026-12-01): a player who has not logged in can
+  only be on the auth server, so `server: <auth server>` (or `not:` it) already says it. The `auth_method` condition
+  stays core and gains the values `offline` and `bedrock`.
+- **Research note:** [M33A_VELOAUTH_DESIGN.md](M33A_VELOAUTH_DESIGN.md).
 
 ### 5.2 Other login plugins (`limboauth`, `nlogin`, `authmevelocity`, `jpremium`)
 
@@ -243,7 +246,7 @@ ajQueue (queue position), PremiumVanish or SayanVanish (vanish state), RedisBung
 
 | Part | Content | Proof |
 |---|---|---|
-| **M33a** | VeloAuth published build: observed mode, login-source helper, `veloauth_logged_in`; the fork's event path unchanged; docs drop "the forked build" | `M33aCheck` (fake VeloAuth classes for the event, observed and incompatible paths; no double fire; disconnect on the auth server); real-proxy section with the real VeloAuth (bot registers and logs in through the auth server) |
+| **M33a** | VeloAuth published build: observed mode; the fork's event path unchanged; docs drop "the forked build" | `M33aCheck` (fake VeloAuth classes for the event, observed and incompatible paths; no double fire; disconnect on the auth server); real-proxy section with the real VeloAuth (bot registers and logs in through the auth server) |
 | **M33b** | LuckPerms | `M33bCheck` against the real API jar with a fake provider; real-proxy section with LuckPerms on H2 (a group set from the console, read in a message, `luckperms_group_added` runs) |
 | **M33c** | Floodgate / Geyser | `M33cCheck` with fakes; Bedrock client acceptance by a person |
 | **M33d** | MiniPlaceholders, both directions | `M33dCheck`; real-proxy section (a tag in a message, our expansion read back) |

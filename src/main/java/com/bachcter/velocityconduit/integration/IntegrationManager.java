@@ -51,6 +51,8 @@ public final class IntegrationManager {
       volatile String version = "";
       volatile String foundVersion = "";
       volatile String reason = "";
+      /** M33a: what discovery said (for an active one, how it is followed), restored when the error limit re-admits it. */
+      volatile String foundReason = "";
       volatile String lastError = "";
       volatile boolean tripped;
       volatile long lastLogged = Long.MIN_VALUE;
@@ -173,6 +175,7 @@ public final class IntegrationManager {
             entry.version = found.version();
             entry.foundVersion = found.version();
             entry.reason = found.reason();
+            entry.foundReason = found.reason();
          } catch (Exception | LinkageError e) {
             this.fail(entry, "discover", e);
          }
@@ -375,7 +378,7 @@ public final class IntegrationManager {
 
             entry.tripped = false;
             entry.state = IntegrationState.ACTIVE;
-            entry.reason = "";
+            entry.reason = entry.foundReason;
             rearmed.add(entry.integration.id());
          }
 

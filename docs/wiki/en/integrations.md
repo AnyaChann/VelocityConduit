@@ -24,6 +24,24 @@ A command or trigger that uses something from an integration that is not active 
 - A placeholder from an inactive integration shows an empty value.
 - Events, conditions and bindings are fixed when the proxy starts. Installing, removing or switching off an integration therefore needs a restart. `integrations check` tells you what changed.
 
+## VeloAuth
+
+VeloAuth as you download it publishes no login event, so VelocityConduit follows it through its **auth server**.
+VeloAuth lets nobody past its auth server before they log in, so the first time in a visit that a player is on any
+other server, they have logged in: `veloauth_auth_success` runs then, once per visit. This works with VeloAuth's
+`external` and `embedded` auth servers. `%auth_method%` is what can be seen:
+
+| `%auth_method%` | When |
+|---|---|
+| `premium` | an online-mode (Mojang) account |
+| `offline` | a password login, a registration or a session (VeloAuth does not say which) |
+| `bedrock` | a Bedrock player VeloAuth lets skip the auth server (its Floodgate option) |
+
+A VeloAuth build that has its own `PlayerAuthenticatedEvent` is read from that event instead, with `login`,
+`register`, `totp`, `premium` or `session`. `/velocityconduit integrations info veloauth` and the start-up line say
+which way VeloAuth is followed. If VeloAuth changes so that neither works, it is shown as *Incompatible* rather than
+guessed.
+
 ## Plugins that add to the vocabulary
 
 Another plugin on the proxy can add its own trigger events, `%placeholders%` and conditions through VelocityConduit's

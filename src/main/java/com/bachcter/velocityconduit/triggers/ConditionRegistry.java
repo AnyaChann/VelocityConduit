@@ -279,7 +279,7 @@ public final class ConditionRegistry {
             .withExample("conditions:\n  - first_join: true"));
          // M17i: core, like the login events it reads
          this.add(new Leaf("auth_method", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "",
-            "how the player logged in: login, register, totp, premium, session, or what the auth command named", ConditionParser.AUTH_METHODS)
+            "how the player logged in: login, register, totp, premium, session, offline, bedrock, or what the auth command named", ConditionParser.AUTH_METHODS)
             .checkedBy((PlayerHandler)ConditionParser::authMethod, Fact.AUTH_METHOD)
             .withExample("conditions:\n  - auth_method: [login, premium]"));
          this.add(new Leaf("username", Scope.PLAYER, ValueKind.TEXT, "", "a regular expression the player's name matches", List.of())

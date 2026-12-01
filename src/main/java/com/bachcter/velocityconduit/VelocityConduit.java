@@ -457,7 +457,10 @@ public class VelocityConduit {
       for (com.bachcter.velocityconduit.integration.IntegrationReport report : this.integrations.reports()) {
          String name = report.displayName();
          switch (report.state()) {
-            case ACTIVE -> StartupConsole.success(Messages.server("log.integration.line.active", "name", name, "version", report.version().isEmpty() ? "-" : report.version()));
+            // M33a: an active integration's reason says how it is followed (VeloAuth: its event or its auth server)
+            case ACTIVE -> StartupConsole.success(report.reason().isEmpty()
+               ? Messages.server("log.integration.line.active", "name", name, "version", report.version().isEmpty() ? "-" : report.version())
+               : Messages.server("log.integration.line.activeHow", "name", name, "version", report.version().isEmpty() ? "-" : report.version(), "how", report.reason()));
             case ABSENT -> StartupConsole.info(name, report.reason());
             case DISABLED -> StartupConsole.info(name, Messages.server("log.integration.line.disabled", "id", report.id()));
             default -> StartupConsole.warning(name, report.reason());

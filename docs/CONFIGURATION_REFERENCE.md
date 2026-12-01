@@ -491,7 +491,7 @@ Every source of a login has an event of its own, so a trigger names the source i
 
 | Event | Source | `%auth_method%` |
 |---|---|---|
-| `veloauth_auth_success` | **VeloAuth** (the forked build with `PlayerAuthenticatedEvent`), on its own; needs VeloAuth | `login`, `register`, `totp`, `premium` or `session` |
+| `veloauth_auth_success` | **VeloAuth**, on its own; needs VeloAuth. VeloAuth as published has no login event, so it is followed through its auth server: the first time in a visit that the player is on a server other than VeloAuth's auth server, they have logged in (VeloAuth lets nobody else past it; `external` and `embedded` auth servers alike). A VeloAuth build with its own `PlayerAuthenticatedEvent` is read from that event instead. `/velocityconduit integrations info veloauth` says which | as published: `premium` (an online-mode account), `offline` (a password, a registration or a session: VeloAuth does not say which) or `bedrock` (a Floodgate player VeloAuth let skip the auth server); with the event: `login`, `register`, `totp`, `premium` or `session` |
 | `online_mode_auth_success` | **The proxy's online mode**: with `integrations.online-mode-auth: true`, an online-mode player counts as logged in when they join | `premium` |
 | `external_auth_success` | **Any other login plugin** through the console command `/velocityconduit auth <player> [method] [server]`: put it in the plugin's "commands after login" setting. With a server, the triggers wait until the player is there. Only the console may run it | what the command named (letters, digits, `_`, `-`; `external` by default) |
 

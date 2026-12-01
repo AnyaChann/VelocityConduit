@@ -32,7 +32,7 @@ import java.util.regex.PatternSyntaxException;
 public final class ConditionParser {
    public static final List<String> NAMES = List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "all", "any", "not");
    /** The methods VeloAuth reports today; another value is allowed (a newer VeloAuth may add one) but draws a warning. */
-   public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "external");
+   public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "offline", "bedrock", "external");
    /**
     * How deeply conditions may nest. Public so the editor's condition-tree builder enforces the same limit instead of
     * inventing a second one (M8d); the parser stays the authority.

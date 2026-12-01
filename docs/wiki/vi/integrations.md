@@ -26,6 +26,24 @@ Nếu lệnh hoặc trigger sử dụng một tích hợp hiện không hoạt �
 - Placeholder của tích hợp không hoạt động sẽ hiển thị giá trị rỗng.
 - Các sự kiện, điều kiện và liên kết (bindings) mà plugin cung cấp được đăng ký khi proxy khởi động. Vì vậy, cài đặt, gỡ bỏ hoặc tắt một tích hợp đều cần khởi động lại proxy. `integrations check` cho biết những gì đã thay đổi.
 
+## VeloAuth
+
+Bản VeloAuth bạn tải về không phát sự kiện đăng nhập nào, nên VelocityConduit theo dõi nó qua **auth server**.
+VeloAuth không cho ai đi qua auth server khi chưa đăng nhập, nên lần đầu trong một lượt vào mà người chơi có mặt ở
+một server khác là họ đã đăng nhập: lúc đó `veloauth_auth_success` chạy, mỗi lượt vào một lần. Cách này dùng được với
+cả auth server `external` lẫn `embedded` của VeloAuth. `%auth_method%` là những gì quan sát được:
+
+| `%auth_method%` | Khi nào |
+|---|---|
+| `premium` | tài khoản online mode (Mojang) |
+| `offline` | đăng nhập bằng mật khẩu, đăng ký, hoặc còn phiên (VeloAuth không cho biết là cách nào) |
+| `bedrock` | người chơi Bedrock được VeloAuth cho bỏ qua auth server (tuỳ chọn Floodgate của nó) |
+
+Bản VeloAuth có sẵn `PlayerAuthenticatedEvent` riêng thì được đọc từ sự kiện đó, với `login`, `register`, `totp`,
+`premium` hoặc `session`. `/velocityconduit integrations info veloauth` và dòng lúc khởi động cho biết VeloAuth đang
+được theo dõi theo cách nào. Nếu VeloAuth thay đổi khiến cả hai cách đều không dùng được, nó hiện là *Không tương
+thích* chứ không đoán mò.
+
 ## Plugin mở rộng các thành phần cấu hình
 
 Một plugin khác trên proxy có thể thêm sự kiện trigger, `%placeholders%` và điều kiện của riêng nó qua API của

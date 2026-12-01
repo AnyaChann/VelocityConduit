@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **VeloAuth as you download it now works (M33a).** VelocityConduit listened for `PlayerAuthenticatedEvent`, which only
+  a fork of VeloAuth has, so with the published VeloAuth `veloauth_auth_success` never ran (VeloAuth showed as
+  incompatible). VeloAuth lets nobody past its auth server before they log in, so VelocityConduit now follows it there:
+  the first time in a visit a player is on another server, they have logged in. `%auth_method%` is `premium`,
+  `offline` (a password, a registration or a session) or `bedrock` (Floodgate players VeloAuth lets skip the auth
+  server); `auth_method` accepts the two new values. A VeloAuth build with its own event is still read from it.
+  `/velocityconduit integrations info veloauth` and the start-up line say which way VeloAuth is followed. Proven on a
+  real proxy with VeloAuth 1.6.3 from Modrinth: `tools/check/real-proxy-acceptance.cjs veloauth` (a bot registers and
+  logs in; 20 checks).
+
 - **Real-proxy acceptance for the API, as a script.** `tools/check/real-proxy-acceptance.cjs` runs the plugin as built
   and `tools/example-addon` on a real Velocity (downloaded, checksum verified), with NanoLimbo as the backend and a bot
   player: 21 checks, with the example's integration on and then off. It passes on Velocity 3.5.1 and 4.3.1. It is run

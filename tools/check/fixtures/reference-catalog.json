@@ -767,7 +767,7 @@
     {
       "id": "veloauth_auth_success",
       "label": "A player logs in with VeloAuth",
-      "description": "After a successful VeloAuth login, once the player can play. %auth_method% is how they logged in (login, register, totp, premium, session). Needs VeloAuth.",
+      "description": "After a successful VeloAuth login, once the player can play (once per visit). %auth_method% is how they logged in: premium, offline (a password, a registration or a session) or bedrock (Floodgate) with VeloAuth as published; login, register, totp, premium or session with a VeloAuth build that has its own login event. Needs VeloAuth.",
       "group": "Logins",
       "source": "VeloAuth",
       "note": "Needs VeloAuth; without it the trigger is valid but never fires.",
@@ -1149,7 +1149,7 @@
         "scope": "player",
         "label": "logged in with",
         "negLabel": "did not log in with",
-        "help": "how the player logged in: login, register, totp, premium, session, or what the auth command named",
+        "help": "how the player logged in: login, register, totp, premium, session, offline, bedrock, or what the auth command named",
         "kind": "text_or_list",
         "default": "",
         "options": [
@@ -1158,6 +1158,8 @@
           "totp",
           "premium",
           "session",
+          "offline",
+          "bedrock",
           "external"
         ],
         "requires": "",
@@ -1717,7 +1719,7 @@
       "id": "auth_method",
       "token": "%auth_method%",
       "group": "trigger",
-      "description": "how the player logged in (login, register, totp, premium, session, or what the auth command named; external by default) on the login events (veloauth_auth_success, online_mode_auth_success, external_auth_success) and the chains they start; empty otherwise",
+      "description": "how the player logged in (login, register, totp, premium, session, offline, bedrock, or what the auth command named; external by default) on the login events (veloauth_auth_success, online_mode_auth_success, external_auth_success) and the chains they start; empty otherwise",
       "events": [],
       "example": "message: \"Logged in with %auth_method%\""
     },

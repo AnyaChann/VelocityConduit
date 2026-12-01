@@ -80,14 +80,14 @@ triggers:
 
 ## Lời chào sau khi đăng nhập VeloAuth
 
-Sự kiện [Người chơi đăng nhập bằng VeloAuth](trigger-events#veloauth-auth-success) cần có VeloAuth. Điều kiện [auth_method](conditions#auth-method) chỉ nhận lượt đăng nhập hoặc đăng ký bằng mật khẩu, và trigger chỉ chạy ở lần vào mạng đầu tiên.
+Sự kiện [Người chơi đăng nhập bằng VeloAuth](trigger-events#veloauth-auth-success) cần có VeloAuth. Điều kiện [auth_method](conditions#auth-method) chỉ nhận lượt đăng nhập hoặc đăng ký bằng mật khẩu (`offline` khi VeloAuth được theo dõi qua auth server, giá trị này gồm cả trường hợp còn phiên), và trigger chỉ chạy ở lần vào mạng đầu tiên.
 
 ```yaml
 triggers:
   login-welcome:
     on: veloauth_auth_success
     conditions:
-      - auth_method: [login, register]
+      - auth_method: [login, register, offline]
       - first_join: true
     actions:
       - type: title

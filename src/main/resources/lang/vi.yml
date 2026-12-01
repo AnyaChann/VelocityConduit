@@ -3048,7 +3048,7 @@ registry:
     veloauth_auth_success:
       label: "Người chơi đăng nhập bằng VeloAuth"
       note: "Cần VeloAuth; không có nó thì trigger vẫn hợp lệ nhưng không bao giờ chạy."
-      description: "Sau một lượt đăng nhập VeloAuth thành công, khi người chơi đã có thể chơi. %auth_method% là cách họ đăng nhập (login, register, totp, premium, session). Cần VeloAuth."
+      description: "Sau một lượt đăng nhập VeloAuth thành công, khi người chơi đã có thể chơi (mỗi lượt vào một lần). %auth_method% là cách họ đăng nhập: premium, offline (mật khẩu, đăng ký hoặc phiên) hoặc bedrock (Floodgate) với VeloAuth bản phát hành; login, register, totp, premium hoặc session với bản VeloAuth có sự kiện đăng nhập riêng. Cần VeloAuth."
     interval:
       label: "Lặp lại"
       description: "Lặp đi lặp lại sau một khoảng thời gian cố định, cho từng người chơi hoặc một lần cho cả proxy."
@@ -3118,7 +3118,7 @@ registry:
     auth_method:
       label: "đã đăng nhập bằng"
       negLabel: "không đăng nhập bằng"
-      help: "cách người chơi đăng nhập: login, register, totp, premium, session, hoặc tên mà lệnh auth đưa vào"
+      help: "cách người chơi đăng nhập: login, register, totp, premium, session, offline, bedrock, hoặc tên mà lệnh auth đưa vào"
     username:
       label: "có tên khớp với"
       negLabel: "có tên không khớp với"
@@ -3546,7 +3546,7 @@ registry:
     previous_server:
       description: "server người chơi vừa rời khi đổi server; rỗng với các sự kiện khác"
     auth_method:
-      description: "cách người chơi đăng nhập (login, register, totp, premium, session, hoặc tên mà lệnh auth đưa vào; mặc định external) với các event đăng nhập (veloauth_auth_success, online_mode_auth_success, external_auth_success) và các chain chúng khởi động; rỗng trong trường hợp khác"
+      description: "cách người chơi đăng nhập (login, register, totp, premium, session, offline, bedrock, hoặc tên mà lệnh auth đưa vào; mặc định external) với các event đăng nhập (veloauth_auth_success, online_mode_auth_success, external_auth_success) và các chain chúng khởi động; rỗng trong trường hợp khác"
     command:
       description: "tên lệnh người chơi đã gõ, không có / và không có đối số"
     command_args:
@@ -3874,6 +3874,7 @@ log:
     failed: "Tích hợp {name} bị lỗi khi {phase} nên không được gắn; phần còn lại của plugin không bị ảnh hưởng"
     line:
       active: "{name} {version}: đang hoạt động"
+      activeHow: "{name} {version}: đang hoạt động, {how}"
       disabled: "Tắt trong config.yaml (integrations.{id}: off)"
     stopFailed: "Không dừng gọn được tích hợp {name}"
     rejected: "Tích hợp {name} khai báo từ vựng mà plugin không đăng ký được nên không được gắn"
@@ -3888,7 +3889,10 @@ log:
     connectFailed: "Không kết nối được với VeloAuth; các trigger 'veloauth_auth_success' sẽ không chạy"
     notInstalled: "Chưa cài; các trigger veloauth_auth_success sẽ không chạy"
     noInstance: "Đã cài nhưng không lấy được phiên bản plugin; các trigger veloauth_auth_success sẽ không chạy"
-    noEvent: "Đã cài nhưng thiếu PlayerAuthenticatedEvent; các trigger veloauth_auth_success sẽ không chạy"
+    noEvent: "Đã cài nhưng không có sự kiện đăng nhập, cũng không nhận ra được auth server của nó; các trigger veloauth_auth_success sẽ không chạy"
+    byEvent: "qua sự kiện đăng nhập của nó"
+    byAuthServer: "qua auth server của nó: người chơi tới được server khác là đã đăng nhập"
+    observeFailed: "Không hỏi được VeloAuth một server có phải auth server của nó không"
   web:
     idleTimeout: "Trình chỉnh sửa web đã hết thời gian chờ do không hoạt động; đang dừng máy chủ web và thu hồi thông tin xác thực của trình duyệt."
     disabled: "Trình chỉnh sửa web đang tắt (editor.web.enabled: false)."

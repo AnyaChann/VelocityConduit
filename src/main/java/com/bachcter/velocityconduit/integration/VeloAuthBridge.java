@@ -25,7 +25,7 @@ public final class VeloAuthBridge {
    @FunctionalInterface
    public interface Listener {
       /**
-       * @param method one of login, register, totp, premium, session
+       * @param method one of login, register, totp, premium, session (from VeloAuth's event), premium, offline, bedrock (seen through its auth server, M33a)
        * @param server the server the player can play on, or null when the event does not say
        */
       void authenticated(Player player, String method, String server);

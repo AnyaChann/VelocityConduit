@@ -358,7 +358,7 @@ public final class TriggerManager {
     *
     * @param source one of the login events ({@code veloauth_auth_success}, {@code online_mode_auth_success},
     *               {@code external_auth_success}); only that event's triggers run
-    * @param method one of login, register, totp, premium, session (lower-cased here; unknown values pass through)
+    * @param method one of login, register, totp, premium, session (from VeloAuth's event), premium, offline, bedrock (seen through its auth server, M33a) (lower-cased here; unknown values pass through)
     * @param server the server the player can play on, or null/blank when the report does not say. When it names a
     *               server the player is not on yet, the triggers run once they arrive there; otherwise at once.
     */

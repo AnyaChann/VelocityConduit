@@ -3330,6 +3330,7 @@ log:
     failed: "Integration {name} failed during {phase} and was left unbound; the rest of the plugin is unaffected"
     line:
       active: "{name} {version}: active"
+      activeHow: "{name} {version}: active, {how}"
       disabled: "Off in config.yaml (integrations.{id}: off)"
     stopFailed: "Integration {name} could not be stopped cleanly"
     rejected: "Integration {name} declares vocabulary this plugin cannot register, so it was left unbound"
@@ -3344,7 +3345,10 @@ log:
     connectFailed: "Could not connect to VeloAuth; 'veloauth_auth_success' triggers will not run"
     notInstalled: "Not installed; veloauth_auth_success triggers will not run"
     noInstance: "Installed, but its plugin instance is not available; veloauth_auth_success triggers will not run"
-    noEvent: "Installed without PlayerAuthenticatedEvent; veloauth_auth_success triggers will not run"
+    noEvent: "Installed, but it has neither a login event nor a way to tell its auth server; veloauth_auth_success triggers will not run"
+    byEvent: "through its login event"
+    byAuthServer: "through its auth server: a player who reaches another server has logged in"
+    observeFailed: "Could not ask VeloAuth whether a server is its auth server"
   web:
     idleTimeout: "Web editor idle timeout reached; stopping the listener and revoking browser credentials."
     disabled: "Web editor is disabled (editor.web.enabled: false)."
