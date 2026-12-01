@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`integrations.<id>: off` now works from start-up.** `config.yaml` was first read after the integrations were
+  discovered, so at start-up every integration ran as `auto` whatever it said: switching off VeloAuth, or a plugin that
+  uses the API, did nothing until it was noticed as a difference on `/velocityconduit integrations check`. The
+  `integrations` section is now read before discovery. Found by the first run of `tools/example-addon` on a real proxy
+  (Velocity 3.5.1), which now passes: the plugin's action, event, placeholder and condition work for a joining player,
+  and with `integrations.conduit_example: off` nothing is greeted, the placeholder is empty and `on_failure` shows
+  "ConduitExample is not active".
+
 ## 1.7.0 — A public API for other plugins (Release, 2026-12-01)
 
 Other Velocity plugins can build on VelocityConduit: read what is loaded, start the triggers you mark `external: true`,

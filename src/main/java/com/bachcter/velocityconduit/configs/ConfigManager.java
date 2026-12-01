@@ -111,6 +111,9 @@ public class ConfigManager {
          throw new RuntimeException(e);
       }
 
+      // The integrations are discovered before the first full load (CommandsManager), so read their section now:
+      // integrations.<id>: off must apply from start-up. The full load reads it again and reports its warnings.
+      this.integrationSettings = readIntegrationSettings(new File(plugin.getDataDirectory().toFile(), CONFIG_FILE));
       StartupConsole.info(Messages.server("log.label.settings"), CONFIG_FILE);
       StartupConsole.info(Messages.server("log.label.commands"), Messages.server("log.config.commandFiles", "commands", COMMANDS_DIRECTORY, "commands2", COMMANDS_DIRECTORY));
       StartupConsole.info(Messages.server("log.label.triggers"), Messages.server("log.config.triggerFiles", "triggers", TRIGGERS_DIRECTORY, "triggers2", TRIGGERS_DIRECTORY));
@@ -349,6 +352,18 @@ public class ConfigManager {
 
       return files;
    }
+   /**
+    * The {@code integrations} section of config.yaml alone, for start-up: integrations are discovered before the first
+    * full load. Problems are left to that load, which reports them once. Never throws.
+    */
+   public static com.bachcter.velocityconduit.integration.IntegrationSettings readIntegrationSettings(File configFile) {
+      Problems ignored = new Problems();
+      YamlDocument config = configFile.isFile() ? readDocument(configFile, CONFIG_FILE, ignored) : null;
+      return config == null
+         ? com.bachcter.velocityconduit.integration.IntegrationSettings.DEFAULTS
+         : com.bachcter.velocityconduit.integration.IntegrationSettings.parse(config, ignored, com.bachcter.velocityconduit.integration.IntegrationManager.configurableIds());
+   }
+
    private static YamlDocument readDocument(File file, String name, Problems problems) {
       try {
          return createYamlDocument(file);

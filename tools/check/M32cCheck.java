@@ -499,6 +499,26 @@ public final class M32cCheck {
       service.variables(questsPlus).set(alex.getUniqueId(), "quests_plus_stage", "3");
       check(onResult != null && onResult.status() == RunResult.Status.RAN && heard.contains("Callable")
          && service.variables(questsPlus).get(alex.getUniqueId(), "quests_plus_stage").equals(Optional.of("3")), "switched on again: it runs and writes " + onResult);
+      // found on a real proxy: integrations are discovered before the first full load, so config.yaml's integrations
+      // section must already be read when ConfigManager is built, or off never applies at start-up
+      Path startupConfig = Files.createTempFile("m32c-config", ".yaml");
+      Files.writeString(startupConfig, "integrations:\n  quests_plus: off\n  veloauth: off\n  call-timeout: 2s\n");
+      IntegrationManager.acceptAddonIds(List.of("quests_plus"));
+      IntegrationSettings atStartup = ConfigManager.readIntegrationSettings(startupConfig.toFile());
+      check(atStartup.off().contains("quests_plus") && atStartup.off().contains("veloauth"),
+         "start-up reads integrations.<id>: off before discovery " + atStartup.off());
+      check(ConfigManager.readIntegrationSettings(startupConfig.resolveSibling("m32c-missing.yaml").toFile()) == IntegrationSettings.DEFAULTS,
+         "a missing config.yaml reads as the defaults");
+      Files.deleteIfExists(startupConfig);
+      String managerSource = Files.readString(Path.of("src/main/java/com/bachcter/velocityconduit/configs/ConfigManager.java")).replace("\r\n", "\n");
+      String pluginSource = Files.readString(Path.of("src/main/java/com/bachcter/velocityconduit/VelocityConduit.java")).replace("\r\n", "\n");
+      int constructor = managerSource.indexOf("public ConfigManager(VelocityConduit plugin)");
+      check(constructor >= 0 && managerSource.indexOf("this.integrationSettings = readIntegrationSettings(", constructor) > constructor
+         && managerSource.indexOf("this.integrationSettings = readIntegrationSettings(", constructor) < managerSource.indexOf("\n   }\n", constructor),
+         "the ConfigManager constructor reads the integrations section");
+      check(pluginSource.indexOf("acceptAddonIds(") < pluginSource.indexOf("new ConfigManager(this)")
+         && pluginSource.indexOf("new ConfigManager(this)") < pluginSource.indexOf("this.integrations.discover()"),
+         "start-up order: plugin ids, then config.yaml, then discovery");
 
       section("a plugin's values in a console command");
       // a console line refuses a value with whitespace from anything outside: the client, a variable, another plugin
