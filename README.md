@@ -4,7 +4,7 @@
 
 Custom commands and automatic triggers for your Velocity proxy. Write them in YAML, or build them in a web editor or with buttons in chat. Every change shows its diff before it is saved, is backed up, and is rolled back if the reload fails.
 
-**Current version:** `1.7.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.7.1` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** VelocityConduit is feature-complete and tested by an automated suite on every change, but it is new to public servers and may still have bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) when something looks wrong.
 
@@ -169,7 +169,7 @@ Build from source with JDK 17+ and Maven 3.9+:
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.7.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.7.1.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (experimental until 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,

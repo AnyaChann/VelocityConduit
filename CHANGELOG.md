@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.7.1 — Switching an integration off works again (Release, 2026-12-01)
+
+`integrations.<id>: off` in `config.yaml` takes effect when the proxy starts, for VeloAuth and for plugins that use the
+API. The API itself is unchanged: plugins built against 1.7.0 keep working.
+
 - **`integrations.<id>: off` now works from start-up.** `config.yaml` was first read after the integrations were
   discovered, so at start-up every integration ran as `auto` whatever it said: switching off VeloAuth, or a plugin that
   uses the API, did nothing until it was noticed as a difference on `/velocityconduit integrations check`. The
