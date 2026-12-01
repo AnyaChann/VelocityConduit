@@ -78,6 +78,9 @@ server, and `veloauth_auth_success` must run once per visit:
 NODE_PATH=/tmp/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs veloauth
 ```
 
+Each built-in plugin integration (M33) has a scenario of its own, run the same way with its name (`luckperms` …); see
+the top of the script for the list.
+
 ## Pull requests
 
 - Keep changes focused; split unrelated fixes into separate PRs.

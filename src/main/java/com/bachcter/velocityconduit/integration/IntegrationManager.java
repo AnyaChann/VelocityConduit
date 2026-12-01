@@ -39,7 +39,15 @@ import java.util.function.Supplier;
  */
 public final class IntegrationManager {
    /** The ids that may appear under {@code integrations:} in the configuration (the proxy is always on). */
-   public static final Set<String> CONFIGURABLE_IDS = Set.of(VeloAuthIntegration.ID);
+   /** The built-in integrations that config.yaml may switch off: VeloAuth's and (M33) the other plugins'. */
+   public static final Set<String> CONFIGURABLE_IDS = configurable();
+
+   private static Set<String> configurable() {
+      Set<String> ids = new java.util.LinkedHashSet<>();
+      ids.add(VeloAuthIntegration.ID);
+      pluginIntegrations().forEach(integration -> ids.add(integration.id()));
+      return java.util.Collections.unmodifiableSet(ids);
+   }
    static final long WINDOW_MILLIS = 60_000L;
    static final long LOG_INTERVAL_MILLIS = 60_000L;
    private static final int MAX_CALL_THREADS = 4;
@@ -104,7 +112,18 @@ public final class IntegrationManager {
          if (this.entries.putIfAbsent(integration.id(), new Entry(integration)) != null) {
             throw new IllegalArgumentException("duplicate integration id " + integration.id());
          }
+
+         // M33: a built-in plugin integration asks this manager whether it may call the plugin
+         if (integration instanceof PluginApiIntegration plugin) {
+            plugin.activeWhen(() -> this.isActive(plugin.id()));
+         }
       }
+   }
+
+   /** M33: the built-in integrations with other plugins' published APIs, in the order they are listed. */
+   public static List<Integration> pluginIntegrations() {
+      return List.of(new LuckPermsIntegration(), new BedrockIntegration(), new MiniPlaceholdersIntegration(), new MaintenanceIntegration(),
+         LoginPluginIntegration.limboAuth(), LoginPluginIntegration.authMeVelocity(), new LibertyBansIntegration());
    }
 
    /** @param disabled ids switched off for the whole run; the proxy integration can never be disabled */
@@ -142,7 +161,9 @@ public final class IntegrationManager {
 
    /** The integrations this plugin ships, proxy first. Settings are read live (reload changes thresholds at once). */
    public static IntegrationManager builtIns(Integration.Context context, Supplier<IntegrationSettings> settings) {
-      return new IntegrationManager(context, List.of(new ProxyIntegration(() -> settings.get().serverStatusMillis()), new VeloAuthIntegration()), settings, System::currentTimeMillis);
+      List<Integration> all = new ArrayList<>(List.of(new ProxyIntegration(() -> settings.get().serverStatusMillis()), new VeloAuthIntegration()));
+      all.addAll(pluginIntegrations());
+      return new IntegrationManager(context, all, settings, System::currentTimeMillis);
    }
 
    /**
@@ -152,7 +173,7 @@ public final class IntegrationManager {
     */
    public static com.bachcter.velocityconduit.registry.RegistrySet documentedVocabulary() {
       IntegrationManager manager = new IntegrationManager(new Integration.Context(new Object(), null, null),
-         List.of(new ProxyIntegration(), new VeloAuthIntegration()), Set.of());
+         documented(), Set.of());
       com.bachcter.velocityconduit.registry.RegistrySet.Builder builder = com.bachcter.velocityconduit.registry.RegistrySet.coreBuilder();
       manager.contribute(builder);
       return builder.build();
@@ -248,13 +269,65 @@ public final class IntegrationManager {
          }
 
          BiConsumer<String, Throwable> errors = (message, error) -> this.recordError(entry, message, error);
-         Integration.Services gated = services.withAuthenticated(this.gate(entry, services.authenticated(), errors));
+         Integration.Services gated = services.withAuthenticated(this.gate(entry, services.authenticated(), errors))
+            .withEvents(this.gate(entry, services.events(), errors));
          try {
             entry.integration.start(this.context, gated, errors);
          } catch (Exception | LinkageError e) {
             this.fail(entry, "start", e);
          }
       }
+   }
+
+   /** M33: an integration's events reach the triggers only while it is ACTIVE; a failure to hand one over is counted. */
+   private Integration.Events gate(Entry entry, Integration.Events target, BiConsumer<String, Throwable> errors) {
+      return new Integration.Events() {
+         @Override
+         public void player(com.bachcter.velocityconduit.triggers.TriggerType type, com.velocitypowered.api.proxy.Player player, java.util.Map<String, String> values) {
+            if (entry.state != IntegrationState.ACTIVE) {
+               return;
+            }
+
+            try {
+               target.player(type, player, values);
+            } catch (Exception | LinkageError e) {
+               errors.accept(Messages.server("log.integration.deliveryFailed", "name", entry.integration.displayName()), e);
+            }
+         }
+
+         @Override
+         public void proxy(com.bachcter.velocityconduit.triggers.TriggerType type, java.util.Map<String, String> values) {
+            if (entry.state != IntegrationState.ACTIVE) {
+               return;
+            }
+
+            try {
+               target.proxy(type, values);
+            } catch (Exception | LinkageError e) {
+               errors.accept(Messages.server("log.integration.deliveryFailed", "name", entry.integration.displayName()), e);
+            }
+         }
+
+         @Override
+         public void login(com.bachcter.velocityconduit.triggers.TriggerType source, com.velocitypowered.api.proxy.Player player, String method) {
+            if (entry.state != IntegrationState.ACTIVE) {
+               return;
+            }
+
+            try {
+               target.login(source, player, method);
+            } catch (Exception | LinkageError e) {
+               errors.accept(Messages.server("log.integration.deliveryFailed", "name", entry.integration.displayName()), e);
+            }
+         }
+      };
+   }
+
+   /** What the Wiki documents: every built-in integration's vocabulary, installed or not. */
+   private static List<Integration> documented() {
+      List<Integration> all = new ArrayList<>(List.of(new ProxyIntegration(), new VeloAuthIntegration()));
+      all.addAll(pluginIntegrations());
+      return all;
    }
 
    private VeloAuthBridge.Listener gate(Entry entry, VeloAuthBridge.Listener target, BiConsumer<String, Throwable> errors) {

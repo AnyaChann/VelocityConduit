@@ -138,7 +138,9 @@ public final class TriggerManager {
 
    /** The login events, one per source. */
    private static final Set<TriggerType> LOGIN_EVENTS = java.util.EnumSet.of(
-      TriggerType.VELOAUTH_AUTH_SUCCESS, TriggerType.ONLINE_MODE_AUTH_SUCCESS, TriggerType.EXTERNAL_AUTH_SUCCESS);
+      TriggerType.VELOAUTH_AUTH_SUCCESS, TriggerType.ONLINE_MODE_AUTH_SUCCESS, TriggerType.EXTERNAL_AUTH_SUCCESS,
+      // M33f
+      TriggerType.LIMBOAUTH_AUTH_SUCCESS, TriggerType.AUTHMEVELOCITY_AUTH_SUCCESS);
 
    private volatile Live live = new Live(TriggerSet.EMPTY, ChainSettings.DEFAULTS);
    /** Players whose current connection to the proxy was their first ever; lets a login event know about first_join. */

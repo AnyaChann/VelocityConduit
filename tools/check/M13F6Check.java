@@ -110,8 +110,8 @@ public class M13F6Check {
    }
 
    private static void vocabulary() {
-      check(REGISTRY.leafIds(Scope.PLAYER).equals(List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up")), "the player leaves, in the parser's order (M17F added var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen and server_up)");
-      check(REGISTRY.leafIds(Scope.PROXY).equals(List.of("online_players", "time", "chance", "server_online", "server_up")), "the proxy leaves (M17F added time, chance, server_online and server_up)");
+      check(REGISTRY.leafIds(Scope.PLAYER).equals(List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server")), "the player leaves, in the parser's order (M17F added var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen and server_up; M33 the plugin integrations')");
+      check(REGISTRY.leafIds(Scope.PROXY).equals(List.of("online_players", "time", "chance", "server_online", "server_up", "maintenance", "maintenance_server")), "the proxy leaves (M17F added time, chance, server_online and server_up; M33e Maintenance's)");
       check(REGISTRY.groups().equals(List.of("all", "any", "not")), "the shared group operators");
       check(REGISTRY.names(Scope.PLAYER).equals(ConditionParser.NAMES) && REGISTRY.names(Scope.PROXY).equals(ProxyConditionParser.NAMES),
          "the registry names equal the vocabularies the parsers list");
@@ -135,7 +135,7 @@ public class M13F6Check {
       check(Map.of("min", 2, "max", 9).equals(REGISTRY.decode(Scope.PROXY, "online_players", "min=2 max=9")), "bounds are a min/max map");
       check(message(() -> REGISTRY.decode(Scope.PROXY, "online_players", "lots")).contains("needs a number or min=/max= bounds"), "bad bounds are refused");
       check(message(() -> REGISTRY.decode(Scope.PROXY, "online_players", "min=x")).contains("is not a whole number"), "a non-numeric bound is refused");
-      check(message(() -> REGISTRY.decode(Scope.PROXY, "server", "lobby")).equals("'server' is not a proxy condition (valid: online_players, time, chance, server_online, server_up; use 'group' for all/any/not)"),
+      check(message(() -> REGISTRY.decode(Scope.PROXY, "server", "lobby")).equals("'server' is not a proxy condition (valid: online_players, time, chance, server_online, server_up, maintenance, maintenance_server; use 'group' for all/any/not)"),
          "a player leaf in the proxy scope is refused with the exact old text");
    }
 
@@ -178,6 +178,12 @@ public class M13F6Check {
       playerSamples.put("client_brand", list("fabric", "forge"));
       playerSamples.put("server_online", "lobby >= 5");
       playerSamples.put("last_seen", "> 7d");
+      playerSamples.put("luckperms_group", "vip");
+      playerSamples.put("luckperms_permission", "network.fly");
+      playerSamples.put("bedrock", true);
+      playerSamples.put("bedrock_linked", false);
+      playerSamples.put("maintenance", false);
+      playerSamples.put("maintenance_server", "survival");
       for (String id : REGISTRY.leafIds(Scope.PLAYER)) {
          check(!parsePlayer(list(one(id, playerSamples.get(id))), REGISTRY).hasErrors(), "the player parser handles the registered leaf '" + id + "'");
          // M17F: server_up exists in both scopes, so only the player-only leaves must be refused by the proxy parser.
@@ -197,10 +203,10 @@ public class M13F6Check {
       }
 
       Problems unknown = parsePlayer(list(one("bogus", 1)), REGISTRY);
-      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (valid conditions: server, permission, first_join, auth_method, username, var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen, server_up, all, any, not)")),
+      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (valid conditions: server, permission, first_join, auth_method, username, var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen, server_up, luckperms_group, luckperms_permission, bedrock, bedrock_linked, maintenance, maintenance_server, all, any, not)")),
          "the unknown-condition text is unchanged and lists the registry's names");
       Problems unknownProxy = parseProxy(list(one("bogus", 1)), REGISTRY);
-      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid: online_players, time, chance, server_online, server_up, all, any, not)")),
+      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid: online_players, time, chance, server_online, server_up, maintenance, maintenance_server, all, any, not)")),
          "the proxy text is unchanged too");
 
       // The registry decides which names exist; a registry without a leaf makes the parser treat it as unknown.

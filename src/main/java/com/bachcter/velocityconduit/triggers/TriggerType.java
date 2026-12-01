@@ -60,6 +60,22 @@ public enum TriggerType {
    SCHEDULE("schedule"),
    /** Not an event: the trigger is started by another trigger ('then' or 'run_trigger'). */
    CHAIN("chain"),
+   /** M33b: LuckPerms added a group to an online player (directly; %luckperms_changed_group% is the group). Needs LuckPerms. */
+   LUCKPERMS_GROUP_ADDED("luckperms_group_added"),
+   /** M33b: LuckPerms removed a group from an online player. Needs LuckPerms. */
+   LUCKPERMS_GROUP_REMOVED("luckperms_group_removed"),
+   /** M33e: Maintenance turned maintenance mode on or off for the network (a proxy event). Needs Maintenance. */
+   MAINTENANCE_CHANGED("maintenance_changed"),
+   /** M33e: Maintenance turned maintenance on or off for one backend server (a proxy event). Needs Maintenance. */
+   MAINTENANCE_SERVER_CHANGED("maintenance_server_changed"),
+   /** M33f: LimboAuth reports a login or a registration (its own event). Needs LimboAuth. */
+   LIMBOAUTH_AUTH_SUCCESS("limboauth_auth_success"),
+   /** M33f: AuthMeVelocity reports a login or a registration that AuthMe made on a backend. Needs AuthMeVelocity. */
+   AUTHMEVELOCITY_AUTH_SUCCESS("authmevelocity_auth_success"),
+   /** M33g: LibertyBans issued a punishment (a proxy event: the player may be offline). Needs LibertyBans. */
+   LIBERTYBANS_PUNISHED("libertybans_punished"),
+   /** M33g: LibertyBans lifted a punishment (a proxy event). Needs LibertyBans. */
+   LIBERTYBANS_PARDONED("libertybans_pardoned"),
    /*
     * M32c: spare tags for the events other plugins declare through the API. The registries give every event a tag of its
     * own, so each plugin event takes one of these when it is registered, and the tag takes the event's id (see

@@ -38,7 +38,17 @@ You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin ru
 
 The two `default.yaml` files are full of commented examples. All of them are switched off (`enabled: false`) except `/showcase`: type it in game to see the placeholders working. Read those comments and switch on what you like.
 
-VeloAuth is optional. When it is installed, triggers can react to a VeloAuth login. Logins from other login plugins can be reported with a command.
+Other plugins are optional. When they are on the proxy, VelocityConduit reads them, and each one can be switched off in
+`config.yaml`:
+
+- **Login plugins:** VeloAuth, LimboAuth and AuthMeVelocity. Other login plugins can report a login with a command.
+- **LuckPerms:** groups, prefixes and group changes.
+- **Floodgate or Geyser:** Bedrock players.
+- **MiniPlaceholders:** both ways.
+- **Maintenance.**
+- **LibertyBans:** punishments.
+
+See the Wiki's *Integrations* page.
 
 ## Your first command and trigger
 
@@ -134,7 +144,7 @@ All `/velocityconduit` (`/vc`) commands need `velocityconduit.admin`.
 | `/vc weditor mode relay` · `mode local` | Open it through the relay (the default, no port; experimental) or on this machine's port. |
 | `/vc state reset <player> [trigger]` | Reset a player's `once` / `cooldown` / `max_times` counters. |
 | `/vc state forget <player>` | Treat a player as never seen, so `first_join` runs again. |
-| `/vc integrations` | Show the integrations (the proxy, VeloAuth) and their state. |
+| `/vc integrations` | Show the integrations (the proxy, VeloAuth, LuckPerms …) and their state. |
 
 The editors need one more permission:
 

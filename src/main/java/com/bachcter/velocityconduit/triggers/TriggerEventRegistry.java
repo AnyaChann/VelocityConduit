@@ -279,6 +279,8 @@ public final class TriggerEventRegistry {
       public Builder addBuiltIns() {
          this.addCore();
          com.bachcter.velocityconduit.integration.VeloAuthIntegration.declareEvents(this);
+         // M33: the built-in plugin integrations' events, at the end, as production adds them
+         com.bachcter.velocityconduit.integration.PluginApiIntegration.declareEvents(this);
          return this;
       }
 

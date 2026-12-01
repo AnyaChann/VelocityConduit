@@ -1471,6 +1471,7 @@ diag:
     proxyAlways: "integrations.proxy bị bỏ qua: tích hợp proxy luôn bật"
     unknownIntegration: "Tích hợp '{key}' không xác định trong 'integrations' bị bỏ qua (đã biết: {known})"
     invalidMode: "integrations.{key} '{raw}' phải là auto hoặc off; dùng auto"
+    flagValue: "{condition} nhận true hoặc false"
     invalidServerStatus: "integrations.server-status phải là off hoặc một khoảng thời gian từ 5s đến 10m, nhận được '{raw}'; việc ping trạng thái vẫn tắt"
     invalidOnlineModeAuth: "integrations.online-mode-auth phải là true hoặc false, không phải '{raw}'; nó vẫn là false"
   integrationDependencies:
@@ -3045,6 +3046,30 @@ registry:
     external_auth_success:
       label: "Plugin đăng nhập báo một lượt đăng nhập"
       description: "Khi một plugin đăng nhập khác chạy lệnh console /velocityconduit auth sau khi người chơi đăng nhập, kèm tên người chơi và tuỳ chọn một method và một server. %auth_method% là tên mà lệnh đưa vào (mặc định external)."
+    libertybans_punished:
+      label: "Người chơi bị phạt"
+      description: "Khi LibertyBans đưa ra một lệnh ban, mute, warn hoặc kick. %punish_type%, %punish_reason%, %punish_operator%, %punish_duration% (hoặc permanent) và %punished_name%. Người chơi có thể đang offline, nên trigger chạy một lần cho cả proxy. Cần LibertyBans."
+    libertybans_pardoned:
+      label: "Một hình phạt được gỡ"
+      description: "Khi LibertyBans gỡ một lệnh ban, mute hoặc warn. Các giá trị giống libertybans_punished; %punish_operator% là người gỡ. Chạy một lần cho cả proxy. Cần LibertyBans."
+    limboauth_auth_success:
+      label: "Người chơi đăng nhập bằng LimboAuth"
+      description: "Sau một lượt đăng nhập LimboAuth (trong server ảo của nó, trước khi người chơi được chuyển đi), hoặc khi LimboAuth cho người chơi qua mà không cần mật khẩu, lúc họ tới một server. %auth_method% là login, register, session (phiên đã nhớ) hoặc premium. Mỗi lượt vào một lần. Cần LimboAuth."
+    authmevelocity_auth_success:
+      label: "Người chơi đăng nhập bằng AuthMeVelocity"
+      description: "Khi AuthMeVelocity báo rằng AuthMe, trên một server backend, vừa cho người chơi đăng nhập hoặc đăng ký. %auth_method% là login hoặc register. Mỗi lượt vào một lần. Cần AuthMeVelocity."
+    maintenance_changed:
+      label: "Bắt đầu hoặc kết thúc bảo trì"
+      description: "Khi Maintenance bật hoặc tắt chế độ bảo trì cho cả mạng. %maintenance_state% là on hoặc off. Chạy một lần cho cả proxy. Cần Maintenance."
+    maintenance_server_changed:
+      label: "Một server bắt đầu hoặc kết thúc bảo trì"
+      description: "Khi Maintenance bật hoặc tắt bảo trì cho một server backend. %maintenance_server% là server đó, %maintenance_state% là on hoặc off. Chạy một lần cho cả proxy. Cần Maintenance."
+    luckperms_group_added:
+      label: "Người chơi được thêm một nhóm LuckPerms"
+      description: "Khi LuckPerms thêm một nhóm cho người chơi đang online (lp user … parent add hoặc set, hay khi được thăng cấp). %luckperms_changed_group% là nhóm đó. Cần LuckPerms."
+    luckperms_group_removed:
+      label: "Người chơi mất một nhóm LuckPerms"
+      description: "Khi LuckPerms gỡ một nhóm khỏi người chơi đang online (lp user … parent remove, set hoặc clear, hay khi bị hạ cấp). %luckperms_changed_group% là nhóm đó. Cần LuckPerms."
     veloauth_auth_success:
       label: "Người chơi đăng nhập bằng VeloAuth"
       note: "Cần VeloAuth; không có nó thì trigger vẫn hợp lệ nhưng không bao giờ chạy."
@@ -3095,6 +3120,11 @@ registry:
     velocity-proxy: "Proxy Velocity"
     veloauth: "VeloAuth"
     other-login-plugins: "Plugin đăng nhập khác"
+    luckperms: "LuckPerms"
+    maintenance: "Maintenance"
+    limboauth: "LimboAuth"
+    authmevelocity: "AuthMeVelocity"
+    libertybans: "LibertyBans"
   eventGroup:
     on-a-timer: "Theo thời gian"
     started-by-another-trigger: "Do trigger khác khởi động"
@@ -3133,6 +3163,30 @@ registry:
       help: "một biến của người chơi: tên của nó (biến đã được đặt), hoặc tên = giá trị, tên > 5, …"
       label: "có biến"
       negLabel: "không có biến"
+    bedrock:
+      label: "chơi Bedrock Edition"
+      negLabel: "chơi Java Edition"
+      help: "người chơi vào từ Bedrock Edition (qua Geyser), theo Floodgate hoặc Geyser"
+    bedrock_linked:
+      label: "có tài khoản Java đã liên kết"
+      negLabel: "không có tài khoản Java liên kết"
+      help: "tài khoản Bedrock của người chơi đã liên kết với một tài khoản Java"
+    maintenance:
+      label: "mạng đang bảo trì"
+      negLabel: "mạng không bảo trì"
+      help: "cả mạng đang ở chế độ bảo trì (Maintenance); false kiểm tra rằng không bảo trì"
+    maintenance_server:
+      label: "server đang bảo trì"
+      negLabel: "server không bảo trì"
+      help: "server backend (hoặc một server bất kỳ trong danh sách) đang bảo trì (Maintenance)"
+    luckperms_group:
+      label: "thuộc nhóm LuckPerms"
+      negLabel: "không thuộc nhóm LuckPerms"
+      help: "người chơi thuộc nhóm LuckPerms này (hoặc một nhóm bất kỳ trong danh sách), trực tiếp hay qua kế thừa"
+    luckperms_permission:
+      label: "có quyền LuckPerms"
+      negLabel: "không có quyền LuckPerms"
+      help: "LuckPerms cấp cho người chơi quyền này (hoặc một quyền bất kỳ trong danh sách), có tính context"
     server_up:
       label: "server đang chạy"
       negLabel: "server không chạy"
@@ -3488,6 +3542,24 @@ registry:
       description: "số người chơi online trên server của người chơi"
     proxy_server_count:
       description: "số server backend mà proxy đã đăng ký"
+    bedrock_device:
+      description: "thiết bị của người chơi Bedrock (Android, iOS, Windows …), theo cách Floodgate hoặc Geyser gọi; rỗng với người chơi Java"
+    bedrock_input:
+      description: "cách người chơi Bedrock điều khiển: keyboard_mouse, touch, controller hoặc vr; rỗng với người chơi Java"
+    bedrock_username:
+      description: "tên riêng (Xbox) của người chơi Bedrock, không có tiền tố mà Floodgate thêm vào; rỗng với người chơi Java"
+    maintenance_enabled:
+      description: "true khi cả mạng đang bảo trì (Maintenance), ngược lại là false"
+    maintenance_servers:
+      description: "các server backend đang bảo trì (Maintenance), cách nhau bằng dấu phẩy"
+    luckperms_group:
+      description: "nhóm chính của người chơi trong LuckPerms"
+    luckperms_prefix:
+      description: "prefix của người chơi trong LuckPerms, dạng chữ thường (đã bỏ mã định dạng)"
+    luckperms_suffix:
+      description: "suffix của người chơi trong LuckPerms, dạng chữ thường (đã bỏ mã định dạng)"
+    luckperms_meta:
+      description: "một giá trị meta của người chơi trong LuckPerms, khoá meta viết sau dấu hai chấm (%luckperms_meta:rank-color%), dạng chữ thường"
     proxy_server_online:
       description: "số người chơi trên server backend được nêu tên, viết %proxy_server_online:lobby%"
     proxy_client_brand:
@@ -3571,6 +3643,22 @@ registry:
       description: "lỗi mà hành động gặp phải (on_error); rỗng với một thất bại bình thường"
     target_server:
       description: "server người chơi sắp chuyển tới (server_connect)"
+    luckperms_changed_group:
+      description: "nhóm LuckPerms vừa được thêm hoặc gỡ (luckperms_group_added, luckperms_group_removed)"
+    maintenance_state:
+      description: "on khi chế độ bảo trì vừa được bật, off khi vừa tắt (maintenance_changed, maintenance_server_changed)"
+    maintenance_server:
+      description: "server backend vừa đổi trạng thái bảo trì (maintenance_server_changed)"
+    punish_type:
+      description: "ban, mute, warn hoặc kick (libertybans_punished, libertybans_pardoned)"
+    punish_reason:
+      description: "lý do staff đưa ra, dạng chữ thường (libertybans_punished, libertybans_pardoned)"
+    punish_operator:
+      description: "người đưa ra hình phạt, hoặc người gỡ nó (libertybans_pardoned); console nếu là console"
+    punish_duration:
+      description: "hình phạt kéo dài bao lâu (7d, 2h 30m) hoặc permanent (libertybans_punished, libertybans_pardoned)"
+    punished_name:
+      description: "tên người chơi bị phạt (libertybans_punished, libertybans_pardoned)"
 preview:
   whereMessage: "{where}: {message}"
   state:
@@ -3872,6 +3960,16 @@ log:
     restored: "Đã khôi phục {count} bản nháp đang mở từ nhật ký bản nháp (editor.drafts.journal)."
   integration:
     failed: "Tích hợp {name} bị lỗi khi {phase} nên không được gắn; phần còn lại của plugin không bị ảnh hưởng"
+    plugin:
+      notInstalled: "Chưa cài; những gì nó thêm vẫn hợp lệ nhưng không có dữ liệu"
+      apiMissing: "Đã cài, nhưng API của nó không phải bản mà plugin này được build theo ({error})"
+      apiNotReady: "Đã cài, nhưng API của nó chưa sẵn sàng khi proxy khởi động"
+    bedrock:
+      through: "qua {plugin}"
+    miniplaceholders:
+      both: "cả hai chiều: tag của nó trong các tin nhắn này, và placeholder ở đây thành expansion {expansion}"
+    login:
+      noPlayer: "Đã cài, nhưng {event} của nó không còn dẫn tới người chơi"
     line:
       active: "{name} {version}: đang hoạt động"
       activeHow: "{name} {version}: đang hoạt động, {how}"

@@ -44,6 +44,94 @@ Bản VeloAuth có sẵn `PlayerAuthenticatedEvent` riêng thì được đọc 
 được theo dõi theo cách nào. Nếu VeloAuth thay đổi khiến cả hai cách đều không dùng được, nó hiện là *Không tương
 thích* chứ không đoán mò.
 
+## Các plugin đăng nhập khác
+
+Ngoài VeloAuth, có hai plugin đăng nhập được đọc trực tiếp, mỗi plugin có sự kiện đăng nhập riêng (mỗi lượt vào một
+lần):
+
+- **LimboAuth**: `limboauth_auth_success`, với `%auth_method%` là `login`, `register`, `session` (LimboAuth nhớ lượt
+  đăng nhập) hoặc `premium`.
+- **AuthMeVelocity** (AuthMe trên các server backend): `authmevelocity_auth_success`, với `login` hoặc `register`.
+
+Mọi plugin đăng nhập khác (nLogin, JPremium …) có thể báo một lượt đăng nhập bằng lệnh console
+`/velocityconduit auth <người chơi> [method] [server]` trong mục "lệnh sau khi đăng nhập" của nó:
+`external_auth_success`.
+
+## LuckPerms
+
+Khi proxy có LuckPerms, VelocityConduit đọc những gì LuckPerms biết về người chơi đang online:
+
+- `%luckperms_group%`, `%luckperms_prefix%`, `%luckperms_suffix%` và `%luckperms_meta:<khoá>%`. Prefix và suffix ở
+  dạng chữ thường: mã màu bị bỏ đi, vì placeholder luôn được chèn như văn bản.
+- Điều kiện `luckperms_group: vip` (trực tiếp hoặc qua kế thừa; một danh sách nghĩa là bất kỳ nhóm nào trong đó) và
+  `luckperms_permission: network.fly` (theo cách LuckPerms tính quyền).
+- Sự kiện `luckperms_group_added` và `luckperms_group_removed`, khi LuckPerms thêm hoặc gỡ một nhóm cho người chơi
+  đang online; `%luckperms_changed_group%` là nhóm đó.
+
+Tích hợp này chỉ đọc: muốn cấp nhóm, dùng `console_command` với lệnh của chính LuckPerms, ví dụ
+`lpv user %player_name% parent add vip`. Tắt nó bằng `integrations.luckperms: off`.
+
+## Người chơi Bedrock (Floodgate hoặc Geyser)
+
+Khi proxy có Floodgate hoặc Geyser, `bedrock: true` lọc ra người chơi vào từ Bedrock Edition (còn `bedrock: false` là
+người chơi Java), `bedrock_linked` cho biết tài khoản của họ đã liên kết với tài khoản Java chưa, và
+`%bedrock_device%`, `%bedrock_input%`, `%bedrock_username%` mô tả họ (rỗng với người chơi Java). Nếu cài cả hai thì
+Floodgate được dùng. Tắt bằng `integrations.bedrock: off`.
+
+```yaml
+triggers:
+  bedrock-tip:
+    on: join
+    conditions:
+      - bedrock: true
+    actions:
+      - type: message
+        message: "<gray>Bạn đang chơi trên %bedrock_device% bằng %bedrock_input%"
+```
+
+## MiniPlaceholders
+
+Khi proxy có MiniPlaceholders 3, placeholder chạy được cả hai chiều:
+
+- Tin nhắn gửi cho một người chơi có thể dùng mọi tag của MiniPlaceholders, ví dụ `<luckperms_prefix>` giữ nguyên
+  màu: `message: "<luckperms_prefix> <white>%player_name% vừa vào"`. Broadcast và lệnh console giữ nguyên các tag đó,
+  văn bản dùng mã màu `&` cũng vậy.
+- Plugin khác có thể hiện placeholder của VelocityConduit trong văn bản MiniMessage của họ:
+  `<velocityconduit_player_name>`, `<velocityconduit_var:coins>`, `<velocityconduit_proxy_server_status:survival>`.
+
+Giá trị luôn đi qua dưới dạng chữ thường. Tắt bằng `integrations.miniplaceholders: off`.
+
+## Maintenance
+
+Khi proxy có Maintenance (của kennytv), trigger có thể phản ứng lúc bảo trì bắt đầu hoặc kết thúc, cho cả mạng
+(`on: maintenance_changed`) hoặc cho một server (`on: maintenance_server_changed`, kèm `%maintenance_server%`);
+`%maintenance_state%` là `on` hoặc `off`. Điều kiện `maintenance: true` và `maintenance_server: survival` dùng được cho
+người chơi và trong `proxy_conditions`, còn `%maintenance_enabled%` và `%maintenance_servers%` cho biết trạng thái.
+
+```yaml
+triggers:
+  maintenance-notice:
+    on: maintenance_changed
+    actions:
+      - type: broadcast
+        message: "<yellow>Chế độ bảo trì giờ là %maintenance_state%"
+```
+
+## LibertyBans
+
+Khi proxy có LibertyBans, trigger có thể phản ứng lúc một hình phạt được đưa ra (`on: libertybans_punished`) hoặc được gỡ
+(`on: libertybans_pardoned`), với `%punish_type%` (ban, mute, warn, kick), `%punish_reason%`, `%punish_operator%`,
+`%punish_duration%` và `%punished_name%`. Người chơi có thể đang offline, nên các trigger này chạy một lần cho cả proxy.
+
+```yaml
+triggers:
+  ban-notice:
+    on: libertybans_punished
+    actions:
+      - type: broadcast
+        message: "<red>%punished_name% vừa nhận %punish_type% (%punish_duration%)"
+```
+
 ## Plugin mở rộng các thành phần cấu hình
 
 Một plugin khác trên proxy có thể thêm sự kiện trigger, `%placeholders%` và điều kiện của riêng nó qua API của

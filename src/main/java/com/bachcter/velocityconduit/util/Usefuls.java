@@ -27,6 +27,11 @@ public class Usefuls {
       return MessageFormatParser.deserialize(message);
    }
 
+   /** M33d: for a text the player receives: another plugin's tags (MiniPlaceholders) are resolved for them too. */
+   public static Component serializeColours(String message, Player receiver) {
+      return MessageFormatParser.deserialize(message, receiver);
+   }
+
    public static Component linkifyComponent(Component component) {
       Pattern URL_PATTERN = Pattern.compile("(?i)\\b((?:https?://)?(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/\\S*)?)");
       return component.replaceText(

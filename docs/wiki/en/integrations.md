@@ -42,6 +42,92 @@ A VeloAuth build that has its own `PlayerAuthenticatedEvent` is read from that e
 which way VeloAuth is followed. If VeloAuth changes so that neither works, it is shown as *Incompatible* rather than
 guessed.
 
+## Other login plugins
+
+Besides VeloAuth, two login plugins are read directly, each with a login event of its own (once per visit):
+
+- **LimboAuth**: `limboauth_auth_success`, with `%auth_method%` `login`, `register`, `session` (LimboAuth remembered
+  the login) or `premium`.
+- **AuthMeVelocity** (AuthMe on your backends): `authmevelocity_auth_success`, with `login` or `register`.
+
+Any other login plugin (nLogin, JPremium …) can report a login with the console command
+`/velocityconduit auth <player> [method] [server]` in its "commands after login" setting: `external_auth_success`.
+
+## LuckPerms
+
+With LuckPerms on the proxy, VelocityConduit reads what LuckPerms knows about online players:
+
+- `%luckperms_group%`, `%luckperms_prefix%`, `%luckperms_suffix%` and `%luckperms_meta:<key>%`. The prefix and
+  suffix come as plain text: their colour codes are removed, because a placeholder is always inserted as text.
+- The conditions `luckperms_group: vip` (directly or through inheritance; a list means any of them) and
+  `luckperms_permission: network.fly` (as LuckPerms resolves it).
+- The events `luckperms_group_added` and `luckperms_group_removed`, when LuckPerms adds or removes a group for a
+  player who is online; `%luckperms_changed_group%` is the group.
+
+It only reads: to give a group, use a `console_command` with LuckPerms' own command, for example
+`lpv user %player_name% parent add vip`. Switch it off with `integrations.luckperms: off`.
+
+## Bedrock players (Floodgate or Geyser)
+
+With Floodgate or Geyser on the proxy, `bedrock: true` picks out players who joined from Bedrock Edition (and
+`bedrock: false` the Java players), `bedrock_linked` says whether their account is linked to a Java one, and
+`%bedrock_device%`, `%bedrock_input%` and `%bedrock_username%` describe them (empty for a Java player). Floodgate is
+used when both are installed. Switch it off with `integrations.bedrock: off`.
+
+```yaml
+triggers:
+  bedrock-tip:
+    on: join
+    conditions:
+      - bedrock: true
+    actions:
+      - type: message
+        message: "<gray>Playing on %bedrock_device% with %bedrock_input%"
+```
+
+## MiniPlaceholders
+
+With MiniPlaceholders 3 on the proxy, placeholders work both ways:
+
+- A message to a player can use any MiniPlaceholders tag, for example `<luckperms_prefix>` with its colours:
+  `message: "<luckperms_prefix> <white>%player_name% joined"`. Broadcasts and console commands leave such tags as
+  written, and so does a text with `&` colour codes.
+- Other plugins can show VelocityConduit's placeholders in their MiniMessage texts: `<velocityconduit_player_name>`,
+  `<velocityconduit_var:coins>`, `<velocityconduit_proxy_server_status:survival>`.
+
+Values always cross as plain text. Switch it off with `integrations.miniplaceholders: off`.
+
+## Maintenance
+
+With kennytv's Maintenance on the proxy, a trigger can react when maintenance starts or ends, for the whole network
+(`on: maintenance_changed`) or one server (`on: maintenance_server_changed`, with `%maintenance_server%`);
+`%maintenance_state%` is `on` or `off`. The conditions `maintenance: true` and `maintenance_server: survival` work for
+players and in `proxy_conditions`, and `%maintenance_enabled%` and `%maintenance_servers%` show the state.
+
+```yaml
+triggers:
+  maintenance-notice:
+    on: maintenance_changed
+    actions:
+      - type: broadcast
+        message: "<yellow>Maintenance is now %maintenance_state%"
+```
+
+## LibertyBans
+
+With LibertyBans on the proxy, a trigger can react when a punishment is issued (`on: libertybans_punished`) or lifted
+(`on: libertybans_pardoned`), with `%punish_type%` (ban, mute, warn, kick), `%punish_reason%`, `%punish_operator%`,
+`%punish_duration%` and `%punished_name%`. The player may be offline, so these run once for the proxy.
+
+```yaml
+triggers:
+  ban-notice:
+    on: libertybans_punished
+    actions:
+      - type: broadcast
+        message: "<red>%punished_name% got a %punish_type% (%punish_duration%)"
+```
+
 ## Plugins that add to the vocabulary
 
 Another plugin on the proxy can add its own trigger events, `%placeholders%` and conditions through VelocityConduit's

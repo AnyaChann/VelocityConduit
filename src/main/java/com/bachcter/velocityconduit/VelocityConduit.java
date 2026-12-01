@@ -58,7 +58,12 @@ import org.slf4j.Logger;
    description = "Configurable commands and event-driven triggers for the Velocity proxy. Originally inspired by VelocityCommands by Daniel Banks (Dann).",
    url = VelocityConduit.URL,
    authors = {VelocityConduit.AUTHOR},
-   dependencies = {@Dependency(id = "veloauth", optional = true)}
+   // M33: every plugin a built-in integration reads, optional, so Velocity loads it first when it is there
+   dependencies = {@Dependency(id = "veloauth", optional = true), @Dependency(id = "luckperms", optional = true),
+      @Dependency(id = "floodgate", optional = true), @Dependency(id = "geyser", optional = true),
+      @Dependency(id = "miniplaceholders", optional = true), @Dependency(id = "maintenance", optional = true),
+      @Dependency(id = "limboauth", optional = true), @Dependency(id = "authmevelocity", optional = true),
+      @Dependency(id = "libertybans", optional = true)}
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
@@ -218,7 +223,25 @@ public class VelocityConduit {
       }
       // Before the first load below, so triggers that listen to veloauth_auth_success only get the "VeloAuth missing" warning when it is true.
       this.triggerManager.integrations(this.integrations::report);
-      this.integrations.start(new Integration.Services((player, method, server) -> this.triggerManager.authenticated(player, com.bachcter.velocityconduit.triggers.TriggerType.VELOAUTH_AUTH_SUCCESS, method, server)));
+      this.integrations.start(new Integration.Services(
+         (player, method, server) -> this.triggerManager.authenticated(player, com.bachcter.velocityconduit.triggers.TriggerType.VELOAUTH_AUTH_SUCCESS, method, server),
+         // M33: the events of the built-in integrations run like any event, on the trigger scheduler
+         new Integration.Events() {
+            @Override
+            public void player(com.bachcter.velocityconduit.triggers.TriggerType type, com.velocitypowered.api.proxy.Player player, java.util.Map<String, String> values) {
+               VelocityConduit.this.triggerManager.pluginEvent(type, player, values);
+            }
+
+            @Override
+            public void proxy(com.bachcter.velocityconduit.triggers.TriggerType type, java.util.Map<String, String> values) {
+               VelocityConduit.this.triggerManager.pluginProxyEvent(type, VelocityConduit.this.proxy.getPlayerCount(), values);
+            }
+
+            @Override
+            public void login(com.bachcter.velocityconduit.triggers.TriggerType source, com.velocitypowered.api.proxy.Player player, String method) {
+               VelocityConduit.this.triggerManager.authenticated(player, source, method, null);
+            }
+         }));
       this.announceIntegrations();
       // M32b: a player's use of a command definition reaches other plugins as ConduitCommandUseEvent
       com.bachcter.velocityconduit.util.CommandRegisterer.onUse((command, reached, player, line) ->

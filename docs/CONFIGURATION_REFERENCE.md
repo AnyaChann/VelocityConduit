@@ -277,11 +277,18 @@ triggers:
 ```yaml
 integrations:
   veloauth: auto          # auto | off. off: never bind VeloAuth; veloauth_auth_success triggers load with a warning and never run
+  luckperms: auto         # auto | off (M33b). LuckPerms' placeholders, conditions and group events
+  bedrock: auto           # auto | off (M33c). Bedrock players, from Floodgate or Geyser
+  miniplaceholders: auto  # auto | off (M33d). MiniPlaceholders' tags in messages, and these placeholders in theirs
+  maintenance: auto       # auto | off (M33e). kennytv's Maintenance: events, conditions and placeholders
+  limboauth: auto         # auto | off (M33f). limboauth_auth_success
+  authmevelocity: auto    # auto | off (M33f). authmevelocity_auth_success
+  libertybans: auto       # auto | off (M33g). libertybans_punished, libertybans_pardoned
   call-timeout: 1s        # 100ms-10s, a bounded call into another plugin that takes longer is abandoned and counted as an error
   failure-threshold: 20   # errors within one minute that switch an integration off until `integrations check` (0-1000; 0 = never)
 ```
 
-Missing keys keep these defaults. A wrong value is a warning and the default is used. `veloauth` is read at start-up (changing it needs a restart, because the events and conditions an integration provides are fixed at start-up); `call-timeout` and `failure-threshold` apply on reload. The proxy integration is always on. A trigger or command that uses an event, a condition (`auth_method`) or a placeholder of an integration that is not active still loads and stays editable, with one warning per item naming the state (`integration.unavailable`, `integration.incompatible`, `integration.failed`). Design: [M16b](M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md).
+Missing keys keep these defaults. A wrong value is a warning and the default is used. `veloauth` and the other plugins' keys (`luckperms` …) are read at start-up (changing it needs a restart, because the events and conditions an integration provides are fixed at start-up); `call-timeout` and `failure-threshold` apply on reload. The proxy integration is always on. A trigger or command that uses an event, a condition (`auth_method`) or a placeholder of an integration that is not active still loads and stays editable, with one warning per item naming the state (`integration.unavailable`, `integration.incompatible`, `integration.failed`). Design: [M16b](M16B_CONFIG_COMMANDS_ISOLATION_DESIGN.md).
 
 A plugin that adds events, placeholders or conditions through VelocityConduit's API (M32c) is an integration too, of
 kind *a plugin that uses VelocityConduit's API*, under its namespace (its plugin id with `-` turned into `_`):
@@ -330,6 +337,101 @@ triggers:
 - A command whose arguments the client signs (`/msg`, `/me` …, 1.19.1+) cannot be stopped: Velocity would disconnect the player. It runs, the trigger still runs, and the console says so once per trigger. `/velocityconduit` and `/vc` are never stopped.
 - Velocity 3.3.0 does not say whether a command is signed, so on 3.3.0 no command is stopped: each runs, its trigger still runs, and the console says so once per trigger. Stopping commands needs Velocity 3.4.0 or newer.
 - `%command%` is the command's name; its arguments are never passed to actions.
+
+### LuckPerms (`luckperms`, M33b)
+
+With [LuckPerms](https://luckperms.net) on the proxy (`integrations.luckperms: auto`, the default), VelocityConduit
+reads what LuckPerms keeps for online players. It never loads an offline player and never changes anything in
+LuckPerms (use `console_command` with `lpv …` for that).
+
+| Kind | Name | Meaning |
+|---|---|---|
+| placeholder | `%luckperms_group%` | the player's primary group |
+| placeholder | `%luckperms_prefix%`, `%luckperms_suffix%` | the prefix and suffix, as plain text (their `&`, `§`, hex and MiniMessage formatting removed, because a placeholder is always inserted as literal text) |
+| placeholder | `%luckperms_meta:<key>%` | a meta value |
+| condition | `luckperms_group: vip` or `[vip, mvp]` | the player is in the group (or any of the list), directly or through inheritance |
+| condition | `luckperms_permission: network.fly` | LuckPerms gives the player the permission, with its contexts (`permission` asks the proxy instead) |
+| event | `luckperms_group_added`, `luckperms_group_removed` | LuckPerms added or removed a group for a player who is online (`parent add`, `remove`, `set`, `clear`, promotions); `%luckperms_changed_group%` is the group, one run per group |
+
+Everything is declared whether LuckPerms is installed or not: without it, or with `integrations.luckperms: off`, the
+placeholders are empty, the conditions are not met and the events never run, with one warning per definition when
+it loads. It needs LuckPerms' API 5.x (LuckPerms 5.4 or newer); another major version shows as incompatible. Checked
+on a real proxy with LuckPerms-Velocity 5.5.71 (`tools/check/real-proxy-acceptance.cjs luckperms`).
+
+### Bedrock players (`bedrock`, M33c)
+
+With [Floodgate](https://geysermc.org/wiki/floodgate/) or [Geyser](https://geysermc.org) on the proxy
+(`integrations.bedrock: auto`, the default), VelocityConduit can tell Bedrock players apart. Floodgate is used when both
+are there; the start-up line and `integrations info bedrock` say which one answers.
+
+| Kind | Name | Meaning |
+|---|---|---|
+| condition | `bedrock: true` or `false` | the player joined from Bedrock Edition (through Geyser), or not |
+| condition | `bedrock_linked: true` or `false` | the Bedrock account is linked to a Java account |
+| placeholder | `%bedrock_device%` | the device, as Floodgate or Geyser names it (Android, iOS, Windows 10 …) |
+| placeholder | `%bedrock_input%` | `keyboard_mouse`, `touch`, `controller` or `vr` |
+| placeholder | `%bedrock_username%` | the Bedrock (Xbox) name, without the prefix Floodgate adds |
+
+The placeholders are empty for a Java player. There is no event: a Bedrock player joins like anyone else, and
+`bedrock: true` picks them out. While neither plugin is active (or with `integrations.bedrock: off`), neither
+`bedrock: true` nor `bedrock: false` is met. Floodgate and Geyser publish their API only as snapshots, so they are read
+by reflection: if they rename what is read, the integration shows as incompatible instead of guessing. Checked on a real
+proxy with Floodgate 2.2.5 and with Geyser 2.12.1 (`real-proxy-acceptance.cjs bedrock`); a Bedrock client is still to be
+tried by a person.
+
+### MiniPlaceholders (`miniplaceholders`, M33d)
+
+With [MiniPlaceholders](https://github.com/MiniPlaceholders/MiniPlaceholders) 3 on the proxy
+(`integrations.miniplaceholders: auto`, the default), placeholders work both ways:
+
+- **Theirs in these texts.** A `message`, `title`, `actionbar`, boss bar, tab list or kick text that goes to one player
+  may use any MiniPlaceholders tag, for example `<luckperms_prefix>` from its LuckPerms expansion, which keeps the
+  prefix's colours. It is resolved for that player. A text whose only tags are MiniPlaceholders' counts as MiniMessage;
+  a legacy (`&`) text keeps such a tag as written. A `broadcast` (no single receiver) and every console command line
+  leave them as written. `%placeholders%` are still filled afterwards as plain text, so a value never becomes a tag.
+- **These in theirs.** Every `%placeholder%` of VelocityConduit is offered to other plugins' MiniMessage texts as the
+  expansion `velocityconduit`: `<velocityconduit_player_name>`, `<velocityconduit_var:coins>`,
+  `<velocityconduit_proxy_server_status:survival>`. Player placeholders need the text's receiver; proxy ones work
+  anywhere. Values are plain text there too.
+
+It adds no event, condition or placeholder of its own. Built against MiniPlaceholders' API 3.1 (MiniPlaceholders 2.x
+shows as incompatible). Checked on a real proxy with MiniPlaceholders 3.2.0 (`real-proxy-acceptance.cjs
+miniplaceholders`).
+
+### Maintenance (`maintenance`, M33e)
+
+With kennytv's [Maintenance](https://hangar.papermc.io/kennytv/Maintenance) on the proxy
+(`integrations.maintenance: auto`, the default):
+
+| Kind | Name | Meaning |
+|---|---|---|
+| event (proxy) | `maintenance_changed` | maintenance mode turned on or off for the network; `%maintenance_state%` is `on` or `off` |
+| event (proxy) | `maintenance_server_changed` | maintenance turned on or off for one backend server; `%maintenance_server%`, `%maintenance_state%` |
+| condition | `maintenance: true` or `false` | the network is in maintenance, for players and in `proxy_conditions` |
+| condition | `maintenance_server: survival` or a list | a server (or any of a list) is in maintenance, for players and in `proxy_conditions` |
+| placeholder | `%maintenance_enabled%` | `true` or `false` |
+| placeholder | `%maintenance_servers%` | the servers in maintenance, sorted, separated by commas |
+
+The events run once for the proxy, like `proxy_start`. When Maintenance cannot be asked (not installed, off, or failing),
+neither `maintenance: true` nor `maintenance: false` is met and `%maintenance_enabled%` is empty. It only reads: start
+maintenance with Maintenance's own command (`maintenance on`). Built against Maintenance's API 5.0; checked on a real
+proxy with Maintenance 5.1.1 on Velocity 4.3.1 (`real-proxy-acceptance.cjs maintenance`). Maintenance 5.1 itself does
+not load on Velocity 3.5.1.
+
+### LibertyBans (`libertybans`, M33g)
+
+With [LibertyBans](https://github.com/A248/LibertyBans) on the proxy (`integrations.libertybans: auto`, the default):
+
+| Event (proxy) | When | Values |
+|---|---|---|
+| `libertybans_punished` | a ban, mute, warn or kick is issued | `%punish_type%`, `%punish_reason%`, `%punish_operator%` (a name, or `console`), `%punish_duration%` (`7d`, `2h 30m` or `permanent`), `%punished_name%` |
+| `libertybans_pardoned` | a ban, mute or warn is lifted | the same; `%punish_operator%` is who lifted it |
+
+The punished player may be offline, so these run once for the proxy (use `broadcast`, `console_command` …). The reason
+is typed by staff: it is plain text, and a console line refuses it if it holds a space. It only reads: punishing stays
+LibertyBans' own command. LibertyBans' API is reached through its Omnibus event bus by reflection (its API jar is not
+on a repository this build can reach); checked on a real proxy with LibertyBans 1.1.4 (`real-proxy-acceptance.cjs
+libertybans`). LiteBans is not supported yet (see the M33 scope).
 
 ### Backend status: `integrations.server-status` (M17F)
 
@@ -493,6 +595,8 @@ Every source of a login has an event of its own, so a trigger names the source i
 |---|---|---|
 | `veloauth_auth_success` | **VeloAuth**, on its own; needs VeloAuth. VeloAuth as published has no login event, so it is followed through its auth server: the first time in a visit that the player is on a server other than VeloAuth's auth server, they have logged in (VeloAuth lets nobody else past it; `external` and `embedded` auth servers alike). A VeloAuth build with its own `PlayerAuthenticatedEvent` is read from that event instead. `/velocityconduit integrations info veloauth` says which | as published: `premium` (an online-mode account), `offline` (a password, a registration or a session: VeloAuth does not say which) or `bedrock` (a Floodgate player VeloAuth let skip the auth server); with the event: `login`, `register`, `totp`, `premium` or `session` |
 | `online_mode_auth_success` | **The proxy's online mode**: with `integrations.online-mode-auth: true`, an online-mode player counts as logged in when they join | `premium` |
+| `limboauth_auth_success` | **LimboAuth** (M33f), on its own; needs LimboAuth. After a login or registration in LimboAuth's virtual server, or, when LimboAuth lets the player through without a password (a remembered login, a premium or Floodgate player), as they reach a server | `login`, `register`, `session` or `premium` |
+| `authmevelocity_auth_success` | **AuthMeVelocity** (M33f), on its own; needs AuthMeVelocity. When AuthMe, on a backend, logged the player in or registered them | `login` or `register` |
 | `external_auth_success` | **Any other login plugin** through the console command `/velocityconduit auth <player> [method] [server]`: put it in the plugin's "commands after login" setting. With a server, the triggers wait until the player is there. Only the console may run it | what the command named (letters, digits, `_`, `-`; `external` by default) |
 
 List several in `on` to react to more than one source (`on: [veloauth_auth_success, external_auth_success]`); a visit then runs the trigger once per source that reports. `join` / `first_join` still mean "just connected" (before login). Without a source, a login trigger is valid and simply never runs.

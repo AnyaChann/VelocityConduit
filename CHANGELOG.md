@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+M33: VelocityConduit now reads the popular proxy plugins directly. VeloAuth works as published, and there are
+integrations for LuckPerms, Floodgate or Geyser, MiniPlaceholders (both ways), Maintenance, LimboAuth, AuthMeVelocity
+and LibertyBans:
+- each one is switched off with `integrations.<id>: off`;
+- each one is read-only: acting stays a `console_command` with the plugin's own command;
+- each one is checked on a real proxy with the real plugin (`tools/check/real-proxy-acceptance.cjs <scenario>`).
+
+- **LibertyBans (M33g).** The proxy events `libertybans_punished` and `libertybans_pardoned`, with `%punish_type%`,
+  `%punish_reason%`, `%punish_operator%`, `%punish_duration%` and `%punished_name%`. Read-only, through LibertyBans'
+  Omnibus event bus. Checked on a real proxy with LibertyBans 1.1.4 (warn, a timed ban of an offline player, unban).
+  LiteBans is not supported yet.
+
+- **LimboAuth and AuthMeVelocity as login sources (M33f).** `limboauth_auth_success` (`login`, `register`, or `session` /
+  `premium` when LimboAuth lets the player through without a password) and `authmevelocity_auth_success` (`login`,
+  `register`), each once per visit, read from the plugins' own events. nLogin and JPremium could not be checked (no
+  public build or API docs to read); they keep `external_auth_success` through `/velocityconduit auth`. Checked on a
+  real proxy with LimboAuth 1.1.14 (and LimboAPI 1.2.0, Velocity 4.3.1); AuthMeVelocity 4.3.0 binds, a login through
+  AuthMe is still to be tried.
+
+- **Maintenance (M33e).** With kennytv's Maintenance on the proxy: the proxy events `maintenance_changed` and
+  `maintenance_server_changed` (`%maintenance_state%` on or off, `%maintenance_server%`), the conditions `maintenance`
+  and `maintenance_server` (also in `proxy_conditions`), and `%maintenance_enabled%`, `%maintenance_servers%`. When
+  Maintenance cannot be asked, neither true nor false is met. Checked on a real proxy with Maintenance 5.1.1 (Velocity
+  4.3.1; Maintenance 5.1 does not load on 3.5.1).
+
+- **MiniPlaceholders, both ways (M33d).** With MiniPlaceholders 3 on the proxy, a message to a player may use any of its
+  tags (`<luckperms_prefix>` keeps its colours), resolved for that player; and every `%placeholder%` of VelocityConduit
+  is offered to other plugins as the expansion `velocityconduit` (`<velocityconduit_var:coins>`). Values cross as plain
+  text both ways; broadcasts, console lines and legacy (`&`) texts leave such tags as written. Checked on a real proxy
+  with MiniPlaceholders 3.2.0.
+
+- **Bedrock players (M33c).** With Floodgate or Geyser on the proxy: the conditions `bedrock: true | false` and
+  `bedrock_linked`, and `%bedrock_device%`, `%bedrock_input%`, `%bedrock_username%`. Floodgate is preferred; the
+  start-up line says which one answers; `integrations.bedrock: off` switches it off. Both publish their API only as
+  snapshots, so they are read by reflection (a change shows as incompatible, never a guess). Checked on a real proxy
+  with Floodgate 2.2.5 and with Geyser 2.12.1 (a Java player reads as one); a Bedrock client is still to be tried.
+
+- **LuckPerms (M33b).** With LuckPerms on the proxy: `%luckperms_group%`, `%luckperms_prefix%`, `%luckperms_suffix%`
+  (as plain text) and `%luckperms_meta:<key>%`; the conditions `luckperms_group` (inherited groups count) and
+  `luckperms_permission`; the events `luckperms_group_added` and `luckperms_group_removed` for online players, with
+  `%luckperms_changed_group%`. Read-only, from LuckPerms' cache; `integrations.luckperms: off` switches it off.
+  Built against LuckPerms' API 5.5 (provided by LuckPerms, never bundled). Checked on a real proxy with
+  LuckPerms-Velocity 5.5.71 (`real-proxy-acceptance.cjs luckperms`, 16 checks).
+
 - **VeloAuth as you download it now works (M33a).** VelocityConduit listened for `PlayerAuthenticatedEvent`, which only
   a fork of VeloAuth has, so with the published VeloAuth `veloauth_auth_success` never ran (VeloAuth showed as
   incompatible). VeloAuth lets nobody past its auth server before they log in, so VelocityConduit now follows it there:

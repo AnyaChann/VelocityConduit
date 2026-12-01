@@ -73,10 +73,16 @@ public final class RegistrySet {
 
    /** A builder pre-filled with every built-in registration. */
    public static Builder builtIns() {
-      return new Builder(
+      Builder builder = new Builder(
          ActionTypeRegistry.builtInBuilder(), CommandTypeRegistry.builtInBuilder(), TriggerEventRegistry.builtInBuilder(), TriggerFieldRegistry.builtInBuilder(),
          ConditionRegistry.builtInBuilder(), ActionSlotRegistry.builtInBuilder(), PlaceholderRegistry.builtInBuilder()
       );
+      // M33: the built-in plugin integrations' placeholders (their events and conditions come with the registries above)
+      for (com.bachcter.velocityconduit.integration.Integration integration : com.bachcter.velocityconduit.integration.IntegrationManager.pluginIntegrations()) {
+         integration.placeholders().forEach(placeholder -> builder.placeholder(placeholder.requiring(integration.id())));
+      }
+
+      return builder;
    }
 
    /**

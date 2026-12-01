@@ -1473,6 +1473,7 @@ diag:
     proxyAlways: "integrations.proxy is ignored: the proxy integration is always on"
     unknownIntegration: "Unknown integration '{key}' under 'integrations' is ignored (known: {known})"
     invalidMode: "integrations.{key} '{raw}' must be auto or off; using auto"
+    flagValue: "{condition} takes true or false"
     invalidServerStatus: "integrations.server-status must be off or a time from 5s to 10m, got '{raw}'; the status ping stays off"
     invalidOnlineModeAuth: "integrations.online-mode-auth must be true or false, not '{raw}'; it stays false"
   integrationDependencies:
@@ -3328,6 +3329,16 @@ log:
     restored: "Restored {count} open draft(s) from the draft journal (editor.drafts.journal)."
   integration:
     failed: "Integration {name} failed during {phase} and was left unbound; the rest of the plugin is unaffected"
+    plugin:
+      notInstalled: "Not installed; what it adds stays valid but has no data"
+      apiMissing: "Installed, but its API is not the one this plugin was built for ({error})"
+      apiNotReady: "Installed, but its API was not ready when the proxy started"
+    bedrock:
+      through: "through {plugin}"
+    miniplaceholders:
+      both: "both ways: its tags in these messages, and these placeholders as the expansion {expansion}"
+    login:
+      noPlayer: "Installed, but its {event} no longer leads to the player"
     line:
       active: "{name} {version}: active"
       activeHow: "{name} {version}: active, {how}"

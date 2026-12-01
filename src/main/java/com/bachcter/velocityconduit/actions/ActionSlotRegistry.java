@@ -34,10 +34,17 @@ public final class ActionSlotRegistry {
       new CommandParameter("auth_method", "string"), new CommandParameter("command", "string"),
       new CommandParameter("kicked_from", "string"), new CommandParameter("kick_reason", "string"),
       new CommandParameter("command_args", "string"), new CommandParameter("pack_status", "string"),
-      new CommandParameter("previous_locale", "string"), new CommandParameter("target_server", "string")
+      new CommandParameter("previous_locale", "string"), new CommandParameter("target_server", "string"),
+      // M33b
+      new CommandParameter("luckperms_changed_group", "string")
    );
    /** The only placeholder a trigger that runs for the proxy can use besides the built-in ones: it has no player. */
-   public static final List<CommandParameter> PROXY_TRIGGER_VARIABLES = List.of(new CommandParameter("trigger", "string"), new CommandParameter("server", "string"));
+   public static final List<CommandParameter> PROXY_TRIGGER_VARIABLES = List.of(new CommandParameter("trigger", "string"), new CommandParameter("server", "string"),
+      // M33e: Maintenance's events
+      new CommandParameter("maintenance_state", "string"), new CommandParameter("maintenance_server", "string"),
+      // M33g: LibertyBans' events
+      new CommandParameter("punish_type", "string"), new CommandParameter("punish_reason", "string"), new CommandParameter("punish_operator", "string"),
+      new CommandParameter("punish_duration", "string"), new CommandParameter("punished_name", "string"));
    /** What a failure or error handler can additionally read. */
    public static final List<CommandParameter> FAILURE_VARIABLES = List.of(
       new CommandParameter("failed_action", "string"),

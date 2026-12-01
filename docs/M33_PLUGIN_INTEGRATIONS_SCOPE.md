@@ -2,7 +2,13 @@
 
 **Status:** Drafted 2026-12-01. Every decision in section 11 was taken the same day: the owner agreed to each
 recommendation, except that nothing is proposed to the VeloAuth repository (decision 1). **M33a implemented
-2026-12-01** ([note](M33A_VELOAUTH_DESIGN.md), [acceptance](M33_ACCEPTANCE.md)); the rest is not started.
+2026-12-01** ([note](M33A_VELOAUTH_DESIGN.md), [acceptance](M33_ACCEPTANCE.md)); **M33b implemented 2026-12-01**
+(LuckPerms, on the shared `PluginApiIntegration`, [acceptance](M33_ACCEPTANCE.md)); **M33c implemented 2026-12-01**
+(Bedrock, see 5.4); **M33d implemented 2026-12-01** (MiniPlaceholders, see 5.5); **M33e implemented 2026-12-01** (Maintenance, see
+5.6); **M33f implemented 2026-12-01** (LimboAuth and AuthMeVelocity, see 5.2); **M33g implemented 2026-12-01**
+(LibertyBans, see 5.7); **M33h done 2026-12-01** (Wiki, Configuration Reference, README, acceptance record). Every
+part is in at code level and has a real-proxy scenario in `tools/check/real-proxy-acceptance.cjs`; what a person still
+has to try is in [M33_ACCEPTANCE.md](M33_ACCEPTANCE.md).
 **Milestone:** M33, following M32 (`1.7.0`, the public API) and `1.7.1`. It takes up the candidates
 [M16](M16_INTEGRATION_OVERHAUL_SCOPE.md) section M16d left for later: permission and group data, a placeholder bridge,
 Bedrock identity, and more login plugins.
@@ -156,6 +162,16 @@ Each one, only if its research note finds a proxy-side login event, gets:
 A plugin without such an event stays on `external_auth_success` through `/velocityconduit auth`, and the Wiki shows
 how to wire it.
 
+**As built (2026-12-01):**
+- **LimboAuth.** `limboauth_auth_success` comes from its `PostAuthorizationEvent` / `PostRegisterEvent` (`login`,
+  `register`). LimboAuth fires nothing when it lets a player through without a password, so its public
+  `needAuth(Player)` is asked as they reach a server: `session`, or `premium` for an online-mode account.
+- **AuthMeVelocity.** `authmevelocity_auth_success` comes from `ProxyLoginEvent` / `ProxyRegisterEvent`.
+- **How they are read.** Both are read by reflection (no API jar is published for either), through one
+  `LoginPluginIntegration`.
+- **Not done.** No separate `_register` / `_logout` events (`%auth_method%` says register). nLogin and JPremium could
+  not be checked (no public build to read) and stay on `/velocityconduit auth`.
+
 ### 5.3 LuckPerms (`luckperms`)
 
 | Kind | Name | Meaning |
@@ -180,6 +196,13 @@ how to wire it.
 
 There is no event: a Bedrock player is a `join` like anyone else, and `bedrock: true` filters it.
 
+**As built (2026-12-01):**
+- **One integration.** It has the id `bedrock` (Floodgate preferred, else Geyser), so the names do not depend on which
+  plugin answers. The placeholders are `%bedrock_device%`, `%bedrock_input%` and `%bedrock_username%` (instead of
+  `floodgate_…`), and the conditions are `bedrock` and `bedrock_linked`.
+- **Reflection.** Floodgate and Geyser publish their API only as snapshots (OpenCollab's repository has no release),
+  so by decision 2 they are read by reflection, through their API interfaces.
+
 ### 5.5 MiniPlaceholders (`miniplaceholders`), both directions
 
 1. **Theirs in our messages.** A `message`, `title`, `actionbar` or `broadcast` may use MiniPlaceholders tags
@@ -193,6 +216,14 @@ There is no event: a Bedrock player is a `join` like anyone else, and `bedrock: 
    Other plugins' MiniMessage text (tab lists, chat) can then show them. The expansion is registered at start-up when
    MiniPlaceholders is active and unregistered when the integration is off.
 
+**As built (2026-12-01):**
+- **Every placeholder exposed.** The expansion offers every `%placeholder%` of the registry (player ones as audience
+  placeholders, proxy ones as global), so `<velocityconduit_var:<name>>` is one of them. There is no separate
+  cooldown tag.
+- **Built against API 3.1.0.** It is the newest whose bytecode the release build's JDK 21 reads; 3.2.0 (Java 25) runs
+  it.
+- **Legacy texts unchanged.** A legacy `&` text never becomes MiniMessage because of one of their tags.
+
 ### 5.6 Maintenance (`maintenance`)
 
 | Kind | Name | Meaning |
@@ -201,6 +232,12 @@ There is no event: a Bedrock player is a `join` like anyone else, and `bedrock: 
 | condition | `maintenance: true \| false` | the whole network |
 | condition | `maintenance_server: <server>` | a backend in maintenance |
 | placeholder | `%maintenance_enabled%` | `true` / `false` |
+
+**As built (2026-12-01):**
+- **Events.** `maintenance_server_changed` was added beside `maintenance_changed` (Maintenance's API has both). The
+  events' value is `%maintenance_state%` (`on` / `off`), because a value may not share the placeholder's name.
+- **Conditions.** They also exist in `proxy_conditions`, and `%maintenance_servers%` was added.
+- **Unknown state.** When the state cannot be read, neither `true` nor `false` is met.
 
 ### 5.7 Punishments (`libertybans`, `litebans`)
 
@@ -213,6 +250,12 @@ There is no event: a Bedrock player is a `join` like anyone else, and `bedrock: 
   The target may be offline, so these are proxy events with the name as a value, not player events.
 - **Reason text:** the reason is typed by staff and shown verbatim. It is outside text, so it can never extend a
   console line.
+
+**As built (2026-12-01):**
+- **LibertyBans only.** LibertyBans is read through its Omnibus event bus by reflection: its API jar is not on a
+  repository this build can reach.
+- **LiteBans left out.** Its `Events.Listener` is an abstract class, which needs its API jar from JitPack at build
+  time, and the plugin cannot be run without a paid licence. It stays a candidate.
 
 ### 5.8 Later, only on demand (section 12)
 

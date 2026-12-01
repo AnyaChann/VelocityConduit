@@ -256,6 +256,8 @@ public final class ConditionRegistry {
       public Builder addBuiltIns() {
          this.addCore();
          com.bachcter.velocityconduit.integration.ProxyIntegration.declareConditions(this);
+         // M33: the built-in plugin integrations' conditions, at the end, as production adds them
+         com.bachcter.velocityconduit.integration.PluginApiIntegration.declareConditions(this);
          return this;
       }
 

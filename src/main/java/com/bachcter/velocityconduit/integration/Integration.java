@@ -9,8 +9,10 @@ import org.slf4j.Logger;
  *
  * <p>Life cycle, driven only by {@link IntegrationManager}: {@link #discover} (before the registries are built, so a
  * later milestone can contribute vocabulary), then {@link #start} for integrations that reported ACTIVE (once the
- * trigger runtime exists), then {@link #stop}. Implementations must not depend on another plugin at compile or load
- * time; they look it up by name, as {@link VeloAuthBridge} does.
+ * trigger runtime exists), then {@link #stop}. An implementation must load without the other plugin: it either looks
+ * it up by name ({@link VeloAuthBridge}), or (M33) compiles against its published API jar ({@code provided}, never
+ * shaded) and keeps every reference to it in a hook class that is loaded only once the plugin is found
+ * ({@link PluginApiIntegration}).
  */
 public interface Integration {
    /** M32c: ADDON is another plugin that adds vocabulary through VelocityConduit's API. */
@@ -43,11 +45,47 @@ public interface Integration {
    record Context(Object plugin, ProxyServer proxy, Logger logger) {
    }
 
+   /** M33: where an integration's own events go (a trigger event it declared in {@link #contribute}). */
+   interface Events {
+      Events NONE = new Events() {
+         @Override
+         public void player(com.bachcter.velocityconduit.triggers.TriggerType type, com.velocitypowered.api.proxy.Player player, java.util.Map<String, String> values) {
+         }
+
+         @Override
+         public void proxy(com.bachcter.velocityconduit.triggers.TriggerType type, java.util.Map<String, String> values) {
+         }
+      };
+
+      /** A player event happened: that player's triggers on it run, with the event's values. Never runs them on the caller's thread. */
+      void player(com.bachcter.velocityconduit.triggers.TriggerType type, com.velocitypowered.api.proxy.Player player, java.util.Map<String, String> values);
+
+      /** A proxy event happened: its triggers run once for the proxy. */
+      void proxy(com.bachcter.velocityconduit.triggers.TriggerType type, java.util.Map<String, String> values);
+
+      /** M33f: a login plugin reports a login: that source's login event runs, once per visit, with the method. */
+      default void login(com.bachcter.velocityconduit.triggers.TriggerType source, com.velocitypowered.api.proxy.Player player, String method) {
+      }
+   }
+
    /** Where an integration hands data to this plugin once it is running. */
-   record Services(VeloAuthBridge.Listener authenticated) {
+   record Services(VeloAuthBridge.Listener authenticated, Events events) {
+      public Services(VeloAuthBridge.Listener authenticated) {
+         this(authenticated, Events.NONE);
+      }
+
+      public Services {
+         events = events == null ? Events.NONE : events;
+      }
+
       /** The same services with the listener replaced (the manager wraps it per integration). */
       public Services withAuthenticated(VeloAuthBridge.Listener listener) {
-         return new Services(listener);
+         return new Services(listener, this.events);
+      }
+
+      /** M33: the same services with the event sink replaced (the manager gates it per integration). */
+      public Services withEvents(Events events) {
+         return new Services(this.authenticated, events);
       }
    }
 

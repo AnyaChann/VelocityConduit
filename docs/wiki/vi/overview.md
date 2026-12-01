@@ -43,7 +43,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 - [Kết nối](connecting): hết phiên, kết nối lại và lệnh kiểm tra kết nối.
 - [Sao lưu và khôi phục](backups): hoàn tác thay đổi một cách an toàn.
 - [Quy trình từng bước](workflows): hướng dẫn chi tiết cho từng tác vụ.
-- [Tích hợp](integrations): proxy, VeloAuth và điều gì xảy ra khi thiếu một tích hợp.
+- [Tích hợp](integrations): proxy, các plugin đăng nhập, LuckPerms, người chơi Bedrock, MiniPlaceholders, Maintenance, LibertyBans, và điều gì xảy ra khi thiếu một tích hợp.
 - [Ngôn ngữ và bản dịch](language): ngôn ngữ giao diện và cách thêm ngôn ngữ mới.
 
 Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện trigger, điều kiện và placeholder. Phần này được tạo ra từ chính plugin bạn đang chạy, nên luôn khớp với phiên bản đó:

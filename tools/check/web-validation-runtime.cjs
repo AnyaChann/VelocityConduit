@@ -836,17 +836,18 @@ setTimeout(function () {
       return entry.body.some(function (node) { return node && node.className === "wiki-ref-example"; });
     });
     check(withExample.length === catalogue.actionTypes.length, "60c. every action type shows its example");
-    // Only VeloAuth's login event needs an integration (the fixture is built with VeloAuth absent), so only it carries a note;
-    // the note is also shown on a copy whose kicked event needs one
+    // The events that need an integration (VeloAuth's and, M33, the other plugins' — the fixture is built with all of them
+    // absent) carry a note, and only they do; the note is also shown on a copy whose kicked event needs one
     var isNote = function (node) { return node && node.className === "wiki-note"; };
     var marked = JSON.parse(JSON.stringify(catalogue));
     marked.events.forEach(function (event) { if (event.id === "kicked") { event.requires = "fake"; event.needsName = "Fake"; event.needsState = "absent"; } });
     var events = I.referenceEntries("events", marked);
     var shipped = I.referenceEntries("events", catalogue);
     var noted = shipped.filter(function (entry) { return entry.body.some(isNote); }).map(function (entry) { return entry.id; });
+    var needing = catalogue.events.filter(function (event) { return event.requires; }).map(function (event) { return event.id; });
     check(events[0].group && events.some(function (entry) { return entry.id === "kicked" && entry.body.some(isNote); })
-        && noted.length === 1 && noted[0] === "veloauth_auth_success",
-      "60d. events come in their groups, and one that needs an absent integration carries a note (of the shipped events only VeloAuth's does)");
+        && noted.length === needing.length && needing.every(function (id) { return noted.indexOf(id) >= 0; }) && noted.indexOf("veloauth_auth_success") >= 0,
+      "60d. events come in their groups, and one that needs an absent integration carries a note (of the shipped events, exactly those that need one: " + noted.length + ")");
     // an event of an integration is listed under its source, so the two "Logins" groups are told apart
     var groups = shipped.map(function (entry) { return entry.group; });
     check(groups.some(function (g) { return /VeloAuth\W+Logins/.test(g); }) && groups.some(function (g) { return /Other login plugins\W+Logins/.test(g); }) && !groups.some(function (g) { return /Velocity proxy/.test(g); }),

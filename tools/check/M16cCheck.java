@@ -91,8 +91,12 @@ public final class M16cCheck {
       check(set.events().find("online_mode_auth_success").requires().isEmpty() && set.events().find("join").requires().isEmpty(), "online_mode_auth_success and join need no integration");
       check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().equals("auth_method")).allMatch(l -> l.requires().isEmpty()), "auth_method needs no integration");
       check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().equals("server_up")).allMatch(l -> l.requires().equals("proxy")), "M17F's server_up comes from the proxy integration");
-      check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> !l.id().equals("server_up")).allMatch(l -> l.requires().isEmpty()), "the other conditions need nothing");
-      check(set.placeholders().names().size() == 14, "a built-in set carries the six placeholders and M17F's eight");
+      // M33: the built-in plugin integrations' conditions need their integration
+      check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("luckperms_")).allMatch(l -> l.requires().equals("luckperms"))
+         && set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("bedrock")).allMatch(l -> l.requires().equals("bedrock"))
+         && set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("maintenance")).allMatch(l -> l.requires().equals("maintenance")), "M33's LuckPerms, Bedrock and Maintenance conditions need their integration");
+      check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> !l.id().equals("server_up") && !l.id().startsWith("luckperms_") && !l.id().startsWith("bedrock") && !l.id().startsWith("maintenance")).allMatch(l -> l.requires().isEmpty()), "the other conditions need nothing");
+      check(set.placeholders().names().size() == 14 + 9, "a built-in set carries the six placeholders, M17F's eight and M33's nine (LuckPerms four, Bedrock three, Maintenance two)");
    }
 
    private static final class Fake implements Integration {

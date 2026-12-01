@@ -29,7 +29,42 @@ public class M13F5Check {
    private static int passed;
    private static int failed;
 
-   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "chain");
+   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "chain",
+      // M33b: LuckPerms' events, after the core ones
+      "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
+      "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned");
+
+   /** The core events (up to chain): every combination of them is swept, as before M33. */
+   private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1);
+
+   /**
+    * The event combinations the sweeps cover: every combination of the core events and, M33, each plugin integration's
+    * event alone and paired with every other event. Every subset of all of them (2^27 and growing) would never end.
+    */
+   private static List<Set<String>> combinations() {
+      List<Set<String>> all = new ArrayList<>();
+      for (int mask = 1; mask < (1 << CORE_EVENT_IDS.size()); mask++) {
+         Set<String> events = new LinkedHashSet<>();
+         for (int bit = 0; bit < CORE_EVENT_IDS.size(); bit++) {
+            if ((mask & (1 << bit)) != 0) {
+               events.add(CORE_EVENT_IDS.get(bit));
+            }
+         }
+         all.add(events);
+      }
+
+      List<String> plugins = EVENT_IDS.subList(CORE_EVENT_IDS.size(), EVENT_IDS.size());
+      for (int i = 0; i < plugins.size(); i++) {
+         all.add(new LinkedHashSet<>(List.of(plugins.get(i))));
+         for (String other : EVENT_IDS) {
+            if (!other.equals(plugins.get(i)) && (CORE_EVENT_IDS.contains(other) || plugins.indexOf(other) > i)) {
+               all.add(new LinkedHashSet<>(List.of(plugins.get(i), other)));
+            }
+         }
+      }
+
+      return all;
+   }
 
    /** A valid sample value (YAML flow syntax) for every field that can be added to a trigger. */
    private static final Map<String, String> SAMPLES = new LinkedHashMap<>();
@@ -129,7 +164,7 @@ public class M13F5Check {
 
    private static void events() {
       TriggerEventRegistry registry = TriggerEventRegistry.builtIn();
-      check(registry.ids().equals(EVENT_IDS), "the display order is the registry's, with M17F's and M17i's events");
+      check(registry.ids().equals(EVENT_IDS), "the display order is the registry's, with M17F's and M17i's events, then M33's plugin integrations'");
       check(registry.validText().equals(TriggerType.validValues()), "the parser's valid-triggers text equals the runtime enum's");
       check(Arrays.stream(TriggerType.values()).filter(type -> !type.isPluginEvent()).allMatch(type -> registry.of(type) != null && registry.of(type).id().equals(type.id)),
          "every runtime tag is registered once, under its own id");
@@ -226,14 +261,7 @@ public class M13F5Check {
       TriggerEventRegistry registry = TriggerEventRegistry.builtIn();
       int checked = 0;
       List<String> offenders = new ArrayList<>();
-      for (int mask = 1; mask < (1 << EVENT_IDS.size()); mask++) {
-         Set<String> events = new LinkedHashSet<>();
-         for (int bit = 0; bit < EVENT_IDS.size(); bit++) {
-            if ((mask & (1 << bit)) != 0) {
-               events.add(EVENT_IDS.get(bit));
-            }
-         }
-
+      for (Set<String> events : combinations()) {
          if (!registry.resolve(events, null).resolved()) {
             continue;
          }
@@ -301,8 +329,8 @@ public class M13F5Check {
       // Every event combination is independent of the others and parsing touches no shared state, so the sweep runs on
       // every core; the results are gathered in combination order, so the counts and the offenders listed are exactly
       // those of a one-by-one sweep. It is the longest check of the suite (over a million parses).
-      List<SweepResult> results = java.util.stream.IntStream.range(1, 1 << EVENT_IDS.size()).parallel()
-         .mapToObj(M13F5Check::sweep)
+      List<SweepResult> results = combinations().parallelStream()
+         .map(M13F5Check::sweep)
          .toList();
       List<String> offenders = new ArrayList<>();
       int combos = 0;
@@ -324,19 +352,13 @@ public class M13F5Check {
    private record SweepResult(List<String> offenders, int combos, int probes) {
    }
 
-   /** One event combination (a bit mask over EVENT_IDS), with every scope and every field sample. */
-   private static SweepResult sweep(int mask) {
+   /** One event combination, with every scope and every field sample. */
+   private static SweepResult sweep(Set<String> events) {
       try {
          List<String> offenders = new ArrayList<>();
          int combos = 0;
          int probes = 0;
          String[] scopes = {null, "player", "proxy"};
-         Set<String> events = new LinkedHashSet<>();
-         for (int bit = 0; bit < EVENT_IDS.size(); bit++) {
-            if ((mask & (1 << bit)) != 0) {
-               events.add(EVENT_IDS.get(bit));
-            }
-         }
 
          for (String scope : scopes) {
             if (!TriggerEventRegistry.builtIn().resolve(events, scope).resolved()) {
@@ -383,7 +405,7 @@ public class M13F5Check {
 
          return new SweepResult(offenders, combos, probes);
       } catch (Exception e) {
-         throw new IllegalStateException("parity sweep failed for mask " + mask, e);
+         throw new IllegalStateException("parity sweep failed for " + events, e);
       }
    }
 

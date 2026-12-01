@@ -1104,6 +1104,203 @@
       "provides": [],
       "requires": "",
       "example": "welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome\"\n  then: [show-rules]\nshow-rules:\n  on: chain\n  actions:\n    - type: message\n      message: \"<white>Please read the rules with /rules.\""
+    },
+    {
+      "id": "luckperms_group_added",
+      "label": "A player gets a LuckPerms group",
+      "description": "When LuckPerms adds a group to a player who is online (lp user … parent add or set, or a promotion). %luckperms_changed_group% is the group. Needs LuckPerms.",
+      "group": "While playing",
+      "source": "LuckPerms",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "luckperms_changed_group"
+      ],
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "vip-welcome:\n  on: luckperms_group_added\n  conditions:\n    - luckperms_group: vip\n  actions:\n    - type: message\n      message: \"<gold>Welcome to %luckperms_changed_group%!\""
+    },
+    {
+      "id": "luckperms_group_removed",
+      "label": "A player loses a LuckPerms group",
+      "description": "When LuckPerms removes a group from a player who is online (lp user … parent remove, set or clear, or a demotion). %luckperms_changed_group% is the group. Needs LuckPerms.",
+      "group": "While playing",
+      "source": "LuckPerms",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "luckperms_changed_group"
+      ],
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "group-gone:\n  on: luckperms_group_removed\n  actions:\n    - type: message\n      message: \"<gray>You are no longer in %luckperms_changed_group%.\""
+    },
+    {
+      "id": "maintenance_changed",
+      "label": "Maintenance starts or ends",
+      "description": "When Maintenance turns maintenance mode on or off for the whole network. %maintenance_state% is on or off. Runs once for the proxy. Needs Maintenance.",
+      "group": "The network",
+      "source": "Maintenance",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "maintenance_state"
+      ],
+      "requires": "maintenance",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "maintenance-notice:\n  on: maintenance_changed\n  actions:\n    - type: broadcast\n      message: \"<yellow>Maintenance is now %maintenance_state%\""
+    },
+    {
+      "id": "maintenance_server_changed",
+      "label": "A server's maintenance starts or ends",
+      "description": "When Maintenance turns maintenance on or off for one backend server. %maintenance_server% is the server, %maintenance_state% on or off. Runs once for the proxy. Needs Maintenance.",
+      "group": "The network",
+      "source": "Maintenance",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "maintenance_server",
+        "maintenance_state"
+      ],
+      "requires": "maintenance",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "server-closed:\n  on: maintenance_server_changed\n  actions:\n    - type: broadcast\n      message: \"<gray>Maintenance on %maintenance_server% is now %maintenance_state%\""
+    },
+    {
+      "id": "limboauth_auth_success",
+      "label": "A player logs in with LimboAuth",
+      "description": "After a LimboAuth login (in its virtual server, before the player is sent on), or when LimboAuth lets the player through without a password, as they reach a server. %auth_method% is login, register, session (remembered) or premium. Once per visit. Needs LimboAuth.",
+      "group": "Logins",
+      "source": "LimboAuth",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "limboauth",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "limbo-welcome:\n  on: limboauth_auth_success\n  actions:\n    - type: message\n      message: \"<green>Signed in (%auth_method%)\""
+    },
+    {
+      "id": "authmevelocity_auth_success",
+      "label": "A player logs in with AuthMeVelocity",
+      "description": "When AuthMeVelocity reports that AuthMe, on a backend server, logged the player in or registered them. %auth_method% is login or register. Once per visit. Needs AuthMeVelocity.",
+      "group": "Logins",
+      "source": "AuthMeVelocity",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "authmevelocity",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "authme-welcome:\n  on: authmevelocity_auth_success\n  actions:\n    - type: message\n      message: \"<green>Welcome back, %player_name%\""
+    },
+    {
+      "id": "libertybans_punished",
+      "label": "A player is punished",
+      "description": "When LibertyBans issues a ban, mute, warn or kick. %punish_type%, %punish_reason%, %punish_operator%, %punish_duration% (or permanent) and %punished_name%. The player may be offline, so it runs once for the proxy. Needs LibertyBans.",
+      "group": "The network",
+      "source": "LibertyBans",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "punish_type",
+        "punish_reason",
+        "punish_operator",
+        "punish_duration",
+        "punished_name"
+      ],
+      "requires": "libertybans",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "ban-notice:\n  on: libertybans_punished\n  actions:\n    - type: broadcast\n      message: \"<red>%punished_name% got a %punish_type% (%punish_duration%): %punish_reason%\""
+    },
+    {
+      "id": "libertybans_pardoned",
+      "label": "A punishment is lifted",
+      "description": "When LibertyBans lifts a ban, mute or warn. The same values as libertybans_punished; %punish_operator% is who lifted it. Runs once for the proxy. Needs LibertyBans.",
+      "group": "The network",
+      "source": "LibertyBans",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "punish_type",
+        "punish_reason",
+        "punish_operator",
+        "punish_duration",
+        "punished_name"
+      ],
+      "requires": "libertybans",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "unban-notice:\n  on: libertybans_pardoned\n  actions:\n    - type: broadcast\n      message: \"<green>%punished_name%'s %punish_type% was lifted by %punish_operator%\""
     }
   ],
   "conditions": {
@@ -1299,6 +1496,96 @@
         "example": "conditions:\n  - server_up: survival"
       },
       {
+        "id": "luckperms_group",
+        "scope": "player",
+        "label": "is in LuckPerms group",
+        "negLabel": "is not in LuckPerms group",
+        "help": "the player is in the LuckPerms group (or in any group of a list), directly or through inheritance",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "luckperms",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - luckperms_group: [vip, mvp]"
+      },
+      {
+        "id": "luckperms_permission",
+        "scope": "player",
+        "label": "has LuckPerms permission",
+        "negLabel": "does not have LuckPerms permission",
+        "help": "LuckPerms gives the player the permission (or any permission of a list), with its contexts",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "luckperms",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - luckperms_permission: network.fly"
+      },
+      {
+        "id": "bedrock",
+        "scope": "player",
+        "label": "plays Bedrock Edition",
+        "negLabel": "plays Java Edition",
+        "help": "the player joined from Bedrock Edition (through Geyser), as Floodgate or Geyser says",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "bedrock",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - bedrock: true"
+      },
+      {
+        "id": "bedrock_linked",
+        "scope": "player",
+        "label": "has a linked Java account",
+        "negLabel": "has no linked Java account",
+        "help": "the Bedrock player's account is linked to a Java account",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "bedrock",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - bedrock: true\n  - bedrock_linked: false"
+      },
+      {
+        "id": "maintenance",
+        "scope": "player",
+        "label": "network is in maintenance",
+        "negLabel": "network is not in maintenance",
+        "help": "the whole network is in maintenance (Maintenance); false checks that it is not",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "maintenance",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - maintenance: false"
+      },
+      {
+        "id": "maintenance_server",
+        "scope": "player",
+        "label": "server is in maintenance",
+        "negLabel": "server is not in maintenance",
+        "help": "the backend server (or any server of a list) is in maintenance (Maintenance)",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "maintenance",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - maintenance_server: survival"
+      },
+      {
         "id": "online_players",
         "scope": "proxy",
         "label": "online players are",
@@ -1358,6 +1645,36 @@
         "requires": "proxy",
         "requiresName": "Velocity",
         "example": "proxy_conditions:\n  - server_up: [survival, creative]"
+      },
+      {
+        "id": "maintenance",
+        "scope": "proxy",
+        "label": "network is in maintenance",
+        "negLabel": "network is not in maintenance",
+        "help": "the whole network is in maintenance (Maintenance); false checks that it is not",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "maintenance",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "proxy_conditions:\n  - maintenance: true"
+      },
+      {
+        "id": "maintenance_server",
+        "scope": "proxy",
+        "label": "server is in maintenance",
+        "negLabel": "server is not in maintenance",
+        "help": "the backend server (or any server of a list) is in maintenance (Maintenance)",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "maintenance",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "proxy_conditions:\n  - maintenance_server: [survival, creative]"
       }
     ],
     "groups": [
@@ -1688,6 +2005,114 @@
       "requires": "proxy",
       "requiresName": "Velocity",
       "example": "message: \"Mods: %proxy_mods%\""
+    },
+    {
+      "id": "luckperms_group",
+      "token": "%luckperms_group%",
+      "scope": "player",
+      "description": "the player's primary group in LuckPerms",
+      "parameterised": false,
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"You are in %luckperms_group%\""
+    },
+    {
+      "id": "luckperms_prefix",
+      "token": "%luckperms_prefix%",
+      "scope": "player",
+      "description": "the player's prefix in LuckPerms, as plain text (its formatting codes removed)",
+      "parameterised": false,
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"%luckperms_prefix% %player_name% joined\""
+    },
+    {
+      "id": "luckperms_suffix",
+      "token": "%luckperms_suffix%",
+      "scope": "player",
+      "description": "the player's suffix in LuckPerms, as plain text (its formatting codes removed)",
+      "parameterised": false,
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"%player_name% %luckperms_suffix%\""
+    },
+    {
+      "id": "luckperms_meta",
+      "token": "%luckperms_meta:<argument>%",
+      "scope": "player",
+      "description": "a meta value of the player in LuckPerms, with the meta key after the colon (%luckperms_meta:rank-color%), as plain text",
+      "parameterised": true,
+      "requires": "luckperms",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Your rank colour is %luckperms_meta:rank-color%\""
+    },
+    {
+      "id": "bedrock_device",
+      "token": "%bedrock_device%",
+      "scope": "player",
+      "description": "the device of a Bedrock player (Android, iOS, Windows …), as Floodgate or Geyser names it; empty for a Java player",
+      "parameterised": false,
+      "requires": "bedrock",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Playing on %bedrock_device%\""
+    },
+    {
+      "id": "bedrock_input",
+      "token": "%bedrock_input%",
+      "scope": "player",
+      "description": "how a Bedrock player plays: keyboard_mouse, touch, controller or vr; empty for a Java player",
+      "parameterised": false,
+      "requires": "bedrock",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Controls: %bedrock_input%\""
+    },
+    {
+      "id": "bedrock_username",
+      "token": "%bedrock_username%",
+      "scope": "player",
+      "description": "a Bedrock player's own (Xbox) name, without the prefix Floodgate adds; empty for a Java player",
+      "parameterised": false,
+      "requires": "bedrock",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Welcome, %bedrock_username%\""
+    },
+    {
+      "id": "maintenance_enabled",
+      "token": "%maintenance_enabled%",
+      "scope": "proxy",
+      "description": "true while the network is in maintenance (Maintenance), false otherwise",
+      "parameterised": false,
+      "requires": "maintenance",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Maintenance: %maintenance_enabled%\""
+    },
+    {
+      "id": "maintenance_servers",
+      "token": "%maintenance_servers%",
+      "scope": "proxy",
+      "description": "the backend servers in maintenance (Maintenance), separated by commas",
+      "parameterised": false,
+      "requires": "maintenance",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Closed for maintenance: %maintenance_servers%\""
     }
   ],
   "values": [
@@ -1792,6 +2217,93 @@
         "server_connect"
       ],
       "example": "message: \"%target_server% is closed right now\""
+    },
+    {
+      "id": "luckperms_changed_group",
+      "token": "%luckperms_changed_group%",
+      "group": "event",
+      "description": "the LuckPerms group that was added or removed (luckperms_group_added, luckperms_group_removed)",
+      "events": [
+        "luckperms_group_added",
+        "luckperms_group_removed"
+      ],
+      "example": "message: \"You are now in %luckperms_changed_group%\""
+    },
+    {
+      "id": "maintenance_state",
+      "token": "%maintenance_state%",
+      "group": "event",
+      "description": "on when maintenance was turned on, off when it was turned off (maintenance_changed, maintenance_server_changed)",
+      "events": [
+        "maintenance_changed",
+        "maintenance_server_changed"
+      ],
+      "example": "message: \"Maintenance is now %maintenance_state%\""
+    },
+    {
+      "id": "maintenance_server",
+      "token": "%maintenance_server%",
+      "group": "event",
+      "description": "the backend server whose maintenance changed (maintenance_server_changed)",
+      "events": [
+        "maintenance_server_changed"
+      ],
+      "example": "message: \"%maintenance_server% maintenance changed\""
+    },
+    {
+      "id": "punish_type",
+      "token": "%punish_type%",
+      "group": "event",
+      "description": "ban, mute, warn or kick (libertybans_punished, libertybans_pardoned)",
+      "events": [
+        "libertybans_punished",
+        "libertybans_pardoned"
+      ],
+      "example": "message: \"A %punish_type% was issued\""
+    },
+    {
+      "id": "punish_reason",
+      "token": "%punish_reason%",
+      "group": "event",
+      "description": "the reason staff gave, as plain text (libertybans_punished, libertybans_pardoned)",
+      "events": [
+        "libertybans_punished",
+        "libertybans_pardoned"
+      ],
+      "example": "message: \"Reason: %punish_reason%\""
+    },
+    {
+      "id": "punish_operator",
+      "token": "%punish_operator%",
+      "group": "event",
+      "description": "who issued the punishment, or who lifted it (libertybans_pardoned); console for the console",
+      "events": [
+        "libertybans_punished",
+        "libertybans_pardoned"
+      ],
+      "example": "message: \"By %punish_operator%\""
+    },
+    {
+      "id": "punish_duration",
+      "token": "%punish_duration%",
+      "group": "event",
+      "description": "how long it lasts (7d, 2h 30m) or permanent (libertybans_punished, libertybans_pardoned)",
+      "events": [
+        "libertybans_punished",
+        "libertybans_pardoned"
+      ],
+      "example": "message: \"For %punish_duration%\""
+    },
+    {
+      "id": "punished_name",
+      "token": "%punished_name%",
+      "group": "event",
+      "description": "the punished player's name (libertybans_punished, libertybans_pardoned)",
+      "events": [
+        "libertybans_punished",
+        "libertybans_pardoned"
+      ],
+      "example": "message: \"%punished_name% was punished\""
     },
     {
       "id": "server",

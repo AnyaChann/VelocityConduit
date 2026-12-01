@@ -91,7 +91,8 @@ public final class ExecutionContext {
     * arguments and names can therefore never activate Legacy/MiniMessage formatting in the value being substituted.
     */
    public Component format(String template, List<CommandParameter> parameters) {
-      Component result = Usefuls.serializeColours(template);
+      // M33d: for the player, another plugin's tags (MiniPlaceholders) are resolved too; values still go in as literal text
+      Component result = Usefuls.serializeColours(template, this.player);
       for (CommandParameter parameter : parameters) {
          result = replaceLiteral(result, "%" + parameter.name + "%", this.argument(parameter.name));
       }
@@ -176,7 +177,9 @@ public final class ExecutionContext {
    }
 
    /** Trigger values that come from what the player typed or the client sent; the other trigger values are the proxy's. */
-   private static final java.util.Set<String> PLAYER_TRIGGER_VALUES = java.util.Set.of("command_args", "failed_command", "previous_locale");
+   private static final java.util.Set<String> PLAYER_TRIGGER_VALUES = java.util.Set.of("command_args", "failed_command", "previous_locale",
+      // M33g: what staff typed into LibertyBans (a reason, the target's name) may hold anything
+      "punish_reason", "punished_name");
 
    private Filled fill(String template, List<CommandParameter> parameters, boolean console) {
       if (template == null || template.indexOf('%') < 0) {

@@ -4,15 +4,28 @@
 //   example   (default) the public API (M32): tools/example-addon's action, event, placeholder and condition, with its
 //             integration on and then off; Velocity 3.5.1 by default
 //   veloauth  M33a: VeloAuth as published on Modrinth, followed through its auth server: no login before /register,
-//             veloauth_auth_success once per visit with %auth_method% offline, again on the next visit (a session),
-//             not twice after /logout and /login; Velocity 4.3.1 by default (VeloAuth needs it)
+//             veloauth_auth_success once per visit with %auth_method% offline, again on the next visit, not twice when
+//             the player moves on in the same visit; Velocity 4.3.1 by default (VeloAuth needs it)
+//   luckperms M33b: LuckPerms from Modrinth: its placeholders, the luckperms_group condition and the group events, with
+//             groups changed by LuckPerms' own console command
+//   bedrock   M33c: Floodgate (or, with VC_BEDROCK_WITH=geyser, Geyser alone) from GeyserMC: the integration binds to
+//             it and a Java player reads as one (a bot cannot play Bedrock)
+//   miniplaceholders  M33d: MiniPlaceholders from Modrinth: a message tag resolved through it, answered by the expansion
+//             this plugin registers with it (both ways at once)
+//   maintenance  M33e: kennytv's Maintenance from Modrinth: maintenance on and off, for the network and one server,
+//             through its own console command
+//   limboauth M33f: LimboAuth (with LimboAPI) from Modrinth: no login without one; /register, a remembered visit and,
+//             after a restart, /login each run limboauth_auth_success once, with register, session and login
+//   authmevelocity  M33f: AuthMeVelocity from Modrinth binds (a login needs AuthMe on a Paper backend: for a person)
+//   libertybans  M33g: LibertyBans from Modrinth: warn, a timed ban and unban from its console commands run
+//             libertybans_punished and libertybans_pardoned with their values
 //
-// Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and VeloAuth (checksums verified) and opens
-// local ports.
+// Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
+// downloads its own libraries on its first start) and opens local ports.
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -20,8 +33,9 @@
 // Environment (all optional):
 //   VC_REAL_PROXY_DIR       working folder, outside the repository (default: <os tmp>/vc-real-proxy); downloads are
 //                           kept in its cache/, each run starts a fresh run/ with the logs
-//   VC_VELOCITY_VERSION     Velocity to download from PaperMC (default: 3.5.1, or 4.3.1 for veloauth), its newest build
+//   VC_VELOCITY_VERSION     Velocity to download from PaperMC (default: 3.5.1, or 4.3.1 for veloauth, maintenance and limboauth)
 //   VC_VELOAUTH_VERSION     VeloAuth version on Modrinth (default: its newest release)
+//   VC_LUCKPERMS_VERSION    LuckPerms version on Modrinth, as Modrinth names it (default: its newest release)
 //   VC_BOT_VERSION          Minecraft version the bot speaks (default 1.21.4)
 //   VC_PROXY_PORT / VC_BACKEND_PORT   local ports (default 25599 / 30066; the veloauth scenario also uses the next two)
 // Exit code: 0 every check passed, 1 a check failed, 2 something to set up first.
@@ -32,7 +46,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
-const SCENARIOS = ['example', 'veloauth'];
+const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -43,7 +57,9 @@ const LIMBO = path.join(RUN, 'limbo');
 const AUTH_LIMBO = path.join(RUN, 'limbo-auth');
 const SURVIVAL_LIMBO = path.join(RUN, 'limbo-survival');
 const DATA = path.join(PROXY, 'plugins', 'velocityconduit');
-const VELOCITY_VERSION = process.env.VC_VELOCITY_VERSION || (SCENARIO === 'veloauth' ? '4.3.1' : '3.5.1');
+// VeloAuth, Maintenance 5.1 and LimboAPI 1.2 need Velocity 4 (on 3.5.1 Maintenance 5.1 does not load, it is built for
+// Adventure 5, and LimboAPI asks for a newer Velocity)
+const VELOCITY_VERSION = process.env.VC_VELOCITY_VERSION || (['veloauth', 'maintenance', 'limboauth'].includes(SCENARIO) ? '4.3.1' : '3.5.1');
 const BOT_VERSION = process.env.VC_BOT_VERSION || '1.21.4';
 const PROXY_PORT = Number(process.env.VC_PROXY_PORT || 25599);
 const BACKEND_PORT = Number(process.env.VC_BACKEND_PORT || 30066);
@@ -100,16 +116,40 @@ async function velocityJar() {
 }
 
 /** VeloAuth from Modrinth: the newest release (or VC_VELOAUTH_VERSION), its primary file, sha512 as Modrinth lists it. */
-async function veloAuthJar() {
-  const response = await fetch('https://api.modrinth.com/v2/project/veloauth/version?loaders=%5B%22velocity%22%5D');
-  if (!response.ok) throw new Error(`VeloAuth: HTTP ${response.status} from Modrinth`);
+/**
+ * A Velocity plugin from Modrinth: its newest release (or the version `wanted`; `*` takes the newest of any kind, for a
+ * plugin that only publishes betas), its primary file, sha512 as Modrinth lists it.
+ */
+async function modrinthJar(project, label, wanted) {
+  const response = await fetch(`https://api.modrinth.com/v2/project/${project}/version?loaders=%5B%22velocity%22%5D`);
+  if (!response.ok) throw new Error(`${label}: HTTP ${response.status} from Modrinth`);
   const versions = await response.json();
-  const wanted = process.env.VC_VELOAUTH_VERSION;
-  const version = versions.find((v) => (wanted ? v.version_number === wanted : v.version_type === 'release'));
-  if (!version) throw new Error(`VeloAuth ${wanted || 'release'} is not on Modrinth`);
+  const version = versions.find((v) => (wanted === '*' ? true : wanted ? v.version_number === wanted : v.version_type === 'release'));
+  if (!version) throw new Error(`${label} ${wanted || 'release'} is not on Modrinth`);
   const file = version.files.find((f) => f.primary) || version.files[0];
-  console.log(`-- VeloAuth ${version.version_number} (${file.filename})`);
-  return { version: version.version_number, jar: await download(file.url, path.join(CACHE, `veloauth-${version.version_number}.jar`), file.hashes.sha512, 'sha512') };
+  console.log(`-- ${label} ${version.version_number} (${file.filename})`);
+  return { version: version.version_number, jar: await download(file.url, path.join(CACHE, `${project}-${version.version_number}.jar`), file.hashes.sha512, 'sha512') };
+}
+
+const veloAuthJar = () => modrinthJar('veloauth', 'VeloAuth', process.env.VC_VELOAUTH_VERSION);
+const luckPermsJar = () => modrinthJar('luckperms', 'LuckPerms', process.env.VC_LUCKPERMS_VERSION);
+const miniPlaceholdersJar = () => modrinthJar('miniplaceholders', 'MiniPlaceholders', process.env.VC_MINIPLACEHOLDERS_VERSION);
+const maintenanceJar = () => modrinthJar('maintenance', 'Maintenance', process.env.VC_MAINTENANCE_VERSION);
+// Elytrium publishes LimboAPI and LimboAuth as betas on Modrinth; the last "release" of LimboAPI does not run on Velocity 4
+const limboApiJar = () => modrinthJar('limboapi', 'LimboAPI', process.env.VC_LIMBOAPI_VERSION || '*');
+const limboAuthJar = () => modrinthJar('limboauth', 'LimboAuth', process.env.VC_LIMBOAUTH_VERSION || '*');
+const authMeVelocityJar = () => modrinthJar('authmevelocity', 'AuthMeVelocity', process.env.VC_AUTHMEVELOCITY_VERSION);
+const libertyBansJar = () => modrinthJar('libertybans', 'LibertyBans', process.env.VC_LIBERTYBANS_VERSION);
+
+/** Floodgate or Geyser for Velocity from GeyserMC's download API (not on Modrinth for Velocity): the newest build, sha256 as listed. */
+async function geyserMcJar(project) {
+  const response = await fetch(`https://download.geysermc.org/v2/projects/${project}/versions/latest/builds/latest`);
+  if (!response.ok) throw new Error(`${project}: HTTP ${response.status} from GeyserMC`);
+  const build = await response.json();
+  const file = build.downloads.velocity;
+  console.log(`-- ${project} ${build.version} build ${build.build}`);
+  const url = `https://download.geysermc.org/v2/projects/${project}/versions/${build.version}/builds/${build.build}/downloads/velocity`;
+  return { version: build.version, jar: await download(url, path.join(CACHE, `${project}-velocity-${build.version}-${build.build}.jar`), file.sha256) };
 }
 
 // ---- what is tested ---------------------------------------------------------------------------------------------------
@@ -469,6 +509,392 @@ async function veloAuthScenario(plugin, procs) {
   check(!/observe|Could not ask VeloAuth/i.test(proxy.text), 'no error while asking VeloAuth about its auth server');
 }
 
+// ---- scenario: LuckPerms (M33b) -----------------------------------------------------------------------------------------
+
+const LUCKPERMS_TRIGGERS = [
+  'triggers:',
+  '  lp-show:',
+  '    on: join',
+  '    actions:',
+  '      - type: message',
+  '        message: "lp group=%luckperms_group% prefix=[%luckperms_prefix%] meta=[%luckperms_meta:rank-color%]"',
+  '  lp-vip:',
+  '    on: join',
+  '    conditions:',
+  '      - luckperms_group: vip',
+  '    actions:',
+  '      - type: message',
+  '        message: "lp is-vip"',
+  '  lp-added:',
+  '    on: luckperms_group_added',
+  '    actions:',
+  '      - type: message',
+  '        message: "lp added=%luckperms_changed_group%"',
+  '  lp-removed:',
+  '    on: luckperms_group_removed',
+  '    actions:',
+  '      - type: message',
+  '        message: "lp removed=%luckperms_changed_group%"',
+  '',
+].join('\n');
+const lpLines = (chat) => chat.filter((m) => m.startsWith('lp '));
+
+async function luckPermsScenario(plugin, procs) {
+  const luckPerms = await luckPermsJar();
+  await prepareProxy([plugin.jar, luckPerms.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'luckperms.yaml'), LUCKPERMS_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  const proxy = startProxy('proxy-luckperms.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and LuckPerms');
+  const version = luckPerms.version.replace(/^v/, '').replace(/-velocity$/, '');
+  console.log('   start-up lines about LuckPerms:\n' + linesAbout(proxy.text, /\[OK\] LuckPerms|LuckPerms[^\n]*(active|incompatible|not installed)/i));
+  check(new RegExp(`\\[OK\\] LuckPerms ${version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: LuckPerms ${version} is active`);
+  check(!/Integration LuckPerms|LuckPerms: a call failed/.test(proxy.text), 'no integration error at start-up');
+
+  // a group with a prefix and a meta value, made with LuckPerms' own console command
+  await consoleCommand(proxy, 'lpv creategroup vip', 4000);
+  await consoleCommand(proxy, 'lpv group vip meta setprefix 100 "&6[VIP]"', 3000);
+  await consoleCommand(proxy, 'lpv group vip meta set rank-color gold', 3000);
+
+  // 1. a new player: the default group; then a group added and removed while they are online
+  const first = await visit('first visit', {
+    script: async (bot, chat) => {
+      await sleep(3000);
+      await consoleCommand(proxy, `lpv user ${BOT} parent add vip`, 4000);
+      await consoleCommand(proxy, `lpv user ${BOT} parent remove vip`, 4000);
+    },
+  });
+  check(first.joined, 'the bot joins', first.problem);
+  check(lpLines(first.chat).includes('lp group=default prefix=[] meta=[]'), 'placeholders for a new player: group default, no prefix, no meta', JSON.stringify(lpLines(first.chat)));
+  check(!lpLines(first.chat).includes('lp is-vip'), 'luckperms_group: vip is not met for them');
+  check(lpLines(first.chat).includes('lp added=vip'), 'lpv user … parent add vip runs luckperms_group_added with the group');
+  check(lpLines(first.chat).includes('lp removed=vip'), 'lpv user … parent remove vip runs luckperms_group_removed');
+
+  // 2. set while they are away: no event; on the next visit everything reads vip
+  const offlineMark = proxy.mark();
+  await consoleCommand(proxy, `lpv user ${BOT} parent set vip`, 5000);
+  const second = await visit('second visit');
+  check(second.joined, 'the bot comes back', second.problem);
+  check(!lpLines(second.chat).some((m) => m.startsWith('lp added=') || m.startsWith('lp removed=')), 'a change while the player is offline runs no event');
+  check(lpLines(second.chat).includes('lp group=vip prefix=[[VIP]] meta=[gold]'),
+    'the next visit: %luckperms_group% vip, %luckperms_prefix% as plain text, %luckperms_meta:rank-color% gold', JSON.stringify(lpLines(second.chat)));
+  check(lpLines(second.chat).includes('lp is-vip'), 'luckperms_group: vip is met (vip through the condition)');
+  check(!/LuckPerms: a call failed|Integration LuckPerms/.test(proxy.text.slice(offlineMark)), 'no integration error during the run');
+  await consoleCommand(proxy, 'velocityconduit integrations info luckperms', 3000);
+}
+
+// ---- scenario: Bedrock players, Floodgate (M33c) -------------------------------------------------------------------------
+
+const BEDROCK_TRIGGERS = [
+  'triggers:',
+  '  bd-java:',
+  '    on: join',
+  '    conditions:',
+  '      - bedrock: false',
+  '    actions:',
+  '      - type: message',
+  '        message: "bd java"',
+  '  bd-bedrock:',
+  '    on: join',
+  '    conditions:',
+  '      - bedrock: true',
+  '    actions:',
+  '      - type: message',
+  '        message: "bd bedrock"',
+  '  bd-show:',
+  '    on: join',
+  '    actions:',
+  '      - type: message',
+  '        message: "bd device=[%bedrock_device%] input=[%bedrock_input%] name=[%bedrock_username%]"',
+  '',
+].join('\n');
+
+// A bot speaks Java Edition only: this proves the binding to the real Floodgate and the Java side of every answer; a
+// Bedrock client is for a person (docs/M33_ACCEPTANCE.md).
+async function bedrockScenario(plugin, procs) {
+  // VC_BEDROCK_WITH=geyser runs Geyser alone instead of Floodgate (Geyser also listens for Bedrock clients on UDP 19132)
+  const source = process.env.VC_BEDROCK_WITH === 'geyser' ? 'Geyser' : 'Floodgate';
+  const bedrockPlugin = await geyserMcJar(source === 'Geyser' ? 'geyser' : 'floodgate');
+  await prepareProxy([plugin.jar, bedrockPlugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'bedrock.yaml'), BEDROCK_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  const proxy = startProxy('proxy-bedrock.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), `Velocity starts with VelocityConduit and ${source}`);
+  console.log('   start-up lines about Bedrock:\n' + linesAbout(proxy.text, /Bedrock \(Floodgate or Geyser\)/));
+  check(new RegExp(`\\[OK\\] Bedrock \\(Floodgate or Geyser\\) [^\\n]*: active, through ${source}`).test(proxy.text), `start-up: the Bedrock integration is active, through ${source}`);
+  const visitResult = await visit('a Java player');
+  check(visitResult.joined, 'the (Java) bot joins', visitResult.problem);
+  const lines = visitResult.chat.filter((m) => m.startsWith('bd '));
+  check(lines.includes('bd java') && !lines.includes('bd bedrock'), `${source} says the bot is not a Bedrock player: bedrock: false is met, bedrock: true is not`, JSON.stringify(lines));
+  check(lines.includes('bd device=[] input=[] name=[]'), 'its Bedrock placeholders are empty for a Java player');
+  check(!/Bedrock \(Floodgate or Geyser\): a call failed|Integration Bedrock/.test(proxy.text), `no error while asking ${source}`);
+  await consoleCommand(proxy, 'velocityconduit integrations info bedrock', 3000);
+}
+
+// ---- scenario: MiniPlaceholders (M33d) ----------------------------------------------------------------------------------
+
+const MINIPLACEHOLDERS_TRIGGERS = [
+  'triggers:',
+  '  mp-show:',
+  '    on: join',
+  '    actions:',
+  '      - type: message',
+  '        message: "mp name=<velocityconduit_player_name> literal=%player_name%"',
+  '  mp-legacy:',
+  '    on: join',
+  '    actions:',
+  '      - type: message',
+  '        message: "&7mp legacy <velocityconduit_player_name>"',
+  '',
+].join('\n');
+
+// Both ways at once: this plugin's message asks MiniPlaceholders for <velocityconduit_player_name>, which MiniPlaceholders
+// answers through the expansion this plugin registered with it.
+async function miniPlaceholdersScenario(plugin, procs) {
+  const mini = await miniPlaceholdersJar();
+  await prepareProxy([plugin.jar, mini.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'miniplaceholders.yaml'), MINIPLACEHOLDERS_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  const proxy = startProxy('proxy-miniplaceholders.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and MiniPlaceholders');
+  console.log('   start-up lines about MiniPlaceholders:\n' + linesAbout(proxy.text, /\[OK\] MiniPlaceholders|MiniPlaceholders[^\n]*(incompatible|not installed)/i));
+  check(/\[OK\] MiniPlaceholders [^\n]*: active, both ways/.test(proxy.text), `start-up: MiniPlaceholders ${mini.version} is active, both ways`);
+  const result = await visit('a player');
+  check(result.joined, 'the bot joins', result.problem);
+  const lines = result.chat.filter((m) => m.startsWith('mp '));
+  check(lines.includes(`mp name=${BOT} literal=${BOT}`),
+    'a message tag <velocityconduit_player_name> is resolved by MiniPlaceholders, through the expansion VelocityConduit registered', JSON.stringify(lines));
+  check(lines.includes(`mp legacy <velocityconduit_player_name>`), 'a legacy (&) text keeps such a tag as text');
+  check(!/MiniPlaceholders: a call failed|Integration MiniPlaceholders/.test(proxy.text), 'no error while working with MiniPlaceholders');
+  await consoleCommand(proxy, 'velocityconduit integrations info miniplaceholders', 3000);
+}
+
+// ---- scenario: Maintenance (M33e) ---------------------------------------------------------------------------------------
+
+const MAINTENANCE_TRIGGERS = [
+  'triggers:',
+  '  mt-changed:',
+  '    on: maintenance_changed',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "mt network=%maintenance_state%"',
+  '  mt-server:',
+  '    on: maintenance_server_changed',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "mt server=%maintenance_server% state=%maintenance_state%"',
+  '  mt-join:',
+  '    on: join',
+  '    actions:',
+  '      - type: message',
+  '        message: "mt join enabled=%maintenance_enabled% servers=[%maintenance_servers%]"',
+  '  mt-closed:',
+  '    on: join',
+  '    conditions:',
+  '      - maintenance_server: survival',
+  '    actions:',
+  '      - type: message',
+  '        message: "mt survival-closed"',
+  '',
+].join('\n');
+const mtLines = (chat) => chat.filter((m) => m.startsWith('mt '));
+
+async function maintenanceScenario(plugin, procs) {
+  const maintenance = await maintenanceJar();
+  await prepareProxy([plugin.jar, maintenance.jar]);
+  // survival is a second name for the backend, for Maintenance's per-server mode
+  patchVelocityToml({ lobby: BACKEND_PORT, survival: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'maintenance.yaml'), MAINTENANCE_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  const proxy = startProxy('proxy-maintenance.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and Maintenance');
+  console.log('   start-up lines about Maintenance:\n' + linesAbout(proxy.text, /\[OK\] Maintenance|Maintenance[^\n]*(incompatible|not installed)/i));
+  check(new RegExp(`\\[OK\\] Maintenance ${maintenance.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: Maintenance ${maintenance.version} is active`);
+  const first = await visit('first visit', {
+    script: async () => {
+      await sleep(3000);
+      // whitelisted while online (an offline-mode name is only known to Maintenance then), so maintenance does not kick it
+      await consoleCommand(proxy, `maintenance add ${BOT}`, 3000);
+      await consoleCommand(proxy, 'maintenance on', 4000);
+      await consoleCommand(proxy, 'maintenance off', 4000);
+      await consoleCommand(proxy, 'maintenance on survival', 4000);
+    },
+  });
+  check(first.joined && !first.problem, 'the bot joins and stays (whitelisted)', first.problem);
+  const lines = mtLines(first.chat);
+  // Maintenance's default config already lists a sample server in maintenance
+  const before = (lines.find((m) => m.startsWith('mt join enabled=false servers=[')) || '').replace(/^mt join enabled=false servers=\[|\]$/g, '');
+  check(lines.some((m) => m.startsWith('mt join enabled=false servers=[')) && !before.split(', ').includes('survival'),
+    `on join: %maintenance_enabled% false, %maintenance_servers% as Maintenance lists them (${before || 'none'})`, JSON.stringify(lines));
+  check(lines.includes('mt network=on') && lines.includes('mt network=off'), 'maintenance on / off runs maintenance_changed with on, then off');
+  check(lines.includes('mt server=survival state=on'), 'maintenance on survival runs maintenance_server_changed with the server');
+
+  const second = await visit('second visit');
+  const again = mtLines(second.chat);
+  const listed = (again.find((m) => m.startsWith('mt join enabled=false servers=[')) || '').replace(/^mt join enabled=false servers=\[|\]$/g, '').split(', ');
+  check(listed.includes('survival'), 'the next visit: %maintenance_servers% now lists survival', JSON.stringify(again));
+  check(again.includes('mt survival-closed'), 'and maintenance_server: survival is met');
+  check(!/Maintenance: a call failed|Integration Maintenance/.test(proxy.text), 'no error while working with Maintenance');
+  await consoleCommand(proxy, 'maintenance off survival', 3000);
+}
+
+// ---- scenario: LimboAuth (M33f) -----------------------------------------------------------------------------------------
+
+const LIMBOAUTH_TRIGGERS = [
+  'triggers:',
+  '  la-login:',
+  '    on: limboauth_auth_success',
+  '    actions:',
+  '      - type: message',
+  '        message: "la method=%auth_method%"',
+  '',
+].join('\n');
+const laLines = (chat) => chat.filter((m) => m.startsWith('la method='));
+
+async function limboAuthScenario(plugin, procs) {
+  const limboApi = await limboApiJar();
+  const limboAuth = await limboAuthJar();
+  await prepareProxy([plugin.jar, limboApi.jar, limboAuth.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const config = path.join(PROXY, 'plugins', 'limboauth', 'config.yml');
+  check(fs.existsSync(config), 'LimboAuth wrote its config.yml on the first start');
+  // every player counts as offline: no premium lookup sends the bot's name to Mojang
+  fs.writeFileSync(config, fs.readFileSync(config, 'utf8').replace(/^(\s*force-offline-mode:) false/m, '$1 true'));
+  check(/^\s*force-offline-mode: true/m.test(fs.readFileSync(config, 'utf8')), "LimboAuth's premium lookups are off for the test (force-offline-mode)");
+  fs.writeFileSync(path.join(DATA, 'triggers', 'limboauth.yaml'), LIMBOAUTH_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  let proxy = startProxy('proxy-limboauth.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit, LimboAPI and LimboAuth');
+  check(new RegExp(`\\[OK\\] LimboAuth ${limboAuth.version.replace(/\./g, '\\.')}: active`).test(proxy.text)
+    || /\[OK\] LimboAuth [^\n]*: active/.test(proxy.text), 'start-up: LimboAuth is active');
+
+  const stranger = await visit('never logs in', { username: BOT + 'x', script: () => sleep(8000) });
+  check(stranger.joined && laLines(stranger.chat).length === 0, 'a player who never logs in: no limboauth_auth_success', JSON.stringify(stranger.chat.slice(0, 4)));
+
+  const register = await visit('register', {
+    script: async (bot, chat) => {
+      await sleep(3000);
+      bot.chat(`/register ${PASSWORD} ${PASSWORD}`);
+      const end = Date.now() + 15000;
+      while (Date.now() < end && laLines(chat).length === 0) await sleep(250);
+      await sleep(3000);
+    },
+  });
+  check(register.joined, 'the bot joins through LimboAuth', register.problem);
+  check(laLines(register.chat).length === 1 && laLines(register.chat)[0] === 'la method=register',
+    '/register: limboauth_auth_success runs once, %auth_method% register', JSON.stringify(laLines(register.chat)));
+
+  // LimboAuth remembers the login (same name and address) until it restarts: it lets the bot straight through
+  const remembered = await visit('remembered visit', { script: () => sleep(7000) });
+  check(remembered.joined, 'the bot comes back', remembered.problem);
+  check(laLines(remembered.chat).length === 1 && laLines(remembered.chat)[0] === 'la method=session',
+    'LimboAuth remembers it and lets it through without a password: limboauth_auth_success once, %auth_method% session', JSON.stringify(laLines(remembered.chat)));
+  check(!/LimboAuth: a call failed|Integration LimboAuth/.test(proxy.text), 'no error while reading LimboAuth');
+  await consoleCommand(proxy, 'velocityconduit history', 3000);
+
+  // a restart makes LimboAuth forget it: /login
+  await proxy.stop('end');
+  proxy = startProxy('proxy-limboauth-2.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts again (LimboAuth forgets remembered logins)');
+  const login = await visit('login after a restart', {
+    script: async (bot, chat) => {
+      await sleep(3000);
+      bot.chat(`/login ${PASSWORD}`);
+      const end = Date.now() + 15000;
+      while (Date.now() < end && laLines(chat).length === 0) await sleep(250);
+      await sleep(3000);
+    },
+  });
+  check(login.joined, 'the bot joins again', login.problem);
+  check(laLines(login.chat).length === 1 && laLines(login.chat)[0] === 'la method=login',
+    '/login: limboauth_auth_success runs once, %auth_method% login (not also session as it reaches the server)', JSON.stringify(laLines(login.chat)));
+  check(!/LimboAuth: a call failed|Integration LimboAuth/.test(proxy.text), 'no error while reading LimboAuth after the restart');
+}
+
+// ---- scenario: AuthMeVelocity (M33f), binding only ----------------------------------------------------------------------
+
+// AuthMe itself runs on a Paper backend, which this script does not start: this proves that the integration binds to
+// the real AuthMeVelocity (its event classes and their player accessor). A login through AuthMe is for a person.
+async function authMeVelocityScenario(plugin, procs) {
+  const authMe = await authMeVelocityJar();
+  await prepareProxy([plugin.jar, authMe.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-authmevelocity.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and AuthMeVelocity');
+  console.log('   start-up lines about AuthMeVelocity:\n' + linesAbout(proxy.text, /\[OK\] AuthMeVelocity|AuthMeVelocity[^\n]*(incompatible|not installed|no longer)/i));
+  check(new RegExp(`\\[OK\\] AuthMeVelocity ${authMe.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: AuthMeVelocity ${authMe.version} is active (its events found)`);
+  check(!/AuthMeVelocity: a call failed|Integration AuthMeVelocity/.test(proxy.text), 'no integration error');
+}
+
+// ---- scenario: LibertyBans (M33g) --------------------------------------------------------------------------------------
+
+const LIBERTYBANS_TRIGGERS = [
+  'triggers:',
+  '  lb-punished:',
+  '    on: libertybans_punished',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "lb punished type=%punish_type% who=%punished_name% by=%punish_operator% for=%punish_duration% why=%punish_reason%"',
+  '  lb-pardoned:',
+  '    on: libertybans_pardoned',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "lb pardoned type=%punish_type% who=%punished_name% by=%punish_operator%"',
+  '',
+].join('\n');
+const lbLines = (chat) => chat.filter((m) => m.startsWith('lb '));
+
+// A watcher bot stays online to read the broadcasts; the target joins once (so LibertyBans knows the name) and leaves.
+async function libertyBansScenario(plugin, procs) {
+  const libertyBans = await libertyBansJar();
+  await prepareProxy([plugin.jar, libertyBans.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'libertybans.yaml'), LIBERTYBANS_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+
+  const proxy = startProxy('proxy-libertybans.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 240000)), 'Velocity starts with VelocityConduit and LibertyBans');
+  console.log('   start-up lines about LibertyBans:\n' + linesAbout(proxy.text, /\[OK\] LibertyBans|LibertyBans[^\n]*(incompatible|not installed)/i));
+  check(new RegExp(`\\[OK\\] LibertyBans ${libertyBans.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: LibertyBans ${libertyBans.version} is active`);
+
+  const target = BOT + 't';
+  const seen = await visit('the target, once', { username: target, script: () => sleep(4000) });
+  check(seen.joined, 'the target joins once (so LibertyBans knows the name)', seen.problem);
+
+  const watcher = await visit('a watcher', {
+    script: async (bot, chat) => {
+      await sleep(3000);
+      await consoleCommand(proxy, `warn ${target} spamming`, 5000);
+      await consoleCommand(proxy, `ban ${target} 1h cheating`, 5000);
+      await consoleCommand(proxy, `unban ${target}`, 5000);
+    },
+  });
+  check(watcher.joined, 'the watcher joins', watcher.problem);
+  const lines = lbLines(watcher.chat);
+  check(lines.includes(`lb punished type=warn who=${target} by=console for=permanent why=spamming`),
+    'warn from the console: libertybans_punished, warn, by console, the reason', JSON.stringify(lines));
+  check(lines.includes(`lb punished type=ban who=${target} by=console for=1h why=cheating`), 'a 1h ban of an offline player: ban, for 1h');
+  check(lines.includes(`lb pardoned type=ban who=${target} by=console`), 'unban: libertybans_pardoned, ban, lifted by console');
+  check(!/LibertyBans: a call failed|Integration LibertyBans/.test(proxy.text), 'no error while reading LibertyBans');
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
@@ -478,6 +904,20 @@ async function veloAuthScenario(plugin, procs) {
     console.log(`-- scenario ${SCENARIO}: VelocityConduit ${plugin.version}, bot ${BOT} on ${BOT_VERSION}, working in ${RUN}`);
     if (SCENARIO === 'veloauth') {
       await veloAuthScenario(plugin, procs);
+    } else if (SCENARIO === 'luckperms') {
+      await luckPermsScenario(plugin, procs);
+    } else if (SCENARIO === 'bedrock') {
+      await bedrockScenario(plugin, procs);
+    } else if (SCENARIO === 'miniplaceholders') {
+      await miniPlaceholdersScenario(plugin, procs);
+    } else if (SCENARIO === 'maintenance') {
+      await maintenanceScenario(plugin, procs);
+    } else if (SCENARIO === 'limboauth') {
+      await limboAuthScenario(plugin, procs);
+    } else if (SCENARIO === 'authmevelocity') {
+      await authMeVelocityScenario(plugin, procs);
+    } else if (SCENARIO === 'libertybans') {
+      await libertyBansScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }
