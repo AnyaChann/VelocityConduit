@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.8.0 — VeloAuth as published, and the popular proxy plugins (Release, 2026-12-01)
+
+The public API of 1.7.0 is now stable: within `apiVersion()` 1 it only grows (no change was needed to freeze it).
+
 M33: VelocityConduit now reads the popular proxy plugins directly. VeloAuth works as published, and there are
 integrations for LuckPerms, Floodgate or Geyser, MiniPlaceholders (both ways), Maintenance, LimboAuth, AuthMeVelocity
 and LibertyBans:

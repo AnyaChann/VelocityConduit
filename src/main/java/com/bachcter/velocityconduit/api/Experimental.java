@@ -7,9 +7,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a part of the API that may still change before it is frozen. Until VelocityConduit 1.8.0 the whole API carries
- * it (on its packages): build against it, but expect a name or a signature to move between 1.7.x releases. Once an
- * element no longer carries it, it only grows within its {@link ConduitApi#apiVersion() apiVersion}.
+ * Marks a part of the API that may still change before it is frozen: build against it, but expect a name or a signature
+ * to move between releases. An element without it only grows within its {@link ConduitApi#apiVersion() apiVersion}.
+ * In 1.7.x the whole API carried it; since 1.8.0 the API is stable and nothing carries it, until a later addition does.
  *
  * @since 1.7.0
  */

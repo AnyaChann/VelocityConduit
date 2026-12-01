@@ -31,7 +31,7 @@ import java.util.zip.ZipFile;
  *       internal class;</li>
  *   <li>no public signature (generic types included) mentions an internal type, and it declares no record (a record's
  *       constructor changes when it grows);</li>
- *   <li>both packages carry {@code @Experimental} (until 1.8.0);</li>
+ *   <li>neither package carries {@code @Experimental} any more: the API is stable since 1.8.0;</li>
  *   <li>the {@code -api} jar holds every API class and nothing else, and the {@code -api-sources} jar every API source;</li>
  *   <li>every public signature matches {@code tools/check/fixtures/api-signatures.txt}: a signature that disappears or
  *       changes breaks apiVersion 1, and a new one is a change to the contract that must be recorded on purpose (rerun
@@ -122,8 +122,8 @@ public final class ApiBoundaryCheck {
 
       check(leaks.isEmpty(), "no public signature mentions an internal type" + (leaks.isEmpty() ? "" : " " + leaks));
       check(records.isEmpty(), "the API declares no record (adding a component would change its constructor)" + (records.isEmpty() ? "" : " " + records));
-      check(ConduitApi.class.getPackage().isAnnotationPresent(Experimental.class), "the api package is @Experimental");
-      check(ConduitReadyEvent.class.getPackage().isAnnotationPresent(Experimental.class), "the api.event package is @Experimental");
+      check(!ConduitApi.class.getPackage().isAnnotationPresent(Experimental.class), "the api package is no longer @Experimental (stable since 1.8.0)");
+      check(!ConduitReadyEvent.class.getPackage().isAnnotationPresent(Experimental.class), "nor is api.event"); 
 
       section("the -api and -api-sources jars");
       List<String> classFiles;

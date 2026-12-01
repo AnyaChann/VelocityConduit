@@ -9,8 +9,8 @@ another plugin take part:
 - **add vocabulary**: trigger events, placeholders, conditions and actions, which the admin then uses in YAML and finds
   in both editors and the Wiki like the built-in ones.
 
-The API is new and **experimental until VelocityConduit 1.8.0** (marked `@Experimental`): a name may still change
-between 1.7.x releases. A complete, tested example plugin is in [`tools/example-addon/`](../tools/example-addon/).
+The API is **stable since VelocityConduit 1.8.0**: within `apiVersion()` 1 it only grows (it was `@Experimental` in
+1.7.x, and nothing changed when it was frozen). A complete, tested example plugin is in [`tools/example-addon/`](../tools/example-addon/).
 Every type has Javadoc, published as `velocity-conduit-<version>-api-javadoc.jar` with each release.
 
 ## 1. Depend on it
@@ -242,7 +242,8 @@ that use its events, conditions or actions no longer load until it is back.
 ## 9. Versioning, and what this is not
 
 - `apiVersion()` is 1. Within it the API only grows: nothing is removed, renamed or given another meaning. Enums
-  (`IntegrationInfo.Kind`, `RunRecord.Outcome`, …) may gain constants. Until 1.8.0 the whole API is `@Experimental`.
+  (`IntegrationInfo.Kind`, `RunRecord.Outcome`, …) may gain constants. In 1.7.x the whole API was `@Experimental`;
+  since 1.8.0 it is stable, and only a later addition may carry `@Experimental` until it is frozen.
 - Everything outside `com.bachcter.velocityconduit.api` is internal and may change in any release.
 - It is not a sandbox. Your plugin runs in the same JVM with full Java access. The rules here protect the admin's
   intent (nothing is callable or privileged unless the admin wrote it, every plugin action is reviewed as privileged)
