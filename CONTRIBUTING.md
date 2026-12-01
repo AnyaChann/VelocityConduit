@@ -56,6 +56,20 @@ The build also makes the API's Javadoc (`-api-javadoc.jar`); a Javadoc error fai
 ([docs/API.md](docs/API.md)) and the example plugin ([tools/example-addon](tools/example-addon/)) in step with the API:
 `M32eCheck` compiles the example against the `-api` jar alone and runs it with the plugin.
 
+Before a release that touches the API or the integrations, also run the real-proxy acceptance. It starts the plugin as
+built and the example on a real Velocity, with a real backend (NanoLimbo) and a bot player (mineflayer), and checks the
+example's action, event, placeholder and condition, then the same with `integrations.conduit_example: off`. It is not
+in `run.sh`, `run.ps1` or CI: it downloads Velocity and NanoLimbo (checksums verified) and opens two local ports.
+
+```bash
+mvn clean package
+npm install --prefix /tmp/node-tools mineflayer@4.39.0
+NODE_PATH=/tmp/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs
+```
+
+`VC_VELOCITY_VERSION` picks the Velocity (3.5.1 by default; 4.3.1 passes too). The other settings are at the top of the
+script.
+
 ## Pull requests
 
 - Keep changes focused; split unrelated fixes into separate PRs.

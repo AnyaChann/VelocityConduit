@@ -13,6 +13,7 @@
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
+#     (not run here: real-proxy-acceptance.cjs, the example plugin on a real Velocity; see CONTRIBUTING.md)
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
 # 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):

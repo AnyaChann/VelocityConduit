@@ -11,6 +11,7 @@
 #     against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
 #     the real page through the local relay against the plugin's web server with no listener (optional: + ws);
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
+#     (not run here: real-proxy-acceptance.cjs, the example plugin on a real Velocity; see CONTRIBUTING.md)
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
 #                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
 #                            with the same compiled classes

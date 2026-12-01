@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Real-proxy acceptance for the API, as a script.** `tools/check/real-proxy-acceptance.cjs` runs the plugin as built
+  and `tools/example-addon` on a real Velocity (downloaded, checksum verified), with NanoLimbo as the backend and a bot
+  player: 21 checks, with the example's integration on and then off. It passes on Velocity 3.5.1 and 4.3.1. It is run
+  by hand before a release, not in CI (see Contributing).
+
 ## 1.7.1 — Switching an integration off works again (Release, 2026-12-01)
 
 `integrations.<id>: off` in `config.yaml` takes effect when the proxy starts, for VeloAuth and for plugins that use the

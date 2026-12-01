@@ -42,3 +42,5 @@ mvn install:install-file -Dfile=../../target/velocity-conduit-<version>-api.jar 
    anywhere else, fails with "ConduitExample is not active" (which `on_failure` can show).
 
 The regression suite compiles this code against the API jar alone and runs it with the plugin (`M32eCheck`).
+`tools/check/real-proxy-acceptance.cjs` does the steps above on a real Velocity with a bot player (see
+[Contributing](../../CONTRIBUTING.md#changing-the-public-api)).
