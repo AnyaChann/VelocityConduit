@@ -37,9 +37,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The workflow's own ref, not the tag: called from release.yml that is the tag; run by hand it is the branch
+      # chosen (master), so a fix to tools/release/modrinth.py reaches a release that is already out. The jar and the
+      # notes come from the GitHub release of the tag either way.
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.tag }}
 
       - name: Upload the version and the page text
         env:
