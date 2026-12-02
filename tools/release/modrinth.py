@@ -89,6 +89,26 @@ def multipart(fields, files):
     return b"".join(parts), "multipart/form-data; boundary=" + boundary
 
 
+NAME_LIMIT = 64
+
+
+def version_name(release_name, version):
+    """The release's title, cut to Modrinth's limit for a version name (64 characters) at a word, with an ellipsis."""
+    name = (release_name or "").strip() or "VelocityConduit " + version
+    if len(name) <= NAME_LIMIT:
+        return name
+    # a whole clause reads best: up to the last comma or semicolon that fits
+    for separator in (", ", "; "):
+        clause = name.rfind(separator, 0, NAME_LIMIT)
+        if clause > len("VelocityConduit " + version):
+            return name[:clause]
+    cut = name[:NAME_LIMIT - 1].rstrip()
+    space = cut.rfind(" ")
+    if space > len("VelocityConduit " + version):
+        cut = cut[:space]
+    return cut.rstrip(" ,;:—-") + "…"
+
+
 def main():
     dry_run = "--dry-run" in sys.argv[1:]
     tag = os.environ["TAG"]
@@ -110,7 +130,7 @@ def main():
         channel = ("alpha" if "alpha" in version else "beta") if prerelease else "release"
     data = {
         "project_id": project or "<project>",
-        "name": release.get("name") or "VelocityConduit " + version,
+        "name": version_name(release.get("name"), version),
         "version_number": version,
         "changelog": release.get("body") or "",
         "dependencies": [],
