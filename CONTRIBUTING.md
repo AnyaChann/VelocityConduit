@@ -86,6 +86,9 @@ the top of the script for the list.
 - Keep changes focused; split unrelated fixes into separate PRs.
 - Describe what changed and why in the PR description.
 - Make sure the regression suite passes before requesting review.
+- `master` is protected: a pull request needs the `regression` check to pass, the maintainer's approval and every review
+  conversation resolved. It is merged by squash or rebase, so the history stays linear. A new push withdraws an earlier
+  approval. Version tags (`v*`) are created by the maintainer only.
 
 ## Releasing
 

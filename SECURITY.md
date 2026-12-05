@@ -12,4 +12,4 @@ Please include:
 
 ## Supported versions
 
-Only the latest commit on `main` is supported. Pre-release (`beta.x`) builds receive fixes on a best-effort basis.
+Only the latest release and the `master` branch are supported; older releases receive no fixes.
