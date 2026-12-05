@@ -87,6 +87,14 @@
                 <targetPath>web/wiki</targetPath>
                 <filtering>false</filtering>
             </resource>
+            <!-- VelocityConduit's own licence at the jar's root; the bundled library's is in META-INF/licenses -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <includes>
+                    <include>LICENSE</include>
+                </includes>
+                <filtering>false</filtering>
+            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -195,6 +203,7 @@
                                     <artifact>dev.dejvokep:boosted-yaml</artifact>
                                     <excludes>
                                         <exclude>META-INF/MANIFEST.MF</exclude>
+                                        <exclude>LICENSE</exclude>
                                     </excludes>
                                 </filter>
                             </filters>

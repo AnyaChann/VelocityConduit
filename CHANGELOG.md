@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The jar now carries VelocityConduit's MIT licence at its root; the bundled BoostedYAML's Apache 2.0 licence moved to
+  `META-INF/licenses/` (before, only the library's licence was there).
+
 ## 1.8.0 — VeloAuth as published, and the popular proxy plugins (Release, 2026-12-01)
 
 The public API of 1.7.0 is now stable: within `apiVersion()` 1 it only grows (no change was needed to freeze it).

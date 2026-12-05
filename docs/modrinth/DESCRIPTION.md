@@ -22,12 +22,29 @@ VelocityConduit puts all of it in one place, and makes changing it safe:
 - A **first-join tour**: a title, a sound, a pause, then a rules reminder, chained one after another.
 - **Scheduled messages**: "Restart in 5 minutes" at 03:55 on Mondays and Thursdays, or a tip every 30 minutes while enough players are online.
 - **Staff tools**: an `/alert` only staff can use, console commands behind a permission.
-- **Smart reactions**: greet players by their client's language, react to a kick or a server switch, welcome a player after a VeloAuth login, offer a resource pack and help those who decline it.
+- **Smart reactions**: greet players by their client's language, react to a kick or a server switch, welcome a player after a login, announce a LuckPerms rank change, offer a resource pack and help those who decline it.
 - **Counters and limits**: run something once per player, at most three times, or once a day, with player variables to count visits.
 
 20+ events, 15+ conditions (permission, server, time, chance, client version, language…) and 17 action types (titles, boss bars, sounds, tab list, server transfer, console commands…) to combine. Full list in the [Wiki](https://wiki.2c2tmc.io.vn).
 
 ![Weditor on a phone: the trigger list, a trigger's settings and the draft bar with its Save button](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png)
+
+## Works with the plugins you already run
+
+All optional. When one is on the proxy, VelocityConduit reads it; none is modified, and each can be switched off in `config.yaml`.
+
+| Plugin | What you get |
+|---|---|
+| **VeloAuth**, **LimboAuth**, **AuthMeVelocity** | a trigger when a player has logged in |
+| **LuckPerms** | group, prefix, suffix and meta placeholders, conditions, group added or removed events |
+| **Floodgate** or **Geyser** | conditions and placeholders for Bedrock players |
+| **MiniPlaceholders** | its tags in your messages, and VelocityConduit's placeholders for other plugins |
+| **Maintenance** | events, conditions and placeholders for maintenance mode |
+| **LibertyBans** | triggers when a player is punished or pardoned |
+
+Other login plugins can report a login with a console command.
+
+**For developers:** a public [API](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/API.md), stable since 1.8.0, lets your plugin read what is loaded, run commands and triggers, listen to what happens and add its own events, conditions, actions and placeholders.
 
 ## Made to be easy to live with
 
@@ -47,7 +64,7 @@ Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML
 
 ## Good to know
 
-- **Requires** Velocity 3.3.0 or newer (3.4.0+ recommended, tested up to 4.3) and Java 17+. VeloAuth is optional.
+- **Requires** Velocity 3.3.0 or newer (3.4.0+ recommended, tested up to 4.3) and Java 17+. No other plugin is required.
 - **Permissions:** `velocityconduit.admin` for `/vc`, plus `velocityconduit.editor`, `.editor.edit` and `.editor.privileged` for the editors. Each of your commands can have its own permission.
 - **Network use:** no telemetry, no update check. The proxy connects out only while Weditor is open in relay mode (the default). The relay at `relay.2c2tmc.io.vn` is experimental, run by the author, and sees only encrypted data; its address may change in a later version. Run your own copy, or use `/vc weditor mode local` to keep the editor on your machine. "Report a bug" only opens a pre-filled GitHub issue.
 - **Open source** under the MIT License, with an automated test suite run on every change.
