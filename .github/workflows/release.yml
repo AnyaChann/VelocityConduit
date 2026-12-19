@@ -26,6 +26,7 @@ jobs:
   prepare:
     name: Check version and changelog
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       title: ${{ steps.version.outputs.title }}
