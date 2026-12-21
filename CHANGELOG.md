@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+M34c, Polished: the bad day.
+
+- **An unreadable `config.yaml` is one clear error.** It says where the parser stopped (`line 1, column 11`), that the
+  built-in defaults are used meanwhile, that the file is left as it is, and what to do. The web editor's start-up line no
+  longer says "Disabled in config.yaml" when the file could not be read at all.
+- **A command name that another plugin has is announced.** A definition named `server` (or one with an alias another
+  plugin uses) replaces that command; the log now says so. Before, a reload then removed it for good until a restart.
+- **A reload no longer leaves a gap.** A command that is still defined is registered over the old one; only the commands
+  that are gone are unregistered.
+- **Weditor: a file with one definition is a file row again.** It was merged into a single row beside the other files,
+  which looked like it belonged to the group above and hid the file's origin, rename and delete. Every file now has its
+  own row with its definitions under it.
+- The editor's flow preview showed `usage: //name` for a command written with its slash.
+- The Wiki's overview says what happens when you update, go back to an older version, or remove the plugin.
+- `docs/M34_ACCEPTANCE.md` lists each failure that was provoked on a real proxy and what it printed.
+
 ## 1.8.1 — Polish: the first minutes (Release, 2026-12-21)
 
 M34a, Polish: the first minutes with VelocityConduit.

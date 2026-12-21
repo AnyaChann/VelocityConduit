@@ -113,7 +113,7 @@ public class M8fCheck {
 
    private static void flowCommandSequence() throws Exception {
       Path dir = fresh();
-      String text = "announce:\n  type: sequence\n  command: announce [text:greedy_string]\n  enabled: true\n  actions:\n"
+      String text = "announce:\n  type: sequence\n  command: /announce [text:greedy_string]\n  enabled: true\n  actions:\n"
          + "    - type: message\n      message: hi\n"
          + "    - delay: 2s\n"
          + "    - type: sound\n      sound: ui.toast.in\n";
@@ -121,6 +121,7 @@ public class M8fCheck {
       check(preview.validated(), "a valid command previews");
       check(joined(preview).contains("type: sequence"), "the command type is shown");
       check(joined(preview).contains("usage: /announce"), "the usage is shown");
+      check(!joined(preview).contains("usage: //"), "and has one slash, whether or not the file wrote one");
       check(joined(preview).contains("delay 2s"), "the delay is shown");
       List<Integer> order = actionOrder(preview);
       check(order.size() == 3 && order.get(0) < order.get(1) && order.get(1) < order.get(2), "actions keep execution order");

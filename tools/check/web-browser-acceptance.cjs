@@ -1998,6 +1998,12 @@ waitForServer(function () { (async () => {
     check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Expand all files' && (await openFiles()) === 0, 'Explorer: after folding, the same button offers to unfold all');
     await ep.click('#list .explorer-fold-all');
     check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: unfolding opens the files again');
+    // a file with one definition is a file row like any other: its name and origin, its definition under it
+    const fileRows = await ep.locator('#list .explorer-file').count();
+    const originBadges = await ep.locator('#list .explorer-file > .explorer-file-row > .explorer-file-origin').count();
+    const oneDefinition = await ep.evaluate(() => Array.from(document.querySelectorAll('#list .explorer-file')).filter((li) => li.querySelectorAll(':scope > .explorer-definitions > .explorer-definition').length === 1).length);
+    check(fileRows > 0 && oneDefinition > 0 && originBadges === fileRows, 'Explorer: every file, whatever it holds, has its own row with its origin', fileRows + ' files, ' + originBadges + ' origins');
+    check(await ep.evaluate(() => document.querySelectorAll('#list > .explorer-definition').length === 0), 'Explorer: no definition sits at the top level beside the files', String(oneDefinition));
     // the file holding the open definition stays open when everything else folds
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');

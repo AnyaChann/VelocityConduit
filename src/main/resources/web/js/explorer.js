@@ -381,7 +381,6 @@ function renderList(body) {
     });
     Object.keys(folder.files).forEach(function (name) {
       var key = state.kind + ":file:" + folder.files[name].path;
-      if (folder.files[name].items.length === 1) return;
       fileKeys.push(key);
       itemsByFile[key] = folder.files[name].items;
     });
@@ -476,11 +475,11 @@ function renderList(body) {
     var collapsed = !!state.collapsedFiles[key];
     // The API supplies definitions in their source YAML order; retain it in the Explorer.
     var items = file.items.slice();
-    // A file that holds a single definition is one row, not a file row with one child under it: the definition's
-    // own row, with the file name beside it when the two differ. The file's actions still appear on hover.
-    var single = items.length === 1;
+    // Every file is a file row with its definitions under it, whether it holds one or many. (A file with one definition
+    // used to be merged into a single row; that row sat beside the other files' rows and looked like it belonged to the
+    // group above it, and the file's own row, with its origin, rename and delete, was gone.)
     var meta = file.meta || {};
-    var toggle = single ? singleDefinitionRow(items[0], file, meta) : el("button", {
+    var toggle = el("button", {
       type: "button",
       class: "explorer-toggle explorer-file-toggle" + (state.targetFileName === file.name ? " target-selected" : ""),
       "aria-expanded": String(!collapsed),
@@ -503,7 +502,7 @@ function renderList(body) {
       el("span", { class: "explorer-count", text: String(items.length) })
     ]);
     var rowChildren = [toggle];
-    if (!single) rowChildren.push(el("span", {
+    rowChildren.push(el("span", {
       class: "explorer-file-origin origin-" + cls(meta.origin),
       text: str(meta.origin, "unknown"),
       title: t("ui.list.sourceTitle", { origin: str(meta.origin, t("ui.common.unknown")) })
@@ -550,10 +549,10 @@ function renderList(body) {
       ));
     }
     if (fileActions.length) rowChildren.push(el("div", { class: "explorer-file-actions" }, fileActions));
-    var fileRow = el("div", { class: "explorer-file-row" + (single ? " explorer-file-single" : "") }, rowChildren);
-    var li = el("li", { class: "explorer-file" + (single ? " explorer-definition" : "") }, [fileRow]);
+    var fileRow = el("div", { class: "explorer-file-row" }, rowChildren);
+    var li = el("li", { class: "explorer-file" }, [fileRow]);
     parent.appendChild(li);
-    if (collapsed || single) return;
+    if (collapsed) return;
     var children = el("ul", { class: "explorer-children explorer-definitions" });
     items.forEach(function (item) { children.appendChild(listItem(item)); });
     li.appendChild(children);
@@ -624,18 +623,6 @@ function updateExplorerBreadcrumb() {
 }
 
 function definitionKey(kind, name) { return kind + ":" + name; }
-
-// The merged Explorer row for a YAML file with exactly one definition (see renderList's appendFile): the definition's
-// own .row button (same selection, state dot and type), plus the file name when it differs from the definition name.
-function singleDefinitionRow(item, file, meta) {
-  var button = listItem(item).firstChild;
-  var stem = file.name.replace(/\.ya?ml$/i, "");
-  if (stem !== item.name) {
-    button.insertBefore(el("span", { class: "row-file mono", text: file.name }), button.querySelector(".row-type-tag"));
-  }
-  button.title = item.name + " — " + file.path + (meta.origin ? " (" + meta.origin + ")" : "");
-  return button;
-}
 
 function listItem(item) {
   var key = definitionKey(state.kind, item.name);

@@ -34,6 +34,12 @@ Có hai loại thao tác được áp dụng ngay, không cần qua quy trình b
 
 Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
 
+## Cập nhật, quay lại bản cũ, gỡ bỏ
+
+- **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi tệp cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
+- **Quay lại bản cũ.** Thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Nếu bản cũ không đọc được `state.json` (bộ đếm của người chơi), nó chuyển tệp sang một bên thành `state.json.corrupt-<thời gian>` thay vì ghi đè và bắt đầu với bộ đếm trống; hãy chuyển tệp về chỗ cũ nếu bạn quay lại bản mới.
+- **Gỡ bỏ.** Xóa jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xóa thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/` và `imports/`. Các lệnh nó đã đăng ký biến mất cùng nó.
+
 ## Đọc tiếp
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.

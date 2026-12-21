@@ -776,8 +776,6 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .explorer-definition .row:hover { background: var(--panel-2); }
 /* A file holding one definition is a single row (app.js singleDefinitionRow), with the file name as faint secondary
    text when it differs from the definition name. */
-.explorer-file-single > .row { flex: 1 1 0; min-width: 0; }
-.row-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--faint); }
 .explorer-definition .row.selected { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* min-width was 0, so a long type/state badge next to it could squeeze the name down to almost nothing before
    either reached its own ellipsis; a floor keeps the name — the thing you're scanning the list for — readable
@@ -1655,9 +1653,6 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 @media (hover: none) {
   .explorer-file-actions { position: static; transform: none; opacity: 1; pointer-events: auto; background: none; box-shadow: none; }
   .explorer-file-row .explorer-file-origin { display: none; }
-  /* Touch screens show file actions inline; on a merged one-definition row that would leave the name no room, so
-     they show only on the row that is open. */
-  .explorer-file-single:not(:has(.row.selected)) > .explorer-file-actions { display: none; }
   .explorer-folder-row > .explorer-icon-button { opacity: 1; }
   .link.icon-btn, .link.explorer-icon-button { width: 34px; height: 34px; }
 }

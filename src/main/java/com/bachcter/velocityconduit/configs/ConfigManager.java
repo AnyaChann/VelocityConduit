@@ -64,6 +64,8 @@ public class ConfigManager {
    private volatile boolean draftJournal;
    private volatile com.bachcter.velocityconduit.integration.IntegrationSettings integrationSettings = com.bachcter.velocityconduit.integration.IntegrationSettings.DEFAULTS;
    private WebConfig webConfig = WebConfig.defaults();
+   /** True while config.yaml cannot be read: every setting is then its built-in default. */
+   private volatile boolean configUnreadable;
    // Interface languages: bundled ones plus <data>/lang/*.yml. Read on every reload; a bad file is only a warning.
    private volatile com.bachcter.velocityconduit.i18n.LanguageCatalog languages = com.bachcter.velocityconduit.i18n.LanguageCatalog.bundled();
    private volatile com.bachcter.velocityconduit.i18n.Messages.Settings languageSettings = com.bachcter.velocityconduit.i18n.Messages.Settings.DEFAULTS;
@@ -139,6 +141,12 @@ public class ConfigManager {
    private void upgradeConfig(File file, boolean startup) {
       try {
          Path path = file.toPath();
+         try {
+            createYamlDocument(file);
+         } catch (Exception unreadable) {
+            // A file that does not parse is reported once, by the load that reads it, with what happens next.
+            return;
+         }
          String current = Files.readString(path, StandardCharsets.UTF_8);
          ConfigMigrator.Result result = ConfigMigrator.migrate(current, readResource("/config.yaml"));
          if (result.refusal() != null) {
@@ -302,6 +310,7 @@ public class ConfigManager {
       this.draftJournal = newConfig != null && parseDraftJournal(newConfig);
       this.integrationSettings = newIntegrations;
       this.webConfig = newWebConfig;
+      this.configUnreadable = newConfig == null;
       this.languages = newLanguages;
       this.languageSettings = newLanguageSettings;
       this.sources = List.copyOf(newSources);
@@ -367,15 +376,21 @@ public class ConfigManager {
       try {
          return createYamlDocument(file);
       } catch (Exception e) {
-         problems.error(name, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.failedReadYamlSyntaxError", "reason", describe(e)));
+         problems.error(name, CONFIG_FILE.equals(name)
+            ? com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.configUnreadable", "reason", describe(e))
+            : com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.failedReadYamlSyntaxError", "reason", describe(e)));
          return null;
       }
    }
 
-   private static String describe(Exception e) {
+   /** One line for a failed read: the parser's first line and where in the file it stopped. */
+   public static String describe(Exception e) {
       String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
       int newline = message.indexOf('\n');
-      return newline >= 0 ? message.substring(0, newline).trim() : message.trim();
+      String first = newline >= 0 ? message.substring(0, newline).trim() : message.trim();
+      // the parser's text spreads over several lines; the place in the file is what the reader needs
+      java.util.regex.Matcher place = java.util.regex.Pattern.compile("line (\\d+), column (\\d+)").matcher(message);
+      return place.find() ? first + ", line " + place.group(1) + ", column " + place.group(2) : first;
    }
 
    /** The command definitions of each file that was read, in load order (commands/ sorted by file name). */
@@ -498,6 +513,10 @@ public class ConfigManager {
    /** The interface languages loaded by the last successful reload (bundled ones until the first). */
    public com.bachcter.velocityconduit.i18n.LanguageCatalog getLanguages() {
       return this.languages;
+   }
+
+   public boolean isConfigUnreadable() {
+      return this.configUnreadable;
    }
 
    public WebConfig getWebConfig() {

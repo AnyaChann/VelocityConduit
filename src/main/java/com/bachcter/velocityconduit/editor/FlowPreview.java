@@ -155,7 +155,7 @@ public final class FlowPreview {
 
       CommandType type = command.type;
       lines.add(new Line(0, Text.of("preview.flow.commandHeader", "name", command.name, "type", type == null ? "?" : type.getType().toLowerCase(Locale.ROOT))));
-      lines.add(new Line(0, Text.of("preview.flow.usage", "usage", command.command)));
+      lines.add(new Line(0, Text.of("preview.flow.usage", "usage", command.command.startsWith("/") ? command.command.substring(1) : command.command)));
       if (!command.parameters.isEmpty()) {
          List<String> params = new ArrayList<>();
          for (CommandParameter parameter : command.parameters) {

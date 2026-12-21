@@ -467,7 +467,8 @@ public class VelocityConduit {
          StartupConsole.info(Messages.server("log.label.start"), Messages.server("log.startup.webStart"));
          StartupConsole.info(Messages.server("log.label.stop"), Messages.server("log.startup.webStop"));
       } else {
-         StartupConsole.info(Messages.server("log.label.status"), Messages.server("log.startup.webDisabled"));
+         StartupConsole.info(Messages.server("log.label.status"),
+            Messages.server(this.configManager.isConfigUnreadable() ? "log.startup.webConfigUnreadable" : "log.startup.webDisabled"));
       }
       StartupConsole.finish();
       // M32a: the definitions are loaded; the API answers from the live objects and posts ConduitReadyEvent

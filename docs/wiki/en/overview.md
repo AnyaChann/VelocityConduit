@@ -28,6 +28,12 @@ Two exceptions are immediate: the **Enabled** switch of a definition, and creati
 
 Weditor follows your system's light or dark setting. The button beside the language picker switches between **Automatic**, **Light** and **Dark**; a choice you make is remembered in this browser. Message previews keep the dark background of Minecraft chat in both, so colours look as they will in game.
 
+## Updating, going back, removing
+
+- **Updating.** Replace the jar and restart the proxy. `config.yaml` gets the settings the new version adds, with their comments, after the old file is copied to `.editor-backups/` (the log names the copy); the values you set are never changed. Your commands and triggers are not touched.
+- **Going back to an older version.** Replace the jar with the older one. Your commands, triggers and `config.yaml` stay as they are; a setting the older version does not know is reported once and ignored. If the older version cannot read `state.json` (the players' counters), it moves the file aside as `state.json.corrupt-<time>` instead of overwriting it and starts with empty counters; move the file back if you return to the newer version.
+- **Removing.** Delete the jar and restart. Everything VelocityConduit made stays in `plugins/velocityconduit/` until you delete that folder: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, and, if you used the editor, `.editor-backups/`, `.editor-drafts/`, `exports/` and `imports/`. The commands it registered are gone with it.
+
 ## Where to go next
 
 - [Commands and Triggers](editor) — a short tour of the editor.

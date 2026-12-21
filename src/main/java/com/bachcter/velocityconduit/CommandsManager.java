@@ -18,10 +18,12 @@ import com.bachcter.velocityconduit.web.WebServer;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class CommandsManager {
    VelocityConduit plugin;
@@ -209,6 +211,9 @@ public class CommandsManager {
    public record ParsedCommands(List<BaseCommand> commands, Map<String, List<BaseCommand>> subcommands, int disabled, int skipped) {
    }
 
+   /** The names (and aliases) this plugin has registered, so a reload can tell its own from another plugin's. */
+   private final Set<String> registeredNames = new HashSet<>();
+
    public void register() {
       this.register(false);
    }
@@ -225,8 +230,25 @@ public class CommandsManager {
          }
          int registered = 0;
 
+         CommandManager taken = this.plugin.getProxy().getCommandManager();
          for (BaseCommand command : this.commands) {
             try {
+               // M34c: a name Velocity or another plugin already answers to is replaced; say so, once, at load
+               List<String> names = new ArrayList<>(List.of(command.name));
+               if (command.aliases != null) {
+                  names.addAll(command.aliases);
+               }
+               for (String name : names) {
+                  if (taken.hasCommand(name) && !this.registeredNames.contains(name)) {
+                     String message = Messages.server("log.load.nameTaken", "command", name);
+                     if (startup) {
+                        StartupConsole.warning(Messages.server("log.label.registration"), message);
+                     } else {
+                        Usefuls.log("\u001b[93m--> " + message);
+                     }
+                  }
+               }
+
                List<BaseCommand> children = this.subcommands.getOrDefault(command.name, List.of());
                if (children.isEmpty()) {
                   CommandRegisterer.registerCommand(command);
@@ -234,6 +256,7 @@ public class CommandsManager {
                   CommandRegisterer.registerCommand(command, children);
                }
 
+               this.registeredNames.addAll(names);
                registered++;
             } catch (Exception e) {
                if (startup) {
@@ -277,17 +300,23 @@ public class CommandsManager {
       // stays stopped, while a listener that was already active is reconciled with updated bind/port settings.
       this.reconcileWeb();
 
-      List<BaseCommand> previous = new ArrayList<>(this.commands);
       LoadReport report = this.load(false, problems);
       if (report.applied()) {
          CommandManager commandManager = this.plugin.getProxy().getCommandManager();
 
-         for (BaseCommand command : previous) {
-            commandManager.unregister(command.name);
+         // M34c: only a name that the new set no longer has is unregistered. The others are registered over
+         // the old ones, so a command a player types during a reload is never unknown for a moment.
+         Set<String> remaining = new HashSet<>();
+         for (BaseCommand command : this.commands) {
+            remaining.add(command.name);
             if (command.aliases != null) {
-               for (String alias : command.aliases) {
-                  commandManager.unregister(alias);
-               }
+               remaining.addAll(command.aliases);
+            }
+         }
+         for (String name : new ArrayList<>(this.registeredNames)) {
+            if (!remaining.contains(name)) {
+               commandManager.unregister(name);
+               this.registeredNames.remove(name);
             }
          }
 
