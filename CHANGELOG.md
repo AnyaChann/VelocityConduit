@@ -1,8 +1,10 @@
 # Changelog
 
-## 1.8.4 — Polishing the repository: for contributors (Release, 2026-12-21)
+## 1.8.5 — Polishing the repository: for contributors (Release, 2026-12-21)
 
-M35b. Nothing changes for a server owner: no command, setting, message or file format.
+M35b. Nothing changes for a server owner: no command, setting, message or file format. (`1.8.4` was tagged first, but the
+regression suite failed on Linux, so it was never published: the generated map of the checks listed two files in a
+different order there. This release carries the fix.)
 
 - **The check suite passes on Windows.** `M15aCheck` and `M15bCheck` skip the cases that need a symbolic link when
   Windows will not create one, and say so. `run.ps1` runs every check to the end and prints one list of what failed.

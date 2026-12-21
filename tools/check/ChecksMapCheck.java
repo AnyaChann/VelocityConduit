@@ -125,7 +125,7 @@ public final class ChecksMapCheck {
 
       List<Path> files;
       try (Stream<Path> listing = Files.list(dir)) {
-         files = listing.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".cjs")).sorted().toList();
+         files = listing.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".cjs")).sorted(java.util.Comparator.comparing((Path p) -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)).thenComparing(p -> p.getFileName().toString())).toList(); // the same order on Windows (which ignores case) and Linux
       }
 
       for (Path file : files) {
