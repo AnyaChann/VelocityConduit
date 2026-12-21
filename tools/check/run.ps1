@@ -58,6 +58,10 @@ foreach ($module in $advModules) {
 
 function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host "FAILED: $text" -ForegroundColor Red; exit 1 }
+# M35b: a check that fails is recorded and the run goes on, so one red check does not hide the rest (as run.sh does);
+# what cannot go on (the build, a compile) still stops it with Fail. The summary at the end lists every failed check.
+$script:failedChecks = @()
+function Keep-Going($text) { Write-Host "FAILED: $text" -ForegroundColor Red; $script:failedChecks += $text }
 
 function Write-TestLine($line, $foreground, $background) {
    $esc = [char]27
@@ -143,14 +147,14 @@ try {
    }
 
    Step '4. pure logic checks'
-   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'M30ParityCheck', 'M31CommandDryRunCheck', 'M32ApiCheck', 'M32bCheck', 'M32cCheck', 'M32dCheck', 'M32eCheck', 'M33aCheck', 'M33bCheck', 'M33cCheck', 'M33dCheck', 'M33eCheck', 'M33fCheck', 'M33gCheck', 'M34aHelpCheck', 'M34aMistakesCheck', 'M34aLogCheck', 'M34bGlossaryCheck', 'M34bReloadCheck', 'M34cFailureCheck', 'ApiBoundaryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck', 'RelayTunnelCheck', 'ConfigMigrationCheck', 'InjectionGuardCheck')
+   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'M30ParityCheck', 'M31CommandDryRunCheck', 'M32ApiCheck', 'M32bCheck', 'M32cCheck', 'M32dCheck', 'M32eCheck', 'M33aCheck', 'M33bCheck', 'M33cCheck', 'M33dCheck', 'M33eCheck', 'M33fCheck', 'M33gCheck', 'M34aHelpCheck', 'M34aMistakesCheck', 'M34aLogCheck', 'M34bGlossaryCheck', 'M34bReloadCheck', 'M34cFailureCheck', 'ApiBoundaryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck', 'RelayTunnelCheck', 'ChecksMapCheck', 'LinkCheck', 'WarningsCheck', 'ConfigMigrationCheck', 'InjectionGuardCheck')
    foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot '*Check.java')) {
       if ($pureChecks -notcontains $file.BaseName) { Fail "$($file.BaseName) is not in the check list of run.ps1 (and run.sh)" }
    }
    foreach ($check in $pureChecks) {
       Write-Host "-- $check"
       $code = Run-JavaCheck @('-cp', "$cp4;$outChecks", $check)
-      if ($code -ne 0) { Fail $check }
+      if ($code -ne 0) { Keep-Going $check }
    }
 
    Step '4b. web runtime validation check (optional: node + jsdom)' 
@@ -158,7 +162,7 @@ try {
    # no jsdom the harness prints SKIP and exits 0, so the Java-only path is never blocked.
    if (Get-Command node -ErrorAction SilentlyContinue) {
       & node (Join-Path $PSScriptRoot 'web-validation-runtime.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'web validation runtime check' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'web validation runtime check' }
    } else {
       Write-Host 'SKIP web validation runtime check: node not on PATH'
    }
@@ -169,21 +173,21 @@ try {
    # against the real plugin on a Velocity proxy (docs/M13F_ACCEPTANCE.md).
    if (Get-Command node -ErrorAction SilentlyContinue) {
       & node (Join-Path $PSScriptRoot 'web-browser-acceptance.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'browser acceptance' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m15-acceptance.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'M15 browser acceptance' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'M15 browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m16-acceptance.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'M16 browser acceptance' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'M16 browser acceptance' }
       # M34b: every screen at three widths, in both themes and both languages
       & node (Join-Path $PSScriptRoot 'web-polish-sweep.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'M34b polish sweep' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'M34b polish sweep' }
       # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
       $env:VC_RELAY_JAVA_CP = "$cp4;$outChecks"
       & node (Join-Path $PSScriptRoot 'web-relay-acceptance.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'relay acceptance' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'relay acceptance' }
       # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it
       & node (Join-Path $PSScriptRoot 'wiki-site-acceptance.cjs')
-      if ($LASTEXITCODE -ne 0) { Fail 'wiki site acceptance' }
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'wiki site acceptance' }
    } else {
       Write-Host 'SKIP browser acceptance: node not on PATH'
    }
@@ -192,14 +196,14 @@ try {
    foreach ($check in 'M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime') {
       Write-Host "-- $check"
       $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cp4;$outChecks", $check)
-      if ($code -ne 0) { Fail "$check on 4.26.1" }
+      if ($code -ne 0) { Keep-Going "$check on 4.26.1" }
    }
 
    Step '6. runtime checks on Adventure 5.2.0'
    foreach ($check in 'M1Runtime', 'M2Runtime', 'M3Runtime', 'M4Runtime', 'M5Runtime', 'M6Runtime', 'M6bRuntime', 'M7Runtime') {
       Write-Host "-- $check"
       $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cp5;$outChecks", $check)
-      if ($code -ne 0) { Fail "$check on 5.2.0" }
+      if ($code -ne 0) { Keep-Going "$check on 5.2.0" }
    }
 
    # The released jar is built once, against pom.xml's Velocity, and runs on every supported one: a class, method or
@@ -228,8 +232,13 @@ try {
       foreach ($check in $pureChecks + $runtimeChecks) {
          Write-Host "-- $check"
          $code = Run-JavaCheck @('--add-opens', 'java.base/java.lang=ALL-UNNAMED', '-cp', "$cpv;target\classes;$outChecks", $check)
-         if ($code -ne 0) { Fail "$check on Velocity $velocity" }
+         if ($code -ne 0) { Keep-Going "$check on Velocity $velocity" }
       }
+   }
+   if ($script:failedChecks.Count -gt 0) {
+      Write-Host "`n$($script:failedChecks.Count) CHECK(S) FAILED:" -ForegroundColor Red
+      $script:failedChecks | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+      exit 1
    }
    Write-Host "`nALL CHECKS PASSED" -ForegroundColor Green
 } finally {

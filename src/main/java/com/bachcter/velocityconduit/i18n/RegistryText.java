@@ -44,7 +44,7 @@ public final class RegistryText {
    }
 
    /** Every registry display text as key → English, in a stable order. Blank texts are skipped. */
-   @SuppressWarnings("unchecked")
+   @SuppressWarnings("unchecked") // describe() returns plain maps; a Map cast cannot be checked at run time
    public static Map<String, String> defaults(RegistrySet registries) {
       Map<String, String> out = new LinkedHashMap<>();
 

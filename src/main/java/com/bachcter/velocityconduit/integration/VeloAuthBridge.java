@@ -98,7 +98,7 @@ public final class VeloAuthBridge {
    }
 
    /** Starts delivering events to the listener. */
-   @SuppressWarnings({"unchecked", "rawtypes"})
+   @SuppressWarnings({"unchecked", "rawtypes"}) // the optional plugin's event class is found by name at run time, so the handler is registered with a raw type
    public void registerWith(EventManager events, Object plugin) {
       EventHandler<Object> handler = this::handle;
       events.register(plugin, (Class)this.eventClass, handler);

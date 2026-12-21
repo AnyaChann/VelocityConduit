@@ -17,6 +17,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
+/**
+ * M7: proxy conditions on triggers (what gates a run on the proxy's own state), how a trigger's failure and error handlers are
+ * parsed, and how an action's outcome decides whether the sequence continues. Pure: no proxy.
+ */
 public class M7Check {
    private static int passed;
    private static int failed;

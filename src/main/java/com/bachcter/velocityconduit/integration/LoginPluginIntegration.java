@@ -113,7 +113,7 @@ public final class LoginPluginIntegration extends PluginApiIntegration {
    }
 
    @Override
-   @SuppressWarnings({"unchecked", "rawtypes"})
+   @SuppressWarnings({"unchecked", "rawtypes"}) // the optional plugin's event class is found by name at run time, so the handler is registered with a raw type
    protected void listen(Context context, Services services) {
       for (Bound event : this.bound) {
          EventHandler<Object> handler = fired -> this.handle(event, fired, services);

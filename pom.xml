@@ -6,7 +6,7 @@
 
     <groupId>com.bachcter</groupId>
     <artifactId>velocity-conduit</artifactId>
-    <version>1.8.3</version>
+    <version>1.8.4</version>
     <packaging>jar</packaging>
     <name>VelocityConduit</name>
     <licenses>
@@ -172,6 +172,7 @@
                     <release>${java.version}</release>
                     <compilerArgs>
                         <arg>-Xlint:deprecation,unchecked</arg>
+                        <arg>-Werror</arg>
                     </compilerArgs>
                     <annotationProcessorPaths>
                         <path>

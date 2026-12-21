@@ -67,7 +67,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.8.3";
+   public static final String VERSION = "1.8.4";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -137,7 +137,7 @@ public class VelocityConduit {
     * never see the difference.
     */
    @Subscribe(order = PostOrder.LAST)
-   @SuppressWarnings("deprecation") // see openApi
+   @SuppressWarnings("deprecation") // same reason as openApi above: order works on every Velocity
    public void onProxyInitialization(ProxyInitializeEvent event) {
       instance = this;
       this.publishApi();

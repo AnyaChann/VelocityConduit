@@ -1,6 +1,7 @@
 # M35 — Keeping the repository polished: Scope
 
-**Status:** Drafted 2026-12-19, for the owner's review. No decision in section 10 has been taken yet.
+**Status:** Drafted 2026-12-19. On 2026-12-21 the owner took decisions 1 to 3 of section 10 and M35 began, in the order
+M35b, M35a, M35c. Decisions 4 to 7 are taken before M35c.
 **Milestone:** M35, set aside on 2026-12-19 while [M34](M34_POLISH_SCOPE.md) polishes the product itself. It follows M33 (`1.8.0`)
 and the repository rules set on 2026-12-05. Like [M17](M17_POLISHING_WIKI_UPDATE_SCOPE.md), it adds **no vocabulary**: no new action, event, condition, placeholder or
 integration.
@@ -261,12 +262,13 @@ Releases follow the project's rule (a patch for fixes and small changes, a minor
 
 ## 10. Decisions (to take)
 
-1. **Scope of the three stages.** Recommended: as written. The alternative is M35a and M35b only, with M35c as a
-   separate milestone later.
-2. **The big files (5.4).** Recommended: the reading is done, and only the files with clear edges are split. The
-   alternative is to leave all of them and write down why.
-3. **Dependabot and SHA pinning (5.3).** Recommended: both. The cost is a few pull requests a week; the gain is that an
-   Action cannot change under the repository, which matters now that outsiders can open pull requests.
+1. **Scope of the three stages.** *Decided 2026-12-21: all three stages, in the order M35b, M35a, M35c.* The alternative
+   was M35a and M35b only, with M35c as a separate milestone later.
+2. **The big files (5.4).** *Decided 2026-12-21: read first, and split only the files with clear edges, as a pure move
+   proven by unchanged checks; the files with no clear edge stay, with the reason written down* (in
+   [M35_ACCEPTANCE.md](M35_ACCEPTANCE.md)). The alternative was to leave all of them and write down why.
+3. **Dependabot and SHA pinning (5.3).** *Decided 2026-12-21: both.* The cost is a few pull requests a week; the gain is
+   that an Action cannot change under the repository, which matters now that outsiders can open pull requests.
 4. **The release that ends the beta.** Recommended: `1.9.0`, because it changes what the project says about itself
    (README, Modrinth page, release channel); the project's own rule reserves the minor for a large update, so the owner
    confirms.

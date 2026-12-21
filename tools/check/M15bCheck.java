@@ -555,7 +555,14 @@ public class M15bCheck {
       String written = Files.readString(env.dir.resolve("commands").resolve(created.get(0)), StandardCharsets.UTF_8);
       check(written.contains("# inner") && written.contains("  fresh:") && written.startsWith("# Imported on"), "the file is wrapped and keeps the comments");
       check(catalog(env.dir, env.service).nameTaken(DraftTarget.Kind.COMMAND, "fresh"), "the definition is loadable");
-      check(env.service.sources().hasRecord(DraftTarget.Kind.COMMAND, created.get(0)), "the new file is recorded as editor-owned");
+      // M35b: a filesystem that gives no stable file identity (Java on Windows: fileKey() is always null) cannot prove ownership, so the
+      // registry fails closed and the file stays manual. That is the design (EditorSourceRegistry.entry), so this assertion follows it.
+      boolean stableFileKey = Files.readAttributes(env.dir.resolve("commands").resolve(created.get(0)), java.nio.file.attribute.BasicFileAttributes.class).fileKey() != null;
+      if (stableFileKey) {
+         check(env.service.sources().hasRecord(DraftTarget.Kind.COMMAND, created.get(0)), "the new file is recorded as editor-owned");
+      } else {
+         check(!env.service.sources().hasRecord(DraftTarget.Kind.COMMAND, created.get(0)), "this filesystem has no stable file identity: the new file is not recorded as editor-owned (it stays manual, by design)");
+      }
       check(!before.equals(treeHash(env.dir)) && env.imports.current(editor).isEmpty(), "the plan is dropped after a successful apply");
    }
 
@@ -1063,7 +1070,13 @@ public class M15bCheck {
       Path outside = Files.createTempDirectory("m15b-outside");
       Files.writeString(outside.resolve("evil.yml"), FRESH_YAML, StandardCharsets.UTF_8);
       Path linked = fixture();
-      Files.createSymbolicLink(linked.resolve("imports"), outside);
+      try {
+         Files.createSymbolicLink(linked.resolve("imports"), outside);
+      } catch (java.io.IOException | UnsupportedOperationException | SecurityException e) {
+         // M35b: Windows without the symbolic-link privilege, as in M15aCheck
+         System.out.println("  note  symbolic links are not available here; the symlinked imports folder check is skipped");
+         return;
+      }
       Env linkedEnv = new Env(linked);
       CommandDispatcher<CommandSource> linkedDispatcher = new CommandDispatcher<>();
       linkedDispatcher.register(LiteralArgumentBuilder.<CommandSource>literal("velocityconduit").then(new EditorCommand(linkedEnv.browser, null).build()));

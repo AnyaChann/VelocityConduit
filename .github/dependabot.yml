@@ -1,0 +1,33 @@
+# Dependabot keeps two things current and proposes each change as a pull request that the full check suite
+# (.github/workflows/checks.yml) has to pass before it is merged. Nothing is merged by itself.
+#
+# - Maven: the libraries in pom.xml (Velocity, Adventure and the build plugins).
+# - GitHub Actions: the actions the workflows use. They are pinned by commit SHA, the tag is kept in a comment
+#   beside it, and Dependabot moves both together.
+#
+# The pull-request limits are small on purpose: one reviewer, a few changes at a time.
+version: 2
+updates:
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    groups:
+      maven-dependencies:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"

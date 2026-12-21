@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.8.4 — Polishing the repository: for contributors (Release, 2026-12-21)
+
+M35b. Nothing changes for a server owner: no command, setting, message or file format.
+
+- **The check suite passes on Windows.** `M15aCheck` and `M15bCheck` skip the cases that need a symbolic link when
+  Windows will not create one, and say so. `run.ps1` runs every check to the end and prints one list of what failed.
+- **A map of the checks.** [tools/check/README.md](tools/check/README.md) says in one line what each of the 128 check
+  programs proves. It is generated from each program's header; `ChecksMapCheck` fails when a header is missing or the
+  page is out of date.
+- **The repository keeps itself up to date.** Dependabot proposes Maven and GitHub Actions updates weekly (grouped, at
+  most three pull requests open); the CI Actions are pinned by commit SHA. `LinkCheck` fails when a relative link or a
+  link to a heading in the live documents leads nowhere.
+- **No warnings.** The build runs with `-Werror`, and each `@SuppressWarnings` says why on its own line
+  (`WarningsCheck`).
+- **`WebServer` is smaller.** The definition and file routes moved to `DefinitionRoutes`, as a pure move (the export,
+  import and backup routes went the same way earlier). The other large files were read and stay; the reasons are in
+  [docs/M35_ACCEPTANCE.md](docs/M35_ACCEPTANCE.md).
+- **Found:** on Windows Java cannot give a file a stable identity, so a file the editor creates is not recorded as
+  editor-owned there; it stays manual, which is the safe side. Noted for the owner to decide.
+
 ## 1.8.3 — Polishing: every day (Release, 2026-12-21)
 
 M34b, Polishing: every day.

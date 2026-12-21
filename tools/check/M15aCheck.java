@@ -495,7 +495,13 @@ public class M15aCheck {
 
       Path elsewhere = Files.createTempDirectory("m15a-target");
       Path unsafe = Files.createTempDirectory("m15a-unsafe");
-      Files.createSymbolicLink(unsafe.resolve("exports"), elsewhere);
+      try {
+         Files.createSymbolicLink(unsafe.resolve("exports"), elsewhere);
+      } catch (java.io.IOException | UnsupportedOperationException | SecurityException e) {
+         // M35b: Windows without the symbolic-link privilege: this case cannot be set up here
+         System.out.println("  note  symbolic links are not available here; the symlinked exports folder check is skipped");
+         return;
+      }
       Files.createDirectories(unsafe.resolve("commands"));
       Files.createDirectories(unsafe.resolve("triggers"));
       Files.writeString(unsafe.resolve("commands/x.yml"), "x:\n  type: sequence\n  command: x\n  actions: []\n", StandardCharsets.UTF_8);

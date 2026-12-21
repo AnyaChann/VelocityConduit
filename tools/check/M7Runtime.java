@@ -14,6 +14,10 @@ import java.util.UUID;
 import java.util.ArrayList;
 import net.kyori.adventure.text.Component;
 
+/**
+ * M7 on Adventure 4.x and 5.x: a proxy condition gates a run, and the failure and error handlers run end to end, against
+ * fake players and a virtual clock. Compiled once and run unchanged on both Adventures.
+ */
 public class M7Runtime {
    private static int passed;
    private static int failed;

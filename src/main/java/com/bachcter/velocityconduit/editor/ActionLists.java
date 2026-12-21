@@ -262,7 +262,7 @@ public final class ActionLists {
       return keys;
    }
 
-   @SuppressWarnings("unchecked")
+   @SuppressWarnings("unchecked") // the parsed YAML tree holds String keys; a Map cast cannot be checked at run time
    private static Map<String, Object> asMap(Object item) {
       Object copy = EditOp.deepCopy(item);
       if (copy instanceof Map<?, ?> map) {

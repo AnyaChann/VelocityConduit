@@ -786,7 +786,7 @@ public final class EditorBrowser {
 
       Section section = this.section(from)
          .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.couldReadCopy", "source", source)));
-      @SuppressWarnings("unchecked")
+      @SuppressWarnings("unchecked") // the parsed YAML tree holds String keys; a Map cast cannot be checked at run time
       Map<String, Object> fields = (Map<String, Object>)EditOp.deepCopy(section);
       fields.put("enabled", false);
 
@@ -1566,7 +1566,7 @@ public final class EditorBrowser {
       return out;
    }
 
-   @SuppressWarnings("unchecked")
+   @SuppressWarnings("unchecked") // the schema is a tree of String-keyed maps; a Map cast cannot be checked at run time
    private Map<String, Object> conditionSchemaWithIntegrations() {
       Map<String, Object> schema = this.triggerSchema.conditionSchema();
       for (Object scope : schema.values()) {

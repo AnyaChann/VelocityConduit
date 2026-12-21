@@ -180,11 +180,11 @@ public final class ReferenceCatalog {
          }
       }
 
-      @SuppressWarnings("unchecked")
+      @SuppressWarnings("unchecked") // describe() returns plain maps; a Map cast cannot be checked at run time
       Map<String, Object> groupInfo = (Map<String, Object>) ((Map<String, Object>) registry.describe().get("player")).get("groupInfo");
       List<Map<String, Object>> groups = new ArrayList<>();
       for (String operator : registry.groups()) {
-         @SuppressWarnings("unchecked")
+         @SuppressWarnings("unchecked") // describe() returns plain maps; a Map cast cannot be checked at run time
          Map<String, Object> info = (Map<String, Object>) groupInfo.getOrDefault(operator, Map.of());
          Map<String, Object> item = new LinkedHashMap<>();
          item.put("id", operator);

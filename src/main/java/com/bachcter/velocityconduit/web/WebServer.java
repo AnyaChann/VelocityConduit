@@ -90,9 +90,11 @@ public final class WebServer {
    /** One-time apply codes (M10d). Minting writes nothing; the code is spent only by the command apply path. */
    private final ApplyCodes applyCodes = new ApplyCodes(System::currentTimeMillis);
    final SecureRandom deleteCodeRandom = new SecureRandom();
-   private final Map<String, PendingFileDelete> pendingFileDeletes = new HashMap<>();
+   final Map<String, PendingFileDelete> pendingFileDeletes = new HashMap<>();
    /** M12c: the backup browser and restore confirmation handoff; see {@code BackupRestoreRoutes}. */
    private final BackupRestoreRoutes backupRoutes = new BackupRestoreRoutes(this);
+   /** The definition and file routes of the editor API; see {@code DefinitionRoutes}. */
+   private final DefinitionRoutes definitionRoutes = new DefinitionRoutes(this);
    /** M15b: the import flow; see {@code ImportRoutes}. */
    private final ImportRoutes importRoutes = new ImportRoutes(this);
    /** M15a: the read-only export flow; see {@code ExportRoutes}. */
@@ -100,13 +102,13 @@ public final class WebServer {
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
-   private static final long DELETE_CODE_TTL_MILLIS = 300_000L;
+   static final long DELETE_CODE_TTL_MILLIS = 300_000L;
    /** How long a browser-started restore waits for its console/chat confirmation. */
    static final long RESTORE_CODE_TTL_MILLIS = 300_000L;
    /** How long a confirmed restore outcome stays readable by the browser. */
    static final long RESTORE_OUTCOME_TTL_MILLIS = 600_000L;
 
-   private record PendingFileDelete(
+   record PendingFileDelete(
       String code, String instanceId, String sessionId, UUID actorId, DraftTarget.Kind kind,
       String name, String fingerprint, long expiresAt
    ) {
@@ -952,7 +954,7 @@ public final class WebServer {
     * twin of {@code /velocityconduit state reset <player> <trigger>}: its once, max_times and cooldown. Needs the edit
     * permission, like changing the trigger itself (which could remove those limits altogether).
     */
-   private void handleCounterReset(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+   void handleCounterReset(HttpExchange exchange, EditorActor actor, String name) throws IOException {
       if (!EditorPermission.canEdit(actor)) {
          this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
          return;
@@ -986,7 +988,7 @@ public final class WebServer {
     * nothing runs, nothing is sent, nothing is opened or written. M31: a command too
     * ({@code POST /api/commands/{name}/dryrun}), traced from {@code line}, the line a player types.
     */
-   private void handleDryRun(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
+   void handleDryRun(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
       if (!EditorPermission.canBrowse(actor)) {
          this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
          return;
@@ -1470,9 +1472,9 @@ public final class WebServer {
       if (path.equals("/api/commands/files") || path.equals("/api/triggers/files")) {
          DraftTarget.Kind fileKind = path.startsWith("/api/triggers/") ? DraftTarget.Kind.TRIGGER : DraftTarget.Kind.COMMAND;
          if (method.equals("GET")) {
-            this.handleFileListing(exchange, actor, fileKind);
+            this.definitionRoutes.handleFileListing(exchange, actor, fileKind);
          } else if (method.equals("POST")) {
-            this.handleFileCreate(exchange, actor, fileKind);
+            this.definitionRoutes.handleFileCreate(exchange, actor, fileKind);
          } else {
             this.error(exchange, 405, com.bachcter.velocityconduit.i18n.Text.of("diag.web.methodAllowed"));
          }
@@ -1490,11 +1492,11 @@ public final class WebServer {
          }
          String fileName = decodePathSegment(rawName);
          if (method.equals("GET")) {
-            this.handleFileDetail(exchange, actor, fileKind, fileName);
+            this.definitionRoutes.handleFileDetail(exchange, actor, fileKind, fileName);
          } else if (method.equals("PATCH")) {
-            this.handleFileRename(exchange, actor, fileKind, fileName);
+            this.definitionRoutes.handleFileRename(exchange, actor, fileKind, fileName);
          } else if (method.equals("DELETE")) {
-            this.handleFileDelete(exchange, actor, session, fileKind, fileName);
+            this.definitionRoutes.handleFileDelete(exchange, actor, session, fileKind, fileName);
          } else {
             this.error(exchange, 405, com.bachcter.velocityconduit.i18n.Text.of("diag.web.methodAllowed"));
          }
@@ -1504,12 +1506,12 @@ public final class WebServer {
       if (path.equals("/api/commands") || path.equals("/api/triggers")) {
          DraftTarget.Kind kind = path.endsWith("triggers") ? DraftTarget.Kind.TRIGGER : DraftTarget.Kind.COMMAND;
          if (method.equals("POST")) {
-            this.handleCreate(exchange, actor, kind);
+            this.definitionRoutes.handleCreate(exchange, actor, kind);
             return;
          }
 
          this.requireMethod(exchange, method, "GET");
-         this.handleListing(exchange, actor, kind);
+         this.definitionRoutes.handleListing(exchange, actor, kind);
          return;
       }
 
@@ -1520,11 +1522,11 @@ public final class WebServer {
          int slash = rest.indexOf('/');
          if (slash < 0) {
             this.requireMethod(exchange, method, "GET");
-            this.handleDetail(exchange, actor, kind, decodePathSegment(rest));
+            this.definitionRoutes.handleDetail(exchange, actor, kind, decodePathSegment(rest));
             return;
          }
 
-         this.handleDefinitionAction(
+         this.definitionRoutes.handleDefinitionAction(
             exchange, method, session, actor, kind, decodePathSegment(rest.substring(0, slash)), rest.substring(slash + 1)
          );
          return;
@@ -1742,7 +1744,7 @@ public final class WebServer {
     * carries the freshly minted, revision-bound one-time code so the operator can run the confirm form; the browser
     * never applies it.
     */
-   private Map<String, Object> confirmationRequired(ApplyCode code) {
+   Map<String, Object> confirmationRequired(ApplyCode code) {
       com.bachcter.velocityconduit.i18n.Text message = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.privilegedConfirm", "command", "/velocityconduit weditor apply " + code.code() + " confirm");
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("applied", false);
@@ -2047,689 +2049,9 @@ public final class WebServer {
       return this.backupRoutes.confirmBackupRestore(actor, code);
    }
 
-   private void handleListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      int page = parseInt(query.get("page"), 1);
-      int pageSize = parseInt(query.get("pageSize"), DEFAULT_PAGE_SIZE);
-      EditorBrowser.View view = this.browser.listing(actor, kind, query.get("query"), page, pageSize);
-      if (!(view instanceof EditorBrowser.Listing listing)) {
-         this.send(exchange, 200, WebViews.failure(failureOf(view)), null);
-         return;
-      }
-
-      Map<String, Object> out = WebViews.listing(listing);
-      try {
-         out.put("files", this.fileRows(kind));
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.couldListYamlFiles", "message", (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())));
-         return;
-      }
-      this.send(exchange, 200, out, null);
-   }
-
-   private void handleFileListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {
-      this.browser.listing(actor, kind, "", 1, 1); // enforces the same browse permission as the definitions API
-      try {
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("kind", kind == DraftTarget.Kind.COMMAND ? "command" : "trigger");
-         out.put("files", this.fileRows(kind));
-         this.send(exchange, 200, out, null);
-      } catch (IOException e) {
-         this.error(exchange, 500, com.bachcter.velocityconduit.i18n.Text.of("diag.web.couldListYamlFiles", "message", (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())));
-      }
-   }
-
-   private List<Map<String, Object>> fileRows(DraftTarget.Kind kind) throws IOException {
-      List<DefinitionEntry> definitions = this.browser.catalog().all(kind);
-      List<Map<String, Object>> rows = new ArrayList<>();
-      for (DefinitionFileManager.FileEntry file : this.browser.service().files().list(kind, definitions)) {
-         Map<String, Object> row = new LinkedHashMap<>();
-         row.put("name", file.name());
-         row.put("path", file.path());
-         row.put("origin", file.origin());
-         row.put("definitions", file.definitions());
-         row.put("sizeBytes", file.sizeBytes());
-         row.put("fingerprint", file.fingerprint());
-         rows.add(row);
-      }
-      return rows;
-   }
-
-   private void handleFileDetail(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      this.browser.listing(actor, kind, "", 1, 1);
-      for (Map<String, Object> file : this.fileRows(kind)) {
-         if (name.equals(file.get("name"))) {
-            this.send(exchange, 200, file, null);
-            return;
-         }
-      }
-      this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.yamlFileFound"));
-   }
-
-   private void handleFileCreate(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      DefinitionFileManager.Mutation mutation = this.browser.service().files().create(actor, kind, string(body.get("name")));
-      this.send(exchange, mutation.status(), this.fileMutationBody(mutation), null);
-   }
-
-   private void handleFileRename(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String oldName) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      String sourcePath = (kind == DraftTarget.Kind.COMMAND ? "commands/" : "triggers/") + oldName;
-      if (this.actorHasDraftFor(actor, sourcePath)) {
-         this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.discardApplyOpenDraftFile"));
-         return;
-      }
-      DefinitionFileManager.Mutation mutation = this.browser.service().files().rename(
-         actor, kind, oldName, string(body.get("name")), string(body.get("fingerprint")),
-         Boolean.TRUE.equals(body.get("confirmed"))
-      );
-      this.send(exchange, mutation.status(), this.fileMutationBody(mutation), null);
-   }
-
-   private void handleFileDelete(HttpExchange exchange, EditorActor actor, WebSessions.Session session, DraftTarget.Kind kind, String name) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      String sourcePath = (kind == DraftTarget.Kind.COMMAND ? "commands/" : "triggers/") + name;
-      if (this.actorHasDraftFor(actor, sourcePath)) {
-         this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.discardApplyOpenDraftFile2"));
-         return;
-      }
-
-      String fingerprint = string(body.get("fingerprint"));
-      DefinitionFileManager.FileEntry file = this.browser.service().files().list(kind, List.of()).stream()
-         .filter(entry -> entry.name().equals(name)).findFirst().orElse(null);
-      if (file != null && !"editor".equals(file.origin())) {
-         if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-            this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-            return;
-         }
-         if (fingerprint == null || !fingerprint.equals(file.fingerprint())) {
-            this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.yamlFileChangedSinceWas"));
-            return;
-         }
-         String code = this.mintFileDeleteCode(session, actor, kind, name, fingerprint);
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("changed", false);
-         out.put("confirmationRequired", true);
-         out.put("needsConsoleConfirmation", true);
-         out.put("code", code);
-         out.put("command", "/velocityconduit weditor delete " + code + " confirm");
-         out.put("path", sourcePath);
-         out.put("origin", file.origin());
-         com.bachcter.velocityconduit.i18n.Text deleteMessage = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.deleteConfirm", "origin", file.origin());
-         out.put("message", deleteMessage.english());
-         out.put("text", deleteMessage.toJson());
-         this.send(exchange, 409, out, null);
-         return;
-      }
-
-      DefinitionFileManager.Mutation mutation = this.browser.service().files().delete(
-         actor, kind, name, fingerprint, Boolean.TRUE.equals(body.get("confirmed"))
-      );
-      this.send(exchange, mutation.status(), this.fileMutationBody(mutation), null);
-   }
-
-   private String mintFileDeleteCode(WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, String fingerprint) {
-      synchronized (this.pendingFileDeletes) {
-         long now = this.clock.getAsLong();
-         this.pendingFileDeletes.values().removeIf(entry -> entry.expiresAt() <= now);
-         String code;
-         do {
-            StringBuilder value = new StringBuilder(32);
-            for (int i = 0; i < 32; i++) value.append(DELETE_CODE_ALPHABET[this.deleteCodeRandom.nextInt(DELETE_CODE_ALPHABET.length)]);
-            code = value.toString();
-         } while (this.pendingFileDeletes.containsKey(code));
-         this.pendingFileDeletes.put(code, new PendingFileDelete(
-            code, this.instanceId, session.id(), actor.id(), kind, name, fingerprint, now + DELETE_CODE_TTL_MILLIS
-         ));
-         return code;
-      }
-   }
-
-   /** Confirms a whole-file delete only from the proxy console, consuming a one-time code bound to the file fingerprint. */
+   /** Confirms a file deletion started in the browser, from the console or chat; delegates to {@link DefinitionRoutes}. */
    public FileDeleteResult confirmFileDelete(EditorActor actor, String code) {
-      if (actor == null || !WebActors.CONSOLE_ID.equals(actor.id()) || !EditorPermission.canEdit(actor)) {
-         return new FileDeleteResult(false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.wholeFileDeletionConfirmationRun"));
-      }
-
-      PendingFileDelete pending;
-      synchronized (this.pendingFileDeletes) {
-         pending = this.pendingFileDeletes.get(code);
-         if (pending == null || pending.expiresAt() <= this.clock.getAsLong()) {
-            this.pendingFileDeletes.remove(code);
-            return new FileDeleteResult(false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.deleteCodeInvalidExpiredAlready"));
-         }
-         this.pendingFileDeletes.remove(code);
-      }
-
-      if (!this.instanceId.equals(pending.instanceId()) || this.sessions.find(pending.sessionId()).isEmpty()) {
-         return new FileDeleteResult(false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.browserSessionProxyRunIssued2"));
-      }
-      EditorActor initiatingActor = this.actors.resolve(pending.actorId());
-      if (initiatingActor == null || !EditorPermission.canEdit(initiatingActor)) {
-         return new FileDeleteResult(false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.initiatingOperatorNoLongerHas"));
-      }
-
-      try {
-         DefinitionFileManager.FileEntry current = this.browser.service().files().list(pending.kind(), List.of()).stream()
-            .filter(entry -> entry.name().equals(pending.name())).findFirst().orElse(null);
-         if (current == null || !pending.fingerprint().equals(current.fingerprint())) {
-            return new FileDeleteResult(false, current == null ? null : current.path(), null,
-               com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.yamlFileChangedWasRemoved"));
-         }
-         DefinitionFileManager.Mutation mutation = this.browser.service().files().delete(
-            actor, pending.kind(), pending.name(), pending.fingerprint(), true
-         );
-         return new FileDeleteResult(mutation.changed(), mutation.path(), mutation.backup(), mutation.text());
-      } catch (Exception e) {
-         return new FileDeleteResult(false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.couldConfirmYamlDeletion", "message", (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())));
-      }
-   }
-
-   private boolean actorHasDraftFor(EditorActor actor, String path) {
-      return this.browser.currentDraft(actor).map(draft -> draft.file().equals(path)).orElse(false);
-   }
-
-   private Map<String, Object> fileMutationBody(DefinitionFileManager.Mutation mutation) {
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("changed", mutation.changed());
-      out.put("confirmationRequired", mutation.confirmationRequired());
-      out.put("defaultRecreated", mutation.defaultRecreated());
-      out.put("path", mutation.path());
-      out.put("origin", mutation.origin());
-      out.put("backup", mutation.backup());
-      out.put("message", mutation.message());
-      out.put("text", mutation.text() == null ? null : mutation.text().toJson());
-      return out;
-   }
-
-   /**
-    * M10 add: creates a new definition in the actor's detached draft. The web layer only collects the name and, for a
-    * trigger, the starting event (plus an optional scope); every field is validated by the shared core. Nothing is
-    * written and no reload happens: the new definition lives in the draft until the shared apply path runs. A bad or
-    * duplicate name is refused by {@link EditorBrowser#create} before any draft is opened, so an existing draft is never
-    * replaced or corrupted by a failed Add.
-    */
-   private void handleCreate(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      String name = string(body.get("name"));
-      Map<String, Object> initial = new LinkedHashMap<>();
-      if (kind == DraftTarget.Kind.TRIGGER) {
-         String event = string(body.get("event"));
-         if (event == null || event.isBlank()) {
-            this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.triggerNeedsEventStartFrom"));
-            return;
-         }
-
-         String normalised = event.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
-         if (this.browser.triggerSchema().event(normalised) == null) {
-            this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.knownEventValid", "event", event, "eventIds", String.join(", ", this.browser.triggerSchema().eventIds())));
-            return;
-         }
-
-         initial.put("on", List.of(normalised));
-         String scope = string(body.get("scope"));
-         if (scope != null && !scope.isBlank()) {
-            initial.put("scope", scope.trim().toLowerCase(Locale.ROOT));
-         }
-      } else {
-         String type = string(body.get("type"));
-         if (type != null && !type.isBlank()) {
-            initial.put("type", type.trim().toLowerCase(Locale.ROOT));
-            if (this.browser.registries().commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
-               initial.put("actions", List.of());
-            }
-         }
-      }
-
-      // The web Add form may select an existing YAML source. EditorBrowser re-resolves the basename against the
-      // server-owned file list and rejects stale, unknown or out-of-directory targets.
-      String targetFile = string(body.get("targetFile"));
-      EditorBrowser.Operation operation = this.browser.create(actor, kind, name, initial, targetFile);
-      Map<String, Object> out = this.draftValidation(actor, operation.validation());
-      out.put("name", name);
-      out.put("kind", kind.name().toLowerCase(Locale.ROOT));
-      this.send(exchange, 200, out, null);
-   }
-
-   /**
-    * M10 add: the trigger event/scope settings form. Every mutation goes through the shared trigger editor in the core
-    * (via {@link EditorBrowser}), so the event vocabulary and field rules cannot drift from the parser; nothing is written.
-    */
-   /**
-    * M13F F2 compare-and-set. A mutation body may carry the {@code revision} of the Draft the client last saw. A
-    * mismatch answers {@code 409 REVISION_CONFLICT} with the current Draft summary and applies nothing; a body without
-    * {@code revision} stays unconditional so existing clients keep working.
-    *
-    * @return {@code true} when the mutation may proceed; {@code false} after the conflict response was sent
-    */
-   private boolean revisionOk(
-      HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, Map<String, Object> body
-   ) throws IOException {
-      Object raw = body.get("revision");
-      Integer expected = null;
-      if (raw != null) {
-         if (!(raw instanceof Number number) || number.doubleValue() != Math.rint(number.doubleValue())) {
-            throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.revisionWholeNumber"));
-         }
-
-         expected = number.intValue();
-      }
-
-      try {
-         this.browser.requireRevision(actor, kind, name, expected);
-         return true;
-      } catch (EditorBrowser.RevisionConflictException e) {
-         Map<String, Object> out = WebViews.failure(com.bachcter.velocityconduit.i18n.Text.of(e));
-         out.put("code", "REVISION_CONFLICT");
-         out.put("expectedRevision", e.expectedRevision());
-         out.put("revision", e.currentRevision());
-         out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-         this.send(exchange, 409, out, null);
-         return false;
-      }
-   }
-
-   private void handleTriggerSettings(HttpExchange exchange, EditorActor actor, String name) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      if (!this.revisionOk(exchange, actor, DraftTarget.Kind.TRIGGER, name, body)) {
-         return;
-      }
-
-      String op = string(body.get("op"));
-      EditorBrowser.Operation operation = switch (op == null ? "" : op) {
-         case "event" -> this.browser.setTriggerEvents(actor, name, List.of(string(body.get("event"))));
-         case "events" -> this.browser.setTriggerEvents(actor, name, stringList(body.get("events")));
-         case "scope" -> this.browser.setTriggerScope(actor, name, string(body.get("scope")));
-         case "settings" -> this.browser.setTriggerSettings(actor, name, stringList(body.get("events")), string(body.get("scope")));
-         case "field" -> this.browser.setTriggerField(
-            actor, name, string(body.get("field")), body.get("value"), Boolean.TRUE.equals(body.get("clear"))
-         );
-         default -> null;
-      };
-      if (operation == null) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownTriggerSettingsOp", "op", op));
-         return;
-      }
-
-      Map<String, Object> out = this.draftValidation(actor, operation.validation());
-      out.put("trigger", WebViews.triggerSettings(this.browser.draftTriggerSettings(actor, name)));
-      this.send(exchange, 200, out, null);
-   }
-
-   private void handleDetail(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      EditorBrowser.View view = this.browser.detail(actor, kind, name);
-      if (view instanceof EditorBrowser.Failure failure) {
-         this.send(exchange, 404, WebViews.failure(failure.text()), null);
-         return;
-      }
-
-      EditorBrowser.Detail detail = (EditorBrowser.Detail)view;
-      EditorBrowser.ActionList actions = null;
-      EditorBrowser.CommandForm form = null;
-      EditorBrowser.TriggerSettings trigger = null;
-      if (kind == DraftTarget.Kind.COMMAND) {
-         // Derive type from the actor's current draft form, not only the live catalog entry: the type may have changed
-         // in the draft. Sequence commands need both their invocation fields and the action-block editor.
-         form = commandFormOrNull(this.browser.draftCommandForm(actor, kind, name));
-         if (form != null && this.browser.registries().commands().has(form.type(), CommandTypeRegistry.Capability.ACTION_LIST)) {
-            actions = actionListOrNull(this.browser.draftActionList(actor, kind, name));
-         }
-      } else {
-         // M10 fix B: a trigger's action blocks are edited through the same block editor.
-         actions = actionListOrNull(this.browser.draftActionList(actor, kind, name));
-         // M10 add: a trigger also exposes its event/scope settings so a new trigger can be made complete and valid.
-         trigger = this.browser.draftTriggerSettings(actor, name);
-      }
-
-      this.send(exchange, 200, WebViews.detail(detail, actions, form, trigger), null);
-   }
-
-   /**
-    * The switch of a definition with a privileged console/backend action. Nothing is written from the browser: the one
-    * change (enabled true or false) becomes this person's draft, and the answer carries the one-time apply code for
-    * {@code /velocityconduit weditor apply <code> confirm}, exactly as Review & apply would. The hot path has already
-    * refused when a changed draft targets the same file, so the draft holds this change only; when it does not
-    * validate, it is discarded and nothing changes.
-    */
-   private void handleConfirmedToggle(
-      HttpExchange exchange, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled
-   ) throws IOException {
-      if (!this.applyLimiter.allow(this.rateLimitKey(exchange))) {
-         this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.tooManyAttempts"));
-         return;
-      }
-
-      EditorBrowser.Operation operation = this.browser.setEnabled(actor, kind, name, enabled);
-      if (!operation.validation().ok()) {
-         Map<String, Object> out = this.draftValidation(actor, operation.validation());
-         this.browser.cancel(actor);
-         out.put("draft", null);
-         com.bachcter.velocityconduit.i18n.Text failed = com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.toggleNotValid");
-         out.put("message", failed.english());
-         out.put("text", failed.toJson());
-         this.send(exchange, 422, out, null);
-         return;
-      }
-
-      ApplyCode code = this.prepareApply(actor, session);
-      Map<String, Object> out = this.confirmationRequired(code);
-      out.put("enabled", enabled);
-      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-      this.send(exchange, 200, out, null);
-   }
-
-   private static EditorBrowser.ActionList actionListOrNull(EditorBrowser.View view) {
-      return view instanceof EditorBrowser.ActionList list ? list : null;
-   }
-
-   private static EditorBrowser.CommandForm commandFormOrNull(EditorBrowser.View view) {
-      return view instanceof EditorBrowser.CommandForm form ? form : null;
-   }
-
-   /**
-    * M10c definition sub-routes: {@code /actions}, {@code /form} and {@code /field} edit a detached draft.
-    * The {@code /enabled} sub-route is the narrow hot-toggle exception: it writes only the enabled flag through the
-    * shared backup, validation, atomic-write and reload/rollback path, without creating a draft. A definition with a
-    * privileged console/backend action is the exception to the exception, in both directions: see
-    * {@link #handleConfirmedToggle}.
-    */
-   private void handleDefinitionAction(
-      HttpExchange exchange, String method, WebSessions.Session session, EditorActor actor, DraftTarget.Kind kind, String name, String action
-   ) throws IOException {
-      // M30: a dry run of the trigger (M31: or of the command), and clearing one player's counters of a trigger
-      if (action.equals("dryrun") || action.equals("reset")) {
-         if (action.equals("reset") && kind != DraftTarget.Kind.TRIGGER) {
-            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
-            return;
-         }
-
-         this.requireMethod(exchange, method, "POST");
-         if (action.equals("dryrun")) this.handleDryRun(exchange, actor, kind, name);
-         else this.handleCounterReset(exchange, actor, name);
-         return;
-      }
-
-      if (action.equals("enabled")) {
-         this.requireMethod(exchange, method, "POST");
-         Map<String, Object> body = objectBody(exchange);
-         Object rawEnabled = body.get("enabled");
-         if (!(rawEnabled instanceof Boolean enabled)) {
-            this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.enabledBoolean"));
-            return;
-         }
-
-         EditorService.ImmediateToggleResult toggle = this.browser.setEnabledImmediately(actor, kind, name, enabled);
-         if (toggle.needsConfirmation()) {
-            this.handleConfirmedToggle(exchange, session, actor, kind, name, enabled);
-            return;
-         }
-         ManagedFileWriter.Outcome outcome = toggle.outcome();
-         if (!outcome.saved()) {
-            int status = outcome.problems() != null && outcome.problems().hasErrors() ? 422 : 500;
-            com.bachcter.velocityconduit.i18n.Text failure = outcome.error() == null || outcome.error().isBlank()
-               ? com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.toggleFailed") : outcome.errorText();
-            String normalisedFailure = failure.english().toLowerCase(Locale.ROOT);
-            if (normalisedFailure.contains("changed on disk") || normalisedFailure.contains("changed while")
-               || normalisedFailure.contains("already in progress")) {
-               status = 409;
-            }
-            this.error(exchange, status, failure);
-            return;
-         }
-
-         Map<String, Object> out = new LinkedHashMap<>();
-         out.put("enabled", toggle.enabled());
-         out.put("changed", toggle.changed());
-         out.put("backup", outcome.backup());
-         out.put("warning", outcome.warning());
-         out.put("warningText", outcome.warningText() == null ? null : outcome.warningText().toJson());
-         com.bachcter.velocityconduit.i18n.Text toggled = toggle.changed()
-            ? com.bachcter.velocityconduit.i18n.Text.of(enabled ? "diag.webServer.enabledNow" : "diag.webServer.disabledNow", "kind", kind.name().toLowerCase(Locale.ROOT), "name", name)
-            : com.bachcter.velocityconduit.i18n.Text.of(enabled ? "diag.webServer.alreadyEnabled" : "diag.webServer.alreadyDisabled", "name", name);
-         out.put("message", toggled.english());
-         out.put("text", toggled.toJson());
-         this.send(exchange, 200, out, null);
-         return;
-      }
-
-      if (action.equals("actions")) {
-         if (method.equals("GET")) {
-            this.handleActionList(exchange, actor, kind, name);
-         } else if (method.equals("POST")) {
-            this.handleActionMutation(exchange, actor, kind, name);
-         } else {
-            this.error(exchange, 405, com.bachcter.velocityconduit.i18n.Text.of("diag.web.methodAllowed"));
-         }
-
-         return;
-      }
-
-      if (action.equals("steps") || action.equals("subcommands")) {
-         boolean steps = action.equals("steps");
-         if (method.equals("GET")) {
-            this.handleNestedList(exchange, actor, kind, name, steps);
-         } else if (method.equals("POST")) {
-            this.handleNestedMutation(exchange, actor, kind, name, steps);
-         } else {
-            this.error(exchange, 405, com.bachcter.velocityconduit.i18n.Text.of("diag.web.methodAllowed"));
-         }
-
-         return;
-      }
-
-      // M34d: rename or delete one definition of a YAML file. Like every edit it stages a draft; nothing is written
-      // until the draft is applied, which validates the whole result and keeps a backup.
-      if (action.equals("rename") || action.equals("delete")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleDefinitionRemoval(exchange, actor, kind, name, action.equals("rename"));
-         return;
-      }
-
-      if (action.equals("form")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleForm(exchange, actor, kind, name);
-         return;
-      }
-
-      if (action.equals("field")) {
-         this.requireMethod(exchange, method, "POST");
-         this.handleField(exchange, actor, kind, name);
-         return;
-      }
-
-      if (action.equals("trigger")) {
-         if (kind != DraftTarget.Kind.TRIGGER) {
-            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
-            return;
-         }
-
-         this.requireMethod(exchange, method, "POST");
-         this.handleTriggerSettings(exchange, actor, name);
-         return;
-      }
-
-      this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
-   }
-
-   /** M34d: {@code POST /api/<kind>/<name>/rename} (body {@code to}) and {@code /delete}: a draft that moves or removes the definition. */
-   private void handleDefinitionRemoval(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, boolean rename) throws IOException {
-      Map<String, Object> body = this.objectBody(exchange);
-      String to = rename ? string(body.get("to")) : null;
-      if (rename && (to == null || to.isBlank())) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.newNameRequired"));
-         return;
-      }
-
-      EditorBrowser.Operation operation = rename
-         ? this.browser.rename(actor, kind, name, to.trim())
-         : this.browser.delete(actor, kind, name);
-      Map<String, Object> out = this.draftValidation(actor, operation.validation());
-      out.put("kind", kind.name().toLowerCase(Locale.ROOT));
-      out.put("name", name);
-      out.put("op", rename ? "rename" : "delete");
-      if (rename) {
-         out.put("to", to.trim());
-      }
-
-      this.send(exchange, 200, out, null);
-   }
-
-   private void handleActionList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      String slot = parseQuery(exchange.getRequestURI().getRawQuery()).get("slot");
-      EditorBrowser.View view = this.browser.draftActionList(actor, kind, name, slot);
-      if (!(view instanceof EditorBrowser.ActionList list)) {
-         this.send(exchange, 404, WebViews.failure(failureOf(view)), null);
-         return;
-      }
-
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-      out.put("actions", WebViews.actionList(list, this.browser.registries().actions()));
-      this.send(exchange, 200, out, null);
-   }
-
-   private void handleActionMutation(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      Map<String, Object> body = objectBody(exchange);
-      if (!this.revisionOk(exchange, actor, kind, name, body)) {
-         return;
-      }
-
-      String op = string(body.get("op"));
-      String slot = string(body.get("slot"));
-      EditorBrowser.Operation operation = switch (op == null ? "" : op) {
-         case "add" -> this.browser.addAction(actor, kind, name, slot, string(body.get("type")), fields(body.get("fields")));
-         case "copy" -> this.browser.duplicateAction(actor, kind, name, slot, intField(body, "index"));
-         case "remove" -> this.browser.deleteAction(actor, kind, name, slot, intField(body, "index"));
-         case "move" -> this.browser.moveAction(actor, kind, name, slot, intField(body, "index"), intField(body, "delta"));
-         case "edit" -> this.browser.editAction(
-            actor, kind, name, slot, intField(body, "index"), string(body.get("type")), fields(body.get("fields"))
-         );
-         default -> null;
-      };
-      if (operation == null) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownActionOp", "op", op));
-         return;
-      }
-
-      this.sendMutation(exchange, actor, operation.validation(), operation.session().target().kind(), operation.session().target().name(), slot);
-   }
-
-   /** M13F F4.2/F4.3: the console_command step list or the subcommand list of a command. */
-   private void handleNestedList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, boolean steps) throws IOException {
-      EditorBrowser.View view = steps ? this.browser.stepList(actor, kind, name) : this.browser.subcommandList(actor, kind, name);
-      if (view instanceof EditorBrowser.Failure failure) {
-         this.send(exchange, 404, WebViews.failure(failure.text()), null);
-         return;
-      }
-
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-      out.put(steps ? "steps" : "subcommands", nestedView(view));
-      this.send(exchange, 200, out, null);
-   }
-
-   private Map<String, Object> nestedView(EditorBrowser.View view) {
-      if (view instanceof EditorBrowser.StepList list) {
-         return WebViews.stepList(list);
-      }
-
-      return view instanceof EditorBrowser.SubcommandList list ? WebViews.subcommandList(list, this.browser.registries().commands()) : null;
-   }
-
-   private void handleNestedMutation(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, boolean steps) throws IOException {
-      Map<String, Object> body = objectBody(exchange);
-      if (!this.revisionOk(exchange, actor, kind, name, body)) {
-         return;
-      }
-
-      String op = string(body.get("op"));
-      String op0 = op == null ? "" : op;
-      EditorBrowser.Operation operation = null;
-      if (steps) {
-         String key = string(body.get("key"));
-         operation = switch (op0) {
-            case "add" -> this.browser.addStep(actor, kind, name, fields(body.get("fields")));
-            case "edit" -> this.browser.editStep(actor, kind, name, key, fields(body.get("fields")));
-            case "remove" -> this.browser.deleteStep(actor, kind, name, key);
-            case "copy" -> this.browser.copyStep(actor, kind, name, key);
-            case "move" -> this.browser.moveStep(actor, kind, name, key, intField(body, "delta"));
-            default -> null;
-         };
-      } else {
-         String child = string(body.get("child"));
-         operation = switch (op0) {
-            case "add" -> this.browser.addSubcommand(actor, kind, name, child, string(body.get("type")), fields(body.get("fields")));
-            case "edit" -> this.browser.editSubcommand(actor, kind, name, child, string(body.get("type")), fields(body.get("fields")));
-            case "remove" -> this.browser.deleteSubcommand(actor, kind, name, child);
-            case "rename" -> this.browser.renameSubcommand(actor, kind, name, child, string(body.get("to")));
-            case "move" -> this.browser.moveSubcommand(actor, kind, name, child, intField(body, "delta"));
-            default -> null;
-         };
-      }
-
-      if (operation == null) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownOp", "op", op));
-         return;
-      }
-
-      Map<String, Object> out = this.draftValidation(actor, operation.validation());
-      EditorBrowser.View view = steps ? this.browser.stepList(actor, kind, name) : this.browser.subcommandList(actor, kind, name);
-      out.put(steps ? "steps" : "subcommands", nestedView(view));
-      this.send(exchange, 200, out, null);
-   }
-
-   private void handleForm(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      Map<String, Object> body = objectBody(exchange);
-      if (!this.revisionOk(exchange, actor, kind, name, body)) {
-         return;
-      }
-
-      EditorBrowser.Operation operation = this.browser.applyCommandForm(
-         actor, kind, name, string(body.get("type")), fields(body.get("fields"))
-      );
-      this.sendFormResult(exchange, actor, kind, name, operation.validation());
-   }
-
-   private void handleField(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
-      Map<String, Object> body = objectBody(exchange);
-      if (!this.revisionOk(exchange, actor, kind, name, body)) {
-         return;
-      }
-
-      String field = string(body.get("field"));
-      EditorBrowser.Operation operation = Boolean.TRUE.equals(body.get("clear"))
-         ? this.browser.clearCommandField(actor, kind, name, field)
-         : this.browser.setCommandField(actor, kind, name, field, body.get("value"));
-      this.sendFormResult(exchange, actor, kind, name, operation.validation());
-   }
-
-   /** The refreshed draft + validation + action blocks after a block mutation. */
-   private void sendMutation(
-      HttpExchange exchange, EditorActor actor, DraftValidator.Result validation, DraftTarget.Kind kind, String name, String slot
-   ) throws IOException {
-      Map<String, Object> out = this.draftValidation(actor, validation);
-      EditorBrowser.View view = this.browser.draftActionList(actor, kind, name, slot);
-      out.put("actions", view instanceof EditorBrowser.ActionList list ? WebViews.actionList(list, this.browser.registries().actions()) : null);
-      this.send(exchange, 200, out, null);
-   }
-
-   /**
-    * M10 fix B: the refreshed draft + validation + command form after a form/field edit, so the form editor always
-    * re-renders from the server's response and cannot drift from the draft.
-    */
-   private void sendFormResult(
-      HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, DraftValidator.Result validation
-   ) throws IOException {
-      Map<String, Object> out = this.draftValidation(actor, validation);
-      EditorBrowser.View view = this.browser.draftCommandForm(actor, kind, name);
-      out.put("form", view instanceof EditorBrowser.CommandForm form ? WebViews.commandForm(form) : null);
-      this.send(exchange, 200, out, null);
-   }
-
-   private Map<String, Object> draftValidation(EditorActor actor, DraftValidator.Result validation) {
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-      out.put("validation", WebViews.validation(validation));
-      return out;
+      return this.definitionRoutes.confirmFileDelete(actor, code);
    }
 
    // ---- static assets ------------------------------------------------------------------------------
@@ -2908,7 +2230,7 @@ public final class WebServer {
       return false;
    }
 
-   private static com.bachcter.velocityconduit.i18n.Text failureOf(EditorBrowser.View view) {
+   static com.bachcter.velocityconduit.i18n.Text failureOf(EditorBrowser.View view) {
       return view instanceof EditorBrowser.Failure failure ? failure.text() : com.bachcter.velocityconduit.i18n.Text.of("diag.web.unavailable");
    }
 
@@ -3248,46 +2570,6 @@ public final class WebServer {
 
    static String string(Object value) {
       return value == null ? null : String.valueOf(value);
-   }
-
-   /** A JSON array of strings as a {@code List<String>}; a non-array or non-string item is refused (never coerced). */
-   private static List<String> stringList(Object raw) {
-      if (!(raw instanceof List<?> list)) {
-         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.eventsJsonArrayEventIds"));
-      }
-
-      List<String> out = new ArrayList<>();
-      for (Object item : list) {
-         if (!(item instanceof String text) || text.isBlank()) {
-            throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.eventsContainOnlyNonEmpty"));
-         }
-
-         out.add(text);
-      }
-
-      return out;
-   }
-
-   @SuppressWarnings("unchecked")
-   private static Map<String, Object> fields(Object raw) {
-      if (raw == null) {
-         return Map.of();
-      }
-
-      if (!(raw instanceof Map<?, ?> map)) {
-         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.fieldsJsonObject"));
-      }
-
-      return (Map<String, Object>)map;
-   }
-
-   private static int intField(Map<String, Object> body, String key) {
-      Object value = body.get(key);
-      if (value instanceof Number number) {
-         return number.intValue();
-      }
-
-      throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.number", "key", key));
    }
 
    private String readBody(HttpExchange exchange) throws IOException {

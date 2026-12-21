@@ -18,6 +18,11 @@ tools/check/run.sh      # Linux/macOS
 powershell -File tools/check/run.ps1   # Windows
 ```
 
+What each check proves is listed, one line per program, in [tools/check/README.md](tools/check/README.md). That page is
+generated from the header every check program opens with: change a header, then refresh the page with
+`VC_UPDATE_FIXTURES=1` (`ChecksMapCheck` fails while the page is out of date or a program has no header). On Windows the
+suite runs to the end and prints one summary of what failed, instead of stopping at the first failure.
+
 CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`), as five
 parts side by side, so it takes about as long as the longest part.
 
