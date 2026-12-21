@@ -381,7 +381,7 @@ async function exampleScenario(plugin, procs) {
 
   fs.writeFileSync(triggersFile, EXAMPLE_TRIGGERS_ON);
   const reload = await consoleCommand(proxy, 'velocityconduit reload', 5000);
-  check(/Successfully reloaded \d+ command\(s\) and 2 trigger/.test(reload), 'a reload loads the triggers that use the example');
+  check(/Successfully reloaded \d+ commands? and 2 trigger/.test(reload), 'a reload loads the triggers that use the example');
 
   const first = await visit('first join');
   check(first.joined, 'the bot joins through the proxy', first.problem);

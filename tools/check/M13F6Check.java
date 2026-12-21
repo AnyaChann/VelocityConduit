@@ -203,10 +203,10 @@ public class M13F6Check {
       }
 
       Problems unknown = parsePlayer(list(one("bogus", 1)), REGISTRY);
-      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (valid conditions: server, permission, first_join, auth_method, username, var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen, server_up, luckperms_group, luckperms_permission, bedrock, bedrock_linked, maintenance, maintenance_server, all, any, not)")),
-         "the unknown-condition text is unchanged and lists the registry's names");
+      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (24 conditions exist; the Wiki's Reference pages list them)")),
+         "M34a: an unknown condition with no near name points to the Wiki with the registry's count");
       Problems unknownProxy = parseProxy(list(one("bogus", 1)), REGISTRY);
-      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid: online_players, time, chance, server_online, server_up, maintenance, maintenance_server, all, any, not)")),
+      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid proxy conditions: online_players, time, chance, server_online, server_up, maintenance, maintenance_server, all, any, not)")),
          "the proxy text is unchanged too");
 
       // The registry decides which names exist; a registry without a leaf makes the parser treat it as unknown.

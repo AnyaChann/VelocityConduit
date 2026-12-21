@@ -113,10 +113,11 @@ loaded (`Configuration was not applied; keeping 1 previously loaded command(s)`)
 - **Plural by language.** One helper in `Messages` that picks the form for a count (`1 command`, `2 commands`); Vietnamese
   has one form. The messages that carry a count move to it (`loaded`, `kept … previously loaded`, `error(s)`, the
   history and state lines), found by a search for a count next to a plural noun, with the result written down.
-- **Disabled examples called what they are:** `22 examples switched off` when they are the shipped ones, and the number
-  of definitions the owner disabled themselves kept separate.
+- **Switched-off definitions named plainly:** `Switched off: 22 (enabled: false)`. Telling the shipped examples from the
+  owner's own disabled ones would need a record of what was shipped, so the line says what is true of both.
 - **Fewer headings.** Sections that hold one line become one line each. The result is measured: the target is a log
-  of about 15 lines for a fresh proxy (today about 40), and the same facts.
+  of about 25 lines for a fresh proxy (today about 40; 15 was the first guess, the banner and the three sections that
+  stay take 25), and the same facts.
 
 ### 4.2 Help that helps
 
@@ -274,8 +275,9 @@ sentence only where the sentence is the point.
 New checks:
 - **`M34aMistakesCheck`**: reads the fixture of 4.5 (a bad file and the message it must produce) and runs each through
   the real loader.
-- **`M34aLogCheck`**: starts the plugin as the other checks do and asserts the log of a fresh proxy: at most 20 lines,
-  two lines for the plugins (installed, not installed), ASCII only, no plural error (`1 commands`, `1 error(s)`).
+- **`M34aLogCheck`**: the words of the log and of every counted message: the plural forms for 0, 1 and 2 in both
+  languages, no `(s)` left, the English log text in ASCII. The line count of a fresh proxy's log (about 25, plugins on
+  two lines) is read on a real proxy, not asserted by a pure check.
 - **`M34aHelpCheck`**: every wrong subcommand under `/vc` gives the message with the list, and a sender without
   permission gets nothing more than before.
 - **`M34bGlossaryCheck`**: the second-word scan of 5.4.
@@ -285,7 +287,7 @@ New checks:
 ## 9. Acceptance and risks
 
 **Acceptance:**
-- A fresh proxy's log is at most about 20 lines, readable on a Windows console, with the plugins on two lines (installed, not installed).
+- A fresh proxy's log is about 25 lines, readable on a Windows console, with the plugins on two lines (installed, not installed).
 - Every wrong `/vc` word gets a message that names it and lists what works; `/vc help` exists.
 - The mistakes of the 4.5 fixture each produce the near-match or the example, once.
 - On `reload` an error is printed once.

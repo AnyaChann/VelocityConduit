@@ -558,7 +558,7 @@ waitForServer(function () { (async function () {
   check(axeReview.length === 0, "axe: no WCAG A/AA violation on the import review", axeReview.join(" ; "));
   await page.click("#import-apply");
   await page.waitForSelector(".import-done", { timeout: 4000 });
-  check(/Imported: 1 new file\(s\), 1 file\(s\) changed/.test(await page.locator(".import-done").innerText()), "applying reports what was written");
+  check(/Imported: 1 new file, 1 file changed/.test(await page.locator(".import-done").innerText()), "applying reports what was written");
   await page.click("#import-done");
   await page.waitForSelector("#import-overlay-host", { state: "detached", timeout: 3000 }).catch(function () {});
   check((await page.locator("#import-overlay-host").count()) === 0, "closing removes the dialog");

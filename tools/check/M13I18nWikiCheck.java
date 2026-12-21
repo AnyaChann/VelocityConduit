@@ -39,7 +39,7 @@ public final class M13I18nWikiCheck {
 
    private static final Path WEB = Path.of("src/main/resources/web");
    private static final Path WIKI = Path.of("docs/wiki");
-   private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z0-9_]+)\\}");
+   private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z0-9_]+)(?::[^{}|]*\\|[^{}]*)?\\}");
    private static final Pattern PAGE_ID = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+){0,7}");
 
    public static void main(String[] args) throws Exception {
@@ -369,6 +369,8 @@ public final class M13I18nWikiCheck {
       used.addAll(LanguageCatalog.registryDefaults().keySet());
       // The preview and dry-run state words are named as "preview.state." + the state's name.
       en.keySet().stream().filter(key -> key.startsWith("preview.state.")).forEach(used::add);
+      // M34a: /vc help names each subcommand by "chat.root.help.desc." + its name; the log names an integration state by "log.integration.state." + it
+      en.keySet().stream().filter(key -> key.startsWith("chat.root.help.desc.") || key.startsWith("log.integration.state.")).forEach(used::add);
       // M31: the facts a dry run names are "preview.fact." + the fact's name: one for every fact a condition reads
       List<String> factsWithoutText = new java.util.ArrayList<>();
       for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.values()) {
@@ -407,7 +409,7 @@ public final class M13I18nWikiCheck {
       var diff = new com.bachcter.velocityconduit.editor.DraftDiff.Diff(List.of(new com.bachcter.velocityconduit.editor.DraftDiff.Change(
          com.bachcter.velocityconduit.editor.DraftDiff.Kind.REMOVED, "greet.actions[0]",
          com.bachcter.velocityconduit.i18n.Text.of("preview.diff.fields", "count", 2), com.bachcter.velocityconduit.i18n.Text.raw(""))));
-      check(com.bachcter.velocityconduit.editor.DraftDiff.render(diff, 10).get(0).equals("- greet.actions[0] (was {2 field(s)})"),
+      check(com.bachcter.velocityconduit.editor.DraftDiff.render(diff, 10).get(0).equals("- greet.actions[0] (was {2 fields})"),
          "a diff line keeps its English");
       check(com.bachcter.velocityconduit.editor.DraftDiff.texts(diff, 10).get(0).render("vi").equals("- greet.actions[0] (trước đây {2 trường})"),
          "a diff line renders in Vietnamese");

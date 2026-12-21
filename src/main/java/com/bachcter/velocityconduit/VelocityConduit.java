@@ -67,7 +67,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.8.0";
+   public static final String VERSION = "1.8.1";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -85,6 +85,8 @@ public class VelocityConduit {
    EditorBrowser editorBrowser;
    WebServer webServer;
    private EditorCommand editorCommand;
+   /** M34a: the built /velocityconduit node, for /vc help and for the answer to an unknown subcommand. */
+   private volatile com.mojang.brigadier.tree.CommandNode<CommandSource> rootNode;
    @Inject
    private Logger logger;
    /** /velocityconduit debug: created with the proxy's scheduler once the plugin starts. */
@@ -352,10 +354,12 @@ public class VelocityConduit {
             }
          }
       }).delay(1, TimeUnit.MINUTES).repeat(1, TimeUnit.MINUTES).schedule();
+      // M34a: help, and the answer to a word that is no subcommand, read from this very tree
+      com.bachcter.velocityconduit.commands.RootHelp rootHelp = new com.bachcter.velocityconduit.commands.RootHelp(() -> this.rootNode);
       LiteralArgumentBuilder<CommandSource> baseCommands = BrigadierCommand.literalArgumentBuilder("velocityconduit")
          .requires(source -> source.hasPermission("velocityconduit.admin"))
          .executes(context -> {
-            context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.available", "commands", "<info | commands | triggers | history | reload | state | auth | editor | weditor (alias web) | debug>"))));
+            context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.available", "commands", rootHelp.names(context.getSource())))));
             return 1;
          })
          .then(
@@ -363,13 +367,11 @@ public class VelocityConduit {
                .executes(context -> {
                   context.getSource().sendMessage(
                      Usefuls.PREFIX
-                        .append(
-                           Component.text("VelocityConduit", NamedTextColor.GOLD)
-                              .append(Component.newline())
-                              .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.version", "version", VERSION), NamedTextColor.WHITE))
-                              .append(Component.newline())
-                              .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.maintainer", "name", "BachCter"), NamedTextColor.AQUA))
-                        )
+                        .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.version", "version", VERSION), NamedTextColor.GOLD))
+                        .append(Component.newline())
+                        .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.maintainer", "name", "BachCter"), NamedTextColor.AQUA))
+                        .append(Component.newline())
+                        .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.where"), NamedTextColor.GRAY))
                   );
                   // M30: report a bug, as from Weditor's About tab: a new issue with the versions filled in
                   String issue = this.bugReportUrl();
@@ -396,6 +398,10 @@ public class VelocityConduit {
                            .hoverEvent(HoverEvent.showText(Component.text(cmd.command, NamedTextColor.GRAY)))
                      )
                      .toList();
+                  if (commandOutput.isEmpty()) {
+                     context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.noCommands"), NamedTextColor.WHITE)));
+                     return 1;
+                  }
                   Component base = Usefuls.PREFIX
                      .append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.loadedCommands", "count", this.commandsManager.getCommands().size()) + " ", NamedTextColor.WHITE));
 
@@ -414,6 +420,10 @@ public class VelocityConduit {
          .then(this.debugCommand())
          .then(LiteralArgumentBuilder.<CommandSource>literal("triggers").executes(context -> {
             List<Trigger> loadedTriggers = this.triggerManager.current().all();
+            if (loadedTriggers.isEmpty()) {
+               context.getSource().sendMessage(Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.noTriggers"), NamedTextColor.WHITE)));
+               return 1;
+            }
             Component message = Usefuls.PREFIX.append(Component.text(com.bachcter.velocityconduit.i18n.Messages.tr(context.getSource(), "chat.root.loadedTriggers", "count", loadedTriggers.size()) + " ", NamedTextColor.WHITE));
 
             for (int index = 0; index < loadedTriggers.size(); index++) {
@@ -436,11 +446,14 @@ public class VelocityConduit {
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
          .then(new WebCommand(this.webServer).build())
-         .then(new WebCommand(this.webServer).buildLegacy());
+         .then(new WebCommand(this.webServer).buildLegacy())
+         .then(rootHelp.help())
+         .then(rootHelp.fallback());
       // /vc is a short alias of the root command. Definitions of this plugin cannot use the names "velocityconduit" or
       // "vc" (CommandValidator.RESERVED_COMMAND_NAMES), but another plugin may already own "vc": it keeps it, the alias
       // is skipped and the root command still works.
       BrigadierCommand rootCommand = new BrigadierCommand(baseCommands);
+      this.rootNode = rootCommand.getNode();
       CommandManager commandManager = this.proxy.getCommandManager();
       if (commandManager.hasCommand(SHORT_ALIAS)) {
          StartupConsole.warning(Messages.server("log.label.commands"), Messages.server("log.startup.aliasTaken", "alias", SHORT_ALIAS));
@@ -475,21 +488,50 @@ public class VelocityConduit {
       }
    }
 
-   /** One start-up console line per integration, from the manager's reports. */
+   /**
+    * M34a: the proxy on a line of its own, then the plugins on at most three: Installed (with the version, and in
+    * brackets how it is followed or what is wrong), Not installed, and Switched off in config.yaml. An installed plugin
+    * that is not working also keeps a warning line with its reason. {@code /velocityconduit integrations} lists all.
+    */
    private void announceIntegrations() {
+      List<String> installed = new java.util.ArrayList<>();
+      List<String> absent = new java.util.ArrayList<>();
+      List<String> off = new java.util.ArrayList<>();
       for (com.bachcter.velocityconduit.integration.IntegrationReport report : this.integrations.reports()) {
          String name = report.displayName();
+         if (report.kind() == Integration.Kind.PROXY) {
+            if (report.state() == com.bachcter.velocityconduit.integration.IntegrationState.ACTIVE) {
+               StartupConsole.success(Messages.server("log.integration.line.active", "name", name, "version", report.version().isEmpty() ? "-" : report.version()));
+            } else {
+               StartupConsole.warning(name, report.reason());
+            }
+            continue;
+         }
+
+         String entry = report.version().isEmpty() ? name : name + " " + report.version();
          switch (report.state()) {
             // M33a: an active integration's reason says how it is followed (VeloAuth: its event or its auth server)
-            case ACTIVE -> StartupConsole.success(report.reason().isEmpty()
-               ? Messages.server("log.integration.line.active", "name", name, "version", report.version().isEmpty() ? "-" : report.version())
-               : Messages.server("log.integration.line.activeHow", "name", name, "version", report.version().isEmpty() ? "-" : report.version(), "how", report.reason()));
-            case ABSENT -> StartupConsole.info(name, report.reason());
-            case DISABLED -> StartupConsole.info(name, Messages.server("log.integration.line.disabled", "id", report.id()));
-            default -> StartupConsole.warning(name, report.reason());
+            case ACTIVE -> installed.add(report.reason().isEmpty() ? entry : entry + " (" + report.reason() + ")");
+            case ABSENT -> absent.add(name);
+            case DISABLED -> off.add(name);
+            default -> {
+               installed.add(entry + " (" + Messages.server("log.integration.state." + (report.state() == com.bachcter.velocityconduit.integration.IntegrationState.FAILED ? "failed" : "incompatible")) + ")");
+               StartupConsole.warning(name, report.reason());
+            }
          }
       }
+
+      if (!installed.isEmpty()) {
+         StartupConsole.info(Messages.server("log.label.installed"), String.join(", ", installed));
+      }
+      if (!absent.isEmpty()) {
+         StartupConsole.info(Messages.server("log.label.notInstalled"), String.join(", ", absent));
+      }
+      if (!off.isEmpty()) {
+         StartupConsole.info(Messages.server("log.label.offInConfig"), String.join(", ", off));
+      }
    }
+
 
    // /velocityconduit debug [on [player|trigger|command <name>] | off]: see DebugMonitor.
    private LiteralArgumentBuilder<CommandSource> debugCommand() {

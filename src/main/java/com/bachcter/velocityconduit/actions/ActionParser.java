@@ -224,7 +224,7 @@ public final class ActionParser {
       }
 
       if (!hasType) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.missingTypeValidTypesWrite", "types", String.join(", ", types)), at.diagnostic(Diagnostic.Codes.ACTION_MISSING_TYPE, "type"));
+         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.missingTypeValidTypesWrite", "hint", com.bachcter.velocityconduit.i18n.Hint.list(types, "diag.hint.label.actionTypes")), at.diagnostic(Diagnostic.Codes.ACTION_MISSING_TYPE, "type"));
          return null;
       }
 
@@ -234,7 +234,7 @@ public final class ActionParser {
          if (registry.isKnown(type)) {
             problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.typeOnlyAvailableTriggersValid", "type", type, "types", String.join(", ", types)), at.diagnostic(Diagnostic.Codes.ACTION_TYPE_SCOPE, "type"));
          } else {
-            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidTypeValidTypes", "typeText", (typeText == null ? fields.get("type") : typeText), "types", String.join(", ", types)), at.diagnostic(Diagnostic.Codes.ACTION_INVALID_TYPE, "type"));
+            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidTypeValidTypes", "typeText", (typeText == null ? fields.get("type") : typeText), "hint", com.bachcter.velocityconduit.i18n.Hint.of(String.valueOf(typeText == null ? fields.get("type") : typeText), types, "diag.hint.label.actionTypes")), at.diagnostic(Diagnostic.Codes.ACTION_INVALID_TYPE, "type"));
          }
          return null;
       }
@@ -247,7 +247,7 @@ public final class ActionParser {
 
       ActionTypeRegistry.Type registered = registry.find(type);
       if (registered == null) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidTypeValidTypes", "typeText", (typeText == null ? fields.get("type") : typeText), "types", String.join(", ", types)), at.diagnostic(Diagnostic.Codes.ACTION_INVALID_TYPE, "type"));
+         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidTypeValidTypes", "typeText", (typeText == null ? fields.get("type") : typeText), "hint", com.bachcter.velocityconduit.i18n.Hint.of(String.valueOf(typeText == null ? fields.get("type") : typeText), types, "diag.hint.label.actionTypes")), at.diagnostic(Diagnostic.Codes.ACTION_INVALID_TYPE, "type"));
          return null;
       }
 
@@ -279,13 +279,13 @@ public final class ActionParser {
       if (problems.errors() > errorsBefore) return null;
 
       // The registry's field contract is the accepted-key list: no parse method keeps its own allow-list.
-      warnUnknown(fields, registered.acceptedKeys(), at, problems);
+      warnUnknown(fields, registered.acceptedKeys(), registered.requiredKeys(), at, problems);
       Action action = registered.handler().parse(fields, parameters, allowRunTrigger, proxyWide, at, problems);
       return action == null || problems.errors() > errorsBefore ? null : ActionSequence.Step.of(action);
    }
 
    private static ActionSequence.Step parseDelay(Map<String, Object> fields, ActionLocation at, Problems problems) {
-      warnUnknown(fields, Set.of(ActionTypeRegistry.DELAY_FIELD.key()), at, problems);
+      warnUnknown(fields, Set.of(ActionTypeRegistry.DELAY_FIELD.key()), Set.of(), at, problems);
       Duration duration = duration(fields.get("delay"), "delay", at, problems);
       return duration == null ? null : ActionSequence.Step.delay(duration.toMillis());
    }
@@ -742,7 +742,10 @@ public final class ActionParser {
    private static String requiredText(Map<String, Object> fields, String key, boolean allowList, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.missingRequiredField", "key", key), at.diagnostic(Diagnostic.Codes.FIELD_MISSING, key));
+         String found = fields.keySet().stream().filter(other -> !other.equals(key) && com.bachcter.velocityconduit.util.DidYouMean.nearestField(other, List.of(key)).isPresent()).findFirst().orElse(null);
+         problems.error(at.where(), found == null
+            ? com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.missingRequiredField", "key", key)
+            : com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.missingRequiredFieldNear", "key", key, "found", found), at.diagnostic(Diagnostic.Codes.FIELD_MISSING, key));
          return null;
       }
 
@@ -873,10 +876,22 @@ public final class ActionParser {
       return value;
    }
 
-   private static void warnUnknown(Map<String, Object> fields, Set<String> allowed, ActionLocation at, Problems problems) {
+   /**
+    * The unknown fields of one entry, each once. A required field that is missing and has a near-miss here
+    * ("text" for "message") is left to the missing-required error, which names the near-miss itself: one mistake, one message.
+    */
+   private static void warnUnknown(Map<String, Object> fields, Set<String> allowed, Set<String> required, ActionLocation at, Problems problems) {
       for (String key : fields.keySet()) {
          if (!allowed.contains(key)) {
-            problems.warn(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.unknownFieldIgnored", "key", key), at.diagnostic(Diagnostic.Codes.FIELD_UNKNOWN, key));
+            // M34a: a field another plugin would call by this name, or a typo of one that is allowed here
+            java.util.Optional<String> near = com.bachcter.velocityconduit.util.DidYouMean.nearestField(key, allowed.stream().filter(candidate -> !fields.containsKey(candidate)).toList());
+            if (near.isPresent() && required.contains(near.get())) {
+               continue;
+            }
+
+            problems.warn(at.where(), near.isPresent()
+               ? com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.unknownFieldNear", "key", key, "near", near.get())
+               : com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.unknownFieldIgnored", "key", key), at.diagnostic(Diagnostic.Codes.FIELD_UNKNOWN, key));
          }
       }
    }

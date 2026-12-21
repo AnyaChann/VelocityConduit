@@ -1019,7 +1019,7 @@ public class M15bCheck {
       FakeSource player = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
       check(run(dispatcher, player, "velocityconduit editor import up.yml") == 1, "a file in imports/ becomes a plan");
       String out = player.plain();
-      check(out.contains("Import plan: 2 definition(s)") && out.contains("1. [conflict]") && out.contains("2. [new]"), "the plan lists the items counted from 1");
+      check(out.contains("Import plan: 2 definitions") && out.contains("1. [conflict]") && out.contains("2. [new]"), "the plan lists the items counted from 1");
       check(player.click(Clicks.RUN_COMMAND) && player.click(Clicks.SUGGEST_COMMAND), "a player gets buttons, and Rename fills the chat box");
       check(before.equals(treeHash(dir)), "reading the file wrote nothing");
 

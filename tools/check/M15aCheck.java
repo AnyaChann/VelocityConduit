@@ -661,7 +661,7 @@ public class M15aCheck {
 
       FakeSource admin = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
       check(run(dispatcher, admin, "velocityconduit editor export definition command welcome") == 1, "an editor can export a definition");
-      check(admin.plain().contains("Exported 1 definition(s) to plugins/velocityconduit/exports/export-command-welcome-"), "the reply names the file in the exports folder");
+      check(admin.plain().contains("Exported 1 definition to plugins/velocityconduit/exports/export-command-welcome-"), "the reply names the file in the exports folder");
       check(admin.hasCopyClick(), "a player gets a copy-path button");
       List<Path> written;
       try (Stream<Path> listing = Files.list(dir.resolve("exports"))) {
@@ -675,7 +675,7 @@ public class M15aCheck {
       check(console.plain().contains("console or backend actions"), "a privileged definition is flagged in the reply");
 
       FakeSource chain = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
-      check(run(dispatcher, chain, "velocityconduit editor export chain a up") == 1 && chain.plain().contains("Exported 2 definition(s)"), "a chain can be exported upstream");
+      check(run(dispatcher, chain, "velocityconduit editor export chain a up") == 1 && chain.plain().contains("Exported 2 definitions"), "a chain can be exported upstream");
       check(chain.plain().contains("Commands are not part of a chain"), "the chain note is shown");
       check(run(dispatcher, chain, "velocityconduit editor export file command crlf.yml") == 1, "a file can be exported");
       FakeSource all = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);

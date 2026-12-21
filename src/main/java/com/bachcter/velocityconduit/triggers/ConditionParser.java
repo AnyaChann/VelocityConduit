@@ -148,13 +148,20 @@ public final class ConditionParser {
    }
 
    private static Condition parseEntry(Object entry, String at, Problems problems, int depth, ConditionRegistry registry) {
-      String validNames = String.join(", ", registry.names(ConditionRegistry.Scope.PLAYER));
+      List<String> validNames = registry.names(ConditionRegistry.Scope.PLAYER);
       if (!(entry instanceof Map<?, ?> map)) {
-         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionSuchAsServerLobby", "validNames", validNames));
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionSuchAsServerLobby", "hint", com.bachcter.velocityconduit.i18n.Hint.list(validNames, "diag.hint.label.conditions")));
          return null;
       }
 
       if (map.size() != 1) {
+         // M34a: "type: permission" with "value: vip" is how other plugins write a condition; show it written here
+         Object typed = map.get("type");
+         Object given = map.containsKey("value") ? map.get("value") : map.get("values");
+         if (map.size() == 2 && typed instanceof String name && given != null && !(given instanceof Map<?, ?>)) {
+            problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionTypeValue", "type", name, "value", given instanceof List<?> list ? "[" + list.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", ")) + "]" : String.valueOf(given)));
+            return null;
+         }
          problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.conditionHasExactlyOneKey", "count", map.size()));
          return null;
       }
@@ -165,7 +172,7 @@ public final class ConditionParser {
 
       // The registry decides which names exist; this parser supplies the typed handler for each.
       if (!registry.isKnown(ConditionRegistry.Scope.PLAYER, key)) {
-         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.unknownConditionValidConditions", "key", only.getKey(), "validNames", validNames));
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.conditionParser.unknownConditionValidConditions", "key", only.getKey(), "hint", com.bachcter.velocityconduit.i18n.Hint.of(key, validNames, "diag.hint.label.conditions")));
          return null;
       }
 

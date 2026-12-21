@@ -2149,7 +2149,7 @@ waitForServer(function () { (async () => {
     check(await gp.locator('.event-row[data-event="schedule"]').isHidden() && await gp.locator('#trigger-event-schedule').isDisabled(),
       'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
     const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
-    check(/^3 event\(s\) run once for the whole proxy/.test(lockedNote) && /A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and why', lockedNote);
+    check(/^3 events run once for the whole proxy/.test(lockedNote) && /A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and why', lockedNote);
     // The bar sits under the search, outside (above) the scrolling list, with a real button that says how many: as a
     // small "Show" link after the note at the end of the list it was easy to miss.
     const lockedBar = () => gp.evaluate(() => {

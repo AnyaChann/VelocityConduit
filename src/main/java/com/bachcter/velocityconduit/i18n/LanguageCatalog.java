@@ -57,7 +57,7 @@ public final class LanguageCatalog {
    static final int MAX_VALUE_CHARS = 4_000;
    static final int MAX_WIKI_PAGE_BYTES = 64 * 1024;
    private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+){0,9}");
-   private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z0-9_]+)\\}");
+   private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z0-9_]+)(?::[^{}|]*\\|[^{}]*)?\\}");
    private static volatile LanguageCatalog bundledOnly;
 
    /** One language as served: its code, its own name, and its complete message map (without the English fallback). */
@@ -194,17 +194,17 @@ public final class LanguageCatalog {
 
             String where = FOLDER + "/" + fileName;
             if (mismatched > 0) {
-               problems.warn(where, mismatched + " message(s) use different placeholders than English and were ignored; English is shown for them", Text.of("log.lang.mismatched", "count", mismatched));
+               problems.warn(where, Text.of("log.lang.mismatched", "count", mismatched));
             }
 
             if (unknown > 0) {
-               problems.warn(where, unknown + " key(s) are not interface messages (misspelled or removed) and were ignored", Text.of("log.lang.unknown", "count", unknown));
+               problems.warn(where, Text.of("log.lang.unknown", "count", unknown));
             }
 
             if (!bundled.containsKey(code) && !english.isEmpty()) {
                long missing = english.keySet().stream().filter(key -> !key.startsWith("meta.") && !target.containsKey(key)).count();
                if (missing > 0) {
-                  problems.warn(where, missing + " of " + english.size() + " message(s) are not translated yet; English is shown for them", Text.of("log.lang.untranslated", "missing", missing, "total", english.size()));
+                  problems.warn(where, Text.of("log.lang.untranslated", "missing", missing, "total", english.size()));
                }
             }
          }

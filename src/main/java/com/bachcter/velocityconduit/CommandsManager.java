@@ -40,8 +40,6 @@ public class CommandsManager {
       this.registries = registries;
       this.commands = List.of();
       this.plugin = plugin;
-      StartupConsole.section(Messages.server("log.load.definitionLoading"));
-      StartupConsole.progress(Messages.server("log.load.loading"));
       Problems problems = new Problems();
       plugin.getConfigManager().reload(problems, true);
       LoadReport report = this.load(true, problems);
@@ -216,19 +214,13 @@ public class CommandsManager {
    }
 
    private void register(boolean startup) {
-      if (startup) {
-         StartupConsole.section(Messages.server("log.load.commandRegistration"));
-      }
+      // M34a: at start-up a registration that went well prints nothing (the report below says what was loaded)
       if (this.commands.isEmpty()) {
-         if (startup) {
-            StartupConsole.success(Messages.server("log.load.registeredNone"));
-         } else {
+         if (!startup) {
             Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredNoneLegacy"));
          }
       } else {
-         if (startup) {
-            StartupConsole.progress(Messages.server("log.load.registeringCommands"));
-         } else {
+         if (!startup) {
             Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeringLegacy"));
          }
          int registered = 0;
@@ -252,9 +244,7 @@ public class CommandsManager {
             }
          }
 
-         if (startup) {
-            StartupConsole.success(Messages.server("log.load.registered", "registered", registered));
-         } else {
+         if (!startup) {
             Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredLegacy", "registered", registered));
          }
       }
@@ -325,7 +315,12 @@ public class CommandsManager {
       if (report.applied()) {
          StartupConsole.success(
             Messages.server("log.load.loaded", "loaded", report.loaded(), "triggers", report.triggers(), "files", report.files()));
-         StartupConsole.info(Messages.server("log.label.skipped"), Messages.server("log.load.skipped", "disabled", report.disabled(), "skipped", report.skipped()));
+         if (report.disabled() > 0) {
+            StartupConsole.info(Messages.server("log.label.off"), Messages.server("log.load.off", "disabled", report.disabled()));
+         }
+         if (report.skipped() > 0) {
+            StartupConsole.warning(null, Messages.server("log.load.leftOut", "skipped", report.skipped()));
+         }
       } else {
          StartupConsole.error(
             Messages.server("log.load.notApplied", "loaded", report.loaded(), "triggers", report.triggers()));

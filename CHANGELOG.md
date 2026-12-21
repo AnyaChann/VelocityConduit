@@ -1,7 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.8.1 — Polish: the first minutes (Release, 2026-12-21)
 
+M34a, Polish: the first minutes with VelocityConduit.
+
+- **A quieter start-up log.** About 25 lines on a fresh proxy instead of 40. The plugins are two lines (`Installed:` and
+  `Not installed:`), the switched-off definitions are one line, and the banner is plain ASCII, so a Windows console that
+  is not set to UTF-8 no longer prints it as `?`.
+- **`/vc help`.** `/vc help` lists every subcommand you may use and what it is for, and `/vc help [name]` shows how one
+  is used. A wrong word (`/vc hlep`) now says which word was wrong, what was probably meant and what works, instead of
+  Brigadier's "Incorrect argument for command at position 3". A sender without permission is shown only what they may use.
+- **Errors in your YAML say what was meant.** A mistyped trigger, action type, command type, condition or field now
+  answers with the near match (`invalid trigger 'joinn' in 'on' (did you mean 'join'?)`) or the short list of what is
+  valid; a long list becomes a pointer to the Wiki. A condition written as `type: permission` with `value: vip` says
+  to write `permission: vip` on its own list line. A field with the wrong name that stands for a required one
+  (`text:` for `message:`) is one message, not an unknown-field warning and a missing-field error.
+- **`/vc reload` says each problem once.** The console has the full list in the log; the reload summary no longer
+  repeats it there. In game the first five problems are shown, with a pointer to the console log for the rest.
+- **Counts read right.** `1 command`, `2 commands` instead of `command(s)`, in English everywhere the plugin counts;
+  Vietnamese has one form. Message texts can use `{count:one|other}`.
+- The `Then trigger(s)` label in the Weditor is now `Then triggers`.
 - The jar now carries VelocityConduit's MIT licence at its root; the bundled BoostedYAML's Apache 2.0 licence moved to
   `META-INF/licenses/` (before, only the library's licence was there).
 

@@ -355,7 +355,7 @@ public class M12bCheck {
       check(run(env, source, "velocityconduit editor backups commands") >= 0, "listing command backups executes");
       String listing = source.plain();
       check(listing.contains("Backups: Commands files (1-8 of 10)"), "command groups are paginated with a count");
-      check(listing.contains("demo.yml 2 backup(s)"), "a group reports its snapshot count on one line");
+      check(listing.contains("demo.yml 2 backups"), "a group reports its snapshot count on one line");
       FakeConsoleSource groupConsole = FakeConsoleSource.admin();
       run(env, groupConsole, "velocityconduit editor backups commands");
       check(groupConsole.plain().contains("current file present"), "a group reports the current-target status (console)");

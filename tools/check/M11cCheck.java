@@ -182,7 +182,7 @@ public class M11cCheck {
    private static void unknownRejected() throws Exception {
       Problems unknown = parseSequence("- type: totally_unknown\n  message: hi\n");
       check(unknown.hasErrors() && mentions(unknown, "invalid type 'totally_unknown'"), "an unknown type is still rejected");
-      check(mentions(unknown, "valid types:"), "the rejection lists the valid types");
+      check(mentions(unknown, "valid action types:"), "the rejection lists the valid types");
       check(!ActionSchema.isKnown(ActionTypeRegistry.builtIn(), "totally_unknown", Scope.COMMAND), "ActionSchema does not know the unknown type");
    }
 

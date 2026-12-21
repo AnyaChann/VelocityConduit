@@ -394,7 +394,7 @@ function triggerForm(name, e) {
     cooldown: ["Cooldown", "text", "Optional per-player cooldown duration.", "Per-player limits", "30m"],
     conditions: ["Player conditions", "condition-tree", "Build player filters.", "Only when"],
     proxy_conditions: ["Proxy conditions", "condition-tree", "Filter proxy-wide runs by online player count.", "Only when"],
-    then: ["Then trigger(s)", "list", "Optional trigger names to start after this trigger's actions.", "After it runs"]
+    then: ["Then triggers", "list", "Optional trigger names to start after this trigger's actions.", "After it runs"]
   };
   var GROUP_HELP = {
     "Where it runs": "Limit a server_switch trigger to the servers a player leaves or enters.",

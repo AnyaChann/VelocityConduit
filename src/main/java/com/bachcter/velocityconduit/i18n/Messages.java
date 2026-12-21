@@ -142,6 +142,17 @@ public final class Messages {
          int close = c == '{' ? template.indexOf('}', index + 1) : -1;
          if (close > index + 1) {
             String name = template.substring(index + 1, close);
+            int colon = name.indexOf(':');
+            if (colon > 0 && name.indexOf('|') > colon && name.indexOf('{') < 0) {
+               // M34a: {count:one|other} picks a word by the number in {count}; a language with one form writes a plain {count}
+               Object number = lookup(params, name.substring(0, colon));
+               if (number != MISSING) {
+                  out.append(plural(name.substring(colon + 1), number));
+                  index = close + 1;
+                  continue;
+               }
+            }
+
             Object value = lookup(params, name);
             if (value != MISSING) {
                out.append(value);
@@ -158,6 +169,23 @@ public final class Messages {
    }
 
    private static final Object MISSING = new Object();
+
+   /** The form of {@code forms} ("one|other", or a single form) that a count of {@code number} takes: 1 is the first. */
+   static String plural(String forms, Object number) {
+      int bar = forms.indexOf('|');
+      if (bar < 0) {
+         return forms;
+      }
+
+      boolean one = false;
+      try {
+         one = number instanceof Number n ? n.doubleValue() == 1 : Long.parseLong(String.valueOf(number).trim()) == 1;
+      } catch (NumberFormatException ignored) {
+         // not a number: the plural form
+      }
+
+      return one ? forms.substring(0, bar) : forms.substring(bar + 1);
+   }
 
    private static Object lookup(Object[] params, String name) {
       for (int i = 0; i + 1 < params.length; i += 2) {

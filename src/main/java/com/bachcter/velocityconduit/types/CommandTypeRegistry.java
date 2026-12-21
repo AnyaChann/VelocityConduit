@@ -198,6 +198,11 @@ public final class CommandTypeRegistry {
       return List.copyOf(this.types.keySet());
    }
 
+   /** The ids in the order of the "valid types" parse error. */
+   public List<String> validTypes() {
+      return List.copyOf(this.messageOrder);
+   }
+
    /** The ids in the order of the "valid types" parse error, comma separated. */
    public String validTypesText() {
       return String.join(", ", this.messageOrder);

@@ -96,7 +96,7 @@ public final class ProxyConditionParser {
 
       // The registry decides which names exist; this parser supplies the typed handler for each.
       if (!registry.isKnown(ConditionRegistry.Scope.PROXY, key)) {
-         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.proxyConditionParser.unknownProxyConditionValid", "key", only.getKey(), "validNames", validNames));
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.proxyConditionParser.unknownProxyConditionValid", "key", only.getKey(), "hint", com.bachcter.velocityconduit.i18n.Hint.of(key, registry.names(ConditionRegistry.Scope.PROXY), "diag.hint.label.proxyConditions")));
          return null;
       }
 

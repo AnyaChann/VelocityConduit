@@ -618,7 +618,7 @@ public class M3Check {
       setting[0] = Duration.ofDays(30);
       task.run();
       check(
-         !store.hasSeen(gone) && store.hasSeen(stays) && infos.size() == 1 && infos.get(0).contains("Removed 1 player(s)") && infos.get(0).contains("30d"),
+         !store.hasSeen(gone) && store.hasSeen(stays) && infos.size() == 1 && infos.get(0).contains("Removed 1 player ") && infos.get(0).contains("30d"),
          "prune task: removes players away longer than prune-after and says so " + infos
       );
       task.run();

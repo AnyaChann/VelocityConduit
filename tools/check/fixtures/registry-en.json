@@ -190,7 +190,7 @@
   "registry.triggerGroup.only-when.help": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
   "registry.triggerField.proxy_conditions.label": "Proxy conditions",
   "registry.triggerField.proxy_conditions.help": "Filter proxy-wide runs by online player count, with optional minimum and maximum.",
-  "registry.triggerField.then.label": "Then trigger(s)",
+  "registry.triggerField.then.label": "Then triggers",
   "registry.triggerField.then.help": "Optional trigger names to start after this trigger's actions.",
   "registry.triggerGroup.after-it-runs.label": "After it runs",
   "registry.triggerGroup.after-it-runs.help": "Other triggers to start once this trigger's actions have finished.",

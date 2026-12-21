@@ -184,7 +184,7 @@ public class M6Check {
 
       Problems unknown = new Problems();
       check(ActionParser.parse("c", List.of(Map.of("type", "teleport", "command", "x")), List.of(), "commands/x", unknown) == null
-         && has(unknown, Problems.Level.ERROR, "valid types: message, broadcast, title, actionbar, bossbar, sound, set_var, connect, tablist, clear_title, kick, resource_pack, transfer, console_command, player_command)"),
+         && has(unknown, Problems.Level.ERROR, "valid action types: message, broadcast, title, actionbar, bossbar, sound, set_var, connect, tablist, clear_title, kick, resource_pack, transfer, console_command, player_command)"),
          "the list it offers is the registry's (M17F added set_var … transfer; console_command and player_command now too) " + describe(unknown));
       Problems runTrigger = new Problems();
       check(ActionParser.parse("c", List.of(Map.of("type", "run_trigger", "trigger", "t")), List.of(), "commands/x", runTrigger) == null

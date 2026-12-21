@@ -39,14 +39,15 @@ public final class StartupConsoleCheck {
       try {
          System.setProperty(COLOR_PROPERTY, "false");
          StartupConsole.begin("test-version");
-         check(lines.size() == 7, "the VC banner uses six independent lines plus one spacer");
-         check(lines.get(0).contains("██╗") && lines.get(0).contains("VELOCITYCONDUIT"),
+         check(lines.size() == 6, "the VC banner uses five lines plus one spacer");
+         check(lines.get(0).contains("__     __") && lines.get(0).contains("VELOCITYCONDUIT"),
             "the first banner line starts the VC mark and identifies the plugin");
-         check(lines.get(1).contains("██║   ██║") && lines.get(2).contains("██║   ██║"),
-            "the V keeps two clear vertical sides before narrowing, instead of reading as a Y");
-         check(lines.get(3).contains("╚██╗ ██╔╝") && lines.get(4).contains("╚████╔╝")
-               && lines.get(5).contains("╚═══╝"),
+         check(lines.get(1).contains("\\ \\   / /") && lines.get(2).contains("\\ \\ / /"),
+            "the V keeps two clear sides before narrowing, instead of reading as a Y");
+         check(lines.get(3).contains("\\ V /") && lines.get(4).contains("\\_/"),
             "the V converges only in the lower half and closes as a V");
+         check(lines.stream().allMatch(line -> line.chars().allMatch(ch -> ch < 128)),
+            "M34a: the banner is ASCII, so a console that is not UTF-8 prints it intact");
          check(lines.get(1).contains("vtest-version"), "the banner shows the supplied version");
          check(lines.stream().noneMatch(line -> line.contains(ESC)), "the plain-text fallback contains no ANSI escapes");
 
@@ -56,7 +57,7 @@ public final class StartupConsoleCheck {
          check(lines.get(0).contains(ESC + "[38;2;85;255;255m"), "the V uses the plugin's cyan brand colour");
          check(lines.get(0).contains(ESC + "[38;2;0;136;255m"), "the C uses the plugin's blue brand colour");
          check(lines.get(0).contains(ESC + "[1;38;2;110;168;254m"), "the plugin name uses the web editor accent");
-         check(lines.get(4).contains("╚██████╗"), "the VC C-mark remains present across the banner");
+         check(lines.get(3).contains("| |___"), "the VC C-mark remains present across the banner");
          System.out.println("ok StartupConsole VC banner and colour fallback");
       } finally {
          if (previous == null) System.clearProperty(COLOR_PROPERTY);

@@ -290,7 +290,7 @@ public final class TriggerSchema {
          case TIMEZONE -> view(key, "Timezone", "text", "Asia/Ho_Chi_Minh",
             "Optional IANA timezone; the server timezone is used when omitted.",
             "Timing", false, false, when);
-         case THEN -> view(key, "Then trigger(s)", "list", "after_login, give_reward",
+         case THEN -> view(key, "Then triggers", "list", "after_login, give_reward",
             "Optional trigger names to start after this trigger's actions.",
             "After it runs", false, false, when);
          default -> null;

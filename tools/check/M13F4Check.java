@@ -80,7 +80,7 @@ public class M13F4Check {
       check(!CommandSchema.typeSpecificKeys(registry, "message_self").contains("view_permission"), "view_permission is still broadcast-only");
 
       Problems bad = create(set, "alpha:\n  type: nope\n  command: /alpha\n");
-      check(bad.entries().stream().anyMatch(e -> e.message().contains("invalid type 'nope' (valid types: message_self, message_other_player, broadcast, console_command, sequence, server, alias)")),
+      check(bad.entries().stream().anyMatch(e -> e.message().contains("invalid type 'nope' (valid command types: message_self, message_other_player, broadcast, console_command, sequence, server, alias)")),
          "the invalid-type message is unchanged, with M17F's server and alias at the end");
 
       Problems disabled = create(set, "alpha:\n  enabled: false\n  type: nope\n");

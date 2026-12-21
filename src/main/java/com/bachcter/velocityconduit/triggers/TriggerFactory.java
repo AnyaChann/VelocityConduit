@@ -310,7 +310,10 @@ public final class TriggerFactory {
 
       for (String key : section.getRoutesAsStrings(false)) {
          if (!registries.triggerFields().keys().contains(key)) {
-            problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.unknownFieldIgnored", "key", key), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_UNKNOWN_FIELD, key));
+            java.util.Optional<String> near = com.bachcter.velocityconduit.util.DidYouMean.nearestField(key, registries.triggerFields().keys().stream().filter(candidate -> !section.contains(candidate)).toList());
+            problems.warn(where, near.isPresent()
+               ? com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.unknownFieldNear", "key", key, "near", near.get())
+               : com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.unknownFieldIgnored", "key", key), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_UNKNOWN_FIELD, key));
          }
       }
 
@@ -897,13 +900,13 @@ public final class TriggerFactory {
    private static Set<TriggerType> readOn(Section section, TriggerEventRegistry events, String where, Problems problems) {
       Object raw = section.get("on");
       if (raw == null) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.missingRequiredFieldValidTriggers", "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_MISSING_ON, "on"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.missingRequiredFieldValidTriggers", "hint", com.bachcter.velocityconduit.i18n.Hint.list(events.ids(), "diag.hint.label.triggers")), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_MISSING_ON, "on"));
          return null;
       }
 
       List<?> items = raw instanceof List<?> list ? list : List.of(raw);
       if (items.isEmpty()) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldEmptyValidTriggers", "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EMPTY_ON, "on"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldEmptyValidTriggers", "hint", com.bachcter.velocityconduit.i18n.Hint.list(events.ids(), "diag.hint.label.triggers")), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EMPTY_ON, "on"));
          return null;
       }
 
@@ -916,7 +919,7 @@ public final class TriggerFactory {
          if (type == null) {
             List<String> replacements = TriggerEventRegistry.replacedBy(text);
             if (replacements.isEmpty()) {
-               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidTriggerValidTriggers", "item", item, "validText", events.validText()), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_ON, "on"));
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidTriggerValidTriggers", "item", item, "hint", com.bachcter.velocityconduit.i18n.Hint.of(String.valueOf(item), events.ids(), "diag.hint.label.triggers")), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_ON, "on"));
             } else {
                // an event that was split by source: name the ones that replace it instead of only "invalid"
                problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.eventRenamed", "item", item, "replacements", String.join(", ", replacements)), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_ON, "on"));

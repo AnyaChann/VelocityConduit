@@ -16,21 +16,20 @@ public final class StartupConsole {
    private static final String BLUE = "\u001B[38;2;0;136;255m";
    private static final String ACCENT_BOLD = "\u001B[1;38;2;110;168;254m";
 
+   // M34a: ASCII only. A Windows console that is not set to UTF-8 printed the block characters as "?".
    private static final String[] V_MARK = {
-      "██╗   ██╗",
-      "██║   ██║",
-      "██║   ██║",
-      "╚██╗ ██╔╝",
-      " ╚████╔╝ ",
-      "  ╚═══╝  "
+      "__     __",
+      "\\ \\   / /",
+      " \\ \\ / / ",
+      "  \\ V /  ",
+      "   \\_/   "
    };
    private static final String[] C_MARK = {
-      " ██████╗ ",
-      "██╔════╝ ",
-      "██║      ",
-      "██║      ",
-      "╚██████╗ ",
-      " ╚═════╝ "
+      "  ____ ",
+      " / ___|",
+      "| |    ",
+      "| |___ ",
+      " \\____|"
    };
 
    private StartupConsole() {
@@ -46,7 +45,6 @@ public final class StartupConsole {
          paint("  VELOCITYCONDUIT", ACCENT_BOLD),
          "  " + paint("v" + version, BLUE),
          "  " + Messages.server("log.startup.tagline"),
-         "",
          "",
          ""
       };

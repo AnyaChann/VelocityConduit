@@ -536,7 +536,7 @@ public class M8hCheck {
       // A change with many lines shows a few and offers the full diff.
       source.clear();
       run(env, source, "velocityconduit editor action move trigger busy 1 up");
-      check(source.plain().contains("more change(s)") && source.plain().contains("[Diff]"), "a long diff is cut, with a Diff button for the rest");
+      check(source.plain().contains("more changes") && source.plain().contains("[Diff]"), "a long diff is cut, with a Diff button for the rest");
       check(clickCommands(source, Clicks.RUN_COMMAND).contains("/velocityconduit editor diff"), "the Diff button shows the full diff");
 
       // Apply writes the file and offers the way back.

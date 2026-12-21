@@ -248,10 +248,17 @@ function formatNumber(value) {
   try { return new Intl.NumberFormat(I18N.locale).format(value); } catch (ignored) { return String(value); }
 }
 
+// {name} is a value; {name:one|other} is a word chosen by the number in {name} (1 takes the first form; a language
+// with one form writes one).
 function interpolateText(template, params) {
-  return String(template).replace(/\{([A-Za-z0-9_]+)\}/g, function (whole, name) {
+  return String(template).replace(/\{([A-Za-z0-9_]+)(?::([^{}|]*\|[^{}]*))?\}/g, function (whole, name, forms) {
     if (!params || !Object.prototype.hasOwnProperty.call(params, name)) return whole;
     var value = params[name];
+    if (forms !== undefined) {
+      var bar = forms.indexOf("|");
+      if (bar < 0) return forms;
+      return Number(value) === 1 ? forms.slice(0, bar) : forms.slice(bar + 1);
+    }
     if (typeof value === "number") return formatNumber(value);
     return value === null || value === undefined ? "" : String(value);
   });

@@ -279,8 +279,8 @@ public final class M33aCheck {
 
       section("the words for it");
       check(ConditionParser.AUTH_METHODS.containsAll(List.of("offline", "bedrock", "premium")), "auth_method knows offline and bedrock, so a condition on them loads without a warning");
-      check(!Messages.server("log.integration.line.activeHow", "name", "VeloAuth", "version", "1.6.1", "how", "x").contains("{"),
-         "the start-up line has a form that says how an active integration is followed");
+      check(!Messages.server("log.label.installed").contains("{") && !Messages.server("log.label.installed").startsWith("log."),
+         "the start-up list of installed plugins has its label (an entry carries how it is followed in brackets)");
 
       System.out.println("M33aCheck: " + passed + " passed, " + failed + " failed");
       if (failed > 0) {

@@ -3,6 +3,7 @@ package com.bachcter.velocityconduit.commands;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.CommandsManager;
 import com.bachcter.velocityconduit.LoadReport;
@@ -13,7 +14,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 public class ReloadCommand implements Command<CommandSource> {
-   /** How many problems are echoed to the sender; the full list always goes to the console. */
+   /** How many problems are echoed to the sender; the full list always goes to the log; the console is not told twice. */
    private static final int MAX_SHOWN = 5;
 
    public int run(CommandContext<CommandSource> commandContext) {
@@ -57,6 +58,11 @@ public class ReloadCommand implements Command<CommandSource> {
    }
 
    private void sendProblems(CommandSource source, Problems problems, boolean errorsOnly) {
+      // The console already has every problem in the log, printed by logReport just above; saying it again would double the output.
+      if (source instanceof ConsoleCommandSource) {
+         return;
+      }
+
       int shown = 0;
       int total = 0;
 

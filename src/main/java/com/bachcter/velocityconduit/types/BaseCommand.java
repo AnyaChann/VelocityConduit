@@ -65,7 +65,7 @@ public class BaseCommand implements Command<CommandSource> {
       CommandTypeRegistry.Type registered = typeText == null ? null : registry.find(typeText);
       CommandType type = registered == null ? null : registered.runtime();
       if (typeText != null && registered == null) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.baseCommand.invalidTypeValidTypes", "typeText", typeText, "validTypesText", registry.validTypesText()));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.baseCommand.invalidTypeValidTypes", "typeText", typeText, "hint", com.bachcter.velocityconduit.i18n.Hint.of(typeText, registry.validTypes(), "diag.hint.label.commandTypes")));
       }
 
       String commandText = CommandValidator.text(section, "command", false, where, problems);

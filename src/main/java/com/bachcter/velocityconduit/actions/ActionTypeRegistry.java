@@ -207,6 +207,18 @@ public final class ActionTypeRegistry {
          return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, yaml, this.requires);
       }
 
+      /** The keys of this type's required fields. */
+      public Set<String> requiredKeys() {
+         Set<String> keys = new LinkedHashSet<>();
+         for (Field field : this.fields) {
+            if (field.required()) {
+               keys.add(field.key());
+            }
+         }
+
+         return keys;
+      }
+
       /** Every key the parser accepts for this type: {@code type} plus its fields. Anything else is unknown. */
       public Set<String> acceptedKeys() {
          Set<String> keys = new LinkedHashSet<>();

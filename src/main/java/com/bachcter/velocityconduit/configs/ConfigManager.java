@@ -70,7 +70,6 @@ public class ConfigManager {
 
    public ConfigManager(VelocityConduit plugin) {
       this.plugin = plugin;
-      StartupConsole.progress(Messages.server("log.config.preparing"));
 
       try {
          File dataDirectory = plugin.getDataDirectory().toFile();
