@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.8.2 — Polished: the bad day, and one definition at a time (Release, 2026-12-21)
 
-M34c, Polished: the bad day.
+M34c, Polished: the bad day. Plus renaming and deleting one definition in the Weditor.
 
+- **Weditor: rename or delete one definition.** Select a definition and use **Rename** or **Delete** beside its enable
+  switch. Before, only a whole file could be renamed or deleted in the browser; one definition could only be changed
+  with `editor rename` / `editor delete` in the chat. Both stage a draft like every other edit: the draft bar shows the
+  change, and nothing is written until you Review and Save (the file is backed up first). A command's `command:` text
+  follows its new name, in the browser and in the chat, so the loader no longer warns that the text starts with the old
+  name. Anything else that names the old definition (a trigger's `then`, for example) is still yours to change.
 - **An unreadable `config.yaml` is one clear error.** It says where the parser stopped (`line 1, column 11`), that the
   built-in defaults are used meanwhile, that the file is left as it is, and what to do. The web editor's start-up line no
   longer says "Disabled in config.yaml" when the file could not be read at all.

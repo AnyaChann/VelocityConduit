@@ -200,7 +200,16 @@ function renderDetail(d) {
       el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })]),
       el("span", { class: "switch-label", text: t("ui.renderDetail.enabled") })
     ]);
-    detail.appendChild(el("div", { class: "definition-actions" }, [enabledButton]));
+    // M34d: rename or delete this definition; both stage a draft, nothing is written until it is saved
+    var renameButton = el("button", {
+      id: "definition-rename", type: "button", class: "link btn-sm", title: t("ui.definitionOps.renameHint"),
+      onclick: function () { openRenameDefinitionDialog(d); }
+    }, [explorerActionIcon("pencil"), el("span", { text: t("ui.definitionOps.rename") })]);
+    var deleteButton = el("button", {
+      id: "definition-delete", type: "button", class: "link btn-sm danger", title: t("ui.definitionOps.deleteHint"),
+      onclick: function () { confirmDeleteDefinition(d); }
+    }, [explorerActionIcon("trash"), el("span", { text: t("ui.definitionOps.delete") })]);
+    detail.appendChild(el("div", { class: "definition-actions" }, [enabledButton, renameButton, deleteButton]));
   }
 
 

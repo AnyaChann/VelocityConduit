@@ -6,6 +6,7 @@ Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer n
 
 - Các mục cấu hình được nhóm theo từng file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.
 - Cạnh mỗi thư mục hoặc file, bạn có thể thêm mục cấu hình, thêm file YAML, đổi tên hoặc xoá file, hoặc mở các bản sao lưu của file đó.
+- Để đổi tên hoặc xoá **một mục cấu hình**, hãy chọn mục đó rồi dùng nút **Đổi tên** hoặc **Xóa** cạnh công tắc bật/tắt. Cả hai chỉ tạo bản nháp: thanh bản nháp cho thấy điều gì sẽ đổi, và chưa có gì được ghi cho đến khi bạn Xem lại và Lưu. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
 - Nhãn bên cạnh mỗi mục cho biết file chứa mục đó có nguồn gốc từ đâu: **editor** (do trình chỉnh sửa tạo), **default** (file mặc định đi kèm plugin) hoặc **manual** (file viết tay). Cả ba loại đều chỉnh sửa được.
 
 ## Một lệnh

@@ -2516,6 +2516,14 @@ public final class WebServer {
          return;
       }
 
+      // M34d: rename or delete one definition of a YAML file. Like every edit it stages a draft; nothing is written
+      // until the draft is applied, which validates the whole result and keeps a backup.
+      if (action.equals("rename") || action.equals("delete")) {
+         this.requireMethod(exchange, method, "POST");
+         this.handleDefinitionRemoval(exchange, actor, kind, name, action.equals("rename"));
+         return;
+      }
+
       if (action.equals("form")) {
          this.requireMethod(exchange, method, "POST");
          this.handleForm(exchange, actor, kind, name);
@@ -2540,6 +2548,29 @@ public final class WebServer {
       }
 
       this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+   }
+
+   /** M34d: {@code POST /api/<kind>/<name>/rename} (body {@code to}) and {@code /delete}: a draft that moves or removes the definition. */
+   private void handleDefinitionRemoval(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, boolean rename) throws IOException {
+      Map<String, Object> body = this.objectBody(exchange);
+      String to = rename ? string(body.get("to")) : null;
+      if (rename && (to == null || to.isBlank())) {
+         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.newNameRequired"));
+         return;
+      }
+
+      EditorBrowser.Operation operation = rename
+         ? this.browser.rename(actor, kind, name, to.trim())
+         : this.browser.delete(actor, kind, name);
+      Map<String, Object> out = this.draftValidation(actor, operation.validation());
+      out.put("kind", kind.name().toLowerCase(Locale.ROOT));
+      out.put("name", name);
+      out.put("op", rename ? "rename" : "delete");
+      if (rename) {
+         out.put("to", to.trim());
+      }
+
+      this.send(exchange, 200, out, null);
    }
 
    private void handleActionList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {

@@ -863,6 +863,10 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   border-radius: var(--radius-md);
 }
 .definition-actions .small { line-height: 1.4; }
+/* M34d: Rename and Delete sit at the end of the row, after the enable switch */
+.definition-actions #definition-rename { margin-left: auto; }
+.definition-actions #definition-rename, .definition-actions #definition-delete { display: inline-flex; align-items: center; gap: 6px; }
+.definition-actions #definition-delete { color: var(--danger-text); }
 .definition-actions .validation { flex-basis: 100%; }
 .switch {
   display: inline-flex;

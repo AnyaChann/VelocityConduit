@@ -2004,6 +2004,38 @@ waitForServer(function () { (async () => {
     const oneDefinition = await ep.evaluate(() => Array.from(document.querySelectorAll('#list .explorer-file')).filter((li) => li.querySelectorAll(':scope > .explorer-definitions > .explorer-definition').length === 1).length);
     check(fileRows > 0 && oneDefinition > 0 && originBadges === fileRows, 'Explorer: every file, whatever it holds, has its own row with its origin', fileRows + ' files, ' + originBadges + ' origins');
     check(await ep.evaluate(() => document.querySelectorAll('#list > .explorer-definition').length === 0), 'Explorer: no definition sits at the top level beside the files', String(oneDefinition));
+    // M34d: one definition of a file can be renamed or deleted; each stages a draft and says what is pending
+    await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await ep.waitForSelector('#detail h2:has-text("welcome")');
+    check(await ep.locator('#definition-rename').count() === 1 && await ep.locator('#definition-delete').count() === 1, 'M34d: the open definition offers Rename and Delete');
+    await ep.click('#definition-rename');
+    await ep.waitForSelector('#rename-definition-name');
+    await ep.fill('#rename-definition-name', 'welcome');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    check(!(await ep.locator('#rename-definition-error').getAttribute('class')).includes('hidden'), 'M34d: the same name is refused in the dialog, which stays open');
+    await ep.fill('#rename-definition-name', 'welcome two');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    await ep.waitForTimeout(300);
+    check(await ep.locator('#rename-definition-name').count() === 1, 'M34d: a name the server refuses leaves the dialog open with its reason', await ep.locator('#rename-definition-error').innerText());
+    await ep.fill('#rename-definition-name', 'welcome-renamed');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    await ep.waitForSelector('#draft-panel:not(.hidden)');
+    check(/Pending rename: welcome to welcome-renamed/.test(await ep.locator('#detail').innerText()), 'M34d: the detail pane says what rename is pending', await ep.locator('#detail').innerText());
+    check(await ep.locator('#draft-panel .draft-save').count() === 1, 'M34d: the draft bar offers Save for the rename');
+    await ep.click('#draft-panel .draft-discard');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    await ep.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await ep.waitForSelector('#detail h2:has-text("welcome")');
+    await ep.click('#definition-delete');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    await ep.waitForSelector('#draft-panel:not(.hidden)');
+    check(/Pending deletion of welcome/.test(await ep.locator('#detail').innerText()), 'M34d: the detail pane says what deletion is pending', await ep.locator('#detail').innerText());
+    await ep.click('#draft-panel .draft-discard');
+    await ep.click('#confirm-overlay-host .confirm-dialog .primary');
+    await ep.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
+    await ep.waitForSelector('#detail h2:has-text("welcome")');
     // the file holding the open definition stays open when everything else folds
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');

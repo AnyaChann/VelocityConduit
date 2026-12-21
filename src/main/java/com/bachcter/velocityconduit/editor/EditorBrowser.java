@@ -803,6 +803,23 @@ public final class EditorBrowser {
 
       DraftSession session = this.openIn(actor, kind, from, Path.of(entry.file()));
       session.edit(EditOp.move(definitionRoute(session, kind, from), definitionRoute(session, kind, to)), this.service.sessions().now());
+      // M34d: a command's text starts with the name players type ("/old [x:word]"); it follows the key, or the file
+      // would say one thing and register another (the loader warns about exactly that)
+      if (kind == DraftTarget.Kind.COMMAND) {
+         Section renamed = DraftRoutes.section(session.document(), kind, to);
+         String text = renamed == null ? null : scalar(renamed.get("command"));
+         if (text != null) {
+            String trimmed = text.stripLeading();
+            String slash = trimmed.startsWith("/") ? "/" : "";
+            String rest = trimmed.substring(slash.length());
+            int space = rest.indexOf(' ');
+            String word = space < 0 ? rest : rest.substring(0, space);
+            if (word.equalsIgnoreCase(from)) {
+               session.edit(EditOp.set(definitionRoute(session, kind, to) + ".command", slash + to + (space < 0 ? "" : rest.substring(space))), this.service.sessions().now());
+            }
+         }
+      }
+
       return this.validated(actor, session, entry);
    }
 

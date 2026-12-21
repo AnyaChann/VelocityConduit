@@ -78,6 +78,7 @@ public class M10eCheck {
       section("actions: required fields cannot be blank through the web API", M10eCheck::requiredActionFields);
       section("triggers: interval and structured settings are editable through the web API", M10eCheck::triggerFieldsWebApi);
       section("web apply: explicit confirmation applies through the shared save path", M10eCheck::webApply);
+      section("M34d: renaming or deleting one definition stages a draft and applies through the same path", M10eCheck::definitionRenameDelete);
       section("origin: cross-origin is refused, same-origin and non-browser allowed", M10eCheck::origin);
       section("body size: an oversized body is refused with 413", M10eCheck::bodySize);
       section("rate limit: redeem and apply-code are bounded per host", M10eCheck::rateLimits);
@@ -491,6 +492,66 @@ public class M10eCheck {
       } finally {
          harness.close();
       }
+   }
+
+   // ---- M34d: rename and delete one definition ---------------------------------------------------
+
+   private static void definitionRenameDelete() throws Exception {
+      Harness harness = harness();
+      try {
+         harness.login();
+         Path target = harness.dir.resolve("commands/default.yaml");
+         String before = Files.readString(target, StandardCharsets.UTF_8);
+
+         check(harness.postJson("/api/commands/builtin/rename", "{}").statusCode() == 400, "a rename without a new name is refused");
+         HttpResponse<String> bad = harness.postJson("/api/commands/builtin/rename", "{\"to\":\"not a name!\"}");
+         check(bad.statusCode() >= 400 && bad.statusCode() < 500, "a name with spaces and punctuation is refused, with its reason: " + bad.body());
+         harness.postJson("/api/draft/discard", "{}");
+         check(Files.readString(target, StandardCharsets.UTF_8).equals(before), "refused or staged requests leave the file as it was");
+
+         HttpResponse<String> staged = harness.postJson("/api/commands/builtin/rename", "{\"to\":\"renamed\"}");
+         check(staged.statusCode() == 200 && staged.body().contains("\"op\":\"rename\"") && staged.body().contains("\"to\":\"renamed\""),
+            "rename stages a draft and says what it is: " + staged.body());
+         check(Files.readString(target, StandardCharsets.UTF_8).equals(before), "staging a rename writes nothing");
+         HttpResponse<String> review = harness.get("/api/draft/review");
+         check(review.statusCode() == 200 && review.body().contains("renamed"), "Review shows the rename: " + review.body());
+         int revision = revisionOf(staged.body());
+         HttpResponse<String> applied = harness.postJson("/api/draft/apply",
+            "{\"confirmed\":true,\"revision\":" + revision + ",\"kind\":\"command\",\"name\":\"builtin\",\"target\":\"commands/default.yaml\"}");
+         String after = Files.readString(target, StandardCharsets.UTF_8);
+         check(applied.statusCode() == 200 && after.contains("renamed:") && !after.contains("\nbuiltin:") && !after.startsWith("builtin:"),
+            "applying the rename writes the new name and not the old: " + applied.body() + " / " + after);
+         check(after.contains("x-note: keep-default"), "what the editor does not understand is kept through the rename");
+         check(after.contains("command: renamed") && !after.contains("command: builtin"), "the command text follows the new name: " + after);
+         check(!staged.body().contains("command.name_mismatch"), "and the loader's 'command text starts with' warning does not appear");
+
+         harness.postJson("/api/draft/discard", "{}");
+         HttpResponse<String> removed = harness.postJson("/api/commands/renamed/delete", "{}");
+         check(removed.statusCode() == 200 && removed.body().contains("\"op\":\"delete\""), "delete stages a draft: " + removed.body());
+         check(Files.readString(target, StandardCharsets.UTF_8).equals(after), "staging a deletion writes nothing");
+         int deleteRevision = revisionOf(removed.body());
+         HttpResponse<String> deleted = harness.postJson("/api/draft/apply",
+            "{\"confirmed\":true,\"revision\":" + deleteRevision + ",\"kind\":\"command\",\"name\":\"renamed\",\"target\":\"commands/default.yaml\"}");
+         check(deleted.statusCode() == 200 && !Files.readString(target, StandardCharsets.UTF_8).contains("renamed:"),
+            "applying the deletion removes the definition from the file: " + deleted.body());
+         check(harness.postJson("/api/commands/missing/delete", "{}").statusCode() >= 400, "deleting a definition that is not there is refused");
+      } finally {
+         harness.close();
+      }
+
+      Harness viewer = harness(EditorPermission.BROWSE);
+      try {
+         viewer.login();
+         check(viewer.postJson("/api/commands/builtin/delete", "{}").statusCode() == 403, "a session without the edit permission cannot stage a deletion");
+         check(viewer.postJson("/api/commands/builtin/rename", "{\"to\":\"other\"}").statusCode() == 403, "nor a rename");
+      } finally {
+         viewer.close();
+      }
+   }
+
+   private static int revisionOf(String body) {
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"revision\":(\\d+)").matcher(body);
+      return m.find() ? Integer.parseInt(m.group(1)) : -1;
    }
 
    // ---- origin -------------------------------------------------------------------------------------

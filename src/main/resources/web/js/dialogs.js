@@ -124,6 +124,85 @@ function openCreateFileDialog() {
   });
 }
 
+// M34d: rename or delete one definition of a YAML file. Both stage a draft on the server, like every other edit:
+// nothing is written until the draft is saved, which validates the whole result and backs the file up first.
+function openRenameDefinitionDialog(detail) {
+  if (!state.canEdit || state.helpOpen || !detail || !detail.name) return;
+  var input = el("input", { type: "text", id: "rename-definition-name", maxlength: "64", autocomplete: "off", "aria-label": t("ui.definitionOps.renameLabel") });
+  input.value = detail.name;
+  var error = el("p", { id: "rename-definition-error", class: "validation error hidden", role: "alert" });
+  var content = el("div", { class: "file-name-dialog-field" }, [
+    el("label", { text: t("ui.definitionOps.renameLabel"), for: "rename-definition-name" }),
+    input,
+    el("p", { class: "muted small", text: t("ui.definitionOps.renameUse") }),
+    error
+  ]);
+  function showError(message) { error.textContent = message; error.classList.remove("hidden"); }
+  showConfirmDialog({
+    title: t("ui.definitionOps.renameTitle", { name: detail.name }),
+    message: t("ui.definitionOps.renameMessage", { name: detail.name, file: detail.file }),
+    content: content,
+    initialFocus: input,
+    confirmLabel: t("ui.definitionOps.renameConfirm"),
+    cancelLabel: t("ui.showFileNameDialog.cancel"),
+    keepOpen: true,
+    onConfirm: function (close, setBusy) {
+      var to = input.value.trim();
+      if (!to) { showError(t("ui.add.enterName")); return; }
+      if (to === detail.name) { showError(t("ui.definitionOps.renameSame")); return; }
+      setBusy(true);
+      stageDefinitionChange(detail, "rename", { to: to }, close, function (message) { setBusy(false); showError(message); });
+    }
+  });
+  input.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    var button = document.querySelector("#confirm-overlay-host .confirm-dialog .primary");
+    if (button) button.click();
+  });
+}
+
+function confirmDeleteDefinition(detail) {
+  if (!state.canEdit || state.helpOpen || !detail || !detail.name) return;
+  showConfirmDialog({
+    title: t("ui.definitionOps.deleteTitle", { name: detail.name }),
+    message: t("ui.definitionOps.deleteMessage", { name: detail.name, file: detail.file }),
+    confirmLabel: t("ui.definitionOps.deleteConfirm"),
+    cancelLabel: t("ui.showFileNameDialog.cancel"),
+    danger: true,
+    onConfirm: function () {
+      stageDefinitionChange(detail, "delete", {}, null, function (message) {
+        toast(t("ui.definitionOps.failed", { message: message }), "error");
+      });
+    }
+  });
+}
+
+// Asks the server to stage the change, then shows the draft: the detail pane says what is pending (the definition as
+// it is now would only mislead, and editing it would fight the draft) and the review panel opens on the diff.
+function stageDefinitionChange(detail, op, body, close, fail) {
+  var name = detail.name;
+  api("/api/" + state.kind + "/" + encodeURIComponent(name) + "/" + op, { method: "POST", body: body }).then(function (resp) {
+    if (typeof close === "function") close();
+    hideReview();
+    state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
+    renderDraftPanel();
+    state.selected = null;
+    state.detail = null;
+    state.detailSeq++;
+    state.restoreSelection = null;
+    renderDetailMessage(op === "rename"
+      ? t("ui.definitionOps.pendingRename", { from: name, to: body.to })
+      : t("ui.definitionOps.pendingDelete", { name: name }));
+    saveWorkspace();
+    loadList();
+    openDraftDiffPanel();
+    toast(t("ui.definitionOps.draftReady"), "info");
+  }).catch(function (error) {
+    fail(str(error && error.message, t("ui.add.failed")));
+  });
+}
+
 function openRenameFileDialog(file) {
   if (!state.canEdit || state.helpOpen || !file || !file.name) return;
   var sensitive = file.origin === "default" || file.origin === "manual";

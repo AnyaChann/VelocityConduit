@@ -796,6 +796,8 @@ function api(req, res, url, session, body) {
           message: "This source requires a one-time console/chat apply token: /velocityconduit weditor apply " + token + " confirm"
         });
       }
+      if (draft.op && draft.op.remove) delete store[draft.kind][draft.name];
+      if (draft.op && draft.op.rename) { store[draft.kind][draft.op.rename] = store[draft.kind][draft.name]; delete store[draft.kind][draft.name]; }
       draft = null;
       // Match production: consume the draft/apply request but keep this browser login available for another edit.
       return send(res, 200, { applied: true, target: target, backup: "mock-backup/" + target, message: "applied" });
@@ -1015,6 +1017,20 @@ function api(req, res, url, session, body) {
       message: changed ? ((e.enabled ? "Enabled " : "Disabled ") + kind.slice(0, -1) + " '" + name + "' immediately.") :
         ((e.enabled ? "Already enabled: " : "Already disabled: ") + name + ".")
     });
+  }
+
+  // M34d: rename or delete one definition: a draft, like every edit; the apply route carries it out
+  if (parts[2] === "rename" || parts[2] === "delete") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+    var isRename = parts[2] === "rename";
+    var newName = isRename ? String(body.to || "").trim() : null;
+    if (isRename && !newName) return send(res, 400, { message: "the new name is required" });
+    if (isRename && !/^[A-Za-z0-9_-]+$/.test(newName)) return send(res, 400, { message: "'" + newName + "' is not a valid name: use letters, digits, _ and -" });
+    if (isRename && store[kind][newName]) return send(res, 400, { message: kind.slice(0, -1) + " '" + newName + "' already exists" });
+    touch(kind, name, e.enabled);
+    draft.op = isRename ? { rename: newName } : { remove: true };
+    return send(res, 200, { draft: pub(draft), validation: validate(e), kind: kind.slice(0, -1), name: name, op: parts[2], to: newName });
   }
 
   if (parts[2] === "actions") {
