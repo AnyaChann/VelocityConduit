@@ -1,6 +1,6 @@
 # Chuỗi trigger
 
-Một trigger có thể kích hoạt trigger khác cho cùng một người chơi. Ví dụ, khi người chơi vào máy chủ, chuyển sang máy chủ khác hoặc đến thời điểm đã hẹn, sự kiện đó có thể làm nhiều trigger chạy nối tiếp nhau. Toàn bộ các lần kích hoạt có liên quan như vậy được gọi là một **chuỗi trigger** (chain).
+Một trigger có thể kích hoạt trigger khác cho cùng một người chơi. Ví dụ, khi người chơi vào server, chuyển sang server khác hoặc đến thời điểm đã hẹn, sự kiện đó có thể làm nhiều trigger chạy nối tiếp nhau. Toàn bộ các lần kích hoạt có liên quan như vậy được gọi là một **chuỗi trigger** (chain).
 
 ## Hai cách khởi chạy một trigger
 
@@ -33,12 +33,12 @@ triggers:
 ## Khi một liên kết không chạy được
 
 - **Trigger đích không tồn tại, đang tắt, bị loại vì lỗi, hoặc không lắng nghe `chain`:** cả chuỗi dừng lại và console ghi lý do. Plugin đã cảnh báo ngay khi nạp cấu hình, và chế độ xem luồng của trình chỉnh sửa cũng đánh dấu liên kết đó.
-- **Trigger đích không chạy do điều kiện không thỏa mãn hoặc vẫn đang trong thời gian hồi:** plugin sẽ thử kích hoạt lại tối đa `chain.retries` lần. Mỗi lần thử cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
+- **Trigger đích không chạy do điều kiện không thoả mãn hoặc vẫn đang trong thời gian hồi:** plugin sẽ thử kích hoạt lại tối đa `chain.retries` lần. Mỗi lần thử cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
 - **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Vì vậy, hãy đặt `once` và `max_times` ở trigger đầu chuỗi chứ không đặt ở một trigger giữa chuỗi.
 
 ## Được plugin khác khởi chạy
 
-Một trigger có `on: chain` và `external: true` (tùy chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa) cũng có thể được plugin khác trên cùng proxy kích hoạt thông qua API của VelocityConduit. Người chơi được kích hoạt phải đang online.
+Một trigger có `on: chain` và `external: true` (tuỳ chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa) cũng có thể được plugin khác trên cùng proxy kích hoạt thông qua API của VelocityConduit. Người chơi được kích hoạt phải đang online.
 
 Cơ chế chạy của trigger không thay đổi: các điều kiện, thời gian hồi (`cooldown`), `once` và `max_times` vẫn được kiểm tra. Trigger này sẽ mở đầu một chuỗi riêng. Nếu không bật `external: true`, plugin khác không thể kích hoạt trigger đó.
 
@@ -53,7 +53,7 @@ triggers:
         message: "<gold>Đã nhận phần thưởng hằng ngày!"
 ```
 
-**Lịch sử chạy gần đây** và lệnh `/velocityconduit history` sẽ hiển thị tên plugin đã kích hoạt trigger. Plugin đó cũng có thể xóa thời gian hồi (`cooldown`) và bộ đếm của người chơi cho trigger này, nhưng không thể làm vậy với các trigger khác.
+**Lịch sử chạy gần đây** và lệnh `/velocityconduit history` sẽ hiển thị tên plugin đã kích hoạt trigger. Plugin đó cũng có thể xoá thời gian hồi (`cooldown`) và bộ đếm của người chơi cho trigger này, nhưng không thể làm vậy với các trigger khác.
 
 ## Vòng lặp
 

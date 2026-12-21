@@ -936,7 +936,7 @@ public class M10eCheck {
          check(help.body().contains("Handle failures in a trigger") && help.body().contains("on_failure"), "the help explains the action list slots");
          check(help.body().contains("Build a console command with steps and subcommands"), "the help explains steps and subcommands");
          check(help.body().contains("Create a Trigger"), "the help explains how to create a trigger");
-         check(help.body().contains("Review and apply changes"), "the help explains review and apply");
+         check(help.body().contains("Review & apply changes"), "the help explains review and apply");
          check(help.body().contains("troubleshooting"), "the help carries common troubleshooting guidance");
          check(help.body().contains("safety"), "the help carries safety and recovery notes");
          check(help.body().contains("command"), "the help mentions the built-in commands");

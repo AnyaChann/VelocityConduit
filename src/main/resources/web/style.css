@@ -1571,7 +1571,7 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 .state-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px; text-align: center; background: var(--panel); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); }
 .state-box p { margin: 0; }
 .state-title { font-weight: 600; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
-.state-box.error { border: 1px solid rgba(var(--danger-rgb), .5); color: var(--err); }
+.state-box.error { border: 1px solid rgba(var(--danger-rgb), .5); color: var(--danger-text); }
 .detail .state-box, .list .state-box { border-radius: 0; }
 
 .toasts { position: fixed; right: 16px; top: calc(var(--banner-h, 0px) + 16px); z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }

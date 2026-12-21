@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.8.3 — Polishing: every day (Release, 2026-12-21)
+
+M34b, Polishing: every day.
+
+- **`/vc reload` says what it changed.** `Nothing changed: still 3 commands and 2 triggers.`, or `Reloaded 3 commands and
+  2 triggers: 1 command added, 1 trigger changed.` It compares each definition's content with the last load, so moving a
+  definition to another file or editing a comment does not count.
+- **Counts read right in the editors too.** The summaries of a list in the chat editor and Weditor (`1 action(s)`,
+  `3 field(s)`) are `1 action`, `3 fields`, and in Vietnamese in a Vietnamese session.
+- **A very long message no longer fills the console.** The editor's `diff` cuts a line at 160 characters; Weditor's
+  Review has the exact diff.
+- **Weditor: the error and offline state text had too little contrast** on the dark theme (3.6:1). It is readable now.
+- **One word for one thing, in both languages.** The panel is `Review & apply` everywhere. In Vietnamese: one tone-mark
+  style (`xoá`, `hoà`, `huỷ`, `tuỳ`), `định nghĩa` for a definition in the Wiki as in Weditor, `file`, `tải lại`, `lần
+  chạy`, `server` for a Minecraft server and `máy chủ` for the machine that runs the proxy. The list is in
+  [docs/GLOSSARY.md](docs/GLOSSARY.md); `M34bGlossaryCheck` fails on a second word.
+- New checks: `M34bGlossaryCheck`, `M34bReloadCheck`, and `web-polish-sweep.cjs` (every Weditor screen at three widths,
+  in both themes and both languages, with axe-core and a keyboard-only pass). `M34bReloadSize` measures a reload with
+  2,000 definitions. Results in `docs/M34_ACCEPTANCE.md`.
+
 ## 1.8.2 — Polished: the bad day, and one definition at a time (Release, 2026-12-21)
 
 M34c, Polished: the bad day. Plus renaming and deleting one definition in the Weditor.

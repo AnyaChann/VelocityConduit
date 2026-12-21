@@ -8,7 +8,7 @@ Sử dụng bộ chọn ngôn ngữ trên thanh công cụ phía trên để tha
 2. Nếu chưa, Weditor dùng ngôn ngữ đầu tiên trong danh sách của trình duyệt mà nó hỗ trợ.
 3. Nếu không có ngôn ngữ nào phù hợp, giao diện hiển thị bằng tiếng Anh.
 
-Ngôn ngữ bạn chọn chỉ là tùy chọn hiển thị và được lưu trong trình duyệt hiện tại. Thông tin này không chứa dữ liệu phiên đăng nhập hoặc mã xác thực. Đổi ngôn ngữ không tải lại dữ liệu, không bỏ bản nháp và không thay đổi gì trên máy chủ.
+Ngôn ngữ bạn chọn chỉ là tuỳ chọn hiển thị và được lưu trong trình duyệt hiện tại. Thông tin này không chứa dữ liệu phiên đăng nhập hoặc mã xác thực. Đổi ngôn ngữ không tải lại dữ liệu, không bỏ bản nháp và không thay đổi gì trên máy chủ.
 
 ## Nội dung được dịch
 
@@ -23,7 +23,7 @@ Ngoài các mục trên, những nội dung sau cũng được dịch: tên và 
 Các nội dung sau được giữ nguyên như người quản trị đã cấu hình hoặc như plugin yêu cầu:
 
 - Tin nhắn do bạn tự viết trong lệnh và trigger.
-- Tên khóa YAML, mã định danh của sự kiện và hành động.
+- Tên khoá YAML, mã định danh của sự kiện và hành động.
 - Tên file, cú pháp lệnh và giá trị cấu hình.
 - Placeholder và các đoạn mã được chèn vào nội dung.
 
@@ -36,6 +36,6 @@ Không cần sửa mã nguồn và không cần build lại plugin.
 3. Chạy `/velocityconduit reload`. Ngôn ngữ mới sẽ xuất hiện trong bộ chọn ở lần tải trang tiếp theo.
 4. Không bắt buộc: dịch các trang Wiki và lưu thành `plugins/velocityconduit/lang/wiki/<mã>/<trang>.md`, ví dụ `wiki/de/overview.md`. Trang chưa được dịch sẽ hiển thị bằng tiếng Anh.
 
-Nếu bạn chỉ muốn tùy chỉnh một vài câu trong ngôn ngữ đã được tích hợp sẵn, hãy tạo file `en.yml` hoặc `vi.yml` trong cùng thư mục và chỉ khai báo những khóa cần thay đổi. Đừng sao chép nguyên một file có sẵn dưới đúng tên của nó: file đó sẽ ghi đè văn bản của plugin và giữ lại câu chữ cũ sau khi nâng cấp.
+Nếu bạn chỉ muốn tuỳ chỉnh một vài câu trong ngôn ngữ đã được tích hợp sẵn, hãy tạo file `en.yml` hoặc `vi.yml` trong cùng thư mục và chỉ khai báo những khoá cần thay đổi. Đừng sao chép nguyên một file có sẵn dưới đúng tên của nó: file đó sẽ ghi đè văn bản của plugin và giữ lại câu chữ cũ sau khi nâng cấp.
 
-Khi chạy lệnh tải lại cấu hình, plugin sẽ cảnh báo nếu không đọc được file, nếu một thông điệp có danh sách `{placeholder}` khác với bản tiếng Anh (thông điệp đó sẽ dùng lại bản tiếng Anh), hoặc nếu file chứa khóa không tồn tại. Muốn đóng gói một ngôn ngữ cùng plugin, hãy thêm file vào `src/main/resources/lang/` và các trang Wiki vào `docs/wiki/<mã>/`; quá trình build sẽ tự tìm thấy chúng.
+Khi chạy lệnh tải lại cấu hình, plugin sẽ cảnh báo nếu không đọc được file, nếu một thông điệp có danh sách `{placeholder}` khác với bản tiếng Anh (thông điệp đó sẽ dùng lại bản tiếng Anh), hoặc nếu file chứa khoá không tồn tại. Muốn đóng gói một ngôn ngữ cùng plugin, hãy thêm file vào `src/main/resources/lang/` và các trang Wiki vào `docs/wiki/<mã>/`; quá trình build sẽ tự tìm thấy chúng.

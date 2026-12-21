@@ -1,8 +1,8 @@
 # Tổng quan và bắt đầu
 
-Weditor là công cụ chỉnh sửa cấu hình VelocityConduit chạy trên trình duyệt và được tích hợp sẵn trong plugin. Quản trị viên có thể dùng Weditor để xem, xem trước và chỉnh sửa các cấu hình **Lệnh**, **Trigger** cùng một số tùy chọn trong `config.yaml`.
+Weditor là công cụ chỉnh sửa cấu hình VelocityConduit chạy trên trình duyệt và được tích hợp sẵn trong plugin. Quản trị viên có thể dùng Weditor để xem, xem trước và chỉnh sửa các cấu hình **Lệnh**, **Trigger** cùng một số tuỳ chọn trong `config.yaml`.
 
-Trong Wiki, **Trigger** là một quy tắc tự động: khi sự kiện tương ứng xảy ra và các điều kiện được đáp ứng, trigger sẽ chạy những hành động bạn đã cấu hình. **Placeholder** là biến thay thế, dùng để chèn thông tin như tên người chơi hoặc tên máy chủ vào tin nhắn.
+Trong Wiki, **Trigger** là một quy tắc tự động: khi sự kiện tương ứng xảy ra và các điều kiện được đáp ứng, trigger sẽ chạy những hành động bạn đã cấu hình. **Placeholder** là biến thay thế, dùng để chèn thông tin như tên người chơi hoặc tên server vào tin nhắn.
 
 Các trang Wiki được đóng gói bên trong plugin, vì vậy bạn vẫn có thể đọc tài liệu ngay cả khi máy chủ không có kết nối Internet.
 
@@ -28,7 +28,7 @@ Với hầu hết thao tác chỉnh sửa, thay đổi chỉ có hiệu lực sa
 
 Tại một thời điểm, Weditor chỉ cho phép mở một bản nháp. Nếu bạn sửa một lệnh hoặc trigger khác trong khi bản nháp hiện tại chưa được lưu, Weditor sẽ hỏi: **Lưu rồi tiếp tục**, **Bỏ rồi tiếp tục** hoặc **Ở lại**.
 
-Có hai loại thao tác được áp dụng ngay, không cần qua quy trình bản nháp thông thường: bật/tắt công tắc **Bật** của một mục cấu hình; hoặc tạo, đổi tên hay xóa file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng mục cấu hình có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
+Có hai loại thao tác được áp dụng ngay, không cần qua quy trình bản nháp thông thường: bật/tắt công tắc **Bật** của một định nghĩa; hoặc tạo, đổi tên hay xoá file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng định nghĩa có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
 
 ## Giao diện sáng và tối
 
@@ -36,9 +36,9 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 ## Cập nhật, quay lại bản cũ, gỡ bỏ
 
-- **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi tệp cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
-- **Quay lại bản cũ.** Thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Nếu bản cũ không đọc được `state.json` (bộ đếm của người chơi), nó chuyển tệp sang một bên thành `state.json.corrupt-<thời gian>` thay vì ghi đè và bắt đầu với bộ đếm trống; hãy chuyển tệp về chỗ cũ nếu bạn quay lại bản mới.
-- **Gỡ bỏ.** Xóa jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xóa thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/` và `imports/`. Các lệnh nó đã đăng ký biến mất cùng nó.
+- **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi file cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
+- **Quay lại bản cũ.** Thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Nếu bản cũ không đọc được `state.json` (bộ đếm của người chơi), nó chuyển file sang một bên thành `state.json.corrupt-<thời gian>` thay vì ghi đè và bắt đầu với bộ đếm trống; hãy chuyển file về chỗ cũ nếu bạn quay lại bản mới.
+- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/` và `imports/`. Các lệnh nó đã đăng ký biến mất cùng nó.
 
 ## Đọc tiếp
 

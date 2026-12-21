@@ -46,7 +46,7 @@ public class ReloadCommand implements Command<CommandSource> {
             );
             this.sendProblems(source, report.problems(), false);
          } else {
-            source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.reload.ok", "commands", report.loaded(), "triggers", report.triggers()), NamedTextColor.WHITE)));
+            source.sendMessage(Usefuls.PREFIX.append(Component.text(this.okText(source, report), NamedTextColor.WHITE)));
          }
 
          return 1;
@@ -54,6 +54,33 @@ public class ReloadCommand implements Command<CommandSource> {
          VelocityConduit.instance.getLogger().error(Messages.server("log.reload.failed"), e);
          source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.reload.failed"), NamedTextColor.RED)));
          return 1;
+      }
+   }
+
+   /** M34b: a reload says what it changed, or that it changed nothing; the first load has nothing to compare with. */
+   private String okText(CommandSource source, LoadReport report) {
+      LoadReport.Change change = report.change();
+      if (change == null) {
+         return Messages.tr(source, "chat.reload.ok", "commands", report.loaded(), "triggers", report.triggers());
+      }
+
+      if (change.isEmpty()) {
+         return Messages.tr(source, "chat.reload.unchanged", "commands", report.loaded(), "triggers", report.triggers());
+      }
+
+      java.util.List<String> parts = new java.util.ArrayList<>();
+      this.part(parts, source, "chat.reload.commandsAdded", change.commandsAdded());
+      this.part(parts, source, "chat.reload.commandsChanged", change.commandsChanged());
+      this.part(parts, source, "chat.reload.commandsRemoved", change.commandsRemoved());
+      this.part(parts, source, "chat.reload.triggersAdded", change.triggersAdded());
+      this.part(parts, source, "chat.reload.triggersChanged", change.triggersChanged());
+      this.part(parts, source, "chat.reload.triggersRemoved", change.triggersRemoved());
+      return Messages.tr(source, "chat.reload.changed", "commands", report.loaded(), "triggers", report.triggers(), "summary", String.join(", ", parts));
+   }
+
+   private void part(java.util.List<String> parts, CommandSource source, String key, int count) {
+      if (count > 0) {
+         parts.add(Messages.tr(source, key, "count", count));
       }
    }
 

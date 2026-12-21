@@ -8,7 +8,7 @@ Các thao tác bật hoặc tắt lệnh và trigger cũng dùng chung cơ chế
 
 - Chọn một file để xem lịch sử các bản sao lưu. Bản mới nhất được hiển thị trước.
 - Mở một bản sao lưu để xem nội dung tại thời điểm đó và đối chiếu với file hiện tại.
-- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với từng file, nếu số bản sao lưu chưa ghim vượt quá giới hạn `editor.backups.max-per-file`, plugin sẽ xóa các bản cũ nhất trước. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
+- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với từng file, nếu số bản sao lưu chưa ghim vượt quá giới hạn `editor.backups.max-per-file`, plugin sẽ xoá các bản cũ nhất trước. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
 
 ## Khôi phục
 

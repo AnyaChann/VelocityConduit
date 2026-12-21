@@ -137,6 +137,9 @@ final class DraftReviewRoutes {
 
    // ---- M8-F1: configuration diff and static flow preview --------------------------------------------
 
+   /** The longest a diff line is printed in chat or console before it is cut. */
+   static final int DIFF_LINE_WIDTH = 160;
+
    int diff(CommandSource source) {
       EditorBrowser.View view = this.owner.browser.diff(this.owner.actor(source));
       if (!(view instanceof EditorBrowser.DiffView diff)) {
@@ -149,6 +152,11 @@ final class DraftReviewRoutes {
       );
       for (com.bachcter.velocityconduit.i18n.Text line : diff.lineTexts()) {
          String text = Messages.render(source, line);
+         // M34b: a long message is one very long line; the chat and console show the start (Weditor's Review has the exact diff)
+         if (text.length() > DIFF_LINE_WIDTH) {
+            text = text.substring(0, DIFF_LINE_WIDTH - 3) + "...";
+         }
+
          boolean coloured = !(source instanceof ConsoleCommandSource);
          NamedTextColor colour = coloured && text.startsWith("+") ? NamedTextColor.GREEN : coloured && text.startsWith("-") ? NamedTextColor.RED : NamedTextColor.GRAY;
          source.sendMessage(Component.text("  " + text, colour));

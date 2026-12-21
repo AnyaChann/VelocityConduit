@@ -139,9 +139,9 @@ help:
     workflow33: "Select a row to open its details, source, current state and preview."
     workflow34: "Editor-managed definitions can be changed in the draft using the available form and block controls."
     workflow35: "Use Add action to insert a block; Edit changes a block, Copy duplicates it, Remove deletes it, and the arrows change its order."
-    workflow36: "Hand-written YAML definitions can be edited directly in the draft. Review and apply writes the validated changes back to the selected manual file."
+    workflow36: "Hand-written YAML definitions can be edited directly in the draft. Review & apply writes the validated changes back to the selected manual file."
     workflow37: "The Preview is descriptive only: it does not execute commands, send messages or play sounds."
-    workflow38: "Review and apply changes"
+    workflow38: "Review & apply changes"
     workflow39: "All edits made in the current draft are reviewed together."
     workflow40: "Open Review & apply in the pending draft banner."
     workflow41: "Read the validation messages first. Fix errors in the relevant definition or action before applying."
@@ -166,7 +166,7 @@ help:
     issue11: "The editor says the draft changed elsewhere"
     issue12: "Another admin or the chat editor changed this draft. Your change was not applied; the latest version has been loaded, so repeat the edit."
     issue13: "Another definition is being edited"
-    issue14: "A draft belongs to one definition at a time. Review and apply or discard it before editing a different definition."
+    issue14: "A draft belongs to one definition at a time. Save it or discard it before editing a different definition."
     issue15: "My typed text is marked as unsaved"
     issue16: "Text you typed but did not save is kept and highlighted when the list redraws. Save it, or clear the field to drop it."
     issue17: "Console confirmation is required"
@@ -965,6 +965,14 @@ chat:
     failed: "Failed to reload commands! Check console for more information."
     more: "... and {count} more {count:problem|problems}; the full list is in the console log"
     ok: "Successfully reloaded {commands} {commands:command|commands} and {triggers} {triggers:trigger|triggers}!"
+    unchanged: "Nothing changed: still {commands} {commands:command|commands} and {triggers} {triggers:trigger|triggers}."
+    changed: "Reloaded {commands} {commands:command|commands} and {triggers} {triggers:trigger|triggers}: {summary}."
+    commandsAdded: "{count} {count:command|commands} added"
+    commandsChanged: "{count} {count:command|commands} changed"
+    commandsRemoved: "{count} {count:command|commands} removed"
+    triggersAdded: "{count} {count:trigger|triggers} added"
+    triggersChanged: "{count} {count:trigger|triggers} changed"
+    triggersRemoved: "{count} {count:trigger|triggers} removed"
     warnings: "Reloaded {commands} {commands:command|commands} and {triggers} {triggers:trigger|triggers} with {warnings} {warnings:warning|warnings}:"
   root:
     bug: "Report a bug"
@@ -2693,7 +2701,7 @@ ui:
     filesBackups: "Files with backups"
   conflict:
     revision: "This definition changed elsewhere (you saw revision {expected}, it is now revision {revision}). The latest version was reloaded; check it and repeat your change."
-    switch: "You have unsaved changes to {heldKind} '{heldName}'. Review and apply them, or discard them, before editing {wantedKind} '{wantedName}'."
+    switch: "You have unsaved changes to {heldKind} '{heldName}'. Save them or discard them before editing {wantedKind} '{wantedName}'."
     aDefinition: "a definition"
     anotherDefinition: "another definition"
   kind:
@@ -3258,6 +3266,10 @@ preview:
     summary: "({summary})"
     fields: "{{count} {count:field|fields}}"
     items: "[{count} {count:item|items}]"
+  count:
+    fields: "{count} {count:field|fields}"
+    items: "{count} {count:item|items}"
+    actions: "{count} {count:action|actions}"
 
 runtime:
   addon:

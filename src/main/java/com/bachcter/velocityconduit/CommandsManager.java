@@ -103,10 +103,14 @@ public class CommandsManager {
       }
 
       boolean applied = initial || !problems.hasErrors();
+      LoadReport.Change change = null;
       if (applied) {
          this.commands = parsed.commands();
          this.subcommands = parsed.subcommands();
          triggerManager.apply(triggerSet, chain);
+         Map<String, String> now = signatures(configManager.getSources(), configManager.getTriggerSources());
+         change = this.lastSignatures == null ? null : LoadReport.Change.between(this.lastSignatures, now);
+         this.lastSignatures = now;
       }
 
       return new LoadReport(
@@ -116,8 +120,64 @@ public class CommandsManager {
          disabled + triggerSet.disabled(),
          skipped + triggerSet.skipped(),
          configManager.getSourceFileCount() + configManager.getTriggerFileCount(),
-         problems
+         problems,
+         change
       );
+   }
+
+   /** What each definition said at the last applied load, by kind and name, to tell the next reload what changed. */
+   private Map<String, String> lastSignatures;
+
+   public static Map<String, String> signatures(List<ConfigManager.Source> commandSources, List<ConfigManager.Source> triggerSources) {
+      Map<String, String> out = new HashMap<>();
+      addSignatures(out, "c:", commandSources);
+      addSignatures(out, "t:", triggerSources);
+      return out;
+   }
+
+   /**
+    * The content of a value as text that is the same every time it is read: sections and maps by sorted key, lists in
+    * order. (A Section's own toString holds its identity, so it cannot stand for its content.)
+    */
+   private static String canonical(Object value) {
+      if (value instanceof Section section) {
+         return canonical(section.getStringRouteMappedValues(false));
+      }
+
+      if (value instanceof Map<?, ?> map) {
+         java.util.TreeMap<String, String> sorted = new java.util.TreeMap<>();
+         for (Map.Entry<?, ?> entry : map.entrySet()) {
+            sorted.put(String.valueOf(entry.getKey()), canonical(entry.getValue()));
+         }
+
+         return sorted.toString();
+      }
+
+      if (value instanceof List<?> list) {
+         StringBuilder out = new StringBuilder("[");
+         for (Object item : list) {
+            out.append(canonical(item)).append(", ");
+         }
+
+         return out.append(']').toString();
+      }
+
+      return String.valueOf(value);
+   }
+
+   private static void addSignatures(Map<String, String> out, String prefix, List<ConfigManager.Source> sources) {
+      for (ConfigManager.Source source : sources) {
+         Section root = source.definitions();
+         if (root == null) {
+            continue;
+         }
+
+         for (String key : root.getRoutesAsStrings(false)) {
+            if (root.isSection(key)) {
+               out.put(prefix + key.toLowerCase(Locale.ROOT), canonical(root.getSection(key)));
+            }
+         }
+      }
    }
 
    /**

@@ -89,12 +89,12 @@
       "steps": [
         "Editor-managed definitions can be changed in the draft using the available form and block controls.",
         "Use Add action to insert a block; Edit changes a block, Copy duplicates it, Remove deletes it, and the arrows change its order.",
-        "Hand-written YAML definitions can be edited directly in the draft. Review and apply writes the validated changes back to the selected manual file.",
+        "Hand-written YAML definitions can be edited directly in the draft. Review & apply writes the validated changes back to the selected manual file.",
         "The Preview is descriptive only: it does not execute commands, send messages or play sounds."
       ]
     },
     {
-      "title": "Review and apply changes",
+      "title": "Review & apply changes",
       "description": "All edits made in the current draft are reviewed together.",
       "steps": [
         "Open Review & apply in the pending draft banner.",
@@ -141,7 +141,7 @@
     },
     {
       "label": "Another definition is being edited",
-      "text": "A draft belongs to one definition at a time. Review and apply or discard it before editing a different definition."
+      "text": "A draft belongs to one definition at a time. Save it or discard it before editing a different definition."
     },
     {
       "label": "My typed text is marked as unsaved",

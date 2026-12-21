@@ -38,7 +38,7 @@ Nếu Weditor được mở ở hai tab của cùng một trình duyệt, cả h
 
 Tất cả các thiết lập này nằm trong mục `editor.web` của `config.yaml`; chạy `/velocityconduit reload` sau khi thay đổi.
 
-Các phương án LAN và hosting panel bên trên sử dụng HTTP thường, không có mã hóa. Vì vậy, liên kết đăng nhập, dữ liệu phiên và nội dung chỉnh sửa **có thể bị đọc khi truyền qua mạng**. Khi đó Weditor hiển thị **Không mã hoá** trên thanh trên cùng, và console cùng `weditor check` cũng cảnh báo. Trên mạng LAN hoặc VPN của riêng bạn thì thường không sao. Trên hosting panel, dữ liệu đi qua Internet: hãy dừng trình chỉnh sửa bằng `/velocityconduit weditor stop` khi xong việc, và chuyển sang tên miền có HTTPS khi có thể. Dòng LAN chỉ chấp nhận địa chỉ nội bộ (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), không bao giờ chấp nhận địa chỉ công khai của máy chủ.
+Các phương án LAN và hosting panel bên trên sử dụng HTTP thường, không có mã hoá. Vì vậy, liên kết đăng nhập, dữ liệu phiên và nội dung chỉnh sửa **có thể bị đọc khi truyền qua mạng**. Khi đó Weditor hiển thị **Không mã hoá** trên thanh trên cùng, và console cùng `weditor check` cũng cảnh báo. Trên mạng LAN hoặc VPN của riêng bạn thì thường không sao. Trên hosting panel, dữ liệu đi qua Internet: hãy dừng trình chỉnh sửa bằng `/velocityconduit weditor stop` khi xong việc, và chuyển sang tên miền có HTTPS khi có thể. Dòng LAN chỉ chấp nhận địa chỉ nội bộ (`192.168.x`, `10.x`, `172.16-31.x`, `100.64-127.x`), không bao giờ chấp nhận địa chỉ công khai của máy chủ.
 
 ## Không cần cổng: relay
 

@@ -20,7 +20,7 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 
 ## Ảnh hưởng đến cấu hình hiện có của bạn
 
-Nếu lệnh hoặc trigger sử dụng một tích hợp hiện không hoạt động, cấu hình đó **vẫn được nạp và bạn vẫn có thể chỉnh sửa**. Đây không bị xem là lỗi cấu hình; plugin cũng không tự xóa hoặc vô hiệu hóa file trên ổ đĩa.
+Nếu lệnh hoặc trigger sử dụng một tích hợp hiện không hoạt động, cấu hình đó **vẫn được nạp và bạn vẫn có thể chỉnh sửa**. Đây không bị xem là lỗi cấu hình; plugin cũng không tự xoá hoặc vô hiệu hoá file trên ổ đĩa.
 
 - Trigger `veloauth_auth_success` (của VeloAuth) sẽ không bao giờ chạy, và khi nạp cấu hình bạn sẽ thấy một cảnh báo nêu rõ lý do.
 - Placeholder của tích hợp không hoạt động sẽ hiển thị giá trị rỗng.
@@ -140,13 +140,13 @@ bắt đầu bằng tên đó (`on: quests_plus_quest_done`, `%quests_plus_level
 của nó nằm dưới tên plugin trong bộ chọn sự kiện, điều kiện và placeholder nằm cạnh những cái có sẵn, và các trang
 tham khảo của Wiki này hiện chúng kèm ví dụ của chính plugin.
 
-Các quy tắc quản lý tích hợp nêu trên cũng áp dụng với những plugin bổ sung thành phần cấu hình: tắt nó bằng `integrations.<tên>: off`; nếu plugin phản hồi quá chậm hoặc phát sinh quá nhiều lỗi, VelocityConduit sẽ tạm ngừng gọi plugin đó cho đến khi quản trị viên chạy `integrations check`. Khi plugin bị tắt, cấu hình của bạn vẫn được nạp. Tuy nhiên, sự kiện do plugin cung cấp sẽ không được kích hoạt, điều kiện của plugin sẽ không thỏa mãn và placeholder của plugin sẽ trả về giá trị rỗng.
+Các quy tắc quản lý tích hợp nêu trên cũng áp dụng với những plugin bổ sung thành phần cấu hình: tắt nó bằng `integrations.<tên>: off`; nếu plugin phản hồi quá chậm hoặc phát sinh quá nhiều lỗi, VelocityConduit sẽ tạm ngừng gọi plugin đó cho đến khi quản trị viên chạy `integrations check`. Khi plugin bị tắt, cấu hình của bạn vẫn được nạp. Tuy nhiên, sự kiện do plugin cung cấp sẽ không được kích hoạt, điều kiện của plugin sẽ không thoả mãn và placeholder của plugin sẽ trả về giá trị rỗng.
 
-Mọi giá trị do plugin cung cấp đều được hiển thị dưới dạng văn bản thuần (plain text), không được diễn giải thành mã định dạng. Chế độ chạy thử không gọi các plugin bên ngoài, vì vậy không thể xác định điều kiện do plugin đó cung cấp có thỏa mãn hay không.
+Mọi giá trị do plugin cung cấp đều được hiển thị dưới dạng văn bản thuần (plain text), không được diễn giải thành mã định dạng. Chế độ chạy thử không gọi các plugin bên ngoài, vì vậy không thể xác định điều kiện do plugin đó cung cấp có thoả mãn hay không.
 
 Plugin cũng có thể đăng ký **hành động** riêng. Trong YAML, bạn gọi hành động đó bằng trường `type` và cung cấp các trường đầu vào mà nhà phát triển đã khai báo, ví dụ `- type: quests_plus_give_points`.
 
-VelocityConduit luôn xem hành động do plugin bên ngoài cung cấp là hành động đặc quyền, tương tự `console_command`. Để lưu mục cấu hình có sử dụng hành động đó, người thực hiện phải có quyền đặc quyền; nếu lưu bằng Weditor, họ còn phải xác nhận trong console.
+VelocityConduit luôn xem hành động do plugin bên ngoài cung cấp là hành động đặc quyền, tương tự `console_command`. Để lưu định nghĩa có sử dụng hành động đó, người thực hiện phải có quyền đặc quyền; nếu lưu bằng Weditor, họ còn phải xác nhận trong console.
 
 Bản xem trước và chế độ chạy thử sẽ đánh dấu hành động này là **không thể mô phỏng**. Nếu plugin bị tắt, hành động sẽ thất bại và `on_failure` có thể hiển thị lý do. Nếu plugin gặp lỗi khi xử lý hành động, `on_error` sẽ được kích hoạt.
 

@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.editor.schema.ActionSchema;
@@ -1880,15 +1881,15 @@ public final class EditorBrowser {
 
    private static String describe(Object value) {
       if (value instanceof Section section) {
-         return section.getKeys().size() + " field(s)";
+         return Messages.server("preview.count.fields", "count", section.getKeys().size());
       }
 
       if (value instanceof List<?> list) {
-         return list.size() + " item(s)";
+         return Messages.server("preview.count.items", "count", list.size());
       }
 
       if (value instanceof Map<?, ?> map) {
-         return map.size() + " field(s)";
+         return Messages.server("preview.count.fields", "count", map.size());
       }
 
       return String.valueOf(value);

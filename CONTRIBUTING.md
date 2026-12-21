@@ -36,6 +36,13 @@ plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.3.1, step 
 raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together, and the Java version next to them
 (and CI's JDK in `checks.yml`) if its API needs a newer one.
 
+## Words
+
+One word for one thing, in English and in Vietnamese: [docs/GLOSSARY.md](docs/GLOSSARY.md) lists the terms and the
+words that are not used. Look a term up before you add a text, and add both languages in the same commit;
+`M34bGlossaryCheck` fails on a second word, on the other Vietnamese tone-mark style (`xoá`, `hoà`, `huỷ`, `tuỳ`) and on
+a leftover `(s)`.
+
 ## Adding a command type, action, condition or trigger event
 
 See [Extending VelocityConduit](docs/EXTENDING.md) for the registry-based checklist and which check proves each change.

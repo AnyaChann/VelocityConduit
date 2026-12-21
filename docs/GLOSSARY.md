@@ -1,0 +1,41 @@
+# Glossary
+
+One word for one thing, in the log, in chat, in Weditor, in the Wiki and in both languages. Before adding a text, find
+its term here; when a term has to change, change it everywhere, and change `M34bGlossaryCheck` with it (the check reads
+this list's second-word rules, not this page).
+
+The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark style** (`xoá`, `hoà`, `huỷ`, `tuỳ`,
+`khoá`, `hoá`, as in `vô hiệu hoá`), and **`định nghĩa`** for a definition. The check fails on the other style.
+
+| English | Vietnamese | Where it appears | Not used |
+| --- | --- | --- | --- |
+| command | lệnh | everywhere | |
+| subcommand | lệnh con | chat editor, Weditor, Wiki | sub-command |
+| trigger | trigger | everywhere (kept in English) | bộ kích hoạt |
+| action | hành động | everywhere | |
+| condition | điều kiện | everywhere | |
+| step | bước | `console_command` steps, flow preview | |
+| definition | định nghĩa | one command or one trigger in a YAML file | mục cấu hình |
+| file | file | YAML files, backups | tệp, tập tin |
+| folder | thư mục | | |
+| server | server | a Minecraft server behind the proxy (lobby, backend); a filter, a switch, a name | máy chủ backend, chuyển máy chủ |
+| host machine | máy chủ | the machine that runs the proxy and the web editor: "máy chủ web", "trên máy chủ", "lỗi máy chủ" | server web |
+| draft | bản nháp | every edit waits in one until saved | |
+| Review & apply | Xem lại & áp dụng | the panel that shows the validation and the exact diff | Review and apply |
+| Review changes | Xem thay đổi | the draft bar's button that opens that panel | |
+| Save | Lưu | the draft bar's button that writes the file | |
+| discard | bỏ | the draft bar's button that drops the draft | |
+| apply | áp dụng | writing the reviewed draft (backup, then reload) | |
+| reload | tải lại | `/vc reload`, and what a save does after writing | nạp lại |
+| backup | bản sao lưu | `.editor-backups/`, Weditor's history | |
+| integration | tích hợp | VeloAuth, LuckPerms and the others | |
+| placeholder | placeholder | `%name%` values, the Placeholders page | |
+| dry run | chạy thử | the trigger, command and chat dry runs | |
+| recent runs | lần chạy gần đây | Weditor's list of what a trigger decided | |
+| ran / skipped / failed / stopped | đã chạy / bỏ qua / lỗi / dừng | `/vc history` and Recent runs, in the same words | |
+| addon | addon | a plugin that uses the public API | add-on |
+
+How the check uses it: `M34bGlossaryCheck` reads `lang/en.yml`, `lang/vi.yml`, the Wiki's Markdown files in both
+languages and `docs/wiki/`, and fails on a word in the *Not used* column, on the other tone-mark style, on a leftover
+`(s)`, on a Vietnamese text that is not NFC or ends in a space, and when the outcome words of the chat history and of
+Recent runs differ. It cannot tell if a text reads naturally; that is the close read of M34 section 5.6.

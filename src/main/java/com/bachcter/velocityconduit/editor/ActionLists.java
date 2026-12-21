@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.editor.schema.ActionSchema;
 import dev.dejvokep.boostedyaml.YamlDocument;
@@ -235,15 +236,15 @@ public final class ActionLists {
       }
 
       if (raw instanceof Section section) {
-         return section.getKeys().size() + " field(s)";
+         return Messages.server("preview.count.fields", "count", section.getKeys().size());
       }
 
       if (raw instanceof Map<?, ?> map) {
-         return map.size() + " field(s)";
+         return Messages.server("preview.count.fields", "count", map.size());
       }
 
       if (raw instanceof List<?> list) {
-         return list.size() + " item(s)";
+         return Messages.server("preview.count.items", "count", list.size());
       }
 
       return String.valueOf(raw);

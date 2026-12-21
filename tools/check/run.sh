@@ -150,7 +150,7 @@ pure_checks=(
    M13ConfigsCheck M13I18nWikiCheck M13GateBCheck M13F2Check M13F3Check M13F4Check M13F4StepCheck M13F4SubCheck
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
-   M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck M30ParityCheck M31CommandDryRunCheck M32ApiCheck M32bCheck M32cCheck M32dCheck M32eCheck M33aCheck M33bCheck M33cCheck M33dCheck M33eCheck M33fCheck M33gCheck M34aHelpCheck M34aMistakesCheck M34aLogCheck M34cFailureCheck ApiBoundaryCheck
+   M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck M30ParityCheck M31CommandDryRunCheck M32ApiCheck M32bCheck M32cCheck M32dCheck M32eCheck M33aCheck M33bCheck M33cCheck M33dCheck M33eCheck M33fCheck M33gCheck M34aHelpCheck M34aMistakesCheck M34aLogCheck M34bGlossaryCheck M34bReloadCheck M34cFailureCheck ApiBoundaryCheck
    DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ConfigMigrationCheck InjectionGuardCheck
 )
 for file in "$project"/tools/check/*Check.java; do
@@ -200,6 +200,8 @@ elif command -v node >/dev/null 2>&1; then
    if want web-rest; then
       node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"
       node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
+      # M34b: every screen at three widths, in both themes and both languages
+      node_check "M34b polish sweep" "$project/tools/check/web-polish-sweep.cjs"
       # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)
       VC_RELAY_JAVA_CP="$cp4:$out_checks" node_check "relay acceptance" "$project/tools/check/web-relay-acceptance.cjs"
       # M28: the public Wiki, built from the sources and opened in Chromium; the relay's /wiki leads to it

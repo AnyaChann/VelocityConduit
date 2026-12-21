@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
@@ -100,7 +101,7 @@ public final class DefinitionCatalog {
 
       Object actions = section.get("actions");
       if (actions instanceof List<?> list) {
-         return list.size() + " action(s)";
+         return Messages.server("preview.count.actions", "count", list.size());
       }
 
       return "";
@@ -127,7 +128,7 @@ public final class DefinitionCatalog {
    static String triggerSummary(Section section) {
       Object actions = section.get("actions");
       if (actions instanceof List<?> list) {
-         return list.size() + " action(s)";
+         return Messages.server("preview.count.actions", "count", list.size());
       }
 
       return "";

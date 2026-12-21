@@ -1,12 +1,12 @@
 # Lệnh và Trigger
 
-Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer nằm bên trái, nội dung mục cấu hình đang chọn nằm bên phải.
+Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer nằm bên trái, nội dung định nghĩa đang chọn nằm bên phải.
 
 ## Explorer
 
-- Các mục cấu hình được nhóm theo từng file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.
-- Cạnh mỗi thư mục hoặc file, bạn có thể thêm mục cấu hình, thêm file YAML, đổi tên hoặc xoá file, hoặc mở các bản sao lưu của file đó.
-- Để đổi tên hoặc xoá **một mục cấu hình**, hãy chọn mục đó rồi dùng nút **Đổi tên** hoặc **Xóa** cạnh công tắc bật/tắt. Cả hai chỉ tạo bản nháp: thanh bản nháp cho thấy điều gì sẽ đổi, và chưa có gì được ghi cho đến khi bạn Xem lại và Lưu. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
+- Các định nghĩa được nhóm theo từng file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.
+- Cạnh mỗi thư mục hoặc file, bạn có thể thêm định nghĩa, thêm file YAML, đổi tên hoặc xoá file, hoặc mở các bản sao lưu của file đó.
+- Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn mục đó rồi dùng nút **Đổi tên** hoặc **Xoá** cạnh công tắc bật/tắt. Cả hai chỉ tạo bản nháp: thanh bản nháp cho thấy điều gì sẽ đổi, và chưa có gì được ghi cho đến khi bạn Xem lại và Lưu. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
 - Nhãn bên cạnh mỗi mục cho biết file chứa mục đó có nguồn gốc từ đâu: **editor** (do trình chỉnh sửa tạo), **default** (file mặc định đi kèm plugin) hoặc **manual** (file viết tay). Cả ba loại đều chỉnh sửa được.
 
 ## Một lệnh
@@ -17,11 +17,11 @@ Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer n
 
 ## Một trigger
 
-1. **Thời điểm kích hoạt**: chọn một hoặc nhiều sự kiện. Sau đó, chỉ cấu hình những giới hạn cần thiết, chẳng hạn máy chủ áp dụng, thời gian, giới hạn theo người chơi và điều kiện.
+1. **Thời điểm kích hoạt**: chọn một hoặc nhiều sự kiện. Sau đó, chỉ cấu hình những giới hạn cần thiết, chẳng hạn server áp dụng, thời gian, giới hạn theo người chơi và điều kiện.
 2. **Làm gì**: xây dựng danh sách hành động chính. Các thẻ `on_failure` và `on_error` chứa danh sách hành động xử lý khi có lỗi.
 3. **Sau khi hoàn tất**: kích hoạt thêm các trigger khác sau khi toàn bộ hành động của trigger hiện tại đã chạy xong.
 
-> Điều kiện quyết định trigger có được phép chạy hay không. Nếu điều kiện không thỏa mãn, trigger sẽ không thực hiện hành động nào, kể cả các hành động trong `on_failure`.
+> Điều kiện quyết định trigger có được phép chạy hay không. Nếu điều kiện không thoả mãn, trigger sẽ không thực hiện hành động nào, kể cả các hành động trong `on_failure`.
 
 ## Xem trước
 
@@ -33,7 +33,7 @@ Các lỗi do máy chủ phát hiện được liệt kê trong màn hình **Xem
 
 ## Chạy thử
 
-**Chạy thử (Dry run)** mô phỏng kết quả dự kiến mà không thực thi thật. Không có hành động nào được chạy, tin nhắn nào được gửi hay thay đổi nào được lưu. Bạn có thể mở chức năng này ở cuối trang cấu hình của từng lệnh hoặc trigger. Nếu mục cấu hình đang có bản nháp chưa lưu, Weditor sẽ dùng nội dung trong bản nháp để chạy thử. Nếu không, Weditor sẽ dùng nội dung đã lưu.
+**Chạy thử (Dry run)** mô phỏng kết quả dự kiến mà không thực thi thật. Không có hành động nào được chạy, tin nhắn nào được gửi hay thay đổi nào được lưu. Bạn có thể mở chức năng này ở cuối trang cấu hình của từng lệnh hoặc trigger. Nếu định nghĩa đang có bản nháp chưa lưu, Weditor sẽ dùng nội dung trong bản nháp để chạy thử. Nếu không, Weditor sẽ dùng nội dung đã lưu.
 
 ### Một trigger
 
@@ -50,7 +50,7 @@ Kết quả cho biết trigger **có chạy không**, rồi liệt kê từng b�
 2. **Ai gõ lệnh** và **Server họ đang ở** là về người gõ, không phải dòng lệnh: tên người chơi mà lệnh nhận làm đối số thì gõ trong dòng lệnh.
 3. **Quyền của người chơi** mặc định là **Mọi quyền** để bạn kiểm tra lệnh trong trường hợp người chơi có đầy đủ quyền; chọn **Không có quyền nào** hoặc **Chỉ những quyền này…** để xem ai được dùng lệnh.
 
-Weditor phân tích dòng lệnh theo đúng cách proxy xử lý lệnh thật. Kết quả cho biết những đối số nào được nhận, lệnh đi tới lệnh con nào, người chơi có đủ quyền hay không và các giá trị đã nhập sẽ được sử dụng ra sao. Dòng lệnh không khớp sẽ được giải thích: còn thiếu gì, thừa gì, hoặc có những subcommand nào.
+Weditor phân tích dòng lệnh theo đúng cách proxy xử lý lệnh thật. Kết quả cho biết những đối số nào được nhận, lệnh đi tới lệnh con nào, người chơi có đủ quyền hay không và các giá trị đã nhập sẽ được dùng ra sao. Dòng lệnh không khớp sẽ được giải thích: còn thiếu gì, thừa gì, hoặc có những subcommand nào.
 
 ### Đọc kết quả
 
@@ -61,7 +61,7 @@ Weditor phân tích dòng lệnh theo đúng cách proxy xử lý lệnh thật.
 | **chưa rõ** | còn thiếu một dữ kiện; dòng bên dưới nêu rõ còn cần giả định gì |
 | **không mô phỏng** | điều chạy thử không biết được |
 
-Các thao tác sau không thể được mô phỏng: lệnh chạy bằng console, lệnh gửi tới máy chủ backend, chuyển người chơi sang máy chủ khác và những dữ liệu không thể giả định trước như thời gian thực, kết quả ngẫu nhiên hoặc giá trị biến. Ở trên cùng, **Sẽ chạy**, **Sẽ không chạy** hoặc **Không xác định được với các giả định này** tóm tắt lại. Các placeholder khác ngoài đối số của lệnh chỉ được điền khi lệnh thực sự chạy.
+Các thao tác sau không thể được mô phỏng: lệnh chạy bằng console, lệnh gửi tới server backend, chuyển người chơi sang server khác và những dữ liệu không thể giả định trước như thời gian thực, kết quả ngẫu nhiên hoặc giá trị biến. Ở trên cùng, **Sẽ chạy**, **Sẽ không chạy** hoặc **Không xác định được với các giả định này** tóm tắt lại. Các placeholder khác ngoài đối số của lệnh chỉ được điền khi lệnh thực sự chạy.
 
 ### Trong chat hoặc console
 
@@ -90,7 +90,7 @@ Nút hình quyển sách trên thanh trên cùng, hoặc phím **F1**, mở Wiki
 
 ## Xuất và nhập
 
-Nút **Xuất** và **Nhập** (ở đầu Explorer) cho phép chuyển các mục cấu hình, file hoặc toàn bộ cấu hình giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).
+Nút **Xuất** và **Nhập** (ở đầu Explorer) cho phép chuyển các định nghĩa, file hoặc toàn bộ cấu hình giữa các máy chủ dưới dạng YAML. Xem [Xuất và nhập YAML](import-export).
 
 ## Khôi phục nội dung chưa lưu
 

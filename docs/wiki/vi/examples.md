@@ -16,7 +16,7 @@ commands:
     actions:
       - type: title
         title: "<gold>Chào mừng %player_name%"
-        subtitle: "<gray>đến với máy chủ"
+        subtitle: "<gray>đến với server"
       - type: sound
         sound: entity.player.levelup
       - delay: 2s
@@ -59,7 +59,7 @@ triggers:
         message: "<red>Máy chủ sẽ khởi động lại sau 5 phút."
       - delay: 5m
       - type: broadcast
-        message: "<red>Đang khởi động lại máy chủ."
+        message: "<red>Đang khởi động lại server."
 ```
 
 ## Thông báo khi người chơi chuyển server
@@ -110,10 +110,10 @@ triggers:
           - permission: network.rules.read
     actions:
       - type: actionbar
-        message: "<aqua>Nhập /rules để đọc nội quy máy chủ"
+        message: "<aqua>Nhập /rules để đọc nội quy server"
 ```
 
-## Đếm số lần người chơi truy cập máy chủ
+## Đếm số lần người chơi truy cập server
 
 Ví dụ này dùng một [biến](action-types#set-var) riêng cho từng người chơi. Mỗi lần người chơi vào mạng, giá trị biến tăng thêm 1 và có thể hiển thị bằng `%var:visits%`. Trigger thứ hai sử dụng điều kiện [var](conditions#var) để kiểm tra giá trị đó.
 
@@ -152,12 +152,12 @@ triggers:
       - server: arena
     actions:
       - type: message
-        message: "<red>Lệnh /%command% đã bị vô hiệu hóa tại arena."
+        message: "<red>Lệnh /%command% đã bị vô hiệu hoá tại arena."
 ```
 
 ## Báo cho mọi người khi một server ngừng hoạt động
 
-Ví dụ này yêu cầu bật tích hợp `integrations.server-status` trong `config.yaml` (chẳng hạn đặt chu kỳ kiểm tra là `30s`). Cứ mỗi 5 phút, một trigger áp dụng trên toàn proxy sẽ kiểm tra điều kiện [server_up](conditions#server-up-proxy). Nếu máy chủ `survival` không phản hồi, trigger sẽ gửi thông báo.
+Ví dụ này yêu cầu bật tích hợp `integrations.server-status` trong `config.yaml` (chẳng hạn đặt chu kỳ kiểm tra là `30s`). Cứ mỗi 5 phút, một trigger áp dụng trên toàn proxy sẽ kiểm tra điều kiện [server_up](conditions#server-up-proxy). Nếu server `survival` không phản hồi, trigger sẽ gửi thông báo.
 
 ```yaml
 triggers:
@@ -175,7 +175,7 @@ triggers:
 
 ## Lối tắt tới server: /lobby và /survival
 
-Đây là hai [lệnh chuyển nhanh đến máy chủ](command-types#server). Nếu người chơi đã ở máy chủ đích, plugin sẽ thông báo để họ biết. Nếu máy chủ không hoạt động hoặc từ chối kết nối, plugin sẽ hiển thị lý do bằng ngôn ngữ của người chơi.
+Đây là hai [lệnh chuyển nhanh đến server](command-types#server). Nếu người chơi đã ở server đích, plugin sẽ thông báo để họ biết. Nếu server không hoạt động hoặc từ chối kết nối, plugin sẽ hiển thị lý do bằng ngôn ngữ của người chơi.
 
 ```yaml
 commands:
@@ -202,7 +202,7 @@ triggers:
     on: [join, server_switch]
     actions:
       - type: tablist
-        header: "<gold><bold>Mạng máy chủ của tôi"
+        header: "<gold><bold>Mạng server của tôi"
         footer: "<gray>Bạn đang ở %server_name% · %time%"
   evening-surprise:
     on: join
@@ -250,7 +250,7 @@ triggers:
       - type: resource_pack
         url: "https://example.com/packs/network.zip"
         hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12
-        prompt: "<gold>Gói tài nguyên này bổ sung các vật phẩm riêng của máy chủ"
+        prompt: "<gold>Gói tài nguyên này bổ sung các vật phẩm riêng của server"
   pack-declined:
     on: resource_pack
     pack_status: [declined, failed]
@@ -261,7 +261,7 @@ triggers:
 
 ## Alias ngắn: /h và /l
 
-Đây là hai [lệnh bí danh (alias)](command-types#alias). `/h` chuyển đối số tùy chọn cho lệnh `/home` trên máy chủ backend; `/l` thực thi lệnh `/server lobby` của proxy. Cả hai đều chạy dưới quyền của chính người chơi, không dùng quyền console.
+Đây là hai [lệnh bí danh (alias)](command-types#alias). `/h` chuyển đối số tuỳ chọn cho lệnh `/home` trên server backend; `/l` thực thi lệnh `/server lobby` của proxy. Cả hai đều chạy dưới quyền của chính người chơi, không dùng quyền console.
 
 ```yaml
 commands:
@@ -275,7 +275,7 @@ commands:
     runs: "server lobby"
 ```
 
-## Thông báo cho đội ngũ quản trị khi máy chủ được thêm hoặc gỡ
+## Thông báo cho đội ngũ quản trị khi server được thêm hoặc gỡ
 
 Hai trigger áp dụng cho toàn proxy, dùng [server_registered](trigger-events#server-registered) và [server_unregistered](trigger-events#server-unregistered), dành cho các mạng có plugin thêm hoặc gỡ server trong lúc proxy đang chạy.
 

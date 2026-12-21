@@ -1,6 +1,6 @@
 # Định dạng tin nhắn: Legacy, Raw, MiniMessage
 
-VelocityConduit tự xác định cách hiển thị cho từng mẫu tin nhắn. Bạn không cần và cũng không có một tùy chọn chung để ép toàn bộ tin nhắn dùng cùng một định dạng.
+VelocityConduit tự xác định cách hiển thị cho từng mẫu tin nhắn. Bạn không cần và cũng không có một tuỳ chọn chung để ép toàn bộ tin nhắn dùng cùng một định dạng.
 
 ## Ba định dạng
 
