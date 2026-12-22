@@ -17,7 +17,7 @@ the next release overwrites it.
    `MODRINTH_TOKEN` (Settings → Secrets and variables → Actions → Secrets).
 4. Add the **variable** `MODRINTH_PROJECT_ID` (same page, Variables tab): the project's ID (project settings) or its
    slug, `velocityconduit`.
-5. **Publish the current release**: Actions → Modrinth → Run workflow, tag `v1.6.1`. It uploads that jar and the page
+5. **Publish the current release**: Actions → Modrinth → Run workflow, with the tag of the latest release (for example `v1.8.5`). It uploads that jar and the page
    text. Running it again does not upload a version twice.
 6. On Modrinth, **submit the project for review**. Once approved it is public; from then on each release appears there
    by itself.
@@ -66,7 +66,7 @@ any other a release), remove the *Open beta* lines from DESCRIPTION.md and the R
 ## Trying it without publishing
 
 ```
-TAG=v1.6.1 JAR=<a jar> RELEASE_JSON=<gh release view v1.6.1 --json name,body,isPrerelease> \
+TAG=<tag> JAR=<a jar> RELEASE_JSON=<gh release view <tag> --json name,body,isPrerelease> \
   DESCRIPTION=docs/modrinth/DESCRIPTION.md python3 tools/release/modrinth.py --dry-run
 ```
 

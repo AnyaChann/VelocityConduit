@@ -94,6 +94,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M34bGlossaryCheck.java` | M34b: the second-word scan of docs/GLOSSARY.md. | Java only |
 | `M34bReloadCheck.java` | M34b: a reload says what it changed, or that it changed nothing. | Java only |
 | `M34cFailureCheck.java` | M34c: the failures of docs/M34_ACCEPTANCE.md that can be provoked without a proxy: what an unreadable config.yaml says, and the words of the messages added for it. | Java only |
+| `M35aReferencesCheck.java` | M35a: the Wiki and the plugin's messages name only commands and settings that exist. | Java only |
 | `M3Check.java` | Pure-logic checks for M3: durations in days, trigger conditions, once / cooldown / max_times validation, state.prune-after, and the version 2 JsonStateStore (atomic claims, cooldowns on a virtual clock, reading version 1 files, pruning). | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
@@ -115,6 +116,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M9cCheck.java` | M9-F2 S3 pure-logic checks: the editor integration of the contextual dry run. | Java only |
 | `M9dCheck.java` | M9-F2 R2 pure-logic checks: the review fixes for the contextual dry run. | Java only |
 | `RelayTunnelCheck.java` | M26a: Weditor through a relay channel, with no listener (docs/M26_RELAY_MODE_SCOPE.md). | Java only |
+| `ReleaseVersionCheck.java` | M35a: the version is written the same everywhere a release reads it. pom.xml, VelocityConduit.VERSION, the README's "Current version" line and jar name, and the newest CHANGELOG section all name one version, so a release cannot go out... | Java only |
 | `StartupConsoleCheck.java` | Small regression check for the VC startup mark, palette, and non-colour fallback. | Java only |
 | `ToggleBackupCheck.java` | The Enabled switch and backups: a run of switches shares one backup (the state before the first of them), so switching back and forth no longer pushes the backups of real edits out of retention. | Java only |
 | `WarningsCheck.java` | M35b: the build says nothing it does not mean. | Java only |

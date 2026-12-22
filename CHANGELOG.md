@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.6 — Polished repository: documents, a fresh proxy, evidence (Release, 2026-12-22)
+
+M35a and M35c. Still an open beta: the owner chose to keep it for this release.
+
+- **What has been tried, in one place.** The README and the Wiki's Integrations page have a table: which integrations a
+  script proves on a real Velocity proxy (with the plugin version), which a person has tried (VeloAuth and LuckPerms, by
+  the owner), and which nobody has tried yet.
+- **Tell us when you try one.** A new issue template, "I tried an integration", asks for the versions and what happened.
+- **A quieter console.** `/vc reload` no longer prints "Registering commands..." and "Successfully registered N
+  commands!" before its summary line; failures are still printed. The start-up hint names `/velocityconduit weditor`.
+  `/vc weditor status` shows `url=` only while the listener listens; through the relay nothing answers there.
+- **The documents are right.** The README named 1.8.3 as the current version; it names the release now, and a new check
+  (`ReleaseVersionCheck`) and the release workflow fail when the README, `pom.xml`, the plugin and this file disagree.
+  The API and Modrinth guides no longer name old versions. `MILESTONE.md` is gone (it was history). A new check
+  (`M35aReferencesCheck`) builds the real `/velocityconduit` command tree and fails when a document names a command or a
+  setting that does not exist; none did.
+- **The real-proxy script** matches today's start-up and reload messages again, and runs LimboAuth on Velocity 4.4.1
+  (the newest LimboAPI refuses 4.3.1). All nine scenarios pass on 1.8.6, each plugin at its newest version.
+- **Kept on purpose:** `relay.2c2tmc.io.vn` and `wiki.2c2tmc.io.vn` are temporary addresses and say so; no Hangar page
+  yet.
+
 ## 1.8.5 — Polishing the repository: for contributors (Release, 2026-12-21)
 
 M35b. Nothing changes for a server owner: no command, setting, message or file format. (`1.8.4` was tagged first, but the

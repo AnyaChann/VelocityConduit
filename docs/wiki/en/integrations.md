@@ -16,6 +16,23 @@ An **integration** is a connection between this plugin and something outside it:
 | Switched off after errors | it caused too many errors in one minute (`failure-threshold`); `integrations check` turns it on again |
 | Off in config.yaml | you set `integrations.<name>: off` |
 
+## What has been tried
+
+| Integration | Proven by a script on a real proxy (VelocityConduit 1.8.6; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
+|---|---|---|---|
+| VeloAuth | yes, VeloAuth 1.6.4 (Velocity 4.3.1) | yes, by the owner | the `embedded`, `premium` and `bedrock` modes |
+| LuckPerms | yes, LuckPerms 5.5.95 | yes, by the owner | contexts, a shared database |
+| Floodgate or Geyser | yes, Floodgate 2.2.5 | no | a real Bedrock client |
+| MiniPlaceholders | yes, MiniPlaceholders 3.2.0 | no | other expansions, another plugin's text |
+| Maintenance | yes, Maintenance 5.1.1 (Velocity 4.3.1) | no | timers, Maintenance 4 |
+| LimboAuth | yes, LimboAuth 1.1.14 with LimboAPI 1.2.0 (Velocity 4.4.1) | no | |
+| AuthMeVelocity | yes, AuthMeVelocity 4.3.0: its events are bound | no | a login through AuthMe |
+| LibertyBans | yes, LibertyBans 1.1.4 | no | a mute, an IP ban |
+
+A script starts a real Velocity proxy with the other plugin and checks what VelocityConduit reads from it. If you try one
+on your server, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
+issue, whatever happened.
+
 ## What it does to your definitions
 
 A command or trigger that uses something from an integration that is not active **still loads and stays editable**. It is never an error, and nothing is deleted or disabled on disk.

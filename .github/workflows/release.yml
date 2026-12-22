@@ -57,6 +57,11 @@ jobs:
             echo "::error file=$main_class::VelocityConduit.VERSION is '$java_version', the tag says '$version'."
             failed=1
           fi
+          readme_version="$(sed -n 's/^\*\*Current version:\*\* `\([^`]*\)`.*/\1/p' README.md)"
+          if [ "$readme_version" != "$version" ]; then
+            echo "::error file=README.md::README.md says 'Current version: $readme_version', the tag says '$version'."
+            failed=1
+          fi
           if ! grep -q '^ *version = VelocityConduit\.VERSION,$' "$main_class"; then
             echo "::error file=$main_class::@Plugin must read its version from VelocityConduit.VERSION, so the two cannot differ."
             failed=1

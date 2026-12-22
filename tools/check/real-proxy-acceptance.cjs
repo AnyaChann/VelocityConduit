@@ -33,7 +33,8 @@
 // Environment (all optional):
 //   VC_REAL_PROXY_DIR       working folder, outside the repository (default: <os tmp>/vc-real-proxy); downloads are
 //                           kept in its cache/, each run starts a fresh run/ with the logs
-//   VC_VELOCITY_VERSION     Velocity to download from PaperMC (default: 3.5.1, or 4.3.1 for veloauth, maintenance and limboauth)
+//   VC_VELOCITY_VERSION     Velocity to download from PaperMC (default: 3.5.1; 4.3.1 for veloauth and maintenance; 4.4.1 for limboauth,
+//                           whose current LimboAPI refuses 4.3.1)
 //   VC_VELOAUTH_VERSION     VeloAuth version on Modrinth (default: its newest release)
 //   VC_LUCKPERMS_VERSION    LuckPerms version on Modrinth, as Modrinth names it (default: its newest release)
 //   VC_BOT_VERSION          Minecraft version the bot speaks (default 1.21.4)
@@ -59,7 +60,8 @@ const SURVIVAL_LIMBO = path.join(RUN, 'limbo-survival');
 const DATA = path.join(PROXY, 'plugins', 'velocityconduit');
 // VeloAuth, Maintenance 5.1 and LimboAPI 1.2 need Velocity 4 (on 3.5.1 Maintenance 5.1 does not load, it is built for
 // Adventure 5, and LimboAPI asks for a newer Velocity)
-const VELOCITY_VERSION = process.env.VC_VELOCITY_VERSION || (['veloauth', 'maintenance', 'limboauth'].includes(SCENARIO) ? '4.3.1' : '3.5.1');
+const VELOCITY_VERSION = process.env.VC_VELOCITY_VERSION
+  || (SCENARIO === 'limboauth' ? '4.4.1' : ['veloauth', 'maintenance'].includes(SCENARIO) ? '4.3.1' : '3.5.1');
 const BOT_VERSION = process.env.VC_BOT_VERSION || '1.21.4';
 const PROXY_PORT = Number(process.env.VC_PROXY_PORT || 25599);
 const BACKEND_PORT = Number(process.env.VC_BACKEND_PORT || 30066);
@@ -374,14 +376,16 @@ async function exampleScenario(plugin, procs) {
   check(!!(await proxy.waitFor(DONE, 120000)), 'Velocity starts with both plugins');
   const startup = proxy.text;
   console.log('   start-up lines about ConduitExample:\n' + linesAbout(startup, /ConduitExample|conduit[-_]example/i));
-  check(/ConduitExample[^\n]*active/i.test(startup), 'start-up lists ConduitExample as an active integration');
+  // M34a: the start-up log lists what is installed in one line ("Installed: ConduitExample 1.0.0")
+  check(/Installed: [^\n]*ConduitExample|ConduitExample[^\n]*active/i.test(startup), 'start-up lists ConduitExample as an active integration');
   const ready = await proxy.waitFor(READY, 30000);
   check(!!ready && ready[1] === plugin.version, `ConduitReadyEvent reaches the example (VelocityConduit ${plugin.version} is ready)`, ready && ready[0]);
   check(!/Exception|ERROR/.test(startup.split('\n').filter((l) => /conduit/i.test(l)).join('\n')), 'no error or exception from either plugin at start-up');
 
   fs.writeFileSync(triggersFile, EXAMPLE_TRIGGERS_ON);
   const reload = await consoleCommand(proxy, 'velocityconduit reload', 5000);
-  check(/Successfully reloaded \d+ commands? and 2 trigger/.test(reload), 'a reload loads the triggers that use the example');
+  // M34b: a reload says what it loaded and what changed ("Reloaded 1 command and 2 triggers: 2 triggers added.")
+  check(/(?:Successfully reloaded|Reloaded) \d+ commands? and 2 trigger/.test(reload), 'a reload loads the triggers that use the example');
 
   const first = await visit('first join');
   check(first.joined, 'the bot joins through the proxy', first.problem);
@@ -406,7 +410,7 @@ async function exampleScenario(plugin, procs) {
   check(!!(await proxy.waitFor(DONE, 120000)), 'off: Velocity starts');
   const offStartup = proxy.text;
   console.log('   start-up lines about ConduitExample:\n' + linesAbout(offStartup, /ConduitExample|conduit[-_]example/i));
-  check(/ConduitExample: Off in config\.yaml/.test(offStartup), 'off: start-up reports ConduitExample as off in config.yaml');
+  check(/Switched off in config\.yaml: [^\n]*ConduitExample|ConduitExample: Off in config\.yaml/.test(offStartup), 'off: start-up reports ConduitExample as off in config.yaml');
   const offReady = await proxy.waitFor(READY, 30000);
   check(!!offReady && Number(offReady[2]) >= 4, 'off: the triggers still load', offReady && offReady[0]);
   const off = await visit('switched-off join');
@@ -459,7 +463,7 @@ async function veloAuthScenario(plugin, procs) {
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and VeloAuth');
   const startup = proxy.text;
   console.log('   start-up lines about VeloAuth:\n' + linesAbout(startup, /veloauth/i).split('\n').slice(0, 12).join('\n'));
-  check(new RegExp(`VeloAuth ${veloAuth.version.replace(/\./g, '\\.')}: active, through its auth server`).test(startup),
+  check(new RegExp(`VeloAuth ${veloAuth.version.replace(/\./g, '\\.')}(: active, | \\()through its auth server`).test(startup),
     `start-up: VeloAuth ${veloAuth.version} is active and followed through its auth server`);
   const info = await consoleCommand(proxy, 'velocityconduit integrations info veloauth', 3000);
   check(/through its auth server/.test(info), '/velocityconduit integrations info veloauth says how');
@@ -550,8 +554,8 @@ async function luckPermsScenario(plugin, procs) {
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and LuckPerms');
   const version = luckPerms.version.replace(/^v/, '').replace(/-velocity$/, '');
-  console.log('   start-up lines about LuckPerms:\n' + linesAbout(proxy.text, /\[OK\] LuckPerms|LuckPerms[^\n]*(active|incompatible|not installed)/i));
-  check(new RegExp(`\\[OK\\] LuckPerms ${version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: LuckPerms ${version} is active`);
+  console.log('   start-up lines about LuckPerms:\n' + linesAbout(proxy.text, /(\[OK\]|Installed:) LuckPerms|LuckPerms[^\n]*(active|incompatible|not installed)/i));
+  check(new RegExp(`(\\[OK\\]|Installed:) LuckPerms ${version.replace(/\./g, '\\.')}(: active|\\s|$)`, 'm').test(proxy.text), `start-up: LuckPerms ${version} is active`);
   check(!/Integration LuckPerms|LuckPerms: a call failed/.test(proxy.text), 'no integration error at start-up');
 
   // a group with a prefix and a meta value, made with LuckPerms' own console command
@@ -627,7 +631,7 @@ async function bedrockScenario(plugin, procs) {
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), `Velocity starts with VelocityConduit and ${source}`);
   console.log('   start-up lines about Bedrock:\n' + linesAbout(proxy.text, /Bedrock \(Floodgate or Geyser\)/));
-  check(new RegExp(`\\[OK\\] Bedrock \\(Floodgate or Geyser\\) [^\\n]*: active, through ${source}`).test(proxy.text), `start-up: the Bedrock integration is active, through ${source}`);
+  check(new RegExp(`(\\[OK\\]|Installed:) Bedrock \\(Floodgate or Geyser\\) [^\\n]*(: active, |\\()through ${source}`).test(proxy.text), `start-up: the Bedrock integration is active, through ${source}`);
   const visitResult = await visit('a Java player');
   check(visitResult.joined, 'the (Java) bot joins', visitResult.problem);
   const lines = visitResult.chat.filter((m) => m.startsWith('bd '));
@@ -666,8 +670,8 @@ async function miniPlaceholdersScenario(plugin, procs) {
   const proxy = startProxy('proxy-miniplaceholders.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and MiniPlaceholders');
-  console.log('   start-up lines about MiniPlaceholders:\n' + linesAbout(proxy.text, /\[OK\] MiniPlaceholders|MiniPlaceholders[^\n]*(incompatible|not installed)/i));
-  check(/\[OK\] MiniPlaceholders [^\n]*: active, both ways/.test(proxy.text), `start-up: MiniPlaceholders ${mini.version} is active, both ways`);
+  console.log('   start-up lines about MiniPlaceholders:\n' + linesAbout(proxy.text, /(\[OK\]|Installed:) MiniPlaceholders|MiniPlaceholders[^\n]*(incompatible|not installed)/i));
+  check(/(\[OK\]|Installed:) MiniPlaceholders [^\n]*(: active, |\()both ways/.test(proxy.text), `start-up: MiniPlaceholders ${mini.version} is active, both ways`);
   const result = await visit('a player');
   check(result.joined, 'the bot joins', result.problem);
   const lines = result.chat.filter((m) => m.startsWith('mp '));
@@ -719,8 +723,8 @@ async function maintenanceScenario(plugin, procs) {
   const proxy = startProxy('proxy-maintenance.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and Maintenance');
-  console.log('   start-up lines about Maintenance:\n' + linesAbout(proxy.text, /\[OK\] Maintenance|Maintenance[^\n]*(incompatible|not installed)/i));
-  check(new RegExp(`\\[OK\\] Maintenance ${maintenance.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: Maintenance ${maintenance.version} is active`);
+  console.log('   start-up lines about Maintenance:\n' + linesAbout(proxy.text, /(\[OK\]|Installed:) Maintenance|Maintenance[^\n]*(incompatible|not installed)/i));
+  check(new RegExp(`(\\[OK\\]|Installed:) Maintenance ${maintenance.version.replace(/\./g, '\\.')}(: active|\\s|$)`, 'm').test(proxy.text), `start-up: Maintenance ${maintenance.version} is active`);
   const first = await visit('first visit', {
     script: async () => {
       await sleep(3000);
@@ -779,7 +783,7 @@ async function limboAuthScenario(plugin, procs) {
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit, LimboAPI and LimboAuth');
   check(new RegExp(`\\[OK\\] LimboAuth ${limboAuth.version.replace(/\./g, '\\.')}: active`).test(proxy.text)
-    || /\[OK\] LimboAuth [^\n]*: active/.test(proxy.text), 'start-up: LimboAuth is active');
+    || /\[OK\] LimboAuth [^\n]*: active/.test(proxy.text) || /Installed: [^\n]*LimboAuth/.test(proxy.text), 'start-up: LimboAuth is active');
 
   const stranger = await visit('never logs in', { username: BOT + 'x', script: () => sleep(8000) });
   check(stranger.joined && laLines(stranger.chat).length === 0, 'a player who never logs in: no limboauth_auth_success', JSON.stringify(stranger.chat.slice(0, 4)));
@@ -837,8 +841,8 @@ async function authMeVelocityScenario(plugin, procs) {
   const proxy = startProxy('proxy-authmevelocity.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and AuthMeVelocity');
-  console.log('   start-up lines about AuthMeVelocity:\n' + linesAbout(proxy.text, /\[OK\] AuthMeVelocity|AuthMeVelocity[^\n]*(incompatible|not installed|no longer)/i));
-  check(new RegExp(`\\[OK\\] AuthMeVelocity ${authMe.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: AuthMeVelocity ${authMe.version} is active (its events found)`);
+  console.log('   start-up lines about AuthMeVelocity:\n' + linesAbout(proxy.text, /(\[OK\]|Installed:) AuthMeVelocity|AuthMeVelocity[^\n]*(incompatible|not installed|no longer)/i));
+  check(new RegExp(`(\\[OK\\]|Installed:) AuthMeVelocity ${authMe.version.replace(/\./g, '\\.')}(: active|\\s|$)`, 'm').test(proxy.text), `start-up: AuthMeVelocity ${authMe.version} is active (its events found)`);
   check(!/AuthMeVelocity: a call failed|Integration AuthMeVelocity/.test(proxy.text), 'no integration error');
 }
 
@@ -871,8 +875,8 @@ async function libertyBansScenario(plugin, procs) {
   const proxy = startProxy('proxy-libertybans.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 240000)), 'Velocity starts with VelocityConduit and LibertyBans');
-  console.log('   start-up lines about LibertyBans:\n' + linesAbout(proxy.text, /\[OK\] LibertyBans|LibertyBans[^\n]*(incompatible|not installed)/i));
-  check(new RegExp(`\\[OK\\] LibertyBans ${libertyBans.version.replace(/\./g, '\\.')}: active`).test(proxy.text), `start-up: LibertyBans ${libertyBans.version} is active`);
+  console.log('   start-up lines about LibertyBans:\n' + linesAbout(proxy.text, /(\[OK\]|Installed:) LibertyBans|LibertyBans[^\n]*(incompatible|not installed)/i));
+  check(new RegExp(`(\\[OK\\]|Installed:) LibertyBans ${libertyBans.version.replace(/\./g, '\\.')}(: active|\\s|$)`, 'm').test(proxy.text), `start-up: LibertyBans ${libertyBans.version} is active`);
 
   const target = BOT + 't';
   const seen = await visit('the target, once', { username: target, script: () => sleep(4000) });

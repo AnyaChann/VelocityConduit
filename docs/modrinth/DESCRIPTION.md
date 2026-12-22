@@ -66,7 +66,7 @@ Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML
 
 - **Requires** Velocity 3.3.0 or newer (3.4.0+ recommended, tested up to 4.3) and Java 17+. No other plugin is required.
 - **Permissions:** `velocityconduit.admin` for `/vc`, plus `velocityconduit.editor`, `.editor.edit` and `.editor.privileged` for the editors. Each of your commands can have its own permission.
-- **Network use:** no telemetry, no update check. The proxy connects out only while Weditor is open in relay mode (the default). The relay at `relay.2c2tmc.io.vn` is experimental, run by the author, and sees only encrypted data; its address may change in a later version. Run your own copy, or use `/vc weditor mode local` to keep the editor on your machine. "Report a bug" only opens a pre-filled GitHub issue.
+- **Network use:** no telemetry, no update check. The proxy connects out only while Weditor is open in relay mode (the default). The relay at `relay.2c2tmc.io.vn` is experimental, run by the author, and sees only encrypted data. Its address, like the Wiki's, is temporary and may change in a later version. Run your own copy, or use `/vc weditor mode local` to keep the editor on your machine. "Report a bug" only opens a pre-filled GitHub issue.
 - **Open source** under the MIT License, with an automated test suite run on every change.
 
 📖 [Wiki](https://wiki.2c2tmc.io.vn) · 🛠️ [Source](https://github.com/AnyaChann/VelocityConduit) · 🐞 [Report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) · 💡 [Suggest a feature](https://github.com/AnyaChann/VelocityConduit/issues/new?template=feature_request.md) · 📝 [Changelog](https://github.com/AnyaChann/VelocityConduit/blob/master/CHANGELOG.md)

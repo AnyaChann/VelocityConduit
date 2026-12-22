@@ -279,16 +279,9 @@ public class CommandsManager {
    }
 
    private void register(boolean startup) {
-      // M34a: at start-up a registration that went well prints nothing (the report below says what was loaded)
-      if (this.commands.isEmpty()) {
-         if (!startup) {
-            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredNoneLegacy"));
-         }
-      } else {
-         if (!startup) {
-            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeringLegacy"));
-         }
-         int registered = 0;
+      // M34a: a registration that went well prints nothing (the report says what was loaded); M35a: on a reload too,
+      // where it printed "Registering commands..." and "Successfully registered N commands!" before the same report
+      if (!this.commands.isEmpty()) {
 
          CommandManager taken = this.plugin.getProxy().getCommandManager();
          for (BaseCommand command : this.commands) {
@@ -317,7 +310,6 @@ public class CommandsManager {
                }
 
                this.registeredNames.addAll(names);
-               registered++;
             } catch (Exception e) {
                if (startup) {
                   StartupConsole.warning(Messages.server("log.label.registration"), Messages.server("log.load.failedRegister", "command", command.name, "message", e.getMessage()));
@@ -325,10 +317,6 @@ public class CommandsManager {
                   Usefuls.log("\u001b[91m--> " + Messages.server("log.load.failedRegister", "command", command.name, "message", e.getMessage()));
                }
             }
-         }
-
-         if (!startup) {
-            Usefuls.log("\u001b[93m--> " + Messages.server("log.load.registeredLegacy", "registered", registered));
          }
       }
    }

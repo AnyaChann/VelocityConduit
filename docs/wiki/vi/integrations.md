@@ -18,6 +18,23 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 | Bị tắt do lỗi | gây ra quá nhiều lỗi trong một phút (`failure-threshold`); chạy `integrations check` để bật lại |
 | Tắt trong config.yaml | bạn đã đặt `integrations.<tên>: off` |
 
+## Những gì đã được thử
+
+| Tích hợp | Đã được script kiểm chứng trên proxy thật (VelocityConduit 1.8.6; Velocity 3.5.1 nếu không ghi khác) | Đã có người dùng thử | Chưa thử |
+|---|---|---|---|
+| VeloAuth | có, VeloAuth 1.6.4 (Velocity 4.3.1) | có, chủ dự án | các chế độ `embedded`, `premium` và `bedrock` |
+| LuckPerms | có, LuckPerms 5.5.95 | có, chủ dự án | context, cơ sở dữ liệu dùng chung |
+| Floodgate hoặc Geyser | có, Floodgate 2.2.5 | chưa | một client Bedrock thật |
+| MiniPlaceholders | có, MiniPlaceholders 3.2.0 | chưa | các expansion khác, văn bản của plugin khác |
+| Maintenance | có, Maintenance 5.1.1 (Velocity 4.3.1) | chưa | hẹn giờ, Maintenance 4 |
+| LimboAuth | có, LimboAuth 1.1.14 với LimboAPI 1.2.0 (Velocity 4.4.1) | chưa | |
+| AuthMeVelocity | có, AuthMeVelocity 4.3.0: các sự kiện được liên kết | chưa | đăng nhập qua AuthMe |
+| LibertyBans | có, LibertyBans 1.1.4 | chưa | mute, ban IP |
+
+Script khởi động một proxy Velocity thật cùng plugin kia và kiểm tra những gì VelocityConduit đọc được. Nếu bạn dùng thử
+một tích hợp trên máy chủ của mình, hãy báo cho chúng tôi qua issue [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md),
+dù kết quả thế nào.
+
 ## Ảnh hưởng đến cấu hình hiện có của bạn
 
 Nếu lệnh hoặc trigger sử dụng một tích hợp hiện không hoạt động, cấu hình đó **vẫn được nạp và bạn vẫn có thể chỉnh sửa**. Đây không bị xem là lỗi cấu hình; plugin cũng không tự xoá hoặc vô hiệu hoá file trên ổ đĩa.

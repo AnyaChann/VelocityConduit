@@ -340,7 +340,8 @@ public final class WebCommand {
          .append(Component.text("  listener=" + (this.server.listening() ? "on" : "off"), NamedTextColor.GRAY))
          .append(Component.text("  relay=" + (this.server.relayOpen() ? config.relayUrl() : "off"), NamedTextColor.GRAY))
          .append(Component.text("  mode=" + config.mode(), NamedTextColor.GRAY))
-         .append(Component.text("  url=" + config.baseUrl(), NamedTextColor.GRAY))
+         // M35a: the listener's address only while it listens; through the relay nothing answers there
+         .append(Component.text(this.server.listening() ? "  url=" + config.baseUrl() : "", NamedTextColor.GRAY))
          .append(Component.text("  sessions=" + this.server.sessionCount(), NamedTextColor.GRAY))
          .append(Component.text(
             "  idleRemaining=" + (this.server.idleMillisRemaining() < 0 ? "n/a" : formatDuration(this.server.idleMillisRemaining())),

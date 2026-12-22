@@ -117,11 +117,15 @@ Releases are published by `.github/workflows/release.yml` when a version tag is 
    - "Current version" and the jar name in `README.md`
 2. Add a section to the top of `CHANGELOG.md`: `## 1.2.1 — Short title (Release, YYYY-MM-DD)`. Its text
    becomes the release notes, and its title (without the part in parentheses) becomes the release name.
-3. Commit, then tag and push:
+3. Run the suite (`ReleaseVersionCheck` fails while one of the three places, or the CHANGELOG section, still names
+   another version). Commit and push `master`, and **tag only once CI on that commit is green**: a tag whose suite
+   fails is never published, and its version number is then skipped (as `1.8.4` was).
 
    ```bash
-   git tag v1.2.1
-   git push origin master v1.2.1
+   git push origin master
+   # CI green on that commit, then:
+   git tag -a v1.2.1 -m "1.2.1"
+   git push origin v1.2.1
    ```
 
 The workflow first checks that the tag matches `pom.xml`, `VERSION` and a `CHANGELOG.md` section, and stops within

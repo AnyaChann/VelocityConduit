@@ -18,7 +18,8 @@ Every type has Javadoc, published as `velocity-conduit-<version>-api-javadoc.jar
 The API is one package, `com.bachcter.velocityconduit.api` (and `api.event`), published as
 `velocity-conduit-<version>-api.jar` with each GitHub release and through JitPack. Depend on it with the
 **provided** / **compileOnly** scope: VelocityConduit brings it at run time. **Never shade it** into your jar; a shaded
-copy finds no running VelocityConduit.
+copy finds no running VelocityConduit. In the examples, `VERSION` is the tag of a release from 1.8.0 on (for example
+`v1.8.5`; the [releases](https://github.com/AnyaChann/VelocityConduit/releases) list them all).
 
 ```xml
 <repositories>
@@ -31,7 +32,7 @@ copy finds no running VelocityConduit.
 <dependency>
     <groupId>com.github.AnyaChann</groupId>
     <artifactId>VelocityConduit</artifactId>
-    <version>v1.7.0</version>
+    <version>VERSION</version>
     <classifier>api</classifier>
     <scope>provided</scope>
 </dependency>
@@ -39,7 +40,7 @@ copy finds no running VelocityConduit.
 
 ```kotlin
 repositories { maven("https://jitpack.io") }
-dependencies { compileOnly("com.github.AnyaChann:VelocityConduit:v1.7.0:api") }
+dependencies { compileOnly("com.github.AnyaChann:VelocityConduit:VERSION:api") }
 ```
 
 Declare the dependency in your plugin, optional or not:
