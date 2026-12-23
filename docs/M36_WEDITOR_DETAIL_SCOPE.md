@@ -65,6 +65,8 @@ action card is three rows tall (number and type, value, then six buttons).
 - No change to YAML or to any command. (The HTTP API and the draft sessions change for one reason only: decision 5,
   a draft for Commands and one for Triggers.)
 - No new feature: what can be done today can be done after, and nothing more.
+- Out of scope: a blank event for triggers. The owner asked for it on 2026-12-23; it is new YAML vocabulary, so it waits
+  in the backlog (section 11).
 - No new framework or build step. The page stays plain scripts and one stylesheet (M22).
 - Not the Wiki, the relay's own pages, or Backups' layout (only their words, in M36e).
 
@@ -225,3 +227,13 @@ plan names each definition's type and problems in the reader's language, and the
 - Drag to reorder actions (today: the arrows).
 - A side-by-side YAML view of the definition being edited.
 - The same redesign for Backups.
+- **A blank event** (asked for by the owner on 2026-12-23, out of scope for M36). A trigger without an event of its own:
+  only its *Per-player limits* (`once`, `max_times`, `cooldown`) and *Only when* (`conditions`) decide whether it runs
+  for a player.
+  - It stands alone: it cannot be listed together with another event, in YAML, in Weditor or in the chat editor. It has
+    no event details and no timing.
+  - Why not here: today `on` must name at least one event, so this is new vocabulary for the parser, the runtime, both
+    editors, the dry run and the documents.
+  - To decide first: what makes the plugin look at the conditions (a fixed pace, or a change in what they ask about),
+    whether the trigger runs again while they stay true, and whether it may have no condition at all.
+  - The nearest thing today is `on: interval`, which looks at the same limits and conditions each time `every` has passed.
