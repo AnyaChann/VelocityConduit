@@ -673,7 +673,7 @@ public class VelocityConduit {
       }
 
       UUID id = event.getPlayer().getUniqueId();
-      this.editorService.sessions().disconnect(id);
+      this.editorService.sessions().disconnectAll(id);
       if (this.editorCommand != null) {
          this.editorCommand.clearOperation(id);
       }

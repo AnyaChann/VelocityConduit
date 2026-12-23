@@ -86,7 +86,7 @@ public class M13F2Check {
       section("F-01: Chat's command form and action list read the open Draft", M13F2Check::draftAwareReads);
       section("web: stale revision is a structured 409 and changes nothing", M13F2Check::webRevisionConflict);
       section("web client: the page sends its Draft revision and reacts to the 409 codes", M13F2Check::webClientContract);
-      section("web: opening another target over unsaved edits is a structured 409", M13F2Check::webDraftSwitch);
+      section("web: opening another target of the same kind over unsaved edits is a structured 409 (M36: the other kind opens beside it)", M13F2Check::webDraftSwitch);
 
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -180,20 +180,26 @@ public class M13F2Check {
       check(tick.revision() == revision && tick.operations().size() == operations && tick.document().dump().equals(dump),
          "the held Draft is untouched by the refused switch");
 
-      boolean commandRefused = false;
-      try {
-         f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "x");
-      } catch (EditorBrowser.DraftSwitchRequiredException e) {
-         commandRefused = true;
-      }
-      check(commandRefused, "a different kind of target is refused as well");
+      // M36: a target of the other kind is no switch: it gets a Draft of its own beside the held one
+      EditorBrowser.Operation beside = f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "x");
+      check(beside.session().target().name().equals("alpha")
+         && f.browser.service().sessions().find(editor.id(), DraftTarget.Kind.TRIGGER).orElse(null) == tick && tick.revision() == revision,
+         "M36: a target of the other kind opens beside the held Draft, which stays as it was");
 
       check(f.browser.setTriggerField(editor, "tick", "every", "15m", false).session() == tick, "continuing on the held target keeps the same Draft");
 
       // Discarding is the explicit decision that allows the switch.
-      check(f.browser.cancel(editor), "discarding the Draft succeeds");
-      EditorBrowser.Operation after = f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "x");
-      check(after.session().target().name().equals("alpha"), "after Discard the other target opens");
+      try (var ignored = f.browser.service().sessions().scope(DraftTarget.Kind.TRIGGER)) {
+         check(f.browser.cancel(editor), "discarding the Draft succeeds");
+      }
+      check(f.browser.service().sessions().find(editor.id(), DraftTarget.Kind.COMMAND).isPresent(), "M36: discarding the trigger Draft leaves the command Draft");
+      boolean opened = true;
+      try {
+         f.browser.trigger(editor, "welcome");
+      } catch (EditorBrowser.DraftSwitchRequiredException e) {
+         opened = false;
+      }
+      check(opened, "after Discard the other target opens");
    }
 
    private static void webClientContract() throws Exception {
@@ -215,24 +221,25 @@ public class M13F2Check {
    private static void replaceablePolicy() throws Exception {
       Fixture f = fixture();
       Actor editor = f.editor;
-      f.browser.setTriggerField(editor, "tick", "every", "10m", false);
+      // M36: a Draft is replaced only by a target of its own kind, so the policy is tried between two commands
+      f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "x");
 
       f.browser.replaceableDrafts((actor, session) -> true);
-      f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "x");
-      check(f.browser.currentDraft(editor).map(d -> d.name().equals("alpha")).orElse(false),
+      f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "beta", "command", "/beta2");
+      check(f.browser.currentDraft(editor).map(d -> d.name().equals("beta")).orElse(false),
          "a Draft the adapter declares replaceable is superseded by the next target");
 
       f.browser.replaceableDrafts((actor, session) -> false);
       boolean refused = false;
       try {
-         f.browser.setTriggerField(editor, "tick", "every", "10m", false);
+         f.browser.setCommandField(editor, DraftTarget.Kind.COMMAND, "alpha", "message", "y");
       } catch (EditorBrowser.DraftSwitchRequiredException e) {
          refused = true;
       }
       check(refused, "with the policy withdrawn the unsaved Draft is protected again");
 
       f.browser.replaceableDrafts(null);
-      check(f.browser.currentDraft(editor).map(d -> d.name().equals("alpha")).orElse(false), "a null policy means nothing is replaceable and changes nothing");
+      check(f.browser.currentDraft(editor).map(d -> d.name().equals("beta")).orElse(false), "a null policy means nothing is replaceable and changes nothing");
    }
 
    private static String formValue(EditorBrowser.CommandForm form, String key) {
@@ -323,19 +330,26 @@ public class M13F2Check {
       try (Harness h = harness()) {
          h.login();
          check(h.postJson("/api/commands/alpha/form", form("one", null)).statusCode() == 200, "an edit opens the command Draft");
-         DraftSession session = h.session();
+         DraftSession session = h.session(DraftTarget.Kind.COMMAND);
          int revision = session.revision();
 
-         HttpResponse<String> blocked = h.postJson("/api/triggers/welcome/trigger", "{\"op\":\"scope\",\"scope\":\"proxy\"}");
-         check(blocked.statusCode() == 409, "opening a trigger over unsaved command edits is a 409");
+         // M36: a person holds a Draft of each kind, so a trigger opens beside the command Draft without a question
+         HttpResponse<String> beside = h.postJson("/api/triggers/welcome/trigger", "{\"op\":\"scope\",\"scope\":\"proxy\"}");
+         check(beside.statusCode() != 409 && h.session(DraftTarget.Kind.TRIGGER) != null, "M36: opening a trigger over unsaved command edits is no refusal: it gets a Draft of its own");
+         check(h.session(DraftTarget.Kind.TRIGGER) != null && h.session(DraftTarget.Kind.COMMAND) == session && session.revision() == revision,
+            "M36: the command Draft is untouched beside it");
+
+         HttpResponse<String> blocked = h.postJson("/api/commands/beta/form", form("two", null));
+         check(blocked.statusCode() == 409, "opening another command over unsaved command edits is a 409");
          check(blocked.body().contains("\"code\":\"DRAFT_SWITCH_REQUIRED\""), "the refusal carries DRAFT_SWITCH_REQUIRED");
          check(blocked.body().contains("\"current\":{\"kind\":\"command\",\"name\":\"alpha\"}"), "the refusal names the held Draft");
-         check(blocked.body().contains("\"requested\":{\"kind\":\"trigger\",\"name\":\"welcome\"}"), "the refusal names the requested target");
-         check(h.session() == session && session.revision() == revision, "the held command Draft is untouched");
+         check(blocked.body().contains("\"requested\":{\"kind\":\"command\",\"name\":\"beta\"}"), "the refusal names the requested target");
+         check(h.session(DraftTarget.Kind.COMMAND) == session && session.revision() == revision, "the held command Draft is untouched");
 
-         check(h.postJson("/api/draft/discard", "{}").statusCode() == 200, "Discard is the explicit decision");
-         HttpResponse<String> open = h.postJson("/api/triggers/welcome/trigger", "{\"op\":\"scope\",\"scope\":\"proxy\"}");
-         check(open.statusCode() != 409, "after Discard the trigger opens");
+         check(h.postJson("/api/draft/discard", "{}", "commands").statusCode() == 200, "Discard is the explicit decision");
+         check(h.session(DraftTarget.Kind.COMMAND) == null && h.session(DraftTarget.Kind.TRIGGER) != null, "M36: Discard on the Commands page lets go of the command Draft only");
+         HttpResponse<String> open = h.postJson("/api/commands/beta/form", form("two", null));
+         check(open.statusCode() != 409, "after Discard the other command opens");
       }
    }
 
@@ -395,9 +409,21 @@ public class M13F2Check {
          return this.browser.service().sessions().find(this.editor.id()).orElse(null);
       }
 
+      private DraftSession session(DraftTarget.Kind kind) {
+         return this.browser.service().sessions().find(this.editor.id(), kind).orElse(null);
+      }
+
       private HttpResponse<String> postJson(String path, String body) throws Exception {
+         return this.postJson(path, body, null);
+      }
+
+      /** M36: like the page, a draft route names the kind of the tab it was sent from. */
+      private HttpResponse<String> postJson(String path, String body, String kind) throws Exception {
          HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + this.server.port() + path));
          request.header("Content-Type", "application/json");
+         if (kind != null) {
+            request.header("X-VC-Kind", kind);
+         }
          if (this.csrf != null) {
             request.header("X-CSRF-Token", this.csrf);
          }

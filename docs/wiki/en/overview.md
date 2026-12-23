@@ -20,7 +20,7 @@ Every normal change follows the same steps:
 2. **Save** — press **Save** in the draft bar, or `Ctrl+S` (`⌘S` on a Mac). The server checks the draft, creates a backup, writes the file, reloads the configuration and rolls back if the reload fails. A draft with errors is not saved: **Review changes** opens and lists them. Warnings do not stop a save; the message names them.
 3. **Review** (optional) — **Review changes** shows the validation, the list of changes and the exact diff, with **Confirm & apply** to save from there.
 
-One draft is open at a time. If you edit another command or trigger while one has unsaved changes, Weditor asks: **Save and continue**, **Discard and continue** or **Stay**.
+Commands and triggers each have their own draft, open side by side: a change to a trigger never touches the draft of a command. The draft bar shows the draft of the tab you are on, and the other tab carries a dot while its draft has unsaved changes. If you edit another command while the command draft has unsaved changes (or another trigger while the trigger draft has), Weditor asks: **Save and continue**, **Discard and continue** or **Stay**.
 
 Two exceptions are immediate: the **Enabled** switch of a definition, and creating, renaming or deleting a YAML file. Both still back up and reload on the server. A definition with console or backend actions (`console_command`, `kick`, `transfer`…) is not switched at once, on or off: Weditor shows the one-time command to confirm it in the console, the same way as saving such a draft.
 

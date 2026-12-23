@@ -606,6 +606,8 @@ public final class EditorCommand {
 
 
    private int list(CommandSource source, DraftTarget.Kind kind, String query, int page) {
+      // M36: a person holds a draft of each kind; the chat editor works on the one of the kind last browsed
+      this.browser.service().sessions().focus(actor(source).id(), kind);
       EditorBrowser.View view = this.browser.listing(actor(source), kind, query, page, Page.DEFAULT_PAGE_SIZE);
       if (!(view instanceof EditorBrowser.Listing listing)) {
          return this.failure(source, view);
@@ -789,6 +791,8 @@ public final class EditorCommand {
    }
 
    private int show(CommandSource source, DraftTarget.Kind kind, String name) {
+      // M36: a person holds a draft of each kind; the chat editor works on the one of the kind last browsed
+      this.browser.service().sessions().focus(actor(source).id(), kind);
       EditorBrowser.View view = this.browser.detail(actor(source), kind, name);
       if (!(view instanceof EditorBrowser.Detail detail)) {
          return this.failure(source, view);

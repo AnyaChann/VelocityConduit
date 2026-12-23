@@ -78,6 +78,7 @@ public class M15c5Check {
       section("journal: every way a draft ends removes its entry", M15c5Check::endings);
       section("journal: hostile, old or malformed entries are deleted unread", M15c5Check::hostile);
       section("journal: shutdown flush and freeze", M15c5Check::freeze);
+      section("M36: a draft of each kind, side by side, each with its own entry", M15c5Check::kinds);
       section("web: a restored draft is shown as such; a listener restart keeps the draft", M15c5Check::web);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -134,7 +135,7 @@ public class M15c5Check {
    }
 
    private static Path journalFile(Path dir, UUID admin) {
-      return dir.resolve(DraftJournal.DIRECTORY).resolve(admin + ".json");
+      return dir.resolve(DraftJournal.DIRECTORY).resolve(admin + ".commands.json");
    }
 
    private static DraftSession openManual(DraftSessionManager manager, Path dir, UUID admin, boolean edit) throws Exception {
@@ -178,7 +179,7 @@ public class M15c5Check {
          web.mutate(MUTATION);
          j.journal.tick();
          Path file = journalFile(web.dir, web.editor.id());
-         check(Files.isRegularFile(file) && j.journal.entries().equals(List.of(web.editor.id())), "a changed draft is written to <uuid>.json");
+         check(Files.isRegularFile(file) && j.journal.entries().equals(List.of(web.editor.id())), "a changed draft is written to <uuid>.commands.json (M36: one file per kind)");
          String text = Files.readString(file, StandardCharsets.UTF_8);
          check(text.contains("\"kind\":\"COMMAND\"") && text.contains("builtin") && text.contains("\"revision\":1") && text.contains("\"fingerprint\""), "it records the target, the revision and the file fingerprint");
          check(!text.toLowerCase().contains("csrf") && !text.toLowerCase().contains("cookie") && !text.toLowerCase().contains("token") && !text.contains(web.sessionId), "it holds no session, cookie, token or confirmation");
@@ -336,6 +337,73 @@ public class M15c5Check {
       Files.writeString(journalFile(dir, UUID.randomUUID()), "{}", StandardCharsets.UTF_8);
       j.journal.tick();
       check(j.journal.entries().equals(List.of(u)), "an entry whose admin has no draft is removed");
+   }
+
+   private static DraftSession openTrigger(DraftSessionManager manager, Path dir, UUID admin) throws Exception {
+      Path file = dir.resolve("triggers/default.yaml");
+      DraftTarget target = new DraftTarget(DraftTarget.Kind.TRIGGER, "builtin_welcome", file);
+      byte[] bytes = Files.readAllBytes(file);
+      DraftSession session = manager.open(admin, target, DraftDocuments.load(bytes), ManagedFileWriter.sha256(bytes), new String(bytes, StandardCharsets.UTF_8));
+      session.set("builtin_welcome.on", "server_switch", manager.now());
+      return session;
+   }
+
+   private static void kinds() throws Exception {
+      Path dir = fixture();
+      long[] clock = {5_000L};
+      DraftSessionManager manager = new DraftSessionManager(600_000L, () -> clock[0]);
+      Journaled j = new Journaled(dir, manager);
+      UUID u = UUID.randomUUID();
+      Path triggerFile = dir.resolve(DraftJournal.DIRECTORY).resolve(u + ".triggers.json");
+
+      DraftSession command = openManual(manager, dir, u, true);
+      DraftSession trigger = openTrigger(manager, dir, u);
+      check(manager.find(u, DraftTarget.Kind.COMMAND).orElse(null) == command && manager.find(u, DraftTarget.Kind.TRIGGER).orElse(null) == trigger
+         && command.state() != DraftSession.State.CLOSED && manager.size() == 2, "opening a trigger draft keeps the command draft open beside it");
+      check(manager.find(u).orElse(null) == trigger, "outside a request the admin's draft is the kind they opened last");
+      try (DraftSessionManager.Scope ignored = manager.scope(DraftTarget.Kind.COMMAND)) {
+         check(manager.find(u).orElse(null) == command, "inside a request scope it is the request's kind");
+      }
+      check(manager.find(u).orElse(null) == trigger, "and the scope ends with the request");
+      manager.focus(u, DraftTarget.Kind.COMMAND);
+      check(manager.find(u).orElse(null) == command, "browsing the other kind in chat points at its draft");
+
+      DraftSession second = openManual(manager, dir, u, true);
+      check(command.state() == DraftSession.State.CLOSED && manager.find(u, DraftTarget.Kind.COMMAND).orElse(null) == second
+         && manager.find(u, DraftTarget.Kind.TRIGGER).orElse(null) == trigger, "a new command draft replaces only the command draft");
+
+      j.journal.tick();
+      check(Files.isRegularFile(journalFile(dir, u)) && Files.isRegularFile(triggerFile) && j.journal.entries().size() == 2, "each kind has its own journal file");
+
+      clock[0] += 400_000L;
+      manager.touchAll(u);
+      clock[0] += 400_000L;
+      manager.sweep(clock[0]);
+      check(manager.size() == 2, "the page's activity keeps both drafts alive, whichever kind is on screen");
+
+      try (DraftSessionManager.Scope ignored = manager.scope(DraftTarget.Kind.TRIGGER)) {
+         check(manager.disconnect(u), "(Discard on the Triggers page)");
+      }
+      j.journal.tick();
+      check(manager.find(u, DraftTarget.Kind.TRIGGER).isEmpty() && manager.find(u, DraftTarget.Kind.COMMAND).orElse(null) == second
+         && !Files.exists(triggerFile) && Files.isRegularFile(journalFile(dir, u)), "discarding one kind leaves the other and its entry");
+
+      DraftSession again = openTrigger(manager, dir, u);
+      check(manager.disconnectAll(u) && manager.size() == 0 && again.state() == DraftSession.State.CLOSED, "leaving the proxy discards both");
+      j.journal.tick();
+      check(j.journal.entries().isEmpty(), "and both entries");
+
+      // an entry written under the name used before M36 (<uuid>.json) comes back and is moved to its kind's name
+      openManual(manager, dir, u, true);
+      j.journal.tick();
+      Path legacy = dir.resolve(DraftJournal.DIRECTORY).resolve(u + ".json");
+      Files.move(journalFile(dir, u), legacy);
+      manager.disconnectAll(u);
+      DraftSessionManager fresh = new DraftSessionManager();
+      Journaled k = new Journaled(dir, fresh);
+      check(k.journal.restoreAll() == 1 && fresh.find(u, DraftTarget.Kind.COMMAND).isPresent(), "an entry under the older <uuid>.json name is still restored");
+      k.journal.tick();
+      check(!Files.exists(legacy) && Files.isRegularFile(journalFile(dir, u)), "and written again under <uuid>.commands.json");
    }
 
    private static String validEntry(Path dir, UUID admin) throws Exception {

@@ -39,10 +39,18 @@ function bind() {
         if (state.configsOpen) hideConfigs();
         if (state.aboutOpen) hideAbout();
         hideReview();
+        // M36: each kind remembers its own open definition, so Triggers and back returns to the same command
+        // (all of the switch is in state before hideHelp(), which saves the workspace snapshot)
+        rememberSelectionOfKind();
         state.kind = tab.dataset.kind;
         state.targetFileName = null;
-        hideHelp();
         state.selected = null;
+        state.restoreSelection = (state.selectedByKind || {})[state.kind] || null;
+        state.revealSelection = !!state.restoreSelection;
+        hideHelp();
+        // M36: the draft bar shows the draft of this kind; the other tab carries the dot
+        markDraftTabs();
+        renderDraftPanel();
         state.detail = null;
         state.detailSeq++;
         state.items = [];

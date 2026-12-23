@@ -1130,7 +1130,7 @@ chat:
     form: "biểu mẫu trường theo loại lệnh"
     new: "tạo một định nghĩa giữ chỗ đang tắt"
     note1: "Mọi file YAML trong commands/ và triggers/ đều sửa được. Bật/Tắt có hiệu lực ngay; các chỉnh sửa khác dùng Xem lại & áp dụng, và hành động console/backend đặc quyền vẫn cần mã áp dụng dùng một lần. Xoá cả file YAML default/manual cần mã xoá dùng một lần trên console; sao lưu và kiểm tra khi tải lại vẫn bật."
-    note2: "Chỉnh sửa trong bản nháp chưa được ghi cho tới khi bạn xác nhận; mỗi admin có một bản nháp, bị bỏ sau 10 phút không hoạt động hoặc khi thoát. Bật/tắt nhanh được lưu ngay. Tải lại thất bại sẽ khôi phục file từ .editor-backups/."
+    note2: "Chỉnh sửa trong bản nháp chưa được ghi cho tới khi bạn xác nhận; mỗi admin có hai bản nháp (một cho lệnh, một cho trigger), bị bỏ sau 10 phút không hoạt động hoặc khi thoát. Bật/tắt nhanh được lưu ngay. Tải lại thất bại sẽ khôi phục file từ .editor-backups/."
     permissions: "Quyền: {browse} để duyệt, {edit} để sửa và lưu, {privileged} cho hành động console/backend đặc quyền."
     review: "kiểm tra bản nháp đang mở và đề nghị Áp dụng hoặc Bỏ"
     preview: "hiện bản xem trước luồng tĩnh, không chạy, của bản nháp đang mở"
@@ -2327,6 +2327,8 @@ ui:
     expand: "Mở rộng {name}"
   extraFields:
     otherFieldsKeptAs: "Các trường khác (giữ nguyên)"
+  draftBar:
+    tabDot: "Bản nháp chưa lưu"
   renderDraftPanel:
     pendingDraft: "Bản nháp đang chờ"
     rev: "bản sửa {revision} ({draft})"
@@ -2377,7 +2379,7 @@ ui:
     restored: "Bản nháp của bạn cho {name} đã được khôi phục sau khi proxy khởi động lại. Hãy xem lại trước khi áp dụng (còn {minutes} phút nếu không có hoạt động)."
     restoredNoTime: "Bản nháp của bạn cho {name} đã được khôi phục sau khi proxy khởi động lại. Hãy xem lại trước khi áp dụng."
   tabs:
-    other: "Weditor cũng đang mở ở một tab khác của trình duyệt này. Hai tab dùng chung một bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia."
+    other: "Weditor cũng đang mở ở một tab khác của trình duyệt này. Hai tab dùng chung các bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia."
     dismiss: "Đóng"
   renderConsoleConfirm:
     restored: "Đây là mã bạn đã được cấp trước khi tải lại trang. Nó vẫn đang chờ xác nhận ở console."
@@ -2616,7 +2618,7 @@ ui:
     waitingConsole: "Thay đổi này đang chờ xác nhận trong console."
   draftSwitch:
     title: "Lưu {heldKind} '{heldName}' trước?"
-    message: "Thay đổi của {heldKind} '{heldName}' chưa được lưu. Mỗi lúc chỉ mở được một bản nháp: hãy lưu hoặc bỏ chúng để sửa tiếp {wantedKind} '{wantedName}'."
+    message: "Thay đổi của {heldKind} '{heldName}' chưa được lưu. Mỗi loại chỉ mở được một bản nháp mỗi lúc: hãy lưu hoặc bỏ chúng để sửa tiếp {wantedKind} '{wantedName}'."
     save: "Lưu rồi tiếp tục"
     discard: "Bỏ rồi tiếp tục"
     stay: "Ở lại"

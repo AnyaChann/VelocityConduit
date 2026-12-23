@@ -259,16 +259,21 @@ waitForServer(function () { (async () => {
   await open('reload_all');
   await page.waitForSelector('#nested-steps .block-editor');
   await page.waitForSelector('#nested-subcommands .block-editor');
-  // The trigger above holds unsaved edits: editing another definition asks to save or discard them first.
+  // M36: the trigger above keeps a draft of its own and asks nothing here; a command draft of another command is what
+  // makes editing reload_all ask to save or discard it first. (The trigger draft is let go so later steps start clean.)
+  await page.evaluate(() => fetch('/api/draft/discard', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrf, 'X-VC-Kind': 'triggers' }, body: '{}' })
+    .then(() => { state.draftsByKind.triggers = null; markDraftTabs(); }));
+  await page.evaluate(() => rawApi('/api/commands/welcome_back/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }).catch(() => null).then(() => loadSession()));
+  await page.waitForSelector('.draft-actions');
   await page.locator('#nested-steps li.block').nth(1).locator('button[aria-label^="Move step"]').first().click();
   await page.waitForSelector('.draft-switch-dialog', { timeout: 8000 }).catch(() => {});
   const switchText = await page.locator('.draft-switch-dialog').innerText().catch(() => '');
-  check(/Save trigger 'on-join' first\?/.test(switchText) && /reload_all/.test(switchText)
+  check(/Save command 'welcome_back' first\?/.test(switchText) && /reload_all/.test(switchText)
       && /Save and continue/.test(switchText) && /Discard and continue/.test(switchText) && /Stay/.test(switchText),
     'editing another definition while a Draft holds edits asks: save, discard or stay, naming both', switchText.slice(0, 300));
   await page.locator('.draft-switch-dialog button', { hasText: 'Stay' }).click();
-  await page.waitForFunction(() => /unsaved changes to trigger 'on-join'/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
-  check(/unsaved changes to trigger 'on-join'/.test(await page.evaluate(() => document.body.innerText)), 'Stay keeps the refusal, with the held and requested targets named');
+  await page.waitForFunction(() => /unsaved changes to command 'welcome_back'/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  check(/unsaved changes to command 'welcome_back'/.test(await page.evaluate(() => document.body.innerText)), 'Stay keeps the refusal, with the held and requested targets named');
   check(await page.locator('#nested-steps li.block').count() === 2, 'and nothing was applied');
   await page.locator('.draft-actions button[aria-label="Discard"]').click();
   await page.locator('button:has-text("Discard draft")').click();
@@ -925,12 +930,21 @@ waitForServer(function () { (async () => {
     if (await sp.locator('#confirm-overlay-host .primary').count()) await sp.locator('#confirm-overlay-host .primary').click();
     // the mock keeps edits in its store: leave both triggers without a cooldown for the checks further down
     await sp.evaluate(async () => {
+      // rawApi, not api(): a switch answer would open a dialog and this evaluate would never return
+      const shown = state.kind;
+      const discardBoth = async () => {
+        for (const kind of ['commands', 'triggers']) {
+          state.kind = kind;
+          await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null);
+        }
+        state.kind = shown;
+      };
       for (const name of ['after-welcome', 'on-command']) {
-        await api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {});
-        state.draft = null;
-        await api('/api/triggers/' + name + '/trigger', { method: 'POST', body: { op: 'field', field: 'cooldown', clear: true } }).catch(() => {});
+        await discardBoth();
+        await rawApi('/api/triggers/' + name + '/trigger', { method: 'POST', body: { op: 'field', field: 'cooldown', clear: true } }).catch(() => null);
       }
-      await api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {});
+      await discardBoth();
+      state.draftsByKind = { commands: null, triggers: null };
     });
     await sctx.close();
   }
@@ -2320,6 +2334,65 @@ waitForServer(function () { (async () => {
     const searchBox = await gp.locator('#trigger-event-search').boundingBox();
     check(overflow <= 0 && searchBox && searchBox.x >= 0 && searchBox.x + searchBox.width <= 390, 'M17g: on a phone the open list and its search box fit the screen', 'overflow ' + overflow);
     await gctx.close();
+  }
+
+  // ---- M36: a draft of each kind, and each kind's own selection ----
+  {
+    const mctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const mp = await mctx.newPage();
+    mp.on('pageerror', e => errors.push(String(e)));
+    await mp.goto(base + '/dev-login');
+    await mp.waitForSelector('#workspace:not(.hidden)');
+    // (an earlier section leaves drafts in the mock's store: drop both kinds first, so no switch question opens)
+    await mp.evaluate(async () => {
+      const shown = state.kind;
+      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
+      state.kind = shown;
+      return loadSession();
+    });
+    await mp.click('.tab[data-kind="commands"]');
+    await mp.locator('#list .row-name', { hasText: /^messageself$/ }).first().click();
+    await mp.waitForSelector('#detail h2:has-text("messageself")');
+    await mp.click('.tab[data-kind="triggers"]');
+    await mp.waitForSelector('.tab.active[data-kind="triggers"]');
+    await mp.click('.tab[data-kind="commands"]');
+    await mp.waitForSelector('#detail h2:has-text("messageself")', { timeout: 6000 }).catch(() => {});
+    check(await mp.locator('#detail h2:has-text("messageself")').count() === 1 && await mp.locator('#list .row.selected .row-name', { hasText: /^messageself$/ }).count() === 1,
+      'M36: the command chosen before going to Triggers is still chosen on coming back');
+
+    // M36: a draft of each kind. A trigger draft and a command draft live side by side; the bar shows the one of the tab
+    // on screen and the other tab carries a dot; discarding one leaves the other
+    const bar = () => mp.evaluate(() => {
+      const panel = document.querySelector('#draft-panel');
+      return { shown: !panel.classList.contains('hidden'), draft: state.draft && state.draft.name,
+        dots: Array.from(document.querySelectorAll('.tab[data-kind] .tab-draft-dot')).map(d => d.closest('.tab').dataset.kind) };
+    });
+    await mp.evaluate(() => rawApi('/api/triggers/on-join/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }).catch(() => null).then(() => loadSession()));
+    await mp.click('.tab[data-kind="commands"]');
+    await mp.waitForSelector('.tab.active[data-kind="commands"]');
+    await mp.evaluate(() => rawApi('/api/commands/welcome_back/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }).catch(() => null).then(() => loadSession()));
+    await mp.waitForFunction(() => state.draftsByKind.commands && state.draftsByKind.triggers, null, { timeout: 4000 }).catch(() => {});
+    const onCommands = await bar();
+    check(onCommands.shown && onCommands.draft === 'welcome_back' && JSON.stringify(onCommands.dots) === '["triggers"]',
+      'M36: a command draft opens beside a trigger draft without a question; the bar shows the command one and Triggers has a dot', JSON.stringify(onCommands));
+    await mp.click('.tab[data-kind="triggers"]');
+    await mp.waitForSelector('.tab.active[data-kind="triggers"]');
+    const onTriggers = await bar();
+    check(onTriggers.shown && onTriggers.draft === 'on-join' && JSON.stringify(onTriggers.dots) === '["commands"]',
+      'M36: on Triggers the bar shows the trigger draft and Commands has the dot', JSON.stringify(onTriggers));
+    await mp.click('#draft-panel .draft-discard');
+    await mp.waitForSelector('#confirm-overlay-host .confirm-dialog .primary', { timeout: 3000 }).catch(() => {});
+    const confirmDiscard = mp.locator('#confirm-overlay-host .confirm-dialog .primary').first();
+    if (await confirmDiscard.isVisible().catch(() => false)) await confirmDiscard.click();
+    await mp.waitForFunction(() => !state.draftsByKind.triggers, null, { timeout: 4000 }).catch(() => {});
+    const afterDiscard = await mp.evaluate(() => ({ triggers: !!state.draftsByKind.triggers, commands: state.draftsByKind.commands && state.draftsByKind.commands.name }));
+    await mp.evaluate(() => loadSession());
+    const fromServer = await mp.evaluate(() => api('/api/session').then(b => ({ commands: b.drafts.commands && b.drafts.commands.name, triggers: b.drafts.triggers })));
+    check(!afterDiscard.triggers && afterDiscard.commands === 'welcome_back' && fromServer.commands === 'welcome_back' && !fromServer.triggers,
+      'M36: discarding the trigger draft leaves the command draft', JSON.stringify([afterDiscard, fromServer]));
+    await mp.click('.tab[data-kind="commands"]');
+    await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
+    await mctx.close();
   }
 
   // Chromium logs every 4xx answer as a console error; the run makes some on purpose (refused writes), so only

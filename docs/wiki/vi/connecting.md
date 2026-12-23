@@ -20,7 +20,7 @@ Bản nháp được lưu tạm trong bộ nhớ của máy chủ: dừng rồi 
 
 Nếu bạn đã áp dụng một bản nháp cần xác nhận trong console (có hành động đặc quyền, hoặc sửa file đi kèm plugin) rồi tải lại trang trước khi chạy lệnh xác nhận, trang sẽ hiển thị lại đúng lệnh đó và tự nhận ra khi console đã xác nhận.
 
-Nếu Weditor được mở ở hai tab của cùng một trình duyệt, cả hai tab đều hiển thị một ghi chú: chúng dùng chung một bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia. Không có gì được đồng bộ giữa hai tab; hãy chỉ chỉnh sửa trong một tab.
+Nếu Weditor được mở ở hai tab của cùng một trình duyệt, cả hai tab đều hiển thị một ghi chú: chúng dùng chung các bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia. Không có gì được đồng bộ giữa hai tab; hãy chỉ chỉnh sửa trong một tab.
 
 ## Mở từ máy khác
 

@@ -250,6 +250,11 @@ function loadSession() {
     scheduleSessionWarning();
     lastHumanActivityAt = Date.now();
     state.awaitingConsoleApply = false;
+    // M36: both drafts first, then the one of the kind on screen as the session reports it
+    if (body.drafts && typeof body.drafts === "object") {
+      state.draftsByKind.commands = body.drafts.commands || null;
+      state.draftsByKind.triggers = body.drafts.triggers || null;
+    }
     state.draft = body.draft || null;
 
     // A sign-in again in this tab (the gate round trip) leaves the old definition and its typed text on screen. That text
@@ -265,6 +270,7 @@ function loadSession() {
     state.query = saved ? saved.query : "";
     state.selected = null;
     state.restoreSelection = saved ? saved.selected : null;
+    state.selectedByKind = saved && saved.selectedByKind ? saved.selectedByKind : {};
     if (saved && saved.collapsedFiles) {
       state.collapsedFiles = Object.create(null);
       saved.collapsedFiles.forEach(function (key) { state.collapsedFiles[key] = true; });
@@ -463,7 +469,7 @@ function updateAddButton() {
 function logout() {
   api("/api/session/logout", { method: "POST", body: {} }).then(function () {
     state.csrf = null;
-    state.draft = null;
+    state.draftsByKind = { commands: null, triggers: null }; state.draft = null;
     state.session = null;
     state.enabledOverrides = Object.create(null);
     clearWorkspaceSnapshot();
@@ -471,7 +477,7 @@ function logout() {
   }).catch(function (error) {
     if (error && error.status === 401) {
       state.csrf = null;
-      state.draft = null;
+      state.draftsByKind = { commands: null, triggers: null }; state.draft = null;
       state.session = null;
       clearWorkspaceSnapshot();
       gateT("gate.signedOut");

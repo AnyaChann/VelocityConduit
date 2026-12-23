@@ -302,7 +302,7 @@ public final class EditorService {
 
       out.put("integrations", integrationRows);
       boolean canEditPermission = EditorPermission.canEdit(actor);
-      boolean hasDefinitionDraft = this.sessions.find(actor.id()).isPresent();
+      boolean hasDefinitionDraft = this.sessions.hasAny(actor.id());
       out.put("canEditPermission", canEditPermission);
       out.put("hasDefinitionDraft", hasDefinitionDraft);
       out.put("canEdit", canEditPermission && !hasDefinitionDraft);
@@ -317,7 +317,7 @@ public final class EditorService {
       Map<String, Object> requestedChanges) throws Exception {
       requireEdit(actor);
       this.expireConfigDraft(actor.id());
-      if (this.sessions.find(actor.id()).isPresent()) {
+      if (this.sessions.hasAny(actor.id())) {
          throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.finishDiscardCommandsTriggersDraft"));
       }
       if (expectedFingerprint == null || expectedFingerprint.isBlank()) {

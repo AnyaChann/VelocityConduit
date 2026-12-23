@@ -1132,7 +1132,7 @@ chat:
     form: "the type-specific field form"
     new: "create a disabled placeholder"
     note1: "All YAML files under commands/ and triggers/ are editable. Enable/Disable applies immediately; other edits use Review & apply, and privileged console/backend actions still require the one-time apply token. Whole-file deletion of default/manual YAML requires the one-time console delete token; backups and reload checks remain enabled."
-    note2: "Drafted edits are not written until you confirm; one draft per admin is discarded after 10 idle minutes or on disconnect. Hot toggles save immediately. A failed reload rolls the file back from .editor-backups/."
+    note2: "Drafted edits are not written until you confirm; each admin's drafts (one for commands, one for triggers) are discarded after 10 idle minutes or on disconnect. Hot toggles save immediately. A failed reload rolls the file back from .editor-backups/."
     permissions: "Permissions: {browse} to browse, {edit} to edit and save, {privileged} for console/backend privileged actions."
     review: "check the open draft and offer Apply or Discard"
     preview: "show the static, non-executing flow preview of the open draft"
@@ -2329,6 +2329,8 @@ ui:
     expand: "Expand {name}"
   extraFields:
     otherFieldsKeptAs: "Other fields (kept as-is)"
+  draftBar:
+    tabDot: "Unsaved draft"
   renderDraftPanel:
     pendingDraft: "Pending draft"
     rev: "rev {revision} ({draft})"
@@ -2379,7 +2381,7 @@ ui:
     restored: "Your draft for {name} was restored after the proxy restarted. Review it before applying ({minutes} min left without activity)."
     restoredNoTime: "Your draft for {name} was restored after the proxy restarted. Review it before applying."
   tabs:
-    other: "Weditor is also open in another tab of this browser. Both tabs share one draft, so a change saved in one can conflict with the other."
+    other: "Weditor is also open in another tab of this browser. Both tabs share the same drafts, so a change saved in one can conflict with the other."
     dismiss: "Dismiss"
   renderConsoleConfirm:
     restored: "This is the code you were given before the page was reloaded. It is still waiting for the console."
@@ -2618,7 +2620,7 @@ ui:
     waitingConsole: "This change is waiting for its confirmation in the console."
   draftSwitch:
     title: "Save {heldKind} '{heldName}' first?"
-    message: "The changes to {heldKind} '{heldName}' are not saved yet. One draft is open at a time: save or discard them to go on editing {wantedKind} '{wantedName}'."
+    message: "The changes to {heldKind} '{heldName}' are not saved yet. One draft of each kind is open at a time: save or discard them to go on editing {wantedKind} '{wantedName}'."
     save: "Save and continue"
     discard: "Discard and continue"
     stay: "Stay"

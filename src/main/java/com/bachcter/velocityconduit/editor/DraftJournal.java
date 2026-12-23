@@ -29,7 +29,8 @@ import java.util.stream.Stream;
  * M15c.5: an optional journal that lets an open draft survive a proxy restart. Off by default
  * ({@code editor.drafts.journal}); with it off nothing is written and anything left over is deleted.
  *
- * <p>What it is: one small JSON file per admin in {@code .editor-drafts/} (the target, the file fingerprint the draft was
+ * <p>What it is: one small JSON file per admin and kind (M36: {@code <id>.commands.json}, {@code <id>.triggers.json}; an older
+ * {@code <id>.json} is still read) in {@code .editor-drafts/} (the target, the file fingerprint the draft was
  * opened against, the text of the file as opened, and the edited text), written atomically with owner-only permissions
  * where the platform has them. What it is not: it is never read as configuration, never applied, and a restored draft is an
  * ordinary pending draft that must still be reviewed, validated, permission-checked and confirmed like any other; the save
@@ -46,7 +47,7 @@ public final class DraftJournal implements DraftSessionManager.Journal {
    public static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
    private static final int MAX_TEXT_CHARS = 1024 * 1024;
 
-   private static final Pattern FILE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.json");
+   private static final Pattern FILE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:commands|triggers))?\\.json");
    private static final Pattern SOURCE_FILE = Pattern.compile("[A-Za-z0-9_-]{1,64}\\.(?i:yml|yaml)");
    private static final Pattern NAME = Pattern.compile("[^\\p{Cntrl}/\\\\]{1,64}");
    private static final Gson GSON = new Gson();
@@ -57,8 +58,9 @@ public final class DraftJournal implements DraftSessionManager.Journal {
    private final BooleanSupplier enabled;
    private final LongSupplier clock;
    private final Consumer<Text> warn;
-   private final ConcurrentLinkedQueue<UUID> dropped = new ConcurrentLinkedQueue<>();
-   private final Map<UUID, String> written = new HashMap<>();
+   // M36: keyed by slot, "<admin>.<kind directory>", the name of the draft's file without ".json"
+   private final ConcurrentLinkedQueue<String> dropped = new ConcurrentLinkedQueue<>();
+   private final Map<String, String> written = new HashMap<>();
    private boolean frozen;
 
    public DraftJournal(Path dataDirectory, DraftSessionManager sessions, BooleanSupplier enabled, LongSupplier clock, Consumer<Text> warn) {
@@ -76,10 +78,26 @@ public final class DraftJournal implements DraftSessionManager.Journal {
    }
 
    @Override
-   public void dropped(UUID admin) {
-      if (admin != null) {
-         this.dropped.add(admin);
+   public void dropped(UUID admin, DraftTarget.Kind kind) {
+      if (admin != null && kind != null) {
+         this.dropped.add(slot(admin, kind));
       }
+   }
+
+   private static String slot(UUID admin, DraftTarget.Kind kind) {
+      return admin + "." + kind.directory();
+   }
+
+   private static String slot(DraftSession.Snapshot snapshot) {
+      return slot(snapshot.admin(), snapshot.target().kind());
+   }
+
+   private static UUID adminOf(String fileName) {
+      return UUID.fromString(fileName.substring(0, 36));
+   }
+
+   private static String slotOf(String fileName) {
+      return fileName.substring(0, fileName.length() - 5);
    }
 
    /** Reads the journal back into memory. Call once at startup, only when the journal is on. Returns how many drafts came back. */
@@ -102,9 +120,12 @@ public final class DraftJournal implements DraftSessionManager.Journal {
             }
 
             try {
-               DraftSession session = this.read(file, UUID.fromString(name.substring(0, name.length() - 5)));
+               DraftSession session = this.read(file, adminOf(name));
                if (session != null && this.sessions.restore(session)) {
-                  this.written.put(session.admin(), key(session.snapshot()));
+                  // a file under the older name is written again under its slot at the next pass
+                  if (slotOf(name).equals(slot(session.snapshot()))) {
+                     this.written.put(slot(session.snapshot()), key(session.snapshot()));
+                  }
                   restored++;
                } else {
                   this.delete(file);
@@ -134,27 +155,28 @@ public final class DraftJournal implements DraftSessionManager.Journal {
          return;
       }
 
-      UUID admin;
-      while ((admin = this.dropped.poll()) != null) {
-         this.written.remove(admin);
-         this.delete(this.fileFor(admin));
+      String gone;
+      while ((gone = this.dropped.poll()) != null) {
+         this.written.remove(gone);
+         this.delete(this.fileFor(gone));
       }
 
-      Set<UUID> live = new HashSet<>();
+      Set<String> live = new HashSet<>();
       for (DraftSession.Snapshot snapshot : this.sessions.snapshots()) {
-         live.add(snapshot.admin());
+         String slot = slot(snapshot);
+         live.add(slot);
          if (!snapshot.changed()) {
-            if (this.written.remove(snapshot.admin()) != null) {
-               this.delete(this.fileFor(snapshot.admin()));
+            if (this.written.remove(slot) != null) {
+               this.delete(this.fileFor(slot));
             }
             continue;
          }
 
          String key = key(snapshot);
-         if (!key.equals(this.written.get(snapshot.admin()))) {
+         if (!key.equals(this.written.get(slot))) {
             try {
                this.write(snapshot);
-               this.written.put(snapshot.admin(), key);
+               this.written.put(slot, key);
             } catch (Exception e) {
                this.warn.accept(Text.of("log.draftJournal.writeFailed", "error", e.getClass().getSimpleName()));
             }
@@ -166,7 +188,7 @@ public final class DraftJournal implements DraftSessionManager.Journal {
          try (Stream<Path> listing = Files.list(this.directory)) {
             for (Path file : listing.toList()) {
                String name = file.getFileName().toString();
-               if (FILE.matcher(name).matches() && !live.contains(UUID.fromString(name.substring(0, name.length() - 5)))) {
+               if (FILE.matcher(name).matches() && !live.contains(slotOf(name))) {
                   this.delete(file);
                }
             }
@@ -188,8 +210,8 @@ public final class DraftJournal implements DraftSessionManager.Journal {
 
    // ---- files --------------------------------------------------------------------------------------
 
-   private Path fileFor(UUID admin) {
-      return this.directory.resolve(admin + ".json");
+   private Path fileFor(String slot) {
+      return this.directory.resolve(slot + ".json");
    }
 
    private static String key(DraftSession.Snapshot snapshot) {
@@ -233,8 +255,8 @@ public final class DraftJournal implements DraftSessionManager.Journal {
          }
       }
 
-      Path target = this.fileFor(snapshot.admin());
-      Path temp = this.directory.resolve(snapshot.admin() + ".json.tmp");
+      Path target = this.fileFor(slot(snapshot));
+      Path temp = this.directory.resolve(slot(snapshot) + ".json.tmp");
       Files.write(temp, bytes);
       try {
          Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
@@ -322,11 +344,11 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       }
    }
 
-   /** Test and diagnostics helper: the admins that currently have a journal file. */
+   /** Test and diagnostics helper: the admins that currently have a journal file (one entry per file). */
    public List<UUID> entries() {
       try (Stream<Path> listing = Files.isDirectory(this.directory) ? Files.list(this.directory) : Stream.<Path>empty()) {
          return listing.map(path -> path.getFileName().toString()).filter(name -> FILE.matcher(name).matches())
-            .map(name -> UUID.fromString(name.substring(0, name.length() - 5))).toList();
+            .map(DraftJournal::adminOf).toList();
       } catch (IOException e) {
          return List.of();
       }

@@ -154,7 +154,8 @@ public final class M13ConfigsCheck {
       // Commands/Triggers still dismisses it.
       check(app.contains("if (!state.reviewOpen) state.reviewSeq++;")
          && app.contains("syncUnsavedInputMarker(event.target);")
-         && app.contains("        hideReview();\n        state.kind = tab.dataset.kind;"),
+         && app.contains("        hideReview();\n        // M36: each kind remembers its own open definition")
+         && app.contains("        rememberSelectionOfKind();\n        state.kind = tab.dataset.kind;"),
          "editing or switching tabs dismisses stale Review context; the review panel follows the draft across definitions");
    }
 

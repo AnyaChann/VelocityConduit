@@ -8,6 +8,7 @@ import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import com.bachcter.velocityconduit.i18n.LanguageCatalog;
 import com.bachcter.velocityconduit.editor.DraftDiff;
 import com.bachcter.velocityconduit.editor.DraftSession;
+import com.bachcter.velocityconduit.editor.DraftSessionManager;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.DraftValidator;
 import com.bachcter.velocityconduit.editor.DefinitionEntry;
@@ -758,7 +759,10 @@ public final class WebServer {
          }
 
          this.touchActivity();
-         this.route(exchange, method, path, session, actor);
+         // M36: an admin has a draft of each kind; the request works on the one its path or the page names
+         try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(requestKind(exchange, path))) {
+            this.route(exchange, method, path, session, actor);
+         }
       } catch (EditorService.ConfigConflictException e) {
          this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of(e));
       } catch (EditorService.EditorPermissionException e) {
@@ -1398,6 +1402,16 @@ public final class WebServer {
       this.send(exchange, 200, response, this.cookieHeader(exchange, session, WebConfig.DEFAULT_SESSION_MAX_LIFETIME_MILLIS));
    }
 
+   /** M36: the kind of draft a request works on: from a definition path, else the page's X-VC-Kind header, else none. */
+   static DraftTarget.Kind requestKind(HttpExchange exchange, String path) {
+      if (path.equals("/api/commands") || path.startsWith("/api/commands/")) return DraftTarget.Kind.COMMAND;
+      if (path.equals("/api/triggers") || path.startsWith("/api/triggers/")) return DraftTarget.Kind.TRIGGER;
+      String named = exchange.getRequestHeaders().getFirst("X-VC-Kind");
+      if ("commands".equals(named)) return DraftTarget.Kind.COMMAND;
+      if ("triggers".equals(named)) return DraftTarget.Kind.TRIGGER;
+      return null;
+   }
+
    private void route(HttpExchange exchange, String method, String path, WebSessions.Session session, EditorActor actor) throws IOException {
       if (path.equals("/api/session")) {
          this.requireMethod(exchange, method, "GET");
@@ -1816,6 +1830,22 @@ public final class WebServer {
     * re-checks the session and permissions. No web route reaches {@code save}: this is the only caller.
     */
    public ApplyResult apply(EditorActor actor, String code, boolean confirmed) {
+      // M36: the code names its draft's file, and so which of the actor's two drafts it applies
+      ApplyCodes.Entry named = this.applyCodes.peek(code).orElse(null);
+      try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(named == null ? null : sourceKind(named.sourceName()))) {
+         return this.applyInScope(actor, code, confirmed);
+      }
+   }
+
+   static DraftTarget.Kind sourceKind(String sourceName) {
+      if (sourceName == null) return null;
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         if (sourceName.startsWith(kind.directory() + "/")) return kind;
+      }
+      return null;
+   }
+
+   private ApplyResult applyInScope(EditorActor actor, String code, boolean confirmed) {
       ApplyCodes.Entry found = this.applyCodes.peek(code).orElse(null);
       if (found == null) {
          return new ApplyResult(false, false, null, null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.applyCodeInvalidExpiredAlready"));
@@ -1909,6 +1939,14 @@ public final class WebServer {
       out.put("actor", this.actor(actor));
       out.put("permissions", this.permissions(actor));
       out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
+      // M36: both drafts, so the page can mark the tab of the kind it is not showing
+      Map<String, Object> drafts = new LinkedHashMap<>();
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(kind)) {
+            drafts.put(kind.directory(), this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
+         }
+      }
+      out.put("drafts", drafts);
       // M10 add: the static event vocabulary, so the Add Trigger form offers exactly what the parser accepts.
       out.put("triggerEvents", this.browser.triggerSchema().eventIds());
       out.put("csrfToken", session.csrfToken());

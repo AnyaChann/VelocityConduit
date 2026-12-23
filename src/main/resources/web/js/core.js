@@ -6,7 +6,33 @@
 //
 // Shared foundation: page state, the el() DOM helper, translations (t, tn, server texts), the theme, form field controls, the API client (api, draft revisions) and the small formatters every screen uses.
 
-var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, draft: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, awaitingConsoleApply: false, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
+var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, awaitingConsoleApply: false, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
+
+// M36: a person holds a draft of each kind, Commands and Triggers, and neither replaces the other. state.draft is the
+// one of the kind on screen; a draft stored through it goes under its own kind, so an answer that arrives after a tab
+// switch cannot land on the other kind. The tab of the kind not on screen is marked while its draft is pending.
+state.draftsByKind = { commands: null, triggers: null };
+function draftKindKey(kind) { return String(kind || "").indexOf("trigger") === 0 ? "triggers" : "commands"; }
+Object.defineProperty(state, "draft", {
+  enumerable: true,
+  configurable: true,
+  get: function () { return state.draftsByKind[draftKindKey(state.kind)] || null; },
+  set: function (value) {
+    var held = value && typeof value === "object" ? value : null;
+    state.draftsByKind[draftKindKey(held && held.kind ? held.kind : state.kind)] = held;
+    if (typeof markDraftTabs === "function") markDraftTabs();
+  }
+});
+function markDraftTabs() {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  Array.prototype.forEach.call(document.querySelectorAll(".tab[data-kind]"), function (tab) {
+    var kind = tab.dataset.kind;
+    var on = kind !== state.kind && !!state.draftsByKind[kind];
+    var dot = tab.querySelector(".tab-draft-dot");
+    if (on && !dot) tab.appendChild(el("span", { class: "tab-draft-dot", title: t("ui.draftBar.tabDot"), "aria-label": t("ui.draftBar.tabDot"), role: "img" }));
+    else if (!on && dot) dot.remove();
+  });
+}
 
 var HTML_BOOLEAN_ATTRIBUTES = {
   allowfullscreen: true, async: true, autofocus: true, autoplay: true, checked: true,
@@ -817,6 +843,8 @@ function rawApi(path, options) {
   var headers = { "Accept": "application/json" };
   if (options.body) headers["Content-Type"] = "application/json";
   if (state.csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = state.csrf;
+  // M36: which of the person's two drafts a draft route means
+  if (state.kind === "commands" || state.kind === "triggers") headers["X-VC-Kind"] = state.kind;
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
   return fetch(path, {

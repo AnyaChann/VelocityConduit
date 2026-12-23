@@ -18,7 +18,7 @@ Weditor remembers where you were (list, open action, folds, collapsed files). Te
 
 If you applied a draft that needs the console (a privileged action or a built-in file) and reload the page before running the command, the page shows the same command again and notices when the console confirms it.
 
-If Weditor is open in a second tab of the same browser, both tabs show a note: they share one draft, so a change saved in one can conflict with the other. Nothing is synchronised; use one tab for editing.
+If Weditor is open in a second tab of the same browser, both tabs show a note: they share the same drafts, so a change saved in one can conflict with the other. Nothing is synchronised; use one tab for editing.
 
 ## Opening it from another machine
 

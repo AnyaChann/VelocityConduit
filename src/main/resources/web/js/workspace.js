@@ -629,6 +629,21 @@ function sanitizeBackupsRoute(raw) {
   }
   return { open: true, kind: kind, group: group, groupsPage: page(raw.groupsPage), listPage: page(raw.listPage), selected: group ? text(raw.selected) : null };
 }
+// M36: the definition open under Commands and under Triggers, each kept while the other is shown.
+function rememberSelectionOfKind() {
+  state.selectedByKind = state.selectedByKind || {};
+  // while a remembered definition is still being reopened, the empty selection of that moment is not a choice
+  if (state.restoreSelection && !state.selected) return;
+  if (state.kind === "commands" || state.kind === "triggers") state.selectedByKind[state.kind] = state.selected || null;
+}
+function sanitizeSelectedByKind(value) {
+  var out = {};
+  if (!value || typeof value !== "object") return out;
+  ["commands", "triggers"].forEach(function (kind) {
+    if (typeof value[kind] === "string" && value[kind].length && value[kind].length <= 256) out[kind] = value[kind];
+  });
+  return out;
+}
 function readWorkspaceSnapshot() {
   var route = readRouteWorkspace();
   try {
@@ -639,7 +654,7 @@ function readWorkspaceSnapshot() {
     var query = typeof saved.query === "string" ? saved.query.slice(0, 256) : "";
     var listScrollTop = typeof saved.listScrollTop === "number" && isFinite(saved.listScrollTop) && saved.listScrollTop >= 0 ? saved.listScrollTop : 0;
     var pageScrollY = typeof saved.pageScrollY === "number" && isFinite(saved.pageScrollY) && saved.pageScrollY >= 0 ? saved.pageScrollY : 0;
-    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), detail: sanitizeDetailRoute(saved.detail) };
+    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), detail: sanitizeDetailRoute(saved.detail), selectedByKind: sanitizeSelectedByKind(saved.selectedByKind) };
   } catch (ignored) {
     return route ? { kind: route.kind, query: "", selected: route.selected, helpOpen: false, reviewOpen: false, listScrollTop: 0, pageScrollY: 0 } : null;
   }
@@ -661,6 +676,7 @@ function saveWorkspace() {
       detail: currentDetailRoute(),
       query: String(state.query || "").slice(0, 256),
       selected: typeof state.selected === "string" ? state.selected.slice(0, 256) : null,
+      selectedByKind: (function () { rememberSelectionOfKind(); return state.selectedByKind; })(),
       helpOpen: !!state.helpOpen, wikiPage: state.helpOpen ? wiki.page : null, reviewOpen: !!state.reviewOpen, configsOpen: !!state.configsOpen, aboutOpen: !!state.aboutOpen,
       backups: state.backupsOpen ? {
         open: true, kind: state.backupsKind === "triggers" ? "triggers" : "commands",

@@ -581,7 +581,7 @@ public final class EditorBrowser {
 
       DefinitionEntry entry = found.get();
       dev.dejvokep.boostedyaml.YamlDocument document = null;
-      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      DraftSession session = this.service.sessions().find(actor.id(), DraftTarget.Kind.TRIGGER).orElse(null);
       if (session != null && session.target().kind() == DraftTarget.Kind.TRIGGER
          && session.target().name().equalsIgnoreCase(entry.name())
          && session.target().sourceName().equalsIgnoreCase(entry.file())) {
@@ -665,7 +665,7 @@ public final class EditorBrowser {
     */
    public java.util.OptionalLong keepDraftAlive(EditorActor actor) {
       this.requireBrowse(actor);
-      this.service.sessions().touch(actor.id());
+      this.service.sessions().touchAll(actor.id());
       return this.service.sessions().remainingMillis(actor.id());
    }
 
@@ -1089,7 +1089,7 @@ public final class EditorBrowser {
 
    /** The actor's open draft section for {@code name}, when the draft targets the same definition. */
    private Optional<Section> draftSection(EditorActor actor, DraftTarget.Kind kind, String name) {
-      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
       if (session == null) {
          return Optional.empty();
       }
@@ -1414,12 +1414,12 @@ public final class EditorBrowser {
     * allow-listed source file. A brand-new definition that exists only in the open draft therefore keeps working.
     */
    private DraftSession writableDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
-      Optional<DraftSession> live = this.service.sessions().find(actor.id());
+      Optional<DraftSession> live = this.service.sessions().find(actor.id(), kind);
       if (live.isPresent()) {
          DraftSession session = live.get();
          DraftTarget target = session.target();
          if (target.kind() == kind && target.name().equalsIgnoreCase(name) && TargetPolicy.writable(target)) {
-            this.service.sessions().touch(actor.id());
+            session.touch(this.service.sessions().now());
             return session;
          }
       }
@@ -1636,7 +1636,7 @@ public final class EditorBrowser {
    }
 
    private DraftSession openTrigger(EditorActor actor, String name, DefinitionEntry entry) {
-      var existing = this.service.sessions().find(actor.id());
+      var existing = this.service.sessions().find(actor.id(), DraftTarget.Kind.TRIGGER);
       if (existing.isPresent()) {
          DraftSession session = existing.get();
          if (session.target().kind() == DraftTarget.Kind.TRIGGER
@@ -1674,7 +1674,8 @@ public final class EditorBrowser {
     * no recorded operation has nothing to lose and is replaced as before.
     */
    private void requireNoUnsavedDraftElsewhere(EditorActor actor, DraftTarget target) {
-      Optional<DraftSession> existing = this.service.sessions().find(actor.id());
+      // M36: only a draft of the same kind is in the way; the other kind's draft lives beside it
+      Optional<DraftSession> existing = this.service.sessions().find(actor.id(), target.kind());
       if (existing.isEmpty() || !existing.get().changed()) {
          return;
       }
@@ -1703,7 +1704,7 @@ public final class EditorBrowser {
          return;
       }
 
-      int current = this.service.sessions().find(actor.id())
+      int current = this.service.sessions().find(actor.id(), kind)
          .filter(session -> session.target().kind() == kind && session.target().name().equalsIgnoreCase(name))
          .map(DraftSession::revision)
          .orElse(0);
@@ -1783,7 +1784,7 @@ public final class EditorBrowser {
 
       // A manual-file Add draft carries a marker for its creation lifecycle; normal manual definitions are also
       // editable because the source policy now allows all server-resolved YAML files.
-      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      DraftSession session = this.service.sessions().find(actor.id(), entry.kind()).orElse(null);
       return session != null
          && session.target().allowManualAppend()
          && session.target().kind() == entry.kind()

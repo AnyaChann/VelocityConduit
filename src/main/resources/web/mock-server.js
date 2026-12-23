@@ -17,6 +17,10 @@ var PORT = Number(process.argv[2]) || 8080;
 var MODE = "ok";
 var sessions = {}; // sid -> { csrf, role }
 var draft = null;
+// M36: one draft per kind, like DraftSessionManager; `draft` is the one of the request in hand (its path, else the
+// page's X-VC-Kind header) and is written back when the answer goes out
+var drafts = { commands: null, triggers: null };
+var draftKind = "commands";
 var draftTouchedAt = 0;   // M15c.4: when the draft was last renewed (opened, edited or touched)
 var pendingApply = null;  // M15c.7: the code handed out for the draft's current revision, waiting for the console
 var applyCounter = 0;
@@ -453,6 +457,7 @@ function triggerForm(name, e) {
 }
 
 function send(res, status, body, headers) {
+  drafts[draftKind] = draft;
   var json = typeof body !== "string";
   res.writeHead(status, Object.assign({ "Content-Type": json ? "application/json" : "text/plain; charset=utf-8" }, headers || {}));
   res.end(json ? JSON.stringify(body) : body);
@@ -1291,9 +1296,12 @@ http.createServer(function (req, res) {
       if (!session) return send(res, 401, { message: "not signed in" });
 
       if (req.method !== "GET" && req.headers["x-csrf-token"] !== session.csrf) return send(res, 403, { message: "bad CSRF token" });
+      draftKind = /^\/api\/triggers(\/|$)/.test(p) ? "triggers" : /^\/api\/commands(\/|$)/.test(p) ? "commands"
+        : (req.headers["x-vc-kind"] === "triggers" ? "triggers" : "commands");
+      draft = drafts[draftKind];
       if (p === "/api/session") {
         return send(res, 200, { actor: { console: false, id: "069f3c1a-0000-0000-0000-000000000000" }, csrfToken: session.csrf,
-          permissions: session.role === "editor" ? ["velocityconduit.editor.edit"] : [], draft: pub(draft), triggerEvents: TRIGGER_EVENTS,
+          permissions: session.role === "editor" ? ["velocityconduit.editor.edit"] : [], draft: pub(draft), drafts: { commands: pub(drafts.commands), triggers: pub(drafts.triggers) }, triggerEvents: TRIGGER_EVENTS,
           timing: sessionTiming(session), connection: { via: "local", address: "http://localhost:" + PORT } });
       }
       if (p === "/api/session/extend" && req.method === "POST") {
