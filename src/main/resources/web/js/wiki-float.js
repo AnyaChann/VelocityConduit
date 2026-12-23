@@ -18,6 +18,10 @@ function wikiFloatNarrow() {
   return window.matchMedia ? window.matchMedia("(max-width: 640px)").matches : window.innerWidth <= 640;
 }
 
+// The width there is to stand in: the page's own, without the scrollbar's lane (which the page keeps also while it is too
+// short to scroll). The window's full width let the panel slide under the scrollbar.
+function wikiFloatRoom() { return document.body.clientWidth || window.innerWidth; }
+
 function readWikiFloatStore() {
   try {
     var raw = JSON.parse(window.sessionStorage.getItem(WIKI_FLOAT_STORE) || "null");
@@ -129,9 +133,9 @@ function placeWikiFloat(x, y) {
   var top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 56)
     + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--banner-h")) || 0);
   var width = node.offsetWidth || WIKI_FLOAT_MIN_W;
-  if (x === null || x === undefined || !isFinite(x)) x = window.innerWidth - width - 24;
+  if (x === null || x === undefined || !isFinite(x)) x = wikiFloatRoom() - width - 24;
   if (y === null || y === undefined || !isFinite(y)) y = top + 16;
-  x = Math.max(0, Math.min(x, window.innerWidth - width));
+  x = Math.max(0, Math.min(x, wikiFloatRoom() - width));
   y = Math.min(Math.max(y, top), window.innerHeight - WIKI_FLOAT_KEEP);
   wikiFloatState.x = Math.round(x);
   wikiFloatState.y = Math.round(y);
@@ -143,9 +147,9 @@ function sizeWikiFloat() {
   var node = wikiFloatState.node;
   if (!node) return;
   if (wikiFloatNarrow()) { node.style.width = ""; node.style.height = ""; return; }
-  var w = wikiFloatState.w || Math.min(460, window.innerWidth - 48);
+  var w = wikiFloatState.w || Math.min(460, wikiFloatRoom() - 48);
   var h = wikiFloatState.h || Math.min(600, Math.round(window.innerHeight * 0.7));
-  node.style.width = Math.max(WIKI_FLOAT_MIN_W, Math.min(w, window.innerWidth - 16)) + "px";
+  node.style.width = Math.max(WIKI_FLOAT_MIN_W, Math.min(w, wikiFloatRoom() - 16)) + "px";
   node.style.height = Math.max(WIKI_FLOAT_MIN_H, Math.min(h, window.innerHeight - 16)) + "px";
 }
 

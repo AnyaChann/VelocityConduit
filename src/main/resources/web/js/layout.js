@@ -109,32 +109,35 @@ function setupBackToTop() {
   update();
 }
 
+// The height of a bar that is shown (0 when it is not), with its fraction. offsetHeight rounds to whole CSS pixels, and
+// on a scaled screen (Windows at 125, 150 or 175 %) a bar is rarely a whole number of them: the top bar is 52.67px high
+// at 150 %. Published as 53, whatever sticks under it sat half a screen pixel lower on a long page than on a short one,
+// so on every change of tab (short while loading, then long) the side rail moved and its icons changed size.
+function barHeight(node) { return node && !node.classList.contains("hidden") ? node.getBoundingClientRect().height : 0; }
+
 // The offline banner and the draft bar are both sticky at the top. Publish their real heights as CSS variables so the
 // draft bar sits below the banner and scrolled-to content (scroll-margin) is not hidden underneath either of them.
 function syncBannerOffset() {
   var banner = document.getElementById("net-banner");
   var panel = document.getElementById("draft-panel");
-  var bannerHeight = banner && !banner.classList.contains("hidden") ? banner.offsetHeight : 0;
-  var sessionBanner = document.getElementById("session-banner");
-  var sessionBannerHeight = sessionBanner && !sessionBanner.classList.contains("hidden") ? sessionBanner.offsetHeight : 0;
+  var bannerHeight = barHeight(banner);
+  var sessionBannerHeight = barHeight(document.getElementById("session-banner"));
   var root = document.documentElement.style;
   root.setProperty("--net-banner-h", bannerHeight + "px");
   root.setProperty("--banner-h", (bannerHeight + sessionBannerHeight) + "px");
   // The sticky Explorer sits right under the sticky top bar, so it needs the bar's real height (it changes with the
   // language, the font and wrapping); a fixed guess left a few pixels of page background showing between the two.
   var topbar = document.querySelector(".topbar");
-  var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? topbar.offsetHeight : 0;
+  var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? barHeight(topbar) : 0;
   root.setProperty("--topbar-h", topbarHeight + "px");
   // M19a: below 820px the nav rail folds into a fixed bottom tab bar (position: fixed only in that tier); its real
   // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
   // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.
   var navRail = document.querySelector(".nav-rail");
-  // the exact height, not offsetHeight: a fractional bar (57.5px) rounded up left a half-pixel gap above it
-  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? navRail.getBoundingClientRect().height : 0;
+  var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? barHeight(navRail) : 0;
   root.setProperty("--nav-bar-h", navBarHeight + "px");
   // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
-  var draftBar = document.getElementById("draft-panel");
-  root.setProperty("--draft-bar-h", (draftBar && !draftBar.classList.contains("hidden") ? draftBar.offsetHeight : 0) + "px");
+  root.setProperty("--draft-bar-h", barHeight(document.getElementById("draft-panel")) + "px");
   syncConfigsDockLift();
   // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.
   root.setProperty("--draft-h", "0px");

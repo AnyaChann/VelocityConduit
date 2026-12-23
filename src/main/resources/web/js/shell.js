@@ -421,8 +421,8 @@ function signOutIcon() {
   var ns = "http://www.w3.org/2000/svg";
   var svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "session-signout-icon");
   ["M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6", "M10 5l3 3-3 3", "M13 8H6.5"].forEach(function (d) {

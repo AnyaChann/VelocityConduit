@@ -116,9 +116,16 @@ function storedTheme() {
     return value === "light" || value === "dark" ? value : "auto";
   } catch (ignored) { return "auto"; }
 }
+// The colour a browser or app window gives its own bar (title bar, mobile address bar): the top bar's, per theme, so the
+// window frame runs into the page instead of standing above it as a black band. A chosen theme overrides the system one.
+var THEME_BAR_COLOURS = { dark: "#161c26", light: "#f7f8fa" };
 function applyTheme(theme) {
   if (theme === "light" || theme === "dark") document.documentElement.setAttribute("data-theme", theme);
   else document.documentElement.removeAttribute("data-theme");
+  Array.prototype.forEach.call(document.querySelectorAll('meta[name="theme-color"]'), function (meta) {
+    var system = /light/.test(meta.getAttribute("media") || "") ? "light" : "dark";
+    meta.setAttribute("content", THEME_BAR_COLOURS[theme === "light" || theme === "dark" ? theme : system]);
+  });
 }
 // @param origin the element the change came from (the theme button): the new theme grows from its centre
 function setTheme(theme, origin) {

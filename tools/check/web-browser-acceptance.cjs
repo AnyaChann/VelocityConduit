@@ -603,7 +603,8 @@ waitForServer(function () { (async () => {
       const info = document.querySelector('#draft-panel .draft-info').getBoundingClientRect();
       const rail = document.querySelector('.nav-rail').getBoundingClientRect();
       const railFixed = getComputedStyle(document.querySelector('.nav-rail')).position === 'fixed';
-      return { left: r.left, right: r.right, bottom: r.bottom, top: r.top, infoLeft: info.left, w: window.innerWidth, h: window.innerHeight, railTop: rail.top, railFixed };
+      // w: up to the scrollbar's lane, which stays free on every tab (M36)
+      return { left: r.left, right: r.right, bottom: r.bottom, top: r.top, infoLeft: info.left, w: document.body.clientWidth, h: window.innerHeight, railTop: rail.top, railFixed };
     });
     // M19a: below 820px the nav rail folds into a fixed bottom bar and the draft bar docks immediately above it
     // instead of the viewport edge, so the two never overlap (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md, decision 1).
@@ -2591,6 +2592,144 @@ waitForServer(function () { (async () => {
     check((await screen()).label === 'Quay lại Lệnh', 'M36d: in Vietnamese the bar names the list in Vietnamese', (await screen()).label);
     await pp.evaluate(() => setLocale('en'));
     await pctx.close();
+  }
+
+  // ---- M36: a scaled screen (150% in Windows) ----
+  // A 1px border is not a whole pixel there, and icons are drawn on whole ones, so a bar measured as 53px instead of 52.67
+  // moved the rail and redrew its icons at another size on every change of tab. A context's deviceScaleFactor does not
+  // round borders; this needs a browser of its own, started at that scale and with real scrollbars.
+  {
+    const scaled = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--force-device-scale-factor=1.5', '--window-size=1280,680'] });
+    const sctx = await scaled.newContext({ viewport: null, colorScheme: 'dark', reducedMotion: 'reduce' });
+    const sp = await sctx.newPage();
+    sp.on('pageerror', e => errors.push(String(e)));
+    await sp.goto(base + '/');
+    await sp.waitForSelector('#gate:not(.hidden), #workspace:not(.hidden)');
+    const signIn = await sp.evaluate(() => ({ gutter: getComputedStyle(document.documentElement).scrollbarGutter, bar: Math.round(document.querySelector('.topbar').getBoundingClientRect().right), wide: innerWidth }));
+    check(signIn.gutter === 'auto' && signIn.bar === signIn.wide, 'M36: the sign-in page keeps no empty lane for a scrollbar', JSON.stringify(signIn));
+    await sp.goto(base + '/dev-login');
+    await sp.waitForSelector('#workspace:not(.hidden)');
+    await sp.waitForSelector('#list .row-name');
+    await sp.evaluate(async () => {
+      const shown = state.kind;
+      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
+      state.kind = shown;
+      return loadSession();
+    });
+    const openRow = async name => {
+      await sp.locator('#list .row-name', { hasText: new RegExp('^' + name + '$') }).first().click();
+      await sp.waitForSelector('#detail h2:has-text("' + name + '")');
+      await sp.waitForTimeout(350);
+    };
+    // where everything beside the content stands, in real pixels; a page that needs a scrollbar and one that does not
+    const frame = () => sp.evaluate(() => {
+      const px = v => Math.round(v * devicePixelRatio * 100) / 100, box = q => document.querySelector(q).getBoundingClientRect();
+      return { scale: devicePixelRatio, bar: px(box('.topbar').bottom), rail: px(box('.nav-rail').top), tab: px(box('.tab[data-kind="commands"]').top), wiki: px(box('#help-tab').top),
+        tools: px(box('.session-signout').right), scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
+    });
+    await openRow('reload_all');
+    await sp.click('#detail-tab-links');
+    await sp.waitForTimeout(300);
+    const short = await frame();
+    await openRow('welcomedemo');
+    await sp.click('#detail-tab-does');
+    await sp.waitForTimeout(300);
+    const long = await frame();
+    check(short.scale === 1.5 && !short.scrolls && long.scrolls && !Number.isInteger(short.bar / 1.5), 'M36: the scaled run shows a page with and one without a scrollbar, under a top bar that is not a whole number of px', JSON.stringify([short, long]));
+    check([short, long].every(f => Math.abs(f.rail - f.bar) < 0.1), 'M36: at 150% the rail starts exactly where the top bar ends', JSON.stringify([short, long]));
+    check(['rail', 'tab', 'wiki', 'tools'].every(k => Math.abs(short[k] - long[k]) < 0.1), 'M36: at 150% nothing in the rail or the top bar moves when the scrollbar comes and goes', JSON.stringify([short, long]));
+    const lane = await sp.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.querySelector('.topbar')).backgroundColor]);
+    check(lane[0] === lane[1], "M36: the scrollbar's lane has the colour of the top bar", JSON.stringify(lane));
+
+    // the switch: the same gap on every side of the thumb, off and on
+    const thumb = () => sp.evaluate(() => {
+      const t = document.querySelector('#detail .switch-track').getBoundingClientRect(), h = document.querySelector('#detail .switch-thumb').getBoundingClientRect();
+      const g = [h.top - t.top, t.bottom - h.bottom, Math.min(h.left - t.left, t.right - h.right)].map(v => Math.round(v * devicePixelRatio * 100) / 100);
+      return { on: document.querySelector('#detail .switch').getAttribute('aria-checked'), gaps: g };
+    });
+    const off = await thumb();
+    await openRow('reload_all');
+    const on = await thumb();
+    check(off.on === 'false' && on.on === 'true' && [off, on].every(s => s.gaps.every(g => g === 6)), "M36: the switch's thumb keeps the same whole gap on every side, off and on", JSON.stringify([off, on]));
+
+    // Only a multiple of 4px is a whole number of pixels at 125, 150 and 175%; any other icon is drawn a pixel larger or
+    // smaller depending on where it lands. Covers inline SVGs, icons painted through a mask, and round marks.
+    const uneven = () => sp.evaluate(() => {
+      const bad = new Set(), seen = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const say = (e, w, h, kind) => { if (w % 4 || h % 4) bad.add(w + 'x' + h + ' ' + kind + ' in ' + (e.parentElement ? e.parentElement.tagName + '.' + (e.parentElement.getAttribute('class') || '') + ' > ' : '') + e.tagName + '.' + (e.getAttribute('class') || '')); };
+      let count = 0;
+      for (const e of document.querySelectorAll('body *')) {
+        if (!seen(e)) continue;
+        if (e.tagName === 'svg') { if (e.classList.contains('chain-edges')) continue; const c = getComputedStyle(e); count++; say(e, parseFloat(c.width), parseFloat(c.height), 'svg'); continue; }
+        if (e.closest('svg')) continue;
+        for (const part of [null, '::before', '::after']) {
+          const c = getComputedStyle(e, part);
+          if (part && (c.content === 'none' || c.content === 'normal' || c.display === 'none')) continue;
+          const mask = c.maskImage || c.webkitMaskImage || 'none', w = parseFloat(c.width), h = parseFloat(c.height);
+          if (mask !== 'none' && !/gradient/.test(mask)) { const own = /^([\d.]+)px/.exec(c.maskSize || c.webkitMaskSize || ''); count++; say(e, own ? parseFloat(own[1]) : w, own ? parseFloat(own[1]) : h, 'mask'); continue; }
+          if (!(w > 0) || w !== h || w > 40) continue;
+          const r = parseFloat(c.borderTopLeftRadius), round = /%/.test(c.borderTopLeftRadius) ? r >= 50 : r >= w / 2;
+          if (round && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(c.borderTopWidth) > 0)) { count++; say(e, w, h, 'circle'); }
+        }
+      }
+      return { count, bad: Array.from(bad) };
+    });
+    const sizes = [];
+    const audit = async name => { const r = await uneven(); sizes.push({ name, count: r.count, bad: r.bad }); };
+    await openRow('welcomedemo');
+    await audit('command');
+    await sp.click('.tab[data-kind="triggers"]');
+    await sp.waitForTimeout(400);
+    await openRow('on-join');
+    await sp.click('#trigger-events-toggle');
+    await sp.waitForSelector('#trigger-event-picker', { state: 'visible' });
+    await audit('trigger with the event list');
+    await sp.click('#detail-tab-links');
+    await sp.waitForTimeout(250);
+    await audit('links');
+    await sp.click('#configs-tab');
+    await sp.waitForSelector('.config-field');
+    await audit('configs');
+    await sp.click('#backups-tab');
+    await sp.waitForSelector('.backup-file');
+    await sp.locator('.backup-file').first().click();
+    await sp.waitForSelector('.backup-timeline-row');
+    await audit('backups');
+    await sp.click('#help-tab');
+    await sp.waitForSelector('#wiki-article h2');
+    await audit('wiki');
+    check(sizes.every(s => s.count > 5 && !s.bad.length), 'M36: every icon and round mark is a multiple of 4px, so a scaled screen always draws it at one size', JSON.stringify(sizes.filter(s => s.bad.length || s.count <= 5)).slice(0, 700));
+
+    // the tree marks one row: the open definition. A file is marked only when it was picked by its name.
+    await sp.click('.tab[data-kind="commands"]');
+    await sp.waitForSelector('#list .row-name');
+    await sp.waitForTimeout(300);
+    const marks = () => sp.evaluate(() => Array.from(document.querySelectorAll('#list .target-selected, #list .row.selected')).map(n => n.dataset.file || n.dataset.name));
+    await openRow('alert');
+    await sp.locator('#list .explorer-file-toggle[data-file="broadcast.yml"] .explorer-label').click();
+    await sp.waitForTimeout(150);
+    const picked = await marks();
+    await openRow('reload_all');
+    const followed = await marks();
+    await sp.locator('#list .explorer-file-toggle[data-file="reload_all.yml"] .explorer-caret').click();
+    await sp.waitForTimeout(150);
+    const folded = await marks();
+    await sp.locator('#list .explorer-file-toggle[data-file="reload_all.yml"] .explorer-caret').click();
+    check(JSON.stringify([picked, followed, folded]) === '[["broadcast.yml","alert"],["reload_all"],["reload_all.yml"]]',
+      'M36: the tree marks the open definition, or its file while that is folded, and a file picked for new definitions', JSON.stringify([picked, followed, folded]));
+
+    // the folded Explorer's grip: three whole dots, in the exact middle of the strip
+    await sp.click('.explorer-collapse-toggle');
+    await sp.waitForTimeout(350);
+    const grip = await sp.evaluate(() => {
+      const b = document.querySelector('.explorer-collapse-toggle'), r = b.getBoundingClientRect(), c = getComputedStyle(b, '::before');
+      return { size: c.width + ' ' + c.height, dots: (decodeURIComponent(c.maskImage || c.webkitMaskImage || '').match(/<circle/g) || []).length, repeat: c.maskRepeat || c.webkitMaskRepeat,
+        display: getComputedStyle(b).display, centred: getComputedStyle(b).placeItems, width: Math.round(r.width) };
+    });
+    check(grip.size === '4px 16px' && grip.dots === 3 && grip.repeat === 'no-repeat' && grip.display === 'grid' && grip.centred === 'center' && grip.width <= 14,
+      'M36: the folded Explorer shows three whole dots in the middle of its strip', JSON.stringify(grip));
+    await sp.click('.explorer-collapse-toggle');
+    await scaled.close();
   }
 
   // Chromium logs every 4xx answer as a console error; the run makes some on purpose (refused writes), so only
