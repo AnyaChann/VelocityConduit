@@ -47,6 +47,9 @@ On the revision released as 1.9.0:
 
 - The same jar on a Velocity 3.5.1, opened in Chromium at 150 % scale: signing in, the icons on all six tabs, a new
   command in a draft, and a session that ended while the Import dialog held pasted text.
+- CI on Linux found what Windows could not: with a font as wide as Verdana the detail page's four tabs ran past a phone's
+  screen in Vietnamese. The longest name now takes a second line there, the check tries a wide font on every machine, and
+  the browser checks this touches ran again.
 
 ## Not proven
 

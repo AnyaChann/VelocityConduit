@@ -2892,18 +2892,20 @@ waitForServer(function () { (async () => {
     check(atEnd.shown && atEnd.left <= 1 && !atEnd.under.length, 'M36e: at the end of a long page the back-to-top button covers no field, and the end is reached at once', JSON.stringify(atEnd));
     await clean(tp);
 
-    // The page's tabs and the tabs of the action lists keep one whole line, in the longer language too
+    // The page's tabs and the tabs of the action lists keep one whole row, in the longer language too, and with a font
+    // as wide as the one Linux falls back to (there the longest name takes a second line)
     await tp.evaluate(() => setLocale('vi'));
     const tabRows = [];
-    for (const width of [390, 360, 320]) {
+    for (const [width, font] of [[390, ''], [360, ''], [320, ''], [390, 'Verdana, "DejaVu Sans"'], [360, 'Verdana, "DejaVu Sans"'], [320, 'Verdana, "DejaVu Sans"']]) {
       await tp.setViewportSize({ width, height: 760 });
       await openIt(tp, 'triggers', 'on-join');
-      tabRows.push(await tp.evaluate(w => {
+      tabRows.push(await tp.evaluate(([w, font]) => {
         const cut = node => Array.from(node.children).filter(n => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().right > innerWidth + 0.5).length;
         const lines = node => new Set(Array.from(node.children).map(n => Math.round(n.getBoundingClientRect().top))).size;
         const top = document.getElementById('detail-tabs'), lists = document.getElementById('action-slot-tabs');
-        return { width: w, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
-      }, width));
+        for (const row of [top, lists]) row.style.fontFamily = font;
+        return { width: w, wide: !!font, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
+      }, [width, font]));
     }
     check(tabRows.every(r => r.tabs === 4 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
       'M36e: on a phone the page tabs and the action list tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
