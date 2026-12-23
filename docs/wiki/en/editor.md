@@ -7,7 +7,8 @@ The **Commands** and **Triggers** tabs share one layout: an Explorer on the left
 - Definitions are grouped by YAML file. Use the search box (press `/`) to filter by name, type, summary or file.
 - Beside a folder or file you can add a definition, add a YAML file, rename or delete a file, or open its backups.
 - To rename or delete **one definition**, select it and use the **Rename** and **Delete** buttons beside its enable switch. Either one only stages a draft: the draft bar shows what changes, and nothing is written until you Review and Save. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
-- The badge on a row shows its source: **editor** (created by the editor), **default** (a bundled default file) or **manual** (a hand-written file). All three can be edited.
+- The badge on a row shows its source: **editor** (created by the editor), **default** (a bundled default file) or **manual** (a hand-written file). All three can be edited. Renaming or deleting a default or manual file asks you to confirm first.
+- **On a Windows server** a file the editor creates shows as **manual**, and renaming or deleting it asks you to confirm. The editor can tell its own files from hand-written ones only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
 
 ## A command
 

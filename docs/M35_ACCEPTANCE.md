@@ -33,7 +33,8 @@ editor created (or imported) from one a person wrote, and when there is none it 
 filesystem does not expose a stable file identity; this source will remain manual"). So on a Windows server a file the
 editor creates is never classified as editor-owned; it stays manual, which is the safe side. The check now says so
 instead of failing. Whether the plugin should do better on Windows (a file index in place of `fileKey()`) is a design
-and security decision, and it is the owner's.
+and security decision, and it is the owner's. *Decided 2026-12-22: it stays as it is, and the Wiki's editor page says so (a
+creation time is no substitute: Windows keeps the old one for a file recreated under the same name within seconds).*
 
 ## M35a: what an owner reads and sees
 

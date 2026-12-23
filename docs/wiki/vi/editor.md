@@ -7,7 +7,8 @@ Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer n
 - Các định nghĩa được nhóm theo từng file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.
 - Cạnh mỗi thư mục hoặc file, bạn có thể thêm định nghĩa, thêm file YAML, đổi tên hoặc xoá file, hoặc mở các bản sao lưu của file đó.
 - Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn mục đó rồi dùng nút **Đổi tên** hoặc **Xoá** cạnh công tắc bật/tắt. Cả hai chỉ tạo bản nháp: thanh bản nháp cho thấy điều gì sẽ đổi, và chưa có gì được ghi cho đến khi bạn Xem lại và Lưu. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
-- Nhãn bên cạnh mỗi mục cho biết file chứa mục đó có nguồn gốc từ đâu: **editor** (do trình chỉnh sửa tạo), **default** (file mặc định đi kèm plugin) hoặc **manual** (file viết tay). Cả ba loại đều chỉnh sửa được.
+- Nhãn bên cạnh mỗi mục cho biết file chứa mục đó có nguồn gốc từ đâu: **editor** (do trình chỉnh sửa tạo), **default** (file mặc định đi kèm plugin) hoặc **manual** (file viết tay). Cả ba loại đều chỉnh sửa được. Khi đổi tên hoặc xoá một file default hay manual, bạn sẽ được hỏi xác nhận trước.
+- **Trên máy chủ Windows**, file do trình chỉnh sửa tạo sẽ hiện là **manual**, và khi đổi tên hoặc xoá, bạn sẽ được hỏi xác nhận. Trình chỉnh sửa chỉ phân biệt được file của nó với file viết tay nhờ định danh của file trên ổ đĩa, mà Java không cung cấp thông tin này trên Windows, nên nó chọn cách an toàn. Ngoài ra không có gì khác: file vẫn hoạt động và chỉnh sửa được như bình thường.
 
 ## Một lệnh
 
