@@ -111,9 +111,9 @@ JDK `com.sun.net.httpserver`; JSON via a minimal hand-rolled writer (values are 
 | POST | `/api/session/redeem` | pairing token | `{pairingToken}` → sets cookie, `{actor, permissions}` |
 | GET | `/api/session` | session | → `{actor, permissions, draft: DraftView?, csrfToken}` |
 | POST | `/api/session/logout` | session | → `{}` (drops session) |
-| GET | `/api/commands?query&page&pageSize` | BROWSE | → `{page, canEdit, items: DefinitionSummary[]}` |
+| GET | `/api/commands?query&types&page&pageSize` | BROWSE | → `{page, canEdit, items: DefinitionSummary[]}` |
 | GET | `/api/commands/{name}` | BROWSE | → `DefinitionDetail` |
-| GET | `/api/triggers?query&page&pageSize` | BROWSE | → `{...DefinitionSummary[]}` |
+| GET | `/api/triggers?query&types&page&pageSize` | BROWSE | → `{...DefinitionSummary[]}` |
 | GET | `/api/triggers/{name}` | BROWSE | → `DefinitionDetail` |
 | GET | `/api/draft` | BROWSE | → `DraftView` / `Failure` |
 | GET | `/api/draft/diff` | BROWSE | → `DiffView` |

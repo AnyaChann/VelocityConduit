@@ -133,6 +133,43 @@ screen. An action row is the kind over its value (one line, cut short), with one
 - The list pane: the type of each definition in words where it fits, the full name on hover when it is cut.
 - A word sweep of the other screens with the same rule as M36b.
 
+**As built (2026-12-23).** The three points above, and what reading every state of every screen brought up.
+
+*The rest of the page.*
+- Export, Import, Backups, Review and Try it follow the same rules as the detail page: names in words, ids only in
+  tooltips or in small code, one way to say each thing. The import is a table of definitions, each with a status, what to
+  do with it and its difference. The dry run answers in sentences with a mark, and shows a started trigger inside the
+  action that starts it.
+- All dialogs share one layer: the page behind rests (no focus, no keys), Tab stays inside, **Esc** and the browser's
+  **Back** close the one on top, and the focus returns to where it was.
+- On a phone a step and a subcommand have the action's **⋯** menu, and the tabs of the page and of the action lists keep
+  one line down to 320 px.
+- Nothing moves when a tab changes: the page keeps the scrollbar's lane, titles start at one height, icons come in fixed
+  sizes on whole pixels at 100, 125, 150 and 175 % scaling, and texts beside each other share a baseline.
+- A read-only session sees values, not disabled fields.
+- The Wiki's step-by-step page (`help.api.*` in the language files) and the pages about the editor, connecting, Configs,
+  backups and import describe this page.
+
+*Faults of 1.8.6 found on the way, and fixed.* Each has a check.
+- Emptying an optional field was never saved.
+- In a sequence command the action form and the command's own form shared field ids, so adding a console action saved the
+  command's own text, and a Sound action overwrote the command's sound.
+- Saving a tab list, a resource pack's prompt or a subcommand's message joined its lines into one when another field of
+  the same form changed.
+- The form of a command that is not a sequence showed a second "enabled" field.
+- Links and the chain map left out the targets of `run_random` and every link from the failure lists.
+- An empty `commands/` or `triggers/` folder offered no way to make the first YAML file.
+- A dry run could not read the conditions of a chained trigger in another file, and "No event, only the conditions" never
+  checked the conditions.
+- The dry run, the flow in chat and the log named some actions by their Java class.
+- Opening another trigger while the first chain map was loading left "Mapping how triggers connect…" forever.
+- With the Import dialog or a saved version open, the page's keys (`/`, Ctrl+S, F1) still acted on the page behind it.
+- The chat editor's help for the fields of an action, and the import's statuses and warnings, were English in every language.
+
+*Outside the page.* The non-goals of section 3 hold for YAML and commands. The HTTP API gained what the page needs: the
+list takes `types` (type ids that match the search), the flow map carries the routes the page used to guess, the import
+plan names each definition's type and problems in the reader's language, and the dry run says what each check found.
+
 ## 9. Decisions
 
 1. **The stages and the order.** *Decided 2026-12-22: all five, in order, one release `1.9.0`.* Recommended was: all five, in the order a, b, c, d, e, released together as `1.9.0` (a

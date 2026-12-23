@@ -5,7 +5,7 @@ Các plugin chạy trên Velocity có thể tích hợp với VelocityConduit th
 ## Plugin có thể làm gì
 
 - **Xem thông tin** về các lệnh, trigger, tích hợp và lịch sử chạy trigger gần đây của máy chủ.
-- **Kích hoạt trigger mà bạn đã cho phép**: trigger lắng nghe `chain` và có `external: true` (tuỳ chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa, xem [Chuỗi trigger](chains)). Các điều kiện, thời gian hồi (`cooldown`), `once` và `max_times` của trigger vẫn được áp dụng. Tên plugin đã kích hoạt trigger sẽ xuất hiện trong mục **Lịch sử chạy gần đây** và kết quả của lệnh `/velocityconduit history`. Các trigger khác không được phép kích hoạt từ bên ngoài.
+- **Kích hoạt trigger mà bạn đã cho phép**: trigger lắng nghe `chain` và có `external: true` (tuỳ chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa, xem [Chuỗi trigger](chains)). Các điều kiện, thời gian chờ (`cooldown`), `once` và `max_times` của trigger vẫn được áp dụng. Tên plugin đã kích hoạt trigger sẽ xuất hiện trong mục **Lịch sử chạy gần đây** và kết quả của lệnh `/velocityconduit history`. Các trigger khác không được phép kích hoạt từ bên ngoài.
 - **Lưu biến riêng cho từng người chơi**: plugin có thể tạo tối đa 16 biến cho mỗi người chơi. Tên biến phải bắt đầu bằng namespace (tiền tố định danh) của plugin, ví dụ `quests_plus_stage`. Các biến này có giới hạn riêng, không tính vào giới hạn 32 biến do các hành động `set_var` của bạn quản lý. Trigger có thể đọc các biến đó bằng điều kiện `var` hoặc placeholder `%var:<name>%`.
 - **Bổ sung thành phần cấu hình** trong lúc proxy khởi động: sự kiện trigger, `%placeholders%`, điều kiện và hành động, tất cả mang tên của
   plugin (`on: quests_plus_quest_done`, `%quests_plus_level%`). Chúng hiện trong trình chỉnh sửa dưới tên plugin và trong

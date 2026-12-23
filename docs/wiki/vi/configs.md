@@ -2,31 +2,18 @@
 
 Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thiết lập được plugin hỗ trợ trong file `config.yaml`. Danh sách này được xác định sẵn; bạn không thể thêm tuỳ ý các khoá cấu hình tại đây. Thẻ Cấu hình chỉ có trong Weditor, không có trong trình chỉnh sửa qua chat hoặc console.
 
-## Phiên đăng nhập
-
-Phần đầu thẻ cho biết tài khoản nào đang truy cập Weditor và phiên đăng nhập còn hiệu lực trong bao lâu. Đây chỉ là thông tin để xem, không phải các thiết lập có thể chỉnh sửa; nội dung ở phần này không được ghi vào `config.yaml`.
-
-| Dòng | Nội dung |
-|---|---|
-| Tài khoản truy cập | Console của proxy hoặc người chơi (kèm UUID) |
-| Quyền | xem, chỉnh sửa, hành động đặc quyền |
-| Kết nối qua | Relay (hiển thị địa chỉ và cho biết kết nối có được mã hoá đầu cuối hay không), hoặc máy chủ web của proxy (hiển thị địa chỉ) |
-| Thời điểm đăng nhập | Thời điểm đăng nhập và khoảng thời gian đã trôi qua |
-| Phiên hết hạn | Thời gian còn lại nếu bạn không thao tác; mỗi lần sử dụng trang sẽ gia hạn phiên |
-| Giới hạn đăng nhập | 8 giờ kể từ lúc đăng nhập, và thời gian còn lại |
-
-Nút **+15 phút** gia hạn phiên giống nút **+** cạnh đồng hồ; nút **Đăng xuất** kết thúc phiên ngay.
-
 ## Thiết lập được hỗ trợ
 
-| Đường dẫn YAML | Giá trị cho phép | Mặc định |
-|---|---|---|
-| `state.prune-after` | `off`, hoặc một khoảng thời gian tối thiểu `1d` | `off` |
-| `chain.max-depth` | 1–32 | 8 |
-| `chain.max-runs` | 1–500 | 32 |
-| `chain.retries` | 0–10 | 3 |
-| `chain.retry-delay` | 100ms–5m | 1s |
-| `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |
+| Thiết lập | Đường dẫn YAML | Giá trị cho phép | Mặc định |
+|---|---|---|---|
+| Ngôn ngữ mặc định | `language.default` | một ngôn ngữ plugin có sẵn: `en`, `vi`, hoặc ngôn ngữ bạn đã thêm | `en` |
+| Theo ngôn ngữ client của người chơi | `language.follow-client` | bật hoặc tắt | bật |
+| Dọn trạng thái người chơi | `state.prune-after` | `off`, hoặc một khoảng thời gian tối thiểu `1d` | `off` |
+| Độ sâu chuỗi tối đa | `chain.max-depth` | 1–32 | 8 |
+| Số lần chạy tối đa mỗi chuỗi | `chain.max-runs` | 1–500 | 32 |
+| Số lần thử lại của chuỗi | `chain.retries` | 0–10 | 3 |
+| Độ trễ thử lại | `chain.retry-delay` | 100ms–5m | 1s |
+| Số bản sao lưu mỗi file | `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |
 
 Với mỗi thiết lập, Weditor hiển thị mô tả, giá trị hiện tại, giá trị mặc định và phạm vi giá trị được chấp nhận. Nếu một khoá chưa có trong file, plugin vẫn sử dụng giá trị mặc định. Weditor sẽ ghi rõ trường hợp này để bạn không nhầm rằng giá trị mặc định đã được lưu trong file.
 
@@ -52,5 +39,6 @@ Nhóm **Kết nối và bảo mật Web Editor** hiển thị mọi giá trị `
 
 ## Cố ý không có ở đây
 
+- Nhóm **Tích hợp** cho biết proxy và các plugin khác mà VelocityConduit có thể sử dụng, kèm trạng thái của chúng. Việc có dùng một tích hợp hay không được đặt trong `config.yaml`; xem [Tích hợp](integrations).
 - `settings.useLegacyColours` đã lỗi thời và bị bỏ qua. Định dạng được nhận diện riêng cho từng tin nhắn; xem [Định dạng tin nhắn](text-formats).
 - Lệnh và trigger được chỉnh sửa trong thẻ riêng của chúng, không bao giờ từ thẻ Cấu hình.

@@ -117,6 +117,7 @@ public final class M34bGlossaryCheck {
       forbid("a Minecraft server is \"server\", and \"máy chủ\" is the host machine (\"máy chủ backend\", \"chuyển máy chủ\" are the wrong way round)", vietnamese,
          "(?i)máy chủ (backend|lobby|đích)|(chuyển|sang|đến) máy chủ (khác|đích)|chuyển máy chủ|\\bserver web\\b");
       forbid("a count of runs is \"lần chạy\", never \"lượt chạy\"", vietnamese, "lượt chạy");
+      forbid("a cooldown is \"thời gian chờ\", never \"thời gian hồi\"", vietnamese, "(?i)thời gian hồi");
 
       System.out.println("-- Vietnamese: one tone-mark style (the old one: xoá, hoà, huỷ, tuỳ)");
       forbid("no open syllable has the tone on the first vowel (hòa, khóa, tùy, hủy ...)", vietnamese,

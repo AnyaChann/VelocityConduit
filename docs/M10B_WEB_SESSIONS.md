@@ -69,7 +69,7 @@ All `/api/*` except `health` and `session/redeem` require a valid session. JSON 
 | POST | `/api/session/redeem` | consume pairing token, set cookie |
 | GET | `/api/session` | current actor, permissions, open draft |
 | POST | `/api/session/logout` | drop the session |
-| GET | `/api/commands`, `/api/triggers` | `?query&page&pageSize` list with source labels |
+| GET | `/api/commands`, `/api/triggers` | `?query&types&page&pageSize` list with source labels; `types` names the type ids that also match the search (M36) |
 | GET | `/api/commands/{name}`, `/api/triggers/{name}` | detail; commands also return the action timeline |
 | GET | `/api/draft`, `/api/draft/diff`, `/api/draft/flow` | read-only draft views (Failure when none) |
 | POST | `/api/draft/discard` | drop the actor's draft |

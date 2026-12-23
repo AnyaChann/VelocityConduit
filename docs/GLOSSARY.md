@@ -30,6 +30,7 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | backup | bản sao lưu | `.editor-backups/`, Weditor's history | |
 | integration | tích hợp | VeloAuth, LuckPerms and the others | |
 | placeholder | placeholder | `%name%` values, the Placeholders page | |
+| cooldown | thời gian chờ | the time between two runs of a command or a trigger | thời gian hồi |
 | dry run | chạy thử | the trigger, command and chat dry runs | |
 | recent runs | lần chạy gần đây | Weditor's list of what a trigger decided | |
 | ran / skipped / failed / stopped | đã chạy / bỏ qua / lỗi / dừng | `/vc history` and Recent runs, in the same words | |

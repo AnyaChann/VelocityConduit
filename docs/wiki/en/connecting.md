@@ -12,11 +12,26 @@ A session ends after 30 idle minutes, or at the 8-hour sign-in limit; the listen
 
 When it has ended, the page shows the command to run with a **Copy** button and a box that takes the printed link (or just the token). Paste it and you are signed in again in the same tab, back where you were. Opening the link in a new tab starts at the Commands list instead.
 
+## Your session
+
+Press your name at the top right to see your session. On a phone the name is a single letter.
+
+| Row | Shows |
+|---|---|
+| your name | the player, with their UUID, or **Console** when the link came from the proxy console |
+| **Permissions** | view, edit, privileged actions |
+| **Connection** | through the relay (its address, encrypted end to end), or straight to this proxy (its address) |
+| **Signed in** | when, and how long ago |
+| **Ends** | how long is left without use; any use renews it |
+| **Limit** | 8 hours after sign-in, and how long is left |
+
+**+15 minutes** extends the session like the **+** beside the clock. **Sign out** ends it at once.
+
 ## Nothing is lost on a reload
 
 Weditor remembers where you were (list, open action, folds, collapsed files). Text you typed but did not save is kept in this tab and offered back with **Restore** / **Discard**; see [Commands and Triggers](editor). If the server is briefly unreachable the page retries by itself (2, 4, 8, 15, then 30 seconds, twelve attempts) and continues into the saved workspace. After the last attempt it asks for a new link. A draft lives in the server's memory: stopping and starting the listener keeps it, but it is lost after 10 minutes without activity, when the player disconnects, and when the proxy restarts — unless the administrator turned on the draft journal (`editor.drafts.journal: true`), which keeps open drafts in `.editor-drafts/` so they come back after a restart. A restored draft is an ordinary pending draft: Weditor says so, you review it, and it is refused if the file changed meanwhile. While you are using the page (it is visible and you have moved or typed in the last minute) your own draft is kept alive; a hidden or abandoned tab keeps nothing alive. After you sign in again the page tells you the draft is still open and how many minutes it has left.
 
-If you applied a draft that needs the console (a privileged action or a built-in file) and reload the page before running the command, the page shows the same command again and notices when the console confirms it.
+If you saved a draft that needs the console (one with console or backend actions) and reload the page before running the command, the page shows the same command again and notices when the console confirms it.
 
 If Weditor is open in a second tab of the same browser, both tabs show a note: they share the same drafts, so a change saved in one can conflict with the other. Nothing is synchronised; use one tab for editing.
 

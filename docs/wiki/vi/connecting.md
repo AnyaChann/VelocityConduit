@@ -12,13 +12,28 @@ Phiên đăng nhập sẽ hết hạn nếu bạn không hoạt động trong 30
 
 Khi phiên đã kết thúc, trang hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ danh sách Lệnh.
 
+## Phiên của bạn
+
+Nhấn vào tên bạn ở góc trên bên phải để xem phiên đăng nhập. Trên điện thoại, tên được rút gọn thành một chữ cái.
+
+| Dòng | Nội dung |
+|---|---|
+| tên của bạn | người chơi, kèm UUID, hoặc **Console** nếu liên kết được lấy từ console của proxy |
+| **Quyền** | xem, chỉnh sửa, hành động đặc quyền |
+| **Kết nối** | qua relay (kèm địa chỉ, mã hoá đầu cuối), hoặc thẳng tới proxy này (kèm địa chỉ) |
+| **Đăng nhập** | thời điểm đăng nhập và đã bao lâu |
+| **Kết thúc** | thời gian còn lại nếu bạn không dùng; mỗi lần dùng đều gia hạn |
+| **Giới hạn** | 8 giờ kể từ lúc đăng nhập, và thời gian còn lại |
+
+Nút **+15 phút** gia hạn phiên giống nút **+** cạnh đồng hồ. Nút **Đăng xuất** kết thúc phiên ngay.
+
 ## Tải lại trang không làm mất gì
 
 Weditor ghi nhớ trạng thái làm việc của bạn, bao gồm danh sách đang xem, hành động đang mở, các mục đã thu gọn và những file đã gấp lại. Nội dung bạn đã nhập nhưng chưa lưu được giữ trong tab này và được đề xuất lại với hai lựa chọn **Khôi phục** / **Bỏ**; xem [Lệnh và Trigger](editor). Nếu kết nối tới máy chủ tạm thời bị gián đoạn, trang sẽ tự thử kết nối lại sau 2, 4, 8, 15 rồi 30 giây (tối đa 12 lần). Khi kết nối thành công, Weditor mở lại đúng không gian làm việc đã lưu. Sau lần thử cuối, trang sẽ yêu cầu một liên kết mới.
 
 Bản nháp được lưu tạm trong bộ nhớ của máy chủ: dừng rồi mở lại máy chủ web vẫn giữ bản nháp, nhưng bản nháp sẽ mất sau 10 phút không hoạt động, khi người chơi ngắt kết nối, và khi proxy khởi động lại. Ngoại lệ là khi quản trị viên bật nhật ký bản nháp (`editor.drafts.journal: true`): khi đó các bản nháp đang mở được lưu trong `.editor-drafts/` và được khôi phục sau khi khởi động lại. Bản nháp được khôi phục là một bản nháp chờ xử lý bình thường: Weditor báo cho bạn biết, bạn xem lại nó, và nó sẽ bị từ chối nếu file đã thay đổi trong lúc đó. Trong lúc bạn đang dùng trang (trang đang hiển thị và bạn đã di chuột hoặc nhập trong phút vừa qua), bản nháp của bạn được giữ cho khỏi hết hạn; một tab bị ẩn hoặc bị bỏ quên thì không. Sau khi đăng nhập lại, trang cho biết bản nháp vẫn còn mở và còn bao nhiêu phút.
 
-Nếu bạn đã áp dụng một bản nháp cần xác nhận trong console (có hành động đặc quyền, hoặc sửa file đi kèm plugin) rồi tải lại trang trước khi chạy lệnh xác nhận, trang sẽ hiển thị lại đúng lệnh đó và tự nhận ra khi console đã xác nhận.
+Nếu bạn đã lưu một bản nháp cần xác nhận trong console (có hành động console hoặc backend) rồi tải lại trang trước khi chạy lệnh xác nhận, trang sẽ hiển thị lại đúng lệnh đó và tự nhận ra khi console đã xác nhận.
 
 Nếu Weditor được mở ở hai tab của cùng một trình duyệt, cả hai tab đều hiển thị một ghi chú: chúng dùng chung các bản nháp, nên thay đổi lưu ở tab này có thể xung đột với tab kia. Không có gì được đồng bộ giữa hai tab; hãy chỉ chỉnh sửa trong một tab.
 

@@ -230,7 +230,7 @@ against mixing a proxy-wide event with others, the condition builder, Chat editi
    The `when` rule (`event:<id>`, `capability:<name>`, `context:player|proxy`, joined with `&`) decides when the
    editor shows it and when the parser accepts it.
 2. `editor/TriggerSchema`: add the key to `Field` and give it a presentation in `presentation(...)`: label, control
-   kind, placeholder, help and **group**. Use an existing group (`Where it runs`, `Timing`, `Per-player limits`,
+   kind, placeholder, help and **group**. Use an existing group (`Event details`, `Timing`, `Per-player limits`,
    `Only when`, `After it runs`) or add one to `GROUP_ORDER` and `groupHelp`.
 3. `triggers/TriggerFactory` and `Trigger`: parse it and use it at runtime.
 

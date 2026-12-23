@@ -2,31 +2,18 @@
 
 The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`. It exists only in Weditor; the in-game chat editor and the console do not offer it.
 
-## Sign-in
-
-The tab opens with who is using Weditor and how long this session lasts. It is read only: nothing there is written to `config.yaml`.
-
-| Row | Shows |
-|---|---|
-| Signed in as | the proxy console, or a player (with their UUID) |
-| Permissions | view, edit, privileged actions |
-| Connection | through the relay (its address, encrypted end to end), or to this proxy's listener (its address) |
-| Signed in | when, and how long ago |
-| Session ends | how long is left if the page is not used; any use renews it |
-| Sign-in limit | 8 hours after sign-in, and how long is left |
-
-**+15 minutes** extends the session like the **+** beside the clock; **Sign out** ends it at once.
-
 ## Supported settings
 
-| YAML path | Allowed values | Default |
-|---|---|---|
-| `state.prune-after` | `off`, or a duration of at least `1d` | `off` |
-| `chain.max-depth` | 1–32 | 8 |
-| `chain.max-runs` | 1–500 | 32 |
-| `chain.retries` | 0–10 | 3 |
-| `chain.retry-delay` | 100ms–5m | 1s |
-| `editor.backups.max-per-file` | 1–100 (zero is not allowed) | 20 |
+| Setting | YAML path | Allowed values | Default |
+|---|---|---|---|
+| Default language | `language.default` | a language the plugin has: `en`, `vi`, or one you added | `en` |
+| Follow the player's client language | `language.follow-client` | on or off | on |
+| Player-state pruning | `state.prune-after` | `off`, or a duration of at least `1d` | `off` |
+| Maximum chain depth | `chain.max-depth` | 1–32 | 8 |
+| Maximum runs per chain | `chain.max-runs` | 1–500 | 32 |
+| Chain retries | `chain.retries` | 0–10 | 3 |
+| Retry delay | `chain.retry-delay` | 100ms–5m | 1s |
+| Backups per file | `editor.backups.max-per-file` | 1–100 (zero is not allowed) | 20 |
 
 Each field shows its description, the current value, the default and the allowed range. A key that is absent from the file uses its default; the tab says so instead of pretending the default is written in the file.
 
@@ -42,7 +29,7 @@ If `config.yaml` changed on disk after you opened the tab, the review is refused
 
 ## Why editor.web.* is read-only
 
-The **Web editor connection & security** group shows every `editor.web.*` value for reference only. Changing the bind address, port, public URL, session timings or trusted proxies from the browser could cut off the very session making the change or weaken its security. The server rejects such changes even when the request does not come from this page.
+The **Web editor connection and security** group shows every `editor.web.*` value for reference only. Changing the bind address, port, public URL, session timings or trusted proxies from the browser could cut off the very session making the change or weaken its security. The server rejects such changes even when the request does not come from this page.
 
 To change these values:
 
@@ -52,5 +39,6 @@ To change these values:
 
 ## Not here on purpose
 
+- The **Integrations** group shows the proxy and the other plugins this one can use, and their state. Whether one is used is set in `config.yaml`; see [Integrations](integrations).
 - `settings.useLegacyColours` is deprecated and ignored. Message format is detected per message; see [Message formats](text-formats).
 - Commands and triggers are edited in their own tabs, never from Configs.

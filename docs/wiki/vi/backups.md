@@ -6,13 +6,14 @@ Các thao tác bật hoặc tắt lệnh và trigger cũng dùng chung cơ chế
 
 ## Thẻ Sao lưu
 
-- Chọn một file để xem lịch sử các bản sao lưu. Bản mới nhất được hiển thị trước.
-- Mở một bản sao lưu để xem nội dung tại thời điểm đó và đối chiếu với file hiện tại.
-- **Ghim** một bản sao lưu để nó không bị dọn dẹp tự động. Với từng file, nếu số bản sao lưu chưa ghim vượt quá giới hạn `editor.backups.max-per-file`, plugin sẽ xoá các bản cũ nhất trước. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
+- Chọn một file để xem lịch sử của nó: file như hiện tại, rồi tới các phiên bản đã lưu, mới nhất ở trên.
+- Chọn một phiên bản để xem việc khôi phục nó sẽ thay đổi gì. Chỉ xem thì không có gì thay đổi.
+- **Ghim** một phiên bản để nó không bị dọn tự động. Khi một file có nhiều phiên bản hơn `editor.backups.max-per-file`, tính cả các phiên bản đã ghim, những phiên bản cũ nhất chưa ghim sẽ bị xoá. Phiên bản đã ghim thì không bao giờ bị xoá tự động. Trong chat hoặc console: `/velocityconduit editor backups pin <id>` và `unpin <id>`.
+- **Xoá** bỏ hẳn một phiên bản đã lưu. File hiện tại không thay đổi, và phiên bản đã ghim phải được bỏ ghim trước.
 
 ## Khôi phục
 
-Việc khôi phục không bao giờ được áp dụng trực tiếp từ trình duyệt. Trang sẽ yêu cầu máy chủ cấp một mã dùng một lần, và bạn xác nhận bằng lệnh được hiển thị trong console hoặc chat của proxy. File hiện tại được sao lưu trước khi khôi phục, nên chính việc khôi phục cũng có thể được hoàn tác.
+**Khôi phục phiên bản** không ghi gì từ trình duyệt. Trang hiển thị một lệnh dùng một lần, và bạn xác nhận việc khôi phục bằng cách chạy lệnh đó trong console của proxy hoặc trong chat. File hiện tại được sao lưu trước khi khôi phục, nên chính việc khôi phục cũng có thể được hoàn tác.
 
 ## Thiết lập liên quan
 

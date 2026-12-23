@@ -4,13 +4,14 @@ Every save made by the editor first copies the target file into a `.editor-backu
 
 ## The Backups tab
 
-- Pick a file to see its timeline of snapshots, newest first.
-- Open a snapshot to preview its content and compare it with the current file.
-- **Pin** a snapshot to keep it from automatic cleanup. Unpinned snapshots beyond `editor.backups.max-per-file` are pruned, oldest first, per file. From chat or the console: `/velocityconduit editor backups pin <id>` and `unpin <id>`.
+- Choose a file to see its history: the file as it is now, then its saved versions, newest first.
+- Choose a version to see what restoring it would change. Looking changes nothing.
+- **Pin** a version to keep it from the automatic cleanup. When a file has more versions than `editor.backups.max-per-file`, pinned ones counted, the oldest versions without a pin are deleted. A pinned one never is. From chat or the console: `/velocityconduit editor backups pin <id>` and `unpin <id>`.
+- **Delete** removes one saved version for good. The current file does not change, and a pinned version has to be unpinned first.
 
 ## Restoring
 
-A restore is never applied from the browser. The page asks the server for a one-time code, and you confirm it in the proxy console or chat with the command shown. The current file is backed up before the restore, so a restore can itself be undone.
+**Restore version** writes nothing from the browser. The page shows a one-time command, and you confirm the restore by running it in the proxy console or in chat. The current file is backed up before the restore, so a restore can itself be undone.
 
 ## Related settings
 

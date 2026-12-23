@@ -23,7 +23,7 @@ Nếu không mở được trang hoặc liên tục bị từ chối, hãy chạ
 Với hầu hết thao tác chỉnh sửa, thay đổi chỉ có hiệu lực sau khi bạn hoàn tất quy trình gồm các bước sau:
 
 1. **Sửa**: thay đổi một trường, một hành động hoặc một thiết lập. Thay đổi được giữ trong một bản nháp riêng; chưa có gì được chạy và chưa có file nào bị ghi.
-2. **Lưu**: nhấn **Lưu** trên thanh bản nháp, hoặc `Ctrl+S` (`⌘S` trên Mac). Máy chủ sẽ kiểm tra bản nháp, tạo bản sao lưu rồi mới ghi nội dung vào file. Sau đó, plugin tải lại cấu hình. Nếu bước tải lại thất bại, file sẽ được khôi phục về trạng thái trước khi lưu. Thanh bản nháp cho biết có bao nhiêu thay đổi đang chờ, và nút duy nhất của nó nói rõ việc sẽ làm: **Lưu**; **Lấy mã console** khi thay đổi này phải được xác nhận trong console (file mặc định đi kèm plugin, file viết tay, hoặc một hành động console); hoặc nút **Lưu** bị tắt, cạnh đó là **Sửa N lỗi trước**, bấm vào sẽ mở danh sách lỗi. Nếu bản nháp có lỗi, Weditor sẽ không cho lưu. Cảnh báo không chặn việc lưu; thông báo sau khi lưu sẽ nêu rõ chúng.
+2. **Lưu**: nhấn **Lưu** trên thanh bản nháp, hoặc `Ctrl+S` (`⌘S` trên Mac). Máy chủ sẽ kiểm tra bản nháp, tạo bản sao lưu rồi mới ghi nội dung vào file. Sau đó, plugin tải lại cấu hình. Nếu bước tải lại thất bại, file sẽ được khôi phục về trạng thái trước khi lưu. Thanh bản nháp cho biết có bao nhiêu thay đổi đang chờ, và nút duy nhất của nó nói rõ việc sẽ làm: **Lưu**; **Lấy mã console** khi định nghĩa có hành động console hoặc backend nên phải được xác nhận trong console; hoặc nút **Lưu** bị tắt, cạnh đó là **Sửa N lỗi trước**, bấm vào sẽ mở danh sách lỗi. Nếu bản nháp có lỗi, Weditor sẽ không cho lưu. Cảnh báo không chặn việc lưu; thông báo sau khi lưu sẽ nêu rõ chúng.
 3. **Xem lại** (tuỳ chọn): **Xem thay đổi** hiển thị kết quả kiểm tra tính hợp lệ, danh sách thay đổi và bản diff chính xác, kèm nút **Xác nhận & áp dụng** để lưu ngay từ đó.
 
 Lệnh và trigger có bản nháp riêng, mở song song: thay đổi một trigger không đụng tới bản nháp của lệnh. Thanh bản nháp cho thấy bản nháp của thẻ bạn đang xem, còn thẻ kia có một chấm khi bản nháp của nó có thay đổi chưa lưu. Nếu bạn sửa một lệnh khác trong khi bản nháp lệnh chưa được lưu (hoặc một trigger khác khi bản nháp trigger chưa được lưu), Weditor sẽ hỏi: **Lưu rồi tiếp tục**, **Bỏ rồi tiếp tục** hoặc **Ở lại**.
@@ -43,7 +43,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 ## Đọc tiếp
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.
-- [Thẻ Cấu hình](configs): phiên đăng nhập và các thiết lập `config.yaml` được hỗ trợ.
+- [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.
 - [Kết nối](connecting): hết phiên, kết nối lại và lệnh kiểm tra kết nối.

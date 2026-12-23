@@ -1,42 +1,65 @@
 # Commands and Triggers
 
-The **Commands** and **Triggers** tabs share one layout: an Explorer on the left and the selected definition on the right.
+The **Commands** and **Triggers** tabs share one layout: the Explorer with your files on the left, the page of the selected definition on the right.
 
-On a phone or in a narrow window (up to 820 px) the list and the definition are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens an action's move, copy and remove buttons sit in the **⋯** menu at the end of its row.
+On a phone or in a narrow window (up to 820 px) the list and the page are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens the buttons that move, copy and remove an action, a step or a subcommand are in the **⋯** menu at the end of its row.
 
 ## Explorer
 
-- Definitions are grouped by YAML file. Use the search box (press `/`) to filter by name, type, summary or file.
-- Beside a folder or file you can add a definition, add a YAML file, rename or delete a file, or open its backups.
-- To rename or delete **one definition**, select it and use **Rename** or **Delete** in the **⋯** menu beside its enable switch. Either one only stages a draft: the draft bar shows what changes, and nothing is written until you Review and Save. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
-- The badge on a row shows its source: **editor** (created by the editor), **default** (a bundled default file) or **manual** (a hand-written file). All three can be edited. Renaming or deleting a default or manual file asks you to confirm first.
-- **On a Windows server** a file the editor creates shows as **manual**, and renaming or deleting it asks you to confirm. The editor can tell its own files from hand-written ones only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
+- Definitions are grouped by YAML file. The search box (press `/`) filters by name, type, summary or file; a type is found by its name on the page or by its id in the YAML.
+- The buttons above the list hide the Explorer, fold all files, export everything, import YAML and add a YAML file.
+- On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file and opens its backups.
+- To rename or delete **one definition**, select it and use the **⋯** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
+- The tag on a file says where the file comes from: **Weditor** (made in this editor), **default** (the file that comes with the plugin) or **by hand** (written outside the editor). All three are edited the same way. Renaming a default or hand-written file asks you to confirm first. Deleting one also needs a one-time command in the proxy console, and a deleted default file is not made again.
+- **On a Windows server** a file made in the editor is tagged **by hand**, and is renamed or deleted with the same questions as a hand-written one. The editor can tell its own files from others only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
+
+## A definition's page
+
+| Tab | What it holds |
+|---|---|
+| **What it does** | The settings and the actions. This is where you edit. |
+| **Try it** | A [dry run](#dry-run) for a player you describe. |
+| **Recent runs** | For a trigger: [what happened to it lately](#recent-runs). |
+| **Links** | The definitions it starts; for a trigger also those that start it, with a map of the whole chain. See [Trigger chains](chains). |
+
+A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the top then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
+
+The **Enabled** switch does not wait for a save: it takes effect at once. It is refused while anyone has an unsaved draft for the same file.
 
 ## A command
 
-- The type picker decides which fields the form shows. Required fields are marked with an asterisk.
-- A `sequence` command has an **Actions** list. Add, edit, copy, reorder or remove blocks; actions run from top to bottom.
-- A `console_command` command keeps ordered **Steps** and may group one level of **Subcommands**.
+- **Command** holds the type, the line players type, the aliases, the permission and the sound, then the fields of the chosen type. A required field is marked with an asterisk.
+- **Actions** is there for the type **Sequence** (`sequence`): add, edit, copy, reorder or remove actions; they run from top to bottom. For **Console steps** (`console_command`) it lists the steps, which run in order.
+- **Subcommands** holds one level of subcommands, each with its own type and fields. A command of any type can have them.
+- A field that the chosen type does not use stays in the file and is listed on the page. It is used again when you change the type back.
 
 ## A trigger
 
-1. **When this trigger runs** — choose one or more events, then add only the limits you need: servers, timing, per-player limits and conditions.
-2. **What it does** — build the primary action list. The `on_failure` and `on_error` tabs hold the handler lists.
-3. **After it runs** — start other triggers once every action has finished.
+1. **When it runs**: under **Starts when**, choose one or more events, then add only the limits you need: details of the event, timing, per-player limits and **Only when**.
+2. **Actions**: what the trigger does, from top to bottom. The tabs above the list, **On failure** and **On error** (`on_failure` and `on_error` in the YAML), hold what to do when an action fails or breaks with an error.
+3. **After it runs**: the triggers to start once every action has finished.
 
-> Conditions are a gate. When they are false nothing runs, not even `on_failure`.
+### Only when
+
+The conditions of a trigger read as one sentence, *Runs only if …*. **+ Condition** adds a condition, **+ Group of alternatives** a group in which one is enough, and **+ Group that must all hold** a group in which all must hold. Groups can stand inside groups.
+
+Under them, **Would it run for** checks the conditions for a player who is online now. Nothing runs; each condition shows whether it holds.
+
+> Conditions are a gate. While they do not hold nothing runs, not even **On failure**.
 
 ## Preview
 
-The preview is descriptive only. It never sends a message, plays a sound or runs a command. Cards are labelled **raw** (the exact configured text) or **rendered** (an approximate display), and message fields show the format the server detected. See [Message formats](text-formats).
+**Preview**, below the actions, draws what the player gets: the messages, titles, action bars, boss bars and sounds. Its switch chooses **Rendered** (roughly as in the game) or **Raw** (exactly the text in the file). A step that acts on the server is only described: the preview never sends a message, plays a sound or runs a command. A message field also names the format the server detected. See [Message formats](text-formats).
 
 ## Validation
 
-Problems found by the server are listed in Review and marked on the related field. A draft with errors cannot be applied. Drafts that contain privileged console or backend actions need the one-time `/velocityconduit weditor apply <code> confirm` command in the proxy console.
+The problems the server finds are listed under **Review changes** and marked on their fields. Select a problem to go to its field. A draft with errors cannot be saved.
+
+A definition with console or backend actions is saved from the console. The **Save** button then reads **Get the console code** and shows a one-time command, `/velocityconduit weditor apply <code> confirm`, to run in the proxy console or in chat.
 
 ## Dry run
 
-**Dry run** shows what would happen, without anything happening: nothing runs, nothing is sent, nothing is saved. Open it at the end of a trigger's or a command's page. It uses your unsaved changes to that definition when you have some, otherwise the definition as saved.
+A dry run shows what would happen, without anything happening: nothing runs, nothing is sent, nothing is saved. It is the **Try it** tab of a command's or a trigger's page. It uses your unsaved changes to that definition when you have some, otherwise the definition as saved.
 
 ### A trigger
 
@@ -45,7 +68,9 @@ Problems found by the server are listed in Review and marked on the related fiel
 3. Open **More facts** only when the trigger reads them: the login method, how many players are online, a first visit. A `first_join` event is always a first visit.
 4. Press **Dry run**.
 
-The result says whether the trigger **would run**, then each check (the event, the conditions) and the actions that would run.
+The result says whether the trigger **would run**, then lists each check (the event, the conditions) and what it would do.
+
+When only another trigger starts this one, the tab names the triggers that do. Dry run one of those to see the whole chain.
 
 ### A command
 
@@ -57,14 +82,15 @@ The line is read exactly as the proxy reads it, so the result shows which argume
 
 ### Reading the result
 
+At the top, **Would run**, **Would not run** or **Cannot tell from these facts** sums it up. Below it, each check is a sentence with a mark:
+
 | Mark | Meaning |
 |---|---|
-| **pass** / **fail** | the check holds, or does not, for what you assumed |
-| **would run** | this action would run |
-| **unknown** | a fact is missing; the line under it names what is still to assume |
-| **not simulated** | something a dry run cannot tell |
+| ✓ | it holds for what you assumed |
+| ✕ | it does not hold |
+| ? | a fact is missing; the line under it names what is still to assume |
 
-Not simulated are console and backend commands, a move to another server, and the facts a dry run cannot assume: the time, a random draw, a variable. At the top, **Would run**, **Would not run** or **Cannot tell from these facts** sums it up. Placeholders other than a command's own arguments are filled only when it really runs.
+**What it would do** lists the actions in order; the actions of a trigger that one of them starts are shown inside its row. An action tagged **not simulated** is one a dry run does not do, so it cannot tell what comes of it: a console or backend command, or a move to another server. The time, a random draw and a variable cannot be assumed either. Cooldowns and run limits are not checked. Placeholders other than a command's own arguments are filled only when it really runs.
 
 ### From chat or the console
 
@@ -77,11 +103,11 @@ Not simulated are console and backend commands, a move to another server, and th
 
 ## Recent runs
 
-A trigger's page ends with **Recent runs**: what happened to it lately, newest first. Each line says whether it **ran**, was **skipped** (with the reason: the condition that did not hold, as you wrote it; the cooldown; `once` / `max_times` used up; a server move that `from` / `to` did not ask for), **failed** (which action, and why) or had its chain **stopped**, for which player and on which event. The same decision repeated is one line with a count; hover the time to see when it first and last happened. With nothing recorded, the section says whether the trigger is loaded at all and which events it waits for.
+The **Recent runs** tab of a trigger shows what happened to it lately, newest first. Each line says whether it **ran**, was **skipped** (with the reason: the condition that did not hold, as you wrote it; the cooldown; `once` / `max_times` used up; a server move that `from` / `to` did not ask for), **failed** (which action, and why) or had its chain **stopped**, for which player and on which event. The same decision repeated is one line with a count; hover the time to see when it first and last happened. With nothing recorded, the tab says whether the trigger is loaded at all and which events it waits for.
 
 A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
-It is fetched when you open the section and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
+It is fetched when you open the tab and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
 
 ## The Wiki beside the editor
 
@@ -93,8 +119,8 @@ The book button in the top bar, or **F1**, opens the Wiki in a window over Wedit
 
 ## Export and import
 
-**Export** and **Import** (Explorer header) move definitions, files and whole sets between servers as YAML. See [Export and import](import-export).
+Definitions, files and whole sets move between servers as YAML: **Export** is in the **⋯** menu of a definition and of a file, **Export everything as a bundle** and **Import YAML** are above the list. See [Export and import](import-export).
 
 ## Recovered text
 
-Text you typed but did not save is kept in this browser tab. After a reload, a crash or signing in again, Weditor offers it back with **Restore** or **Discard**; nothing is applied on its own. A field whose saved value changed in the meantime is not overwritten: its text is shown so you can copy it. Closing the tab, signing out, applying or discarding the draft clears it.
+Text you typed but did not save is kept in this browser tab. After a reload, a crash or signing in again, Weditor offers it back with **Restore** or **Discard**; nothing is applied on its own. A field whose saved value changed in the meantime is not overwritten: its text is shown so you can copy it. Closing the tab, signing out, saving or discarding the draft clears it.

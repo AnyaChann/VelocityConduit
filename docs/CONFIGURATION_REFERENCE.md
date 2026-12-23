@@ -646,9 +646,12 @@ Permission: `velocityconduit.admin`
 - `/velocityconduit weditor status`: show the listener state, address, session count, and time remaining before idle shutdown.
 - `/velocityconduit weditor check`: print a read-only checklist of the connection settings (enabled, effective URL, bind class, port, listener state, time left), hints for known bad combinations and a one-request self-check of the running listener. It needs the permission to open the listener and never prints a token. Players also get a **Check** button on `status`.
 - `/velocityconduit weditor import <code> confirm`: the console or chat step that applies an **import plan** containing privileged console or backend actions (see *Import and export* below). Like `weditor apply`, the code is one-time and the person running it needs `velocityconduit.editor.privileged`.
-- `/velocityconduit weditor apply <code> [confirm]`: the **only** path that writes a web edit to disk. An ordinary managed edit
-  applies directly from the browser, but a built-in default target or a draft with a privileged console action is never applied
-  from the browser: the UI returns a one-time code and the operator runs `/velocityconduit weditor apply <code> confirm` in the console or chat.
+- `/velocityconduit weditor apply <code> confirm`: the console or chat step that saves a draft whose definition has a privileged console or
+  backend action. Weditor shows this command with its one-time code instead of saving; without `confirm` the command only shows what would be
+  saved. Every other draft, whichever file it is in, is saved from the browser.
+- `/velocityconduit weditor delete <code> confirm`: the console or chat step that deletes a default or hand-written YAML file which someone asked
+  to delete in Weditor.
+- `/velocityconduit weditor restore <code> confirm`: the console or chat step that restores the saved version someone chose in Weditor's **Backups** tab.
 
 ### In-game (chat) editor
 
@@ -669,13 +672,14 @@ Permission: `velocityconduit.admin`
 - **Flow**: `/velocityconduit editor flow <command|trigger> <name>` (or a `[Flow]` button) draws the stages of a definition (`WHEN → IF → DO` for a trigger, `TYPES → DO` for a command), the triggers that start it (`FROM`) and the ones it starts (`NEXT`, from `then` and `run_trigger`). A link that would not carry a run says why. It reads the saved YAML, opens no draft and runs nothing.
 - **Review and apply**: every change goes into one **draft** per admin (discarded after 10 idle minutes or on disconnect). After an edit the screen shows what changes, `No problems found.` or the warnings, and `[Apply] [Discard]`; `[Keep editing]` returns to the definition so several changes can be made before one Apply. `[Diff]`, `[Flow]` and, for triggers, `[Dry run]` show the draft without executing anything. A destructive change, or one with a privileged action, asks twice (`[Review]` then `[Apply]`). `/velocityconduit editor review` re-checks a draft that was left open.
 - **Safety**: nothing is written until Apply. Apply validates the exact bytes, copies the file into `.editor-backups/`, reloads and rolls back if the reload is rejected. Every Apply, Discard and Review button carries a one-time token bound to the admin, the draft and its revision, and permissions are re-checked on every click.
-- **Backups**: `/velocityconduit editor backups` browses retained snapshots per file and restores one through the same checks.
+- **Backups**: `/velocityconduit editor backups` browses the saved versions of each file and restores one through the same checks.
 
 ### Web editor (`editor.web`)
 
-The web editor is **off by default** and binds to loopback (`127.0.0.1`). Setting `editor.web.enabled: true` permits its use but
-does not open a port automatically: the listener starts only when an authorized actor runs `/velocityconduit weditor start`.
-It automatically closes after `editor.web.idle-timeout` (default `30m`) without authenticated browser activity, or earlier
+`editor.web.enabled: true` (as in the `config.yaml` the plugin ships; without the key it is off) permits the web editor but opens nothing by
+itself: it starts only when an authorized actor runs `/velocityconduit weditor`. With `mode: relay` (the default) no port is opened at all, see
+*Weditor without a port* below; the rest of this section is about the listener of `mode: local`, which binds to loopback (`127.0.0.1`).
+The listener automatically closes after `editor.web.idle-timeout` (default `30m`) without authenticated browser activity, or earlier
 when `/velocityconduit weditor stop` is run, `editor.web.enabled: false` is loaded, the active bind/port changes, or the proxy shuts down.
 The former `/velocityconduit web` root remains as a backwards-compatible alias (including `off` as an alias for `stop`).
 `editor.web.bind` is `auto` by default: `127.0.0.1` on a normal machine, and `0.0.0.0` when the proxy runs inside a container (Docker, Podman, Kubernetes; detected from `/.dockerenv`, `/run/.containerenv`, `KUBERNETES_SERVICE_HOST` and `/proc/1/cgroup`, overridable with `-Dvelocityconduit.container=true|false`), because a published container port cannot reach a loopback-only listener. In that case no `public-base-url` is required, the printed URL is `http://localhost:<port>`, and Host/Origin checks still accept only loopback names and the configured public URL. Publish the port to the host's loopback (`-p 127.0.0.1:38123:38123`) so it is not exposed on the network. `weditor check` says when this applies.
@@ -705,13 +709,12 @@ Weditor shows **Not encrypted** in its top bar. Prefer an HTTPS `public-base-url
 `X-Forwarded-For` header may be used as the rate-limit key; by default the header is ignored and the direct client address is used, so a
 client cannot raise its own rate-limit budget by spoofing it.
 A browser session begins only when an authorized actor opens the one-time link printed by `/velocityconduit weditor`; the link is single-use and expires, and the browser
-session is short-lived. The UI lists Commands and Triggers with an inert visual preview, edits action blocks in a
-detached draft, and never writes a file or reloads config by itself — changes reach disk only through
-`/velocityconduit weditor apply <code>`. The block editor covers both sequence Commands and Trigger Actions; a non-sequence
-Command is edited through its type-aware field form (the `/form` and `/field` routes). A permitted editor can also start a
-new Command or Trigger with the **Add** button: the definition is created in the detached draft (never written), a new
-trigger must name a starting event, and the new definition then opens in its editor for the usual Review & apply flow. Preview cards are labelled `raw`
-(the exact configured text) or `rendered` (an approximate, display-only view of recognized formatting). Where applicable, Weditor also shows the server-detected **Legacy**, **Raw**, or **MiniMessage** format. A preview never runs an action. The **Wiki** tab holds short, offline guides packaged with the plugin, and the language selector in the top bar switches the Weditor language (see [M13a/M13b](M13AB_I18N_WIKI.md)). English and Vietnamese are bundled; to add a language, place `lang/<code>.yml` (a translated copy of the bundled `en.yml`, with `meta.name`) in the plugin data folder and run `/velocityconduit reload`. A file named like a bundled language overrides only the keys it contains, untranslated messages fall back to English, and problems in these files are reload warnings. Translated Wiki pages go to `lang/wiki/<code>/<page>.md`. The same language files translate the plugin's own chat and console replies (`/velocityconduit`, the chat editor, `weditor`, `reload`, `state`, `debug`): `language.default` in `config.yaml` (default `en`) is the console's language and the fallback, and with `language.follow-client: true` (the default) each player sees their Minecraft client language when it is available. Your own command and trigger messages are never translated. The service refuses a non-loopback bind unless `editor.web.public-base-url` is set
+session is short-lived. The UI lists Commands and Triggers by file. The page of a definition has the tabs **What it does** (its settings and
+actions), **Try it** (a dry run), **Recent runs** (triggers) and **Links**. Edits go into a detached draft, one for Commands and one for
+Triggers per person. **Save** checks the draft, backs the file up, writes it, reloads, and puts the file back if the reload fails; a definition
+with a privileged console or backend action is saved with the one-time `/velocityconduit weditor apply <code> confirm` instead. A permitted editor
+adds a Command or Trigger with **+** on a file: the definition starts in the draft and switched off, and a new trigger must name a starting event.
+The preview has a switch: **Rendered** (an approximate, display-only view of recognized formatting) or **Raw** (the exact configured text). Where applicable, Weditor also shows the server-detected **Legacy**, **Raw**, or **MiniMessage** format. A preview never runs an action. The **Wiki** tab holds short, offline guides packaged with the plugin, and the language selector in the top bar switches the Weditor language (see [M13a/M13b](M13AB_I18N_WIKI.md)). English and Vietnamese are bundled; to add a language, place `lang/<code>.yml` (a translated copy of the bundled `en.yml`, with `meta.name`) in the plugin data folder and run `/velocityconduit reload`. A file named like a bundled language overrides only the keys it contains, untranslated messages fall back to English, and problems in these files are reload warnings. Translated Wiki pages go to `lang/wiki/<code>/<page>.md`. The same language files translate the plugin's own chat and console replies (`/velocityconduit`, the chat editor, `weditor`, `reload`, `state`, `debug`): `language.default` in `config.yaml` (default `en`) is the console's language and the fallback, and with `language.follow-client: true` (the default) each player sees their Minecraft client language when it is available. Your own command and trigger messages are never translated. The service refuses a non-loopback bind unless `editor.web.public-base-url` is set
 and HTTPS, `allow-lan-http` is on (with no public URL), or `allow-insecure-http` is on (with an `http://` one); that URL must be a root URL with no path (e.g. `https://mc.example.com`), because the UI loads root-absolute
 assets and `/api` from the site root — a URL with a path is refused with a warning and the default loopback URL is used.
 It validates the HTTP `Host` header against the addresses it actually serves. State-changing API calls
@@ -725,7 +728,7 @@ M10-specific proxy scenarios and current real-browser acceptance are not documen
 
 `state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
 
-Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. The **Enabled** switch is the exception: when the file differs from its newest backup only in `enabled:` lines, no new backup is taken (that one already holds the state before the switches), and a rejected reload restores the previous bytes from memory. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`); the oldest backups for that file are pruned first and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
+Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. The **Enabled** switch is the exception: when the file differs from its newest backup only in `enabled:` lines, no new backup is taken (that one already holds the state before the switches), and a rejected reload restores the previous bytes from memory. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`; pinned ones count); above that, the oldest backups of that file without a pin are deleted, and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
 
 ### Connecting, session lifetime and recovery (M15c, M15d)
 
@@ -762,7 +765,7 @@ Both move only Commands and Triggers YAML; no new setting and no new permission.
 | | Export | Import |
 |---|---|---|
 | Permission | `velocityconduit.editor` (browse); the chat/console form writes a file and needs `velocityconduit.editor.edit` | `velocityconduit.editor.edit`; privileged content also needs `velocityconduit.editor.privileged` and is applied only with a console code |
-| Weditor | Export on a definition, a trigger with its chain, a file, or everything (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import** in the Explorer header: file, pasted YAML or `.zip` |
+| Weditor | **Export** in the ⋯ menu of a definition (a trigger also with its chain) or of a file; **Export everything as a bundle** above the list (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import YAML** above the list: file, pasted YAML or `.zip` |
 | Chat / console | `/velocityconduit editor export definition|file|chain|all …` writes into `plugins/velocityconduit/exports/` (newest 20 kept) | put the file in `plugins/velocityconduit/imports/`, then `editor import <file>`, `show [n]`, `resolve <n> skip|import|replace|rename [name]`, `review`, `confirm <token>`, `cancel` |
 | Reads / writes | stored files only; never changes them | nothing is written before Review and Apply |
 
