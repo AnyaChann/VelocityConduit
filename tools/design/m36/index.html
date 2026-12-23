@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M36 mockup · Weditor detail page</title>
+<!-- M36a: a clickable mockup, not Weditor. It borrows the real stylesheet for its colours, type and theme switch, and
+     draws the proposed detail page on top with its own m36.css. Served by the dev mock server at /design/m36/. -->
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/design/m36/m36.css">
+</head>
+<body class="m36">
+  <div class="m-demo" id="demo"></div>
+  <header class="m-top">
+    <button class="m-icon m-back" id="back" type="button" aria-label="Back to the list">&#8592;</button>
+    <span class="m-logo">VC</span>
+    <strong class="m-brand">VelocityConduit</strong>
+    <span class="m-crumb" id="crumb"></span>
+    <span class="m-grow"></span>
+    <button class="m-icon" id="theme" type="button" aria-label="Theme">&#9680;</button>
+    <button class="m-account" id="account" type="button"><span class="m-avatar">P</span><span class="m-account-name">player 069f3c1a</span></button>
+  </header>
+  <div class="m-shell">
+    <nav class="m-nav" id="nav"></nav>
+    <aside class="m-list" id="list"></aside>
+    <main class="m-detail" id="detail"></main>
+  </div>
+  <div class="m-bar" id="bar"></div>
+  <nav class="m-bottom" id="bottom"></nav>
+  <script src="/design/m36/m36.js"></script>
+</body>
+</html>

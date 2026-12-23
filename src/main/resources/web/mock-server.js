@@ -1211,6 +1211,16 @@ http.createServer(function (req, res) {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache, must-revalidate" });
     return res.end(payload);
   }
+  // M36a: the design mockup, from tools/design/m36 (development only; the plugin serves no such path)
+  var design = /^\/design\/m36\/(index\.html|m36\.css|m36\.js)$/.exec(p === "/design/m36/" ? "/design/m36/index.html" : p);
+  if (design) {
+    return fs.readFile(path.join(__dirname, "..", "..", "..", "..", "tools", "design", "m36", design[1]), function (err, data) {
+      if (err) return send(res, 404, "not found");
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(design[1])] || "text/plain", "Cache-Control": "no-cache",
+        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" });
+      res.end(data);
+    });
+  }
   // M22: the page script files, the same names WebServer serves
   if (/^\/js\/[a-z][a-z0-9-]{0,40}\.js$/.test(p)) STATIC[p] = p.slice(1);
   var localized = localizedFile(p);
