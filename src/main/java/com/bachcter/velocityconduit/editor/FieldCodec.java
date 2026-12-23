@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.editor;
 
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
+import com.bachcter.velocityconduit.editor.schema.FieldSpec;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
@@ -107,6 +108,15 @@ public final class FieldCodec {
       }
 
       return Optional.of(new ArrayList<>(items));
+   }
+
+   /**
+    * Whether a change found by {@link #encode} empties an optional field, so the field is taken out instead of being
+    * stored as {@code ""}: the parser reads a blank optional text as absent and refuses a blank number, switch or
+    * duration. A required field keeps its empty value, and the parser reports it.
+    */
+   static boolean empties(FieldSpec spec, Object submitted) {
+      return (spec == null || !spec.required()) && submitted instanceof String text && text.isBlank();
    }
 
    private static Optional<Object> structured(String field, FieldKind kind, Object stored, Object submitted) {

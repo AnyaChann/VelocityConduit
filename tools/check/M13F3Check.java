@@ -54,6 +54,25 @@ public class M13F3Check {
         aliases: solo
         message: "just text"
         enabled: false
+      guarded:
+        type: message_self
+        command: /guarded
+        aliases: [one, two]
+        permission: a.b
+        enabled: true
+        message: hi
+        x-owner: ops
+        subcommands:
+          child:
+            type: message_self
+            command: /child
+            permission: c.d
+            message: hey
+      blank:
+        type: message_self
+        command: /blank
+        permission: ""
+        message: hi
       seq:
         type: sequence
         command: /seq
@@ -108,6 +127,8 @@ public class M13F3Check {
       section("form: typed values (Chat) and structured fields", M13F3Check::typedAndStructured);
       section("actions: submitting exactly what a block shows changes nothing", M13F3Check::actionNoOp);
       section("actions: edits and new blocks keep or choose the right shape", M13F3Check::actionEdits);
+      section("form: an optional field that was emptied is taken out", M13F3Check::emptiedFields);
+      section("actions and subcommands: an optional field that was emptied is taken out", M13F3Check::emptiedNestedFields);
       section("triggers: scalar-or-list fields keep their stored shape", M13F3Check::triggerShapes);
       section("shipped configuration: every command, block and trigger round-trips untouched", M13F3Check::shippedRoundTrip);
 
@@ -206,7 +227,7 @@ public class M13F3Check {
       f.browser.setCommandField(f.editor, DraftTarget.Kind.COMMAND, "alist", "aliases", "solo");
       check(session.document().getList("alist.aliases").equals(List.of("solo")), "one alias over a list stays a list");
       f.browser.setCommandField(f.editor, DraftTarget.Kind.COMMAND, "alist", "aliases", "");
-      check(session.document().getList("alist.aliases").isEmpty(), "blank aliases text is an empty list");
+      check(!session.document().getSection("alist").contains("aliases"), "blank aliases text takes the field out");
 
       f.browser.cancel(f.editor);
       Map<String, Object> scalarFields = new LinkedHashMap<>();
@@ -290,6 +311,59 @@ public class M13F3Check {
 
       f.browser.addAction(f.editor, DraftTarget.Kind.COMMAND, "seq", "message", Map.of("message", "a\nb"));
       check("a\nb".equals(actions(session).get(4).get("message")), "a new multiline message is one scalar");
+   }
+
+   /** M36: the parser reads a blank optional text as absent and refuses a blank number or switch, so "" is never stored for one. */
+   private static void emptiedFields() throws Exception {
+      Fixture f = fixture();
+      Map<String, Object> emptied = new LinkedHashMap<>();
+      emptied.put("permission", "");
+      emptied.put("aliases", "");
+      emptied.put("enabled", "");
+      DraftSession session = f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, "guarded", "message_self", emptied).session();
+      Section guarded = session.document().getSection("guarded");
+      check(!guarded.contains("permission") && !guarded.contains("aliases") && !guarded.contains("enabled"),
+         "an emptied permission, aliases and enabled leave the definition");
+      check(guarded.contains("x-owner") && "/guarded".equals(guarded.get("command")) && "hi".equals(guarded.get("message")),
+         "every other field stays, an unknown one included");
+      int revision = session.revision();
+      f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, "guarded", "message_self", emptied);
+      check(session.revision() == revision, "a blank for a field the definition does not have changes nothing");
+
+      f.browser.cancel(f.editor);
+      session = f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, "blank", "message_self", Map.of("permission", "")).session();
+      check(session.revision() == 0 && "".equals(session.document().get("blank.permission")), "a blank that is stored as a blank is not touched");
+
+      f.browser.cancel(f.editor);
+      EditorBrowser.Operation required = f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, "guarded", "message_self", Map.of("message", ""));
+      check("".equals(required.session().document().get("guarded.message")) && !required.validation().ok(),
+         "a required field that was emptied is kept as an empty value, and the parser reports it");
+
+      f.browser.cancel(f.editor);
+      session = f.browser.setCommandField(f.editor, DraftTarget.Kind.COMMAND, "guarded", "permission", "").session();
+      check(!session.document().getSection("guarded").contains("permission"), "setting one field to a blank takes it out as well");
+   }
+
+   private static void emptiedNestedFields() throws Exception {
+      Fixture f = fixture();
+      Map<String, Object> title = new LinkedHashMap<>();
+      title.put("title", "T");
+      title.put("stay", "");
+      title.put("fade-in", " ");
+      title.put("subtitle", "");
+      DraftSession session = f.browser.editAction(f.editor, DraftTarget.Kind.COMMAND, "seq", 1, "title", title).session();
+      Map<String, Object> stored = actions(session).get(1);
+      check(!stored.containsKey("stay") && !stored.containsKey("fade-in") && "T".equals(stored.get("title")), "emptied numbers leave the action, its title stays");
+      check(!stored.containsKey("subtitle"), "a blank for a field the action does not have adds nothing");
+
+      f.browser.addAction(f.editor, DraftTarget.Kind.COMMAND, "seq", "title", Map.of("title", "New", "subtitle", ""));
+      check(!actions(session).get(3).containsKey("subtitle"), "a new action does not store its empty optional fields");
+
+      f.browser.cancel(f.editor);
+      session = f.browser.editSubcommand(f.editor, DraftTarget.Kind.COMMAND, "guarded", "child", "message_self",
+         Map.of("command", "/child", "message", "yo", "permission", "")).session();
+      Section child = session.document().getSection("guarded.subcommands.child");
+      check(!child.contains("permission") && "yo".equals(child.get("message")), "an emptied field leaves a subcommand too");
    }
 
    private static void triggerShapes() throws Exception {

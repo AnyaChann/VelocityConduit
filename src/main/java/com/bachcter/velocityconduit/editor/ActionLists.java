@@ -171,7 +171,14 @@ public final class ActionLists {
          // M13F F3: encode through the field codec against the entry's current value, so an unchanged field keeps its
          // exact node (a List of lines, a number) and a changed one is stored with the right shape.
          Object encoded = FieldCodec.encode(key, ActionSchema.kindOf(registry, key), entry.get(key), field.getValue()).orElse(NO_CHANGE);
-         if (encoded != NO_CHANGE) {
+         if (encoded == NO_CHANGE) {
+            continue;
+         }
+
+         var spec = ActionSchema.fieldsOf(registry, normalised).stream().filter(candidate -> candidate.key().equals(key)).findFirst().orElse(null);
+         if (FieldCodec.empties(spec, field.getValue())) {
+            entry.remove(key);
+         } else {
             entry.put(key, encoded);
          }
       }

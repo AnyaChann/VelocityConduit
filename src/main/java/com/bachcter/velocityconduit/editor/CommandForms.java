@@ -13,7 +13,8 @@ import java.util.Map;
  * The pure form logic of M8c: it turns a requested form change into {@link EditOp}s over the draft's detached
  * document. It knows which fields are valid for a command type (so an unrelated field is never written). It never
  * removes a field implicitly: when the type changes, fields the new type does not use become inactive but stay in the
- * file, and so does any key it does not know (for example {@code x-owner}). Removal is the explicit {@link #clear}.
+ * file, and so does any key it does not know (for example {@code x-owner}). Removal is the explicit {@link #clear}, or an
+ * optional field submitted as blank text ({@link FieldCodec#empties}): that is how a form says it was emptied.
  *
  * <p>Nothing here validates values: the parser is the only authority. The schema only decides what the form offers.
  */
@@ -55,7 +56,7 @@ public final class CommandForms {
          // M13F F3: encode through the field codec against the stored node, so unchanged text is a no-op and a List
          // or boolean is never replaced by its display text.
          FieldCodec.encode(key, CommandSchema.kindOf(registry, key), existing == null ? null : existing.get(key), entry.getValue())
-            .ifPresent(value -> ops.add(EditOp.set(route + "." + key, value)));
+            .ifPresent(value -> ops.add(change(registry, normalised, route, key, entry.getValue(), value)));
       }
 
       return ops;
@@ -72,8 +73,15 @@ public final class CommandForms {
       requireAllowed(registry, type, key);
       Section existing = section(document, route);
       return FieldCodec.encode(key, CommandSchema.kindOf(registry, key), existing == null ? null : existing.get(key), value)
-         .map(encoded -> List.of(EditOp.set(route + "." + key, encoded)))
+         .map(encoded -> List.of(change(registry, type, route, key, value, encoded)))
          .orElse(List.of());
+   }
+
+   /** The operation for one changed field: an optional field that was emptied is taken out, anything else is stored. */
+   private static EditOp change(CommandTypeRegistry registry, String type, String route, String key, Object submitted, Object encoded) {
+      return FieldCodec.empties(CommandSchema.form(registry, type).field(key).orElse(null), submitted)
+         ? EditOp.remove(route + "." + key)
+         : EditOp.set(route + "." + key, encoded);
    }
 
    /** Removes a known field; a foreign (unknown) field is refused so it is never dropped by accident. */
