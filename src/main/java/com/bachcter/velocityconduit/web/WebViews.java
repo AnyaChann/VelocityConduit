@@ -172,6 +172,7 @@ public final class WebViews {
          item.put("key", spec.key());
          item.put("required", spec.required());
          item.put("help", spec.help());
+         item.put("kind", spec.kind().name());
          item.put("value", spec.value());
          fields.add(item);
       }
@@ -230,6 +231,7 @@ public final class WebViews {
             field.put("key", spec.key());
             field.put("required", spec.required());
             field.put("help", spec.help());
+            field.put("kind", spec.kind().name());
             specs.add(field);
          }
 
@@ -248,6 +250,17 @@ public final class WebViews {
 
       out.put("typeInfo", typeInfo);
       out.put("items", actionRows(list));
+      return out;
+   }
+
+   /** M36e: the action a line of a dry run is about, in what the page needs to draw it like a row of the editor. */
+   public static Map<String, Object> tracedAction(EditorBrowser.ActionRow row, ActionTypeRegistry registry) {
+      ActionTypeRegistry.Type registered = registry.find(row.type());
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("type", row.type());
+      out.put("label", registered == null ? "" : registered.label());
+      out.put("line", row.line());
+      out.put("effect", row.effect());
       return out;
    }
 
@@ -292,6 +305,7 @@ public final class WebViews {
             field.put("key", spec.key());
             field.put("required", spec.required());
             field.put("help", spec.help());
+            field.put("kind", spec.kind().name());
             field.put("structured", !spec.kind().textEditable());
             specs.add(field);
          }
@@ -730,6 +744,7 @@ public final class WebViews {
       out.put("index", row.index());
       out.put("type", row.type());
       out.put("summary", row.summary());
+      out.put("line", row.line());
       out.put("fields", row.fields());
       out.put("foreignFields", row.foreignFields());
       // The classification comes from the action type's registered preview, carried on the row.

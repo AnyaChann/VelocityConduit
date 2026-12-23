@@ -231,6 +231,15 @@ public class M8bCheck {
 
       EditorBrowser.Listing search = (EditorBrowser.Listing)browser.listing(read, DraftTarget.Kind.COMMAND, "gre", 1, 8);
       check(search.page().total() == 1 && search.page().items().get(0).name().equals("greet"), "search filters by name");
+      // M36e: the page shows types in words, so it sends the ids behind the words that match the search
+      String greetType = greet.type();
+      EditorBrowser.Listing byType = (EditorBrowser.Listing)browser.listing(read, DraftTarget.Kind.COMMAND, "no such text", java.util.List.of(greetType), 1, 8);
+      check(byType.page().total() > 0 && byType.page().items().stream().allMatch(item -> item.type().equals(greetType)),
+         "a search also finds the definitions of the types it names");
+      check(((EditorBrowser.Listing)browser.listing(read, DraftTarget.Kind.COMMAND, "no such text", java.util.List.of("nothing"), 1, 8)).page().total() == 0,
+         "a type nothing has finds nothing");
+      check(new DefinitionEntry(DraftTarget.Kind.TRIGGER, "t", "triggers/t.yml", false, true, "join, server_switch", "").hasType(java.util.Set.of("server_switch")),
+         "a trigger with several events is found by any of them");
 
       Actor editManual = actor(EditorPermission.BROWSE, EditorPermission.EDIT);
       EditorBrowser.Detail detail = (EditorBrowser.Detail)browser.detail(editManual, DraftTarget.Kind.COMMAND, "greet");

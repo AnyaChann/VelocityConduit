@@ -237,6 +237,38 @@ public final class ActionLists {
       return registry.summarise(type, entry, ActionLists::scalar);
    }
 
+   /**
+    * M36e: what an action is set to, in one line for the web page: the summary fields as a form shows them ("2s",
+    * "rules", "points = 5"). {@link #describe(Map, ActionTypeRegistry)} is the chat's version, where an arrow stands
+    * between the type's id and its target and a list is only counted.
+    */
+   public static String line(ActionTypeRegistry registry, String type, Map<String, String> values) {
+      if (ActionSchema.DELAY.equals(type)) {
+         return values.getOrDefault(ActionSchema.DELAY, "");
+      }
+
+      ActionTypeRegistry.Type registered = registry.find(type);
+      if (registered == null) {
+         return "";
+      }
+
+      StringBuilder line = new StringBuilder();
+      for (ActionTypeRegistry.Field field : registered.fields()) {
+         String value = values.get(field.key());
+         if (field.summary() == null || value == null || value.isBlank()) {
+            continue;
+         }
+
+         if (line.length() > 0) {
+            line.append(field.summary().startsWith("=") ? " = " : " / ");
+         }
+
+         line.append(value);
+      }
+
+      return line.toString();
+   }
+
    private static String scalar(Object raw) {
       if (raw == null) {
          return "";

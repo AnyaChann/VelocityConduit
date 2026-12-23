@@ -4,6 +4,7 @@ import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -140,9 +141,17 @@ public final class DefinitionCatalog {
 
    /** Every definition of the kind whose name, type, summary or file contains the query (blank matches everything). */
    public List<DefinitionEntry> search(DraftTarget.Kind kind, String query) {
+      return this.search(kind, query, List.of());
+   }
+
+   /**
+    * The same search, which also finds every definition of the given types or events. The web editor shows types in words
+    * of the reader's language, which this catalog does not know, so it sends the ids behind the words that match.
+    */
+   public List<DefinitionEntry> search(DraftTarget.Kind kind, String query, Collection<String> types) {
       List<DefinitionEntry> matches = new ArrayList<>();
       for (DefinitionEntry entry : this.all(kind)) {
-         if (entry.matches(query)) {
+         if (entry.matches(query) || entry.hasType(types)) {
             matches.add(entry);
          }
       }

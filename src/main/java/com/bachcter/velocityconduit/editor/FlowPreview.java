@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.editor;
 
 import com.bachcter.velocityconduit.actions.Action;
+import com.bachcter.velocityconduit.actions.ActionNames;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
@@ -174,7 +175,7 @@ public final class FlowPreview {
          lines.add(new Line(0, Text.of("preview.flow.toRunSteps")));
          addConsoleSteps(lines, 1, section, warnings);
       } else if (action != null) {
-         lines.add(new Line(0, Text.of("preview.flow.action", "name", actionName(action)), Result.NOT_SIMULATED));
+         lines.add(new Line(0, Text.of("preview.flow.action", "name", type == null ? ActionNames.describe(action) : type.getType().toLowerCase(Locale.ROOT)), Result.NOT_SIMULATED));
       } else {
          lines.add(new Line(0, Text.of("preview.flow.noAction")));
       }
@@ -311,8 +312,8 @@ public final class FlowPreview {
                : "preview.flow.notSimulated");
             lines.add(new Line(depth, Text.of("preview.flow.stepCommand", "number", index + 1, "mode", mode, "command", command.command(), "note", note), Result.NOT_SIMULATED));
          } else {
-            String detail = entry == null ? actionName(action) : ActionLists.describe(entry);
-            lines.add(new Line(depth, Text.of("preview.flow.stepAction", "number", index + 1, "name", actionName(action) + (detail == null || detail.isBlank() ? "" : " " + detail))));
+            String detail = entry == null ? "" : ActionLists.describe(entry);
+            lines.add(new Line(depth, Text.of("preview.flow.stepAction", "number", index + 1, "name", ActionNames.describe(action) + (detail == null || detail.isBlank() ? "" : " " + detail))));
          }
       }
    }
@@ -467,23 +468,6 @@ public final class FlowPreview {
       }
 
       return targetName;
-   }
-
-   private static String actionName(Action action) {
-      if (action instanceof RunTriggerAction run) {
-         return "run_trigger -> '" + run.target() + "'";
-      }
-
-      if (action instanceof CommandAction command) {
-         return switch (command.mode()) {
-            case CONSOLE -> "console_command";
-            case PLAYER_PROXY -> "player_command";
-            case PLAYER_BACKEND -> "player_command (backend)";
-         };
-      }
-
-      String name = action.getClass().getSimpleName();
-      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
    }
 
    static String formatDelay(long millis) {

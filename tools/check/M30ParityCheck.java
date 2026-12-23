@@ -79,7 +79,9 @@ public class M30ParityCheck {
       section("chat: a backup is pinned and unpinned", M30ParityCheck::backupPin);
       section("chat: a trigger's conditions are tested against an online player or the online count", M30ParityCheck::conditionTest);
       section("core: a saved trigger is dry-run without opening a draft; conditions are read from the draft first", M30ParityCheck::coreDryRun);
+      section("core: a chain into another file, conditions with no event assumed, actions named as in the YAML", M30ParityCheck::coreDryRunRows);
       section("web: a dry run of a trigger, saved or the open draft", M30ParityCheck::webDryRun);
+      section("web: a dry run line carries its action and its conditions; a form's fields carry their kind", M30ParityCheck::webRows);
       section("web: one player's runs across every trigger", M30ParityCheck::webPlayerHistory);
       section("web: clearing a player's counters needs the edit permission", M30ParityCheck::webReset);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
@@ -593,6 +595,41 @@ public class M30ParityCheck {
       check(env.browser.conditionsOf(browse, "welcome", false) instanceof List<?> list && list.size() == 2, "someone else still sees the saved conditions");
    }
 
+   /** M36e: two triggers in two files, the first starting the second as its last action. */
+   private static void chains(Path dir) throws Exception {
+      Files.writeString(dir.resolve("triggers/opener.yml"), "triggers:\n  opener:\n    on: join\n    conditions:\n    - server: lobby\n    actions:\n"
+         + "    - type: set_var\n      name: visits\n      value: 1\n      op: add\n    - type: run_trigger\n      trigger: rules\n", StandardCharsets.UTF_8);
+      Files.writeString(dir.resolve("triggers/rules.yml"), "triggers:\n  rules:\n    on: chain\n    conditions:\n    - permission: vc.rules\n    actions:\n"
+         + "    - type: message\n      message: the rules\n", StandardCharsets.UTF_8);
+   }
+
+   private static DryRun.Trace trace(Env env, String name, String facts) {
+      Actor browse = new Actor(UUID.randomUUID(), Set.of(EditorPermission.BROWSE));
+      return ((EditorBrowser.DryRunView)env.browser.dryRunSaved(browse, name, DryRunInput.parse(facts).context())).trace();
+   }
+
+   private static void coreDryRunRows() throws Exception {
+      Env env = env();
+      chains(env.dir);
+      DryRun.Trace allowed = trace(env, "opener", "event join player Alex server lobby permission vc.rules");
+      List<Object> types = allowed.lines().stream().filter(line -> line.action() != null).map(line -> line.action().get("type")).toList();
+      check(types.equals(List.of("set_var", "run_trigger", "message")), "each action line carries its YAML entry, those of the other file included " + types);
+      check(allowed.lines().stream().anyMatch(line -> line.message().english().equals("1. set_var")), "an action is named by its type in the YAML, not by its class");
+      check(allowed.lines().stream().filter(line -> line.conditions() != null).count() == 2, "the conditions of the chained trigger are read from its own file");
+      check(allowed.lines().get(allowed.lines().size() - 1).state() == DryRun.State.WOULD_EXECUTE, "with every condition met the trace ends with the chained trigger's action");
+
+      DryRun.Trace refused = trace(env, "opener", "event join player Alex server lobby permission none");
+      check(refused.match() == DryRun.State.PASS && refused.lines().stream().noneMatch(line -> line.action() != null && "message".equals(line.action().get("type"))),
+         "a chained trigger whose condition refuses predicts no action of its own");
+      check(refused.lines().stream().noneMatch(line -> line.message().english().toLowerCase(java.util.Locale.ROOT).contains("remaining")),
+         "nothing is said about remaining actions when the call was the last one");
+
+      check(trace(env, "opener", "server survival").match() == DryRun.State.FAIL, "with no event assumed, a condition that refuses is still found");
+      DryRun.Trace open = trace(env, "opener", "server lobby");
+      check(open.match() == DryRun.State.UNDETERMINED && open.lines().stream().allMatch(line -> line.action() == null),
+         "with no event assumed and the conditions met, the result stays open and no action is predicted");
+   }
+
    // ---- web --------------------------------------------------------------------------------------------
 
    private static final class Fake implements PlayerState {
@@ -713,6 +750,32 @@ public class M30ParityCheck {
          check(draft.get("match").getAsString().equals("PASS"), "the draft's changed condition is what is checked");
          JsonObject other = json(web.send("POST", "/api/triggers/announce/dryrun", "{\"online\":9}").body()).getAsJsonObject();
          check(!other.get("fromDraft").getAsBoolean() && other.get("name").getAsString().equals("announce"), "another trigger is traced as saved");
+      }
+   }
+
+   private static void webRows() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         chains(web.env.dir);
+         JsonObject out = json(web.send("POST", "/api/triggers/opener/dryrun", "{\"event\":\"join\",\"player\":\"Alex\",\"server\":\"lobby\",\"permissions\":[]}").body()).getAsJsonObject();
+         JsonObject action = null;
+         JsonElement conditions = null;
+         for (JsonElement line : out.getAsJsonArray("lines")) {
+            JsonObject row = line.getAsJsonObject();
+            action = action == null && row.has("action") ? row.getAsJsonObject("action") : action;
+            conditions = conditions == null && row.has("conditions") ? row.get("conditions") : conditions;
+         }
+         check(action != null && action.get("type").getAsString().equals("set_var") && action.get("label").getAsString().equals("Set a variable")
+               && action.get("line").getAsString().startsWith("visits") && action.has("effect"),
+            "an action line carries the type, its name, what it is set to and its effect: " + action);
+         check(conditions != null && conditions.toString().equals("[{\"server\":\"lobby\"}]"), "a conditions line carries the conditions as written: " + conditions);
+
+         JsonObject command = json(web.send("GET", "/api/commands/hello", null).body()).getAsJsonObject();
+         java.util.Map<String, String> kinds = new java.util.HashMap<>();
+         for (JsonElement field : command.getAsJsonObject("form").getAsJsonArray("fields")) {
+            kinds.put(field.getAsJsonObject().get("key").getAsString(), field.getAsJsonObject().get("kind").getAsString());
+         }
+         check("MULTILINE_TEXT".equals(kinds.get("message")) && "BOOLEAN".equals(kinds.get("enabled")) && "STRING_LIST".equals(kinds.get("aliases")) && "STRING".equals(kinds.get("permission")),
+            "a command form says which fields are switches, lists and texts of several lines, for someone who only looks too: " + kinds);
       }
    }
 

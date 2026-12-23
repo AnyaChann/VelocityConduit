@@ -98,7 +98,7 @@ public final class ActionSequence implements Action {
          : outcome.message() != null && !outcome.message().isBlank() ? com.bachcter.velocityconduit.i18n.Text.raw(outcome.message())
          : outcome.error() != null ? com.bachcter.velocityconduit.i18n.Text.of(outcome.error()) : null;
       debug.commandIssue(this.label, context == null || context.player() == null ? null : context.player().getUniqueId(),
-         context == null || context.player() == null ? null : context.player().getUsername(), issue.index(), actionName(issue.action()), reason);
+         context == null || context.player() == null ? null : context.player().getUsername(), issue.index(), ActionNames.describe(issue.action()), reason);
    }
 
    /**
@@ -261,34 +261,13 @@ public final class ActionSequence implements Action {
    }
 
    private String actionMessage(Issue issue) {
-      String action = actionName(issue.action());
+      String action = ActionNames.describe(issue.action());
       if (issue.outcome().message() == null || issue.outcome().message().isBlank()) {
          return Messages.server("log.action.failed", "label", this.label, "index", issue.index(), "action", action);
       }
 
       String reason = issue.outcome().text() == null ? issue.outcome().message() : Messages.server(issue.outcome().text());
       return Messages.server("log.action.failedReason", "label", this.label, "index", issue.index(), "action", action, "reason", reason);
-   }
-
-   private static String actionName(Action action) {
-      if (action instanceof CommandAction command) {
-         return switch (command.mode()) {
-            case CONSOLE -> "console_command";
-            case PLAYER_PROXY -> "player_command";
-            case PLAYER_BACKEND -> "player_command (backend)";
-         };
-      }
-
-      if (action instanceof RunTriggerAction) {
-         return "run_trigger";
-      }
-
-      if (action instanceof com.bachcter.velocityconduit.actions.RunRandomAction) {
-         return "run_random";
-      }
-
-      String name = action.getClass().getSimpleName();
-      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase() : name;
    }
 
    private static Throwable unwrap(Throwable throwable) {

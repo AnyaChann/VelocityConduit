@@ -1063,6 +1063,12 @@ public final class WebServer {
          row.put("state", line.state().name());
          row.put("message", line.message().english());
          row.put("text", line.message().toJson());
+         if (line.action() != null) {
+            row.put("action", WebViews.tracedAction(this.browser.actionRow(0, line.action()), this.browser.registries().actions()));
+         }
+         if (line.conditions() != null) {
+            row.put("conditions", EditorBrowser.webValue(line.conditions()));
+         }
          lines.add(row);
       }
       out.put("lines", lines);

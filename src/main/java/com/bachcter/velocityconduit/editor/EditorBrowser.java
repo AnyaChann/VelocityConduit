@@ -5,6 +5,7 @@ import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.editor.schema.ActionSchema;
 import com.bachcter.velocityconduit.editor.schema.CommandSchema;
+import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldSpec;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.types.CommandParameter;
@@ -16,6 +17,7 @@ import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -148,7 +150,7 @@ public final class EditorBrowser {
    }
 
    /** One form input: its schema, and the definition's current value as text (empty when unset). */
-   public record FormField(String key, boolean required, String help, String value) {
+   public record FormField(String key, boolean required, String help, String value, FieldKind kind) {
    }
 
    /** The ordered action list of a sequence command (M8c), with the entry types valid for a command sequence. */
@@ -162,18 +164,22 @@ public final class EditorBrowser {
       }
    }
 
-   /** One action entry: its position, type, a one-line summary, its values, and any foreign keys it keeps. */
+   /**
+    * One action entry: its position, type, a one-line summary for the chat, its values, any foreign keys it keeps and
+    * what it is set to in one line for the web page ({@link ActionLists#line}).
+    */
    public record ActionRow(
       int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable,
-      List<String> textFields
+      List<String> textFields, String line
    ) {
       public ActionRow {
          textFields = textFields == null ? List.of() : List.copyOf(textFields);
+         line = line == null ? "" : line;
       }
 
       /** A row with preview metadata but no player-visible text fields named. */
       public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable) {
-         this(index, type, summary, fields, foreignFields, effect, renderable, List.of());
+         this(index, type, summary, fields, foreignFields, effect, renderable, List.of(), summary);
       }
 
       /** A row without preview metadata: described, never rendered. */
@@ -430,8 +436,13 @@ public final class EditorBrowser {
    }
 
    public View listing(EditorActor actor, DraftTarget.Kind kind, String query, int page, int pageSize) {
+      return this.listing(actor, kind, query, List.of(), page, pageSize);
+   }
+
+   /** The same listing, whose search also finds every definition of the given types or events. */
+   public View listing(EditorActor actor, DraftTarget.Kind kind, String query, Collection<String> types, int page, int pageSize) {
       this.requireBrowse(actor);
-      Page<DefinitionEntry> window = Page.of(this.catalog.get().search(kind, query), page, pageSize);
+      Page<DefinitionEntry> window = Page.of(this.catalog.get().search(kind, query, types), page, pageSize);
       return new Listing(kind, query == null ? "" : query, window, EditorPermission.canEdit(actor));
    }
 
@@ -893,7 +904,7 @@ public final class EditorBrowser {
       List<FormField> fields = new ArrayList<>();
       for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
          Object value = section == null ? null : section.get(spec.key());
-         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value)));
+         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value), spec.kind()));
       }
 
       List<Field> extra = new ArrayList<>();
@@ -1032,21 +1043,26 @@ public final class EditorBrowser {
       return this.registries.slots().of(kind == DraftTarget.Kind.COMMAND ? ActionSlotRegistry.Owner.COMMAND : ActionSlotRegistry.Owner.TRIGGER);
    }
 
+   /** One raw action entry as the views show it: its type, its values and what it is set to in one line. */
+   public ActionRow actionRow(int index, Map<String, Object> item) {
+      Map<String, String> values = new LinkedHashMap<>();
+      for (Map.Entry<String, Object> field : item.entrySet()) {
+         values.put(field.getKey(), FieldCodec.display(ActionSchema.kindOf(this.registries.actions(), field.getKey()), field.getValue()));
+      }
+
+      String type = ActionLists.typeOf(item);
+      ActionTypeRegistry.Preview preview = this.registries.actions().previewOf(type);
+      return new ActionRow(index, type, ActionLists.describe(item, this.registries.actions()), values, ActionLists.foreignKeys(this.registries.actions(), item), preview.effect(), preview.renderable(), this.registries.actions().formattedKeys(type),
+         ActionLists.line(this.registries.actions(), type, values));
+   }
+
    private ActionList buildActionList(DefinitionEntry entry, Section section, EditorActor actor, ActionSlotRegistry.Slot slot) {
       String type = section == null ? "" : CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE)));
       String route = entry.name() + "." + slot.key();
       List<ActionRow> rows = new ArrayList<>();
       List<Map<String, Object>> entries = ActionLists.readList(section == null ? null : section.get(slot.key()));
       for (int index = 0; index < entries.size(); index++) {
-         Map<String, Object> item = entries.get(index);
-         Map<String, String> values = new LinkedHashMap<>();
-         for (Map.Entry<String, Object> field : item.entrySet()) {
-            values.put(field.getKey(), FieldCodec.display(ActionSchema.kindOf(this.registries.actions(), field.getKey()), field.getValue()));
-         }
-
-         String rowType = ActionLists.typeOf(item);
-         ActionTypeRegistry.Preview preview = this.registries.actions().previewOf(rowType);
-         rows.add(new ActionRow(index, rowType, ActionLists.describe(item, this.registries.actions()), values, ActionLists.foreignKeys(this.registries.actions(), item), preview.effect(), preview.renderable(), this.registries.actions().formattedKeys(rowType)));
+         rows.add(this.actionRow(index, entries.get(index)));
       }
 
       return new ActionList(
@@ -1854,7 +1870,7 @@ public final class EditorBrowser {
    }
 
    /** Converts BoostedYAML sections and nested collections into JSON-safe values for the web form. */
-   private static Object webValue(Object value) {
+   public static Object webValue(Object value) {
       if (value instanceof Section section) {
          Map<String, Object> out = new LinkedHashMap<>();
          for (Object rawKey : section.getKeys()) {

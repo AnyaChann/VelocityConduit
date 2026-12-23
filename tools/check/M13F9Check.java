@@ -135,6 +135,15 @@ public class M13F9Check {
       check(!clean.hasErrors(), "a multi-line text field accepts a list of lines " + clean.entries());
       check(com.bachcter.velocityconduit.editor.ActionLists.describe(new LinkedHashMap<>(Map.of("type", "shout", "message", "hello", "volume", "2")), actions).equals("hello"),
          "the editor's one-line summary shows its text, from the declaration");
+      // M36e: the web row says what an action is set to as its form does: no arrows, no words of the chat's summary
+      ActionTypeRegistry own = ActionTypeRegistry.builtIn();
+      check(com.bachcter.velocityconduit.editor.ActionLists.line(actions, "shout", Map.of("type", "shout", "message", "hello", "volume", "2")).equals("hello")
+         && com.bachcter.velocityconduit.editor.ActionLists.line(own, "delay", Map.of("delay", "2s")).equals("2s")
+         && com.bachcter.velocityconduit.editor.ActionLists.line(own, "title", Map.of("title", "Hi", "subtitle", " ", "stay", "3s")).equals("Hi")
+         && com.bachcter.velocityconduit.editor.ActionLists.line(own, "set_var", Map.of("name", "points", "value", "5", "op", "add")).equals("points = 5")
+         && com.bachcter.velocityconduit.editor.ActionLists.line(own, "run_trigger", Map.of("trigger", "rules")).equals("rules")
+         && com.bachcter.velocityconduit.editor.ActionLists.line(own, "gone", Map.of("message", "x")).isEmpty(),
+         "the web row's line holds the values alone, in field order; an unknown type has none");
       check(actions.formattedKeys("shout").equals(List.of("message")), "the web rows know which of its fields to render");
 
       // A condition declared with its runtime check and the fact it reads.

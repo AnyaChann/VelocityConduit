@@ -786,7 +786,7 @@ public final class TriggerManager {
       }
 
       Map<String, String> values = Map.of(
-         "failed_action", actionName(issue.action()),
+         "failed_action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()),
          "failed_command", issue.action() instanceof CommandAction command ? command.command() : "",
          "failure_reason", failureReason(context, issue.outcome()),
          "error", formatError(context, issue.outcome().error())
@@ -811,53 +811,13 @@ public final class TriggerManager {
          String event = chained ? TriggerType.CHAIN.id : context == null ? "" : context.argument("trigger");
          com.bachcter.velocityconduit.actions.ActionOutcome outcome = issue.outcome();
          Text detail = outcome.error() != null
-            ? Text.of("runtime.history.failed.error", "action", actionName(issue.action()), "error", errorText(outcome.error()))
-            : Text.of("runtime.history.failed.action", "action", actionName(issue.action()),
+            ? Text.of("runtime.history.failed.error", "action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()), "error", errorText(outcome.error()))
+            : Text.of("runtime.history.failed.action", "action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()),
                "reason", outcome.text() != null ? outcome.text() : Text.raw(outcome.message() == null ? "" : outcome.message()));
          this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, detail);
       } catch (RuntimeException ignored) {
          // never let the history stop the failure handlers
       }
-   }
-
-   private static String actionName(com.bachcter.velocityconduit.actions.Action action) {
-      if (action instanceof CommandAction command) {
-         return switch (command.mode()) {
-            case CONSOLE -> "console_command";
-            case PLAYER_PROXY, PLAYER_BACKEND -> "player_command";
-         };
-      }
-      if (action instanceof com.bachcter.velocityconduit.actions.RunTriggerAction) {
-         return "run_trigger";
-      }
-
-      if (action instanceof com.bachcter.velocityconduit.actions.RunRandomAction) {
-         return "run_random";
-      }
-
-      // the action's 'type:' as written in the YAML, where the class name does not spell it
-      if (action instanceof com.bachcter.velocityconduit.actions.MessageSelfAction) {
-         return "message";
-      }
-
-      if (action instanceof com.bachcter.velocityconduit.actions.SetVarAction) {
-         return "set_var";
-      }
-
-      if (action instanceof com.bachcter.velocityconduit.actions.ClearTitleAction) {
-         return "clear_title";
-      }
-
-      if (action instanceof com.bachcter.velocityconduit.actions.ResourcePackAction) {
-         return "resource_pack";
-      }
-
-      // M32d: another plugin's action is named by the type it was written as
-      if (action instanceof com.bachcter.velocityconduit.addon.PluginAction plugin) {
-         return plugin.type();
-      }
-      String name = action.getClass().getSimpleName();
-      return name.endsWith("Action") ? name.substring(0, name.length() - "Action".length()).toLowerCase(Locale.ROOT) : name;
    }
 
    /** The failure reason in the language of the player the handler runs for (the server's language without one). */

@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import java.util.Collection;
 import java.util.Locale;
 
 /**
@@ -42,5 +43,16 @@ public record DefinitionEntry(
          || this.type.toLowerCase(Locale.ROOT).contains(needle)
          || this.summary.toLowerCase(Locale.ROOT).contains(needle)
          || this.file.toLowerCase(Locale.ROOT).contains(needle);
+   }
+
+   /** Whether this command's type, or one of this trigger's events, is among the ids. */
+   public boolean hasType(Collection<String> ids) {
+      for (String id : this.type.split(",")) {
+         if (ids.contains(id.trim())) {
+            return true;
+         }
+      }
+
+      return false;
    }
 }

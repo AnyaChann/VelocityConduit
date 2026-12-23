@@ -23,6 +23,7 @@ import com.bachcter.velocityconduit.types.commands.MessageOtherPlayerCommand;
 import com.bachcter.velocityconduit.types.commands.MessageSelfCommand;
 import com.bachcter.velocityconduit.types.commands.ServerCommand;
 import com.bachcter.velocityconduit.util.CommandRegisterer;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,8 @@ final class CommandDryRun {
    private CommandDryRun() {
    }
 
-   static Trace run(DraftValidator.Parsed parsed, ChainSettings chain, DryRun.Conditions conditions, String name, DryRunContext dry) {
+   /** @param section the command as written, so its actions can be named with what they are set to; null when it is not at hand */
+   static Trace run(DraftValidator.Parsed parsed, ChainSettings chain, DryRun.Conditions conditions, String name, DryRunContext dry, Section section) {
       DryRunContext facts = dry == null ? DryRunContext.empty() : dry;
       List<Line> lines = new ArrayList<>();
       List<Text> notes = new ArrayList<>();
@@ -164,16 +166,30 @@ final class CommandDryRun {
       // the line fits and the permission is held: the command runs. What it does is marked line by line; a part that
       // cannot be predicted (a trigger it starts, a console line) does not make it any less certain that it runs.
       lines.add(new Line(0, Text.of("preview.dry.actions")));
-      actions(executed, parsed, chain, conditions, facts, arguments, lines, notes);
+      actions(executed, parsed, chain, conditions, facts, arguments, DryRun.rawActions(sub ? child(section, executed.name) : section), lines, notes);
       if (executed.sound != null && !executed.sound.isBlank()) {
          lines.add(new Line(1, State.WOULD_EXECUTE, Text.of("preview.dry.cmd.sound", "sound", executed.sound)));
       }
       return new Trace(command.name, State.PASS, lines, notes);
    }
 
+   /** The subcommand of that name as written, whatever its case. */
+   private static Section child(Section parent, String name) {
+      Section children = parent == null || !parent.isSection(SubcommandForms.KEY) ? null : parent.getSection(SubcommandForms.KEY);
+      if (children != null) {
+         for (String route : children.getRoutesAsStrings(false)) {
+            if (route.equalsIgnoreCase(name) && children.isSection(route)) {
+               return children.getSection(route);
+            }
+         }
+      }
+
+      return null;
+   }
+
    /** What the command that matched would do, one line per effect. */
    private static State actions(BaseCommand command, DraftValidator.Parsed parsed, ChainSettings chain, DryRun.Conditions conditions, DryRunContext facts,
-                               Map<String, String> arguments, List<Line> lines, List<Text> notes) {
+                               Map<String, String> arguments, List<Map<String, Object>> entries, List<Line> lines, List<Text> notes) {
       List<CommandParameter> parameters = command.parameters == null ? List.of() : command.parameters;
       java.util.function.Function<String, String> values = name -> arguments.getOrDefault(name, "");
       String player = facts.hasPlayerName() ? facts.playerName() : null;
@@ -241,7 +257,7 @@ final class CommandDryRun {
                "number", number, "player", who, "line", filled.text())));
          }
       } else if (command.action() instanceof ActionSequence sequence) {
-         path = DryRun.traceSequence(parsed.triggers(), chain, facts, conditions, sequence, 1, lines, notes);
+         path = DryRun.traceSequence(parsed.triggers(), chain, facts, conditions, sequence, entries, 1, lines, notes);
       } else {
          lines.add(new Line(1, State.NOT_SIMULATED, Text.of("preview.dry.cmd.other", "type", typeName(command))));
       }

@@ -33,10 +33,11 @@ final class DefinitionRoutes {
       this.owner = owner;
    }
 
-   void handleListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {      Map<String, String> query = WebServer.parseQuery(exchange.getRequestURI().getRawQuery());
+   void handleListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {
+      Map<String, String> query = WebServer.parseQuery(exchange.getRequestURI().getRawQuery());
       int page = WebServer.parseInt(query.get("page"), 1);
       int pageSize = WebServer.parseInt(query.get("pageSize"), WebServer.DEFAULT_PAGE_SIZE);
-      EditorBrowser.View view = this.owner.browser.listing(actor, kind, query.get("query"), page, pageSize);
+      EditorBrowser.View view = this.owner.browser.listing(actor, kind, query.get("query"), typeIds(query.get("types")), page, pageSize);
       if (!(view instanceof EditorBrowser.Listing listing)) {
          this.owner.send(exchange, 200, WebViews.failure(WebServer.failureOf(view)), null);
          return;
@@ -50,6 +51,13 @@ final class DefinitionRoutes {
          return;
       }
       this.owner.send(exchange, 200, out, null);
+   }
+
+   /** The type ids a search names besides its text ("types=first_join,interval"); at most 100 are read. */
+   private static List<String> typeIds(String raw) {
+      return raw == null || raw.isBlank()
+         ? List.of()
+         : java.util.Arrays.stream(raw.toLowerCase(Locale.ROOT).split(",")).map(String::trim).filter(id -> !id.isEmpty()).limit(100).toList();
    }
 
    void handleFileListing(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind) throws IOException {
