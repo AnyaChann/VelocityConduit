@@ -236,6 +236,8 @@ function loadSession() {
     // M15c.4: a sign-in again (the gate was showing) is the moment to say that the draft survived it.
     var cameBack = !!state.gateKey;
     state.gateKey = null;
+    // somebody else signed in here: the dialogs that were put away are not theirs
+    if (state.actor && body.actor && state.actor.id !== body.actor.id) cancelAllDialogs();
     state.actor = body.actor || null;
     state.permissions = Array.isArray(body.permissions) ? body.permissions : [];
     state.canEdit = state.permissions.indexOf("velocityconduit.editor.edit") >= 0;
@@ -316,6 +318,7 @@ function loadSession() {
       // Reopen the Backups view (file, page and open snapshot) exactly where the reload left it.
       if (saved && saved.backups) {
         var b = saved.backups;
+        cancelAllDialogs(); // this view opens its saved version again itself
         openBackups({
           kind: b.kind, targetName: b.group ? b.group.targetName : null, targetPath: b.group ? b.group.targetPath : null,
           groupsPage: b.groupsPage, listPage: b.listPage, selected: b.selected
@@ -330,6 +333,7 @@ function loadSession() {
     restoreReviewOrPendingApply();
     // M29: the floating Wiki comes back where this tab left it
     restoreWikiFloat();
+    bringDialogsBack();
     saveWorkspace();
     pollRestoreEdit(0);
   }).catch(function (error) {
@@ -382,6 +386,14 @@ function restoreReviewOrPendingApply() {
 function gate(message, retry, title, key) {
   // Text typed a moment ago may not have been written yet; the gate must never be the reason it is lost.
   captureRecoveryNow();
+  // From here on nobody is signed in on this page: it sends no more pings (their answer would clear a link being typed),
+  // the top bar names nobody, and an open dialog makes room for the sign-in form.
+  state.csrf = null;
+  state.session = null;
+  closeSessionPanel(false);
+  document.getElementById("session").textContent = "";
+  closeOpenList();
+  putDialogsAway();
   tabsStop();
   hideSessionClock();
   // M29: the floating Wiki needs a session; it is kept (stored) and comes back after signing in again

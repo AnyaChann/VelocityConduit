@@ -141,9 +141,9 @@ function openExportDialog(base) {
       setReady(true);
     }).catch(function (error) {
       if (mine !== seq) return;
-      if (error && error.status === 401) { fail(error); return; }
       plan = null;
       setReady(false);
+      if (error && error.status === 401) { fail(error); return; }
       region.textContent = "";
       region.appendChild(el("p", { class: "export-warn", role: "alert", text: t("ui.export.failed", { message: str(error && error.message) }) }));
     });
@@ -154,6 +154,7 @@ function openExportDialog(base) {
     confirmLabel: t("ui.export.download"),
     cancelLabel: t("ui.export.close"),
     content: content,
+    onResume: function () { if (!plan) load(); },
     onConfirm: function () { downloadExport(downloadParams()); }
   });
   if (shown) load();
@@ -244,6 +245,7 @@ function openImportDialog() {
     if (previousFocus && document.body.contains(previousFocus) && previousFocus.focus) previousFocus.focus();
   }
   function onKey(event) {
+    if (!dialogHasKeys(overlay)) return;
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
     keepTabInside(dialog, event);
   }
@@ -258,7 +260,7 @@ function openImportDialog() {
   }
 
   function fail(error) {
-    if (error && error.status === 401) { close(); window.fail(error); return; }
+    if (error && error.status === 401) { window.fail(error); return; }
     var box = body.querySelector(".import-error");
     if (!box) { box = el("p", { class: "export-warn import-error", role: "alert" }); body.insertBefore(box, body.firstChild); }
     box.textContent = str(error && error.message, t("ui.error.unexpected"));
@@ -330,7 +332,12 @@ function openImportDialog() {
       var input = asksName ? document.getElementById("import-name-" + item.id) : null;
       if (input) input.select();
       return true;
-    }, function (error) { choosing = null; fail(error); return false; });
+    }, function (error) {
+      choosing = null;
+      if (error && error.status === 401) drawPlan(); // the choice has not reached the server: show what it still has
+      fail(error);
+      return false;
+    });
   }
 
   function askReview() {
@@ -424,6 +431,7 @@ function openImportDialog() {
     ask.hidden = true;
     stopWaiting();
     codeTimer = setInterval(function () {
+      if (!state.session) return;
       api("/api/import/apply-code/" + encodeURIComponent(result.code)).then(function (answer) {
         if (answer.status === "waiting") return;
         stopWaiting();

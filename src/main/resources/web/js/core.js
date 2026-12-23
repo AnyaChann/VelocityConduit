@@ -745,6 +745,7 @@ function decorateSelect(select) {
     window.removeEventListener("scroll", positionMenu, true);
     if (menu.parentNode) menu.parentNode.removeChild(menu);
     menu = null;
+    openSelectList = null;
     optionButtons = [];
     trigger.setAttribute("aria-expanded", "false");
     trigger.removeAttribute("aria-activedescendant");
@@ -818,6 +819,7 @@ function decorateSelect(select) {
     });
     if (!optionButtons.length) menu.appendChild(el("div", { class: "select-empty", role: "option", "aria-disabled": "true", text: t("ui.decorateSelect.noOptionsAvailable") }));
     document.body.appendChild(menu);
+    openSelectList = function () { closeMenu(true); };
     trigger.setAttribute("aria-expanded", "true");
     positionMenu();
     document.addEventListener("pointerdown", onOutsidePointer, true);
@@ -848,13 +850,22 @@ function decorateSelect(select) {
 // ---- Dialogs ----
 // An open dialog holds the page: everything that comes before it (the page, the floating Wiki, a dialog underneath) is
 // inert, so no click, key or screen reader reaches it. The messages stay live, and a list opened in the dialog comes
-// after it. Each entry is { overlay, cancel }; cancel does what Escape does. The last one is on top.
+// after it. Each entry is { overlay, cancel, resume }; cancel does what Escape does. The last one is on top.
+// When the session ends, the open dialogs are put away with what was typed in them, so the sign-in form can be used, and
+// they come back after signing in again (resume: what a dialog then has to ask the server for once more).
 var openDialogs = [];
+var dialogsAway = false;
+var focusBeforeAway = null;
 
-function dialogIsOpen() { return openDialogs.length > 0; }
+function topDialog() { return dialogsAway ? null : openDialogs[openDialogs.length - 1] || null; }
+function dialogIsOpen() { return !!topDialog(); }
 
-function pushDialog(overlay, cancel) {
-  openDialogs.push({ overlay: overlay, cancel: cancel });
+// The dialogs listen for keys on the whole page: each one asks first whether it is the one in front.
+function dialogHasKeys(overlay) { return dialogIsOpen() && topDialog().overlay === overlay; }
+
+function pushDialog(overlay, cancel, resume) {
+  openDialogs.push({ overlay: overlay, cancel: cancel, resume: resume });
+  overlay.classList.toggle("hidden", dialogsAway);
   document.body.appendChild(overlay);
   holdPageBehindDialogs();
 }
@@ -865,15 +876,49 @@ function dropDialog(overlay) {
   holdPageBehindDialogs(); // before the caller gives the focus back: an inert element cannot take it
 }
 
+// A drop-down's list or a menu that is drawn over the page, closed as Escape would.
+var openSelectList = null;
+function closeOpenList() {
+  if (openSelectList) openSelectList();
+  if (openFloatingMenu) openFloatingMenu();
+}
+
+function putDialogsAway() {
+  if (dialogsAway) return;
+  focusBeforeAway = document.activeElement;
+  dialogsAway = true;
+  openDialogs.forEach(function (open) { open.overlay.classList.add("hidden"); });
+  holdPageBehindDialogs();
+}
+
+function bringDialogsBack() {
+  if (!dialogsAway) return;
+  dialogsAway = false;
+  openDialogs.forEach(function (open) {
+    open.overlay.classList.remove("hidden");
+    document.body.appendChild(open.overlay); // in front of what signing in has just drawn
+    if (open.resume) open.resume();
+  });
+  holdPageBehindDialogs();
+  var top = topDialog();
+  if (!top) return;
+  if (top.overlay.contains(focusBeforeAway)) focusBeforeAway.focus();
+  if (!top.overlay.contains(document.activeElement)) (dialogStops(top.overlay)[0] || document.body).focus();
+}
+
+function cancelAllDialogs() {
+  openDialogs.slice().reverse().forEach(function (open) { open.cancel(); });
+}
+
 // The browser's Back closes the dialog on top instead of changing the screen under it. False when none is open.
 function cancelTopDialog() {
-  var top = openDialogs[openDialogs.length - 1];
+  var top = topDialog();
   if (top) top.cancel();
   return !!top;
 }
 
 function holdPageBehindDialogs() {
-  var top = openDialogs.length ? openDialogs[openDialogs.length - 1].overlay : null;
+  var top = dialogIsOpen() ? topDialog().overlay : null;
   Array.prototype.forEach.call(document.body.children, function (node) {
     if (node.tagName === "SCRIPT" || node.id === "toasts" || node.id === "net-banner") return;
     if (top && (node.compareDocumentPosition(top) & 4)) node.setAttribute("inert", ""); // 4: the dialog comes after it
@@ -881,12 +926,16 @@ function holdPageBehindDialogs() {
   });
 }
 
+function dialogStops(dialog) {
+  return Array.prototype.filter.call(dialog.querySelectorAll("button, [href], input, select, textarea, [tabindex]"), function (node) {
+    return !node.disabled && node.tabIndex >= 0 && !node.closest("[hidden], .hidden");
+  });
+}
+
 // Tab and Shift+Tab go round inside an open dialog, and come back into it from anywhere else on the page.
 function keepTabInside(dialog, event) {
   if (event.key !== "Tab" || !dialog) return;
-  var stops = Array.prototype.filter.call(dialog.querySelectorAll("button, [href], input, select, textarea, [tabindex]"), function (node) {
-    return !node.disabled && node.tabIndex >= 0 && !node.closest("[hidden], .hidden");
-  });
+  var stops = dialogStops(dialog);
   if (!stops.length) { event.preventDefault(); return; }
   var first = stops[0], last = stops[stops.length - 1], active = document.activeElement;
   if (event.shiftKey ? active !== first && dialog.contains(active) : active !== last && dialog.contains(active)) return;

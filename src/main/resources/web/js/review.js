@@ -450,6 +450,7 @@ function showConfirmDialog(opts) {
   }
 
   function handleKeydown(event) {
+    if (!dialogHasKeys(overlay)) return;
     if (event.key === "Escape") {
       event.preventDefault();
       close(true);
@@ -510,7 +511,7 @@ function showConfirmDialog(opts) {
     if (event.target === overlay) close(true);
   });
   dialog.addEventListener("click", function (event) { event.stopPropagation(); });
-  pushDialog(overlay, function () { close(true); });
+  pushDialog(overlay, function () { close(true); }, opts.onResume);
   document.addEventListener("keydown", handleKeydown);
   if (opts.initialFocus && typeof opts.initialFocus.focus === "function") opts.initialFocus.focus();
   else cancelButton.focus();

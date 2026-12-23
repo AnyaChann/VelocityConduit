@@ -579,7 +579,7 @@ function openBackupDialog(backup) {
    var overlay = el("div", { id: "backup-overlay-host", class: "confirm-overlay backup-overlay" }, [dialog]);
    overlay.addEventListener("click", function (event) { if (event.target === overlay) closeBackupDialog(true); });
    function onKey(event) {
-      if (document.getElementById("confirm-overlay-host")) return; // a nested confirmation owns the keyboard
+      if (!dialogHasKeys(overlay)) return; // a confirmation in front of it owns the keyboard
       if (event.key === "Escape") { event.preventDefault(); closeBackupDialog(true); return; }
       keepTabInside(dialog, event);
    }

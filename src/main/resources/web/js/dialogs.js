@@ -159,7 +159,7 @@ function openRenameDefinitionDialog(detail) {
       if (!to) { showError(t("ui.add.enterName")); return; }
       if (to === detail.name) { showError(t("ui.definitionOps.renameSame")); return; }
       setBusy(true);
-      stageDefinitionChange(detail, "rename", { to: to }, close, function (message) { setBusy(false); showError(message); });
+      stageDefinitionChange(detail, "rename", { to: to }, close, function (message) { setBusy(false); if (message) showError(message); });
     }
   });
   input.addEventListener("keydown", function (event) {
@@ -180,7 +180,7 @@ function confirmDeleteDefinition(detail) {
     danger: true,
     onConfirm: function () {
       stageDefinitionChange(detail, "delete", {}, null, function (message) {
-        toast(t("ui.definitionOps.failed", { message: message }), "error");
+        if (message) toast(t("ui.definitionOps.failed", { message: message }), "error");
       });
     }
   });
@@ -188,7 +188,8 @@ function confirmDeleteDefinition(detail) {
 
 // Asks the server to stage the change, then shows the draft: the detail pane says what is pending (the definition as
 // it is now would only mislead, and editing it would fight the draft) and the review panel opens on the diff.
-function stageDefinitionChange(detail, op, body, close, fail) {
+// refused(message) hears why it did not work; without a message the session has ended and the sign-in screen says so.
+function stageDefinitionChange(detail, op, body, close, refused) {
   var name = detail.name;
   api("/api/" + state.kind + "/" + encodeURIComponent(name) + "/" + op, { method: "POST", body: body }).then(function (resp) {
     if (typeof close === "function") close();
@@ -207,7 +208,9 @@ function stageDefinitionChange(detail, op, body, close, fail) {
     openDraftDiffPanel();
     toast(t("ui.definitionOps.draftReady"), "info");
   }).catch(function (error) {
-    fail(str(error && error.message, t("ui.add.failed")));
+    var ended = !!error && error.status === 401;
+    refused(ended ? null : str(error && error.message, t("ui.add.failed")));
+    if (ended) fail(error);
   });
 }
 
@@ -419,8 +422,9 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
     loadDetail({ name: state.selected });
     toast(t("ui.submitAdd.createdDraftFinishThen"), "info");
   }).catch(function (error) {
-    showAddError(error.message || t("ui.add.failed"), "add-name");
     done();
+    if (error && error.status === 401) fail(error);
+    else showAddError(error.message || t("ui.add.failed"), "add-name");
   });
 }
 

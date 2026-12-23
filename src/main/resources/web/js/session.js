@@ -43,15 +43,8 @@ function activityHeartbeat() {
       toast(t("ui.activityHeartbeat.consoleConfirmationSucceededYour"), "success");
     }
   }).catch(function (error) {
-    if (error && error.status === 401) {
-      state.csrf = null;
-      state.session = null;
-      gateT("gate.expired");
-    } else if (error && error.kind === "network" && navigator.onLine !== false) {
-      state.csrf = null;
-      state.session = null;
-      gateT("gate.unreachable", loadSession);
-    }
+    if (error && error.status === 401) gateT("gate.expired");
+    else if (error && error.kind === "network" && navigator.onLine !== false) gateT("gate.unreachable", loadSession);
   });
 }
 
@@ -363,7 +356,7 @@ function staySignedIn() {
     var time = current ? formatSessionTime(current.endsAt - nowMs()) : "";
     toast(added > 0 ? t("ui.expiry.added", { minutes: Math.round(added / 60000), time: time }) : t("ui.expiry.atMaximum", { time: time }), "info");
   }).catch(function (error) {
-    if (error && error.status === 401) { state.csrf = null; state.session = null; gateT("gate.expired"); return; }
+    if (error && error.status === 401) { gateT("gate.expired"); return; }
     if (button) button.disabled = false;
     toast(error && error.status === 429 ? t("ui.expiry.tooFast") : t("ui.expiry.unreachable"), "error");
   });

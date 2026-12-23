@@ -141,7 +141,8 @@ screen. An action row is the kind over its value (one line, cut short), with one
   do with it and its difference. The dry run answers in sentences with a mark, and shows a started trigger inside the
   action that starts it.
 - All dialogs share one layer: the page behind rests (no focus, no keys), Tab stays inside, **Esc** and the browser's
-  **Back** close the one on top, and the focus returns to where it was.
+  **Back** close the one on top, and the focus returns to where it was. When the session ends, an open dialog makes room
+  for the sign-in form and comes back, with what was typed in it, after signing in again.
 - On a phone a step and a subcommand have the action's **⋯** menu, and the tabs of the page and of the action lists keep
   one line down to 320 px.
 - Nothing moves when a tab changes: the page keeps the scrollbar's lane, titles start at one height, icons come in fixed
@@ -168,6 +169,8 @@ screen. An action row is the kind over its value (one line, cut short), with one
 - The words in a Wiki table never wrapped, so 6 to 11 of the 37 tables hid a column on a desktop screen and 32 of them
   on a phone. Now all of them fit on a desktop screen, and on a phone all but five, which show that they scroll.
 - A list item written over two lines in a Wiki page was cut in two, which broke the English page for plugin developers.
+- After the session had ended, a dialog that was still open covered the sign-in form, the Import dialog closed and lost
+  the pasted text, the top bar went on naming the person, and the page could clear a link that was being typed.
 
 *Outside the page.* The non-goals of section 3 hold for YAML and commands. The HTTP API gained what the page needs: the
 list takes `types` (type ids that match the search), the flow map carries the routes the page used to guess, the import

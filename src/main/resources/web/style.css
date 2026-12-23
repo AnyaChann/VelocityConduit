@@ -1692,7 +1692,7 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed va
 .help-workflow-steps li { padding: 3px 0; }
 
 /* The scrollbar's lane is painted by the root, which no overlay covers: it takes the overlay's shade while a dialog is open. */
-@media (min-width: 821px) { html:has(body > .confirm-overlay) { overflow-y: hidden; background-color: color-mix(in srgb, rgb(var(--shadow-rgb)) 64%, var(--panel)); } }
+@media (min-width: 821px) { html:has(body > .confirm-overlay:not(.hidden)) { overflow-y: hidden; background-color: color-mix(in srgb, rgb(var(--shadow-rgb)) 64%, var(--panel)); } }
 .confirm-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(var(--shadow-rgb), .64); }
 .confirm-dialog { width: min(100%, 480px); padding: 22px 24px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); box-shadow: 0 20px 60px rgba(var(--shadow-rgb), .55); }
 .confirm-dialog h2 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }

@@ -808,6 +808,76 @@ waitForServer(function () { (async function () {
   await page.evaluate(function () { return loadSession(); });
   await page.waitForTimeout(400);
 
+  // ================= M36: what is open when the session ends =================
+  // ---- 38. the sign-in form can be used, whatever was open, and an open dialog comes back with what was typed ----
+  async function gateNow() {
+    return await page.evaluate(function () {
+      var field = document.getElementById("reconnect-input"), box = field.getBoundingClientRect();
+      return { usable: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === field && !field.closest("[inert]"),
+        account: !!document.getElementById("session-account"),
+        layers: Array.prototype.filter.call(document.querySelectorAll(".confirm-overlay, .select-menu, .action-menu-list.floating"), function (n) { return n.getClientRects().length > 0; }).length };
+    });
+  }
+  async function signInAgain() {
+    await setMode("ok");
+    await page.fill("#reconnect-input", "dev-pairing-token");
+    await page.click("#gate-reconnect button.primary");
+    await page.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 });
+  }
+  var PASTED = "kept_text:\n  type: ALIAS\n";
+  await setMode("ok");
+  await signIn();
+  await page.evaluate(function () { openImportDialog(); });
+  await page.waitForSelector("#import-paste", { timeout: 6000 });
+  await page.fill("#import-paste", PASTED);
+  await setMode("expire");
+  await page.click("#import-read");
+  await page.waitForSelector("#gate:not(.hidden)", { timeout: 6000 });
+  var atGate = await gateNow();
+  check(atGate.usable && atGate.layers === 0, "a dialog that is open when the session ends makes room for the sign-in form", JSON.stringify(atGate));
+  check(!atGate.account, "and the top bar no longer names who was signed in");
+  await page.fill("#reconnect-input", "half a link");
+  await page.evaluate(function () { lastActivityPingAt = 0; lastHumanActivityAt = Date.now(); activityHeartbeat(); });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  check((await page.inputValue("#reconnect-input")) === "half a link", "a link being typed there is not cleared by the page itself");
+  await signInAgain();
+  await page.waitForSelector("#import-paste", { state: "visible", timeout: 6000 }).catch(function () {});
+  check((await page.inputValue("#import-paste")) === PASTED && await page.evaluate(function () { return !!document.getElementById("workspace").closest("[inert]"); }), "after signing in again the dialog is back in front, with the text pasted into it");
+  await page.click("#import-read");
+  check(await page.waitForSelector(".import-items", { timeout: 6000 }).then(function () { return true; }, function () { return false; }), "and it goes on from there");
+  await page.click("#import-discard");
+  await page.waitForSelector("#import-paste", { timeout: 6000 });
+  await page.keyboard.press("Escape");
+  check((await page.locator(".confirm-overlay").count()) === 0 && !(await page.evaluate(function () { return !!document.querySelector("[inert]"); })), "closing it gives the page back");
+
+  // a drop-down's list that is open in a dialog; then somebody else signs in
+  await page.evaluate(function () { openAddDialog(); });
+  await page.fill("#add-name", "kept_name");
+  await page.click("#confirm-overlay-host [aria-haspopup=listbox]");
+  await setMode("expire");
+  await page.evaluate(function () { lastActivityPingAt = 0; lastHumanActivityAt = Date.now(); activityHeartbeat(); });
+  await page.waitForSelector("#gate:not(.hidden)", { timeout: 6000 });
+  atGate = await gateNow();
+  check(atGate.usable && atGate.layers === 0, "an open list does not stay on the sign-in screen either", JSON.stringify(atGate));
+  await page.evaluate(function () { state.actor = { console: false, id: "somebody-else" }; });
+  await signInAgain();
+  check((await page.locator(".confirm-overlay").count()) === 0, "a dialog of the person before is not shown to somebody else");
+
+  // the Backups view opens its saved version again itself: one dialog, not two
+  await page.evaluate(function () { openBackups({ kind: "commands", targetName: "default.yaml", targetPath: "commands/default.yaml" }); });
+  await page.locator(".backup-history-selectable").first().click();
+  await page.waitForSelector("#backup-overlay-host", { timeout: 6000 });
+  await setMode("expire");
+  await page.evaluate(function () { lastActivityPingAt = 0; lastHumanActivityAt = Date.now(); activityHeartbeat(); });
+  await page.waitForSelector("#gate:not(.hidden)", { timeout: 6000 });
+  await signInAgain();
+  await page.waitForSelector("#backup-overlay-host", { state: "visible", timeout: 6000 }).catch(function () {});
+  await page.waitForTimeout(300);
+  check((await page.locator(".confirm-overlay").count()) === 1 && await page.locator("#backup-overlay-host").isVisible(), "a saved version that was open is open again, once");
+  await page.keyboard.press("Escape");
+  await page.click('.tab[data-kind="commands"]');
+
   // ---- 19. sign-out removes the record ----
   await openDefinition("commands", "spawn");
   await typeUnsaved("#field-server", "signout-text");
