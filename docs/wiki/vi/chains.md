@@ -38,7 +38,7 @@ triggers:
 
 ## Được plugin khác khởi chạy
 
-Một trigger có `on: chain` và `external: true` (tuỳ chọn **Plugin khác có thể khởi chạy** trong trình chỉnh sửa) cũng có thể được plugin khác trên cùng proxy kích hoạt thông qua API của VelocityConduit. Người chơi được kích hoạt phải đang online.
+Một trigger có `on: chain` và `external: true` (tuỳ chọn **Plugin khác có thể khởi động** trong trình chỉnh sửa) cũng có thể được plugin khác trên cùng proxy kích hoạt thông qua API của VelocityConduit. Người chơi được kích hoạt phải đang online.
 
 Cơ chế chạy của trigger không thay đổi: các điều kiện, thời gian chờ (`cooldown`), `once` và `max_times` vẫn được kiểm tra. Trigger này sẽ mở đầu một chuỗi riêng. Nếu không bật `external: true`, plugin khác không thể kích hoạt trigger đó.
 
@@ -53,7 +53,7 @@ triggers:
         message: "<gold>Đã nhận phần thưởng hằng ngày!"
 ```
 
-**Lịch sử chạy gần đây** và lệnh `/velocityconduit history` sẽ hiển thị tên plugin đã kích hoạt trigger. Plugin đó cũng có thể xoá thời gian chờ (`cooldown`) và bộ đếm của người chơi cho trigger này, nhưng không thể làm vậy với các trigger khác.
+Thẻ **Lần chạy gần đây** và lệnh `/velocityconduit history` hiển thị tên plugin đã kích hoạt trigger. Plugin đó cũng có thể xoá thời gian chờ (`cooldown`) và bộ đếm của người chơi cho trigger này, nhưng không thể làm vậy với các trigger khác.
 
 ## Vòng lặp
 

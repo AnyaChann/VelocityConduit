@@ -251,8 +251,11 @@ function renderWikiMarkdown(text) {
       var list = el(numbered ? "ol" : "ul", { class: "wiki-list" });
       var itemPattern = numbered ? /^\s*\d+\.\s+/ : /^\s*[-*]\s+/;
       while (i < lines.length && itemPattern.test(lines[i])) {
-        list.appendChild(renderWikiInline(lines[i].replace(itemPattern, ""), el("li")));
+        var item = [lines[i].replace(itemPattern, "")];
         i++;
+        // an item may be wrapped: the indented lines under it that begin nothing of their own belong to it
+        while (i < lines.length && /^\s+\S/.test(lines[i]) && !isBlockStart(lines[i])) { item.push(lines[i].trim()); i++; }
+        list.appendChild(renderWikiInline(item.join(" "), el("li")));
       }
       fragment.appendChild(list);
       continue;

@@ -525,7 +525,7 @@ public class M12aCheck {
       BackupService.Ticket snap = toConfirm(env, a, swap.id());
       put(env.backupDir().resolve(swap.snapshotName()), V3);
       BackupService.RestoreResult swapResult = env.backups.restore(a, snap.token());
-      check(!swapResult.restored() && swapResult.status() == 409 && swapResult.message().contains("snapshot changed"),
+      check(!swapResult.restored() && swapResult.status() == 409 && swapResult.message().contains("saved version changed"),
          "a snapshot replaced after review fails stale");
 
       // snapshot deleted after preview

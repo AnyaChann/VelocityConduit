@@ -1803,7 +1803,7 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed va
 .reconnect-host { margin-top: 18px; }
 .reconnect { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; text-align: left; }
 .reconnect-command { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.reconnect-command code { flex: 1 1 auto; min-width: 0; padding: 6px 8px; overflow-wrap: anywhere; }
+.reconnect-command code { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: var(--control-h); padding: 7px 10px 5px; overflow-wrap: anywhere; }
 .reconnect label { font-size: 12.5px; color: var(--muted); }
 .reconnect-paste { display: flex; gap: 8px; }
 .reconnect-paste input { flex: 1 1 auto; min-width: 0; height: var(--control-h); padding: 0 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-family: var(--mono); }
@@ -2765,8 +2765,9 @@ a.has-icon { display: inline-flex; gap: 4px; }
 
 /* M20b: Recent runs beside a trigger */
 .history-fold { margin-top: 18px; }
-.history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.history-head p { margin: 6px 0; }
+/* The first line of the words is as high as the middle of the button beside them. */
+.history-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.history-head p { margin: 9px 0 6px; }
 .history-refresh { flex: none; }
 .history-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .history-row { padding: 7px 0; border-top: 1px solid var(--line); }
@@ -2780,7 +2781,7 @@ a.has-icon { display: inline-flex; gap: 4px; }
 /* M30: a player's runs across every trigger, and clearing their counters */
 .history-player-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; }
 .history-player-link:hover:not(:disabled) { background: none; color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
-.history-player-title { margin: 6px 0; font-weight: 600; }
+.history-head .history-player-title { margin: 7px 0; font-weight: 600; line-height: 22px; }
 .history-back { flex: none; }
 .history-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 2px 0 8px; }
 .history-actions p { margin: 0; }
@@ -2991,14 +2992,27 @@ span.flow-more { cursor: default; }
 .wiki-code pre code { padding: 0; background: none; border: 0; border-radius: 0; font-size: inherit; }
 .wiki-copy { position: absolute; top: 6px; right: 6px; min-height: 24px; padding: 0 8px; font-size: 11px; }
 .wiki-article code { font-family: var(--mono); font-size: .92em; }
-.wiki-article p code, .wiki-article li code, .wiki-article td code { padding: 1px 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
-.wiki-table-wrap { max-width: 100%; min-width: 0; margin: 0 0 14px; overflow-x: auto; overscroll-behavior-x: contain; }
+.wiki-article p code, .wiki-article li code, .wiki-article dd code { overflow-wrap: anywhere; }
+/* A code that goes over two lines is two whole boxes, not one box cut open at the line break. */
+.wiki-article p code, .wiki-article li code, .wiki-article td code, .wiki-article dd code {
+  padding: 1px 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+/* A table shows all its columns where there is room: the text in a cell wraps. In a narrow article (a phone, the
+   floating Wiki) a cell wraps a little before half of the table's box: two columns always fit, and of a third one enough
+   is in view to show that the table scrolls sideways. */
+.wiki-table-wrap { container: wiki-table / inline-size; max-width: 100%; min-width: 0; margin: 0 0 14px; overflow-x: auto; overscroll-behavior-x: contain; }
 .wiki-code pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wiki-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
-.wiki-table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 13px; }
+.wiki-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .wiki-table th, .wiki-table td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 .wiki-table th, .wiki-table td { overflow-wrap: normal; }
 .wiki-table th { font-weight: 600; color: var(--muted); border-bottom-color: var(--line-strong); }
+@container wiki-table (max-width: 560px) {
+  .wiki-table { width: max-content; min-width: 100%; }
+  .wiki-table th, .wiki-table td { max-width: 44cqw; }
+  .wiki-table code { overflow-wrap: anywhere; }
+}
 .wiki-page-toc { margin: 0 0 16px; padding: 10px 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .wiki-page-toc-title { margin: 0 0 4px !important; font-size: 12px; font-weight: 600; color: var(--muted); }
 .wiki-page-toc ul { margin: 0; padding-left: 18px; }
@@ -3095,7 +3109,7 @@ span.flow-more { cursor: default; }
 .session-clock-face { display: inline-flex; align-items: center; gap: 6px; }
 .session-clock-icon { display: inline-flex; }
 /* as wide as 59:59 whatever it shows: from 10:00 to 9:59 it was a digit narrower, and the language picker beside it moved */
-.session-clock-time { min-width: 4.6ch; text-align: right; line-height: 1; }
+.session-clock-time { min-width: 4.6ch; text-align: right; line-height: 20px; }
 .session-clock-add { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; background: transparent; color: var(--text); cursor: pointer; }
 .session-clock-add:hover:not(:disabled) { background: var(--panel-hover); }
 .session-clock-add:disabled { opacity: .5; cursor: default; }
@@ -3261,6 +3275,8 @@ html, body { overflow-x: clip; }
 .event-chip { padding: 0 6px 0 0; gap: 4px; }
 .event-chip-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: inherit; text-align: left; cursor: pointer; }
 .event-chip-pick:hover strong { color: var(--accent-fg); }
+/* code letters stand higher in their box than words do: one pixel down puts the id on the line of the name beside it */
+.event-chip-pick > .event-card-id { padding: 2px 5px 0; }
 .event-chip-caret { flex: 0 0 auto; width: 6px; height: 6px; margin: -3px 4px 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .14s ease; }
 .event-chip.is-picking { box-shadow: 0 0 0 3px var(--focus-ring); }
 .event-chip.is-picking .event-chip-caret { margin-top: 3px; transform: rotate(-135deg); }

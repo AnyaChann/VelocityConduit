@@ -41,7 +41,7 @@ The **Enabled** switch does not wait for a save: it takes effect at once. It is 
 
 ### Only when
 
-The conditions of a trigger read as one sentence, *Runs only if …*. **+ Condition** adds a condition, **+ Group of alternatives** a group in which one is enough, and **+ Group that must all hold** a group in which all must hold. Groups can stand inside groups.
+The conditions of a trigger read as one sentence that begins with *Runs only if*. **+ Condition** adds a condition, **+ Group of alternatives** a group in which one is enough, and **+ Group that must all hold** a group in which all must hold. Groups can stand inside groups.
 
 Under them, **Would it run for** checks the conditions for a player who is online now. Nothing runs; each condition shows whether it holds.
 

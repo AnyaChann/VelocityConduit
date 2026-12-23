@@ -41,7 +41,7 @@ Công tắc **Bật** không chờ bạn lưu: nó có hiệu lực ngay. Công 
 
 ### Chỉ khi
 
-Các điều kiện của một trigger đọc như một câu: *Chỉ chạy nếu …*. **+ Điều kiện** thêm một điều kiện, **+ Nhóm lựa chọn thay thế** thêm một nhóm mà chỉ cần một điều đúng, còn **+ Nhóm phải đúng cả** thêm một nhóm mà mọi điều đều phải đúng. Có thể đặt nhóm trong nhóm.
+Các điều kiện của một trigger đọc như một câu, bắt đầu bằng *Chỉ chạy nếu*. **+ Điều kiện** thêm một điều kiện, **+ Nhóm lựa chọn thay thế** thêm một nhóm mà chỉ cần một điều đúng, còn **+ Nhóm phải đúng cả** thêm một nhóm mà mọi điều đều phải đúng. Có thể đặt nhóm trong nhóm.
 
 Phía dưới, dòng **Có chạy cho** kiểm tra các điều kiện với một người chơi đang online. Không có gì được chạy; mỗi điều kiện cho thấy nó đúng hay không.
 

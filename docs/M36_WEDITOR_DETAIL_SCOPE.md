@@ -165,6 +165,9 @@ screen. An action row is the kind over its value (one line, cut short), with one
 - Opening another trigger while the first chain map was loading left "Mapping how triggers connect…" forever.
 - With the Import dialog or a saved version open, the page's keys (`/`, Ctrl+S, F1) still acted on the page behind it.
 - The chat editor's help for the fields of an action, and the import's statuses and warnings, were English in every language.
+- The words in a Wiki table never wrapped, so 6 to 11 of the 37 tables hid a column on a desktop screen and 32 of them
+  on a phone. Now all of them fit on a desktop screen, and on a phone all but five, which show that they scroll.
+- A list item written over two lines in a Wiki page was cut in two, which broke the English page for plugin developers.
 
 *Outside the page.* The non-goals of section 3 hold for YAML and commands. The HTTP API gained what the page needs: the
 list takes `types` (type ids that match the search), the flow map carries the routes the page used to guess, the import

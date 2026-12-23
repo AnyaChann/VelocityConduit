@@ -647,10 +647,10 @@ Permission: `velocityconduit.admin`
 - `/velocityconduit weditor check`: print a read-only checklist of the connection settings (enabled, effective URL, bind class, port, listener state, time left), hints for known bad combinations and a one-request self-check of the running listener. It needs the permission to open the listener and never prints a token. Players also get a **Check** button on `status`.
 - `/velocityconduit weditor import <code> confirm`: the console or chat step that applies an **import plan** containing privileged console or backend actions (see *Import and export* below). Like `weditor apply`, the code is one-time and the person running it needs `velocityconduit.editor.privileged`.
 - `/velocityconduit weditor apply <code> confirm`: the console or chat step that saves a draft whose definition has a privileged console or
-  backend action. Weditor shows this command with its one-time code instead of saving; without `confirm` the command only shows what would be
-  saved. Every other draft, whichever file it is in, is saved from the browser.
-- `/velocityconduit weditor delete <code> confirm`: the console or chat step that deletes a default or hand-written YAML file which someone asked
-  to delete in Weditor.
+  backend action. Weditor shows this command with its one-time code instead of saving; without `confirm` the command only says why it has to be
+  confirmed. Every other draft, whichever file it is in, is saved from the browser.
+- `/velocityconduit weditor delete <code> confirm`: the step that deletes a default or hand-written YAML file which someone asked to delete in
+  Weditor. Only the proxy console may run it.
 - `/velocityconduit weditor restore <code> confirm`: the console or chat step that restores the saved version someone chose in Weditor's **Backups** tab.
 
 ### In-game (chat) editor

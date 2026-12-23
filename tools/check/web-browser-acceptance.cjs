@@ -2060,6 +2060,23 @@ waitForServer(function () { (async () => {
     await wp.goto(base + '/dev-login');
     await wp.waitForSelector('#workspace:not(.hidden)');
     await wp.click('#help-tab');
+    // The words in a cell wrap, so on a wide screen no column is pushed out of view; on a phone two columns always fit, and
+    // of a table with more of them a part of the third one shows that it scrolls.
+    const tables = async id => {
+      await wp.evaluate(one => openWikiPage(one), id); // it empties the article at once, so the tables found are the new page's
+      await wp.waitForSelector('#wiki-article .wiki-table-wrap');
+      return wp.evaluate(() => Array.from(document.querySelectorAll('#wiki-article .wiki-table-wrap')).map(box => {
+        const heads = Array.from(box.querySelectorAll('th')), edge = box.getBoundingClientRect().right;
+        return { columns: heads.length, over: box.scrollWidth - box.clientWidth, third: heads.length > 2 ? Math.round(edge - heads[2].getBoundingClientRect().left) : null };
+      }));
+    };
+    const wide = [].concat(await tables('configs'), await tables('connecting'), await tables('integrations'));
+    check(wide.length >= 5 && wide.every(one => one.over <= 1), 'a Wiki table shows all its columns on a wide screen', JSON.stringify(wide));
+    await wp.setViewportSize({ width: 390, height: 844 });
+    const small = [].concat(await tables('connecting'), await tables('configs'));
+    check(small.filter(one => one.columns === 2).length >= 2 && small.every(one => one.columns === 2 ? one.over <= 1 : one.over <= 1 || one.third >= 16),
+      'on a phone a table of two columns fits, and a wider one shows a part of its third column', JSON.stringify(small));
+    await wp.setViewportSize({ width: 1280, height: 900 });
     await wp.click('.wiki-nav-item[data-wiki-page="configs"]');
     await wp.waitForSelector('#wiki-article .wiki-table-wrap');
     const wrap = await wp.evaluate(() => {
