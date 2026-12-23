@@ -2,6 +2,8 @@
 
 Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách Explorer nằm bên trái, nội dung định nghĩa đang chọn nằm bên phải.
 
+Trên điện thoại hoặc cửa sổ hẹp (tới 820 px), danh sách và định nghĩa là hai màn hình. Chạm vào một định nghĩa để mở; thanh ở trên cùng (**‹ Lệnh** hoặc **‹ Trigger**) hoặc nút Quay lại của trình duyệt đưa bạn về danh sách, đúng chỗ bạn đã cuộn tới. Mỗi thẻ giữ định nghĩa đang mở của riêng nó. Trên các màn hình này, nút chuyển, sao chép và xoá một hành động nằm trong menu **⋯** ở cuối hàng.
+
 ## Explorer
 
 - Các định nghĩa được nhóm theo từng file YAML. Dùng ô tìm kiếm (nhấn `/`) để lọc theo tên, loại, tóm tắt hoặc file.

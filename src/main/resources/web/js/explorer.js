@@ -675,6 +675,7 @@ function markSelected() {
     toggle.classList.toggle("target-selected", isMarkedTargetFile(toggle.dataset.file, toggle.getAttribute("aria-expanded") === "false"));
   });
   updateExplorerBreadcrumb();
+  syncDetailScreen();
 }
 
 // Explorer keys (see renderList) of the folders and YAML file that contain a definition.

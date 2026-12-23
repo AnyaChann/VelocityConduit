@@ -2,6 +2,8 @@
 
 The **Commands** and **Triggers** tabs share one layout: an Explorer on the left and the selected definition on the right.
 
+On a phone or in a narrow window (up to 820 px) the list and the definition are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens an action's move, copy and remove buttons sit in the **⋯** menu at the end of its row.
+
 ## Explorer
 
 - Definitions are grouped by YAML file. Use the search box (press `/`) to filter by name, type, summary or file.

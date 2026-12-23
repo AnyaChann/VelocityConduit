@@ -121,6 +121,7 @@ function renderDetailMessage(message) {
   detail.textContent = "";
   detail.appendChild(el("p", { class: "muted", text: message === PLACEHOLDER ? t(PLACEHOLDER) : message }));
   state.pendingDetailScroll = false;
+  syncDetailScreen();
   restorePageScroll();
 }
 

@@ -5,6 +5,9 @@
 function bind() {
   initExplorerResizer();
   bindNavigation();
+  // M36d: the bar over an open definition on a phone goes back to the list
+  var detailBack = document.getElementById("detail-back");
+  if (detailBack) detailBack.addEventListener("click", backToList);
   var detailRoot = document.getElementById("detail");
   if (detailRoot) {
     var markDirty = function (event) {

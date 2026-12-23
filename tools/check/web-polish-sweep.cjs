@@ -80,7 +80,9 @@ function layoutProblems() {
 
 async function openDefinition(p, kind, name) {
   await p.click('.tab[data-kind="' + kind + '"]');
-  await p.waitForSelector("#list li");
+  await p.waitForSelector("#list li", { state: "attached" });
+  // M36d: on a phone a definition still open from before covers the list; its bar goes back to it
+  if (await p.locator("#detail-back").isVisible().catch(function () { return false; })) { await p.click("#detail-back"); await p.waitForTimeout(400); }
   await p.locator("#list").getByText(name, { exact: true }).first().click();
   await p.waitForSelector("#detail h2");
   await p.waitForTimeout(300);

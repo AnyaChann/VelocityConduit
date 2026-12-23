@@ -665,6 +665,7 @@ function writeRouteWorkspace() {
   navNoteRoute();
 }
 function saveWorkspace() {
+  syncDetailScreen();
   if (!state.session || state.restoringWorkspace) return;
   writeRouteWorkspace();
   try {
@@ -741,6 +742,7 @@ function topbarSectionLabel() {
 }
 function updateTopbarBreadcrumb() {
   navRenderBack();
+  syncDetailScreen();
   var host = document.getElementById("topbar-section");
   if (!host || !state.session) return;
   host.textContent = "/ " + topbarSectionLabel();

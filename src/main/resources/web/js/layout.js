@@ -11,17 +11,58 @@ function scrollBehavior() { return prefersReducedMotion() ? "auto" : "smooth"; }
 function isCompactLayout() { return !!(window.matchMedia && window.matchMedia("(max-width: 820px)").matches); }
 // afterRender: the detail is still a short skeleton while loading, so the page cannot scroll far enough yet; scroll
 // again once the definition has actually rendered (see settleDetailScroll).
+// M36d: in the compact layout the list and the open definition are two screens, so the definition starts at the top
+// of the page instead of being scrolled to below the list.
 function scrollDetailIntoView(afterRender) {
   if (!isCompactLayout()) return;
   state.pendingDetailScroll = !!afterRender;
-  var detail = document.getElementById("detail");
-  if (detail && detail.scrollIntoView) detail.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  syncDetailScreen();
+  window.scrollTo(0, 0);
 }
 function settleDetailScroll() {
   if (!state.pendingDetailScroll) return;
   state.pendingDetailScroll = false;
-  var detail = document.getElementById("detail");
-  if (detail && detail.scrollIntoView) detail.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  if (isCompactLayout()) window.scrollTo(0, 0);
+}
+
+// M36d: up to 820px wide (the bottom bar's layout) a definition opens on its own screen over the list; .has-open on
+// the columns says which of the two shows (style.css), and the bar above it goes back to the list. Wider, the class
+// changes nothing: the list and the definition sit side by side.
+function syncDetailScreen() {
+  var columns = document.querySelector(".columns");
+  if (columns) columns.classList.toggle("has-open", !!state.selected);
+  // the top bar's own Back arrow would be a second way back on the same screen; the bar says where it goes
+  document.documentElement.classList.toggle("vc-definition-open", !!state.selected && !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen);
+  var back = document.getElementById("detail-back");
+  if (!back) return;
+  var list = t(state.kind === "triggers" ? "nav.triggers" : "nav.commands");
+  var label = document.getElementById("detail-back-label");
+  if (label) label.textContent = list;
+  var text = t("shell.back", { place: list });
+  back.setAttribute("aria-label", text);
+  back.title = text;
+}
+
+// Back to the list: the browser's own Back when the list is the screen just behind this one (it also puts the list's
+// scroll back), otherwise the list of the same kind as a new screen, with the definition's row in view.
+function backToList() {
+  var current = typeof navEntry === "function" && window.history ? navEntry(history.state) : null;
+  var prev = current && current.depth > 0 ? current.prev : null;
+  if (prev && prev.section === state.kind && !prev.name && window.history && history.back) { history.back(); return; }
+  var name = state.selected;
+  guardUnsaved(function () {
+    // a scroll still being put back from the page load would land after this one
+    state.restorePageScrollY = null;
+    if (typeof nav === "object") { nav.scrollSeq++; nav.restoring = false; }
+    navShowDefinitions(state.kind, null);
+    syncDetailScreen();
+    window.scrollTo(0, 0);
+    var reveal = function () {
+      var row = name ? document.querySelector('#list .row[data-name="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]') : null;
+      if (row && row.scrollIntoView) row.scrollIntoView({ block: "center" });
+    };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(reveal); else reveal();
+  });
 }
 // A trigger, a command or a Wiki page can be very long, so a round button appears once the page is scrolled well past
 // the top and takes the reader back. It is hidden (and out of the tab order) at the top, and the scroll honours the

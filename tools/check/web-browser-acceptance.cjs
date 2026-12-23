@@ -58,6 +58,10 @@ function waitForServer(done, attempts) {
 }
 
 const results = [];
+// M36d: on a phone an open definition covers the list; its bar goes back to it before a row can be clicked
+async function toList(pg) {
+  if (await pg.locator('#detail-back').isVisible().catch(() => false)) { await pg.click('#detail-back'); await pg.waitForTimeout(500); }
+}
 function check(ok, name, extra) { results.push({ ok: !!ok, name, extra }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra && !ok ? '  -> ' + extra : '')); }
 
 const { chromium } = playwright;
@@ -551,6 +555,7 @@ waitForServer(function () { (async () => {
     // Long pages: a command and a trigger open, Configs and the Wiki (Backups lists files and is shorter).
     const openDefinition = async (tab, name) => {
       await lp.click(tab);
+      await toList(lp);
       await lp.locator('#list').getByText(name, { exact: true }).first().click();
       await lp.waitForSelector('#detail h2:has-text("' + name + '")');
     };
@@ -606,6 +611,7 @@ waitForServer(function () { (async () => {
     const dockedAboveRail = bar.railFixed && Math.abs(bar.bottom - bar.railTop) < 0.5 && bar.top < bar.railTop;
     check(bar.left === 0 && bar.right === bar.w && bar.infoLeft >= 0 && (bar.railFixed ? dockedAboveRail : dockedToEdge),
       'at ' + width + 'px the draft bar is docked to the bottom edge (or, with a fixed bottom nav bar, directly above it with no overlap) and fully on screen', JSON.stringify(bar));
+    await toList(lp);
     await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
     await lp.waitForSelector('#detail h2:has-text("welcome")');
     await lp.waitForTimeout(300);
@@ -700,6 +706,7 @@ waitForServer(function () { (async () => {
       check(await lp.evaluate(() => getComputedStyle(document.getElementById('wiki-pages')).display === 'none' && /Configs tab/.test(document.getElementById('wiki-pages-current').textContent)), 'choosing a page folds the list again and the button names the new page');
 
       await lp.click('.tab[data-kind="commands"]');
+      await toList(lp);
       await lp.click('.explorer-header-actions button[aria-label="Import YAML"]');
       await lp.waitForSelector('#import-paste');
       const fileButton = await lp.evaluate(() => getComputedStyle(document.getElementById('import-file'), '::file-selector-button').backgroundColor);
@@ -716,6 +723,7 @@ waitForServer(function () { (async () => {
       });
       check(edges.searchRight <= edges.listRight, 'on a desktop the search box stays within the Explorer it filters', JSON.stringify(edges));
       // M17c: the editors link to the reference and show the same registry text.
+      await toList(lp);
       await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
       await lp.waitForSelector('#detail h2:has-text("welcome")');
       await openFoldIn(lp, 'action-add-fold');
@@ -723,6 +731,7 @@ waitForServer(function () { (async () => {
       const hint = await lp.locator('.add-form .type-hint').first().innerText();
       check(/Chat message/.test(hint) && /In the Wiki/.test(hint), 'the action type picker names the chosen type as the Wiki does, with a link to it', hint);
       await lp.click('.tab[data-kind="triggers"]');
+      await toList(lp);
       await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
       await lp.waitForSelector('.event-chip[data-event="join"] .wiki-ref-link');
       await lp.click('.event-chip[data-event="join"] .wiki-ref-link');
@@ -851,6 +860,7 @@ waitForServer(function () { (async () => {
     await sp.evaluate(() => loadSession());
     await sp.click('.tab[data-kind="triggers"]');
     const openTrigger = async (name) => {
+      await toList(sp);
       await sp.locator('#list').getByText(name, { exact: true }).first().click();
       await sp.waitForSelector('#detail h2:has-text("' + name + '")');
       await sp.evaluate(() => { const d = document.querySelector('details[data-flow-group="Per-player limits"]'); if (d) d.open = true; });
@@ -918,6 +928,7 @@ waitForServer(function () { (async () => {
     check(/Nothing to save/.test(await toastText()), 'Ctrl+S without a draft says there is nothing to save', await toastText());
     // a language switch with an action being edited: the page is redrawn in the new language and the typed text stays
     await sp.click('.tab[data-kind="commands"]');
+    await toList(sp);
     await sp.locator('#list').getByText('welcome', { exact: true }).first().click();
     await sp.waitForSelector('#detail h2:has-text("welcome")');
     await sp.locator('#action-editor button[aria-label^="Edit action 1"]').first().click();
@@ -1106,6 +1117,7 @@ waitForServer(function () { (async () => {
     await hp.waitForSelector('#workspace:not(.hidden)');
     await hp.click('.tab[data-kind="triggers"]');
     const openTrigger = async name => {
+      await toList(hp);
       await hp.locator('#list').getByText(name, { exact: true }).first().click();
       await hp.waitForSelector('#detail h2:has-text("' + name + '")');
     };
@@ -1181,6 +1193,7 @@ waitForServer(function () { (async () => {
     await mp.goto(base + '/dev-login');
     await mp.waitForSelector('#workspace:not(.hidden)');
     await mp.click('.tab[data-kind="triggers"]');
+    await toList(mp);
     await mp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await mp.waitForSelector('#detail h2:has-text("on-join")');
 
@@ -1263,6 +1276,7 @@ waitForServer(function () { (async () => {
 
     // M31: a first_join event is a first visit, so the box follows it instead of asking twice
     // what was typed into the dry run is assumed facts, not draft input: leaving asks nothing
+    await toList(mp);
     await mp.locator('#list').getByText('on-first-join', { exact: true }).first().click();
     await mp.waitForTimeout(300);
     check(await mp.locator('.confirm-dialog').count() === 0, 'leaving after typing into the dry run asks nothing (it is not unsaved draft input)');
@@ -1288,6 +1302,7 @@ waitForServer(function () { (async () => {
     await rp.goto(base + '/dev-login?role=viewer');
     await rp.waitForSelector('#workspace:not(.hidden)');
     await rp.click('.tab[data-kind="triggers"]');
+    await toList(rp);
     await rp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await rp.waitForSelector('#detail h2:has-text("on-join")');
     // M36: the dry run and the run history are tabs
@@ -1313,6 +1328,7 @@ waitForServer(function () { (async () => {
     cp.on('request', req => { if (/\/api\/commands\/[^/]+\/dryrun$/.test(req.url())) sent.push(req.postDataJSON()); });
     await cp.goto(base + '/dev-login');
     await cp.waitForSelector('#workspace:not(.hidden)');
+    await toList(cp);
     await cp.locator('#list').getByText('welcome', { exact: true }).first().click();
     await cp.waitForSelector('#detail h2:has-text("welcome")');
     check(await cp.locator('#detail #dryrun-fold').count() === 1 && await cp.locator('#detail #history-fold').count() === 0,
@@ -1371,6 +1387,7 @@ waitForServer(function () { (async () => {
     await ap.goto(base + '/dev-login');
     await ap.waitForSelector('#workspace:not(.hidden)');
     await ap.click('.tab[data-kind="triggers"]');
+    await toList(ap);
     await ap.locator('#list').getByText('on-interval', { exact: true }).first().click();
     await ap.waitForSelector('#detail h2:has-text("on-interval")');
     // the event list is folded behind the chosen events: open it
@@ -1485,9 +1502,12 @@ waitForServer(function () { (async () => {
     await np.waitForTimeout(400);
     const at = () => np.evaluate(() => {
       const back = document.getElementById('nav-back');
+      // M36d: on a phone an open definition has its own bar back to the list instead of the top bar's button
+      const bar = document.getElementById('detail-back');
+      const barShown = bar.getClientRects().length > 0;
       return { route: JSON.stringify(navRoute()), depth: (history.state && history.state.vcNav || {}).depth,
         // folded, the button is hidden from Tab and screen readers too, not only drawn 0px wide
-        back: back.classList.contains('nav-back-off')
+        back: barShown ? (getComputedStyle(back).display === 'none' ? bar.getAttribute('aria-label') : 'two ways back') : back.classList.contains('nav-back-off')
           ? (getComputedStyle(back).visibility === 'hidden' && back.getBoundingClientRect().width < 1 ? null : 'folded but still reachable')
           : (getComputedStyle(back).visibility === 'visible' && back.getBoundingClientRect().width >= 28 ? back.getAttribute('aria-label') : 'shown but not visible'),
         y: Math.round(scrollY),
@@ -1496,6 +1516,14 @@ waitForServer(function () { (async () => {
     const settle = () => np.waitForTimeout(450);
     const openDef = async (tab, name) => {
       await np.click(tab);
+      if (width <= 820 && await np.locator('#detail-back').isVisible()) {
+        // on a phone the list is behind the open definition: the next one is opened the way a link to it does
+        await np.evaluate(n => { navOpenedForUser(); navigateToDefinition('commands', n); }, name);
+        await np.waitForSelector('#detail h2:has-text("' + name + '")');
+        await settle();
+        return;
+      }
+      await toList(np);
       await np.locator('#list').getByText(name, { exact: true }).first().click();
       await np.waitForSelector('#detail h2:has-text("' + name + '")');
       await settle();
@@ -1510,6 +1538,7 @@ waitForServer(function () { (async () => {
     if (width > 820) { leftAt = await np.evaluate(() => { window.scrollTo(0, 300); return Math.round(window.scrollY); }); await np.waitForTimeout(500); }
     await openDef('.tab[data-kind="commands"]', 'broadcast'); visited.push(await at());
     await np.click('.tab[data-kind="triggers"]'); await settle(); visited.push(await at());
+    await toList(np);
     await np.locator('#list').getByText('on-join', { exact: true }).first().click(); await np.waitForSelector('#detail h2:has-text("on-join")'); await settle(); visited.push(await at());
     await np.click('#help-tab'); await np.waitForSelector('.wiki-nav-item', { state: 'attached' }); await settle(); visited.push(await at());
     // On a phone the page list is folded behind its toggle.
@@ -1523,7 +1552,7 @@ waitForServer(function () { (async () => {
       && visited.slice(1).every(v => v.back !== null),
       'at ' + width + 'px each screen opened is a new history entry, and the Back button shows once there is a screen to go back to',
       JSON.stringify(visited.map(v => [v.route, v.depth, v.back])));
-    check(visited[2].back === 'Back to Commands / welcome' && visited[6].back === 'Back to Wiki / Overview and getting started' && visited[9].back === 'Back to Backups',
+    check(visited[2].back === (width <= 820 ? 'Back to Commands' : 'Back to Commands / welcome') && visited[6].back === 'Back to Wiki / Overview and getting started' && visited[9].back === 'Back to Backups',
       'at ' + width + 'px the Back button says where it goes', JSON.stringify([visited[2].back, visited[6].back, visited[9].back]));
     // Back through all of them, then Forward again.
     const backs = [];
@@ -1536,7 +1565,9 @@ waitForServer(function () { (async () => {
     const forward = await at();
     check(forward.route === visited[2].route && forward.title === 'broadcast', 'at ' + width + 'px Forward opens the screens again', JSON.stringify(forward));
     await np.evaluate(() => window.scrollTo(0, 0));
-    await np.click('#nav-back'); await settle();
+    // on a phone the open definition shows the bar back to the list, not the top bar's button: Back is the browser's
+    if (width <= 820) await np.goBack(); else await np.click('#nav-back');
+    await settle();
     const viaButton = await at();
     check(viaButton.route === visited[1].route && viaButton.title === 'welcome' && (width < 820 || (leftAt > 0 && Math.abs(viaButton.y - leftAt) <= 2)),
       'at ' + width + 'px the top bar\'s Back button goes back one screen' + (width > 820 ? ', where the page was scrolled' : ''), JSON.stringify(viaButton));
@@ -1590,6 +1621,7 @@ waitForServer(function () { (async () => {
     const formAt = async explorerWidth => {
       if (explorerWidth) await fp.evaluate(w => setExplorerWidth(w, false), explorerWidth);
       await fp.click('.tab[data-kind="commands"]');
+      await toList(fp);
       await fp.locator('#list').getByText('showcase', { exact: true }).first().click();
       await fp.waitForSelector('#detail h2:has-text("showcase")');
       await fp.waitForTimeout(500);
@@ -1609,6 +1641,7 @@ waitForServer(function () { (async () => {
     // note beside the From field, cutting the field short. M36: the tools sit at the right of the row's first line, beside
     // the action's kind, and the summary has the full width of the line under them.
     await fp.click('.tab[data-kind="triggers"]');
+    await toList(fp);
     await fp.locator('#list').getByText('lobby-greeting', { exact: true }).first().click();
     await fp.waitForSelector('#detail h2:has-text("lobby-greeting")');
     await fp.waitForTimeout(500);
@@ -1640,6 +1673,7 @@ waitForServer(function () { (async () => {
 
     // An event row's Wiki link is an icon in its corner: shown as text on hover it took a line and the row grew.
     await pp.click('.tab[data-kind="triggers"]');
+    await toList(pp);
     await pp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await pp.waitForSelector('#detail h2:has-text("on-join")');
     if (!(await pp.locator('#trigger-event-picker').isVisible())) await pp.click('#trigger-events-toggle');
@@ -1653,6 +1687,7 @@ waitForServer(function () { (async () => {
     await pp.click('#trigger-events-done').catch(() => {});
 
     // Add trigger is a floating dialog over the open trigger; a refused name keeps it open, a new one opens the trigger.
+    await toList(pp);
     await pp.locator('#list button[aria-label^="Add trigger to"]').first().click({ force: true });
     await pp.waitForSelector('#confirm-overlay-host .add-dialog');
     const behind = await pp.locator('#detail h2').innerText();
@@ -1670,6 +1705,7 @@ waitForServer(function () { (async () => {
 
     // A command's type is picked like a trigger's events: a chip with the type's name opens a list of every type.
     await pp.click('.tab[data-kind="commands"]');
+    await toList(pp);
     await pp.locator('#list').getByText('messageother', { exact: true }).first().click();
     await pp.waitForSelector('#detail h2:has-text("messageother")');
     await pp.waitForFunction(() => /Message another player/.test((document.getElementById('form-type-toggle') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
@@ -1786,6 +1822,7 @@ waitForServer(function () { (async () => {
       'M29: the top bar offers the floating Wiki once signed in; the window is not built until it is opened');
     await fp.click('.tab[data-kind="triggers"]');
     await fp.waitForTimeout(300);
+    await toList(fp);
     await fp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await fp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"] .wiki-ref-link');
     await fp.click('#trigger-event-chips .event-chip[data-event="join"] .wiki-ref-link');
@@ -1936,6 +1973,7 @@ waitForServer(function () { (async () => {
     check(/Automatic/.test(s.label) && /Light/.test(s.label), 'the theme button names the current theme and the next one', s.label);
 
     await lp.click('.tab[data-kind="triggers"]');
+    await toList(lp);
     await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await lp.waitForSelector('#detail h2:has-text("on-join")');
     await lp.click('#detail-tab-runs');
@@ -1962,6 +2000,7 @@ waitForServer(function () { (async () => {
     check(s.attr === 'dark' && s.choice === 'dark', 'a chosen theme survives a reload', JSON.stringify(s));
     // Playwright pages prefer light, so the rest of this suite now checks the light theme; this keeps Dark checked too.
     await lp.click('.tab[data-kind="triggers"]');
+    await toList(lp);
     await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await lp.waitForSelector('#detail h2:has-text("on-join")');
     await lp.evaluate(axeSource);
@@ -2023,8 +2062,10 @@ waitForServer(function () { (async () => {
     await ep.waitForSelector('#list .explorer-file-toggle');
     const openFiles = () => ep.locator('#list .explorer-file-toggle[aria-expanded="true"]').count();
     check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: one button folds every file while some are open');
+    await toList(ep);
     await ep.click('#list .explorer-fold-all');
     check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Expand all files' && (await openFiles()) === 0, 'Explorer: after folding, the same button offers to unfold all');
+    await toList(ep);
     await ep.click('#list .explorer-fold-all');
     check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: unfolding opens the files again');
     // a file with one definition is a file row like any other: its name and origin, its definition under it
@@ -2034,6 +2075,7 @@ waitForServer(function () { (async () => {
     check(fileRows > 0 && oneDefinition > 0 && originBadges === fileRows, 'Explorer: every file, whatever it holds, has its own row with its origin', fileRows + ' files, ' + originBadges + ' origins');
     check(await ep.evaluate(() => document.querySelectorAll('#list > .explorer-definition').length === 0), 'Explorer: no definition sits at the top level beside the files', String(oneDefinition));
     // M34d: one definition of a file can be renamed or deleted; each stages a draft and says what is pending
+    await toList(ep);
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     check(await ep.locator('#definition-rename').count() === 1 && await ep.locator('#definition-delete').count() === 1, 'M34d: the open definition offers Rename and Delete');
@@ -2054,6 +2096,7 @@ waitForServer(function () { (async () => {
     await ep.click('#draft-panel .draft-discard');
     await ep.click('#confirm-overlay-host .confirm-dialog .primary');
     await ep.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    await toList(ep);
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     await ep.click('#definition-menu'); await ep.click('#definition-delete');
@@ -2063,12 +2106,15 @@ waitForServer(function () { (async () => {
     await ep.click('#draft-panel .draft-discard');
     await ep.click('#confirm-overlay-host .confirm-dialog .primary');
     await ep.waitForSelector('#draft-panel.hidden', { state: 'attached' });
+    await toList(ep);
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     // the file holding the open definition stays open when everything else folds
+    await toList(ep);
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     await ep.waitForTimeout(300);
+    await toList(ep);
     await ep.click('#list .explorer-fold-all');
     check((await openFiles()) === 1, 'Explorer: folding keeps the file of the open definition unfolded', String(await openFiles()));
 
@@ -2129,6 +2175,7 @@ waitForServer(function () { (async () => {
     await ep.keyboard.press('Control+b');
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1, 'Explorer: Ctrl+B hides it');
+    await toList(ep);
     await ep.locator('#list').click({ position: { x: 7, y: 400 } });
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 0, 'Explorer: the empty part of the rail brings it back');
@@ -2143,6 +2190,7 @@ waitForServer(function () { (async () => {
     await gp.goto(base + '/dev-login');
     await gp.waitForSelector('#workspace:not(.hidden)');
     await gp.click('.tab[data-kind="triggers"]');
+    await toList(gp);
     await gp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
     check(!(await gp.locator('#trigger-event-picker').isVisible()) && /Add event/.test(await gp.locator('#trigger-events-toggle').innerText()),
@@ -2313,6 +2361,7 @@ waitForServer(function () { (async () => {
     if (wasOn) { await gp.click('#enabled-toggle'); await gp.waitForTimeout(1200); }
     if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
 
+    await toList(gp);
     await gp.locator('#list').getByText('on-command', { exact: true }).first().click();
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="command"]');
     const values = await gp.locator('#trigger-event-values code').allInnerTexts();
@@ -2363,6 +2412,7 @@ waitForServer(function () { (async () => {
       await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
       await mp.evaluate(([d, pth, b]) => rawApi('/api/commands/' + d + '/' + pth, { method: 'POST', body: b }).catch(() => null), [def, path, body]);
       await mp.evaluate(() => loadSession());
+      await toList(mp);
       await mp.locator('#list .row-name', { hasText: new RegExp('^' + def + '$') }).first().click();
       await mp.waitForFunction(() => currentDraftStatus() !== null, null, { timeout: 6000 }).catch(() => {});
       return mp.evaluate(() => {
@@ -2385,6 +2435,7 @@ waitForServer(function () { (async () => {
     check(await mp.locator('#draft-diff-panel.open #review-host .validation').count() === 1, 'M36c: the problem count opens the review with the list of problems');
     await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
 
+    await toList(mp);
     await mp.locator('#list .row-name', { hasText: /^messageself$/ }).first().click();
     await mp.waitForSelector('#detail h2:has-text("messageself")');
     await mp.click('#detail-tab-links');
@@ -2400,6 +2451,7 @@ waitForServer(function () { (async () => {
     await mp.waitForSelector('#detail h2:has-text("messageself")', { timeout: 6000 }).catch(() => {});
     check(await mp.locator('#detail h2:has-text("messageself")').count() === 1 && await mp.locator('#list .row.selected .row-name', { hasText: /^messageself$/ }).count() === 1,
       'M36: the command chosen before going to Triggers is still chosen on coming back');
+    await toList(mp);
     await mp.locator('#list .row-name', { hasText: /^broadcast$/ }).first().click();
     await mp.waitForSelector('#detail h2:has-text("broadcast")');
     const crumb = (await mp.locator('#explorer-breadcrumb').innerText()).replace(/\s+/g, '');
@@ -2415,6 +2467,7 @@ waitForServer(function () { (async () => {
       return loadSession();
     });
     await mp.click('.tab[data-kind="triggers"]');
+    await toList(mp);
     await mp.locator('#list .row-name', { hasText: /^lobby-greeting$/ }).first().click();
     await mp.waitForSelector('#detail h2:has-text("lobby-greeting")');
     await mp.evaluate(() => document.querySelectorAll('#trigger-settings details.trigger-settings-advanced').forEach(d => { d.open = true; }));
@@ -2476,6 +2529,68 @@ waitForServer(function () { (async () => {
     await mp.click('.tab[data-kind="commands"]');
     await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
     await mctx.close();
+  }
+
+  // ---- M36d: on a phone the list and the open definition are two screens ----
+  // Up to 820px a definition opens over the list; the bar at its top ("< Commands") goes back to the list where it was
+  // scrolled, the browser's Back does the same, and an action row folds move, copy and remove into one menu.
+  {
+    const pctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 1, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
+    const pp = await pctx.newPage();
+    pp.on('pageerror', e => errors.push(String(e)));
+    await pp.goto(base + '/dev-login');
+    await pp.waitForSelector('#workspace:not(.hidden)');
+    await pp.evaluate(async () => {
+      const shown = state.kind;
+      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
+      state.kind = shown;
+      return loadSession();
+    });
+    const screen = () => pp.evaluate(() => ({
+      list: getComputedStyle(document.querySelector('.explorer-pane')).display !== 'none',
+      detail: getComputedStyle(document.getElementById('detail')).display !== 'none',
+      back: getComputedStyle(document.getElementById('detail-back')).display !== 'none',
+      label: document.getElementById('detail-back').getAttribute('aria-label'),
+      topBack: getComputedStyle(document.getElementById('nav-back')).display !== 'none',
+      y: Math.round(scrollY), wide: document.documentElement.scrollWidth > innerWidth
+    }));
+    const first = await screen();
+    check(first.list && !first.detail && !first.back, 'M36d: on a phone the list is a screen of its own, with no empty detail under it', JSON.stringify(first));
+    await pp.evaluate(() => scrollTo(0, 300));
+    await pp.waitForTimeout(400);
+    const listY = await pp.evaluate(() => Math.round(scrollY));
+    await pp.locator('#list .row-name', { hasText: /^welcomedemo$/ }).first().tap();
+    await pp.waitForSelector('#detail h2:has-text("welcomedemo")');
+    await pp.waitForTimeout(400);
+    const opened = await screen();
+    check(!opened.list && opened.detail && opened.back && opened.label === 'Back to Commands' && !opened.topBack && opened.y === 0 && !opened.wide,
+      'M36d: a definition opens over the list, at its top, with one way back that says where it goes', JSON.stringify(opened));
+    const rows = await pp.evaluate(() => Array.from(document.querySelectorAll('#detail .blocks > li.block.card')).slice(0, 3).map(li => ({
+      tools: getComputedStyle(li.querySelector('.block-controls')).display !== 'none',
+      menu: !!li.querySelector('.block-menu .action-menu-button') && getComputedStyle(li.querySelector('.block-menu')).display !== 'none',
+      height: Math.round(li.getBoundingClientRect().height) })));
+    check(rows.length === 3 && rows.every(r => !r.tools && r.menu && r.height <= 72), 'M36d: an action row keeps one menu instead of four buttons, and stays short', JSON.stringify(rows));
+    await pp.tap('#action-menu-1');
+    const items = await pp.locator('#action-menu-1-list [role=menuitem]').allInnerTexts();
+    check(JSON.stringify(items) === '["Move down","Copy","Remove"]', 'M36d: the first action\'s menu offers what applies to it (no Move up)', JSON.stringify(items));
+    await pp.keyboard.press('Escape');
+    await pp.tap('#detail-back');
+    await pp.waitForTimeout(800);
+    const backed = await screen();
+    check(backed.list && !backed.detail && Math.abs(backed.y - listY) <= 2, 'M36d: the bar goes back to the list where it was scrolled', JSON.stringify([backed, listY]));
+    await pp.locator('#list .row-name', { hasText: /^alert$/ }).first().tap();
+    await pp.waitForSelector('#detail h2:has-text("alert")');
+    await pp.goBack();
+    await pp.waitForTimeout(800);
+    const browserBack = await screen();
+    check(browserBack.list && !browserBack.detail, "M36d: the browser's Back from a definition returns to the list too", JSON.stringify(browserBack));
+    await pp.evaluate(() => setLocale('vi'));
+    await pp.waitForTimeout(400);
+    await pp.locator('#list .row-name', { hasText: /^alert$/ }).first().tap();
+    await pp.waitForSelector('#detail h2:has-text("alert")');
+    check((await screen()).label === 'Quay lại Lệnh', 'M36d: in Vietnamese the bar names the list in Vietnamese', (await screen()).label);
+    await pp.evaluate(() => setLocale('en'));
+    await pctx.close();
   }
 
   // Chromium logs every 4xx answer as a console error; the run makes some on purpose (refused writes), so only
