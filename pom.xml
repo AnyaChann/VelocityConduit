@@ -58,11 +58,12 @@
             <version>5.5</version>
             <scope>provided</scope>
         </dependency>
-        <!-- 3.1.0, not 3.2: 3.2's API is Java 25 bytecode, and the release build runs on JDK 21 -->
+        <!-- 3.1.0, not 3.2: 3.2's API is Java 25 bytecode, and the release and JitPack build with JDK 21 (dependabot.yml
+             leaves it alone; the "release build" job of checks.yml fails when a library needs a newer Java) -->
         <dependency>
             <groupId>io.github.miniplaceholders</groupId>
             <artifactId>miniplaceholders-api</artifactId>
-            <version>3.2.0</version>
+            <version>3.1.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

@@ -35,6 +35,8 @@ M36. No YAML, setting or command changes: your files are read and written as bef
 **For scripts that call the web API:** an item of the import plan has `type`, `command` and `actions` instead of the
 English `summary`. Everything else was only added to.
 
+**To build it from source** you need JDK 21 or newer; the README said 17. The jar still runs on Java 17.
+
 What was checked: [docs/M36_ACCEPTANCE.md](docs/M36_ACCEPTANCE.md).
 
 ## 1.8.6 — Polished repository: documents, a fresh proxy, evidence (Release, 2026-12-22)

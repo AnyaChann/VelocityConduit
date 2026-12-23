@@ -3,7 +3,8 @@
 # side by side (run.sh's VC_STEPS), each building the plugin itself; the "regression" job is green only when all are.
 # Together they are the same run a person starts by hand: Maven build, the sources compiled against Adventure 5.2.0, every Java check,
 # the jsdom and Chromium checks of the web editor against the dev mock server, and the runtime checks on Adventure
-# 4.26.1 and 5.2.0, and the built plugin on the oldest and the newest supported Velocity. The Node checks and the
+# 4.26.1 and 5.2.0, and the built plugin on the oldest and the newest supported Velocity. Beside them the plugin is built
+# once with the JDK the release uses (release build), which is older than the suite's. The Node checks and the
 # newest Velocity are required here (VC_REQUIRE_NODE_CHECKS=1, VC_REQUIRE_NEWEST_VELOCITY=1): a missing tool or a JDK
 # too old for Velocity 4.x's API fails the run instead of skipping silently.
 name: Checks
@@ -112,9 +113,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # release.yml and jitpack.yml build the plugin with JDK 21, the suite above with 25. A library that needs a newer Java
+  # passes the suite and then stops the release, as 1.9.0 showed. Keep this JDK equal to theirs.
+  release-build:
+    name: release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build the jar as the release does
+        run: |
+          set -euo pipefail
+          # tried up to three times: a runner's connection to Maven Central sometimes breaks mid-download
+          for attempt in 1 2 3; do
+            mvn -B -q clean package && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Maven could not finish (attempt $attempt of 3)."
+            sleep $((attempt * 20))
+          done
+
   # One status for the whole suite, under the name it always had: green only when every part is.
   regression:
-    needs: suite
+    needs: [suite, release-build]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -122,5 +150,7 @@ jobs:
       - name: Every part of the suite passed
         run: |
           result="${{ needs.suite.result }}"
-          echo "The parts of the suite: $result"
+          build="${{ needs.release-build.result }}"
+          echo "The parts of the suite: $result; the release build: $build"
           [ "$result" = "success" ] || { echo "::error::A part of the regression suite did not pass ($result)."; exit 1; }
+          [ "$build" = "success" ] || { echo "::error::The plugin does not build with the release's JDK ($build)."; exit 1; }

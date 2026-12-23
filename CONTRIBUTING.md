@@ -2,7 +2,7 @@
 
 ## Requirements
 
-JDK 17+ and Maven 3.9+ to build (see [README](README.md#for-developers)). The full regression suite needs JDK 25:
+JDK 21+ and Maven 3.9+ to build (see [README](README.md#for-developers)). The full regression suite needs JDK 25:
 its step 7 runs the checks on Velocity 4.x's API, which is Java 25 bytecode, and skips that part on an older JDK.
 
 ## Build and test
@@ -24,7 +24,8 @@ generated from the header every check program opens with: change a header, then 
 suite runs to the end and prints one summary of what failed, instead of stopping at the first failure.
 
 CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`), as five
-parts side by side, so it takes about as long as the longest part.
+parts side by side, so it takes about as long as the longest part. Beside them it builds the plugin once with JDK 21, as
+the release and JitPack do.
 
 `run.sh` runs the Java checks several at a time (`VC_CHECK_JOBS`, the number of cores by default, at most 8;
 `VC_CHECK_JOBS=1` runs them one by one) and can run only some parts (`VC_STEPS`, a comma list): `java` (the logic

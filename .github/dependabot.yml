@@ -18,6 +18,9 @@ updates:
       # A new major API is the owner's decision, not a routine update.
       - dependency-name: "com.velocitypowered:velocity-api"
         update-types: ["version-update:semver-major"]
+      # From 3.2.0 on this API is Java 25 bytecode, and the release and JitPack build with JDK 21 (see pom.xml).
+      - dependency-name: "io.github.miniplaceholders:miniplaceholders-api"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       maven-dependencies:
         patterns:

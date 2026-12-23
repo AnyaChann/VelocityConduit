@@ -187,7 +187,7 @@ VelocityConduit is tested by an automated regression suite on every change and w
 
 ## For developers
 
-Build from source with JDK 17+ and Maven 3.9+:
+Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer):
 
 ```bash
 mvn clean package
