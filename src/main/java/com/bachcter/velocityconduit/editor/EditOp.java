@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.editor;
 
 import dev.dejvokep.boostedyaml.YamlDocument;
+import dev.dejvokep.boostedyaml.block.Block;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -77,13 +78,81 @@ public record EditOp(Kind kind, String route, Object value) {
                yield false;
             }
 
+            // A rename keeps the definition where it was in its file: the new key takes the old key's place among its
+            // siblings instead of being appended after them (M36: a renamed definition moved to the end of the file).
+            String destination = String.valueOf(this.value);
+            String parent = parentRoute(this.route);
+            int position = parent.equals(parentRoute(destination)) ? keyIndex(document, parent, lastKey(this.route)) : -1;
             Section source = document.getSection(this.route);
-            Section target = document.createSection(String.valueOf(this.value));
+            Section target = document.createSection(destination);
             copyInto(source, target);
             document.remove(this.route);
+            if (position >= 0) placeKey(document, parent, lastKey(destination), position);
             yield true;
          }
       };
+   }
+
+   private static String parentRoute(String route) {
+      int dot = route.lastIndexOf('.');
+      return dot < 0 ? "" : route.substring(0, dot);
+   }
+
+   private static String lastKey(String route) {
+      return route.substring(route.lastIndexOf('.') + 1);
+   }
+
+   private static Section parentSection(YamlDocument document, String parent) {
+      return parent.isEmpty() ? document : document.getSection(parent);
+   }
+
+   /** Where a key sits among its siblings, or -1. */
+   private static int keyIndex(YamlDocument document, String parent, String key) {
+      Section section = parentSection(document, parent);
+      if (section == null) {
+         return -1;
+      }
+
+      int index = 0;
+      for (Object candidate : section.getStoredValue().keySet()) {
+         if (String.valueOf(candidate).equals(key)) {
+            return index;
+         }
+
+         index++;
+      }
+
+      return -1;
+   }
+
+   /** Moves a key to a position among its siblings, keeping every other key in its order. */
+   private static void placeKey(YamlDocument document, String parent, String key, int position) {
+      Section section = parentSection(document, parent);
+      if (section == null) {
+         return;
+      }
+
+      Map<Object, Block<?>> stored = section.getStoredValue();
+      Object found = null;
+      for (Object candidate : stored.keySet()) {
+         if (String.valueOf(candidate).equals(key)) {
+            found = candidate;
+            break;
+         }
+      }
+
+      if (found == null) {
+         return;
+      }
+
+      List<Object> order = new ArrayList<>(stored.keySet());
+      order.remove(found);
+      order.add(Math.min(position, order.size()), found);
+      Map<Object, Block<?>> copy = new LinkedHashMap<>(stored);
+      stored.clear();
+      for (Object candidate : order) {
+         stored.put(candidate, copy.get(candidate));
+      }
    }
 
    /** Writes a map/section of fields into a freshly created section, copying nested values deeply. */

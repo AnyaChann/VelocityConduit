@@ -344,6 +344,24 @@ public class M8bCheck {
       String managed = read(dir, "commands/_editor.yml");
       check(managed.contains("renamed:") && !managed.contains("added:"), "the old key is gone and the new one exists");
 
+      // M36: a renamed definition keeps its place in the file instead of moving to the end
+      write(dir.resolve("commands/order.yml"), """
+         first:
+           enabled: false
+         middle:
+           enabled: false
+         last:
+           enabled: false
+         """);
+      service = service(dir);
+      browser = browser(dir, service);
+      Actor orderer = actor(EditorPermission.BROWSE, EditorPermission.EDIT);
+      EditorBrowser.Operation inPlace = browser.rename(orderer, DraftTarget.Kind.COMMAND, "middle", "centre");
+      check(inPlace.validation().ok() && save(service, orderer, inPlace), "renaming the middle definition of three saves");
+      String ordered = read(dir, "commands/order.yml");
+      check(ordered.indexOf("first:") < ordered.indexOf("centre:") && ordered.indexOf("centre:") < ordered.indexOf("last:") && !ordered.contains("middle:"),
+         "a renamed definition keeps its place between its neighbours: " + ordered.replace('\n', '|'));
+
       Actor manualRenamer = actor(EditorPermission.BROWSE, EditorPermission.EDIT);
       EditorBrowser.Operation manualRename = browser.rename(manualRenamer, DraftTarget.Kind.COMMAND, "greet", "greet2");
       check(manualRename.validation().ok()
