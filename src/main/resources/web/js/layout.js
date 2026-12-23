@@ -88,6 +88,10 @@ function setupBackToTop() {
   function update() {
     queued = false;
     var far = Math.max(400, Math.round((window.innerHeight || 800) * 0.75));
+    // A page that can be scrolled far enough to show the button ends with room for it (.long-page in style.css), so its
+    // last field is never under it. The page's length decides, not the button: room that came with the button would move
+    // the end away from someone who has just reached it.
+    document.body.classList.toggle("long-page", document.documentElement.scrollHeight - window.innerHeight > far);
     button.classList.toggle("is-visible", (window.scrollY || document.documentElement.scrollTop || 0) > far);
     syncConfigsDockLift();
   }
@@ -98,6 +102,7 @@ function setupBackToTop() {
   }
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule);
+  if (window.ResizeObserver) new ResizeObserver(schedule).observe(document.querySelector("main"));
   button.addEventListener("click", function () {
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
     var brand = document.querySelector(".topbar .brand");

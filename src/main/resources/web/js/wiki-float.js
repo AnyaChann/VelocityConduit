@@ -296,8 +296,9 @@ function bindWikiFloat() {
   // F1 opens (or closes) it, instead of the browser's own help
   document.addEventListener("keydown", function (event) {
     if (event.key !== "F1" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (!state.session || document.getElementById("confirm-overlay-host")) return;
+    if (!state.session) return;
     event.preventDefault();
+    if (dialogIsOpen()) return; // it would open behind the dialog
     if (state.helpOpen) {
       var search = document.getElementById("wiki-query");
       if (search) search.focus();

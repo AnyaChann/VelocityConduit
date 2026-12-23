@@ -636,6 +636,20 @@ function rememberSelectionOfKind() {
   if (state.restoreSelection && !state.selected) return;
   if (state.kind === "commands" || state.kind === "triggers") state.selectedByKind[state.kind] = state.selected || null;
 }
+// M36: a link to a definition, Back and Forward can lead to the other kind. The definition open in the kind being left is
+// remembered as for a click on its tab, its files are not those of the new kind, and the draft bar and the tabs' dots
+// follow the kind on screen. True when the kind did change.
+function changeOpenKind(kind) {
+  if (state.kind === kind) return false;
+  rememberSelectionOfKind();
+  state.kind = kind;
+  state.items = [];
+  state.files = [];
+  state.targetFileName = null;
+  markDraftTabs();
+  renderDraftPanel();
+  return true;
+}
 function sanitizeSelectedByKind(value) {
   var out = {};
   if (!value || typeof value !== "object") return out;

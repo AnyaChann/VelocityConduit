@@ -62,6 +62,9 @@ const results = [];
 async function toList(pg) {
   if (await pg.locator('#detail-back').isVisible().catch(() => false)) { await pg.click('#detail-back'); await pg.waitForTimeout(500); }
 }
+async function openFoldIn(pg, id) {
+  if (!(await pg.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await pg.click('#' + id + ' > summary');
+}
 function check(ok, name, extra) { results.push({ ok: !!ok, name, extra }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra && !ok ? '  -> ' + extra : '')); }
 
 const { chromium } = playwright;
@@ -357,12 +360,12 @@ waitForServer(function () { (async () => {
 
   // subcommand rename in place
   await page.locator('#nested-subcommands li.block').first().locator('button[aria-label^="Edit"]').click();
-  await page.waitForSelector('#sub-rename');
-  await page.fill('#sub-rename', 'fast');
-  await page.locator('#nested-subcommands button:has-text("Rename")').click();
+  await page.waitForSelector('#sub-name');
+  await page.fill('#sub-name', 'fast');
+  await page.locator('#nested-subcommands button:has-text("Save subcommand")').click();
   await page.waitForSelector('#sub-row-fast');
   check(await page.locator('#sub-row-quick').count() === 0, 'a subcommand is renamed in place');
-  check(/inactive, kept: aliases/.test(await page.locator('#sub-row-fast').innerText()), 'its ignored aliases are shown as inactive, kept');
+  check(/Not used here, kept in the file: Aliases/.test(await page.locator('#sub-row-fast').innerText()), 'its ignored aliases are named as not used here, kept in the file', await page.locator('#sub-row-fast').innerText());
   const guarded = requests.filter(r => /\/(steps|subcommands)$/.test(r.url)).every(r => typeof JSON.parse(r.body).revision === 'number');
   check(guarded, 'every step and subcommand write carries the Draft revision');
 
@@ -623,9 +626,6 @@ waitForServer(function () { (async () => {
     await lp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
 
     // ---- M17b ----
-    const openFoldIn = async (pg, id) => {
-      if (!(await pg.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await pg.click('#' + id + ' > summary');
-    };
     const lviolations = async (label) => {
       await lp.waitForTimeout(700);
       await lp.evaluate(axeSource);
@@ -710,8 +710,12 @@ waitForServer(function () { (async () => {
       await toList(lp);
       await lp.click('.explorer-header-actions button[aria-label="Import YAML"]');
       await lp.waitForSelector('#import-paste');
-      const fileButton = await lp.evaluate(() => getComputedStyle(document.getElementById('import-file'), '::file-selector-button').backgroundColor);
-      check(fileButton !== 'rgb(239, 239, 239)' && fileButton !== 'rgba(0, 0, 0, 0)', 'the Import file picker is styled like the other buttons', fileButton);
+      const fileButton = await lp.evaluate(() => {
+        const button = document.querySelector('.import-drop-button'), like = document.querySelector('.import-dialog .apply-actions .link'), native = document.getElementById('import-file'), box = native.getBoundingClientRect();
+        const face = e => { const c = getComputedStyle(e); return [c.fontFamily, c.fontSize, c.borderTopLeftRadius, c.borderTopWidth, c.borderTopColor].join('|'); };
+        return { face: face(button), like: face(like), back: getComputedStyle(button).backgroundColor, height: button.getBoundingClientRect().height, native: box.right > 0 && getComputedStyle(native).clip === 'auto' && getComputedStyle(native).clipPath === 'none' && box.width > 1 };
+      });
+      check(fileButton.face === fileButton.like && fileButton.back !== 'rgb(239, 239, 239)' && fileButton.height >= 36 && !fileButton.native, 'the Import file picker is a button like the others; the browser\'s own is not seen', JSON.stringify(fileButton));
       const axeImportPhone = await lviolations('import-phone');
       check(axeWikiPhone.length === 0 && axeImportPhone.length === 0, 'axe: no WCAG A/AA violation on the folded Wiki and the Import dialog on a phone', [...axeWikiPhone, ...axeImportPhone].join(' ; '));
       await lp.evaluate(() => api('/api/import/cancel', { method: 'POST', body: {} }).catch(() => {}));
@@ -730,7 +734,8 @@ waitForServer(function () { (async () => {
       await openFoldIn(lp, 'action-add-fold');
       await lp.waitForSelector('#action-form .type-hint, .add-form .type-hint');
       const hint = await lp.locator('.add-form .type-hint').first().innerText();
-      check(/Chat message/.test(hint) && /In the Wiki/.test(hint), 'the action type picker names the chosen type as the Wiki does, with a link to it', hint);
+      const hintParts = await lp.evaluate(() => { const box = document.querySelector('.add-form .type-hint'), code = box.querySelector('code'); return { id: code ? code.textContent : '', words: box.firstChild.textContent }; });
+      check(hintParts.id === 'message' && /^[A-Z].{20,}\.$/.test(hintParts.words) && /In the Wiki/.test(hint), 'under the action type picker: what the type does, its name in the YAML, and a link to the Wiki', hint);
       await lp.click('.tab[data-kind="triggers"]');
       await toList(lp);
       await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
@@ -829,24 +834,30 @@ waitForServer(function () { (async () => {
     check(unlocked && await kp.locator('.config-banner').filter({ hasText: 'draft is open' }).count() === 0,
       'discarding the draft while Configs is open unlocks Configs without a Refresh', await kp.locator('#configs-bar-status').textContent());
 
-    // The sign-in section: who, permissions, the connection, when, and how long; read only, with + and Sign out.
+    // M36: who is signed in, what they may do, the connection and the times are behind the name at the top right (they
+    // are no settings, so they left Configs), with + and Sign out.
+    check(await kp.locator('.config-session').count() === 0 && !(await kp.locator('#session-panel').isVisible()), 'the sign-in is no part of Configs, and its panel is closed at first');
+    await kp.click('#session-account');
     const signIn = await kp.evaluate(() => {
-      const box = document.querySelector('.config-session');
-      if (!box) return null;
-      const rows = {};
-      const dts = box.querySelectorAll('dt');
-      Array.prototype.forEach.call(dts, (dt) => { rows[dt.textContent.trim()] = dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : ''; });
-      return { first: box.parentElement.firstElementChild.nextElementSibling === box || box.previousElementSibling.classList.contains('configs-head') || box.previousElementSibling.classList.contains('config-banner'),
-        rows, buttons: Array.prototype.map.call(box.querySelectorAll('button'), (b) => b.textContent.trim()), editable: box.querySelectorAll('input, select, textarea').length };
+      const panel = document.getElementById('session-panel'), box = panel.getBoundingClientRect(), rows = {};
+      panel.querySelectorAll('dt').forEach(dt => { rows[dt.textContent.trim()] = dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : ''; });
+      return { rows, who: panel.querySelector('.session-panel-who').textContent, buttons: Array.from(panel.querySelectorAll('button')).filter(b => !b.hidden).map(b => b.textContent.trim()),
+        editable: panel.querySelectorAll('input, select, textarea').length, inside: box.left >= 0 && box.right <= document.body.clientWidth && box.bottom <= innerHeight,
+        expanded: document.getElementById('session-account').getAttribute('aria-expanded'), focused: document.activeElement === panel };
     });
-    check(signIn && signIn.first, 'Configs opens with a Sign-in section, before the settings');
-    check(signIn && /a player \(069f3c1a/.test(signIn.rows['Signed in as'] || '') && signIn.rows['Permissions'] === 'edit',
-      'it names who is signed in and their permissions', JSON.stringify(signIn && signIn.rows));
-    check(signIn && /listener at http:\/\/localhost:\d+/.test(signIn.rows['Connection'] || '') && /^at \d/.test(signIn.rows['Signed in'] || ''),
-      'it says how the page reaches the proxy and when the sign-in was', JSON.stringify(signIn && signIn.rows));
-    check(signIn && /^in \d/.test(signIn.rows['Session ends'] || '') && /^8 hours after sign-in; [5-8]h \d\dm left$/.test(signIn.rows['Sign-in limit'] || ''),
-      'it says when the session ends and how long the sign-in limit leaves', JSON.stringify(signIn && signIn.rows));
-    check(signIn && signIn.editable === 0 && signIn.buttons.join() === '+15 minutes,Sign out', 'it is read only, with + and Sign out', JSON.stringify(signIn));
+    check(signIn.expanded === 'true' && signIn.focused && signIn.inside, 'the name at the top right opens the panel, inside the window, with the focus in it', JSON.stringify(signIn));
+    check(/069f3c1a/.test(signIn.who) && /^view, edit/.test(signIn.rows['Permissions'] || ''), 'it names who is signed in and what they may do, in words', JSON.stringify(signIn));
+    check(/localhost:\d+/.test(signIn.rows['Connection'] || '') && /\d/.test(signIn.rows['Signed in'] || ''),
+      'it says how the page reaches the proxy and when the sign-in was', JSON.stringify(signIn.rows));
+    check(/^in \d+ minutes without use/.test(signIn.rows['Ends'] || '') && /^8 hours after sign-in; [5-8] hours.* left$/.test(signIn.rows['Limit'] || ''),
+      'it says when the session ends and how long the sign-in limit leaves', JSON.stringify(signIn.rows));
+    check(signIn.editable === 0 && signIn.buttons.length === 2 && signIn.buttons[1] === 'Sign out', 'it is read only, with + and Sign out', JSON.stringify(signIn.buttons));
+    const endsBefore = signIn.rows['Ends'];
+    await kp.click('#session-extend');
+    await kp.waitForFunction(before => { const panel = document.getElementById('session-panel'); return !!panel && !panel.hidden && !panel.textContent.includes(before); }, endsBefore, { timeout: 4000 }).catch(() => {});
+    check(await kp.locator('#session-panel').isVisible() && await kp.evaluate(before => !document.getElementById('session-panel').textContent.includes(before), endsBefore), '+ adds time and the open panel shows the new end', endsBefore);
+    await kp.keyboard.press('Escape');
+    check(!(await kp.locator('#session-panel').isVisible()) && await kp.evaluate(() => document.activeElement.id) === 'session-account', 'Escape closes it, with the focus back on the name');
     await kctx.close();
   }
 
@@ -1141,9 +1152,9 @@ waitForServer(function () { (async () => {
     check(rows[1].detail === 'condition not met: server: [survival]' && rows[1].count === '×3' && /\b3 times\b/.test(rows[1].title) && /warn/.test(rows[1].badge),
       'a skip shows its reason, the merge count and, on hover, how often and when', JSON.stringify(rows[1]));
     check(rows[2].detail === "action connect failed: the server 'lobby' is offline" && /err/.test(rows[2].badge)
-      && rows[4].detail.indexOf('chain.max-runs (32) reached') === 0 && rows[4].event === 'chain',
+      && rows[4].detail.indexOf('chain.max-runs (32) reached') === 0 && rows[4].event === 'Chained',
       'a failed action and a stopped chain show what and why', JSON.stringify([rows[2], rows[4]]));
-    check(rows[0].detail === '' && rows[0].player === 'Alex' && rows[0].event === 'join' && /ok/.test(rows[0].badge), 'a run has no reason line');
+    check(rows[0].detail === '' && rows[0].player === 'Alex' && rows[0].event === 'Joins' && /ok/.test(rows[0].badge), 'a run has no reason line, and its event is in words', JSON.stringify(rows[0]));
 
     await hp.evaluate(axeSource);
     const axeHistory = await hp.evaluate(async () => await axe.run(document.getElementById('history-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
@@ -1159,7 +1170,7 @@ waitForServer(function () { (async () => {
     // the open section stays open on the next trigger, and an empty history says why
     await openTrigger('after-welcome');
     await hp.waitForSelector('#history-body .history-empty');
-    check(/listens|runs on: chain/i.test(await hp.locator('#history-body').innerText()),
+    check(/It starts on: Chained\. Its runs show up here\./.test(await hp.locator('#history-body').innerText()),
       'a loaded trigger with nothing recorded names the events it waits for', await hp.locator('#history-body').innerText());
     await openTrigger('on-leave');
     await hp.waitForSelector('#history-body .history-empty');
@@ -1222,19 +1233,28 @@ waitForServer(function () { (async () => {
     const sent = dryRunBodies[dryRunBodies.length - 1] || {};
     check(sent.event === 'join' && sent.player === 'Alex' && sent.server === 'lobby' && JSON.stringify(sent.permissions) === '["network.vip","network.staff"]' && !('auth' in sent),
       'only the facts filled in are sent, permissions as a list', JSON.stringify(sent));
-    const verdict = await mp.locator('#dryrun-result .dryrun-verdict .badge').innerText();
-    const trace = await mp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-result .dryrun-line')).map(li => ({
-      badge: (li.querySelector('.badge') || {}).textContent || '', text: (li.querySelector('.dryrun-text') || {}).textContent || '', indent: li.style.marginLeft })));
-    check(verdict === 'Would run' && /saved/i.test(await mp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the verdict says it would run, and from the trigger as saved', verdict);
-    check(trace.length >= 2 && trace[0].badge === 'pass' && trace.some(line => line.badge === 'would run' && line.indent === '16px'),
-      'the trace lists each check and each action that would run, indented by depth', JSON.stringify(trace));
-    check(/nothing ran/i.test(await mp.locator('#dryrun-result').innerText()), 'it says nothing ran');
+    // M36: one card: the verdict, the checks with a mark each, then what it would do in rows like the editor's own
+    const readCard = pg => pg.evaluate(() => {
+      const card = document.querySelector('#dryrun-result .dryrun-card'), text = n => n ? n.textContent.trim() : '';
+      const step = li => ({ words: text(li.querySelector('.dryrun-step-words')), line: text(li.querySelector('.dryrun-step-line')), tags: Array.from(li.querySelector('.dryrun-step').querySelectorAll('.dryrun-step-tag')).map(text),
+        called: Array.from(li.querySelectorAll(':scope > .dryrun-called > .dryrun-steps > li')).map(step) });
+      return { verdict: text(card.querySelector('.dryrun-verdict-word')), source: text(card.querySelector('.dryrun-source')), look: card.className,
+        checks: Array.from(card.querySelectorAll('.dryrun-body-lines > .dryrun-checks > .dryrun-check')).map(li => ({ mark: li.querySelector('.dryrun-mark').getAttribute('aria-label'), text: text(li.querySelector('.dryrun-text')) })),
+        steps: Array.from(card.querySelectorAll('.dryrun-body-lines > .dryrun-steps > li')).map(step), all: card.textContent };
+    });
+    const card = await readCard(mp);
+    check(card.verdict === 'Would run' && card.source === 'The trigger as saved' && / is-pass$/.test(card.look), 'the verdict says it would run, and from the trigger as saved', JSON.stringify(card));
+    check(card.checks.length >= 1 && card.checks[0].mark === 'pass' && card.checks[0].text === 'Starts on: A player joins.', 'each check is a sentence with its mark', JSON.stringify(card.checks));
+    check(card.steps.length >= 2 && card.steps[0].words === 'Chat message' && !!card.steps[0].line && card.steps.some(s => s.called.length > 0),
+      'what it would do is a list of the actions in words, and a trigger it starts shows its own actions inside its row', JSON.stringify(card.steps));
+    check(!/\b(PASS|WOULD_EXECUTE|run_trigger|preview\.)/.test(card.all) && /nothing ran/i.test(card.all), 'no id of the trace is on screen, and it says nothing ran', card.all.slice(0, 300));
 
     await mp.selectOption('#dryrun-event', '');
     await mp.click('#dryrun-run');
     await mp.waitForFunction(() => /Cannot tell/.test((document.querySelector('#dryrun-result .dryrun-verdict') || {}).textContent || ''));
-    check(!('event' in (dryRunBodies[dryRunBodies.length - 1] || {})) && /Only the assumed facts/.test(await mp.locator('#dryrun-result .dryrun-notes').innerText()),
-      'without an event it cannot tell, and the notes are listed');
+    const noEvent = await readCard(mp);
+    check(!('event' in (dryRunBodies[dryRunBodies.length - 1] || {})) && noEvent.checks[0].mark === 'unknown' && /^No event is assumed/.test(noEvent.checks[0].text) && noEvent.steps.length === 0,
+      'without an event it cannot tell, says so, and promises no action', JSON.stringify(noEvent));
 
     await mp.evaluate(axeSource);
     const axeDry = await mp.evaluate(async () => await axe.run(document.getElementById('dryrun-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
@@ -1258,7 +1278,7 @@ waitForServer(function () { (async () => {
     await mp.click('#history-body .history-reset');
     await mp.waitForSelector('.confirm-dialog');
     check(/Clear this player's counters\?/.test(await mp.locator('#confirm-dialog-title').innerText())
-      && /Alex can run on-join again/.test(await mp.locator('#confirm-dialog-message').innerText()), 'clearing the counters asks first and says what it does');
+      && /^on-join can run for Alex again as if it never had/.test(await mp.locator('#confirm-dialog-message').innerText()), 'clearing the counters asks first and says what it does', await mp.locator('#confirm-dialog-message').innerText());
     await mp.click('.confirm-dialog button:has-text("Keep them")');
     await mp.waitForTimeout(200);
     check(resetBodies.length === 0 && await mp.locator('.confirm-dialog').count() === 0, 'Keep them closes the question and sends nothing');
@@ -1350,12 +1370,14 @@ waitForServer(function () { (async () => {
       'Enter in the line runs it; the line is trimmed and every permission is assumed by default', JSON.stringify(sent));
     check(/Would run/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText())
       && /The command as saved/.test(await cp.locator('#dryrun-result .dryrun-verdict').innerText()), 'the command would run, as saved (not "the trigger")');
-    const trace = await cp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-result .dryrun-line')).map(li => ({
-      badge: (li.querySelector('.badge') || {}).textContent || '', text: (li.querySelector('.dryrun-text') || {}).textContent || '' })));
-    check(trace.some(line => line.badge === 'pass' && line.text === 'matches /welcome')
-      && trace.some(line => line.badge === 'would run' && /message/.test(line.text))
-      && trace.some(line => line.badge === 'not simulated' && /command/.test(line.text)),
-      'the trace shows the match, the actions that would run and the command that is not simulated', JSON.stringify(trace));
+    const said = await cp.evaluate(() => { const text = n => n ? n.textContent.trim() : ''; return {
+      checks: Array.from(document.querySelectorAll('#dryrun-result .dryrun-body-lines > .dryrun-checks > .dryrun-check')).map(li => li.querySelector('.dryrun-mark').getAttribute('aria-label') + ': ' + text(li.querySelector('.dryrun-text'))),
+      under: Array.from(document.querySelectorAll('#dryrun-result .dryrun-called .dryrun-text')).map(text),
+      steps: Array.from(document.querySelectorAll('#dryrun-result .dryrun-step')).map(row => ({ words: text(row.querySelector('.dryrun-step-words')), line: text(row.querySelector('.dryrun-step-line')), tag: text(row.querySelector('.dryrun-step-tag')) })) }; });
+    check(said.checks.join(' | ') === 'pass: The line fits /welcome. | pass: It needs no permission.', 'the card says that the line fits and what permission it takes', JSON.stringify(said.checks));
+    check(said.steps.some(s => s.words === 'Chat message' && !!s.line && !s.tag) && said.steps.some(s => /command/i.test(s.words) && s.tag === 'not simulated'),
+      'then the actions that would run, and the command that is not simulated carries that tag', JSON.stringify(said.steps));
+    check(said.under.join() === '\u201con-join\u201d is not set to start from another trigger.', 'a trigger that cannot be started that way says so under its row', JSON.stringify(said.under));
 
     await cp.selectOption('#dryrun-permission-mode', 'some');
     check(await cp.locator('#dryrun-permissions').isVisible(), '"Only these" asks for the permissions');
@@ -1364,7 +1386,7 @@ waitForServer(function () { (async () => {
     await cp.click('#dryrun-run');
     await cp.waitForFunction(() => /Would not run/.test((document.querySelector('#dryrun-result .dryrun-verdict') || {}).textContent || ''));
     check(JSON.stringify(sent[sent.length - 1].permissions) === '[]', '"no permissions" sends an empty list', JSON.stringify(sent[sent.length - 1]));
-    check(/another command/.test(await cp.locator('#dryrun-result').innerText()), 'another command\'s line would not run, and the notes say why');
+    check(/\/spawn is another command, not \/welcome\./.test(await cp.locator('#dryrun-result').innerText()) && await cp.locator('#dryrun-result .dryrun-mark.is-fail').count() >= 1, 'another command\'s line would not run, and the check says why', await cp.locator('#dryrun-result').innerText());
 
     await cp.evaluate(axeSource);
     const axeCommand = await cp.evaluate(async () => await axe.run(document.getElementById('dryrun-fold'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
@@ -1575,7 +1597,9 @@ waitForServer(function () { (async () => {
 
     // Typed text that is not in the draft yet: Back asks first; Keep editing stays (history included), Discard goes.
     await np.goForward(); await np.waitForSelector('#detail h2:has-text("broadcast")'); await settle();
-    const field = np.locator('#detail input[type="text"]:visible, #detail textarea:visible').first();
+    // (a command's own fields save themselves when they are left; the text of a new action waits for its Add button)
+    await openFoldIn(np, 'action-add-fold');
+    const field = np.locator('#action-add-fold #action-field-message');
     await field.fill('typed but not saved'); await field.blur();
     await np.goBack(); await settle();
     const asked = await at();
@@ -1638,7 +1662,7 @@ waitForServer(function () { (async () => {
     const narrow = await formAt(540);
     check(wide.columns === 2 && narrow.columns === 1 && narrow.body < 560 && narrow.input >= narrow.body - 40,
       'in a narrow detail pane the labels go above the fields, which keep the width; with room they stay beside them', JSON.stringify({ wide, narrow }));
-    // The same for a trigger: an action row's summary was left 91px beside its five tools, and "Where it runs" put its
+    // The same for a trigger: an action row's summary was left 91px beside its five tools, and "Event details" put its
     // note beside the From field, cutting the field short. M36: the tools sit at the right of the row's first line, beside
     // the action's kind, and the summary has the full width of the line under them.
     await fp.click('.tab[data-kind="triggers"]');
@@ -2325,7 +2349,7 @@ waitForServer(function () { (async () => {
       && await gp.evaluate(() => document.querySelectorAll('[data-unsaved-input=true]').length === 0),
       'adding an event does not offer a recovery banner for a tick that was saved');
     const scopeNote = gp.locator('.trigger-settings-group:has(#trigger-field-from) .event-scope-note');
-    check(await scopeNote.isVisible() && /^Only for A player changes server\. A player joins: these settings are ignored\./.test(await scopeNote.innerText()),
+    check(await scopeNote.isVisible() && /^Applies to: A player changes server\. Not used by: A player joins\.$/.test((await scopeNote.innerText()).trim()),
       'M17g: From/To say they only apply to the server switch, and that the join ignores them', await scopeNote.count() ? await scopeNote.innerText() : 'none');
     check(await gp.locator('#trigger-event-chips.event-chips-many').count() === 1 && await gp.locator('#trigger-event-chips .event-chip .event-card-id').first().isHidden(),
       'M17g: with several events the chips drop the id and the Wiki link (shown on hover)');
@@ -2428,7 +2452,7 @@ waitForServer(function () { (async () => {
     const viaConsole = await stage('welcome', 'actions', { op: 'add', type: 'delay', fields: { delay: '3s' } });
     check(viaConsole.save === 'Get the console code' && !viaConsole.disabled && /code in the console/.test(viaConsole.note),
       'M36c: when the plugin will ask for a console code, the bar says so and its button is Get the console code', JSON.stringify(viaConsole));
-    const broken = await stage('spawn', 'field', { field: 'target', value: '' });
+    const broken = await stage('spawn', 'field', { field: 'server', value: '' });
     check(broken.disabled && broken.note === 'Fix 1 problem first',
       'M36c: a draft with errors disables the button and says how many problems to fix first', JSON.stringify(broken));
     await mp.click('#draft-panel .draft-note.warn');
@@ -2594,6 +2618,309 @@ waitForServer(function () { (async () => {
     await pctx.close();
   }
 
+  // ---- M36e: dialogs hold the page, words instead of ids, links between kinds, the same tools on a phone ----
+  {
+    const ectx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    await ectx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base }).catch(() => {});
+    const ep = await ectx.newPage();
+    ep.setDefaultTimeout(8000);
+    ep.on('pageerror', e => errors.push(String(e)));
+    await ep.goto(base + '/dev-login');
+    await ep.waitForSelector('#workspace:not(.hidden)');
+    await ep.waitForSelector('#list .row-name');
+    const clean = pg => pg.evaluate(async () => {
+      const shown = state.kind;
+      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
+      state.kind = shown;
+      return loadSession();
+    });
+    const openIt = async (pg, kind, name) => {
+      if (await pg.evaluate(k => state.kind !== k || state.backupsOpen || state.configsOpen || state.helpOpen || state.aboutOpen, kind)) { await pg.click('.tab[data-kind="' + kind + '"]'); await pg.waitForSelector('.tab.active[data-kind="' + kind + '"]'); }
+      await toList(pg);
+      await pg.locator('#list .row-name', { hasText: new RegExp('^' + name + '$') }).first().click();
+      await pg.waitForSelector('#detail h2:has-text("' + name + '")');
+      await pg.click('#detail-tab-does');
+      await pg.waitForTimeout(250);
+    };
+    await clean(ep);
+    await openIt(ep, 'commands', 'broadcast');
+    await openIt(ep, 'commands', 'welcome'); // a screen lies behind, so the browser's Back has somewhere to go
+
+    // Every dialog: the page behind it is inert, the page's own keys (/, Ctrl+S, F1, Ctrl+B) rest, and Back closes it as Escape does
+    const opener = '#theme-toggle';
+    const scenes = [
+      ['a question', () => ep.evaluate(() => { showConfirmDialog({ title: 'One', message: 'Two', onConfirm() {} }); }), '.confirm-dialog'],
+      ['Add', () => ep.evaluate(() => openAddDialog()), '.add-dialog'],
+      ['Export', () => ep.evaluate(() => document.querySelector('.explorer-header-actions button[aria-label="Export everything as a bundle"]').click()), '.export-dialog'],
+      ['Import', () => ep.evaluate(() => openImportDialog()), '#import-paste'],
+      ['a saved version', async () => { await ep.locator('.backup-timeline-row').first().click(); }, '#backup-overlay-host .backup-dialog']
+    ];
+    const state1 = () => ep.evaluate(o => {
+      const active = document.activeElement, dialog = active.closest('[aria-modal="true"]'), wiki = document.getElementById('wiki-float');
+      return { inside: !!dialog, held: !!document.querySelector('main').closest('[inert]') && !!document.querySelector('.topbar').closest('[inert]'), live: !document.getElementById('toasts').closest('[inert]'),
+        wiki: !!wiki && !wiki.classList.contains('hidden'), toasts: document.getElementById('toasts').textContent, folded: !!state.explorerCollapsed, dialogs: document.querySelectorAll('[aria-modal="true"]').length,
+        back: active.matches(o) || !!active.closest('.backup-timeline-row, .backup-timeline-item'), any: !!document.querySelector('body > [inert]'), hash: location.hash, depth: nav.depth };
+    }, opener);
+    for (const [name, show, ready] of scenes) {
+      if (name === 'a saved version') { await ep.click('#backups-tab'); await ep.waitForSelector('.backup-file'); await ep.locator('.backup-file').first().click(); await ep.waitForSelector('.backup-timeline-row'); await ep.waitForTimeout(300); }
+      const before = await state1();
+      const seen = [];
+      for (const way of ['Back', 'Escape']) {
+        if (name !== 'a saved version') await ep.focus(opener);
+        await show();
+        await ep.waitForSelector(ready);
+        await ep.waitForTimeout(150);
+        await ep.locator('[aria-modal="true"] button').last().focus();
+        for (const key of ['/', 'Control+s', 'F1', 'Control+b']) await ep.keyboard.press(key);
+        await ep.waitForTimeout(150);
+        const open = await state1();
+        if (way === 'Back') await ep.evaluate(() => history.back()); else await ep.keyboard.press('Escape');
+        await ep.waitForTimeout(350);
+        const shut = await state1();
+        if (!(open.inside && open.held && open.live && !open.wiki && open.toasts === '' && open.folded === before.folded && open.dialogs === 1)) seen.push('open: ' + JSON.stringify(open));
+        if (!(shut.dialogs === 0 && !shut.any && shut.back && shut.hash === before.hash && shut.depth === before.depth)) seen.push(way + ': ' + JSON.stringify(shut));
+      }
+      check(!seen.length, 'M36e: ' + name + ' holds the page behind it and its keys; Back and Escape both close it, with the screen and the focus where they were', seen.join(' || '));
+    }
+    await ep.locator('.backup-timeline-row').first().click();
+    await ep.waitForSelector('#backup-overlay-host .backup-dialog');
+    await ep.evaluate(() => { showConfirmDialog({ title: 'One', message: 'Two', onConfirm() {} }); });
+    const layers = [await ep.evaluate(() => [!!document.getElementById('backup-overlay-host').inert, !!document.querySelector('main').inert])];
+    await ep.keyboard.press('Escape');
+    layers.push(await ep.evaluate(() => [!!(document.getElementById('backup-overlay-host') || { inert: true }).inert, !!document.querySelector('main').inert]));
+    await ep.keyboard.press('Escape');
+    layers.push(await ep.evaluate(() => [!!document.getElementById('backup-overlay-host'), !!document.querySelector('main').inert]));
+    check(JSON.stringify(layers) === '[[true,true],[false,true],[false,false]]', 'M36e: a question over a dialog holds that dialog too, and closing it gives the dialog back', JSON.stringify(layers));
+
+    // A dialog's own answer ("Copied.") is above its backdrop, not dimmed under it
+    await openIt(ep, 'commands', 'welcome');
+    await ep.click('#definition-menu');
+    await ep.locator('#definition-menu-list [role="menuitem"]', { hasText: 'Export' }).first().click();
+    await ep.waitForSelector('#export-copy');
+    await ep.click('#export-copy');
+    await ep.waitForSelector('#toasts .toast');
+    await ep.waitForTimeout(100);
+    check(await ep.evaluate(() => { const r = document.querySelector('#toasts .toast').getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top && !!top.closest('#toasts'); }),
+      'M36e: the message after Copy in the export dialog shows above the dialog');
+    await ep.keyboard.press('Escape');
+    await ep.evaluate(() => { document.getElementById('toasts').textContent = ''; });
+
+    // A link to the other kind changes the draft bar with it, and Back brings the first one again
+    await ep.evaluate(() => rawApi('/api/commands/welcome_back/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }).catch(() => null).then(() => loadSession()));
+    await ep.waitForSelector('#draft-panel:not(.hidden)');
+    const kindBar = () => ep.evaluate(() => ({ kind: state.kind, title: document.querySelector('#detail h2').textContent, bar: !document.getElementById('draft-panel').classList.contains('hidden'),
+      dots: Array.from(document.querySelectorAll('.tab .tab-draft-dot')).map(d => d.closest('.tab').dataset.kind).join() }));
+    await ep.click('#detail-tab-links');
+    await ep.locator('#dependency-tree-host .dependency-target', { hasText: /^on-join$/ }).first().click();
+    await ep.waitForSelector('#detail h2:has-text("on-join")');
+    await ep.waitForTimeout(300);
+    const overLink = await kindBar();
+    await ep.evaluate(() => history.back());
+    await ep.waitForSelector('#detail h2:has-text("welcome")');
+    await ep.waitForTimeout(300);
+    const backAgain = await kindBar();
+    check(overLink.kind === 'triggers' && !overLink.bar && overLink.dots === 'commands' && backAgain.kind === 'commands' && backAgain.bar && backAgain.dots === '',
+      'M36e: a link from a command to a trigger takes the command\'s draft bar off the screen, and Back puts it there again', JSON.stringify([overLink, backAgain]));
+    await clean(ep);
+
+    // One action form is open at a time, and none of its fields shares an id with the command's own form (a Sound or a
+    // Console command action has the same field names as a command)
+    await openIt(ep, 'commands', 'welcome');
+    const doubled = [];
+    const blocks = await ep.locator('#detail .blocks > li.block.card').count();
+    for (let i = 0; i < blocks; i++) {
+      const type = await ep.locator('#detail .blocks > li.block.card').nth(i).locator('.block-icon').first().evaluate(n => n.closest('[data-action-type]').dataset.actionType);
+      await ep.locator('#detail .blocks > li.block.card').nth(i).locator('.block-open').click();
+      await ep.waitForTimeout(120);
+      const same = await ep.evaluate(() => { const seen = {}, twice = []; document.querySelectorAll('[id]').forEach(n => { if (seen[n.id]) twice.push(n.id); seen[n.id] = 1; }); return twice; });
+      if (same.length) doubled.push(type + ': ' + same.join());
+      await ep.locator('#detail .blocks > li.block.card').nth(i).locator('.block-open').click();
+      await ep.waitForTimeout(80);
+    }
+    check(blocks >= 4 && !doubled.length, 'M36e: with any action of a command open, no two fields on the page share an id', blocks + ' actions; ' + doubled.join(' | '));
+
+    // A text of several lines keeps them when another field of the same action is saved
+    await ep.evaluate(() => rawApi('/api/commands/welcome/actions', { method: 'POST', body: { op: 'add', type: 'tablist', fields: { header: 'one\ntwo', footer: 'three' } } }).catch(() => null).then(r => { if (r && r.draft) state.draft = r.draft; return loadSession(); }).then(() => refreshDetail()));
+    await ep.waitForSelector('#detail [data-action-type="tablist"]');
+    await ep.waitForTimeout(300);
+    await ep.locator('#detail .blocks > li.block.card:last-child .block-open').first().click();
+    await ep.waitForSelector('#action-field-footer');
+    const twoLines = await ep.evaluate(() => ({ tag: document.getElementById('action-field-header').tagName, value: document.getElementById('action-field-header').value }));
+    await ep.fill('#action-field-footer', 'four');
+    await ep.locator('#detail .action-submit').click();
+    await ep.waitForTimeout(500);
+    const stored = await ep.evaluate(() => rawApi('/api/commands/welcome').then(d => d.actions.filter(a => a.type === 'tablist').pop().fields));
+    check(twoLines.tag === 'TEXTAREA' && twoLines.value === 'one\ntwo' && stored.header === 'one\ntwo' && stored.footer === 'four', 'M36e: a header of two lines is a two-line field, and stays two lines when only the footer is changed', JSON.stringify([twoLines, stored]));
+    await clean(ep);
+
+    // Yes / No fields are lists with words, and "Not set" where the file says nothing
+    await openIt(ep, 'commands', 'reload_all');
+    await ep.locator('#nested-subcommands li.block').first().locator('.block-open').click();
+    await ep.waitForSelector('#sub-name');
+    const yesNo = await ep.evaluate(() => { const field = document.getElementById('sub-field-enabled'); return { tag: field.tagName, options: Array.from(field.options || []).map(o => o.textContent), message: document.getElementById('sub-field-message') ? document.getElementById('sub-field-message').tagName : '' }; });
+    check(yesNo.tag === 'SELECT' && yesNo.options.join() === 'Not set,Yes,No', 'M36e: a true/false field is a list of words, with "Not set" where the file says nothing', JSON.stringify(yesNo));
+
+    // The texts of one row stand on one line, the code font beside the page's own font included
+    const uneven = () => ep.evaluate(() => {
+      const pen = document.createElement('canvas').getContext('2d'), bad = []; let rows = 0;
+      const base = node => {
+        const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let text;
+        while ((text = walk.nextNode())) {
+          if (!text.data.trim()) continue;
+          const style = getComputedStyle(text.parentElement), range = document.createRange(); range.selectNodeContents(text); const box = range.getClientRects()[0]; if (!box || !box.width) continue;
+          pen.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+          return { y: box.top + Math.round(pen.measureText('x').fontBoundingBoxAscent), top: box.top, bottom: box.bottom };
+        }
+        return null;
+      };
+      document.querySelectorAll('.block-open, .dryrun-step, .dependency-row, .inactive-row, .explorer-file-row, .draft-info').forEach(row => {
+        const texts = Array.from(row.children).filter(c => c.getClientRects().length && !c.matches('.badge, .step')).map(base).filter(Boolean); if (texts.length < 2) return; rows++;
+        texts.slice(1).forEach((b, i) => { const a = texts[i]; if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4 && Math.abs(a.y - b.y) > 0.6) bad.push(row.className + ' ' + row.textContent.trim().slice(0, 40) + ' ' + (b.y - a.y).toFixed(1)); });
+      });
+      return { rows, bad };
+    });
+    const level = [];
+    for (const [kind, name, tab] of [['commands', 'reload_all'], ['commands', 'maintenance'], ['commands', 'welcome', 'links'], ['commands', 'welcome', 'try'], ['triggers', 'on-join']]) {
+      await openIt(ep, kind, name);
+      if (tab) { await ep.click('#detail-tab-' + tab); await ep.waitForTimeout(300); }
+      if (tab === 'try') { await ep.click('#dryrun-run'); await ep.waitForSelector('.dryrun-step'); }
+      level.push(await uneven());
+    }
+    check(level.reduce((n, l) => n + l.rows, 0) > 40 && level.every(l => !l.bad.length), 'M36e: the texts of a row stand on one line, whatever their font', JSON.stringify(level.filter(l => l.bad.length || !l.rows)));
+
+    // A trigger that only another one starts says who starts it, above its dry run
+    await openIt(ep, 'triggers', 'after-welcome');
+    await ep.click('#detail-tab-try');
+    await ep.waitForSelector('#dryrun-callers:not([hidden])', { timeout: 5000 }).catch(() => {});
+    const callers = await ep.locator('#dryrun-callers').innerText().catch(() => '');
+    check(/^Only another trigger starts this one\./.test(callers) && /on-join/.test(callers), 'M36e: the dry run of a trigger that another one starts names it, with a way there', callers);
+
+    // The chain map: opening another trigger while one is loading ends with the map of the one that is open, and no words
+    // of a link lie under a card
+    await openIt(ep, 'triggers', 'on-join');
+    await ep.click('#detail-tab-links');
+    for (const name of ['after-welcome', 'on-first-join', 'on-join']) await ep.evaluate(n => navigateToDefinition('triggers', n), name);
+    await ep.waitForSelector('#detail h2:has-text("on-join")');
+    await ep.waitForSelector('#detail .chain-map .chain-node, #detail .chain-node', { timeout: 6000 }).catch(() => {});
+    await ep.waitForTimeout(400);
+    const map = await ep.evaluate(() => {
+      const root = document.querySelector('#detail-panel-links') || document.getElementById('detail'); const cards = Array.from(root.querySelectorAll('.chain-node')).map(n => n.getBoundingClientRect());
+      const words = Array.from(root.querySelectorAll('.chain-edges text, .chain-edge-label')).filter(n => n.textContent.trim()).map(n => ({ t: n.textContent, r: n.getBoundingClientRect() }));
+      return { cards: cards.length, words: words.length, loading: /Mapping how triggers connect/.test(root.textContent), here: (root.querySelector('.chain-node.current, .chain-node.is-current') || {}).textContent || '',
+        under: words.filter(w => cards.some(c => w.r.left < c.right - 1 && w.r.right > c.left + 1 && w.r.top < c.bottom - 1 && w.r.bottom > c.top + 1)).map(w => w.t) };
+    });
+    check(map.cards >= 2 && map.words > 0 && !map.loading && !map.under.length, 'M36e: after quick changes the chain map is drawn, and no label lies under a card', JSON.stringify(map));
+
+    // Links also come from "one at random" and from the lists that run on a failure or an error, and problems name places in words
+    const linked = await ep.evaluate(() => linkedDefinitionRefs({ name: 'x', trigger: { events: ['join'], thenTargets: [], fields: [] }, actions: [{ type: 'run_random', fields: { triggers: ['a', 'b'] } }], actionSlots: { on_failure: [{ type: 'run_trigger', fields: { trigger: 'c' } }] },
+      slots: { on_failure: [{ type: 'run_trigger', fields: { trigger: 'c' } }] } }, 'triggers').map(r => r.name + ': ' + dependencyRelationLabel(r)));
+    check(linked.length >= 2 && linked[0] === 'a: from action 1, picked at random' && linked[1] === 'b: from action 1, picked at random', 'M36e: the triggers "one at random" can start are links too', JSON.stringify(linked));
+    const places = await ep.evaluate(() => [placeWords('subcommand stop > action 3 > header'), placeWords('step 2 > command')]);
+    check(places.every(p => / › /.test(p) && !/>|\bheader\b/.test(p)), 'M36e: a problem names its place in words, not as the file spells it', JSON.stringify(places));
+    await ectx.close();
+
+    // The read-only page says the same in words, without a single field to type in
+    const vctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const vp = await vctx.newPage();
+    vp.setDefaultTimeout(8000);
+    vp.on('pageerror', e => errors.push(String(e)));
+    await vp.goto(base + '/dev-login?role=viewer');
+    await vp.waitForSelector('#workspace:not(.hidden)');
+    await vp.waitForSelector('#list .row-name');
+    const plain = [];
+    for (const [kind, name] of [['commands', 'welcome'], ['commands', 'reload_all'], ['triggers', 'on-join'], ['triggers', 'lobby-greeting']]) {
+      await openIt(vp, kind, name);
+      plain.push(await vp.evaluate(n => {
+        const panel = document.getElementById('detail-panel-does'); const fields = Array.from(panel.querySelectorAll('input, select, textarea')).filter(f => f.checkVisibility()).length;
+        return { name: n, fields, raw: (panel.innerText.match(/\b(run_trigger|console_command|set_var|each_player|max_times|proxy_conditions|run-as|executes-on|runs-on|to-run)\b/g) || []).join(), long: panel.innerText.length };
+      }, name));
+    }
+    check(plain.every(p => p.fields === 0 && !p.raw && p.long > 60), 'M36e: a read-only session reads the definition in words and finds nothing to type in', JSON.stringify(plain));
+    await vctx.close();
+
+    // On a phone a step and a subcommand can be moved, copied and removed too, from one menu as an action's
+    const tctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 1, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
+    const tp = await tctx.newPage();
+    tp.setDefaultTimeout(8000);
+    tp.on('pageerror', e => errors.push(String(e)));
+    await tp.goto(base + '/dev-login');
+    await tp.waitForSelector('#workspace:not(.hidden)');
+    await clean(tp);
+    await openIt(tp, 'commands', 'reload_all');
+    await tp.waitForSelector('#nested-steps li.block');
+    const keysOf = () => tp.locator('#nested-steps li.block .step-key').allTextContents();
+    const stepsBefore = await keysOf();
+    await tp.tap('#step-menu-1');
+    const stepItems = await tp.locator('#step-menu-1-list [role=menuitem]').allInnerTexts();
+    await tp.locator('#step-menu-1-list [role=menuitem]', { hasText: 'Move down' }).tap();
+    await tp.waitForFunction(first => (document.querySelector('#nested-steps li.block .step-key') || {}).textContent !== first, stepsBefore[0], { timeout: 4000 }).catch(() => {});
+    const stepsAfter = await keysOf();
+    await tp.tap('#sub-menu-1');
+    const subItems = await tp.locator('#sub-menu-1-list [role=menuitem]').count();
+    const subTools = await tp.locator('#nested-subcommands li.block').first().locator('.block-controls button:not(:disabled)').count(); // the buttons a wide window shows
+    await tp.keyboard.press('Escape');
+    check(JSON.stringify(stepItems) === '["Move down","Copy","Remove"]' && stepsAfter.join() === [stepsBefore[1], stepsBefore[0]].concat(stepsBefore.slice(2)).join() && subItems > 0 && subItems === subTools,
+      'M36e: on a phone a step and a subcommand have the menu an action has, and it works', JSON.stringify([stepItems, stepsBefore, stepsAfter, subItems, subTools]));
+
+    // The end of a page is the end at once, and the round "back to top" button lies on nothing there
+    await openIt(tp, 'triggers', 'lobby-greeting');
+    const atEnd = await tp.evaluate(async () => {
+      const root = document.scrollingElement, wait = ms => new Promise(r => setTimeout(r, ms));
+      await wait(200); scrollTo(0, root.scrollHeight); await wait(400);
+      const button = document.getElementById('back-to-top'), box = button.getBoundingClientRect();
+      const under = Array.from(document.querySelectorAll('#detail button, #detail input, #detail textarea, #detail summary')).filter(e => !e.closest('.select-native-source') && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))
+        .filter(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top; }).map(e => e.id || e.className);
+      return { shown: button.classList.contains('is-visible'), left: Math.round(root.scrollHeight - innerHeight - scrollY), under };
+    });
+    check(atEnd.shown && atEnd.left <= 1 && !atEnd.under.length, 'M36e: at the end of a long page the back-to-top button covers no field, and the end is reached at once', JSON.stringify(atEnd));
+    await clean(tp);
+
+    // The page's tabs and the tabs of the action lists keep one whole line, in the longer language too
+    await tp.evaluate(() => setLocale('vi'));
+    const tabRows = [];
+    for (const width of [390, 360, 320]) {
+      await tp.setViewportSize({ width, height: 760 });
+      await openIt(tp, 'triggers', 'on-join');
+      tabRows.push(await tp.evaluate(w => {
+        const cut = node => Array.from(node.children).filter(n => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().right > innerWidth + 0.5).length;
+        const lines = node => new Set(Array.from(node.children).map(n => Math.round(n.getBoundingClientRect().top))).size;
+        const top = document.getElementById('detail-tabs'), lists = document.getElementById('action-slot-tabs');
+        return { width: w, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
+      }, width));
+    }
+    check(tabRows.every(r => r.tabs === 4 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
+      'M36e: on a phone the page tabs and the action list tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
+    await tctx.close();
+
+    // The Wiki's step-by-step page: in the reader's language, names in bold, commands to copy, and it fits the floating Wiki
+    const gctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    const gp = await gctx.newPage();
+    gp.setDefaultTimeout(8000);
+    gp.on('pageerror', e => errors.push(String(e)));
+    await gp.goto(base + '/dev-login');
+    await gp.waitForSelector('#workspace:not(.hidden)');
+    const clock = await gp.evaluate(() => {
+      const time = document.getElementById('session-clock-time'), picker = document.querySelector('.locale-picker'), shown = time.textContent;
+      const lefts = ['59:59', '10:00', '9:59', '0:07'].map(text => { time.textContent = text; return picker.getBoundingClientRect().left; });
+      time.textContent = shown;
+      return lefts;
+    });
+    check(new Set(clock).size === 1, 'M36e: the top bar stays where it is when the clock loses a digit', JSON.stringify(clock));
+    await gp.evaluate(() => setLocale('vi'));
+    await gp.evaluate(() => openWikiFloat('workflows', null, true));
+    await gp.waitForSelector('#wiki-float-body .help-issues');
+    const guide = await gp.evaluate(async () => {
+      const help = await rawApi('/api/help'), body = document.getElementById('wiki-float-body');
+      const english = new Set(help.quickStart.concat(help.safety, ...help.workflows.map(w => [w.title, w.description, ...w.steps]), ...help.troubleshooting.map(r => [r.label, r.text])).map(s => s.replace(/[*`]/g, '')));
+      const lines = Array.from(body.querySelectorAll('.help-panel li, .help-panel p, .help-panel h4, .help-panel dt, .help-panel dd')).map(n => n.textContent.trim());
+      return { lines: lines.length, english: lines.filter(l => english.has(l)), marks: lines.filter(l => /\*\*|`/.test(l)), bold: body.querySelectorAll('.help-panel strong').length, copy: body.querySelectorAll('.help-panel .wiki-cmd-copy').length,
+        over: body.scrollWidth - body.clientWidth, columns: getComputedStyle(body.querySelector('.help-workflows')).gridTemplateColumns.split(' ').length };
+    });
+    check(guide.lines > 60 && !guide.english.length && !guide.marks.length && guide.bold > 30 && guide.copy >= 1 && guide.over <= 0 && guide.columns === 1,
+      'M36e: the step-by-step page is in the reader\'s language, with names in bold and commands to copy, and fits the floating Wiki', JSON.stringify(guide));
+    await gctx.close();
+  }
+
   // ---- M36: a scaled screen (150% in Windows) ----
   // A 1px border is not a whole pixel there, and icons are drawn on whole ones, so a bar measured as 53px instead of 52.67
   // moved the rail and redrew its icons at another size on every change of tab. A context's deviceScaleFactor does not
@@ -2625,7 +2952,7 @@ waitForServer(function () { (async () => {
     const frame = () => sp.evaluate(() => {
       const px = v => Math.round(v * devicePixelRatio * 100) / 100, box = q => document.querySelector(q).getBoundingClientRect();
       return { scale: devicePixelRatio, bar: px(box('.topbar').bottom), rail: px(box('.nav-rail').top), tab: px(box('.tab[data-kind="commands"]').top), wiki: px(box('#help-tab').top),
-        tools: px(box('.session-signout').right), scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
+        tools: px(box('#session-account').right), scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
     });
     await openRow('reload_all');
     await sp.click('#detail-tab-links');
@@ -2667,7 +2994,7 @@ waitForServer(function () { (async () => {
           if (part && (c.content === 'none' || c.content === 'normal' || c.display === 'none')) continue;
           const mask = c.maskImage || c.webkitMaskImage || 'none', w = parseFloat(c.width), h = parseFloat(c.height);
           if (mask !== 'none' && !/gradient/.test(mask)) { const own = /^([\d.]+)px/.exec(c.maskSize || c.webkitMaskSize || ''); count++; say(e, own ? parseFloat(own[1]) : w, own ? parseFloat(own[1]) : h, 'mask'); continue; }
-          if (!(w > 0) || w !== h || w > 40) continue;
+          if (!(w > 1) || w !== h || w > 40) continue; // 1px: the browser's own control under a drawn one, not seen
           const r = parseFloat(c.borderTopLeftRadius), round = /%/.test(c.borderTopLeftRadius) ? r >= 50 : r >= w / 2;
           if (round && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(c.borderTopWidth) > 0)) { count++; say(e, w, h, 'circle'); }
         }

@@ -56,10 +56,15 @@ public final class ImportService {
    public record Choice(Action action, String name) {
    }
 
-   /** One definition of the upload as the admin sees it. {@code id} counts from 1. */
+   /**
+    * One definition of the upload as the admin sees it. {@code id} counts from 1. What it is comes as ids and numbers, for
+    * the web editor and the chat to say in the reader's language: {@code type} is a command's type or a trigger's events
+    * (null when the definition could not be read), {@code command} a command's own text and {@code actions} the length of
+    * its action list, each null without one.
+    */
    public record Item(
       int id, DraftTarget.Kind kind, String name, String source, Status status, Action action, String targetName, boolean privileged,
-      boolean accepted, List<Text> reasons, List<Text> errors, List<EditorFeedback> problems, String summary
+      boolean accepted, List<Text> reasons, List<Text> errors, List<EditorFeedback> problems, String type, String command, Integer actions
    ) {
       public boolean hasErrors() {
          return !this.errors.isEmpty() || this.problems.stream().anyMatch(EditorFeedback::isError);
@@ -580,19 +585,21 @@ public final class ImportService {
       }
 
       Item freeze() {
+         String type = null, command = null;
+         Integer actions = null;
+         Section section = this.in.section();
+         if (section != null) {
+            try {
+               boolean isCommand = this.in.kind() == DraftTarget.Kind.COMMAND;
+               type = isCommand ? DefinitionCatalog.commandType(section) : DefinitionCatalog.triggerEvents(section);
+               command = isCommand && section.get("command") != null ? String.valueOf(section.get("command")) : null;
+               actions = section.get("actions") instanceof List<?> list ? list.size() : null;
+            } catch (RuntimeException e) {
+               type = null;
+            }
+         }
          return new Item(this.in.id(), this.in.kind(), this.in.name(), this.in.source(), this.status, this.action, this.target,
-            this.privileged, this.accepted, List.copyOf(this.reasons), List.copyOf(this.errors), List.copyOf(this.problems), summaryOf(this.in));
-      }
-   }
-
-   private static String summaryOf(Incoming in) {
-      if (in.section() == null) return "";
-      try {
-         return in.kind() == DraftTarget.Kind.COMMAND
-            ? DefinitionCatalog.commandType(in.section()) + (DefinitionCatalog.commandSummary(in.section()).isEmpty() ? "" : " · " + DefinitionCatalog.commandSummary(in.section()))
-            : DefinitionCatalog.triggerEvents(in.section()) + (DefinitionCatalog.triggerSummary(in.section()).isEmpty() ? "" : " · " + DefinitionCatalog.triggerSummary(in.section()));
-      } catch (RuntimeException e) {
-         return "";
+            this.privileged, this.accepted, List.copyOf(this.reasons), List.copyOf(this.errors), List.copyOf(this.problems), type, command, actions);
       }
    }
 

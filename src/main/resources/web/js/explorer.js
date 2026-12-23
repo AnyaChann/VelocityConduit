@@ -24,6 +24,7 @@ function explorerActionIcon(name) {
     up: ["M12 19V5", "M5 12l7-7 7 7"],
     down: ["M12 5v14", "M19 12l-7 7-7-7"],
     copy: ["M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1Z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"],
+    file: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5"],
     archive: ["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"],
     collapse: ["M7 4l5 5 5-5", "M7 20l5-5 5 5"],
     sidebarClose: ["M3 4h18v16H3z", "M9 4v16", "M16 9l-3 3 3 3"],
@@ -279,7 +280,7 @@ function initExplorerResizer() {
   // Ctrl/Cmd+B hides or shows the Explorer on a wide screen, but never takes the key away from a text field.
   document.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || String(event.key).toLowerCase() !== "b") return;
-    if (!window.matchMedia || !window.matchMedia("(min-width: 821px)").matches) return;
+    if (dialogIsOpen() || !window.matchMedia || !window.matchMedia("(min-width: 821px)").matches) return;
     var target = event.target;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))) return;
     if (!document.querySelector("#list .explorer-collapse-toggle")) return;
@@ -301,6 +302,7 @@ function renderList(body) {
   applyExplorerCollapsed();
   if (signature !== null && signature === lastListSignature && list.querySelector(".explorer-header")) return;
   lastListSignature = signature;
+  if (openFloatingMenu) openFloatingMenu(); // the row its button is in is about to be replaced
   var previousScrollTop = list.scrollTop;
   list.textContent = "";
   state.listBody = body || state.listBody || { items: state.items, total: state.items.length };
@@ -337,9 +339,12 @@ function renderList(body) {
       });
   });
   if (!displayItems.length && !visibleFiles.length) {
-    var title = (state.query ? t("ui.renderList.noMatch", { query: clipQuery(state.query) }) : t("ui.renderList.noDefinedYet", { kind: state.kind }));
-    var hint = state.listBody.message || (state.query ? t("ui.list.tryShorter") : t("ui.list.addDefinitions"));
-    list.appendChild(el("li", { class: "explorer-empty" }, [emptyBox(title, hint, state.query ? clearSearch : null, t("ui.list.clearSearch"))]));
+    // Without a file there is no row, and no header with its "+", to start from: the way to the first file is here.
+    var canStart = state.canEdit && !state.helpOpen;
+    list.appendChild(el("li", { class: "explorer-empty" }, [state.query
+      ? emptyBox(t("ui.renderList.noMatch", { query: clipQuery(state.query) }), t("ui.list.tryShorter"), clearSearch, t("ui.list.clearSearch"))
+      : emptyBox(state.kind === "triggers" ? t("ui.renderList.noTriggersYet") : t("ui.renderList.noCommandsYet"),
+        canStart ? t("ui.list.firstFile") : null, canStart ? openCreateFileDialog : null, t("ui.openCreateFileDialog.createYamlFile"))]));
     return;
   }
 
@@ -472,6 +477,7 @@ function renderList(body) {
     li.appendChild(children);
   }
 
+  var fileMenus = 0;
   function appendFile(file, parent) {
     var key = state.kind + ":file:" + file.path;
     var collapsed = !!state.collapsedFiles[key];
@@ -505,30 +511,14 @@ function renderList(body) {
       el("span", { class: "explorer-count", text: String(items.length) })
     ]);
     var rowChildren = [toggle];
-    rowChildren.push(el("span", {
-      class: "explorer-file-origin origin-" + cls(meta.origin),
-      text: str(meta.origin, "unknown"),
-      title: t("ui.list.sourceTitle", { origin: str(meta.origin, t("ui.common.unknown")) })
-    }));
-    // One group, so the icons sit side by side instead of on top of each other (the group is an overlay at the row's end).
+    var origin = originWords(meta.origin);
+    rowChildren.push(el("span", { class: "explorer-file-origin origin-" + origin.id, text: origin.brief, title: origin.full }));
+    // M36e: adding a definition keeps its own button; the file's other actions share one menu. Five icons over the row
+    // hid the file's count and source, and on a touch screen a red bin stood on every row.
     var fileActions = [];
-    if (state.session && !state.helpOpen) {
-      fileActions.push(explorerActionButton(
-        "download",
-        t("ui.export.file", { name: file.name }),
-        function () { openExportDialog({ scope: "file", kind: state.kind === "triggers" ? "trigger" : "command", file: file.name }); },
-        false
-      ));
-      fileActions.push(explorerActionButton(
-        "archive",
-        t("ui.renderList.viewBackups", { name: file.name }),
-        function () {
-          openBackups({ kind: state.kind, targetName: file.name, targetPath: file.path });
-        },
-        false
-      ));
-    }
-    if (state.canEdit && !state.helpOpen) {
+    var canUseFile = !!state.session && !state.helpOpen;
+    var canChangeFile = state.canEdit && !state.helpOpen;
+    if (canChangeFile) {
       fileActions.push(explorerActionButton(
         "plus",
         t(state.kind === "triggers" ? "ui.list.addTriggerTo" : "ui.list.addCommandTo", { file: file.name }),
@@ -538,18 +528,15 @@ function renderList(body) {
         },
         false
       ));
-      fileActions.push(explorerActionButton(
-        "pencil",
-        t("ui.renderList.rename", { name: file.name }),
-        function () { openRenameFileDialog(file.meta || { name: file.name, path: file.path, origin: "unknown" }); },
-        false
-      ));
-      fileActions.push(explorerActionButton(
-        "trash",
-        t("ui.renderList.delete", { name: file.name }),
-        function () { confirmDeleteFile(file.meta || { name: file.name, path: file.path, origin: "unknown" }); },
-        true
-      ));
+    }
+    if (canUseFile || canChangeFile) {
+      var fileMeta = file.meta || { name: file.name, path: file.path, origin: "unknown" };
+      fileActions.push(actionMenu("file-menu-" + (++fileMenus), t("ui.detail.menu", { name: file.name }), [
+        canChangeFile ? { icon: "pencil", label: t("ui.definitionOps.rename"), onSelect: function () { openRenameFileDialog(fileMeta); } } : null,
+        canUseFile ? { icon: "download", label: t("ui.export.button"), onSelect: function () { openExportDialog({ scope: "file", kind: state.kind === "triggers" ? "trigger" : "command", file: file.name }); } } : null,
+        canUseFile ? { icon: "archive", label: t("nav.backups"), onSelect: function () { openBackups({ kind: state.kind, targetName: file.name, targetPath: file.path }); } } : null,
+        canChangeFile ? { icon: "trash", label: t("ui.definitionOps.delete"), danger: true, onSelect: function () { confirmDeleteFile(fileMeta); } } : null
+      ], true));
     }
     if (fileActions.length) rowChildren.push(el("div", { class: "explorer-file-actions" }, fileActions));
     var fileRow = el("div", { class: "explorer-file-row" }, rowChildren);
@@ -639,6 +626,38 @@ function isMarkedTargetFile(fileName, collapsed) {
 
 function definitionKey(kind, name) { return kind + ":" + name; }
 
+// Where a YAML file came from: brief for the file's row, in full for its tooltip and for the open definition.
+function originWords(origin) {
+  if (origin === "editor") return { id: "editor", brief: t("ui.list.origin.editor"), full: t("ui.detail.origin.editor") };
+  if (origin === "default") return { id: "default", brief: t("ui.list.origin.default"), full: t("ui.detail.origin.default") };
+  if (origin === "manual") return { id: "manual", brief: t("ui.list.origin.manual"), full: t("ui.detail.origin.manual") };
+  return { id: "unknown", brief: t("ui.list.origin.unknown"), full: t("ui.detail.origin.unknown") };
+}
+
+// M36e: the pane says what a definition is in a word or two (typeShortName, core.js).
+// The words in the pane are the page's own, and the server searches the ids: the ids behind the words that match go
+// with the search, so "first join" finds what "first_join" finds, in every language and with or without its accents.
+function typeIdsMatching(query) {
+  var needle = wikiFold(query).trim(), prefix = "ui.typeName.";
+  if (!needle) return [];
+  return Object.keys(I18N.bundles[DEFAULT_LOCALE] || {}).filter(function (key) {
+    return key.indexOf(prefix) === 0 && wikiFold(typeShortName(key.slice(prefix.length))).indexOf(needle) >= 0;
+  }).map(function (key) { return key.slice(prefix.length); });
+}
+
+function typeTag(item) {
+  if (item.draftOnly) return el("span", { class: "row-type-tag", text: t("ui.listItem.newType") });
+  var ids = typeIds(item.type);
+  if (!ids.length) return el("span", { class: "row-type-tag", text: t("ui.listItem.noType") });
+  return el("span", {
+    class: "row-type-tag",
+    title: t(state.kind === "triggers" ? "ui.listItem.startsOn" : "ui.listItem.commandType", { list: typeFullNames(ids, state.kind) })
+  }, [
+    el("span", { class: "row-type-word", text: typeShortName(ids[0]) }),
+    ids.length > 1 ? el("span", { class: "row-type-more", text: "+" + (ids.length - 1) }) : null
+  ]);
+}
+
 function listItem(item) {
   var key = definitionKey(state.kind, item.name);
   var hasOverride = Object.prototype.hasOwnProperty.call(state.enabledOverrides, key);
@@ -653,7 +672,7 @@ function listItem(item) {
     onclick: function () { select(item); }
   }, [
     el("span", { class: "row-name", text: item.name, title: item.name }),
-    el("span", { class: "badge row-type-tag", text: type, title: t("ui.listItem.definitionType", { type: type }) }),
+    typeTag(item),
     el("span", {
       class: "badge row-state-tag " + (enabled ? "ok" : "off") + (hasOverride || item.draftOnly ? " warn" : ""),
       text: enabledText,

@@ -394,7 +394,9 @@ public final class WebViews {
          row.put("targetName", item.targetName());
          row.put("privileged", item.privileged());
          row.put("accepted", item.accepted());
-         row.put("summary", item.summary());
+         row.put("type", item.type());
+         row.put("command", item.command());
+         row.put("actions", item.actions());
          List<Map<String, Object>> reasons = new ArrayList<>();
          for (com.bachcter.velocityconduit.i18n.Text reason : item.reasons()) reasons.add(textRow(reason));
          row.put("reasons", reasons);

@@ -34,8 +34,6 @@ function flowJump(selector, slotKey) {
   setTimeout(function () { target.classList.remove("flow-flash"); }, 1400);
 }
 
-function flowCount(n, one, many) { return n + " " + (n === 1 ? one : many); }
-
 function flowShort(text, max) {
   var value = String(text === undefined || text === null ? "" : text).replace(/\s+/g, " ").trim();
   return value.length > max ? value.slice(0, max - 1) + "…" : value;
@@ -128,13 +126,10 @@ function flowActionChips(items, slotKey) {
   var shown = items.slice(0, 6);
   shown.forEach(function (item, i) {
     var index = typeof item.index === "number" ? item.index : i;
-    var chip = el("button", {
-      type: "button", class: "flow-chip effect-" + cls(item.effect || "other"),
-      title: (item.type || "action") + (item.summary ? ": " + item.summary : "")
-    }, [
+    var chip = el("button", { type: "button", class: "flow-chip effect-" + cls(item.effect || "other"), "data-action-type": item.type, title: actionHover(item) }, [
       el("span", { class: "flow-chip-n", "aria-hidden": "true", text: String(index + 1) }),
       el("span", { class: "flow-chip-icon", "aria-hidden": "true" }),
-      el("span", { class: "flow-chip-text", text: flowShort(item.summary || item.type || "action", 26) })
+      el("span", { class: "flow-chip-text", text: flowShort(item.line || actionTypeWords(item.type), 26) })
     ]);
     chip.addEventListener("click", function () { flowJump("#action-block-" + (index + 1), slotKey); });
     list.appendChild(el("li", {}, [chip]));
@@ -147,19 +142,11 @@ function flowActionChips(items, slotKey) {
   return list;
 }
 
-// A value the way the settings summary shows it, or null when the field holds nothing worth drawing.
+// A value the way the settings summary shows it, or "" when the field holds nothing worth drawing.
 function flowFieldText(spec, value) {
-  if (value === undefined || value === null || value === "" || value === false) return null;
-  if (Array.isArray(value) && !value.length) return null;
-  var label = tx(String(spec.label || spec.key));
-  if (spec.kind === "condition-tree") {
-    var count = Array.isArray(value) ? value.length : 1;
-    // M36: "only if its 2 conditions are met", not "only if Player conditions: 2 rules"
-    return tn("ui.flow.conditionsMet", count);
-  }
-  if (value === true) return label;
-  if (Array.isArray(value) && value.every(function (part) { return typeof part !== "object"; })) return label + ": " + value.join(", ");
-  return label + ": " + triggerConfiguredValue(value);
+  var words = triggerSettingWords(spec, value);
+  // M36: "only if its 2 conditions are met", not "Player conditions: 2 rules"
+  return words && spec.kind === "condition-tree" ? t("ui.flow.onlyIf", { checks: tn("ui.flow.conditionsMet", Array.isArray(value) ? value.length : 1) }) : words;
 }
 
 // The editable list of the primary action slot, with the handler lists below it as branches.
@@ -167,10 +154,7 @@ function flowRunStep(d, slots) {
   var store = flowStore();
   var primary = slots[0] || { key: "actions", label: t("ui.flowRunStep.actions") };
   var items = store.actions[primary.key];
-  var step = {
-    role: "run", icon: "play", kicker: t("ui.flowRunStep.thenRuns"), target: "#action-editor", slot: primary.key,
-    hint: t("ui.flowRunStep.runsTopBottomOne")
-  };
+  var step = {};
   if (!items) {
     step.title = t("ui.flowRunStep.loadingActions");
   } else if (!items.length) {
@@ -195,7 +179,7 @@ function flowRunStep(d, slots) {
         el("span", { class: "flow-branch-icon", "aria-hidden": "true" }),
         el("span", { class: "flow-branch-label", text: tx(slot.label) }),
         el("span", { class: "flow-branch-count", text: (count ? tn("ui.count.action", count) : t("ui.flowRunStep.none")) }),
-        help ? el("span", { class: "flow-branch-help", text: help.charAt(0).toUpperCase() + help.slice(1) }) : null
+        help ? el("span", { class: "flow-branch-help", text: capitalFirst(help) }) : null
       ]);
       button.addEventListener("click", function () { flowJump("#action-editor", slot.key); });
       list.appendChild(el("li", {}, [button]));
@@ -238,29 +222,33 @@ function flowTriggerStages(d) {
     callers.forEach(function (entry) {
       var link = el("button", {
         type: "button", class: "flow-chip flow-link", title: i18nT("ui.flowTriggerStages.open", { from: entry.from }),
-        text: entry.from + " · " + (entry.ref.relation === "then" ? "then" : i18nT("ui.flow.actionN", { index: entry.ref.actionIndex }))
+        text: entry.from + " · " + (entry.ref.relation === "then" ? i18nT("ui.flow.afterActions") : chainLinkWords(entry.ref))
       });
       link.addEventListener("click", function () { navigateToDefinition("triggers", entry.from); });
       callerLinks.appendChild(el("li", {}, [link]));
     });
     out.started = {
       title: callerNames.length === 1 ? callerNames[0] : tn("ui.count.trigger", callerNames.length),
-      detail: i18nT("ui.flowTriggerStages.startsOneSeeWhere"), state: "set", extras: callerLinks
+      detail: tn("ui.flowTriggerStages.startsOneSeeWhere", callerNames.length), state: "set", extras: callerLinks
     };
   }
 
   var labels = events.map(function (event) { return tx((info[event] && info[event].label) || event); });
-  var timing = [];
-  var checks = [];
-  groups.forEach(function (group) {
-    if (group.placement === "event") timing = timing.concat(group.parts);
-    else if (group.placement !== "after-actions" && group.parts.length) checks = checks.concat(group.parts);
+  // Who it runs for, what the event is limited to, the limits, and last the conditions as the "only if" they are.
+  var parts = [context === "proxy" ? i18nT("ui.flow.oncePerProxy") : i18nT("ui.flow.perPlayer")];
+  var limited = false;
+  ["event", "settings"].forEach(function (placement) {
+    groups.forEach(function (group) {
+      if ((group.placement === "event" ? "event" : group.placement === "after-actions" ? null : "settings") !== placement) return;
+      parts = parts.concat(group.parts);
+      if (placement === "settings" && group.parts.length) limited = true;
+    });
   });
+  if (!limited) parts.push(i18nT("ui.flow.noLimits"));
   out.when = {
-    title: (labels.length ? (labels.length > 2 ? labels[0] + " +" + (labels.length - 1) + " more" : labels.join(" or ")) : i18nT("ui.flowTriggerStages.noEventPickedYet")),
-    detail: [context === "proxy" ? i18nT("ui.flow.oncePerProxy") : i18nT("ui.flow.perPlayer")]
-      .concat(timing).concat([checks.length ? i18nT("ui.flow.onlyIf", { checks: checks.join(i18nT("ui.flow.and")) }) : i18nT("ui.flow.noLimits")]).join(" · "),
-    state: labels.length ? "set" : "warn"
+    title: !labels.length ? i18nT("ui.flowTriggerStages.noEventPickedYet")
+      : labels.length > 2 ? i18nT("ui.flow.orOthers", { first: labels[0], count: labels.length - 1 }) : labels.join(i18nT("ui.conditions.or")),
+    detail: parts.join(" · "), state: labels.length ? "set" : "warn"
   };
 
   out.run = flowRunStep(d, Array.isArray(t.actionSlots) ? t.actionSlots : []);
@@ -290,6 +278,13 @@ function flowTriggerStages(d) {
   return out;
 }
 
+// A command the way the game writes one: "warn <player> [reason]" for "/warn [player:player] [reason:greedy_string?]".
+function commandUsage(command) {
+  return String(command).replace(/^\/+/, "").replace(/\[([^\[\]:]+):[^\[\]]*?(\?)?\]/g, function (whole, name, optional) {
+    return optional ? "[" + name + "]" : "<" + name + ">";
+  });
+}
+
 function flowCommandStages(d) {
   if (!d.form) return {};
   var store = flowStore();
@@ -304,17 +299,13 @@ function flowCommandStages(d) {
   var out = {};
   var hasList = commandHas(d, "action_list");
   var hasSteps = commandHas(d, "step_list");
-  var own = [];
-  if (!hasList) {
-    own = ((d.form && d.form.fields) || []).map(function (spec) {
-      var value = spec && spec.key !== undefined ? fieldValue(String(spec.key)) : "";
-      return value ? String(spec.label || spec.key) + ": " + flowShort(value, 40) : "";
-    }).filter(Boolean).slice(0, 2);
-  }
+  // M36e: who may type it and its other names; the type has its picker in the body.
+  var permission = fieldValue("permission");
+  var aliases = fieldValue("aliases").split(",").map(function (alias) { return alias.trim().replace(/^\/+/, ""); }).filter(Boolean);
+  var facts = [permission ? t("ui.flow.needsPermission", { permission: permission }) : t("ui.flow.anyone")];
+  if (aliases.length) facts.push(t("ui.flow.alsoTyped", { aliases: aliases.map(function (alias) { return "/" + alias; }).join(", ") }));
   out.command = {
-    title: t("ui.flowCommandStages.playersType", { invoked: invoked.replace(/^\/+/, "") }),
-    // M36: the type is not repeated here; the type picker in the body shows it once
-    detail: own.join(" · "), state: "set"
+    title: t("ui.flowCommandStages.playersType", { invoked: commandUsage(invoked) }), detail: facts.join(" · "), state: "set"
   };
 
   if (hasList) {
@@ -462,10 +453,10 @@ function chainGraphFor(name, nodes) {
   Object.keys(level).forEach(function (from) {
     nodes[from].out.forEach(function (ref) {
       if (!(ref.name in level)) return;
-      var id = from + ">" + ref.name + ":" + ref.relation + ":" + (ref.actionIndex === null ? "" : ref.actionIndex);
+      var id = from + ">" + ref.name + ":" + ref.relation + ":" + (ref.slot || "") + ":" + (ref.actionIndex === null ? "" : ref.actionIndex);
       if (seen[id]) return;
       seen[id] = true;
-      edges.push({ from: from, to: ref.name, relation: ref.relation, actionIndex: ref.actionIndex });
+      edges.push({ from: from, to: ref.name, relation: ref.relation, actionIndex: ref.actionIndex, slot: ref.slot });
     });
   });
   return { name: name, nodes: nodes, level: level, edges: edges, truncated: truncated, incoming: incoming };
@@ -478,8 +469,88 @@ function chainBlockReason(node) {
   return "";
 }
 
+// The name of a trigger's failure or error list, from its key.
+function slotWords(key) {
+  var text = i18nLookup("registry.slot.trigger_" + key + ".label");
+  return text === null ? fieldWords(key) : text;
+}
+
+// Where in the caller a link starts: one of its actions, or one in its failure or error list.
+function chainLinkWords(link) {
+  return link.slot ? t("ui.chain.inList", { index: link.actionIndex, list: slotWords(link.slot) }) : t("ui.flow.actionN", { index: link.actionIndex });
+}
+
 function chainEdgeLabel(edge) {
-  return edge.relation === "then" ? "then" : t("ui.flow.actionN", { index: edge.actionIndex });
+  if (edge.relation === "then") return t("ui.chain.then");
+  return edge.slot ? slotWords(edge.slot) : chainLinkWords(edge);
+}
+
+// The whole story of a link, for its tooltip and for a screen reader.
+function chainEdgeSentence(edge) {
+  if (edge.relation === "then") return t("ui.chain.startsAfter", { from: edge.from });
+  return t(edge.relation === "run_random" ? "ui.chain.startsAtRandom" : "ui.chain.startsAt", { step: chainLinkWords(edge), from: edge.from });
+}
+
+// Where the links run and where their labels sit. A link to the next column is one curve across the gap between them.
+// Any other link would cross a card, so it goes around: between two cards of one column it bends out to their right, and
+// one that returns to an earlier column or skips one runs in a lane of its own under the cards.
+function chainRoutes(graph, pos, size) {
+  var bottom = 0, right = 0, twins = Object.create(null), routes = [];
+  var taken = Object.keys(pos).map(function (n) {
+    bottom = Math.max(bottom, pos[n].y + size.H);
+    right = Math.max(right, pos[n].x + size.W);
+    return { left: pos[n].x, right: pos[n].x + size.W, top: pos[n].y, bottom: pos[n].y + size.H };
+  });
+  graph.edges.forEach(function (edge) {
+    var pair = edge.from + ">" + edge.to;
+    (twins[pair] = twins[pair] || []).push(edge);
+  });
+  function curveAt(c, k) {
+    var j = 1 - k;
+    return [0, 1].map(function (axis) { return j * j * j * c[0][axis] + 3 * j * j * k * c[1][axis] + 3 * j * k * k * c[2][axis] + k * k * k * c[3][axis]; });
+  }
+  // The label sits halfway along its link, or a little before or after it where another label or a card is in the way.
+  function placeLabel(edge, pointAt) {
+    var halfWidth = chainEdgeLabel(edge).length * 3.3 + 10, spot = null;
+    [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].some(function (k) {
+      var at = pointAt(k), box = { left: at[0] - halfWidth, right: at[0] + halfWidth, top: at[1] - 11, bottom: at[1] + 11 };
+      var free = !taken.some(function (other) { return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top; });
+      if (free || !spot) spot = { x: at[0], y: at[1], box: box };
+      return free;
+    });
+    taken.push(spot.box);
+    right = Math.max(right, spot.box.right);
+    return spot;
+  }
+  function add(edge, d, pointAt) { routes.push({ edge: edge, d: d, label: placeLabel(edge, pointAt) }); }
+  function ends(edge) {
+    var pair = twins[edge.from + ">" + edge.to];
+    var shift = (pair.indexOf(edge) - (pair.length - 1) / 2) * 12; // two links between the same cards run side by side
+    var own = edge.from === edge.to;
+    return { x1: pos[edge.from].x + size.W, y1: pos[edge.from].y + size.H * (own ? 0.25 : 0.5) + shift, x2: pos[edge.to].x, y2: pos[edge.to].y + size.H * (own ? 0.75 : 0.5) + shift };
+  }
+  function curve(c) { return "M" + c[0].join(" ") + " C" + c.slice(1).map(function (p) { return p.join(" "); }).join(" "); }
+  var lanes = [];
+  graph.edges.forEach(function (edge) {
+    var step = graph.level[edge.to] - graph.level[edge.from], at = ends(edge), c;
+    if (step === 1) {
+      c = [[at.x1, at.y1], [at.x1 + size.GX / 2, at.y1], [at.x2 - size.GX / 2, at.y2], [at.x2, at.y2]];
+    } else if (step === 0) {
+      var bend = 40 + 16 * Math.min(4, Math.round(Math.abs(at.y2 - at.y1) / (size.H + size.GY)));
+      c = [[at.x1, at.y1], [at.x1 + bend, at.y1], [at.x1 + bend, at.y2], [at.x1, at.y2]];
+      right = Math.max(right, at.x1 + bend * 0.75);
+    } else { lanes.push(edge); return; }
+    add(edge, curve(c), function (k) { return curveAt(c, k); });
+  });
+  // The shortest way takes the lane nearest to the cards.
+  function span(edge) { return Math.abs(pos[edge.from].x + size.W - pos[edge.to].x); }
+  lanes.sort(function (a, b) { return span(a) - span(b); }).forEach(function (edge, index) {
+    var at = ends(edge), low = bottom + 24 * (index + 1), out = at.x1 + 28, back = at.x2 - 28;
+    add(edge, "M" + at.x1 + " " + at.y1 + " C" + out + " " + at.y1 + " " + out + " " + low + " " + at.x1 + " " + low
+      + " L" + at.x2 + " " + low + " C" + back + " " + low + " " + back + " " + at.y2 + " " + at.x2 + " " + at.y2,
+      function (k) { return [at.x1 + (at.x2 - at.x1) * k, low]; });
+  });
+  return { list: routes, width: right, height: bottom + lanes.length * 24 };
 }
 
 function drawChainMap(host, name, nodes) {
@@ -487,6 +558,7 @@ function drawChainMap(host, name, nodes) {
   state.chainGraph = graph;
   host.textContent = "";
   renderFlow();
+  renderDryRunCallers(state.detail);
   var section = el("section", { class: "chain-map", "aria-label": t("ui.drawChainMap.chainMap") });
   section.appendChild(el("h3", { text: t("ui.drawChainMap.chainMap") }));
   var linked = graph.edges.length > 0;
@@ -502,9 +574,6 @@ function drawChainMap(host, name, nodes) {
   }
   var tallest = Math.max.apply(null, columns.map(function (c) { return c.length; }));
   var bodyH = tallest * H + (tallest - 1) * GY;
-  var hasBack = graph.edges.some(function (e) { return graph.level[e.to] <= graph.level[e.from]; });
-  var height = PAD * 2 + bodyH + (hasBack ? 46 : 0);
-  var width = PAD * 2 + columns.length * W + (columns.length - 1) * GX;
   var pos = Object.create(null);
   columns.forEach(function (column, ci) {
     var colH = column.length * H + (column.length - 1) * GY;
@@ -512,6 +581,8 @@ function drawChainMap(host, name, nodes) {
       pos[n] = { x: PAD + ci * (W + GX), y: PAD + (bodyH - colH) / 2 + ri * (H + GY) };
     });
   });
+  var routes = chainRoutes(graph, pos, { W: W, H: H, GX: GX, GY: GY });
+  var width = Math.ceil(routes.width + PAD), height = Math.ceil(routes.height + PAD);
 
   var scroll = el("div", { class: "chain-scroll" });
   // Sizes and positions go through the style object: the page's Content-Security-Policy (style-src 'self') refuses a
@@ -548,27 +619,13 @@ function drawChainMap(host, name, nodes) {
 
   var labels = [];
   var summary = el("ul", { class: "visually-hidden", "aria-label": t("ui.drawChainMap.linksBetweenTriggers") });
-  graph.edges.forEach(function (edge) {
-    var a = pos[edge.from], b = pos[edge.to];
-    var back = graph.level[edge.to] <= graph.level[edge.from];
-    var d, mx, my;
-    if (back) {
-      // A link that returns to an earlier column loops underneath, from the bottom of one card to the bottom of the other.
-      var sx = a.x + W / 2, sy = a.y + H, tx = b.x + W / 2, ty = b.y + H;
-      var low = PAD + bodyH + 34;
-      d = "M" + sx + " " + sy + " C" + sx + " " + low + " " + tx + " " + low + " " + tx + " " + ty;
-      mx = (sx + tx) / 2; my = sy + (low - sy) * 0.75;
-    } else {
-      var x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
-      d = "M" + x1 + " " + y1 + " C" + (x1 + GX / 2) + " " + y1 + " " + (x2 - GX / 2) + " " + y2 + " " + x2 + " " + y2;
-      // The label sits halfway along the link, well clear of the arrowhead at the target end.
-      mx = (x1 + x2) / 2; my = (y1 + y2) / 2;
-    }
+  routes.list.forEach(function (route) {
+    var edge = route.edge;
     var reason = chainBlockReason(nodes[edge.to]);
     var touches = edge.from === name || edge.to === name;
     var kind = reason ? "warn" : (touches ? "live" : "plain");
     var path = document.createElementNS(NS, "path");
-    path.setAttribute("d", d);
+    path.setAttribute("d", route.d);
     path.setAttribute("fill", "none");
     path.style.stroke = { plain: "var(--chain-plain)", live: "var(--accent)", warn: "var(--warn)" }[kind];
     path.setAttribute("stroke-width", touches ? "2" : "1.5");
@@ -577,9 +634,9 @@ function drawChainMap(host, name, nodes) {
     svg.appendChild(path);
     labels.push(place(el("span", {
       class: "chain-edge-label" + (reason ? " is-warn" : "") + (touches ? " is-live" : ""),
-      title: (edge.relation === "then" ? t("ui.chain.startsAfter", { from: edge.from }) : t("ui.chain.startsAt", { index: edge.actionIndex, from: edge.from })) + (reason ? " " + t("ui.chain.willNotRun", { to: edge.to, reason: reason }) : ""),
+      title: chainEdgeSentence(edge) + (reason ? " " + t("ui.chain.willNotRun", { to: edge.to, reason: reason }) : ""),
       text: chainEdgeLabel(edge)
-    }), { left: mx, top: my }));
+    }), { left: route.label.x, top: route.label.y }));
     summary.appendChild(el("li", { text: reason
       ? t("ui.chain.linkBlocked", { from: edge.from, to: edge.to, link: chainEdgeLabel(edge), reason: reason })
       : t("ui.chain.link", { from: edge.from, to: edge.to, link: chainEdgeLabel(edge) }) }));
@@ -593,15 +650,15 @@ function drawChainMap(host, name, nodes) {
     var started = (graph.incoming[n] || []).length > 0;
     var button = el("button", {
       type: "button", class: "chain-node" + (current ? " is-current" : "") + (node.enabled ? "" : " is-off"),
-      title: node.file || n,
+      title: (node.file || n) + (node.events.length ? "\n" + t("ui.listItem.startsOn", { list: typeFullNames(node.events, "triggers") }) : ""),
       "aria-label": t(current ? "ui.chain.nodeCurrent" : "ui.chain.node", { name: n, state: node.enabled ? t("ui.state.enabled") : t("ui.state.disabled") })
-        + (node.events.length ? t("ui.chain.startsOn", { events: node.events.join(", ") }) : "") + (current ? "" : t("ui.chain.openIt")),
+        + (node.events.length ? t("ui.chain.startsOn", { events: typeNames(node.events) }) : "") + (current ? "" : t("ui.chain.openIt")),
       "aria-current": current ? "true" : null
     }, [
       el("span", { class: "chain-node-name", text: n }),
       el("span", { class: "chain-node-meta" }, [
         el("span", { class: "chain-dot " + (node.enabled ? "ok" : "off"), "aria-hidden": "true" }),
-        el("span", { text: (node.events.length ? node.events.join(" · ") : t("ui.drawChainMap.noEvent")) })
+        el("span", { text: (node.events.length ? typeNames(node.events, " · ") : t("ui.drawChainMap.noEvent")) })
       ]),
       current ? el("span", { class: "chain-tag", text: t("ui.drawChainMap.trigger") })
         : (blocked && started ? el("span", { class: "chain-tag is-warn", title: t("ui.drawChainMap.linkIntoTriggerWill", { blocked: blocked }), text: t("ui.drawChainMap.wonTRun") })
@@ -615,10 +672,15 @@ function drawChainMap(host, name, nodes) {
   scroll.appendChild(canvas);
   section.appendChild(scroll);
   section.appendChild(summary);
-  section.appendChild(el("p", { class: "muted small chain-legend" }, [
-    t("ui.chain.legend.solid"), el("strong", { text: t("ui.drawChainMap.then") }), t("ui.chain.legend.solidAfter"), el("strong", { text: t("ui.drawChainMap.actionN") }),
-    t("ui.chain.legend.dashedAfter")
-  ]));
+  // The legend draws each kind of line beside what it means; only the kinds on this map are listed.
+  var legend = el("ul", { class: "chain-legend small muted", "aria-hidden": "true" });
+  [["is-solid", t("ui.chain.legend.solid"), graph.edges.some(function (edge) { return edge.relation === "then"; })],
+    ["is-dashed", t("ui.chain.legend.dashed"), graph.edges.some(function (edge) { return edge.relation !== "then"; })],
+    ["is-warn", t("ui.chain.legend.warn"), graph.edges.some(function (edge) { return !!chainBlockReason(nodes[edge.to]); })]
+  ].forEach(function (row) {
+    if (row[2]) legend.appendChild(el("li", {}, [el("span", { class: "chain-legend-line " + row[0] }), el("span", { text: row[1] })]));
+  });
+  section.appendChild(legend);
   if (graph.truncated) section.appendChild(el("p", { class: "muted small", text: t("ui.drawChainMap.onlyClosestTriggersShown") }));
   host.appendChild(section);
   // Keep the open trigger in view when the map is wider than the page.
@@ -643,14 +705,18 @@ function renderChainMap() {
   }
   if (state.chainLoading === key) return;
   state.chainLoading = key;
+  // Another trigger may have been opened meanwhile; its map waited for this load, so it is drawn now.
+  function current() {
+    if (sequence === state.detailSeq && host.isConnected) return true;
+    renderChainMap();
+    return false;
+  }
   loadChainNodes(detail).then(function (nodes) {
     state.chainLoading = null;
     state.chainCache = { key: key, nodes: nodes };
-    if (sequence !== state.detailSeq || !host.isConnected) return;
-    drawChainMap(host, detail.name, nodes);
+    if (current()) drawChainMap(host, detail.name, nodes);
   }).catch(function () {
     state.chainLoading = null;
-    if (sequence !== state.detailSeq || !host.isConnected) return;
-    if (!state.chainCache) host.textContent = "";
+    if (current() && !state.chainCache) host.textContent = "";
   });
 }

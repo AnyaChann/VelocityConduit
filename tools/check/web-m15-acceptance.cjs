@@ -55,6 +55,7 @@ waitForServer(function () { (async function () {
   var errors = [];
   page.on("pageerror", function (e) { errors.push(String(e)); });
 
+  async function focusedId() { return page.evaluate(function () { return document.activeElement ? document.activeElement.id || document.activeElement.tagName : ""; }); }
   async function violations(label) {
     if (!axeSource) return [];
     // Let entrance transitions and toasts settle: axe samples colours, and a half-faded element is a false contrast failure.
@@ -93,20 +94,20 @@ waitForServer(function () { (async function () {
   var axeClock = await violations("clock");
   check(axeClock.length === 0, "axe: no WCAG A/AA violation with the countdown showing", axeClock.join(" ; "));
 
-  // ---- 1b. on a phone the top bar is two tidy rows: the brand, then language + countdown + Sign out ----
+  // ---- 1b. on a phone the top bar is two tidy rows: the brand, then language + countdown + account ----
   var desktop = page.viewportSize();
   for (var width of [375, 320]) {
     await page.setViewportSize({ width: width, height: 700 });
     await page.waitForTimeout(250);
     var rows = await page.evaluate(function () {
       function top(sel) { var n = document.querySelector(sel); return n ? Math.round(n.getBoundingClientRect().top) : null; }
-      var sign = Array.prototype.find.call(document.querySelectorAll("#session button"), function (b) { return b.classList.contains("link"); });
-      return { brand: top(".brand"), lang: top(".locale-picker"), clock: top("#session-clock-host"), sign: sign ? Math.round(sign.getBoundingClientRect().top) : null,
-        scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, signVisible: !!sign && sign.getBoundingClientRect().right <= window.innerWidth };
+      var account = document.getElementById("session-account");
+      return { brand: top(".brand"), lang: top(".locale-picker"), clock: top("#session-clock-host"), account: account ? Math.round(account.getBoundingClientRect().top) : null,
+        scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, accountVisible: !!account && account.getBoundingClientRect().right <= window.innerWidth };
     });
-    check(rows.lang !== null && Math.abs(rows.lang - rows.clock) <= 4 && Math.abs(rows.clock - rows.sign) <= 6, "at " + width + " px the language picker, the countdown and Sign out share one row", JSON.stringify(rows));
+    check(rows.lang !== null && Math.abs(rows.lang - rows.clock) <= 4 && Math.abs(rows.clock - rows.account) <= 6, "at " + width + " px the language picker, the countdown and the account button share one row", JSON.stringify(rows));
     check(rows.brand < rows.lang, "at " + width + " px the brand is above them");
-    check(!rows.scroll && rows.signVisible, "at " + width + " px nothing overflows sideways");
+    check(!rows.scroll && rows.accountVisible, "at " + width + " px nothing overflows sideways");
     var axePhone = await violations("phone-" + width);
     check(axePhone.length === 0, "axe: no WCAG A/AA violation in the top bar at " + width + " px", axePhone.join(" ; "));
   }
@@ -241,68 +242,68 @@ waitForServer(function () { (async function () {
 
   // ---- 11. typed text is offered back after a reload, never applied on its own ----
   await openDefinition("commands", "spawn");
-  await page.waitForSelector("#field-target");
-  var committed = await page.inputValue("#field-target");
-  await typeUnsaved("#field-target", "lobby-typed");
+  await page.waitForSelector("#field-server");
+  var committed = await page.inputValue("#field-server");
+  await typeUnsaved("#field-server", "lobby-typed");
   check((await record()) !== null && /lobby-typed/.test(await record()), "typed text is written to this tab's recovery record");
   check(!/\bcsrf|pairing|cookie/i.test((await record()) || ""), "the record holds no credential");
-  await reloadTo("spawn", "#field-target");
+  await reloadTo("spawn", "#field-server");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   check(await visible("#recovery-banner"), "after a reload the page offers the text back");
   check(/kept for 1 field/.test(await page.locator("#recovery-banner").innerText()), "the offer says how many fields");
-  check((await page.inputValue("#field-target")) === committed, "nothing is applied before the person decides", await page.inputValue("#field-target"));
+  check((await page.inputValue("#field-server")) === committed, "nothing is applied before the person decides", await page.inputValue("#field-server"));
   await page.waitForTimeout(800);
   var axeOffer = await violations("recovery-offer");
   check(axeOffer.length === 0, "axe: no WCAG A/AA violation with the offer showing", axeOffer.join(" ; "));
-  await reloadTo("spawn", "#field-target");
+  await reloadTo("spawn", "#field-server");
   check(await visible("#recovery-banner"), "a second reload before deciding still offers the text");
   await page.click("#recovery-restore");
-  await page.waitForFunction(function () { return document.getElementById("field-target").value === "lobby-typed"; }, null, { timeout: 4000 }).catch(function () {});
-  check((await page.inputValue("#field-target")) === "lobby-typed", "Restore puts the text back into the field");
-  check((await page.getAttribute("#field-target", "data-unsaved-input")) === "true", "the restored text is marked as not yet in the draft");
+  await page.waitForFunction(function () { return document.getElementById("field-server").value === "lobby-typed"; }, null, { timeout: 4000 }).catch(function () {});
+  check((await page.inputValue("#field-server")) === "lobby-typed", "Restore puts the text back into the field");
+  check((await page.getAttribute("#field-server", "data-unsaved-input")) === "true", "the restored text is marked as not yet in the draft");
   check(!(await visible("#recovery-banner")), "the offer closes once everything is restored");
   await page.waitForTimeout(600);
   check(/lobby-typed/.test((await record()) || ""), "the restored text is recorded again, so another reload is still safe");
 
   // ---- 12. Discard removes the record ----
-  await reloadTo("spawn", "#field-target");
+  await reloadTo("spawn", "#field-server");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   await page.click("#recovery-discard");
   check(!(await visible("#recovery-banner")) && (await record()) === null, "Discard removes the banner and the record");
-  await reloadTo("spawn", "#field-target");
+  await reloadTo("spawn", "#field-server");
   check(!(await visible("#recovery-banner")), "nothing is offered after Discard");
 
   // ---- 13. a field whose committed value changed meanwhile is not restored, but kept for copying ----
-  await typeUnsaved("#field-target", "conflict-text");
-  await page.evaluate(function () { return api("/api/commands/spawn/field", { method: "POST", body: { field: "target", value: "changed-elsewhere" } }); });
-  await reloadTo("spawn", "#field-target");
+  await typeUnsaved("#field-server", "conflict-text");
+  await page.evaluate(function () { return api("/api/commands/spawn/field", { method: "POST", body: { field: "server", value: "changed-elsewhere" } }); });
+  await reloadTo("spawn", "#field-server");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
-  check((await page.inputValue("#field-target")) === "changed-elsewhere", "the page shows the value committed meanwhile");
+  check((await page.inputValue("#field-server")) === "changed-elsewhere", "the page shows the value committed meanwhile");
   await page.click("#recovery-restore");
   await page.waitForSelector("#recovery-show", { timeout: 4000 }).catch(function () {});
   check(/changed in the meantime/.test(await page.locator("#recovery-banner").innerText()), "the conflict is reported");
   var axeConflict = await violations("recovery-conflict");
   check(axeConflict.length === 0, "axe: no WCAG A/AA violation on the conflict panel", axeConflict.join(" ; "));
-  check((await page.inputValue("#field-target")) === "changed-elsewhere", "a conflicting field is not overwritten");
+  check((await page.inputValue("#field-server")) === "changed-elsewhere", "a conflicting field is not overwritten");
   await page.click("#recovery-show");
   check((await page.inputValue("#recovery-banner textarea")) === "conflict-text", "the person's text is shown so it can be copied");
   await page.click("#recovery-dismiss");
   check(!(await visible("#recovery-banner")), "Dismiss closes the conflict panel");
-  await page.evaluate(function () { return api("/api/commands/spawn/field", { method: "POST", body: { field: "target", value: "lobby" } }); });
+  await page.evaluate(function () { return api("/api/commands/spawn/field", { method: "POST", body: { field: "server", value: "lobby" } }); });
 
   // ---- 14. typing before deciding does not destroy the offered text ----
-  await reloadTo("spawn", "#field-target");
+  await reloadTo("spawn", "#field-server");
   await cleanSlate();
   await openDefinition("commands", "spawn");
-  await typeUnsaved("#field-target", "first-text");
-  await reloadTo("spawn", "#field-target");
+  await typeUnsaved("#field-server", "first-text");
+  await reloadTo("spawn", "#field-server");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   await typeUnsaved("#field-permission", "node.use");
   var merged = (await record()) || "";
   check(/first-text/.test(merged) && /node\.use/.test(merged), "typing in another field keeps the offered text in the record");
   await page.click("#recovery-restore");
-  await page.waitForFunction(function () { return document.getElementById("field-target").value === "first-text"; }, null, { timeout: 4000 }).catch(function () {});
-  check((await page.inputValue("#field-target")) === "first-text" && (await page.inputValue("#field-permission")) === "node.use", "Restore keeps what was typed after the reload");
+  await page.waitForFunction(function () { return document.getElementById("field-server").value === "first-text"; }, null, { timeout: 4000 }).catch(function () {});
+  check((await page.inputValue("#field-server")) === "first-text" && (await page.inputValue("#field-permission")) === "node.use", "Restore keeps what was typed after the reload");
   await cleanSlate();
 
   // ---- 15. route v2: action list, edited action, folds ----
@@ -321,14 +322,14 @@ waitForServer(function () { (async function () {
   await page.waitForSelector("#action-block-1");
   await page.click('#action-block-1 button[aria-label^="Edit action 1"]');
   await page.waitForFunction(function () { return formState.editIndex === 0; }, null, { timeout: 4000 }).catch(function () {});
-  await typeUnsaved("#action-fields #field-message", "edited-in-form");
+  await typeUnsaved("#action-fields #action-field-message", "edited-in-form");
   await reloadTo("welcome", "#action-block-1");
   await page.waitForFunction(function () { return formState.editIndex === 0; }, null, { timeout: 6000 }).catch(function () {});
   check((await page.evaluate(function () { return formState.editIndex; })) === 0, "the action that was being edited is open again after a reload");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   await page.click("#recovery-restore");
-  await page.waitForFunction(function () { var n = document.querySelector("#action-fields #field-message"); return n && n.value === "edited-in-form"; }, null, { timeout: 5000 }).catch(function () {});
-  check((await page.inputValue("#action-fields #field-message")) === "edited-in-form", "text typed into an action being edited is restored into that action");
+  await page.waitForFunction(function () { var n = document.querySelector("#action-fields #action-field-message"); return n && n.value === "edited-in-form"; }, null, { timeout: 5000 }).catch(function () {});
+  check((await page.inputValue("#action-fields #action-field-message")) === "edited-in-form", "text typed into an action being edited is restored into that action");
   await cleanSlate();
 
   // ---- 16. the add-action form ----
@@ -338,12 +339,12 @@ waitForServer(function () { (async function () {
   await openDefinition("commands", "broadcast");
   await page.waitForSelector("#action-add-fold");
   await openFold("action-add-fold");
-  await typeUnsaved("#action-fields #field-message", "add-form-text");
+  await typeUnsaved("#action-fields #action-field-message", "add-form-text");
   await reloadTo("broadcast", "#action-block-1");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   await page.click("#recovery-restore");
-  await page.waitForFunction(function () { var n = document.querySelector("#action-fields #field-message"); return n && n.value === "add-form-text"; }, null, { timeout: 5000 }).catch(function () {});
-  check((await page.inputValue("#action-fields #field-message")) === "add-form-text", "text typed into the Add action form is restored");
+  await page.waitForFunction(function () { var n = document.querySelector("#action-fields #action-field-message"); return n && n.value === "add-form-text"; }, null, { timeout: 5000 }).catch(function () {});
+  check((await page.inputValue("#action-fields #action-field-message")) === "add-form-text", "text typed into the Add action form is restored");
   check(await page.evaluate(function () { return !!document.getElementById("action-add-fold").open; }), "the Add action fold is open again");
   await cleanSlate();
 
@@ -366,7 +367,7 @@ waitForServer(function () { (async function () {
 
   // ---- 18. a sign-in again in the same tab: no discard dialog, the text is offered back ----
   await openDefinition("commands", "spawn");
-  await typeUnsaved("#field-target", "survives-gate");
+  await typeUnsaved("#field-server", "survives-gate");
   await setMode("expire");
   await page.evaluate(function () { return loadSession(); });
   await page.waitForSelector("#gate:not(.hidden)", { timeout: 6000 });
@@ -378,8 +379,8 @@ waitForServer(function () { (async function () {
   check((await page.locator("#confirm-overlay-host").count()) === 0, "signing in again does not interrupt with a discard dialog");
   check(await visible("#recovery-banner"), "the text typed before the session ended is offered back");
   await page.click("#recovery-restore");
-  await page.waitForFunction(function () { return document.getElementById("field-target").value === "survives-gate"; }, null, { timeout: 4000 }).catch(function () {});
-  check((await page.inputValue("#field-target")) === "survives-gate", "Restore returns it after the gate round trip");
+  await page.waitForFunction(function () { return document.getElementById("field-server").value === "survives-gate"; }, null, { timeout: 4000 }).catch(function () {});
+  check((await page.inputValue("#field-server")) === "survives-gate", "Restore returns it after the gate round trip");
 
   // ================= M15a: export =================
   var exportRequests = [];
@@ -451,8 +452,8 @@ waitForServer(function () { (async function () {
   await page.click('.tab[data-kind="commands"]');
   await page.waitForTimeout(250);
   await page.locator(".explorer-file-row").first().hover();
-  var fileButton = page.locator('.explorer-file-actions button[aria-label^="Export file"]').first();
-  await fileButton.click();
+  await page.click("#file-menu-1");
+  await page.locator('#file-menu-1-list [role="menuitem"]', { hasText: "Export" }).click();
   await page.waitForSelector(".export-dialog .export-line", { timeout: 6000 });
   var fileDownload = page.waitForEvent("download", { timeout: 6000 });
   await page.click("#confirm-overlay-host button.primary");
@@ -513,6 +514,12 @@ waitForServer(function () { (async function () {
   await page.click(importButton);
   await page.waitForSelector("#import-paste", { timeout: 6000 });
   check(await page.locator('#import-overlay-host [role="dialog"]').count() === 1, "Import opens a dialog");
+  var tabbed = [];
+  for (var press = 0; press < 7; press++) {
+    await page.keyboard.press("Tab");
+    tabbed.push(await page.evaluate(function () { return !!document.activeElement.closest(".import-dialog"); }));
+  }
+  check(tabbed.every(Boolean), "Tab goes round inside the dialog", JSON.stringify(tabbed));
   await page.waitForTimeout(800);
   var axeImport = await violations("import-choose");
   check(axeImport.length === 0, "axe: no WCAG A/AA violation in the import dialog", axeImport.join(" ; "));
@@ -534,25 +541,33 @@ waitForServer(function () { (async function () {
   await page.waitForSelector("#import-item-2", { timeout: 6000 });
   check(/new/.test(await page.locator("#import-item-1 .badge").first().innerText()) && /name used/.test(await page.locator("#import-item-2 .badge").first().innerText()), "items show new and name-used statuses");
   check((await page.inputValue("#import-action-1")) === "import" && (await page.inputValue("#import-action-2")) === "skip", "a free name defaults to Import and a used name to Skip");
-  check(/1 to import, 0 to replace, 1 skipped/.test(await page.locator(".import-totals").innerText()), "the totals match");
-  await page.selectOption("#import-action-2", "replace");
+  check(/1 to import · 1 skipped/.test(await page.locator(".import-totals").innerText()), "the totals name what the plan does and leave out what it does not", await page.locator(".import-totals").innerText());
+  check((await focusedId()) === "import-action-1-control", "the first choice has the focus", await focusedId());
+  await page.click("#import-action-2-control");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await page.waitForFunction(function () { return /1 to replace/.test((document.querySelector(".import-totals") || {}).textContent || ""); }, null, { timeout: 4000 }).catch(function () {});
-  check(/1 to import, 1 to replace, 0 skipped/.test(await page.locator(".import-totals").innerText()), "choosing Replace updates the totals");
+  check(/1 to import · 1 to replace/.test(await page.locator(".import-totals").innerText()), "choosing Replace updates the totals", await page.locator(".import-totals").innerText());
+  check((await page.inputValue("#import-action-2")) === "replace" && (await focusedId()) === "import-action-2-control", "after a choice the focus is still on it", await focusedId());
   await page.click("#import-show-diff-2");
   await page.waitForSelector("#import-diff-2:not(.hidden)", { timeout: 4000 }).catch(function () {});
   check(/\+ .*message: new/.test(await page.locator("#import-diff-2").innerText()), "Show diff lists what a replacement changes");
-  await page.selectOption("#import-action-1", "rename");
+  check(await visible("#import-diff-2"), "a diff that is shown stays open");
+  await page.click("#import-action-1-control");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
   await page.waitForSelector("#import-name-1", { timeout: 4000 });
-  check((await page.inputValue("#import-name-1")) === "freshone-2", "Rename offers a free name to start from");
-  await page.fill("#import-name-1", "freshtwo");
-  await page.press("#import-name-1", "Tab");
-  await page.waitForFunction(function () { var n = document.getElementById("import-name-1"); return n && n.value === "freshtwo"; }, null, { timeout: 4000 }).catch(function () {});
+  check((await page.inputValue("#import-name-1")) === "freshone-2" && (await focusedId()) === "import-name-1", "Rename offers a free name to start from, ready to type over", await focusedId());
+  check(await visible("#import-diff-2"), "and still does after another choice");
   var axePlan = await violations("import-plan");
   check(axePlan.length === 0, "axe: no WCAG A/AA violation on the plan", axePlan.join(" ; "));
 
   // ---- 29. review, apply, the list refreshes ----
+  // The name is saved when its field is left, which is this very click on Review.
+  await page.fill("#import-name-1", "freshtwo");
   await page.click("#import-review");
-  await page.waitForSelector("#import-apply", { timeout: 4000 });
+  await page.waitForSelector("#import-apply", { timeout: 4000 }).catch(function () {});
+  check((await page.locator("#import-apply").count()) === 1, "Review right after typing a name is not a lost click");
   check(/all at once, or not at all/.test(await page.locator(".import-body").innerText()), "the review screen says the write is all or nothing");
   var axeReview = await violations("import-review");
   check(axeReview.length === 0, "axe: no WCAG A/AA violation on the import review", axeReview.join(" ; "));
@@ -587,7 +602,7 @@ waitForServer(function () { (async function () {
 
   // ---- 31. file upload, a plan that survives closing the dialog, Escape ----
   await page.click(importButton);
-  await page.waitForSelector("#import-file", { timeout: 6000 });
+  await page.waitForSelector("#import-file", { state: "attached", timeout: 6000 });
   await page.setInputFiles("#import-file", { name: "up.yml", mimeType: "application/x-yaml", buffer: Buffer.from("commands:\n  fromfile:\n    type: sequence\n") });
   await page.waitForSelector("#import-item-1", { timeout: 6000 });
   check(/fromfile/.test(await page.locator("#import-item-1").innerText()), "a chosen file becomes a plan");
@@ -795,11 +810,12 @@ waitForServer(function () { (async function () {
 
   // ---- 19. sign-out removes the record ----
   await openDefinition("commands", "spawn");
-  await typeUnsaved("#field-target", "signout-text");
+  await typeUnsaved("#field-server", "signout-text");
   check((await record()) !== null, "there is a record before signing out");
 
   // ---- 10. sign-out shows the form too ----
-  await page.click("#session button:has-text('Sign out')");
+  await page.click("#session-account");
+  await page.click("#session-signout");
   await page.waitForSelector("#gate:not(.hidden)", { timeout: 8000 });
   check(await visible("#gate-reconnect #reconnect-input"), "after signing out the gate offers the reconnect form");
   check((await record()) === null, "signing out removes the recovery record");
@@ -815,8 +831,8 @@ waitForServer(function () { (async function () {
   await bp.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 });
   await bp.click('.tab[data-kind="commands"]');
   await bp.locator("#list").getByText("spawn", { exact: true }).first().click();
-  await bp.waitForSelector("#field-target", { timeout: 8000 });
-  await bp.fill("#field-target", "no-storage");
+  await bp.waitForSelector("#field-server", { timeout: 8000 });
+  await bp.fill("#field-server", "no-storage");
   await bp.waitForTimeout(600);
   await bp.reload();
   await bp.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 });

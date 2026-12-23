@@ -2,16 +2,69 @@
 
 // Editors: steps and subcommands, action lists and slots, the command form and the action form.
 
-// An "Add …" form folded behind one button. Its open state survives redraws, and it opens by itself when it holds
+// An "Add …" form behind one button. M36e: while it is open the form takes the button's place (style.css), and Cancel
+// or a sent form brings the button back. The open state survives redraws, and the form opens by itself when it holds
 // text the user typed but has not saved.
 function addFold(id, label, form) {
-  var fold = el("details", { id: id, class: "add-fold" }, [el("summary", { class: "add-fold-summary", text: "+ " + label }), form]);
+  var summary = withIcon(el("summary", { class: "add-fold-summary", text: label }), "plus");
+  var fold = el("details", { id: id, class: "add-fold" }, [summary, form]);
   if (state.openFolds && state.openFolds[id]) fold.open = true;
+  var byHand = false;
+  summary.addEventListener("click", function () { byHand = true; });
   fold.addEventListener("toggle", function () {
     state.openFolds = state.openFolds || Object.create(null);
     state.openFolds[id] = fold.open;
+    // The button that had the focus is hidden now: the form's first control takes it.
+    if (byHand && fold.open) {
+      var first = form.querySelector("input:not([disabled]), textarea, .select-trigger");
+      if (first) first.focus();
+    }
+    byHand = false;
   });
   return fold;
+}
+
+// The next drawing of the page shows the button of this fold again, not its form.
+function foldAway(id) {
+  state.openFolds = state.openFolds || Object.create(null);
+  state.openFolds[id] = false;
+}
+
+function focusAddFold(id) {
+  var summary = document.querySelector("#" + id + " > summary");
+  if (summary) summary.focus({ preventScroll: true });
+}
+
+// Keys this kind of action, step or subcommand does not know: they stay in the file untouched. Said once, on hover, not
+// as a line of its own. The flag is inside the button that opens the row, whose name is its label, so the button gets the
+// sentence as its description.
+function otherKeysWords(keys) { return keys && keys.length ? t("ui.actionEditor.kept", { foreignFields: keys.join(", ") }) : null; }
+function otherKeysFlag(keys) {
+  var words = otherKeysWords(keys);
+  return words ? el("span", { class: "block-flag", title: words, text: t("ui.actionEditor.keptShort") }) : null;
+}
+
+// The tools at the end of a row: a button each on a wide page, one menu on a narrow one, so the row keeps its width for
+// what it says (style.css shows one or the other). Each tool is { icon, label, off, run }: "up", "down", "copy" or
+// "trash"; one that cannot apply here is a grey button and is left out of the menu.
+function rowTools(menuId, label, tools) {
+  var words = { up: t("ui.actionEditor.menuMoveUp"), down: t("ui.actionEditor.menuMoveDown"), copy: t("ui.actionEditor.menuCopy"), trash: t("ui.actionEditor.menuRemove") };
+  return [
+    el("div", { class: "block-controls", role: "toolbar", "aria-label": label }, tools.map(function (tool) {
+      return iconButton(tool.icon, tool.label, !!tool.off, tool.run, tool.icon === "trash");
+    })),
+    el("div", { class: "block-menu" }, [actionMenu(menuId, label, tools.map(function (tool) {
+      return tool.off ? null : { icon: tool.icon, label: words[tool.icon], danger: tool.icon === "trash", onSelect: tool.run };
+    }))])
+  ];
+}
+
+// Asks before something leaves the draft. title: what is removed, as a question.
+function confirmDraftRemoval(title, onConfirm) {
+  showConfirmDialog({
+    title: title, message: t("ui.stepEditor.removedFromDraftOnly"),
+    confirmLabel: t("ui.stepEditor.remove"), danger: true, onConfirm: onConfirm
+  });
 }
 
 // Settings save to the draft as soon as a value is committed (Enter, leaving the field, a click), so the page needs no
@@ -45,6 +98,12 @@ function renderNested(which, data, name) {
     var count = (data.children || []).length;
     if (fold && (count || nestedState.subEdit) && fold.classList.contains("is-collapsed")) stageSetOpen(fold, true);
   }
+  var plainList = host.closest(".timeline");
+  if (plainList) {
+    var rows = (which === "steps" ? data.steps : data.children) || [];
+    plainList.hidden = !rows.length && !data.malformed;
+    plainList.querySelector("h3").textContent = t("ui.actions.heading", { label: fieldLabel(which === "steps" ? "to-run" : "subcommands"), count: rows.length });
+  }
   var carried = mergeCarriedInputs(captureUnsavedInputs(host), "nested-" + which);
   host.textContent = "";
   host.appendChild(which === "steps" ? stepEditor(data, name) : subcommandEditor(data, name));
@@ -53,7 +112,8 @@ function renderNested(which, data, name) {
   consumeCarriedInputs("nested-" + which);
 }
 
-function nestedMutate(which, body, onDone) {
+// first: an operation that goes before this one (a new name before the new fields); the page is drawn again after both.
+function nestedMutate(which, body, onDone, first) {
   if (!state.detail) { toast(t("ui.nestedMutate.selectDefinitionFirst"), "error"); return; }
   if (state.busy) return;
   state.busy = true;
@@ -61,15 +121,23 @@ function nestedMutate(which, body, onDone) {
   var kind = state.kind;
   var name = state.detail.name;
   var detailSeq = state.detailSeq;
-  api("/api/" + kind + "/" + encodeURIComponent(name) + "/" + which, { method: "POST", body: body })
-    .then(function (resp) {
+  function send(operation) {
+    return api("/api/" + kind + "/" + encodeURIComponent(name) + "/" + which, { method: "POST", body: operation }).then(function (resp) {
       state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
+      return resp;
+    });
+  }
+  var firstDone = false;
+  (first ? send(first).then(function () { firstDone = true; return send(body); }) : send(body))
+    .then(function (resp) {
       var current = detailSeq === state.detailSeq && state.kind === kind && state.selected === name && state.detail && state.detail.name === name;
       if (current) {
         if (onDone) onDone();
         // A submitted form is committed: its typed text must not come back as "unsaved" after the redraw.
         if (body.op === "add" || body.op === "edit" || body.op === "rename") discardUnsavedInputs(document.getElementById("nested-" + which));
+        if (body.op === "add") foldAway(nestedFold(which));
         renderNested(which, resp[which], name);
+        if (body.op === "add") focusAddFold(nestedFold(which));
         showValidation(resp.validation, { definition: name, area: which === "steps" ? "Steps" : "Subcommands", validationHostId: "nested-" + which + "-validation" });
       }
       renderDraftPanel();
@@ -79,13 +147,29 @@ function nestedMutate(which, body, onDone) {
       var current = detailSeq === state.detailSeq && state.kind === kind && state.selected === name && state.detail && state.detail.name === name;
       if (current) formError(error, { definition: name, area: which === "steps" ? "Steps" : "Subcommands" });
       else if (error && error.status === 401) fail(error);
+      // The new name is in the draft, the new fields are not: read the list again under that name, with the typed text kept.
+      if (current && firstDone) { nestedState.subEdit = first.to; loadNested(which); }
     })
     .then(function () { state.busy = false; setBusy(false); });
 }
 
-function nestedSelect(id, options, value) {
+function nestedFold(which) { return which === "steps" ? "step-add-fold" : "sub-add-fold"; }
+
+// Cancel in the form of a step or a subcommand: the row closes, or the Add form empties and gives its button back.
+function cancelNested(which, data, name, rowId) {
+  nestedState[which === "steps" ? "stepEdit" : "subEdit"] = null;
+  discardUnsavedInputs(document.getElementById("nested-" + which));
+  if (!rowId) foldAway(nestedFold(which));
+  renderNested(which, data, name);
+  var opener = rowId ? document.getElementById(rowId) : null;
+  if (opener) opener.querySelector(".block-open").focus({ preventScroll: true });
+  else focusAddFold(nestedFold(which));
+}
+
+// words: what each option is called on the page; its value stays what the file holds.
+function nestedSelect(id, options, value, words) {
   var select = el("select", { id: id });
-  options.forEach(function (option) { select.appendChild(el("option", { value: option, text: option })); });
+  options.forEach(function (option) { select.appendChild(el("option", { value: option, text: (words && words[option]) || option })); });
   if (value) select.value = value;
   // The shown option is the committed baseline: without it a pristine select reads as an unsaved edit.
   if (select.selectedIndex >= 0) select.options[select.selectedIndex].defaultSelected = true;
@@ -95,8 +179,8 @@ function nestedSelect(id, options, value) {
 // A labelled control in the editor grid the command form uses, so the nested forms line up with it.
 // M36: the label is the key in words ("runs-on" reads "Runs on"); the stored key stays in the tooltip, and a required
 // field is marked by the label's class, not by a star in the text.
-function nestedField(key, forId, control, required, words) {
-  return [el("label", { text: words || fieldWords(key), for: forId, title: key, class: required ? "required" : null }), el("div", { class: "field-control" }, [control])];
+function nestedField(field, forId, control, required) {
+  return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [control, fieldHint(field)])];
 }
 
 function stepEditor(data, name) {
@@ -108,6 +192,8 @@ function stepEditor(data, name) {
   if (maxSteps && steps.length >= maxSteps * 0.8) wrap.appendChild(el("p", { class: "muted small step-count", text: t("ui.stepEditor.count", { count: steps.length, max: maxSteps }) }));
   wrap.appendChild(el("p", { id: "nested-steps-validation", class: "validation" }));
   var list = el("ol", { class: "blocks nested-blocks" });
+  // A step's key can be any word: the column of keys is as wide as the longest one, so what follows lines up.
+  list.style.setProperty("--key-ch", Math.min(12, Math.max.apply(null, steps.map(function (step) { return String(step.key).length; }).concat(2))));
   var editingRow = null;
   var whoWords = { console: t("ui.stepEditor.who.console"), player: t("ui.stepEditor.who.player") };
   var whereWords = { velocity: t("ui.stepEditor.where.velocity"), backend: t("ui.stepEditor.where.backend") };
@@ -119,32 +205,27 @@ function stepEditor(data, name) {
       el("span", { class: "step step-key mono", text: step.key, title: t("ui.stepEditor.storedKey") }),
       el(data.canEdit ? "button" : "div", {
         type: data.canEdit ? "button" : null, class: "block-open" + (data.canEdit ? "" : " is-static"), "aria-expanded": data.canEdit ? String(editingThis) : null, "aria-label": data.canEdit ? t("ui.stepEditor.editStep", { key: step.key }) : null,
-        title: t("ui.stepEditor.rowHover", { executes: who, runs: where }),
+        title: t("ui.stepEditor.rowHover", { executes: who, runs: where }), "aria-description": data.canEdit ? otherKeysWords(step.foreign) : null,
         onclick: data.canEdit ? function () { nestedState.stepEdit = editingThis ? null : step.key; renderNested("steps", data, name); } : null,
       }, [
         el("span", { class: "block-icon who-" + cls(who), "aria-hidden": "true" }),
         el("span", { class: "block-type", text: whoWords[who] || who }),
         el("span", { class: "preview mono", text: f.command || "" }),
+        otherKeysFlag(step.foreign),
         el("span", { class: "block-meta", text: whereWords[where] || where })
       ])
     ]);
     var row = el("li", { id: "step-row-" + step.key, class: "block card" + (editingThis ? " editing" : ""), tabindex: "-1" }, [head]);
     if (editingThis) editingRow = row;
-    if (step.foreign && step.foreign.length) row.appendChild(el("p", { class: "block-note", text: t("ui.stepEditor.kept", { foreign: step.foreign.join(", ") }) }));
     if (data.canEdit) {
-      head.appendChild(el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.stepEditor.stepTools", { key: step.key }) }, [
-        iconButton("up", t("ui.stepEditor.moveStepUp", { key: step.key }), i === 0, function () { nestedMutate("steps", { op: "move", key: step.key, delta: -1 }); }),
-        iconButton("down", t("ui.stepEditor.moveStepDown", { key: step.key }), i === steps.length - 1, function () { nestedMutate("steps", { op: "move", key: step.key, delta: 1 }); }),
-        iconButton("copy", t("ui.stepEditor.copyStep", { key: step.key }), stepsFull, function () { nestedMutate("steps", { op: "copy", key: step.key }); }),
-        iconButton("trash", t("ui.stepEditor.removeStep2", { key: step.key }), false, function () {
-          showConfirmDialog({
-            title: t("ui.stepEditor.removeStep", { key: step.key }),
-            message: t("ui.stepEditor.removedFromDraftOnly"),
-            confirmLabel: t("ui.stepEditor.remove"), danger: true,
-            onConfirm: function () { nestedMutate("steps", { op: "remove", key: step.key }); }
-          });
-        }, true)
-      ]));
+      rowTools("step-menu-" + (i + 1), t("ui.stepEditor.stepTools", { key: step.key }), [
+        { icon: "up", label: t("ui.stepEditor.moveStepUp", { key: step.key }), off: i === 0, run: function () { nestedMutate("steps", { op: "move", key: step.key, delta: -1 }); } },
+        { icon: "down", label: t("ui.stepEditor.moveStepDown", { key: step.key }), off: i === steps.length - 1, run: function () { nestedMutate("steps", { op: "move", key: step.key, delta: 1 }); } },
+        { icon: "copy", label: t("ui.stepEditor.copyStep", { key: step.key }), off: stepsFull, run: function () { nestedMutate("steps", { op: "copy", key: step.key }); } },
+        { icon: "trash", label: t("ui.stepEditor.removeStep2", { key: step.key }), run: function () {
+          confirmDraftRemoval(t("ui.stepEditor.removeStep", { key: step.key }), function () { nestedMutate("steps", { op: "remove", key: step.key }); });
+        } }
+      ]).forEach(function (node) { head.appendChild(node); });
     }
     list.appendChild(row);
   });
@@ -155,16 +236,16 @@ function stepEditor(data, name) {
   var editing = steps.filter(function (s) { return s.key === nestedState.stepEdit; })[0] || null;
   if (!editing) nestedState.stepEdit = null;
   var cur = (editing && editing.fields) || {};
-  var executes = nestedSelect("step-executes-on", data.executesOn || [], cur["executes-on"] || (data.executesOn || [])[0]);
-  var runs = nestedSelect("step-runs-on", data.runsOn || [], cur["runs-on"] || (data.runsOn || [])[0]);
-  var command = el("input", { id: "step-command", type: "text", placeholder: t("ui.stepEditor.commandRequired") });
-  command.value = cur.command || "";
-  command.defaultValue = command.value;
-  var form = el("div", { class: "action-form" + (editing ? " add-form" : "") }, [
+  var executes = nestedSelect("step-executes-on", data.executesOn || [], cur["executes-on"] || (data.executesOn || [])[0], whoWords);
+  var runs = nestedSelect("step-runs-on", data.runsOn || [], cur["runs-on"] || (data.runsOn || [])[0],
+    { velocity: t("ui.stepEditor.server.velocity"), backend: t("ui.stepEditor.server.backend") });
+  var command = createFieldControl({ key: "command" }, { id: "step-command", type: "text", placeholder: t("ui.stepEditor.commandHint") }, cur.command);
+  var form = el("div", { class: "add-form" }, [
+    el("h4", { class: "form-title", text: t("ui.stepEditor.addStep") }),
     el("div", { class: "field-inputs" },
-      nestedField("executes-on", "step-executes-on", executes, false, t("ui.stepEditor.field.executesOn"))
-        .concat(nestedField("runs-on", "step-runs-on", runs, false, t("ui.stepEditor.field.runsOn")))
-        .concat(nestedField("command", "step-command", command, true, t("ui.stepEditor.field.command"))))
+      nestedField("executes-on", "step-executes-on", executes)
+        .concat(nestedField("runs-on", "step-runs-on", runs))
+        .concat(nestedField("command", "step-command", command, true)))
   ]);
   var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.stepEditor.saveStep") : t("ui.stepEditor.addStep")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
@@ -172,14 +253,17 @@ function stepEditor(data, name) {
     var body = editing ? { op: "edit", key: editing.key, fields: fields } : { op: "add", fields: fields };
     nestedMutate("steps", body, function () { nestedState.stepEdit = null; });
   });
-  var actions = el("div", { class: "form-actions" }, [save]);
-  if (editing) actions.appendChild(button(t("ui.showFileNameDialog.cancel"), false, function () { nestedState.stepEdit = null; renderNested("steps", data, name); }));
-  form.appendChild(actions);
+  form.appendChild(el("div", { class: "form-actions" }, [
+    save, button(t("ui.common.cancel"), false, function () { cancelNested("steps", data, name, editing ? "step-row-" + editing.key : null); })
+  ]));
   if (!editing && stepsFull) wrap.appendChild(el("p", { class: "muted", role: "status", text: t("ui.stepEditor.limitReached", { count: steps.length, max: maxSteps }) }));
   else if (editing && editingRow) editingRow.appendChild(form);
   else wrap.appendChild(addFold("step-add-fold", t("ui.stepEditor.addStep"), form));
   return wrap;
 }
+
+// The fields of the subcommand form (a drop-down's own search or button is not one).
+var SUB_FIELDS = "input[id^='sub-field-'], textarea[id^='sub-field-'], select[id^='sub-field-']";
 
 function subcommandEditor(data, name) {
   var wrap = el("div", { class: "block-editor" });
@@ -197,34 +281,29 @@ function subcommandEditor(data, name) {
       stepBadge(i + 1, {}),
       el(data.canEdit ? "button" : "div", {
         type: data.canEdit ? "button" : null, class: "block-open" + (data.canEdit ? "" : " is-static"), "aria-expanded": data.canEdit ? String(editingThis) : null, "aria-label": data.canEdit ? t("ui.subcommandEditor.edit", { name: child.name }) : null,
-        title: t("ui.subcommandEditor.subcommandName") + ": " + child.name,
+        title: child.name + (child.type ? ": " + typeFullName(child.type, "commands") : ""), "aria-description": data.canEdit ? otherKeysWords(child.foreign) : null,
         onclick: data.canEdit ? function () { nestedState.subEdit = editingThis ? null : child.name; renderNested("subcommands", data, name); } : null,
       }, [
         el("span", { class: "block-icon", "aria-hidden": "true" }),
         el("span", { class: "block-type mono", text: child.name }),
         el("span", { class: "preview mono", text: (child.fields && child.fields.command) || "" }),
-        el("span", { class: "block-meta mono", text: child.type || "?" })
+        otherKeysFlag(child.foreign),
+        el("span", { class: "block-meta", text: child.type ? typeShortName(child.type) : t("ui.listItem.noType") })
       ])
     ]);
     var row = el("li", { id: "sub-row-" + child.name, class: "block card" + (editingThis ? " editing" : ""), tabindex: "-1", "data-command-type": child.type || "" }, [head]);
     if (editingThis) editingRow = row;
     if (child.inactive && child.inactive.length) {
-      row.appendChild(el("p", { class: "block-note", text: t("ui.subcommandEditor.inactiveKeptParserIgnores", { inactive: child.inactive.join(", ") }) }));
+      row.appendChild(el("p", { class: "block-note", title: child.inactive.join(", "), text: t("ui.subcommandEditor.inactiveKeptParserIgnores", { inactive: child.inactive.map(fieldLabel).join(", ") }) }));
     }
-    if (child.foreign && child.foreign.length) row.appendChild(el("p", { class: "block-note", text: t("ui.stepEditor.kept", { foreign: child.foreign.join(", ") }) }));
     if (data.canEdit) {
-      head.appendChild(el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.subcommandEditor.subcommandTools", { name: child.name }) }, [
-        iconButton("up", t("ui.subcommandEditor.moveUp", { name: child.name }), i === 0, function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: -1 }); }),
-        iconButton("down", t("ui.subcommandEditor.moveDown", { name: child.name }), i === children.length - 1, function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: 1 }); }),
-        iconButton("trash", t("ui.subcommandEditor.remove", { name: child.name }), false, function () {
-          showConfirmDialog({
-            title: t("ui.subcommandEditor.removeSubcommand", { name: child.name }),
-            message: t("ui.stepEditor.removedFromDraftOnly"),
-            confirmLabel: t("ui.stepEditor.remove"), danger: true,
-            onConfirm: function () { nestedMutate("subcommands", { op: "remove", child: child.name }); }
-          });
-        }, true)
-      ]));
+      rowTools("sub-menu-" + (i + 1), t("ui.subcommandEditor.subcommandTools", { name: child.name }), [
+        { icon: "up", label: t("ui.subcommandEditor.moveUp", { name: child.name }), off: i === 0, run: function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: -1 }); } },
+        { icon: "down", label: t("ui.subcommandEditor.moveDown", { name: child.name }), off: i === children.length - 1, run: function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: 1 }); } },
+        { icon: "trash", label: t("ui.subcommandEditor.remove", { name: child.name }), run: function () {
+          confirmDraftRemoval(t("ui.subcommandEditor.removeSubcommand", { name: child.name }), function () { nestedMutate("subcommands", { op: "remove", child: child.name }); });
+        } }
+      ]).forEach(function (node) { head.appendChild(node); });
     }
     list.appendChild(row);
   });
@@ -234,58 +313,59 @@ function subcommandEditor(data, name) {
 
   var editing = children.filter(function (c) { return c.name === nestedState.subEdit; })[0] || null;
   if (!editing) nestedState.subEdit = null;
-  var nameInput = el("input", { id: "sub-name", type: "text", placeholder: t("ui.subcommandEditor.nameLettersDigits") });
+  var nameInput = el("input", { id: "sub-name", type: "text", placeholder: t("ui.definitionOps.renameUse") });
   nameInput.value = editing ? editing.name : "";
   nameInput.defaultValue = nameInput.value;
-  if (editing) nameInput.disabled = true;
-  var typeSelect = nestedSelect("sub-type", data.types || [], editing ? editing.type : (data.types || [])[0]);
+  var typeWords = Object.create(null);
+  (data.types || []).forEach(function (type) { typeWords[type] = typeLabel(type, "commands"); });
+  var typeSelect = nestedSelect("sub-type", data.types || [], editing ? editing.type : (data.types || [])[0], typeWords);
   var fieldHost = el("div", { id: "sub-fields", class: "field-inputs" });
+  var typed = Object.create(null);
   function drawFields() {
+    // A field both types have keeps its text when the type changes.
+    Array.prototype.forEach.call(fieldHost.querySelectorAll(SUB_FIELDS), function (input) { typed[input.id.slice("sub-field-".length)] = input.value; });
     fieldHost.textContent = "";
     var specs = (data.schemas && data.schemas[typeSelect.value]) || [];
-    specs.forEach(function (spec) {
+    // What the subcommand does comes first; whether it is on is the last question.
+    specs.filter(function (spec) { return spec.key !== "enabled"; }).concat(specs.filter(function (spec) { return spec.key === "enabled"; })).forEach(function (spec) {
       if (spec.structured) {
-        fieldHost.appendChild(el("p", { class: "muted small", text: t("ui.subcommandEditor.keptAsStoredNot", { key: spec.key }) }));
+        fieldHost.appendChild(el("p", { class: "muted small", title: spec.key, text: t("ui.subcommandEditor.keptAsStoredNot", { key: fieldLabel(spec) }) }));
         return;
       }
-      var input = el("input", { id: "sub-field-" + spec.key, type: "text", placeholder: tx(spec.help) || spec.key, title: tx(spec.help) || "" });
-      var existing = editing && editing.type === typeSelect.value && editing.fields ? editing.fields[spec.key] : "";
-      input.value = existing || "";
-      input.defaultValue = input.value;
-      nestedField(spec.key, "sub-field-" + spec.key, input, spec.required, tx(spec.label)).forEach(function (node) { fieldHost.appendChild(node); });
+      var input = createFieldControl(spec, { id: "sub-field-" + spec.key, type: "text", placeholder: fieldPlaceholder(spec), title: tx(spec.help) || "" },
+        str(editing && editing.fields && editing.fields[spec.key]));
+      if (typed[spec.key] !== undefined) input.value = typed[spec.key];
+      nestedField(spec, "sub-field-" + spec.key, input, spec.required).forEach(function (node) { fieldHost.appendChild(node); });
+      scheduleAutoGrow(input);
     });
   }
   typeSelect.addEventListener("change", drawFields);
   drawFields();
-  var form = el("div", { class: "action-form" + (editing ? " add-form" : "") }, [
-    el("div", { class: "field-inputs" }, nestedField("name", "sub-name", nameInput, true, t("ui.subcommandEditor.field.name")).concat(nestedField("type", "sub-type", typeSelect, false, t("ui.subcommandEditor.field.type")))),
+  var form = el("div", { class: "add-form" }, [
+    el("h4", { class: "form-title", text: t("ui.subcommandEditor.addSubcommand") }),
+    el("div", { class: "field-inputs" }, nestedField("name", "sub-name", nameInput, true).concat(nestedField("type", "sub-type", typeSelect))),
     fieldHost
   ]);
-  if (editing) {
-    // Renaming is its own operation: the child keeps its place and every key, only the name changes.
-    var renameInput = el("input", { id: "sub-rename", type: "text", placeholder: t("ui.subcommandEditor.newName") });
-    renameInput.value = editing.name;
-    renameInput.defaultValue = renameInput.value;
-    var renameButton = button(t("ui.subcommandEditor.rename"), false, function () {
-      nestedMutate("subcommands", { op: "rename", child: editing.name, to: renameInput.value.trim() }, function () { nestedState.subEdit = renameInput.value.trim(); });
-    });
-    form.appendChild(el("div", { class: "field-inputs" }, nestedField("rename-to", "sub-rename", renameInput, false, t("ui.subcommandEditor.field.renameTo"))));
-    form.appendChild(el("div", { class: "form-actions" }, [renameButton]));
-  }
   var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.subcommandEditor.saveSubcommand") : t("ui.subcommandEditor.addSubcommand")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
     var fields = {};
-    Array.prototype.forEach.call(fieldHost.querySelectorAll("input"), function (input) {
-      if (input.value !== "") fields[input.id.slice("sub-field-".length)] = input.value;
+    var changed = !!editing && typeSelect.value !== editing.type;
+    // An edit also sends its empty fields, so one that was emptied leaves the subcommand.
+    Array.prototype.forEach.call(fieldHost.querySelectorAll(SUB_FIELDS), function (input) {
+      if (editing || input.value !== "") fields[input.id.slice("sub-field-".length)] = input.value;
+      if (input.value !== controlBaseline(input)) changed = true;
     });
-    var body = editing
-      ? { op: "edit", child: editing.name, type: typeSelect.value, fields: fields }
-      : { op: "add", child: nameInput.value.trim(), type: typeSelect.value, fields: fields };
-    nestedMutate("subcommands", body, function () { nestedState.subEdit = null; });
+    var wanted = nameInput.value.trim();
+    var close = function () { nestedState.subEdit = null; };
+    if (!editing) { nestedMutate("subcommands", { op: "add", child: wanted, type: typeSelect.value, fields: fields }, close); return; }
+    // A new name is its own operation on the server: the subcommand keeps its place and every key.
+    var rename = wanted === editing.name ? null : { op: "rename", child: editing.name, to: wanted };
+    if (rename && !changed) nestedMutate("subcommands", rename, close);
+    else nestedMutate("subcommands", { op: "edit", child: wanted, type: typeSelect.value, fields: fields }, close, rename);
   });
-  var actions = el("div", { class: "form-actions" }, [save]);
-  if (editing) actions.appendChild(button(t("ui.showFileNameDialog.cancel"), false, function () { nestedState.subEdit = null; renderNested("subcommands", data, name); }));
-  form.appendChild(actions);
+  form.appendChild(el("div", { class: "form-actions" }, [
+    save, button(t("ui.common.cancel"), false, function () { cancelNested("subcommands", data, name, editing ? "sub-row-" + editing.name : null); })
+  ]));
   if (editing && editingRow) editingRow.appendChild(form);
   else wrap.appendChild(addFold("sub-add-fold", t("ui.subcommandEditor.addSubcommand"), form));
   return wrap;
@@ -318,7 +398,16 @@ function actionSlotHelp(slotKey) {
   var slot = actionSlotInfo(slotKey);
   var help = tx(String((slot && slot.help) || "")).replace(/^optional:\s*/i, "").trim();
   if (!help) return "";
-  return t("ui.slot.helpLine", { help: help.charAt(0).toUpperCase() + help.slice(1) });
+  return t("ui.slot.helpLine", { help: capitalFirst(help) });
+}
+
+// A list's name on its tab. "(optional)" is a part of its own, so a narrow page can take it out of sight and keep the
+// tabs on one line; read aloud, the name stays whole.
+function actionSlotName(slot) {
+  if (slot.required) return [tx(slot.label)];
+  var around = t("ui.common.optionalLabel", { label: "\n" }).split("\n");
+  var note = function (text) { return text ? el("span", { class: "slot-tab-note", text: text }) : null; };
+  return [note(around[0]), tx(slot.label), note(around[1])];
 }
 
 function actionSlotTabs() {
@@ -328,9 +417,9 @@ function actionSlotTabs() {
   var bar = el("div", { id: "action-slot-tabs", class: "slot-tabs", role: "group", "aria-label": t("ui.actionSlotTabs.actionLists") });
   slots.forEach(function (slot) {
     var tab = el("button", {
-      id: "action-slot-tab-" + slot.key, type: "button", class: "link slot-tab" + (slot.key === active ? " active" : ""), text: slot.required ? tx(slot.label) : t("ui.common.optionalLabel", { label: tx(slot.label) }),
+      id: "action-slot-tab-" + slot.key, type: "button", class: "link slot-tab" + (slot.key === active ? " active" : ""),
       title: tx(slot.help) || "", "aria-pressed": String(slot.key === active)
-    });
+    }, actionSlotName(slot));
     tab.addEventListener("click", function () {
       if (state.actionSlot === slot.key) return;
       state.actionSlot = slot.key;
@@ -506,25 +595,24 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   if (form.type) select.value = form.type;
   // The type is not a field: it decides which fields exist below, so it gets its own panel and a heading for the fields.
   var typeRow = el("div", { class: "type-panel" });
-  var typeLabel = el("label", { text: t("ui.renderCommandForm.type"), for: "form-type-toggle" });
+  var typeCaption = el("label", { text: t("ui.renderCommandForm.type"), for: "form-type-toggle" });
   // Type remains available for sequences too. When the type changes, submit only common command fields;
   // stale fields from the previous type may not be valid in the newly selected schema.
   var typeControl = el("div", { class: "type-control" }, [select, commandTypePicker(select, function () { submitForm(name, true); })]);
-  typeRow.appendChild(typeLabel);
+  typeRow.appendChild(typeCaption);
   typeRow.appendChild(typeControl);
   typeRow.appendChild(el("p", { class: "type-hint", text: t("ui.renderCommandForm.changingTypeChangesFields") }));
   wrap.appendChild(typeRow);
 
   // M36: no "Fields for <type>" heading: the picker right above already names the type
   var fieldHost = el("div", { id: "form-fields", class: "field-inputs" });
-  orderFieldSpecs(form.fields || []).forEach(function (spec) {
-    if (spec.key === "type") return;
-    if (sequenceInvocationOnly && (spec.key === "actions" || spec.key === "enabled")) return;
-    // M13F F4.2: console_command steps are a mapping edited in the Steps panel, never as text in this form.
-    if (spec.key === "to-run") return;
+  (form.fields || []).forEach(function (spec) {
+    // The picker above names the type; the switch in the head of the page turns the command on and off; its actions and
+    // its steps have their own lists, they are never text in this form.
+    if (spec.key === "type" || spec.key === "enabled" || isListSpec(spec)) return;
     var input = createFieldControl(spec, {
       id: "field-" + spec.key, type: "text",
-      placeholder: tx(spec.help) || (spec.required ? t("ui.field.requiredPlaceholder", { key: spec.key }) : spec.key), title: tx(spec.help) || ""
+      placeholder: fieldPlaceholder(spec), title: tx(spec.help) || ""
     }, spec.value || "");
     if (spec.required) {
       input.setAttribute("aria-required", "true");
@@ -541,23 +629,11 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
     });
     // M36: the field's name in words when the schema has one; the YAML key stays in the tooltip
     fieldHost.appendChild(el("label", {
-      text: tx(spec.label) || fieldWords(spec.key), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
+      text: fieldLabel(spec), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
     }));
-    var control = el("div", { class: "field-control" });
-    control.appendChild(input);
-
-    fieldHost.appendChild(control);
+    fieldHost.appendChild(el("div", { class: "field-control" }, [input, spec.key === "command" ? parameterList(form.parameters) : null]));
   });
   wrap.appendChild(fieldHost);
-
-  // M13F F4.4: the parameter DSL is written in the command text; chips only show what the parser reads from it.
-  if (form.parameters && form.parameters.length) {
-    var chips = el("div", { class: "param-chips", "aria-label": t("ui.renderCommandForm.parametersReadFromCommand") }, [el("span", { class: "muted small", text: t("ui.renderCommandForm.parameters") })]);
-    form.parameters.forEach(function (p) {
-      chips.appendChild(el("span", { class: "badge muted mono", text: p.name + ":" + p.type + (p.optional ? "?" : "") }));
-    });
-    wrap.appendChild(chips);
-  }
 
   // M13F F4.4: known fields the current type does not use. They stay in the file; removing one is explicit.
   if (form.inactiveFields && form.inactiveFields.length && form.canEditHere) {
@@ -566,15 +642,11 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
     ]);
     form.inactiveFields.forEach(function (f) {
       inactive.appendChild(el("div", { class: "inactive-row" }, [
-        el("span", { class: "mono", text: f.key + ": " + (f.value || "") }),
+        el("span", { class: "inactive-name", title: f.key, text: fieldLabel(f.key) }),
+        el("span", { class: "mono inactive-value", text: f.value || "" }),
         button(t("ui.stepEditor.remove"), false, function () {
-          showConfirmDialog({
-            title: t("ui.renderCommandForm.remove", { key: f.key }),
-            message: t("ui.stepEditor.removedFromDraftOnly"),
-            confirmLabel: t("ui.stepEditor.remove"), danger: true,
-            onConfirm: function () { clearField(name, f.key); }
-          });
-        }, "danger")
+          confirmDraftRemoval(t("ui.renderCommandForm.remove", { key: fieldLabel(f.key) }), function () { clearField(name, f.key); });
+        }, "danger btn-sm")
       ]));
     });
     wrap.appendChild(inactive);
@@ -590,10 +662,22 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("command-form");
 }
-// M36: a YAML key read as words when the schema gives no label ("max-uses" -> "Max uses")
-function fieldWords(key) {
-  var words = String(key || "").replace(/[-_]+/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : String(key || "");
+
+// M13F F4.4: what the parser reads from the command text, under the field it is written in: each [name:type] and what
+// the player gives for it.
+function parameterList(parameters) {
+  if (!parameters || !parameters.length) return null;
+  return el("ul", { class: "param-list", "aria-label": t("ui.renderCommandForm.parametersReadFromCommand") }, parameters.map(function (p) {
+    var takes = i18nLookup("ui.paramType." + p.type) || p.type;
+    return el("li", { title: "[" + p.name + ":" + p.type + (p.optional ? "?" : "") + "]" }, [
+      el("code", { text: p.name }), el("span", { text: p.optional ? t("ui.paramType.optional", { type: takes }) : takes })
+    ]);
+  }));
+}
+
+// What an empty field says: what goes in it, else its name.
+function fieldPlaceholder(spec) {
+  return tx(spec.help) || (spec.required ? t("ui.field.requiredPlaceholder", { key: fieldLabel(spec) }) : fieldLabel(spec));
 }
 
 function currentFormType() {
@@ -601,11 +685,13 @@ function currentFormType() {
   return select ? select.value : null;
 }
 
+// A field that was emptied is sent as blank text, which takes it out of the definition; one that was empty already is
+// left out.
 function collectFormFields(commonOnly) {
   var fields = {};
   var common = ["command", "aliases", "permission", "sound"];
   Array.prototype.forEach.call(document.querySelectorAll("#form-fields input, #form-fields textarea"), function (input) {
-    if (input.id.indexOf("field-") !== 0 || input.value === "") return;
+    if (input.id.indexOf("field-") !== 0 || (input.value === "" && input.defaultValue === "")) return;
     var key = input.id.slice("field-".length);
     if (commonOnly && common.indexOf(key) < 0) return;
     fields[key] = input.value;
@@ -632,8 +718,6 @@ function applyFormResult(resp, name) {
   if (newType && state.detail && state.detail.name === name) {
     state.detail.type = newType;
     state.detail.form = resp.form;
-    var typeBadge = document.querySelector("#detail .detail-head .badge");
-    if (typeBadge) typeBadge.textContent = newType;
   }
   if (sequenceInvocationEdit && state.detail && Array.isArray(state.detail.fields)) {
     (resp.form.fields || []).forEach(function (spec) {
@@ -670,15 +754,8 @@ function clearField(name, field) {
   });
 }
 
-function submitField(name, field, value) {
-  api("/api/commands/" + encodeURIComponent(name) + "/field", {
-    method: "POST", body: { field: field, value: value }
-  }).then(function (resp) {
-    applyFormResult(resp, name);
-  }).catch(function (error) {
-    formError(error, { definition: name, area: "Command fields", field: field, targetId: "field-" + field });
-  });
-}
+// The tooltip of an action: its id in the file and its whole text, which its line may cut.
+function actionHover(item) { return (item.type || "delay") + (item.line ? ": " + item.line : ""); }
 
 // The M10c block editor: add, copy, remove, reorder and edit action blocks in the detached draft. Buttons post to the
 // shared core operations and re-render from the server's response, so the view can never drift from the draft.
@@ -698,52 +775,26 @@ function actionEditor(alist, name) {
   items.forEach(function (item, i) {
     // M36: one line per action: its number, its kind in words and what it is set to. The line itself opens the action
     // for editing (in place); move, copy and remove sit at its end.
-    var row = el("li", { id: "action-block-" + (i + 1), class: "block card effect-" + (item.effect || "other"), tabindex: "-1" });
-    var info = typeInfo[item.type] || {};
-    var typeWords = info.label ? tx(info.label) : fieldWords(item.type || "delay");
+    var row = el("li", { id: "action-block-" + (i + 1), class: "block card effect-" + (item.effect || "other"), "data-action-type": item.type, tabindex: "-1" });
+    var typeWords = actionTypeWords(item.type, typeInfo[item.type]);
     var open = el("button", {
       type: "button", class: "block-open", "aria-label": t("ui.actionEditor.editAction", { i: (i + 1) }) + ": " + typeWords,
-      title: (item.type || "") + (item.summary ? ": " + item.summary : ""),
-      onclick: function () { if (formState.editIndex === item.index) resetForm(); else fillForm(item); }
+      title: actionHover(item), "aria-description": otherKeysWords(item.foreignFields),
+      onclick: function () { if (formState.editIndex === item.index) cancelActionForm(); else fillForm(item); }
     }, [
       el("span", { class: "block-icon", "aria-hidden": "true" }),
       el("span", { class: "block-type", text: typeWords }),
-      el("span", { class: "preview mono", text: item.summary || "" })
+      el("span", { class: "preview mono", text: str(item.line) }),
+      otherKeysFlag(item.foreignFields)
     ]);
-    var head = el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open]);
-    if (item.foreignFields && item.foreignFields.length) {
-      // Keys this action type does not use: they stay in the file untouched. Said once, on hover, not as a line of its own.
-      head.appendChild(el("span", { class: "block-flag", title: t("ui.actionEditor.kept", { foreignFields: item.foreignFields.join(", ") }), text: t("ui.actionEditor.keptShort") }));
-    }
-    row.appendChild(head);
-
-    var moveUp = function () { mutate({ op: "move", index: i, delta: -1 }); };
-    var moveDown = function () { mutate({ op: "move", index: i, delta: 1 }); };
-    var copy = function () { mutate({ op: "copy", index: i }); };
-    var remove = function () {
-      showConfirmDialog({
-        title: t("ui.actionEditor.removeAction", { i: (i + 1) }),
-        message: t("ui.stepEditor.removedFromDraftOnly"),
-        confirmLabel: t("ui.stepEditor.remove"),
-        danger: true,
-        onConfirm: function () { mutate({ op: "remove", index: i }); }
-      });
-    };
-    var controls = el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.actionEditor.actionTools", { i: (i + 1) }) }, [
-      iconButton("up", t("ui.actionEditor.moveActionUp", { i: (i + 1) }), i === 0, moveUp),
-      iconButton("down", t("ui.actionEditor.moveActionDown", { i: (i + 1) }), i === items.length - 1, moveDown),
-      iconButton("copy", t("ui.actionEditor.copyAction", { i: (i + 1) }), actionsFull, copy),
-      iconButton("trash", t("ui.actionEditor.removeAction2", { i: (i + 1) }), false, remove, true)
-    ]);
-    head.appendChild(controls);
-    // M36d: on a phone the four buttons fold into one menu, so the row keeps its width for the action itself
-    // (style.css shows one or the other); an item that cannot apply here is left out
-    head.appendChild(el("div", { class: "block-menu" }, [actionMenu("action-menu-" + (i + 1), t("ui.actionEditor.actionTools", { i: (i + 1) }), [
-      i > 0 ? { icon: "up", label: t("ui.actionEditor.menuMoveUp"), onSelect: moveUp } : null,
-      i < items.length - 1 ? { icon: "down", label: t("ui.actionEditor.menuMoveDown"), onSelect: moveDown } : null,
-      actionsFull ? null : { icon: "copy", label: t("ui.actionEditor.menuCopy"), onSelect: copy },
-      { icon: "trash", label: t("ui.actionEditor.menuRemove"), danger: true, onSelect: remove }
-    ])]));
+    row.appendChild(el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open].concat(rowTools("action-menu-" + (i + 1), t("ui.actionEditor.actionTools", { i: (i + 1) }), [
+      { icon: "up", label: t("ui.actionEditor.moveActionUp", { i: (i + 1) }), off: i === 0, run: function () { mutate({ op: "move", index: i, delta: -1 }); } },
+      { icon: "down", label: t("ui.actionEditor.moveActionDown", { i: (i + 1) }), off: i === items.length - 1, run: function () { mutate({ op: "move", index: i, delta: 1 }); } },
+      { icon: "copy", label: t("ui.actionEditor.copyAction", { i: (i + 1) }), off: actionsFull, run: function () { mutate({ op: "copy", index: i }); } },
+      { icon: "trash", label: t("ui.actionEditor.removeAction2", { i: (i + 1) }), run: function () {
+        confirmDraftRemoval(t("ui.actionEditor.removeAction", { i: (i + 1) }), function () { mutate({ op: "remove", index: i }); });
+      } }
+    ]))));
     list.appendChild(row);
   });
   wrap.appendChild(list);
@@ -761,6 +812,11 @@ function button(label, disabled, onclick, extra, ariaLabel) {
 }
 
 var formState = { editIndex: null, currentSpecs: [] };
+// The fields of the action form, whatever control each one is. Their ids are their own: the command form on the same page
+// can have a field of the same name (a sequence command has its "command" and "sound", and so do two kinds of action).
+var ACTION_FIELDS = "#action-fields input[id^='action-field-'], #action-fields textarea[id^='action-field-'], #action-fields select[id^='action-field-']";
+function actionFieldId(key) { return "action-field-" + key; }
+function actionControl(key) { return document.getElementById(actionFieldId(key)); }
 
 // A schema-driven add/edit form: the valid fields for the selected action type come from the shared ActionSchema.
 function actionForm(alist, name) {
@@ -769,7 +825,6 @@ function actionForm(alist, name) {
   // A new form never inherits the previous definition's "editing action N" state (that made Add act as an Edit).
   formState.editIndex = null;
   formState.editType = null;
-  formState.clearButton = null;
   formState.title = null;
   if (!types.length) {
     formState.select = null;
@@ -778,38 +833,43 @@ function actionForm(alist, name) {
   }
   var form = el("div", { class: "add-form" });
   var select = el("select", { id: "action-type" });
-  types.forEach(function (type) {
-    // M36: the kind in words, as on the action's own line; the id stays the value
-    var optionInfo = ((alist && alist.typeInfo) || {})[type] || {};
-    select.appendChild(el("option", { value: type, text: optionInfo.label ? tx(optionInfo.label) : type }));
-  });
+  var typeInfo = (alist && alist.typeInfo) || {};
+  // M36: the kind in words, as on the action's own line; the id stays the value
+  types.forEach(function (type) { select.appendChild(el("option", { value: type, text: actionTypeWords(type, typeInfo[type]) })); });
   select.addEventListener("change", function () {
     clearToasts("validation");
     clearValidationMarks({ area: "Action form" });
+    var typed = collectFields(formState.currentSpecs);
     formState.currentSpecs = schemas[select.value] || [];
     renderFieldInputs(formState.currentSpecs);
+    // A field both types have keeps its text: a chat message turned into an action bar is not typed again.
+    formState.currentSpecs.forEach(function (spec) {
+      var input = typed[spec.key] ? actionControl(spec.key) : null;
+      if (!input) return;
+      input.value = typed[spec.key];
+      if (input._selectUiSync) input._selectUiSync();
+      scheduleAutoGrow(input);
+      syncUnsavedInputMarker(input);
+    });
+    updateActionFormValidity(formState.currentSpecs);
   });
   var formTitle = el("h4", { class: "form-title", text: t("ui.actionForm.addAction") });
   form.appendChild(formTitle);
   var typeRow = el("div", { class: "type-panel" });
-  var typeLabel = el("label", { text: t("ui.renderCommandForm.type"), for: "action-type" });
-  typeRow.appendChild(typeLabel);
+  var typeCaption = el("label", { text: t("ui.renderCommandForm.type"), for: "action-type" });
+  typeRow.appendChild(typeCaption);
   typeRow.appendChild(el("div", { class: "type-control" }, [select]));
   var typeHint = el("p", { class: "type-hint" });
   typeRow.appendChild(typeHint);
   form.appendChild(typeRow);
-  // M17c: the chosen type's name and sentence (the same registry text as the Wiki), and a link to its Wiki entry.
-  var typeInfo = (alist && alist.typeInfo) || {};
+  // M17c: what the chosen type does (the same registry text as the Wiki), its id and a link to its Wiki entry.
   var describeType = function () {
-    typeHint.textContent = "";
     var info = typeInfo[select.value];
-    if (info && info.label) {
-      typeHint.appendChild(el("strong", { text: tx(info.label) }));
-      typeHint.appendChild(document.createTextNode(" — " + tx(info.description || "") + " "));
-      typeHint.appendChild(wikiReferenceLink("action-types", select.value));
-      typeHint.appendChild(el("br"));
-    }
-    typeHint.appendChild(document.createTextNode(t("ui.actionForm.fieldsBelowDependAction")));
+    var sentence = info ? tx(info.description || "") : select.value === "delay" ? t("ui.actionForm.waitHint") : "";
+    typeHint.textContent = sentence;
+    typeHint.appendChild(el("span", { class: "type-links" }, [
+      el("code", { class: "type-id", text: select.value }), info ? wikiReferenceLink("action-types", select.value) : null
+    ]));
   };
   select.addEventListener("change", describeType);
   describeType();
@@ -827,85 +887,67 @@ function actionForm(alist, name) {
       var missing = missingRequiredFields(specs);
       clearValidationMarks({ area: "Action form" });
       missing.forEach(function (spec) {
-        var input = document.getElementById("field-" + spec.key);
+        var input = actionControl(spec.key);
         if (!input) return;
         markValidationTarget(input, "ERROR");
-        toast(t("ui.actionForm.actionRequiredField", { value: select.value, key: spec.key }), "error", function () {
+        toast(t("ui.actionForm.actionRequiredField", { type: actionTypeWords(select.value, typeInfo[select.value]), field: fieldLabel(spec) }), "error", function () {
           focusValidationTarget(input, { area: "Action form" });
         }, "validation", input.id);
       });
       return;
     }
     clearToasts("validation");
-    var fields = collectFields(specs);
-    if (formState.editIndex === null) mutate({ op: "add", type: select.value, fields: fields });
+    var editing = formState.editIndex !== null;
+    var fields = collectFields(specs, editing);
+    if (!editing) mutate({ op: "add", type: select.value, fields: fields });
     else mutate({ op: "edit", index: formState.editIndex, type: select.value, fields: fields });
   });
-  var clearButton = button(t("ui.syncActionClearButton.resetFields"), false, function () { resetForm(); });
-  clearButton.hidden = true;
-  form.appendChild(el("div", { class: "form-actions" }, [submit, clearButton]));
+  form.appendChild(el("div", { class: "form-actions" }, [submit, button(t("ui.common.cancel"), false, cancelActionForm)]));
 
   formState.select = select;
   formState.schemas = schemas;
   formState.submit = submit;
-  formState.clearButton = clearButton;
   formState.title = formTitle;
   formState.currentSpecs = schemas[types[0]] || [];
   decorateSelect(select);
-  typeLabel.setAttribute("for", "action-type-control");
+  typeCaption.setAttribute("for", "action-type-control");
   // The field inputs are rendered by mountActionForm() once this form is attached to the page; rendering here found no
   // #action-fields yet, so the default type showed no inputs at all.
   return form;
 }
 
-function syncActionClearButton() {
-  var clear = formState.clearButton;
-  if (!clear) return;
-  var editing = formState.editIndex !== null;
-  var hasValue = Array.prototype.some.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) {
-    return String(input.value || "").length > 0;
-  });
-  clear.textContent = (editing ? t("ui.syncActionClearButton.cancelEdit") : t("ui.syncActionClearButton.resetFields"));
-  clear.hidden = !editing && !hasValue;
-}
-
-function renderFieldInputs(specs) {
+// stored: the values of the action being edited; without them the form is an empty one.
+function renderFieldInputs(specs, stored) {
   var host = document.getElementById("action-fields");
   if (!host) return;
   host.textContent = "";
-  var fieldsTitle = document.getElementById("action-fields-title");
-  if (fieldsTitle) fieldsTitle.textContent = t("ui.form.fieldsFor", { type: (formState.select && formState.select.value) || t("ui.form.thisType") });
   formState.currentSpecs = specs || [];
-  orderFieldSpecs(formState.currentSpecs).forEach(function (spec) {
+  formState.currentSpecs.forEach(function (spec) {
     var props = {
-      id: "field-" + spec.key, type: "text",
-      placeholder: tx(spec.help) || (spec.required ? t("ui.field.requiredPlaceholder", { key: spec.key }) : spec.key),
+      id: actionFieldId(spec.key), type: "text",
+      placeholder: fieldPlaceholder(spec),
       title: tx(spec.help) || ""
     };
     if (spec.required) {
       props.required = "required";
       props["aria-required"] = "true";
     }
-    var input = createFieldControl(spec, props, "");
-    input.addEventListener("input", function () {
+    var input = createFieldControl(spec, props, str(stored && stored[spec.key]));
+    input.addEventListener(input.tagName === "SELECT" ? "change" : "input", function () {
       clearValidationForInput(input);
       updateActionFormValidity(formState.currentSpecs);
-      syncActionClearButton();
     });
-    host.appendChild(el("label", { text: tx(spec.label) || fieldWords(spec.key), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null }));
-    var control = el("div", { class: "field-control" });
-    control.appendChild(input);
-
-    host.appendChild(control);
+    host.appendChild(el("label", { text: fieldLabel(spec), for: actionFieldId(spec.key), title: spec.key, class: spec.required ? "required" : null }));
+    host.appendChild(el("div", { class: "field-control" }, [input, fieldHint(spec)]));
+    scheduleAutoGrow(input);
   });
   updateActionFormValidity(formState.currentSpecs);
-  syncActionClearButton();
 }
 
 function missingRequiredFields(specs) {
   return (specs || []).filter(function (spec) {
     if (!spec.required) return false;
-    var input = document.getElementById("field-" + spec.key);
+    var input = actionControl(spec.key);
     return !input || !String(input.value || "").trim();
   });
 }
@@ -914,18 +956,19 @@ function updateActionFormValidity(specs) {
   var missing = missingRequiredFields(specs);
   var host = document.getElementById("action-form-validation");
   if (host) {
-    host.textContent = (missing.length ? t("ui.updateActionFormValidity.required", { key: missing.map(function (spec) { return spec.key; }).join(", ") }) : "");
-    host.className = missing.length ? "validation warn" : "validation";
+    host.textContent = (missing.length ? t("ui.updateActionFormValidity.required", { key: missing.map(fieldLabel).join(", ") }) : "");
+    host.className = "validation muted";
   }
   if (formState.submit) formState.submit.disabled = missing.length > 0;
   return missing.length === 0;
 }
 
-function collectFields(specs) {
+// withBlanks: an edit also sends its empty fields, so one that was emptied leaves the action.
+function collectFields(specs, withBlanks) {
   var fields = {};
   specs.forEach(function (spec) {
-    var input = document.getElementById("field-" + spec.key);
-    if (input && input.value !== "") fields[spec.key] = input.value;
+    var input = actionControl(spec.key);
+    if (input && (withBlanks || input.value !== "")) fields[spec.key] = input.value;
   });
   return fields;
 }
@@ -934,33 +977,24 @@ function collectFields(specs) {
 function fillForm(item, quiet) {
   formState.editIndex = item.index;
   formState.editType = item.type;
-  var addFoldNode = document.getElementById("action-add-fold");
-  if (addFoldNode) addFoldNode.open = true;
-  if (formState.select) {
-    formState.select.value = item.type;
-    if (formState.select._selectUiSync) formState.select._selectUiSync();
-    var specs = (formState.schemas || {})[item.type];
-    if (!specs) {
-      toast(t("ui.fillForm.unknownActionTypeShowing", { type: item.type }), "error");
-      specs = Object.keys(item.fields || {}).map(function (k) { return { key: k }; });
-    }
-    renderFieldInputs(specs);
-    if (formState.describeType) formState.describeType();
-  }
-  Object.keys(item.fields || {}).forEach(function (key) {
-    var input = document.getElementById("field-" + key);
-    if (input) { input.value = item.fields[key]; input.defaultValue = input.value; scheduleAutoGrow(input); }
-  });
   if (!formState.select) return;
+  formState.select.value = item.type;
+  if (formState.select._selectUiSync) formState.select._selectUiSync();
+  var specs = (formState.schemas || {})[item.type];
+  if (!specs) {
+    toast(t("ui.fillForm.unknownActionTypeShowing", { type: item.type }), "error");
+    specs = Object.keys(item.fields || {}).map(function (k) { return { key: k }; });
+  }
+  renderFieldInputs(specs, item.fields);
+  if (formState.describeType) formState.describeType();
   var label = formState.submit;
   setButtonLabel(label, t("ui.fillForm.saveAction", { index: (item.index + 1) }));
   withIcon(label, "check");
   if (formState.title) formState.title.textContent = t("ui.fillForm.editAction", { index: (item.index + 1) });
-  if (formState.clearButton) { formState.clearButton.textContent = t("ui.syncActionClearButton.cancelEdit"); formState.clearButton.hidden = false; }
   markEditingBlock(item.index);
   updateActionFormValidity(formState.currentSpecs);
   if (quiet) return;
-  var firstInput = document.querySelector("#action-fields input, #action-fields textarea");
+  var firstInput = document.querySelector("#action-fields input, #action-fields textarea, #action-fields .select-trigger");
   if (firstInput) {
     if (firstInput.scrollIntoView) firstInput.scrollIntoView({ block: "center", behavior: scrollBehavior() });
     firstInput.focus({ preventScroll: true });
@@ -970,13 +1004,22 @@ function fillForm(item, quiet) {
 function resetForm() {
   formState.editIndex = null;
   formState.editType = null;
-  Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { input.value = ""; input.defaultValue = ""; scheduleAutoGrow(input); });
+  Array.prototype.forEach.call(document.querySelectorAll(ACTION_FIELDS), function (input) { setControlBaseline(input, ""); scheduleAutoGrow(input); });
   if (formState.submit) { setButtonLabel(formState.submit, t("ui.actionForm.addAction")); withIcon(formState.submit, "plus"); }
   if (formState.title) formState.title.textContent = t("ui.actionForm.addAction");
-  if (formState.clearButton) formState.clearButton.textContent = t("ui.syncActionClearButton.resetFields");
   markEditingBlock(null);
   updateActionFormValidity(formState.currentSpecs);
-  syncActionClearButton();
+}
+
+// Cancel: the action being edited closes in its line; the Add form empties and gives its button back.
+function cancelActionForm() {
+  var index = formState.editIndex;
+  resetForm();
+  var fold = document.getElementById("action-add-fold");
+  if (fold) fold.open = false;
+  var opener = index === null ? null : document.querySelector("#action-block-" + (index + 1) + " .block-open");
+  if (opener) opener.focus({ preventScroll: true });
+  else focusAddFold("action-add-fold");
 }
 
 // Highlight the block that the form is currently editing (null clears it).
@@ -992,7 +1035,7 @@ function markEditingBlock(index) {
   // when the edit ends. The form keeps its controls and their values; only its place changes.
   if (form && block) {
     if (form.parentNode !== block) block.appendChild(form);
-    if (fold) fold.classList.add("is-lent");
+    if (fold) { fold.classList.add("is-lent"); fold.open = false; }
   } else if (form && fold && form.parentNode !== fold) {
     fold.appendChild(form);
     fold.classList.remove("is-lent");
@@ -1018,7 +1061,7 @@ function captureActionFormDraft() {
   if (!dirtyFields.length && !selectDirty) return null;
 
   var values = {};
-  Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { values[input.id] = input.value; });
+  Array.prototype.forEach.call(document.querySelectorAll(ACTION_FIELDS), function (input) { values[input.id] = input.value; });
   return { type: formState.select.value, values: values };
 }
 
@@ -1028,7 +1071,7 @@ function captureActionFormForRedraw() {
   if (!formState.select || !document.body.contains(formState.select)) return null;
   if (formState.editIndex === null || formState.editIndex === undefined) return captureActionFormDraft();
   var values = {};
-  Array.prototype.forEach.call(document.querySelectorAll("#action-fields input, #action-fields textarea"), function (input) { values[input.id] = input.value; });
+  Array.prototype.forEach.call(document.querySelectorAll(ACTION_FIELDS), function (input) { values[input.id] = input.value; });
   return { editIndex: formState.editIndex, values: values };
 }
 
@@ -1043,6 +1086,7 @@ function restoreActionForm(carried, actions) {
     var input = document.getElementById(id);
     if (!input || input.value === carried.values[id]) return;
     input.value = carried.values[id];
+    if (input._selectUiSync) input._selectUiSync();
     scheduleAutoGrow(input);
     syncUnsavedInputMarker(input);
   });
@@ -1086,6 +1130,10 @@ function focusAfterMutation(body, count) {
     target = preferred && !preferred.disabled ? preferred : other;
   } else if (body.op === "remove" && count > 0 && typeof body.index === "number") {
     target = document.getElementById("action-block-" + Math.min(body.index + 1, count));
+  } else if (body.op === "add") {
+    target = document.querySelector("#action-add-fold > summary") || document.getElementById("action-block-" + count);
+  } else if (body.op === "edit" && typeof body.index === "number") {
+    target = document.querySelector("#action-block-" + (body.index + 1) + " .block-open");
   }
   if (target && typeof target.focus === "function") target.focus();
 }
@@ -1112,6 +1160,7 @@ function mutate(body) {
         var carry = null;
         if (body.op === "add" && formState.select && document.body.contains(formState.select)) carry = { type: formState.select.value, values: {} };
         else if (body.op !== "edit") carry = captureActionFormDraft();
+        if (body.op === "add" || body.op === "edit") foldAway("action-add-fold");
         // Must target the content slot only: #action-preview also holds the sequence invocation form.
         var previewHost = document.getElementById("action-preview-content");
         if (previewHost) {

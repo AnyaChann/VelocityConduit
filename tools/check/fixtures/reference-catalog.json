@@ -442,7 +442,7 @@
           "key": "clear",
           "required": false,
           "kind": "boolean",
-          "help": "true removes the header and footer",
+          "help": "removes the header and footer (true or false)",
           "formatted": false
         }
       ],
@@ -462,7 +462,7 @@
           "key": "reset",
           "required": false,
           "kind": "boolean",
-          "help": "true also forgets the fade times of earlier titles",
+          "help": "also forgets the fade times of earlier titles (true or false)",
           "formatted": false
         }
       ],
@@ -516,7 +516,7 @@
           "key": "required",
           "required": false,
           "kind": "boolean",
-          "help": "true: a player who declines is disconnected (privileged)",
+          "help": "a player who declines is disconnected (true or false; privileged)",
           "formatted": false
         },
         {

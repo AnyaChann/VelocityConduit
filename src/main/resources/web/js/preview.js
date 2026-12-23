@@ -10,6 +10,8 @@ function actionPreviewFromList(alist) {
     return {
       index: typeof item.index === "number" ? item.index : i,
       type: item.type || "delay",
+      words: actionTypeWords(item.type, alist && alist.typeInfo && alist.typeInfo[item.type]),
+      line: str(item.line),
       effect: item.effect || "other",
       // The preview classification comes from the action type's registered preview; without it the row is only described.
       result: item.result || "NOT_SIMULATED",
@@ -73,13 +75,14 @@ function actionPreviewFromList(alist) {
     var content = el("div", { class: "sim-body" });
 
     if (!isStatic) {
-      content.appendChild(el("span", { class: "sim-note", text: notSimulatedText({ effect: effect, fields: fields }) }));
+      content.appendChild(el("span", { class: "sim-note" }, [el("span", { text: item.words }), item.line ? el("span", { class: "mono", text: item.line }) : null]));
     } else if (effect === "delay") {
       content.appendChild(el("span", { class: "sim-note", text: t("ui.actionPreviewFromList.wait", { delay: (fields.delay || "?") }) }));
     } else if (effect === "sound") {
       content.appendChild(el("span", { class: "sim-note" }, [
-        "♪ ", el("span", { class: "mono", text: fields.sound || "?" }),
-        el("span", { class: "muted", text: (fields.volume ? "  " + t("ui.preview.volume", { value: fields.volume }) : "") + (fields.pitch ? "  " + t("ui.preview.pitch", { value: fields.pitch }) : "") })
+        el("span", { class: "sim-sound-icon", "aria-hidden": "true" }), el("span", { class: "mono", text: fields.sound || "?" }),
+        fields.volume ? el("span", { text: t("ui.preview.volume", { value: fields.volume }) }) : null,
+        fields.pitch ? el("span", { text: t("ui.preview.pitch", { value: fields.pitch }) }) : null
       ]));
     } else if (effect === "title") {
       var title = el("div", { class: "sim-title" });
@@ -90,21 +93,15 @@ function actionPreviewFromList(alist) {
       content.appendChild(el("div", { class: "sim-chat" }, [text(fields.message || t("ui.preview.noText"), rendered)]));
     }
 
-    // The type is named only when the picture does not already say it (a broadcast looks like any chat line).
-    var tags = item.type !== effect ? [item.type] : [];
-    var formats = item.textFormats;
-    var mixed = null;
-    Object.keys(formats).forEach(function (key) {
-      var info = formats[key] || {};
-      var format = typeof info === "string" ? info : info.format;
-      if (!format) return;
-      if (format === "MIXED") mixed = diagText(info.text, info.message) || t("ui.preview.mixed");
-      else if (isStatic && rendered && tags.indexOf(String(format).toLowerCase()) < 0) tags.push(String(format).toLowerCase());
-    });
-    if (tags.length || mixed) {
-      var meta = el("span", { class: "sim-meta muted" }, [tags.join(" · ")]);
-      if (mixed) meta.appendChild(el("span", { class: "badge warn", title: mixed, text: t("ui.actionPreviewFromList.mixedFormats") }));
-      content.appendChild(meta);
+    // The kind is named only when the picture does not already say it (a broadcast looks like any chat line); a text
+    // that mixes two colour formats is marked, because the game shows part of it as plain characters.
+    var mixed = mixedFormatNote(item.textFormats);
+    var kind = isStatic && item.type !== effect ? item.words : "";
+    if (kind || mixed) {
+      content.appendChild(el("span", { class: "sim-meta muted" }, [
+        kind ? el("span", { text: kind }) : null,
+        mixed ? el("span", { class: "badge warn", title: mixed, text: t("ui.actionPreviewFromList.mixedFormats") }) : null
+      ]));
     }
     step.appendChild(content);
     steps.appendChild(step);
@@ -113,84 +110,38 @@ function actionPreviewFromList(alist) {
   return wrap;
 }
 
+// What is wrong with a text that mixes legacy codes and MiniMessage tags, or "" when none does.
+function mixedFormatNote(formats) {
+  var note = "";
+  Object.keys(formats || {}).forEach(function (key) {
+    var info = formats[key] || {};
+    if ((typeof info === "string" ? info : info.format) === "MIXED") note = diagText(info.text, info.message) || t("ui.preview.mixed");
+  });
+  return note;
+}
+
+// The actions of a definition that cannot be edited here: the same lines as in the editor, without its buttons, and the
+// same preview under them.
 function actionTimeline(actions) {
-  var wrap = el("div", { class: "timeline" });
-  wrap.appendChild(el("h3", { text: t("ui.actionTimeline.actions", { actionsCount: actions.length }) }));
-  (Array.isArray(actions) ? actions : []).forEach(function (action, i) {
-    wrap.appendChild(actionCard(action || {}, i));
-  });
+  var items = Array.isArray(actions) ? actions : [];
+  var wrap = el("section", { class: "timeline" }, [el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) })]);
+  wrap.appendChild(el("ol", { class: "blocks" }, items.map(function (item, i) {
+    return el("li", { class: "block card effect-" + cls(item.effect || "other"), "data-action-type": item.type }, [
+      el("div", { class: "card-head" }, [
+        stepBadge((typeof item.index === "number" ? item.index : i) + 1, {}),
+        el("div", { class: "block-open is-static", title: actionHover(item) }, [
+          el("span", { class: "block-icon", "aria-hidden": "true" }),
+          el("span", { class: "block-type", text: actionTypeWords(item.type) }),
+          el("span", { class: "preview mono", text: str(item.line) })
+        ]),
+        otherKeysFlag(item.foreignFields)
+      ])
+    ]);
+  })));
+  wrap.appendChild(el("details", { class: "preview-fold" }, [
+    el("summary", { text: t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) }), actionPreviewFromList({ items: items })
+  ]));
   return wrap;
-}
-
-function actionCard(action, pos) {
-  var card = el("div", { class: "card effect-" + cls(action.effect || "other") });
-  var head = el("div", { class: "card-head" }, [
-    stepBadge((typeof action.index === "number" ? action.index : pos) + 1, {}),
-    el("span", { class: "badge", text: action.type || "delay" }),
-    el("span", { class: "badge " + (action.result === "STATIC" ? "ok" : "warn"), text: str(action.result, "UNKNOWN") })
-  ]);
-  (function () {
-    var formats = action.textFormats || {};
-    Object.keys(formats).forEach(function (key) {
-      var info = formats[key] || {};
-      var format = typeof info === "string" ? info : info.format;
-      if (!format) return;
-      var label = key + ": " + String(format).toLowerCase();
-      var badgeClass = format === "MIXED" ? "badge warn" : (format === "MINIMESSAGE" || format === "LEGACY" ? "badge ok" : "badge muted");
-      head.appendChild(el("span", { class: badgeClass, title: diagText(info.text, info.message) || "", text: label }));
-    });
-  })();
-  card.appendChild(head);
-
-  // M10 fix B / CTE-59: build the raw-vs-rendered badge from previewMode before the NOT_SIMULATED early return, so a
-  // non-simulated (raw) card still gets its raw label instead of that branch being unreachable. Supported text effects
-  // get an approximate client-side render (MiniMessage basic tags / legacy '&'/'§' codes); the exact raw text stays
-  // available, and anything unsupported is shown raw.
-  var rendered = action.previewMode === "rendered";
-  var previewBadge = el("span", { class: "badge " + (rendered ? "ok" : "muted"), text: (rendered ? t("ui.actionCard.rendered") : t("ui.actionCard.raw")) });
-
-  if (action.result === "NOT_SIMULATED") {
-    card.appendChild(el("p", { class: "muted" }, [previewBadge, " " + notSimulatedText(action)]));
-    return card;
-  }
-
-  var value = previewValue(action);
-  if (value !== null) {
-    var preview = el("p", { class: "preview" }, [previewBadge]);
-    if (rendered) preview.appendChild(renderMinecraftText(value));
-    else preview.appendChild(el("span", { class: "mono", text: value }));
-    card.appendChild(preview);
-    if (rendered) card.appendChild(el("p", { class: "muted small mono", text: t("ui.actionCard.raw2", { value: value }) }));
-  }
-  var extra = action.fields || {};
-  Object.keys(extra).forEach(function (key) {
-    if (key === previewKey(action)) return;
-    card.appendChild(el("p", { class: "muted small", text: key + ": " + extra[key] }));
-  });
-  return card;
-}
-
-function previewKey(action) {
-  if (action.effect === "sound") return "sound";
-  if (action.effect === "title") return "title";
-  if (action.effect === "delay") return "delay";
-  return "message";
-}
-
-function previewValue(action) {
-  var fields = action.fields || {};
-  if (action.effect === "delay") return t("ui.previewValue.wait", { delay: (fields.delay || "?") });
-  if (action.effect === "title") return (fields.title || t("ui.preview.noTitle")) + (fields.subtitle ? "  [" + fields.subtitle + "]" : "");
-  if (action.effect === "sound") return "sound " + (fields.sound || "?") + (fields.volume ? " vol " + fields.volume : "") + (fields.pitch ? " pitch " + fields.pitch : "");
-  if (fields.message) return fields.message;
-  return t("ui.previewValue.noText");
-}
-
-function notSimulatedText(action) {
-  var fields = action.fields || {};
-  if (action.effect === "command") return t("ui.notSimulatedText.runsCommand", { command: (fields.command || "?") });
-  if (action.effect === "trigger") return t("ui.notSimulatedText.startsTrigger", { trigger: (fields.trigger || "?") });
-  return t("ui.notSimulatedText.notSimulated");
 }
 
 function referenceNameList(value) {
@@ -206,19 +157,19 @@ function referenceNameList(value) {
   }).filter(function (part) { return !!part; });
 }
 
-// Resolve only explicit, schema-backed links. This does not parse arbitrary command text or execute anything.
 function dependencyNodeKey(kind, name) {
   return String(kind || "") + ":" + String(name || "").toLowerCase();
 }
 
 // Resolve only explicit, schema-backed links. This does not parse arbitrary command text or execute anything.
-// run_trigger edges are kept in action order; then edges follow them because then runs after the caller's actions.
+// Links from actions keep the action order, then those of the failure and error lists; the triggers that follow come
+// last, because they start after the caller's actions. An action that picks one of several links to each of them.
 function linkedDefinitionRefs(definition, kind) {
   var refs = [];
   var seen = Object.create(null);
-  function add(targetKind, relation, value, actionIndex) {
+  function add(targetKind, relation, value, actionIndex, slot) {
     referenceNameList(value).forEach(function (name, index) {
-      var key = dependencyNodeKey(targetKind, name) + ":" + relation + ":" + (actionIndex === null ? "then" : actionIndex) + ":" + index;
+      var key = dependencyNodeKey(targetKind, name) + ":" + relation + ":" + (slot || "") + ":" + (actionIndex === null ? "then" : actionIndex) + ":" + index;
       if (!seen[key] && name) {
         seen[key] = true;
         refs.push({
@@ -226,24 +177,30 @@ function linkedDefinitionRefs(definition, kind) {
           name: name,
           relation: relation,
           actionIndex: actionIndex,
-          targetIndex: index + 1
+          slot: slot || null
         });
       }
     });
   }
+  function addAction(type, effect, fields, index, slot) {
+    if (type !== "run_trigger" && type !== "run_random" && effect !== "trigger") return;
+    if (fields.triggers !== undefined) add("triggers", "run_random", fields.triggers, index + 1, slot);
+    else add("triggers", "run_trigger", fields.trigger, index + 1, slot);
+  }
 
   (Array.isArray(definition && definition.actions) ? definition.actions : []).forEach(function (action, index) {
-    if (!action) return;
-    var type = String(action.type || "").toLowerCase();
-    var fields = action.fields || {};
-    if (type === "run_trigger" || type === "trigger" || action.effect === "trigger") {
-      add("triggers", "run_trigger", fields.trigger || fields.name || fields.target, index + 1);
-    }
+    if (action) addAction(String(action.type || "").toLowerCase(), action.effect, action.fields || {}, index, null);
   });
 
   if (kind === "triggers") {
     var triggerDetails = definition && definition.trigger || {};
     var values = triggerDetails.values || {};
+    // The lists beside the actions themselves (on failure, on error), as the server names them.
+    (triggerDetails.actionSlots || []).forEach(function (slot) {
+      (!slot.required && Array.isArray(values[slot.key]) ? values[slot.key] : []).forEach(function (action, index) {
+        if (action && typeof action === "object") addAction(String(action.type || "").toLowerCase().replace(/[- ]/g, "_"), null, action, index, slot.key);
+      });
+    });
     var hasStructuredTargets = Array.isArray(triggerDetails.thenTargets);
     var thenValue = hasStructuredTargets ? triggerDetails.thenTargets : values.then;
     function isListCountSummary(value) {
@@ -280,9 +237,10 @@ function triggerEventInfo(definition) {
   return { known: onValue !== undefined && onValue !== null, values: referenceNameList(onValue) };
 }
 
+// How this one starts the trigger below it: "from action 2", "after its actions".
 function dependencyRelationLabel(ref) {
-  if (ref.relation === "run_trigger") return t("ui.dependencyRelationLabel.runTriggerAction", { actionIndex: ref.actionIndex });
-  return t("ui.dependencyRelationLabel.thenAfterActionsTarget", { targetIndex: ref.targetIndex });
+  if (ref.relation === "then") return t("ui.flow.afterActions");
+  return t(ref.relation === "run_random" ? "ui.deps.fromStepRandom" : "ui.deps.fromStep", { step: chainLinkWords(ref) });
 }
 
 function navigateToDefinition(kind, name) {
@@ -290,8 +248,7 @@ function navigateToDefinition(kind, name) {
   guardUnsaved(function () {
     if (state.helpOpen) hideHelp();
     hideReview();
-    if (state.kind !== kind) state.items = [];
-    state.kind = kind;
+    changeOpenKind(kind);
     state.query = "";
     state.selected = name;
     state.restoreSelection = null;
@@ -325,40 +282,25 @@ function renderDependencyTree(definition, kind, host) {
     el("h3", { text: (kind === "triggers" ? t("ui.renderDependencyTree.triggerChain") : t("ui.renderDependencyTree.linkedDefinitions")) }),
     el("p", {
       class: "muted small dependency-summary-text",
-      text: t("ui.renderDependencyTree.whatOneStartsListed")
+      text: t(kind === "triggers" ? "ui.renderDependencyTree.whatOneStartsListed" : "ui.renderDependencyTree.whatCommandStarts")
     }),
     el("div", { class: "dependency-root" }, [
-      el("span", { class: "dependency-icon dependency-root-icon", text: kind === "triggers" ? "T" : "C", "aria-hidden": "true" }),
-      el("div", { class: "dependency-root-content" }, [
-        el("strong", { class: "dependency-root-name", text: str(definition.name, t("ui.deps.currentDefinition")) }),
-        el("span", { class: "dependency-file mono small", text: str(definition.file, t("ui.deps.fileUnknown")) })
-      ]),
-      el("span", { class: "dependency-root-kind", text: (kind === "triggers" ? t("ui.drawChainMap.trigger") : t("ui.renderDependencyTree.command")) })
+      explorerDefinitionIcon(kind),
+      el("strong", { class: "dependency-root-name", text: str(definition.name, t("ui.deps.currentDefinition")) }),
+      el("span", { class: "dependency-root-status", text: kind === "triggers" ? rootEventWords(triggerEventInfo(definition)) : t("ui.renderDependencyTree.command") })
     ])
   ]);
 
   if (kind === "triggers") {
     section.appendChild(el("details", { class: "dependency-help" }, [
       el("summary", { text: t("ui.renderDependencyTree.howTriggerChainsWork") }),
-      el("div", { class: "dependency-help-body" }, [
-        el("p", { text: t("ui.renderDependencyTree.runTriggerInvokesTarget") }),
-        el("p", { text: t("ui.renderDependencyTree.thenInvokesTargetAfter") }),
-        el("p", { text: t("ui.renderDependencyTree.cyclesAllowedButRuntime") }),
-        el("p", { text: t("ui.renderDependencyTree.disabledNonChainTargets") })
+      el("ul", { class: "dependency-help-body" }, [
+        el("li", { text: t("ui.renderDependencyTree.fromAction") }),
+        el("li", { text: t("ui.renderDependencyTree.afterActions") }),
+        el("li", { text: t("ui.renderDependencyTree.targetRules") }),
+        el("li", { text: t("ui.renderDependencyTree.loops") })
       ])
     ]));
-    var eventInfo = triggerEventInfo(definition);
-    var rootEvents = eventInfo.known ? eventInfo.values : [];
-    var rootStatusText = eventInfo.known
-      ? "on: " + (rootEvents.length ? rootEvents.join(", ") : "(empty)")
-      : t("ui.deps.eventsUnavailable");
-    if (rootEvents.length === 1 && rootEvents[0].toLowerCase() === "chain") {
-      rootStatusText = t("ui.deps.chainRoot");
-    }
-    section.querySelector(".dependency-root").appendChild(el("span", {
-      class: "dependency-root-status",
-      text: rootStatusText
-    }));
   }
 
   if (!refs.length) {
@@ -373,11 +315,19 @@ function renderDependencyTree(definition, kind, host) {
   var list = el("ul", { class: "dependency-list", "aria-label": t("ui.renderDependencyTree.triggerChainLinks") });
   section.appendChild(list);
   host.appendChild(section);
-  var budget = { count: 0 };
+  var budget = { count: 0, file: definition.file };
   var rootKey = dependencyNodeKey(kind, definition.name);
   refs.forEach(function (ref) {
     renderDependencyNode(ref, list, 1, [rootKey], budget, sequence, host);
   });
+}
+
+// What starts the trigger at the top of the tree.
+function rootEventWords(info) {
+  if (!info.known) return t("ui.deps.eventsUnavailable");
+  if (!info.values.length) return t("ui.drawChainMap.noEvent");
+  if (info.values.length === 1 && info.values[0].toLowerCase() === "chain") return t("ui.deps.chainRoot");
+  return t("ui.listItem.startsOn", { list: typeNames(info.values) });
 }
 
 function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, treeHost) {
@@ -388,42 +338,35 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
   var toggle = el("button", {
     type: "button",
     class: "dependency-toggle",
-    text: "·",
     disabled: true,
     "aria-hidden": "true",
-    "aria-label": t("ui.renderDependencyNode.expand", { name: ref.name }),
-    onclick: function () {
-      var expanded = toggle.getAttribute("aria-expanded") !== "true";
-      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-      toggle.textContent = expanded ? "⌄" : "›";
-      toggle.setAttribute("aria-label", t(expanded ? "ui.deps.collapse" : "ui.deps.expand", { name: ref.name }));
-      children.hidden = !expanded;
-    }
-  });
+    onclick: function () { setExpanded(toggle.getAttribute("aria-expanded") !== "true"); }
+  }, [explorerActionIcon("chevron")]);
+  function setExpanded(expanded) {
+    toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    toggle.setAttribute("aria-label", t(expanded ? "ui.deps.collapse" : "ui.deps.expand", { name: ref.name }));
+    children.hidden = !expanded;
+  }
   row.appendChild(toggle);
-  row.appendChild(el("span", {
-    class: "dependency-icon",
-    text: ref.kind === "triggers" ? "T" : "C",
-    "aria-hidden": "true"
-  }));
-  row.appendChild(el("button", {
+  row.appendChild(explorerDefinitionIcon(ref.kind));
+  var target = el("button", {
     type: "button",
     class: "dependency-target",
     text: ref.name,
     onclick: function () { navigateToDefinition(ref.kind, ref.name); }
-  }));
+  });
+  row.appendChild(target);
   row.appendChild(el("span", { class: "dependency-relation", text: dependencyRelationLabel(ref) }));
-  var fileLabel = el("span", { class: "dependency-file mono small", text: t("ui.renderDependencyNode.loadingDefinition") });
+  var fileLabel = el("span", { class: "dependency-file mono small" });
   var status = el("span", { class: "dependency-status muted small", text: t("ui.renderDependencyNode.loading") });
-  row.appendChild(fileLabel);
   row.appendChild(status);
+  row.appendChild(fileLabel);
   li.appendChild(row);
   parent.appendChild(li);
 
   function makeLeaf(message, className) {
     status.className = "dependency-status muted small" + (className ? " " + className : "");
     status.textContent = message;
-    toggle.hidden = true;
     toggle.disabled = true;
     if (children.parentNode) children.parentNode.removeChild(children);
   }
@@ -431,7 +374,7 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
   var key = dependencyNodeKey(ref.kind, ref.name);
   if (ancestry.indexOf(key) >= 0) {
     fileLabel.textContent = "";
-    makeLeaf("cycle detected", "dependency-warning");
+    makeLeaf(t("ui.deps.cycle"), "");
     return;
   }
   if (depth >= 8) {
@@ -448,7 +391,9 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
 
   api("/api/" + ref.kind + "/" + encodeURIComponent(ref.name)).then(function (definition) {
     if (sequence !== state.detailSeq || !treeHost.isConnected) return;
-    fileLabel.textContent = str(definition.file, t("ui.deps.fileUnknown"));
+    // The file is in the name's tooltip, and beside it only when it is not the open definition's own file.
+    target.title = str(definition.file, t("ui.deps.fileUnknown"));
+    fileLabel.textContent = definition.file && definition.file !== budget.file ? definition.file : "";
 
     var runtimeStopReason = null;
     var eventInfo = null;
@@ -459,8 +404,9 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
       } else if (eventInfo.known && !eventInfo.values.some(function (value) { return value.toLowerCase() === "chain"; })) {
         runtimeStopReason = t("ui.deps.stopsNoChain");
       } else {
-        status.className = "dependency-status small dependency-valid";
-        status.textContent = (eventInfo.known ? t("ui.renderDependencyNode.chain") : t("ui.renderDependencyNode.chainStatusUnknown"));
+        status.className = "dependency-status small" + (eventInfo.known ? " dependency-valid" : " muted");
+        status.textContent = eventInfo.known ? t("ui.deps.ready") : t("ui.deps.eventsUnavailable");
+        if (eventInfo.known) status.title = t("ui.deps.readyHint");
       }
     }
 
@@ -471,24 +417,18 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
       if (runtimeStopReason) {
         makeLeaf(runtimeStopReason, "dependency-warning");
       } else {
-        toggle.hidden = true;
         toggle.disabled = true;
-        status.className += " dependency-leaf-status";
-        if (status.textContent === "loading") status.textContent = t("ui.renderDependencyNode.leaf");
       }
       return;
     }
 
     toggle.disabled = false;
     toggle.removeAttribute("aria-hidden");
-    toggle.textContent = "⌄";
-    toggle.setAttribute("aria-expanded", "true");
-    toggle.setAttribute("aria-label", t("ui.renderDependencyNode.collapse", { name: ref.name }));
     if (runtimeStopReason) {
       status.className = "dependency-status small dependency-warning";
-      status.textContent = t("ui.renderDependencyNode.descendantsConfigurationOnly", { runtimeStopReason: runtimeStopReason });
+      status.textContent = runtimeStopReason;
     }
-    children.hidden = false;
+    setExpanded(true);
     li.appendChild(children);
     var nextAncestry = ancestry.concat([key]);
     nestedRefs.forEach(function (child) {

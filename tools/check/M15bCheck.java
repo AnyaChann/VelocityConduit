@@ -892,6 +892,9 @@ public class M15bCheck {
          check(planResponse.statusCode() == 200 && map(planResponse).get("planId") != null, "an upload creates a plan");
          Map<?, ?> plan = map(planResponse);
          check(!planResponse.body().contains("hash") && ((List<?>) plan.get("items")).size() == 1, "the plan lists its items and never exposes the plan hash");
+         Map<?, ?> listed = (Map<?, ?>) ((List<?>) plan.get("items")).get(0);
+         check("sequence".equals(listed.get("type")) && "fresh".equals(listed.get("command")) && ((Number) listed.get("actions")).intValue() == 1,
+            "an item says what it is in ids and numbers, for the page to word: " + listed);
          String planId = String.valueOf(plan.get("planId"));
          check(map(web.get(admin, "/api/import/plan")).get("plan") != null, "the page can read its current plan again after a reload");
          Web.Login plain = web.login(web.plain);
@@ -909,12 +912,15 @@ public class M15bCheck {
          check(web.json(admin, "/api/import/apply", "{\"planId\":\"" + planId + "\",\"token\":\"nope\"}").statusCode() == 409, "a wrong token cannot apply");
          HttpResponse<String> applied = web.json(admin, "/api/import/apply", "{\"planId\":\"" + planId + "\",\"token\":\"" + map(review).get("token") + "\"}");
          check(applied.statusCode() == 200 && Boolean.TRUE.equals(map(applied).get("applied")) && !files(web.env.dir, "commands").isEmpty(), "applying with the review token writes the file");
+         check(map(applied).containsKey("warning") && map(applied).containsKey("warningText"), "a warning comes with the text the page can translate");
          check(web.json(admin, "/api/import/apply", "{\"planId\":\"" + planId + "\",\"token\":\"" + map(review).get("token") + "\"}").statusCode() >= 400, "the token cannot be replayed");
 
          // privileged: never from the browser, only through the console code
          HttpResponse<String> priv = web.post(admin, "/api/import/plan?name=d.yml", utf8(DANGER_YAML), "application/x-yaml", true);
          String privId = String.valueOf(map(priv).get("planId"));
          check(Boolean.TRUE.equals(map(priv).get("privileged")), "a plan with a console action is marked privileged");
+         Map<?, ?> trigger = (Map<?, ?>) ((List<?>) map(priv).get("items")).get(0);
+         check("join".equals(trigger.get("type")) && trigger.get("command") == null && ((Number) trigger.get("actions")).intValue() == 1, "a trigger's item has its events for a type and no command");
          HttpResponse<String> privReview = web.json(admin, "/api/import/review", "{\"planId\":\"" + privId + "\"}");
          HttpResponse<String> privApply = web.json(admin, "/api/import/apply", "{\"planId\":\"" + privId + "\",\"token\":\"" + map(privReview).get("token") + "\"}");
          check(privApply.statusCode() == 409 && privApply.body().contains("NEEDS_CONSOLE") && files(web.env.dir, "triggers").isEmpty(), "applying a privileged plan from the browser is refused and writes nothing");
@@ -1061,6 +1067,20 @@ public class M15bCheck {
       FakeSource cancel = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
       run(dispatcher, cancel, "velocityconduit editor import up.yml");
       check(run(dispatcher, cancel, "velocityconduit editor import cancel") == 1 && cancel.plain().contains("discarded"), "cancel drops the plan");
+      // M36e: what an item is, and what is wrong with it, in the reader's language
+      Files.writeString(dir.resolve("imports/odd.yml"), "odd:\n  on: join\n  actions:\n    - type: message\n    - type: message\n      message: x\n", StandardCharsets.UTF_8);
+      com.bachcter.velocityconduit.i18n.Messages.install(com.bachcter.velocityconduit.i18n.LanguageCatalog::bundled, () -> new com.bachcter.velocityconduit.i18n.Messages.Settings("vi", true));
+      try {
+         FakeSource reader = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
+         run(dispatcher, reader, "velocityconduit editor import odd.yml");
+         check(reader.plain().contains("thiếu trường bắt buộc 'message'") && !reader.plain().contains("missing required field"), "a problem of an item is in the reader's language");
+         reader = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
+         run(dispatcher, reader, "velocityconduit editor import show 1");
+         check(reader.plain().contains("join · 2 hành động"), "so is the line that says what the item is");
+         run(dispatcher, reader, "velocityconduit editor import cancel");
+      } finally {
+         com.bachcter.velocityconduit.i18n.Messages.install(null, null);
+      }
       FakeSource usage = new FakeSource("velocityconduit.admin", EditorPermission.BROWSE, EditorPermission.EDIT);
       check(run(dispatcher, usage, "velocityconduit editor import") == 1 && usage.plain().contains("import resolve"), "the bare command prints its usage");
       var suggestions = dispatcher.getCompletionSuggestions(dispatcher.parse("velocityconduit editor import ", usage)).get();

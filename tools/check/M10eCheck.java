@@ -313,7 +313,7 @@ public class M10eCheck {
             "{\"op\":\"add\",\"type\":\"message\",\"fields\":{\"message\":\"pending edit\"}}");
          check(staged.statusCode() == 200, "a normal field/action edit can open a detached draft");
          HttpResponse<String> toggle = harness.postJson("/api/commands/builtin/enabled", "{\"enabled\":false}");
-         check(toggle.statusCode() == 400 && toggle.body().contains("unapplied draft"),
+         check(toggle.statusCode() == 400 && toggle.body().contains("a draft with unsaved changes"),
             "a hot toggle is refused while a draft targets the same YAML file");
          check(Files.readString(target, StandardCharsets.UTF_8).equals(before),
             "a refused toggle leaves the live YAML untouched so the draft does not become stale");
@@ -658,7 +658,7 @@ public class M10eCheck {
 
          String css = raw(harness, "GET /style.css", host);
          check(css.startsWith("HTTP/1.1 200") && css.contains(".definition-preview")
-               && css.contains(".action-preview") && css.contains(".source-notice") && css.contains(".select-menu")
+               && css.contains(".action-preview") && css.contains(".select-menu")
                && css.contains(".explorer-icon-button") && css.contains(".explorer-folder-row")
                && css.replace("\r\n", "\n").contains(".detail {\n  min-height: 0;"),
             "the stylesheet covers integrated editors, contextual Explorer icons and document-scrolling detail");
@@ -690,7 +690,7 @@ public class M10eCheck {
                && css.contains(".link.danger { color: var(--danger-text);")
                && css.contains(".link.danger:hover:not(:disabled)"),
             "secondary actions retain outlined link-button styling with clear hover and destructive states");
-         check(css.contains(".backup-history-header")
+         check(css.contains(".backup-history-caption")
                && css.contains(".backup-list")
                && css.contains(".backup-timeline-list")
                && css.contains(".backup-row.backup-timeline-row::before")
@@ -741,8 +741,8 @@ public class M10eCheck {
              "the Explorer uses distinct command/trigger SVG icons and accessible contextual actions");
          check(!app.contains("add-definition") && !app.contains("add-file"),
             "contextual Explorer actions replace the top-bar Add YAML / Add command buttons");
-          check(app.contains("placeholder: tx(spec.help) ||") && !app.contains("field-help"),
-             "command, sequence and action inputs use their placeholder without duplicate helper text");
+          check(app.split("placeholder: fieldPlaceholder\\(spec\\)", -1).length - 1 == 3 && !app.contains("field-help"),
+             "the command, subcommand and action forms take their placeholder from one helper, without duplicate helper text");
           check(app.contains("function decorateSelect(select)")
                 && app.contains("select._selectUiSync = sync")
                 && app.contains("Array.prototype.forEach.call(select.options, function (option, index)")
@@ -751,11 +751,8 @@ public class M10eCheck {
                 // Scope is a pair of radio choices that set the (hidden) select the save sends.
                 && app.contains("name: \"trigger-scope-choice\"")
                 && app.contains("scopeSelect.dispatchEvent(new Event(\"change\", { bubbles: true }))")
-                && app.contains("decorateSelect(eventSelect)")
-                && app.contains("function syncActionClearButton()")
-                && app.contains("clear.hidden = !editing && !hasValue")
-                && app.contains("Array.prototype.forEach.call(document.querySelectorAll(\"#action-fields input, #action-fields textarea\")"),
-             "dropdowns show all options in a scrollable portalled list, and unused reset controls stay hidden");
+                && app.contains("decorateSelect(eventSelect)"),
+             "dropdowns show all options in a scrollable portalled list, and a trigger's scope is a pair of choices");
          check(app.contains("var scopeLabel = el(\"p\", { class: \"event-family-title\", text: i18nT(\"ui.renderTriggerSettings.runs\") });") && uiText(app, "Runs for")
                && app.contains("scopeLabel.classList.toggle(\"hidden\", !triggerRuleApplies(t.scopeWhen, selectedEvents, context, t.eventCapabilities || {}));")
                && app.contains("scopeControl.classList.toggle(\"hidden\", !triggerRuleApplies(t.scopeWhen, selectedEvents, context, t.eventCapabilities || {}));")
@@ -798,8 +795,8 @@ public class M10eCheck {
                 && app.contains("if (resp && resp.needsConfirmation)") && app.contains("renderConsoleConfirm(resp);")
                 && !uiText(app, "manual and default files require a one-time console/chat apply token"),
              "source guidance matches direct apply and preserves privileged-action confirmation");
-         check(uiText(app, "the default template will not be recreated automatically")
-               && uiText(app, "it will really be deleted"),
+         check(uiText(app, "It is the only file here, so the folder will be empty; the plugin does not make its default file again.")
+               && app.contains("t(\"ui.files.deleteLast\")"),
             "the last YAML file deletion is described as a real delete, not a reset");
          check(app.contains("function activityHeartbeat()") && app.contains("installActivityHeartbeat()")
                && app.contains("lastHumanActivityAt") && app.contains("api(\"/api/session\")"),
@@ -829,7 +826,7 @@ public class M10eCheck {
                && app.contains("role: \"dialog\"")
                && app.contains("\"aria-modal\": \"true\"")
                && app.contains("\"aria-labelledby\": \"confirm-dialog-title\"")
-               && uiText(app, "This applies the reviewed YAML changes, creates a backup and reloads the configuration. Drafts with privileged console/backend actions may require console confirmation. Continue?")
+               && uiText(app, "This draft runs commands as the console or on a backend server, so it is saved from the proxy console. You get a one-time code to run there; the file is backed up first.")
                && applyPrompt.contains("showApplyConfirmation(function () { submitApplyRequest(reviewData); })")
                && !applyPrompt.contains("window.confirm(reason)")
                && css.contains(".confirm-overlay") && css.contains(".confirm-dialog"),
@@ -905,16 +902,15 @@ public class M10eCheck {
          check(app.contains("unexpected Host header") && app.contains("gateT(\"gate.badHost\")")
                && english.startsWith("The server rejected this hostname"),
             "app.js distinguishes a hostname rejection from an invalid/expired one-time pairing token");
-         // CTE-59: the raw-vs-rendered badge must be wired before the NOT_SIMULATED early return, or the raw label is
-         // unreachable for exactly the non-simulated (raw) cards. Assert it is built first and used inside that branch.
-         int rawBadge = app.indexOf("text: (rendered ? t(\"ui.actionCard.rendered\") : t(\"ui.actionCard.raw\"))");
-         int notSimulated = app.indexOf("action.result === \"NOT_SIMULATED\"");
-         int notSimulatedReturn = app.indexOf("return card;", notSimulated);
-         int rawBadgeInNotSimulated = app.indexOf("previewBadge", notSimulated);
-         check(rawBadge >= 0, "app.js derives the raw/rendered preview badge from previewMode (CTE-59)");
-         check(notSimulated > rawBadge && rawBadgeInNotSimulated > notSimulated
-               && rawBadgeInNotSimulated < notSimulatedReturn,
-               "the raw badge is reachable for NOT_SIMULATED cards, not skipped by the early return (CTE-59)");
+         // CTE-59: an action that is not simulated must never look like a picture of what players see. The preview draws a
+         // text only for a simulated action the server calls rendered; every other step is described, and the line above
+         // the steps counts those.
+         check(app.contains("var rendered = isStatic && item.previewMode === \"rendered\";"), "app.js draws a preview from previewMode (CTE-59)");
+         int describedBranch = app.indexOf("if (!isStatic) {");
+         int drawnBranch = app.indexOf("} else if (effect === \"delay\") {", describedBranch);
+         String describedStep = describedBranch >= 0 && drawnBranch > describedBranch ? app.substring(describedBranch, drawnBranch) : "";
+         check(describedStep.contains("sim-note") && !describedStep.contains("text(") && app.contains("tn(\"ui.preview.described\", described)"),
+               "an action that is not simulated is described and counted, never drawn (CTE-59)");
 
          check(raw(harness, "GET /../pom.xml", host).startsWith("HTTP/1.1 404"), "a path-traversal request is refused");
          check(raw(harness, "GET /nope.js", host).startsWith("HTTP/1.1 404"), "an unknown asset is a plain 404");

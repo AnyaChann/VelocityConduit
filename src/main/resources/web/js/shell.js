@@ -172,8 +172,8 @@ function formError(error, context) {
   context = context || {};
   var parts = [];
   if (context.definition || (state.detail && state.detail.name)) parts.push(context.definition || state.detail.name);
-  if (context.area) parts.push(context.area);
-  if (context.field) parts.push("field " + context.field);
+  if (context.area) parts.push(areaLabel(context.area));
+  if (context.field) parts.push(fieldLabel(context.field));
   var message = (parts.length ? parts.join(" · ") + ": " : "") + detail;
   var target = findValidationTarget({ detail: detail, field: context.field }, context);
   if (target) {
@@ -416,49 +416,169 @@ function gateT(key, retry) {
   gate(t(key), retry, undefined, key);
 }
 
-// A small "leave" glyph (door with an arrow), drawn inline so it follows the text colour and needs no asset.
-function signOutIcon() {
-  var ns = "http://www.w3.org/2000/svg";
-  var svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("width", "16");
-  svg.setAttribute("height", "16");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "session-signout-icon");
-  ["M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6", "M10 5l3 3-3 3", "M13 8H6.5"].forEach(function (d) {
-    var path = document.createElementNS(ns, "path");
-    path.setAttribute("d", d);
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.5");
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    svg.appendChild(path);
-  });
-  return svg;
+// ---- The account button (M36e) ------------------------------------------------------------------------------
+// The name at the top right opens a panel with who is signed in, what they may do, how this page reaches the proxy, how
+// long the session lasts, and Sign out. It only shows GET /api/session and the session clock: nothing in it is a setting,
+// which is why it left the Configs tab.
+var sessionPanelTimer = null;
+
+function sessionIdentity() {
+  var actor = state.actor || {};
+  var name = actor.console ? t("session.console") : t("session.player", { id: String(actor.id || "").slice(0, 8) || "?" });
+  var canEdit = state.permissions.indexOf("velocityconduit.editor.edit") >= 0;
+  return {
+    console: !!actor.console, id: String(actor.id || "?"), name: name, canEdit: canEdit,
+    role: canEdit ? t("session.editor") : t("session.readOnly"),
+    initial: (name.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?").toUpperCase()
+  };
+}
+
+// "7 hours 45 minutes"
+function sessionSpan(ms) {
+  var minutes = Math.max(0, Math.round(ms / 60000)), hours = Math.floor(minutes / 60);
+  var parts = [];
+  if (hours) parts.push(tn("ui.count.hour", hours));
+  if (minutes % 60 || !hours) parts.push(tn("ui.count.minute", minutes % 60));
+  return parts.join(" ");
+}
+
+// [label, value] for each line of the panel; a server that does not send a fact has no line for it.
+function sessionFacts() {
+  var facts = [];
+  var body = state.session || {};
+  var names = { "velocityconduit.editor": t("session.panel.perm.browse"), "velocityconduit.editor.edit": t("session.panel.perm.edit"),
+    "velocityconduit.editor.privileged": t("session.panel.perm.privileged") };
+  // The server sends a set, in any order: the known ones come in this one, then what this page has no word for.
+  var held = Object.keys(names).filter(function (node) { return state.permissions.indexOf(node) >= 0; }).map(function (node) { return names[node]; })
+    .concat(state.permissions.filter(function (node) { return !names[node]; }));
+  facts.push([t("session.panel.permissions"), held.length ? held.join(", ") : t("configs.none")]);
+  var connection = body.connection || {};
+  if (connection.via) {
+    var address = { address: connection.address || "" };
+    facts.push([t("session.panel.connection"), connection.via === "relay" ? t("session.panel.viaRelay", address) : t("session.panel.viaLocal", address)]);
+  }
+  var timing = body.timing || {};
+  // Wall-clock times (Date.now) here; the session clock's deadline below is on nowMs(), and the two never mix.
+  var received = state.sessionReceivedAt || Date.now();
+  if (typeof timing.signedInAgoMs === "number") {
+    var at = received - timing.signedInAgoMs;
+    var clock;
+    try { clock = new Date(at).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" }); } catch (e) { clock = ""; }
+    var ago = Date.now() - at;
+    facts.push([t("session.panel.signedIn"), ago < 60000 ? t("session.panel.signedInNow", { time: clock }) : t("session.panel.signedInAt", { time: clock, ago: sessionSpan(ago) })]);
+  }
+  var deadline = sessionDeadline();
+  if (deadline) facts.push([t("session.panel.ends"), t("session.panel.endsValue", { time: sessionSpan(deadline.endsAt - nowMs()) })]);
+  if (typeof timing.maxLifetimeMs === "number" && typeof timing.hardRemainingMs === "number") {
+    var hardLeft = timing.hardRemainingMs - (Date.now() - received);
+    facts.push([t("session.panel.limit"), t("session.panel.limitValue", { hours: Math.round(timing.maxLifetimeMs / 3600000), time: sessionSpan(hardLeft) })]);
+  }
+  return facts;
+}
+
+// The times go on while the panel is open. Only a value that changed is written, so text being selected in it stays.
+function renderSessionFacts() {
+  var list = document.getElementById("session-panel-facts");
+  if (!list) return;
+  var facts = sessionFacts();
+  var values = list.querySelectorAll("dd");
+  if (values.length !== facts.length) {
+    list.textContent = "";
+    facts.forEach(function (fact) {
+      list.appendChild(el("dt", { text: fact[0] }));
+      list.appendChild(el("dd", { text: fact[1] }));
+    });
+    return;
+  }
+  facts.forEach(function (fact, index) { if (values[index].textContent !== fact[1]) values[index].textContent = fact[1]; });
+}
+
+function sessionPanelOutside(event) {
+  if (!document.getElementById("session").contains(event.target)) closeSessionPanel(false);
+}
+
+function openSessionPanel() {
+  var panel = document.getElementById("session-panel");
+  if (!panel || !panel.hidden) return;
+  renderSessionFacts();
+  panel.hidden = false;
+  document.getElementById("session-account").setAttribute("aria-expanded", "true");
+  document.addEventListener("mousedown", sessionPanelOutside, true);
+  sessionPanelTimer = setInterval(renderSessionFacts, 5000);
+  panel.focus({ preventScroll: true });
+}
+
+function closeSessionPanel(refocus) {
+  if (sessionPanelTimer !== null) { clearInterval(sessionPanelTimer); sessionPanelTimer = null; }
+  document.removeEventListener("mousedown", sessionPanelOutside, true);
+  var panel = document.getElementById("session-panel");
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  var button = document.getElementById("session-account");
+  button.setAttribute("aria-expanded", "false");
+  if (refocus) button.focus();
+}
+
+function sessionPanel(who) {
+  var extend = withIcon(el("button", { type: "button", id: "session-extend", class: "link btn-sm", text: t("session.panel.extend"), onclick: function () {
+    staySignedIn().then(renderSessionFacts);
+  } }), "clock");
+  // at the sign-in cap there is nothing to extend: the clock has no + then, and neither has the panel
+  var deadline = sessionDeadline();
+  extend.hidden = !deadline || deadline.binding === "limit";
+  var signOut = withIcon(el("button", { type: "button", id: "session-signout", class: "link btn-sm", text: t("session.signOut"), onclick: logout }), "signOut");
+  return el("div", { id: "session-panel", class: "session-panel", role: "dialog", "aria-label": t("session.panel.title"), tabindex: "-1", hidden: true }, [
+    el("div", { class: "session-panel-head" }, [
+      el("span", { class: "session-avatar", "aria-hidden": "true", text: who.initial }),
+      el("div", { class: "session-panel-who" }, [
+        el("strong", { text: who.console ? t("session.panel.console") : t("session.panel.player") }),
+        el("span", { class: "session-panel-id" + (who.console ? "" : " mono"), text: who.console ? t("session.panel.consoleHint") : who.id })
+      ])
+    ]),
+    el("dl", { id: "session-panel-facts", class: "session-panel-facts" }),
+    el("div", { class: "session-panel-actions" }, [extend, signOut])
+  ]);
 }
 
 function renderSession() {
   var box = document.getElementById("session");
+  var open = document.getElementById("session-panel");
+  var wasOpen = !!open && !open.hidden;
+  var focused = box.contains(document.activeElement) ? document.activeElement.id : null;
+  closeSessionPanel(false);
   box.textContent = "";
-  var actor = state.actor || {};
-  var label = actor.console ? t("session.console") : t("session.player", { id: String(actor.id || "").slice(0, 8) || "?" });
-  // On a phone the text is hidden to save room; the title keeps it one touch away.
-  var who = t("session.signedInAs", { who: label });
-  box.setAttribute("title", who);
-  box.setAttribute("role", "group");
-  box.setAttribute("aria-label", who);
-  var canEdit = state.permissions.indexOf("velocityconduit.editor.edit") >= 0;
-  var initial = (label.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?").toUpperCase();
-  box.appendChild(el("span", { class: "session-avatar", "aria-hidden": "true", text: initial }));
-  box.appendChild(el("span", { class: "session-identity" }, [
-    el("span", { class: "session-name", text: label }),
-    el("span", { class: "session-role " + (canEdit ? "ok" : "muted"), text: canEdit ? t("session.editor") : t("session.readOnly") })
-  ]));
-  var signOut = el("button", { type: "button", class: "link session-signout", title: t("session.signOut"), "aria-label": t("session.signOut"), onclick: logout });
-  signOut.appendChild(signOutIcon());
-  signOut.appendChild(el("span", { text: t("session.signOut") }));
-  box.appendChild(signOut);
+  var who = sessionIdentity();
+  // On a phone the name is hidden to save room; the label still says who is signed in.
+  var label = t("session.signedInAs", { who: who.name, role: who.role });
+  var chevron = el("span", { class: "session-chevron", "aria-hidden": "true" }, [explorerActionIcon("chevron")]);
+  var button = el("button", {
+    type: "button", id: "session-account", class: "session-account", title: label, "aria-label": label,
+    "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "session-panel",
+    onclick: function () { if (document.getElementById("session-panel").hidden) openSessionPanel(); else closeSessionPanel(true); }
+  }, [
+    el("span", { class: "session-avatar", "aria-hidden": "true", text: who.initial }),
+    el("span", { class: "session-identity" }, [
+      el("span", { class: "session-name", text: who.name }),
+      el("span", { class: "session-role " + (who.canEdit ? "ok" : "muted"), text: who.role })
+    ]),
+    chevron
+  ]);
+  var panel = sessionPanel(who);
+  [button, panel].forEach(function (node) {
+    node.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || panel.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeSessionPanel(true);
+    });
+    // Tab past the last button leaves the panel, so it closes behind the focus
+    node.addEventListener("focusout", function (event) { if (event.relatedTarget && !box.contains(event.relatedTarget)) closeSessionPanel(false); });
+  });
+  box.appendChild(button);
+  box.appendChild(panel);
+  if (wasOpen) openSessionPanel();
+  var again = focused ? document.getElementById(focused) : null;
+  if (again) again.focus({ preventScroll: true });
 }
 
 // Explorer actions are rendered in context beside the active folder and each YAML file.
@@ -516,7 +636,10 @@ function fetchAllDefinitionPages(path, firstBody) {
 function loadList() {
   var seq = ++state.listSeq;
   var list = document.getElementById("list");
-  var query = state.query ? "?query=" + encodeURIComponent(state.query) : "";
+  var types = state.query ? typeIdsMatching(state.query) : [];
+  var query = state.query
+    ? "?query=" + encodeURIComponent(state.query) + (types.length ? "&types=" + encodeURIComponent(types.join(",")) : "")
+    : "";
   var listPath = "/api/" + state.kind + query;
   // Use a larger first page for ordinary servers and transparently fetch any remaining pages for large catalogs.
   var listRequest = listPath + (query ? "&" : "?") + "pageSize=200";

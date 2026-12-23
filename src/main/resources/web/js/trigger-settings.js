@@ -131,6 +131,80 @@ function loadLiveFacts() {
   return promise;
 }
 
+// Conditions read as words, for the builder's sentence and for the result of a dry run.
+function conditionReader(schema) {
+  var groups = schema.groups || [];
+  function leafPhrase(id, negated) {
+    var leaf = triggerConditionLeaf(schema, id);
+    var plain = leaf && leaf.label ? tx(leaf.label) : String(id).replace(/_/g, " ");
+    if (!negated) return plain;
+    return leaf && leaf.negLabel ? tx(leaf.negLabel) : t("ui.conditions.notPhrase", { phrase: plain });
+  }
+  function isGroupNode(node) { return groups.indexOf(Object.keys(node)[0]) >= 0; }
+  // A range names the side it limits; "" is a side that was chosen but not filled in yet.
+  function hasBound(value, side) { return value[side] !== undefined && value[side] !== null; }
+  function valueWords(id, value) {
+    var leaf = triggerConditionLeaf(schema, id);
+    if (leaf && leaf.kind === "boolean") return "";
+    if (Array.isArray(value)) return value.length ? value.join(t("ui.conditions.or")) : "…";
+    if (value && typeof value === "object") {
+      var bound = function (side) { return value[side] === "" ? "…" : value[side]; };
+      if (hasBound(value, "min") && hasBound(value, "max")) return t("ui.createTriggerConditionEditor.between", { value: bound("min"), value2: bound("max") });
+      if (hasBound(value, "min")) return t("ui.createTriggerConditionEditor.atLeast", { value: bound("min") });
+      if (hasBound(value, "max")) return t("ui.createTriggerConditionEditor.atMost", { value: bound("max") });
+      return "…";
+    }
+    return value === "" || value === null || value === undefined ? "…" : String(value);
+  }
+  // A leaf, or a 'not' around one leaf, is one row: what is checked, whether it must hold, and the value.
+  function asRow(node) {
+    var id = Object.keys(node)[0];
+    var value = node[id];
+    if (id === "not" && groups.indexOf("not") >= 0 && Array.isArray(value) && value.length === 1 && !isGroupNode(value[0])) {
+      var inner = Object.keys(value[0])[0];
+      return { id: inner, negated: true, value: value[0][inner] };
+    }
+    if (isGroupNode(node)) return null;
+    var leaf = triggerConditionLeaf(schema, id);
+    if (leaf && leaf.kind === "boolean") {
+      return { id: id, negated: value === false || String(value).toLowerCase() === "false", value: true };
+    }
+    return { id: id, negated: false, value: value };
+  }
+  function sentence(list, joiner) {
+    return list.map(function (node) {
+      var row = asRow(node);
+      if (row) {
+        var words = valueWords(row.id, row.value);
+        return leafPhrase(row.id, row.negated) + (words ? " " + words : "");
+      }
+      var type = Object.keys(node)[0];
+      var children = Array.isArray(node[type]) ? node[type] : [];
+      if (type === "any") return "(" + sentence(children, t("ui.conditions.or")) + ")";
+      if (type === "not") return t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
+      return "(" + sentence(children, t("ui.flow.and")) + ")";
+    }).join(joiner);
+  }
+  // The root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows.
+  function rootLevel(tree) {
+    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && tree[0].any.length) return { mode: "any", list: tree[0].any };
+    return { mode: "all", list: tree };
+  }
+  // The whole list with who it is about: "the player has permission x and is on server y".
+  function words(tree) {
+    var level = rootLevel(tree), subject = tx(schema.subject || "");
+    return (subject ? subject + " " : "") + sentence(level.list, level.mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
+  }
+  return { leafPhrase: leafPhrase, hasBound: hasBound, asRow: asRow, rootLevel: rootLevel, words: words };
+}
+
+// A raw condition list in words, or "" when it is empty or not in a shape the page can read.
+function conditionWords(trigger, key, raw) {
+  var schema = triggerConditionSchema(trigger, key);
+  var tree = Array.isArray(raw) && raw.length ? normaliseTriggerConditionTree(raw, schema) : null;
+  return tree && tree.length ? conditionReader(schema).words(tree) : "";
+}
+
 function createTriggerConditionEditor(trigger, key) {
   var raw = triggerFieldValue(trigger, key);
   if (raw === undefined || raw === null) raw = [];
@@ -172,44 +246,9 @@ function createTriggerConditionEditor(trigger, key) {
   root._conditionValue = tree;
   var groupInfo = schema.groupInfo || {};
   var subject = tx(schema.subject || "");
+  var reader = conditionReader(schema);
+  var leafPhrase = reader.leafPhrase, hasBound = reader.hasBound, asRow = reader.asRow;
 
-  // ---- reading a condition as words ----
-  function leafPhrase(id, negated) {
-    var leaf = triggerConditionLeaf(schema, id);
-    if (leaf && leaf.label) return negated ? (leaf.negLabel ? tx(leaf.negLabel) : "not " + tx(leaf.label)) : tx(leaf.label);
-    var plain = String(id).replace(/_/g, " ");
-    return negated ? "not " + plain : plain;
-  }
-  function isGroupNode(node) { return groups.indexOf(Object.keys(node)[0]) >= 0; }
-  function valueWords(id, value) {
-    var leaf = triggerConditionLeaf(schema, id);
-    if (leaf && leaf.kind === "boolean") return "";
-    if (Array.isArray(value)) return value.length ? value.join(" or ") : "…";
-    if (value && typeof value === "object") {
-      var hasMin = value.min !== undefined && value.min !== null && value.min !== "";
-      var hasMax = value.max !== undefined && value.max !== null && value.max !== "";
-      if (hasMin && hasMax) return t("ui.createTriggerConditionEditor.between", { value: value.min, value2: value.max });
-      if (hasMin) return t("ui.createTriggerConditionEditor.atLeast", { value: value.min });
-      if (hasMax) return t("ui.createTriggerConditionEditor.atMost", { value: value.max });
-      return "…";
-    }
-    return value === "" || value === null || value === undefined ? "…" : String(value);
-  }
-  // A leaf, or a 'not' around one leaf, is one row: what is checked, whether it must hold, and the value.
-  function asRow(node) {
-    var id = Object.keys(node)[0];
-    var value = node[id];
-    if (id === "not" && groups.indexOf("not") >= 0 && Array.isArray(value) && value.length === 1 && !isGroupNode(value[0])) {
-      var inner = Object.keys(value[0])[0];
-      return { id: inner, negated: true, value: value[0][inner] };
-    }
-    if (isGroupNode(node)) return null;
-    var leaf = triggerConditionLeaf(schema, id);
-    if (leaf && leaf.kind === "boolean") {
-      return { id: id, negated: value === false || String(value).toLowerCase() === "false", value: true };
-    }
-    return { id: id, negated: false, value: value };
-  }
   function rowNode(row) {
     var leaf = triggerConditionLeaf(schema, row.id);
     var node = {};
@@ -218,25 +257,7 @@ function createTriggerConditionEditor(trigger, key) {
     if (!row.negated) return node;
     return { not: [node] };
   }
-  function sentence(list, joiner) {
-    return list.map(function (node) {
-      var row = asRow(node);
-      if (row) {
-        var words = valueWords(row.id, row.value);
-        return leafPhrase(row.id, row.negated) + (words ? " " + words : "");
-      }
-      var type = Object.keys(node)[0];
-      var children = Array.isArray(node[type]) ? node[type] : [];
-      if (type === "any") return "(" + sentence(children, t("ui.conditions.or")) + ")";
-      if (type === "not") return t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
-      return "(" + sentence(children, t("ui.flow.and")) + ")";
-    }).join(joiner);
-  }
-  // ---- M36: the root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows ----
-  function rootLevel() {
-    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && tree[0].any.length) return { mode: "any", list: tree[0].any };
-    return { mode: "all", list: tree };
-  }
+  function rootLevel() { return reader.rootLevel(tree); }
   function setRootMode(mode) {
     var level = rootLevel();
     if (level.mode === mode) return;
@@ -249,11 +270,9 @@ function createTriggerConditionEditor(trigger, key) {
     root._conditionValue = tree;
     repaint();
   }
-  function joinWords(mode) { return mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"); }
   function summaryText() {
     if (!tree.length) return t("ui.createTriggerConditionEditor.noConditionsActionsRun");
-    var level = rootLevel();
-    return t("ui.createTriggerConditionEditor.runsOnlyIf", { subject: (subject ? subject + " " : ""), body: sentence(level.list, joinWords(level.mode)) });
+    return t("ui.createTriggerConditionEditor.runsOnlyIf", { conditions: reader.words(tree) });
   }
   function updateSummary() {
     var node = root.querySelector(".trigger-condition-summary");
@@ -264,55 +283,47 @@ function createTriggerConditionEditor(trigger, key) {
   function appendValueEditor(host, type, value, onValue) {
     var leafDef = triggerConditionLeaf(schema, type);
     var kind = leafDef ? leafDef.kind : "text";
-    if (kind === "boolean") {
-      var bool = el("select", { class: "trigger-condition-value", "aria-label": t("ui.createTriggerConditionEditor.value", { g: type.replace(/_/g, " ") }) });
-      [["true", leafPhrase(type, false)], ["false", leafPhrase(type, true)]].forEach(function (option) {
-        bool.appendChild(el("option", { value: option[0], text: option[1] }));
-      });
-      bool.value = value === false || String(value).toLowerCase() === "false" ? "false" : "true";
-      bool.addEventListener("change", function () { onValue(bool.value === "true"); });
-      host.appendChild(bool);
-      return;
-    }
-
     if (kind === "count_or_range") {
+      // M36e: the four ways to say a number, in the words of the sentence below; each shows only the boxes it needs.
       var range = value && typeof value === "object" && !Array.isArray(value);
-      var mode = el("select", { class: "trigger-condition-mode", "aria-label": t("ui.createTriggerConditionEditor.onlinePlayerMatchingMode") });
-      mode.appendChild(el("option", { value: "exact", text: t("ui.createTriggerConditionEditor.exactly") }));
-      mode.appendChild(el("option", { value: "range", text: t("ui.createTriggerConditionEditor.betweenMinMax") }));
-      mode.value = range ? "range" : "exact";
-      host.appendChild(mode);
-      var exact = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value", placeholder: t("ui.createTriggerConditionEditor.playerCount"), "aria-label": t("ui.createTriggerConditionEditor.exactOnlinePlayerCount") });
-      var min = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value", placeholder: t("ui.createTriggerConditionEditor.noMinimum"), "aria-label": t("ui.createTriggerConditionEditor.minimumOnlinePlayers") });
-      var max = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value", placeholder: t("ui.createTriggerConditionEditor.noMaximum"), "aria-label": t("ui.createTriggerConditionEditor.maximumOnlinePlayers") });
-      exact.value = range ? "" : (value === undefined || value === null ? "" : String(value));
-      min.value = range && value.min !== undefined && value.min !== null ? String(value.min) : "";
-      max.value = range && value.max !== undefined && value.max !== null ? String(value.max) : "";
-      function syncOnlinePlayers() {
-        if (mode.value === "range") {
-          var limits = {};
-          if (min.value.trim() !== "") limits.min = Number(min.value);
-          if (max.value.trim() !== "") limits.max = Number(max.value);
-          onValue(limits);
-        } else {
-          onValue(exact.value.trim() === "" ? "" : Number(exact.value));
-        }
+      var shown = !range ? "exact" : hasBound(value, "min") && hasBound(value, "max") ? "between" : hasBound(value, "max") ? "most" : "least";
+      var mode = el("select", { class: "trigger-condition-mode", "aria-label": t("ui.createTriggerConditionEditor.howMany") });
+      [["exact", t("ui.createTriggerConditionEditor.modeExact")], ["least", t("ui.createTriggerConditionEditor.modeLeast")],
+        ["most", t("ui.createTriggerConditionEditor.modeMost")], ["between", t("ui.createTriggerConditionEditor.modeBetween")]
+      ].forEach(function (option) { mode.appendChild(el("option", { value: option[0], text: option[1] })); });
+      mode.value = shown;
+      var first = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value" });
+      var last = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value", "aria-label": t("ui.createTriggerConditionEditor.highestNumber") });
+      var joint = el("span", { class: "trigger-condition-to muted", text: t("ui.createTriggerConditionEditor.rangeTo") });
+      function boundText(side) { return range && hasBound(value, side) ? String(value[side]) : ""; }
+      first.value = !range ? (value === undefined || value === null ? "" : String(value)) : boundText(shown === "most" ? "max" : "min");
+      last.value = shown === "between" ? boundText("max") : "";
+      function showNumbers() {
+        var both = shown === "between";
+        joint.classList.toggle("hidden", !both);
+        last.classList.toggle("hidden", !both);
+        first.setAttribute("aria-label", both ? t("ui.createTriggerConditionEditor.lowestNumber") : t("ui.createTriggerConditionEditor.number"));
       }
-      function showOnlineMode(updateValue) {
-        exact.classList.toggle("hidden", mode.value === "range");
-        min.classList.toggle("hidden", mode.value !== "range");
-        max.classList.toggle("hidden", mode.value !== "range");
-        if (updateValue) syncOnlinePlayers();
+      function numberOf(input) { return input.value.trim() === "" ? "" : Number(input.value); }
+      function syncNumbers() {
+        onValue(shown === "exact" ? numberOf(first) : shown === "least" ? { min: numberOf(first) }
+          : shown === "most" ? { max: numberOf(first) } : { min: numberOf(first), max: numberOf(last) });
       }
-      mode.addEventListener("change", function () { showOnlineMode(true); });
-      exact.addEventListener("input", syncOnlinePlayers);
-      min.addEventListener("input", syncOnlinePlayers);
-      max.addEventListener("input", syncOnlinePlayers);
-      host.appendChild(exact);
-      host.appendChild(min);
-      host.appendChild(max);
+      mode.addEventListener("change", function () {
+        // A number already typed keeps its meaning: the most there may be is the upper end of a range, and back.
+        if (shown === "between" && mode.value === "most" && last.value) first.value = last.value;
+        if (shown === "most" && mode.value === "between") { last.value = first.value; first.value = ""; }
+        shown = mode.value;
+        if (shown !== "between") last.value = "";
+        showNumbers();
+        syncNumbers();
+      });
+      first.addEventListener("input", syncNumbers);
+      last.addEventListener("input", syncNumbers);
+      host.classList.add("is-number");
+      [mode, first, joint, last].forEach(function (part) { host.appendChild(part); });
       // Merely opening the editor must not coerce an existing numeric/string YAML scalar.
-      showOnlineMode(false);
+      showNumbers();
       return;
     }
 
@@ -321,13 +332,16 @@ function createTriggerConditionEditor(trigger, key) {
     var input = el("input", {
       type: "text",
       class: "trigger-condition-value",
-      placeholder: (listLike ? t("ui.createTriggerConditionEditor.oneValueSeparateMultiple") : ((leafDef && tx(leafDef.help)) || "Enter a value")),
-      "aria-label": t("ui.createTriggerConditionEditor.conditionValue", { g: type.replace(/_/g, " ") })
+      placeholder: listLike ? t("ui.createTriggerConditionEditor.oneValueSeparateMultiple") : ((leafDef && tx(leafDef.help)) || t("ui.createTriggerConditionEditor.enterValue")),
+      "aria-label": t("ui.createTriggerConditionEditor.conditionValue", { phrase: leafPhrase(type, false) })
     });
     // A typed list is one input holding several values, so only a single value is capped here; each value's length and
     // the number of values are flagged as they are typed, and the server refuses a tree that is over a limit.
     if (maxTextLength && !listLike) input.maxLength = maxTextLength;
     input.value = Array.isArray(value) ? value.join(", ") : (value === undefined || value === null ? "" : String(value));
+    // What the condition compares with, also once a value has taken the place of the example.
+    var hint = leafDef && leafDef.help ? tx(leafDef.help) : "";
+    input.title = hint;
     input.addEventListener("input", function () {
       var parts = input.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
       var next;
@@ -337,7 +351,7 @@ function createTriggerConditionEditor(trigger, key) {
       var tooMany = listLike && maxValues && parts.length > maxValues;
       var tooLong = maxTextLength && parts.some(function (part) { return part.length > maxTextLength; });
       input.setAttribute("aria-invalid", tooMany || tooLong ? "true" : "false");
-      input.title = tooMany ? t("ui.createTriggerConditionEditor.tooManyValues", { max: maxValues }) : tooLong ? t("ui.createTriggerConditionEditor.valueTooLong", { max: maxTextLength }) : "";
+      input.title = tooMany ? t("ui.createTriggerConditionEditor.tooManyValues", { max: maxValues }) : tooLong ? t("ui.createTriggerConditionEditor.valueTooLong", { max: maxTextLength }) : hint;
       onValue(next);
       if (refreshSuggestions) refreshSuggestions();
     });
@@ -504,7 +518,7 @@ function createTriggerConditionEditor(trigger, key) {
       if (groups.indexOf(type) >= 0) return !Array.isArray(value) || !value.length || incomplete(value);
       if (value === "" || value === null || value === undefined) return true;
       if (Array.isArray(value)) return !value.length;
-      if (typeof value === "object") return !Object.keys(value).length;
+      if (typeof value === "object") return !Object.keys(value).length || Object.keys(value).some(function (side) { return value[side] === ""; });
       return false;
     });
   }
@@ -541,13 +555,14 @@ function createTriggerConditionEditor(trigger, key) {
       var ok = lastTest.rows[index] === true;
       row.classList.add(ok ? "test-pass" : "test-fail");
       var head = row.querySelector(".trigger-condition-node-head, .trigger-condition-group-head");
-      if (head) head.insertBefore(el("span", { class: "test-mark", title: (ok ? t("ui.createTriggerConditionEditor.trueTest") : t("ui.createTriggerConditionEditor.falseTest")), text: ok ? "✓" : "✗" }), head.firstChild);
+      var verdict = ok ? t("ui.createTriggerConditionEditor.trueTest") : t("ui.createTriggerConditionEditor.falseTest");
+      if (head) head.insertBefore(el("span", { class: "test-mark", role: "img", "aria-label": verdict, title: verdict }, [explorerActionIcon(ok ? "check" : "close")]), head.firstChild);
     });
   }
   function renderTest() {
     var box = el("div", { class: "trigger-condition-test" });
     var result = el("p", { class: "trigger-condition-test-result muted small", "aria-live": "polite" });
-    var run = withIcon(el("button", { type: "button", class: "secondary condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.testNow") : t("ui.createTriggerConditionEditor.test")) }), "play");
+    var run = withIcon(el("button", { type: "button", class: "link btn-sm condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.testNow") : t("ui.createTriggerConditionEditor.test")) }), "play");
     var body = { field: key };
     var controls = [el("span", { class: "trigger-condition-test-title", text: (proxy ? t("ui.createTriggerConditionEditor.wouldRunNow") : t("ui.createTriggerConditionEditor.wouldRun")) })];
     var who = null, firstJoin = null, optionLeaf = null, optionSelect = null;
@@ -594,9 +609,11 @@ function createTriggerConditionEditor(trigger, key) {
       api("/api/conditions/test", { method: "POST", body: body }).then(function (answer) {
         lastTest = answer;
         var where = answer.server ? t("ui.test.onServer", { server: answer.server }) : "";
-        result.textContent = proxy
+        result.textContent = "";
+        result.appendChild(explorerActionIcon(answer.pass ? "check" : "close"));
+        result.appendChild(el("span", { text: proxy
           ? t(answer.pass ? "ui.test.runsNow" : "ui.test.notNow", { online: answer.onlinePlayers })
-          : t(answer.pass ? "ui.test.runsFor" : "ui.test.notFor", { player: answer.player, where: where });
+          : t(answer.pass ? "ui.test.runsFor" : "ui.test.notFor", { player: answer.player, where: where }) }));
         result.className = "trigger-condition-test-result small " + (answer.pass ? "test-pass" : "test-fail");
         markRows();
       }).catch(function (error) {
@@ -703,7 +720,7 @@ function createTriggerFieldEditor(trigger, name, spec) {
     control._onCommit = function () { submitTriggerField(name, key, control, kind, false, spec.required === true, true); };
   } else if (kind === "condition-tree" || kind === "json") {
     // Hand-written values the builder cannot show stay raw text and are saved on purpose.
-    var save = el("button", { type: "button", class: "secondary", text: t("ui.createTriggerFieldEditor.saveConditions") });
+    var save = el("button", { type: "button", class: "link btn-sm", text: t("ui.createTriggerFieldEditor.saveConditions") });
     save.addEventListener("click", function () { submitTriggerField(name, key, control, kind, false, spec.required === true); });
     row.appendChild(el("div", { class: "form-actions trigger-setting-actions" }, [save]));
   } else {
@@ -742,8 +759,8 @@ function submitTriggerField(name, key, control, kind, clear, required, quiet) {
         }
       }
     } catch (error) {
-      formError({ message: t(kind === "json" ? "ui.field.invalidJson" : "ui.field.invalid", { key: key, reason: str(error && error.message, t("ui.field.checkValue")) }) },
-        { definition: name, area: "Trigger settings", field: key });
+      var reason = str(error && error.message, t("ui.field.checkValue"));
+      formError({ message: kind === "json" ? t("ui.field.invalidJson", { reason: reason }) : reason }, { definition: name, area: "Trigger settings", field: key });
       return;
     }
   }
@@ -758,7 +775,7 @@ function submitTriggerField(name, key, control, kind, clear, required, quiet) {
     hideReview();
     if (state.selected === name) refreshDetail();
     if (!quiet && resp.validation && resp.validation.ok && !(resp.validation.warnings > 0)) {
-      toast(t("ui.submitTriggerField.savedDraft", { name: name, key: key }), "success");
+      toast(t("ui.submitTriggerField.savedDraft", { name: name, field: fieldLabel(key) }), "success");
     }
   }).catch(function (error) {
     formError(error, { definition: name, area: "Trigger settings", field: key });
@@ -796,11 +813,26 @@ function triggerRuleApplies(rule, events, context, eventCapabilities) {
   });
 }
 
-function triggerConfiguredValue(value) {
-  if (Array.isArray(value)) return value.length + (value.length === 1 ? " item" : " items");
-  if (value && typeof value === "object") return Object.keys(value).length + " fields";
-  if (typeof value === "boolean") return value ? "enabled" : "disabled";
-  return String(value);
+// The value of a setting in a few words: "30m", "lobby, hub", "When the player joins", "2 conditions"; "" when it holds
+// nothing.
+function triggerValueWords(spec, value) {
+  if (value === undefined || value === null || value === "" || value === false) return "";
+  if (Array.isArray(value) && !value.length) return "";
+  if (spec.kind === "condition-tree") return tn("ui.count.condition", Array.isArray(value) ? value.length : 1);
+  if (value === true) return t("ui.field.yes");
+  var option = (Array.isArray(spec.options) ? spec.options : []).filter(function (one) { return one && String(one.value) === String(value); })[0];
+  if (option) return tx(String(option.label));
+  var plain = function (part) { return part === null || typeof part !== "object"; };
+  if (Array.isArray(value) && value.every(plain)) return value.join(", ");
+  return plain(value) ? String(value) : tn("ui.count.entry", Array.isArray(value) ? value.length : Object.keys(value).length);
+}
+
+// The same with the setting's name: "Cooldown: 30m", "Run once per player", "2 conditions".
+function triggerSettingWords(spec, value) {
+  var words = triggerValueWords(spec, value);
+  if (!words || spec.kind === "condition-tree") return words;
+  var label = tx(String(spec.label || spec.key));
+  return value === true ? label : label + ": " + words;
 }
 
 // The event list floats under the chosen events; one page-wide listener closes whichever one is open.
@@ -1130,15 +1162,8 @@ function renderTriggerSettings(t, name) {
       });
       // An optional group stays folded until it is needed; one that already holds a value opens by itself.
       var optional = !fieldSpecs.some(function (candidate) { return candidate.advanced && candidate.group === spec.group && candidate.required; });
-      var summary = el("summary", {
-        text: (optional ? i18nT("ui.common.optionalLabel", { label: tx(title) }) : tx(title)) + (configured.length
-          ? " · " + configured.map(function (candidate) {
-              return candidate.kind === "condition-tree"
-                ? i18nT("ui.trigger.fieldSet", { label: tx(String(candidate.label || candidate.key)) })
-                : tx(String(candidate.label || candidate.key)) + ": " + triggerConfiguredValue(triggerFieldValue(t, String(candidate.key)));
-            }).join(" · ")
-          : "")
-      });
+      var held = configured.map(function (candidate) { return triggerSettingWords(candidate, triggerFieldValue(t, String(candidate.key))); }).filter(Boolean);
+      var summary = el("summary", { text: [optional ? i18nT("ui.common.optionalLabel", { label: tx(title) }) : tx(title)].concat(held).join(" · ") });
       var foldId = "trigger-group-" + name + "-" + title;
       section.open = state.openFolds && foldId in state.openFolds ? !!state.openFolds[foldId] : configured.length > 0;
       section.addEventListener("toggle", function () {

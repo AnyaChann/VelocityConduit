@@ -247,7 +247,7 @@ final class ImportRoutes {
          this.printItem(source, item, false);
       }
       for (EditorFeedback row : plan.problems()) {
-         source.sendMessage(Component.text(" " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         source.sendMessage(Component.text(" " + (row.isError() ? "! " : "~ ") + EditorCommand.feedbackText(source, row), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
       }
       if (plan.block() != null) {
          source.sendMessage(Component.text(" ! " + Messages.render(source, plan.block()), NamedTextColor.RED));
@@ -306,10 +306,11 @@ final class ImportRoutes {
          source.sendMessage(Component.text("    ! " + Messages.render(source, error), NamedTextColor.RED));
       }
       for (EditorFeedback row : item.problems()) {
-         source.sendMessage(Component.text("    " + (row.isError() ? "! " : "~ ") + row.detail(), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
+         source.sendMessage(Component.text("    " + (row.isError() ? "! " : "~ ") + EditorCommand.feedbackText(source, row), row.isError() ? NamedTextColor.RED : NamedTextColor.YELLOW));
       }
-      if (detail && !item.summary().isEmpty()) {
-         source.sendMessage(Component.text("    " + item.summary(), NamedTextColor.GRAY));
+      if (detail && item.type() != null) {
+         String what = item.command() != null ? item.command() : item.actions() == null ? "" : EditorCommand.tr(source, "preview.count.actions", "count", item.actions());
+         source.sendMessage(Component.text("    " + item.type() + (what.isEmpty() ? "" : " · " + what), NamedTextColor.GRAY));
       }
    }
 }

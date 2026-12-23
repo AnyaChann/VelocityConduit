@@ -358,13 +358,13 @@ public final class ActionTypeRegistry {
          List.of(
             Field.optional("header", "text above the player list").of(FieldKind.MULTILINE_TEXT).playerText(),
             Field.optional("footer", "text below the player list").of(FieldKind.MULTILINE_TEXT).playerText(),
-            Field.optional("clear", "true removes the header and footer").of(FieldKind.BOOLEAN)
+            Field.optional("clear", "removes the header and footer (true or false)").of(FieldKind.BOOLEAN)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseTablist(fields, parameters, at, problems))
          .shown("Tab list", "Sets the text above and below the player list (Tab), or removes it. A side you leave out stays as it is.")
          .withExample("- type: tablist\n  header: \"<gold>My Network\"\n  footer: \"<gray>You are on %server_name%\""));
       builder.add(new Type("clear_title", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
-         List.of(Field.optional("reset", "true also forgets the fade times of earlier titles").of(FieldKind.BOOLEAN)),
+         List.of(Field.optional("reset", "also forgets the fade times of earlier titles (true or false)").of(FieldKind.BOOLEAN)),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseClearTitle(fields, at, problems))
          .shown("Clear the title", "Removes the title the player sees now.")
          .withExample("- type: clear_title"));
@@ -377,7 +377,7 @@ public final class ActionTypeRegistry {
          List.of(
             Field.required("url", "http(s) address of the pack's .zip").inSummary(),
             Field.optional("hash", "the pack's SHA-1, 40 hex characters (lets the client cache it)"),
-            Field.optional("required", "true: a player who declines is disconnected (privileged)").of(FieldKind.BOOLEAN),
+            Field.optional("required", "a player who declines is disconnected (true or false; privileged)").of(FieldKind.BOOLEAN),
             Field.optional("prompt", "text shown with the offer").of(FieldKind.MULTILINE_TEXT).playerText()
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseResourcePack(fields, parameters, at, problems))

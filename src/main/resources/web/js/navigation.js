@@ -157,6 +157,11 @@ function navOnPopState(event) {
   var target = navEntry(event.state);
   var workspace = document.getElementById("workspace");
   if (!target || !state.session || !workspace || workspace.classList.contains("hidden")) { navRenderBack(); return; }
+  // Back with a dialog open closes the dialog: the browser goes back to the screen it stands on.
+  if (cancelTopDialog()) {
+    if (target.depth !== nav.depth) { nav.ignorePops++; history.go(nav.depth - target.depth); }
+    return;
+  }
   if (navSame(target.route, navRoute())) { nav.depth = target.depth; navRenderBack(); return; }
   if (!nav.skipGuard && navLosesInput(target.route) && hasUnsavedInput()) {
     // The browser has already moved: put it back on the screen being edited, then ask, as a tab would.
@@ -205,9 +210,7 @@ function navShowDefinitions(kind, name) {
   if (state.configsOpen) hideConfigs();
   if (state.aboutOpen) hideAbout();
   hideReview();
-  var kindChanged = state.kind !== kind;
-  if (kindChanged) { state.items = []; state.files = []; state.targetFileName = null; }
-  state.kind = kind;
+  var kindChanged = changeOpenKind(kind);
   state.restoreSelection = null;
   state.pendingDetailScroll = false;
   if (name && !kindChanged && state.selected === name && state.detail && state.detail.name === name) {

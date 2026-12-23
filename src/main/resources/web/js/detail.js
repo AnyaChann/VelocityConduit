@@ -132,6 +132,52 @@ function commandHas(detail, capability) {
   return !!caps && caps.indexOf(capability) >= 0;
 }
 
+// The settings of a definition that cannot be changed here (a read-only session, or a file the editor may not write), in
+// the words the editor uses; the keys and the stored ids are in the tooltips. Its state is in the head of the page, and
+// its actions, steps and subcommands are lists of their own.
+function readOnlyFields(d) {
+  var list = el("dl", { class: "fields" });
+  function add(key, label, value) {
+    if (!value) return;
+    list.appendChild(el("dt", { title: key, text: label }));
+    list.appendChild(typeof value === "string" ? el("dd", { text: value }) : value);
+  }
+  var trigger = state.kind === "triggers" ? d.trigger : null;
+  if (trigger) {
+    var info = trigger.eventInfo || {}, events = trigger.events || [], capabilities = trigger.eventCapabilities || {};
+    var context = triggerExecutionContext(events, trigger.scope, trigger.eventContexts || {});
+    add("on", fieldLabel("on"), el("dd", { title: events.join(", "), text: events.map(function (event) { return tx((info[event] || {}).label || event); }).join("\n") || "—" }));
+    if (triggerRuleApplies(trigger.scopeWhen, events, context, capabilities)) {
+      add("scope", t("ui.renderTriggerSettings.runs"), context === "proxy" ? t("ui.renderTriggerSettings.onceWholeProxy") : t("ui.renderTriggerSettings.eachOnlinePlayer"));
+    }
+    (trigger.fieldSpecs || []).forEach(function (spec) {
+      if (!triggerRuleApplies(spec.when, events, context, capabilities)) return;
+      var value = triggerFieldValue(trigger, spec.key);
+      var conditions = spec.kind === "condition-tree" ? conditionWords(trigger, spec.key, value) : "";
+      add(spec.key, conditions && spec.group ? tx(spec.group) : tx(String(spec.label || spec.key)), conditions || triggerValueWords(spec, value));
+    });
+    (trigger.actionSlots || []).slice(1).forEach(function (slot) {
+      var own = triggerFieldValue(trigger, slot.key);
+      if (Array.isArray(own) && own.length) add(slot.key, tx(slot.label), tn("ui.count.action", own.length));
+    });
+  } else if (d.form) {
+    add("type", fieldLabel("type"), el("dd", { title: d.form.type, text: typeLabel(d.form.type, "commands") }));
+    (d.form.fields || []).forEach(function (spec) {
+      if (spec.key === "type" || spec.key === "enabled" || isListSpec(spec) || !spec.value) return;
+      var value = el("dd", { class: "mono", text: isBooleanSpec(spec) ? t(spec.value === "true" ? "ui.field.yes" : "ui.field.no") : spec.value });
+      if (isLongTextSpec(spec)) {
+        var seen = linePreviewBox();
+        fillLinePreview(seen, spec.value);
+        value.appendChild(seen);
+      }
+      add(spec.key, fieldLabel(spec), value);
+    });
+  } else {
+    (Array.isArray(d.fields) ? d.fields : []).forEach(function (field) { if (field && field.key !== undefined) add(field.key, fieldLabel(field.key), str(field.value, "—")); });
+  }
+  return list;
+}
+
 function renderDetail(d) {
   var enabledKey = definitionKey(state.kind, d.name);
   var hasEnabledOverride = Object.prototype.hasOwnProperty.call(state.enabledOverrides, enabledKey);
@@ -167,12 +213,10 @@ function renderDetail(d) {
   // M36: the head says each thing once. The name; one line with the file and where it came from in words; the switch
   // (or, read-only, the state); and one menu with Rename, Export and Delete. The type is shown by the type picker below.
   var exportKind = state.kind === "triggers" ? "trigger" : "command";
-  var origin = String(d.origin || "unknown");
-  var originWords = { editor: t("ui.detail.origin.editor"), "default": t("ui.detail.origin.default"), manual: t("ui.detail.origin.manual") };
-  var originWord = originWords[origin] || t("ui.detail.origin.unknown");
+  var origin = originWords(d.origin);
   var sub = el("p", { class: "detail-sub" }, [
     el("span", { class: "mono detail-file", text: d.file }),
-    el("span", { class: "detail-origin src-" + cls(origin), title: t("ui.detail.source", { origin: str(d.origin, t("ui.common.unknown")) }), text: originWord })
+    el("span", { class: "detail-origin src-" + origin.id, text: origin.full })
   ]);
   Object.keys(d.textFormats || {}).forEach(function (key) {
     var info = d.textFormats[key] || {};
@@ -180,7 +224,7 @@ function renderDetail(d) {
     if (!format) return;
     // Only a text that mixes two colour formats needs attention here; the others are named beside their field.
     if (format !== "MIXED") return;
-    sub.appendChild(el("span", { class: "detail-format warn", title: diagText(info.text, info.message) || "", text: key + ": " + String(format).toLowerCase() }));
+    sub.appendChild(el("span", { class: "detail-format warn", title: diagText(info.text, info.message) || t("ui.preview.mixed"), text: t("ui.renderDetail.mixedFormats", { field: fieldLabel(key) }) }));
   });
   var headSide = el("div", { class: "detail-head-side" });
   if (d.canEditHere) {
@@ -223,26 +267,8 @@ function renderDetail(d) {
   var editableCommandForm = state.kind === "commands" && d.canEditHere && d.form;
   var sequenceInvocationOnly = !!(editableCommandForm && commandHas(d, "action_list"));
   var editableTriggerSettings = state.kind === "triggers" && d.canEditHere && d.trigger;
-  var editableKeys = Object.create(null);
-  if (editableCommandForm) {
-    (d.form.fields || []).forEach(function (spec) {
-      if (spec && spec.key !== undefined) editableKeys[String(spec.key)] = true;
-    });
-  }
-  if (editableTriggerSettings) {
-    // Keys with their own control (events, scope, the enable switch, each action list) come from the server.
-    (d.trigger.dedicatedFields || []).forEach(function (key) { editableKeys[String(key)] = true; });
-    (d.trigger.shownFields || []).forEach(function (key) { editableKeys[String(key)] = true; });
-  }
-
-  var fields = document.createElement("dl");
-  fields.className = "fields";
-  (Array.isArray(d.fields) ? d.fields : []).forEach(function (field) {
-    if (!field || field.key === undefined || editableKeys[String(field.key)]) return;
-    fields.appendChild(el("dt", { text: String(field.key) }));
-    fields.appendChild(el("dd", { class: "mono", text: str(field.value, "—") }));
-  });
-
+  // The words only help when nothing here is editable; an editor shows the same values as controls.
+  var fields = editableCommandForm || editableTriggerSettings ? null : readOnlyFields(d);
   var hasEditableActions = d.canEditHere &&
     ((state.kind === "commands" && commandHas(d, "action_list")) || state.kind === "triggers");
   // One rail carries every editable part: each part is a stage whose header says what it is set to.
@@ -258,10 +284,9 @@ function renderDetail(d) {
   var definitionPreviewHost = null;
   var commandFormHost = null;
   var triggerSettingsHost = null;
-  var showFieldList = fields.childNodes.length > 0 && !editableCommandForm && !editableTriggerSettings;
+  var showFieldList = !!fields && fields.childNodes.length > 0;
   if (showFieldList || (editableCommandForm && !sequenceInvocationOnly) || editableTriggerSettings) {
     definitionPreviewHost = el("section", { class: "definition-preview" });
-    // The read-only key list only helps when nothing here is editable; an editor shows the same values as controls.
     if (showFieldList) definitionPreviewHost.appendChild(fields);
     if (editableCommandForm && !sequenceInvocationOnly) {
       commandFormHost = el("div", { id: "command-form", class: "editor" });
@@ -339,6 +364,13 @@ function renderDetail(d) {
     stageParent.appendChild(subsStage.root);
     nestedState.subEdit = null;
     loadNested("subcommands");
+  }
+  // Where nothing can be changed they are plain lists; renderNested shows one when there is something in it.
+  if (state.kind === "commands" && !d.canEditHere) {
+    [commandHas(d, "step_list") ? "steps" : null, "subcommands"].filter(Boolean).forEach(function (which) {
+      doesPanel.appendChild(el("section", { class: "timeline", hidden: true }, [el("h3"), el("div", { id: "nested-" + which })]));
+      loadNested(which);
+    });
   }
 
   renderFlow();
@@ -444,24 +476,6 @@ function showDetailTab(key, chosen) {
 function revealDetailNode(node) {
   var panel = node && node.closest ? node.closest(".detail-panel") : null;
   if (panel && panel.hidden) showDetailTab(panel.id.replace("detail-panel-", ""), true);
-}
-
-function displayEnabledValidation(validation) {
-  var host = document.getElementById("enabled-validation");
-  if (!host) return;
-  host.textContent = "";
-  host.className = "validation";
-  if (!validation) return;
-  if (validation.ok && !(validation.warnings > 0)) {
-    host.textContent = t("ui.displayEnabledValidation.draftValid");
-    host.classList.add("ok");
-    return;
-  }
-  host.classList.add(validation.ok ? "warn" : "error");
-  (validation.feedback || []).forEach(function (row) {
-    host.appendChild(el("div", { class: "mono small", text: "[" + row.level + "] " + feedbackDetail(row) }));
-  });
-  if (!(validation.feedback || []).length) host.textContent = (validation.ok ? t("ui.displayEnabledValidation.draftValidWarnings") : t("ui.displayEnabledValidation.draftHasErrors"));
 }
 
 function setDefinitionEnabled(enabled) {

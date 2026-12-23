@@ -108,7 +108,7 @@ function resetBackupSelection() {
 
 function backupsEmptyState() {
    return el("div", { class: "backups-empty" }, [
-      el("p", { class: "state-title", text: t("ui.backupsEmptyState.pickFileSeeHistory") }),
+      el("p", { id: "backups-empty-title", class: "state-title", text: t("ui.backupsEmptyState.pickFileSeeHistory") }),
       el("ul", { class: "backups-empty-notes" }, [
          el("li", { text: t("ui.backupsEmptyState.everyYamlFileKeeps") }),
          el("li", { text: t("ui.backupsEmptyState.selectingVersionOnlyCompares") }),
@@ -299,6 +299,9 @@ function loadBackupGroups(preserveSearch) {
        if (seq !== backupsGroupsSeq || !state.backupsOpen || state.backupsKind !== kind) return;
        clearBackupGroupResults(list);
        renderBackupGroups(list, payload);
+       // With no file in the list there is none to choose: the heading beside it says so.
+       var emptyTitle = document.getElementById("backups-empty-title");
+       if (emptyTitle) emptyTitle.textContent = Number(payload.total) > 0 || (payload.groups || []).length ? t("ui.backupsEmptyState.pickFileSeeHistory") : t("ui.backupsEmptyState.nothingSavedYet");
     }).catch(showError);
 }
 
@@ -447,7 +450,7 @@ function renderBackupList(host, payload) {
       }),
       el("div", { class: "backup-timeline-head-copy" }, [
          el("div", { class: "backup-timeline-title" }, [
-            el("strong", { text: (currentExists ? t("ui.renderBackupList.currentFile") : t("ui.renderBackupList.currentFileMissing")) }),
+            el("strong", { text: t("ui.renderBackupList.currentFile") }),
             el("span", { class: "badge " + (currentExists ? "ok" : "warn"), text: (currentExists ? t("ui.renderBackupList.liveHead") : t("ui.renderBackupList.missing")) })
          ]),
          el("p", { class: "muted small", text: (currentExists ? t("ui.renderBackupList.activeYamlDiskNot") : t("ui.renderBackupList.noLiveYamlFile")) })
@@ -546,7 +549,7 @@ function closeBackupDialog(restoreFocus) {
    var current = backupDialog;
    backupDialog = null;
    document.removeEventListener("keydown", current.onKey);
-   if (current.overlay.parentNode) current.overlay.parentNode.removeChild(current.overlay);
+   dropDialog(current.overlay);
    state.backupsSelected = null;
    state.backupsPreview = null;
    saveWorkspace();
@@ -578,15 +581,10 @@ function openBackupDialog(backup) {
    function onKey(event) {
       if (document.getElementById("confirm-overlay-host")) return; // a nested confirmation owns the keyboard
       if (event.key === "Escape") { event.preventDefault(); closeBackupDialog(true); return; }
-      if (event.key !== "Tab") return;
-      var focusable = Array.prototype.slice.call(dialog.querySelectorAll("button:not(:disabled), [href], input:not(:disabled), [tabindex]:not([tabindex='-1'])"));
-      if (!focusable.length) { event.preventDefault(); return; }
-      var first = focusable[0], last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      keepTabInside(dialog, event);
    }
    document.addEventListener("keydown", onKey);
-   document.body.appendChild(overlay);
+   pushDialog(overlay, function () { closeBackupDialog(true); });
    backupDialog = { overlay: overlay, dialog: dialog, onKey: onKey, previousFocus: previousFocus };
    closeButton.focus();
 }
@@ -629,10 +627,10 @@ function renderBackupPreview(preview) {
    applyPinState(backup.id, !!backup.protectedSnapshot, true);
 
    var status = el("div", { class: "backup-status" });
-   status.appendChild(el("span", { class: "badge pin backup-pin-badge" + (backup.protectedSnapshot ? "" : " hidden"), text: t("ui.renderBackupPreview.pinned") }));
+   status.appendChild(el("span", { class: "badge pin backup-pin-badge" + (backup.protectedSnapshot ? "" : " hidden") }, [backupIcon("star"), el("span", { text: t("ui.renderBackupPreview.pinned") })]));
    status.appendChild(el("span", { class: "badge", text: (preview.operation === "recreate" ? t("ui.renderBackupPreview.recreatesDeletedFile") : t("ui.renderBackupPreview.overwritesCurrentFile")) }));
    status.appendChild(el("span", { class: "badge " + (validation.ok ? "ok" : "warn"), text: validation.ok ? ((Number(validation.warnings) || 0) ? t("ui.backups.validatesWarnings", { count: validation.warnings }) : t("ui.backups.validates")) : t("ui.backups.willBeRefused") }));
-   if (preview.privileged) status.appendChild(el("span", { class: "badge warn", text: t("ui.renderBackupPreview.privilegedAction") }));
+   if (preview.privileged) status.appendChild(el("span", { class: "badge warn", title: t("ui.privileged.hint"), text: t("ui.privileged.badge") }));
    host.appendChild(status);
 
    var meta = el("ul", { class: "backup-meta" });
@@ -642,14 +640,10 @@ function renderBackupPreview(preview) {
    if (backup.unavailableReason) host.appendChild(el("p", { class: "muted small", text: t("ui.renderBackupPreview.restoreUnavailable", { unavailableReason: diagText(backup.unavailableText, backup.unavailableReason) }) }));
    if (preview.privileged) host.appendChild(el("p", { class: "muted small", text: t("ui.renderBackupPreview.snapshotContainsPrivilegedConsole") }));
 
-   if (!validation.ok) {
+   if (!validation.ok || (validation.feedback || []).length) {
       host.appendChild(el("h3", { text: t("ui.renderReview.validation") }));
-      host.appendChild(el("p", { class: "muted", text: t("ui.renderBackupPreview.snapshotDoesNotValidate") }));
-      var problems = el("ul", { class: "backup-validation" });
-      (validation.feedback || []).forEach(function (item) {
-         problems.appendChild(el("li", { class: "muted small", text: str(item.where) + ": " + str(feedbackDetail(item)) }));
-      });
-      host.appendChild(problems);
+      if (!validation.ok) host.appendChild(el("p", { class: "muted", text: t("ui.renderBackupPreview.snapshotDoesNotValidate") }));
+      host.appendChild(renderReviewProblems({ file: backup.targetPath }, validation));
    }
 
    var diffRows = preview.diff || [];
@@ -809,13 +803,9 @@ function renderBackupConsoleHandoff(body) {
    var command = str(body.command, "/velocityconduit weditor restore " + str(body.code, "") + " confirm");
    panel.appendChild(el("h3", { text: t("ui.renderBackupConsoleHandoff.confirmProxyConsole") }));
    panel.appendChild(el("p", { class: "muted", text: serverMessage(body, t("ui.backups.confirmInConsole")) }));
-   panel.appendChild(el("div", { class: "backup-command" }, [
-      el("pre", { class: "mono", text: command }),
-      withIcon(el("button", { type: "button", class: "primary", text: t("ui.renderBackupConsoleHandoff.copy"), onclick: function () { copyText(command); } }), "copy"),
-      copyWithoutSlashButton(command)
-   ]));
-   panel.appendChild(el("div", { class: "backup-wait", role: "status" }, [
-      el("span", { class: "backup-wait-dot", "aria-hidden": "true" }),
+   panel.appendChild(consoleCommandBox(command));
+   panel.appendChild(el("div", { class: "console-wait", role: "status" }, [
+      el("span", { class: "console-wait-dot", "aria-hidden": "true" }),
       el("span", { text: t("ui.renderBackupConsoleHandoff.waitingConfirmationViewUpdates") }),
       el("button", { type: "button", class: "link", text: t("ui.renderBackupConsoleHandoff.checkNow"), onclick: function () { pollBackupRestore(body.code, true); } })
    ]));

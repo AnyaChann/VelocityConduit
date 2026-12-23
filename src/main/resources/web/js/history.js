@@ -61,7 +61,7 @@ function renderHistory(name, body, resp) {
   if (!entries.length) {
     body.appendChild(el("p", { class: "history-empty", text: t("ui.history.empty", { since: historyTime(resp.since) }) }));
     body.appendChild(el("p", { class: "muted small", text: resp.loaded
-      ? t("ui.history.listens", { events: (Array.isArray(resp.events) ? resp.events : []).join(", ") })
+      ? t("ui.history.listens", { events: typeNames(Array.isArray(resp.events) ? resp.events : []) })
       : t("ui.history.notLoaded") }));
     return;
   }
@@ -173,7 +173,7 @@ function historyRow(entry, onPlayer, withTrigger) {
   ];
   if (withTrigger) parts.push(el("span", { class: "history-trigger mono", text: str(entry.trigger, "") }));
   else parts.push(player);
-  parts.push(el("span", { class: "history-event mono muted", text: str(entry.event, "") }));
+  if (entry.event) parts.push(el("span", { class: "history-event muted", title: typeFullName(entry.event, "triggers"), text: typeShortName(entry.event) }));
   if (count > 1) parts.push(el("span", { class: "history-count", text: t("ui.history.repeated", { count: count }) }));
   var row = el("li", { class: "history-row history-" + cls(entry.outcome) }, [el("div", { class: "history-line" }, parts)]);
   var english = entry.message === null || entry.message === undefined ? "" : String(entry.message);

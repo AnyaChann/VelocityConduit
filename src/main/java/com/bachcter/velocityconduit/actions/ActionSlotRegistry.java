@@ -161,13 +161,13 @@ public final class ActionSlotRegistry {
 
       public Builder addBuiltIns() {
          this.add(new Slot(COMMAND_ACTIONS, Owner.COMMAND, "actions", true, false, false, List.of(), List.of(),
-            "Actions", "the ordered actions a sequence command runs"));
+            "Actions", "what the command does"));
          this.add(new Slot(TRIGGER_ACTIONS, Owner.TRIGGER, "actions", true, true, true, TRIGGER_VARIABLES, PROXY_TRIGGER_VARIABLES,
-            "Actions", "what the trigger runs; player or proxy context follows its events and scope"));
+            "Actions", "what the trigger does"));
          this.add(new Slot(TRIGGER_ON_FAILURE, Owner.TRIGGER, "on_failure", false, true, false, withFailure(TRIGGER_VARIABLES), withFailure(PROXY_TRIGGER_VARIABLES),
-            "On failure", "optional: runs when an action of the list fails; can read the failure placeholders"));
+            "On failure", "optional: runs when an action could not do its work, for example because a server is down; its texts can use the failure placeholders"));
          this.add(new Slot(TRIGGER_ON_ERROR, Owner.TRIGGER, "on_error", false, true, false, withFailure(TRIGGER_VARIABLES), withFailure(PROXY_TRIGGER_VARIABLES),
-            "On error", "optional: runs when an action throws; can read the failure placeholders"));
+            "On error", "optional: runs when an action breaks with an error; its texts can use the failure placeholders"));
          return this;
       }
 

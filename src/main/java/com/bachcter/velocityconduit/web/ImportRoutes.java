@@ -161,6 +161,7 @@ final class ImportRoutes {
          out.put("replaced", result.replaced());
          out.put("backups", result.backups());
          out.put("warning", result.warning() == null ? null : result.warning().english());
+         out.put("warningText", result.warning() == null ? null : result.warning().toJson());
          this.owner.send(exchange, 200, out, null);
          return;
       }

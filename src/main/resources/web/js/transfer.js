@@ -44,102 +44,119 @@ function copyExport(params) {
     .catch(function (error) { if (error && error.status === 401) fail(error); else toast(t("ui.export.failed", { message: str(error && error.message) }), "error"); });
 }
 
-function exportSummaryNodes(plan) {
-  var nodes = [];
-  nodes.push(el("p", { class: "export-line", text: t("ui.export.summary", { file: plan.filename, size: formatBytes(plan.size), count: tn("ui.export.definitions", plan.definitions) }) }));
-  if (plan.privileged > 0) nodes.push(el("p", { class: "export-warn", text: tn("ui.export.privileged", plan.privileged) }));
-  if (plan.draftOpen) nodes.push(el("p", { class: "export-warn", text: t("ui.export.draftOpen") }));
-  if (plan.commentsKept === false) nodes.push(el("p", { class: "export-warn", text: t("ui.export.commentsDropped") }));
-  (plan.dangling || []).length && nodes.push(el("p", { class: "export-warn", text: t("ui.export.dangling", { list: plan.dangling.join(", ") }) }));
-  (plan.notes || []).forEach(function (note) { nodes.push(el("p", { class: "muted small", text: diagText(note.text, note.message) })); });
-  return nodes;
+// The file an export makes: its name, what is in it, and for one YAML file a button that copies the text instead. The
+// size is the server's for the whole plan, so it is left out once a trigger has been unticked.
+function exportFileCard(plan, count, whole, copy) {
+  return el("div", { class: "export-file" }, [
+    el("span", { class: "export-file-icon", "aria-hidden": "true" }, [explorerActionIcon(/\.zip$/i.test(plan.filename) ? "archive" : "file")]),
+    el("div", { class: "export-file-text" }, [
+      el("span", { class: "export-line", text: plan.filename }),
+      el("span", { class: "muted small", text: (whole ? formatBytes(plan.size) + " · " : "") + tn("ui.export.definitions", count) })
+    ]),
+    copy
+  ]);
 }
 
 // One dialog for every scope: it asks the server for a plan, shows it, and downloads (or copies) on request. A chain also
-// lets the person untick triggers and choose the direction; the plan is asked again after each change.
+// lets the person untick triggers and choose the direction; the plan is asked again after each change of direction.
 function openExportDialog(base) {
-  var content = el("div", { class: "export-dialog", "aria-live": "polite" });
+  var chain = base.scope === "chain";
   var params = Object.assign({}, base);
   var unticked = Object.create(null);
-  var members = [];
+  var plan = null;
   var seq = 0;
-  var downloadParams = function () {
-    var out = Object.assign({}, params);
-    if (base.scope === "chain") {
-      var keep = members.filter(function (name) { return !unticked[name]; });
-      if (keep.length !== members.length) out.include = keep.join(",");
-    }
-    return out;
-  };
+  var copy = base.scope === "all" ? null : withIcon(el("button", {
+    type: "button", id: "export-copy", class: "link btn-sm", text: t("ui.export.copy"), onclick: function () { copyExport(downloadParams()); }
+  }), "copy");
+  var summary = el("div", { class: "export-summary" });
+  var region = el("div", { class: "export-plan", "aria-live": "polite" });
+  var content = el("div", { class: "export-dialog" }, [chain ? directionField() : null, region]);
 
-  function draw(plan) {
-    content.textContent = "";
-    members = plan.members.map(function (m) { return m.name; });
-    if (base.scope === "chain") {
-      var direction = el("select", { id: "export-direction", "aria-label": t("ui.export.directionLabel") });
-      ["down", "up", "both"].forEach(function (value) {
-        var option = el("option", { value: value, text: t(EXPORT_DIRECTION_KEYS[value]) });
-        if ((params.direction || "down") === value) option.selected = true;
-        direction.appendChild(option);
-      });
-      direction.addEventListener("change", function () { params.direction = direction.value; unticked = Object.create(null); load(); });
-      content.appendChild(el("label", { class: "export-direction", for: "export-direction", text: t("ui.export.directionLabel") + " " }, [direction]));
-      var list = el("ul", { class: "export-members", "aria-label": t("ui.export.members") });
-      plan.members.forEach(function (member, index) {
-        var box = el("input", { type: "checkbox", id: "export-member-" + index, checked: !unticked[member.name], disabled: index === 0 });
-        box.addEventListener("change", function () { if (box.checked) delete unticked[member.name]; else unticked[member.name] = true; refreshSummary(); });
-        list.appendChild(el("li", null, [box, el("label", { for: "export-member-" + index, text: " " + member.name + (member.privileged ? " (!)" : "") })]));
-      });
-      content.appendChild(list);
-    }
-    content.appendChild(el("div", { class: "export-summary" }));
-    if (base.scope !== "all") {
-      content.appendChild(el("button", { type: "button", id: "export-copy", class: "link", text: t("ui.export.copy"), onclick: function () { copyExport(downloadParams()); } }));
-    }
-    refreshSummary(plan);
+  function kept() { return plan.members.filter(function (member) { return !unticked[member.name]; }); }
+
+  function downloadParams() {
+    var out = Object.assign({}, params);
+    if (chain && plan && kept().length !== plan.members.length) out.include = kept().map(function (member) { return member.name; }).join(",");
+    return out;
   }
 
-  var lastPlan = null;
-  function refreshSummary(plan) {
-    if (plan) lastPlan = plan;
-    var host = content.querySelector(".export-summary");
-    if (!host || !lastPlan) return;
-    host.textContent = "";
-    var keep = members.filter(function (name) { return !unticked[name]; });
-    var shown = Object.assign({}, lastPlan, { definitions: base.scope === "chain" ? keep.length : lastPlan.definitions });
-    if (base.scope === "chain") {
-      shown.dangling = [];
-      shown.privileged = lastPlan.members.filter(function (m) { return !unticked[m.name] && m.privileged; }).length;
-    }
-    exportSummaryNodes(shown).forEach(function (node) { host.appendChild(node); });
-    if (base.scope === "chain" && keep.length !== members.length) {
-      host.appendChild(el("p", { class: "muted small", text: t("ui.export.untickedHint") }));
-    }
+  // Which way the chain is followed. The choice stays where it is while the plan for another one is fetched.
+  function directionField() {
+    var select = el("select", { id: "export-direction" });
+    ["down", "up", "both"].forEach(function (value) { select.appendChild(el("option", { value: value, text: t(EXPORT_DIRECTION_KEYS[value]) })); });
+    select.value = params.direction || "down";
+    select.addEventListener("change", function () { params.direction = select.value; unticked = Object.create(null); load(); });
+    return el("div", { class: "dialog-field" }, [el("label", { for: "export-direction", text: t("ui.export.directionLabel") }), select]);
+  }
+
+  function memberRow(member, index) {
+    var box = el("input", { type: "checkbox", id: "export-member-" + index, checked: true, disabled: index === 0 });
+    box.addEventListener("change", function () {
+      if (box.checked) delete unticked[member.name]; else unticked[member.name] = true;
+      drawSummary();
+    });
+    return el("li", null, [box, el("label", { for: "export-member-" + index, text: member.name }),
+      member.privileged ? el("span", { class: "badge warn", title: t("ui.privileged.hint"), text: t("ui.privileged.badge") }) : null]);
+  }
+
+  function drawSummary() {
+    var members = chain ? kept() : plan.members;
+    var whole = members.length === plan.members.length;
+    var privileged = chain ? members.filter(function (member) { return member.privileged; }).length : plan.privileged;
+    summary.textContent = "";
+    summary.appendChild(exportFileCard(plan, chain ? members.length : plan.definitions, whole, copy));
+    if (privileged > 0) summary.appendChild(el("p", { class: "export-warn", text: tn("ui.export.privileged", privileged) }));
+    if (plan.draftOpen) summary.appendChild(el("p", { class: "export-warn", text: t("ui.export.draftOpen") }));
+    if (plan.commentsKept === false) summary.appendChild(el("p", { class: "export-warn", text: t("ui.export.commentsDropped") }));
+    if (!chain && (plan.dangling || []).length) summary.appendChild(el("p", { class: "export-warn", text: t("ui.export.dangling", { list: plan.dangling.join(", ") }) }));
+    (plan.notes || []).forEach(function (note) { summary.appendChild(el("p", { class: "muted small", text: diagText(note.text, note.message) })); });
+    if (!whole) summary.appendChild(el("p", { class: "muted small", text: t("ui.export.untickedHint") }));
+  }
+
+  function draw() {
+    region.textContent = "";
+    if (chain) region.appendChild(el("ul", { class: "export-members", "aria-label": t("ui.export.members") }, plan.members.map(memberRow)));
+    drawSummary();
+    region.appendChild(summary);
+  }
+
+  // There is something to download once a plan is there.
+  function setReady(ready) {
+    var download = document.querySelector("#confirm-overlay-host .confirm-dialog .primary");
+    if (download) download.disabled = !ready;
+    region.classList.toggle("is-loading", !ready && !!plan);
   }
 
   function load() {
     var mine = ++seq;
-    content.textContent = "";
-    content.appendChild(el("p", { class: "muted", text: t("ui.export.preparing") }));
-    api("/api/export/plan?" + exportQuery(params)).then(function (plan) {
-      if (mine === seq) draw(plan);
+    setReady(false);
+    if (!plan) {
+      region.textContent = "";
+      region.appendChild(el("p", { class: "muted", text: t("ui.export.preparing") }));
+    }
+    api("/api/export/plan?" + exportQuery(params)).then(function (next) {
+      if (mine !== seq) return;
+      plan = next;
+      draw();
+      setReady(true);
     }).catch(function (error) {
       if (mine !== seq) return;
       if (error && error.status === 401) { fail(error); return; }
-      content.textContent = "";
-      content.appendChild(el("p", { class: "export-warn", role: "alert", text: t("ui.export.failed", { message: str(error && error.message) }) }));
+      plan = null;
+      setReady(false);
+      region.textContent = "";
+      region.appendChild(el("p", { class: "export-warn", role: "alert", text: t("ui.export.failed", { message: str(error && error.message) }) }));
     });
   }
 
-  showConfirmDialog({
+  var shown = showConfirmDialog({
     title: t(EXPORT_TITLE_KEYS[base.scope], { name: base.name || base.file || "" }),
-    message: "",
     confirmLabel: t("ui.export.download"),
     cancelLabel: t("ui.export.close"),
     content: content,
     onConfirm: function () { downloadExport(downloadParams()); }
   });
-  load();
+  if (shown) load();
 }
 
 // ---- M15b: import ------------------------------------------------------------------------------------
@@ -148,6 +165,7 @@ function openExportDialog(base) {
 var IMPORT_STATUS_KEYS = { "new": "ui.import.status.new", identical: "ui.import.status.identical", conflict: "ui.import.status.conflict", invalid: "ui.import.status.invalid", reserved: "ui.import.status.reserved", badname: "ui.import.status.badname", blocked: "ui.import.status.blocked" };
 var IMPORT_ACTION_KEYS = { skip: "ui.import.action.skip", "import": "ui.import.action.import", replace: "ui.import.action.replace", rename: "ui.import.action.rename" };
 var IMPORT_ALLOWED = { "new": ["import", "skip", "rename"], conflict: ["skip", "replace", "rename"], reserved: ["skip", "rename"], badname: ["skip", "rename"] };
+var IMPORT_COUNT_KEYS = { imported: "ui.import.count.imported", replaced: "ui.import.count.replaced", skipped: "ui.import.count.skipped", privileged: "ui.import.count.privileged" };
 
 function uploadImport(body, name, type) {
   var startedAt = nowMs();
@@ -163,71 +181,182 @@ function uploadImport(body, name, type) {
   }, function () { throw apiError(t("ui.rawApi.cannotReachServerCheck"), 0, "network"); });
 }
 
+// "1 to import · 2 skipped": what there is none of is left out.
+function importTotals(counts) {
+  var parts = Object.keys(IMPORT_COUNT_KEYS).filter(function (key) { return counts[key] > 0; }).map(function (key) { return t(IMPORT_COUNT_KEYS[key], { count: counts[key] }); });
+  if (counts.warnings > 0) parts.push(tn("ui.import.count.warning", counts.warnings));
+  return el("p", { class: "import-totals", text: parts.join(" · ") });
+}
+
+// The files an import writes or has written: a new one or a changed one, and how many definitions go into it.
+function importFiles(files) {
+  return el("ul", { class: "import-files" }, files.map(function (file) {
+    return el("li", null, [
+      el("span", { class: "import-file-icon", "aria-hidden": "true" }, [explorerActionIcon(file.created ? "plus" : "pencil")]),
+      el("span", { class: "import-file-text" }, [
+        el("span", { class: "import-file-path mono", text: file.path }),
+        el("span", { text: t(file.created ? "ui.import.newFile" : "ui.import.changedFile") + (file.definitions ? " · " + tn("ui.export.definitions", file.definitions) : "") })
+      ])
+    ]);
+  }));
+}
+
+// What an item of the upload is: its type or events in words, then its command, or how many actions it has.
+function importItemWords(item) {
+  var ids = typeIds(item.type), trigger = item.kind === "trigger";
+  return el("p", { class: "muted small import-summary" }, [
+    el("span", {
+      title: ids.length ? t(trigger ? "ui.listItem.startsOn" : "ui.listItem.commandType", { list: typeFullNames(ids, trigger ? "triggers" : "commands") }) : null,
+      text: ids.length ? typeNames(ids) : t("ui.listItem.noType")
+    }),
+    item.command || item.actions ? " · " : null,
+    item.command ? el("span", { class: "mono", text: item.command }) : item.actions ? tn("ui.count.action", item.actions) : null
+  ]);
+}
+
 function openImportDialog() {
   if (document.getElementById("import-overlay-host")) return;
   var previousFocus = document.activeElement;
   var plan = null;
   var token = null;
   var codeTimer = null;
+  var choosing = null; // a choice on its way to the server: Review waits for its answer
+  var diffs = Object.create(null); // the differences the person has opened, by item
+  // The body scrolls and is drawn again at every step and choice. The buttons stay below it, so they are always in view
+  // and the click that ends a change (a new name, then Review) is not lost with a button that was just replaced.
   var body = el("div", { class: "import-body" });
+  var foot = el("div", { class: "apply-actions" });
   var title = el("h2", { id: "import-title", text: t("ui.import.title") });
-  var dialog = el("div", { class: "confirm-dialog import-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "import-title" }, [title, body]);
+  var dialog = el("div", { class: "confirm-dialog import-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "import-title" }, [title, body, foot]);
   var overlay = el("div", { id: "import-overlay-host", class: "confirm-overlay" }, [dialog]);
+  var review = el("button", { type: "button", class: "primary", id: "import-review", text: t("ui.import.review"), onclick: askReview });
+  var discard = el("button", { type: "button", class: "link", id: "import-discard", text: t("ui.import.discard"), onclick: function () {
+    api("/api/import/cancel", { method: "POST", body: {} }).then(drawChoose, fail);
+  } });
 
-  function close() {
+  function stopWaiting() {
     if (codeTimer !== null) { clearInterval(codeTimer); codeTimer = null; }
+  }
+  function close() {
+    stopWaiting();
     document.removeEventListener("keydown", onKey);
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    dropDialog(overlay);
     if (previousFocus && document.body.contains(previousFocus) && previousFocus.focus) previousFocus.focus();
   }
-  function onKey(event) { if (event.key === "Escape") { event.preventDefault(); close(); } }
+  function onKey(event) {
+    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    keepTabInside(dialog, event);
+  }
   overlay.addEventListener("click", function (event) { if (event.target === overlay) close(); });
   dialog.addEventListener("click", function (event) { event.stopPropagation(); });
   document.addEventListener("keydown", onKey);
+
+  function closeButton() { return el("button", { type: "button", class: "link", text: t("ui.export.close"), onclick: close }); }
+  function setFoot(buttons) {
+    foot.textContent = "";
+    buttons.forEach(function (button) { foot.appendChild(button); });
+  }
 
   function fail(error) {
     if (error && error.status === 401) { close(); window.fail(error); return; }
     var box = body.querySelector(".import-error");
     if (!box) { box = el("p", { class: "export-warn import-error", role: "alert" }); body.insertBefore(box, body.firstChild); }
     box.textContent = str(error && error.message, t("ui.error.unexpected"));
+    body.scrollTop = 0;
+  }
+
+  // The page draws its own drop-down over a <select>: the focus belongs on the one the person sees.
+  function focusOn(id) {
+    var node = id ? document.getElementById(id + "-control") || document.getElementById(id) : null;
+    if (!node || node.disabled || !dialog.contains(node)) return false;
+    node.focus();
+    return true;
   }
 
   function drawChoose() {
     body.textContent = "";
     plan = null;
     token = null;
-    var file = el("input", { type: "file", id: "import-file", accept: ".yml,.yaml,.zip" });
-    var paste = el("textarea", { id: "import-paste", rows: "6", spellcheck: "false", "aria-label": t("ui.import.pasteLabel") });
+    diffs = Object.create(null);
+    stopWaiting();
+    // The browser's own file button cannot be translated or styled: the input stays for the keyboard and the click, the
+    // page draws the button, and a file can be dropped on the whole box.
+    var file = el("input", { type: "file", id: "import-file", class: "offscreen", accept: ".yml,.yaml,.zip" });
+    var drop = el("div", { class: "import-drop" }, [
+      file, el("label", { class: "import-drop-button", for: "import-file" }, [explorerActionIcon("upload"), el("span", { text: t("ui.import.chooseFile") })]),
+      el("span", { class: "muted small", text: t("ui.import.dropHint") })
+    ]);
+    var paste = el("textarea", { id: "import-paste", rows: "6", spellcheck: "false" });
     var read = el("button", { type: "button", class: "primary", id: "import-read", text: t("ui.import.read") });
     function busy(on) { read.disabled = on; file.disabled = on; paste.disabled = on; }
     function send(data, name, type) {
       busy(true);
       uploadImport(data, name, type).then(function (result) { plan = result; drawPlan(); }, function (error) { busy(false); fail(error); });
     }
-    file.addEventListener("change", function () {
-      var picked = file.files && file.files[0];
-      if (!picked) return;
+    function take(picked) {
+      if (!picked || file.disabled) return;
       picked.arrayBuffer().then(function (buffer) { send(buffer, picked.name, /\.zip$/i.test(picked.name) ? "application/zip" : "application/x-yaml"); });
+    }
+    file.addEventListener("change", function () { take(file.files && file.files[0]); });
+    ["dragenter", "dragover"].forEach(function (type) {
+      drop.addEventListener(type, function (event) { event.preventDefault(); drop.classList.add("is-over"); });
+    });
+    drop.addEventListener("dragleave", function (event) { if (!drop.contains(event.relatedTarget)) drop.classList.remove("is-over"); });
+    drop.addEventListener("drop", function (event) {
+      event.preventDefault();
+      drop.classList.remove("is-over");
+      take(event.dataTransfer && event.dataTransfer.files[0]);
     });
     read.addEventListener("click", function () {
       if (!paste.value.trim()) { fail({ message: t("ui.import.nothingPasted") }); return; }
       send(paste.value, "pasted.yml", "application/x-yaml");
     });
     body.appendChild(el("p", { class: "muted", text: t("ui.import.intro") }));
-    body.appendChild(el("label", { for: "import-file", text: t("ui.import.fileLabel") }));
-    body.appendChild(file);
-    body.appendChild(el("label", { for: "import-paste", text: t("ui.import.pasteLabel") }));
-    body.appendChild(paste);
-    body.appendChild(el("div", { class: "apply-actions" }, [
-      el("button", { type: "button", class: "link", text: t("ui.export.close"), onclick: close }), read
-    ]));
+    body.appendChild(drop);
+    body.appendChild(el("div", { class: "dialog-field" }, [el("label", { for: "import-paste", text: t("ui.import.pasteLabel") }), paste]));
+    setFoot([closeButton(), read]);
     file.focus();
   }
 
   function choose(item, action, name) {
     var entry = { id: item.id, action: action };
     if (name !== undefined) entry.name = name;
-    api("/api/import/resolve", { method: "POST", body: { planId: plan.planId, items: [entry] } }).then(function (next) { plan = next; token = null; drawPlan(); }, fail);
+    choosing = api("/api/import/resolve", { method: "POST", body: { planId: plan.planId, items: [entry] } }).then(function (next) {
+      var asksName = action === "rename" && item.action !== "rename";
+      choosing = null;
+      plan = next;
+      token = null;
+      drawPlan(asksName ? "import-name-" + item.id : null);
+      var input = asksName ? document.getElementById("import-name-" + item.id) : null;
+      if (input) input.select();
+      return true;
+    }, function (error) { choosing = null; fail(error); return false; });
+  }
+
+  function askReview() {
+    Promise.resolve(choosing).then(function (accepted) {
+      if (accepted === false || !plan || !plan.canReview) return null;
+      return api("/api/import/review", { method: "POST", body: { planId: plan.planId } }).then(function (result) { token = result.token; drawReviewed(); });
+    }).catch(fail);
+  }
+
+  // The lines that a replacement changes, under the item; the button opens and closes them.
+  function diffParts(item) {
+    var host = el("pre", { class: "import-diff", id: "import-diff-" + item.id });
+    var button = el("button", { type: "button", class: "link btn-sm", id: "import-show-diff-" + item.id, "aria-controls": host.id });
+    function show(result) {
+      host.textContent = result && !result.available ? t("ui.import.noDiff") : "";
+      if (result && result.available) (result.lines || []).forEach(function (line) { host.appendChild(el("span", { class: "diff-" + (line.op === "+" ? "add" : "del"), text: line.op + " " + line.text + "\n" })); });
+      host.classList.toggle("hidden", !result);
+      button.setAttribute("aria-expanded", String(!!result));
+      button.textContent = t(result ? "ui.import.hideDiff" : "ui.import.showDiff");
+    }
+    button.addEventListener("click", function () {
+      if (diffs[item.id]) { delete diffs[item.id]; show(null); return; }
+      api("/api/import/diff?planId=" + encodeURIComponent(plan.planId) + "&item=" + item.id).then(function (result) { diffs[item.id] = result; show(result); }, fail);
+    });
+    show(diffs[item.id]);
+    return { button: button, host: host };
   }
 
   function itemNode(item) {
@@ -244,74 +373,75 @@ function openImportDialog() {
         choose(item, "rename", current);
       } else choose(item, select.value);
     });
-    var head = el("div", { class: "import-item-head" }, [
-      el("span", { class: "badge import-status-" + item.status, text: t(IMPORT_STATUS_KEYS[item.status] || IMPORT_STATUS_KEYS.invalid) }),
-      el("strong", { text: item.name }),
-      el("span", { class: "muted small", text: item.kind }),
-      item.privileged ? el("span", { class: "badge warn", text: t("ui.import.privilegedBadge") }) : null,
-      el("span", { class: "import-choice" }, [select])
+    var diff = item.status === "conflict" ? diffParts(item) : null;
+    var li = el("li", { class: "import-item", id: "import-item-" + item.id }, [
+      el("div", { class: "import-item-head" }, [
+        el("span", { class: "badge import-status-" + item.status, text: t(IMPORT_STATUS_KEYS[item.status] || IMPORT_STATUS_KEYS.invalid) }),
+        el("strong", { text: item.name }),
+        el("span", { class: "muted small", text: kindWordFor(item.kind) }),
+        item.privileged ? el("span", { class: "badge warn", title: t("ui.privileged.hint"), text: t("ui.privileged.badge") }) : null,
+        el("span", { class: "import-choice" }, [select])
+      ]),
+      item.type || diff ? el("div", { class: "import-item-line" }, [item.type ? importItemWords(item) : null, diff ? diff.button : null]) : null
     ]);
-    var li = el("li", { class: "import-item", id: "import-item-" + item.id }, [head]);
-    if (item.summary) li.appendChild(el("p", { class: "muted small mono import-summary", text: item.summary }));
     if (item.action === "rename") {
       var name = el("input", { type: "text", id: "import-name-" + item.id, value: item.targetName, autocomplete: "off", spellcheck: "false", "aria-label": t("ui.import.newNameFor", { name: item.name }) });
-      var apply = function () { if (name.value && name.value !== item.targetName) choose(item, "rename", name.value); };
-      name.addEventListener("change", apply);
-      li.appendChild(el("div", { class: "import-rename" }, [name]));
+      name.addEventListener("change", function () { if (name.value && name.value !== item.targetName) choose(item, "rename", name.value); });
+      li.appendChild(el("div", { class: "dialog-field import-rename" }, [el("label", { for: name.id, text: t("ui.definitionOps.renameLabel") }), name]));
     }
     item.reasons.concat(item.errors).forEach(function (row) { li.appendChild(el("p", { class: "export-warn", text: diagText(row.text, row.message) })); });
-    item.problems.forEach(function (row) { li.appendChild(el("p", { class: row.level === "ERROR" ? "export-warn import-problem" : "muted small", text: diagText(row.text, row.detail) })); });
-    if (item.status === "conflict") {
-      var diffHost = el("pre", { class: "import-diff hidden", id: "import-diff-" + item.id });
-      li.appendChild(el("button", { type: "button", class: "link", id: "import-show-diff-" + item.id, text: t("ui.import.showDiff"), onclick: function () {
-        if (!diffHost.classList.contains("hidden")) { diffHost.classList.add("hidden"); return; }
-        api("/api/import/diff?planId=" + encodeURIComponent(plan.planId) + "&item=" + item.id).then(function (result) {
-          diffHost.textContent = "";
-          (result.lines || []).forEach(function (line) { diffHost.appendChild(el("span", { class: "diff-" + (line.op === "+" ? "add" : "del"), text: line.op + " " + line.text + "\n" })); });
-          if (!result.available) diffHost.textContent = t("ui.import.noDiff");
-          diffHost.classList.remove("hidden");
-        }, fail);
-      } }));
-      li.appendChild(diffHost);
-    }
+    item.problems.forEach(function (row) { li.appendChild(problemRow(row, [placeWords(row.where)])); });
+    if (diff) li.appendChild(diff.host);
     return li;
   }
 
-  function drawPlan() {
+  // Drawn again after every choice: the focus goes back to where it was, unless the choice asks for something new.
+  function drawPlan(focusId) {
+    var held = focusId || (dialog.contains(document.activeElement) ? document.activeElement.id : "");
     body.textContent = "";
-    var counts = plan.counts;
-    body.appendChild(el("p", { class: "import-totals", text: t("ui.import.counts", { imported: counts.imported, replaced: counts.replaced, skipped: counts.skipped, privileged: counts.privileged, warnings: counts.warnings }) }));
+    body.appendChild(importTotals(plan.counts));
     plan.notes.forEach(function (note) { body.appendChild(el("p", { class: "muted small", text: diagText(note.text, note.message) })); });
     if (plan.block) body.appendChild(el("p", { class: "export-warn", role: "alert", text: diagText(plan.block.text, plan.block.message) }));
-    plan.problems.forEach(function (row) { body.appendChild(el("p", { class: row.level === "ERROR" ? "export-warn" : "muted small", text: diagText(row.text, row.detail) })); });
-    var list = el("ul", { class: "import-items", "aria-label": t("ui.import.itemsLabel") });
-    plan.items.forEach(function (item) { list.appendChild(itemNode(item)); });
-    body.appendChild(list);
-    plan.files.forEach(function (file) {
-      body.appendChild(el("p", { class: "muted small mono", text: t(file.created ? "ui.import.newFile" : "ui.import.changedFile", { path: file.path, count: file.definitions }) }));
-    });
-    var review = el("button", { type: "button", class: "primary", id: "import-review", text: t("ui.import.review"), disabled: !plan.canReview });
-    review.addEventListener("click", function () {
-      api("/api/import/review", { method: "POST", body: { planId: plan.planId } }).then(function (result) { token = result.token; drawReviewed(); }, fail);
-    });
-    body.appendChild(el("div", { class: "apply-actions" }, [
-      el("button", { type: "button", class: "link", id: "import-discard", text: t("ui.import.discard"), onclick: function () { api("/api/import/cancel", { method: "POST", body: {} }).then(drawChoose, fail); } }),
-      el("button", { type: "button", class: "link", text: t("ui.export.close"), onclick: close }),
-      review
-    ]));
-    var first = body.querySelector("select:not(:disabled)") || review;
-    if (first && first.focus) first.focus();
+    plan.problems.forEach(function (row) { body.appendChild(problemRow(row, [row.definition, placeWords(row.where)])); });
+    body.appendChild(el("ul", { class: "import-items", "aria-label": t("ui.import.itemsLabel") }, plan.items.map(itemNode)));
+    if (plan.files.length) body.appendChild(importFiles(plan.files));
+    review.disabled = !plan.canReview;
+    if (!foot.contains(review)) setFoot([discard, closeButton(), review]);
+    decorateAllSelects(body);
+    var first = body.querySelector("select:not(:disabled)");
+    if (!focusOn(held) && !focusOn(first && first.id) && !focusOn("import-review")) focusOn("import-discard");
+  }
+
+  // A plan with console or backend actions: its command is run in the proxy console, and the dialog waits for that.
+  function drawCode(host, result, ask) {
+    var status = el("span", { id: "import-code-status", text: t("ui.import.waitingConsole") });
+    var waiting = el("div", { class: "console-wait", role: "status" }, [el("span", { class: "console-wait-dot", "aria-hidden": "true" }), status]);
+    host.textContent = "";
+    host.appendChild(el("p", { text: t("ui.import.runCommand") }));
+    host.appendChild(consoleCommandBox(result.command, "import-code-command"));
+    host.appendChild(waiting);
+    host.querySelector("button").focus();
+    ask.hidden = true;
+    stopWaiting();
+    codeTimer = setInterval(function () {
+      api("/api/import/apply-code/" + encodeURIComponent(result.code)).then(function (answer) {
+        if (answer.status === "waiting") return;
+        stopWaiting();
+        if (answer.status === "confirmed" && answer.applied) { drawDone(answer); return; }
+        waiting.classList.add("is-over");
+        status.textContent = answer.status === "confirmed" ? diagText(answer.text, answer.message) : t("ui.import.codeExpired");
+        ask.hidden = false;
+        ask.disabled = false;
+      }, function () { /* a missed poll is retried */ });
+    }, 2000);
   }
 
   function drawReviewed() {
+    var back = el("button", { type: "button", class: "link", text: t("ui.import.back"), onclick: function () { drawPlan(); } });
     body.textContent = "";
-    var counts = plan.counts;
     body.appendChild(el("p", { text: t("ui.import.reviewedIntro") }));
-    body.appendChild(el("p", { class: "import-totals", text: t("ui.import.counts", { imported: counts.imported, replaced: counts.replaced, skipped: counts.skipped, privileged: counts.privileged, warnings: counts.warnings }) }));
-    plan.files.forEach(function (file) {
-      body.appendChild(el("p", { class: "muted small mono", text: t(file.created ? "ui.import.newFile" : "ui.import.changedFile", { path: file.path, count: file.definitions }) }));
-    });
-    var back = el("button", { type: "button", class: "link", text: t("ui.import.back"), onclick: drawPlan });
+    body.appendChild(importTotals(plan.counts));
+    body.appendChild(importFiles(plan.files));
     if (plan.privileged) {
       body.appendChild(el("p", { class: "export-warn", text: t("ui.import.needsConsole") }));
       var codeBox = el("div", { id: "import-code-box" });
@@ -319,25 +449,10 @@ function openImportDialog() {
       var getCode = el("button", { type: "button", class: "primary", id: "import-get-code", text: t("ui.import.getCode") });
       getCode.addEventListener("click", function () {
         getCode.disabled = true;
-        api("/api/import/apply-code", { method: "POST", body: { planId: plan.planId } }).then(function (result) {
-          codeBox.textContent = "";
-          codeBox.appendChild(el("p", { text: t("ui.import.runCommand") }));
-          codeBox.appendChild(el("code", { id: "import-code-command", text: result.command }));
-          codeBox.appendChild(withIcon(el("button", { type: "button", class: "link", text: t("gate.reconnect.copy"), onclick: function () { copyText(result.command); } }), "copy"));
-          codeBox.appendChild(copyWithoutSlashButton(result.command));
-          codeBox.appendChild(el("p", { class: "muted small", id: "import-code-status", text: t("ui.import.waitingConsole") }));
-          codeTimer = setInterval(function () {
-            api("/api/import/apply-code/" + encodeURIComponent(result.code)).then(function (status) {
-              if (status.status === "waiting") return;
-              clearInterval(codeTimer);
-              codeTimer = null;
-              if (status.status === "confirmed" && status.applied) drawDone({ created: status.created || [], replaced: status.replaced || [] });
-              else { var line = document.getElementById("import-code-status"); if (line) line.textContent = status.status === "confirmed" ? diagText(status.text, status.message) : t("ui.import.codeExpired"); getCode.disabled = false; }
-            }, function () { /* a missed poll is retried */ });
-          }, 2000);
-        }, function (error) { getCode.disabled = false; fail(error); });
+        api("/api/import/apply-code", { method: "POST", body: { planId: plan.planId } }).then(function (result) { drawCode(codeBox, result, getCode); }, function (error) { getCode.disabled = false; fail(error); });
       });
-      body.appendChild(el("div", { class: "apply-actions" }, [back, getCode]));
+      setFoot([back, getCode]);
+      getCode.focus();
       return;
     }
     var apply = el("button", { type: "button", class: "primary", id: "import-apply", text: t("ui.import.apply") });
@@ -345,25 +460,25 @@ function openImportDialog() {
       apply.disabled = true;
       api("/api/import/apply", { method: "POST", body: { planId: plan.planId, token: token } }).then(drawDone, function (error) { apply.disabled = false; fail(error); });
     });
-    body.appendChild(el("div", { class: "apply-actions" }, [back, apply]));
+    setFoot([back, apply]);
     apply.focus();
   }
 
   function drawDone(result) {
-    if (codeTimer !== null) { clearInterval(codeTimer); codeTimer = null; }
+    var created = result.created || [], replaced = result.replaced || [];
+    stopWaiting();
     body.textContent = "";
-    body.appendChild(el("p", { class: "import-done", role: "status", text: t("ui.import.done", { created: (result.created || []).length, replaced: (result.replaced || []).length }) }));
-    (result.created || []).forEach(function (path) { body.appendChild(el("p", { class: "muted small mono", text: "+ " + path })); });
-    (result.replaced || []).forEach(function (path) { body.appendChild(el("p", { class: "muted small mono", text: "~ " + path })); });
-    if (result.warning) body.appendChild(el("p", { class: "export-warn", text: result.warning }));
+    body.appendChild(el("p", { class: "import-done", role: "status", text: t("ui.import.done", { created: created.length, replaced: replaced.length }) }));
+    body.appendChild(importFiles(created.map(function (path) { return { path: path, created: true }; }).concat(replaced.map(function (path) { return { path: path, created: false }; }))));
+    if (result.warning) body.appendChild(el("p", { class: "export-warn", text: diagText(result.warningText, result.warning) }));
     var done = el("button", { type: "button", class: "primary", id: "import-done", text: t("ui.export.close"), onclick: close });
-    body.appendChild(el("div", { class: "apply-actions" }, [done]));
+    setFoot([done]);
     loadList();
     refreshDetail();
     done.focus();
   }
 
-  document.body.appendChild(overlay);
+  pushDialog(overlay, close);
   // A plan that is already waiting on the server (a reload, another tab) is shown instead of asking for the file again.
   api("/api/import/plan").then(function (result) {
     if (result && result.plan) { plan = result.plan; drawPlan(); } else drawChoose();

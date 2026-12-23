@@ -19,8 +19,7 @@ function restoreValidationMarks() {
       ? [{ definition: name, area: "Trigger settings" }, { definition: name, area: "Review validation" }]
       : [{ definition: name, area: "Review validation" }];
     (body.validation.feedback || []).forEach(function (row) {
-      var level = String(row && row.level || "").toUpperCase();
-      if (level === "WARNING") level = "WARN";
+      var level = validationLevel(row);
       if (level !== "ERROR" && level !== "WARN") return;
       var target = null;
       var used = null;
@@ -45,25 +44,52 @@ function areaLabel(area) {
   return AREA_KEYS[area] ? t(AREA_KEYS[area]) : String(area);
 }
 
+// The place of a problem inside its definition, as the parser writes it ("subcommand stop > action 3"), in the reader's
+// words: what it numbers or names, a list of actions, or a field.
+var PLACE_KEYS = {
+  "subcommand": "ui.place.subcommand", "action": "ui.place.action", "to-run step": "ui.place.step",
+  "condition": "ui.place.condition", "proxy condition": "ui.place.proxyCondition"
+};
+function placeWords(where) {
+  return String(where || "").split(" > ").filter(Boolean).map(function (part) {
+    var numbered = /^(subcommand|action|to-run step|condition|proxy condition) (.+)$/.exec(part);
+    if (numbered) return t(PLACE_KEYS[numbered[1]], { name: numbered[2] });
+    return i18nLookup("registry.slot.trigger_" + part + ".label") === null ? fieldLabel(part) : slotWords(part);
+  }).join(" › ");
+}
+
 function validationLocation(row, context) {
   var parts = [];
   var definition = row && row.definition || context && context.definition || state.detail && state.detail.name || state.selected;
-  var where = row && (row.where || row.route);
+  var where = placeWords(row && (row.where || row.route));
   if (definition) parts.push(String(definition));
-  if (where) parts.push(String(where));
+  if (where) parts.push(where);
   if (context && context.area && !where) parts.push(areaLabel(context.area));
   var file = row && row.file || context && context.file;
   if (file) parts.push(String(file));
   return parts.join(" · ");
 }
 
-function validationMessage(row, context) {
+// "ERROR", "WARN" or whatever else the server names.
+function validationLevel(row) {
   var level = String(row && row.level || "ERROR").toUpperCase();
-  var location = validationLocation(row, context);
+  return level === "WARNING" ? "WARN" : level;
+}
+
+function validationLevelWord(level) {
+  return level === "ERROR" ? t("ui.validation.level.error") : level === "WARN" ? t("ui.validation.level.warn") : t("ui.validation.level.note");
+}
+
+// The problem itself, without the place it starts with (that is shown beside it).
+function problemText(row) {
   var detail = String(row && row.detail ? feedbackDetail(row) : t("ui.validation.failed"));
   var where = row && (row.where || row.route);
-  if (where && detail.indexOf(String(where) + ": ") === 0) detail = detail.slice(String(where).length + 2);
-  return "[" + level + "] " + (location ? location + ": " : "") + detail;
+  return where && detail.indexOf(String(where) + ": ") === 0 ? detail.slice(String(where).length + 2) : detail;
+}
+
+function validationMessage(row, context) {
+  var location = validationLocation(row, context);
+  return (location ? location + ": " : "") + problemText(row);
 }
 
 // M11-T3: the structured field path the parser attached to a problem (for example "command", "on" or
@@ -98,11 +124,12 @@ function validationFieldKey(row) {
   return match ? match[1].toLowerCase() : null;
 }
 
-function findFieldWithin(root, key) {
+// prefix: what an editor puts before a field's key to make the id of its control.
+function findFieldWithin(root, key, prefix) {
   if (!root || !key) return null;
   var fields = root.querySelectorAll("input, select, textarea");
   for (var i = 0; i < fields.length; i++) {
-    if (String(fields[i].id || "").toLowerCase() === "field-" + key) return fields[i];
+    if (String(fields[i].id || "").toLowerCase() === prefix + key) return fields[i];
   }
   return null;
 }
@@ -186,19 +213,19 @@ function findValidationTarget(row, context) {
     if (triggerField) return triggerField;
   }
 
-  // 3. The structured field key, resolved within the editor named by the validation context. Duplicate field IDs
-  // can exist in separate editor panes; document-wide ID/token scans can select a hidden or similarly named field.
+  // 3. The structured field key, resolved within the editor named by the validation context: the command form and the
+  // action form can both have a field of that name, and a scan of the whole page could pick a hidden one.
   if (key) {
     if (context.area === "Command fields") {
-      var commandField = findFieldWithin(document.getElementById("form-fields"), key);
+      var commandField = findFieldWithin(document.getElementById("form-fields"), key, "field-");
       if (commandField) return commandField;
     } else if (context.area === "Action form") {
-      var actionField = findFieldWithin(document.getElementById("action-fields"), key);
+      var actionField = findFieldWithin(document.getElementById("action-fields"), key, "action-field-");
       if (actionField) return actionField;
     } else {
-      var commandCandidate = findFieldWithin(document.getElementById("form-fields"), key);
+      var commandCandidate = findFieldWithin(document.getElementById("form-fields"), key, "field-");
       if (commandCandidate && commandCandidate.getClientRects().length) return commandCandidate;
-      var actionCandidate = findFieldWithin(document.getElementById("action-fields"), key);
+      var actionCandidate = findFieldWithin(document.getElementById("action-fields"), key, "action-field-");
       if (actionCandidate && actionCandidate.getClientRects().length) return actionCandidate;
     }
   }

@@ -1110,7 +1110,7 @@ final class ActionStepRoutes {
       for (ActionTypeRegistry.Field field : fields) {
          shown.add(field.key());
          String value = row.fields().getOrDefault(field.key(), "");
-         source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, field.help(), editPrefix + field.key() + "=", false, list.canEditHere()));
+         source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, Messages.text(source, field.help()), editPrefix + field.key() + "=", false, list.canEditHere()));
       }
 
       for (var extra : row.fields().entrySet()) {

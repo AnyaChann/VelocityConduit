@@ -239,59 +239,59 @@ public final class TriggerSchema {
    private static FieldView presentation(Field field, String when) {
       String key = field.name().toLowerCase(Locale.ROOT);
       return switch (field) {
-         case FROM -> view(key, "From servers", "list", "lobby, limbo", "Optional source servers for a server_switch trigger.",
-            "Where it runs", false, false, when);
-         case TO -> view(key, "To servers", "list", "survival, minigames", "Optional destination servers for a server_switch trigger.",
-            "Where it runs", false, false, when);
+         case FROM -> view(key, "From servers", "list", "lobby, limbo", "The servers the player leaves. Empty: any server.",
+            "Event details", false, false, when);
+         case TO -> view(key, "To servers", "list", "survival, minigames", "The servers the player enters. Empty: any server.",
+            "Event details", false, false, when);
          case COMMANDS -> view(key, "Commands", "list", "spawn, warp *",
             "The commands this trigger reacts to, without '/'. A name matches the command with any arguments; * matches anything. Empty: every command.",
-            "Where it runs", false, false, when);
-         case CANCEL -> view(key, "Stop it", "boolean", null,
+            "Event details", false, false, when);
+         case CANCEL -> view(key, "Stop it from happening", "boolean", null,
             "When the trigger runs, the command or the server move does not happen. Commands with signed arguments (such as /msg) cannot be stopped and still run.",
-            "Where it runs", false, false, when);
+            "Event details", false, false, when);
          case ARGUMENTS -> view(key, "Pass the arguments", "boolean", null,
             "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.",
-            "Where it runs", false, false, when);
+            "Event details", false, false, when);
          case EXTERNAL -> view(key, "Other plugins may start it", "boolean", null,
             "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
-            "Where it runs", false, false, when);
+            "Event details", false, false, when);
          case PACK_STATUS -> view(key, "Answers", "list", "declined, failed",
             "The answers this trigger reacts to: loaded, declined, failed, discarded. Empty: every answer.",
-            "Where it runs", false, false, when);
+            "Event details", false, false, when);
          case CONDITIONS -> view(key, "Player conditions", "condition-tree", null,
-            "Build player filters. Top-level conditions are combined with AND; groups support all, any and not.",
+            "What must be true of the player for the actions to run.",
             "Only when", true, false, when);
          case PROXY_CONDITIONS -> view(key, "Proxy conditions", "condition-tree", null,
-            "Filter proxy-wide runs by online player count, with optional minimum and maximum.",
+            "What must be true of the network for the actions to run, such as how many players are online.",
             "Only when", true, false, when);
          // M17g: the limits are optional and fold away like "Only when"; a group that holds a value opens by itself
          case ONCE -> view(key, "Run once per player", "boolean", null,
-            "When enabled, the trigger runs only once for each player.",
+            "It runs a single time for each player and never again.",
             "Per-player limits", true, false, when);
          case MAX_TIMES -> view(key, "Maximum runs per player", "number", "3",
-            "Optional positive whole-number limit.",
+            "How many times it may run for each player. Empty: no limit.",
             "Per-player limits", true, false, when);
          case COOLDOWN -> view(key, "Cooldown", "text", "30m",
-            "Optional per-player cooldown duration.",
+            "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.",
             "Per-player limits", true, false, when);
          case EVERY -> view(key, "Run interval", "text", "10m",
-            "How often the trigger runs. Accepted range: 5 seconds to 7 days.",
+            "How often it runs, from 5 seconds to 7 days, such as 30s, 10m or 1d.",
             "Timing", false, true, when);
          case START -> view(key, "First run", "select", null,
-            "Controls when the first per-player interval run is scheduled.",
+            "When the first run for a player comes.",
             "Timing", false, false, when,
-            List.of(new Option("", "Default"), new Option("after", "After the interval"), new Option("join", "When the player joins")));
+            List.of(new Option("", "Default: after one interval"), new Option("after", "After one interval"), new Option("join", "When the player joins")));
          case AT -> view(key, "Times of day", "list", "09:00, 18:30",
-            "One or more 24-hour times. Example: 09:00, 18:30.",
+            "One or more times of day, such as 09:00, 18:30.",
             "Timing", false, true, when);
          case DAYS -> view(key, "Days", "list", "mon, tue, wed",
-            "Optional: mon–sun, weekdays, or weekend.",
+            "The days it runs on: mon to sun, weekdays or weekend. Empty: every day.",
             "Timing", false, false, when);
-         case TIMEZONE -> view(key, "Timezone", "text", "Asia/Ho_Chi_Minh",
-            "Optional IANA timezone; the server timezone is used when omitted.",
+         case TIMEZONE -> view(key, "Time zone", "text", "Asia/Ho_Chi_Minh",
+            "An IANA name such as Asia/Ho_Chi_Minh. Empty: the time zone of the proxy's machine.",
             "Timing", false, false, when);
-         case THEN -> view(key, "Then triggers", "list", "after_login, give_reward",
-            "Optional trigger names to start after this trigger's actions.",
+         case THEN -> view(key, "Triggers to start", "list", "after_login, give_reward",
+            "The triggers to start once every action of this one has finished.",
             "After it runs", false, false, when);
          default -> null;
       };
@@ -313,19 +313,19 @@ public final class TriggerSchema {
    }
 
    /** Groups that only exist for some events; the browser shows them right under the event picker. */
-   public static final List<String> EVENT_GROUPS = List.of("Where it runs", "Timing");
+   public static final List<String> EVENT_GROUPS = List.of("Event details", "Timing");
 
    /** The group shown beside the action lists instead of with the settings, because it describes what follows them. */
    public static final String GROUP_AFTER_ACTIONS = "After it runs";
    private static final List<String> GROUP_ORDER = List.of(
-      "Where it runs", "Timing", "Per-player limits", "Only when", GROUP_AFTER_ACTIONS);
+      "Event details", "Timing", "Per-player limits", "Only when", GROUP_AFTER_ACTIONS);
 
    /** One sentence for the browser saying what a settings group is for; {@code ""} for an unknown group. */
    public static String groupHelp(String group) {
       return switch (group) {
-         case "Where it runs" -> "Limit a server_switch trigger to the servers a player leaves or enters.";
-         case "Per-player limits" -> "Stop a trigger from firing too often for the same player.";
-         case "Timing" -> "When an interval or schedule trigger fires.";
+         case "Event details" -> "What the chosen event is about: the servers, the commands or the answers it is limited to.";
+         case "Per-player limits" -> "Keep it from running too often for the same player.";
+         case "Timing" -> "How often it runs, or at which times.";
          case "Only when" -> "Conditions that must be true for the actions to run. If they are not, nothing happens.";
          case "After it runs" -> "Other triggers to start once this trigger's actions have finished.";
          default -> "";

@@ -1216,13 +1216,13 @@ public final class WebServer {
          helpText("help.api.quick6")
       ));
       body.put("sourceLegend", List.of(
-         legend("managed", helpText("help.api.legend1")),
-         legend("default", helpText("help.api.legend2")),
-         legend("manual", helpText("help.api.legend3"))
+         legend(helpText("help.api.source1"), helpText("help.api.legend1")),
+         legend(helpText("help.api.source2"), helpText("help.api.legend2")),
+         legend(helpText("help.api.source3"), helpText("help.api.legend3"))
       ));
       body.put("previewLegend", List.of(
-         legend("STATIC", helpText("help.api.legend4")),
-         legend("NOT_SIMULATED", helpText("help.api.legend5"))
+         legend(helpText("help.api.preview1"), helpText("help.api.legend4")),
+         legend(helpText("help.api.preview2"), helpText("help.api.legend5"))
       ));
       body.put("workflows", List.of(
          helpWorkflow(
@@ -1957,7 +1957,7 @@ public final class WebServer {
       out.put("triggerEvents", this.browser.triggerSchema().eventIds());
       out.put("csrfToken", session.csrfToken());
       out.put("timing", this.timing(session, actor));
-      // The Configs tab's sign-in section: how this page reaches the proxy. Read-only.
+      // The account panel (the name at the top right): how this page reaches the proxy. Read-only.
       Map<String, Object> connection = new LinkedHashMap<>();
       boolean relayed = exchange instanceof TunnelExchange;
       connection.put("via", relayed ? WebConfig.MODE_RELAY : WebConfig.MODE_LOCAL);

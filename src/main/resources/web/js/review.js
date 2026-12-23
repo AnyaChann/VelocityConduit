@@ -228,32 +228,62 @@ function review(quiet) {
 // M19c: the head (title, source, revision) and the diff (semantic changes + exact text diff) are shared between
 // the full Review & apply page and the persistent draft diff panel, so the two can never disagree — not a second
 // implementation of either.
-// The detail head's Export buttons: icon-only, the label as accessible name and the hint as tooltip.
-function exportIconButton(id, iconName, label, hint, onClick) {
-  var button = compactIconButton(iconName, label, onClick);
-  button.id = id;
-  button.title = hint || label;
-  return button;
-}
-
 function renderReviewHead(review) {
   return el("div", { class: "detail-head" }, [
     el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
-    el("span", { class: "badge src-" + cls(review.origin), text: t("ui.detail.source", { origin: str(review.origin, t("ui.common.unknown")) }) }),
-    el("span", { class: "badge", text: t("ui.renderReview.rev", { revision: review.revision }) })
+    el("span", { class: "detail-origin src-" + originWords(review.origin).id, text: originWords(review.origin).full })
   ]);
+}
+
+// One problem in words, "error" or "warn" as a badge before it, and where it is after it.
+function problemRow(row, places) {
+  var level = validationLevel(row), where = places.filter(Boolean).join(" · ");
+  return el("div", { class: "review-problem" }, [
+    el("span", { class: "badge " + (level === "ERROR" ? "err" : level === "WARN" ? "warn" : "off"), text: validationLevelWord(level) }),
+    el("span", { class: "review-problem-text", text: problemText(row) }),
+    where ? el("span", { class: "review-problem-where muted small", text: where }) : null
+  ]);
+}
+
+// What the parser says about the draft; the place of a problem is left out where the head of the review already says it.
+function renderReviewProblems(review, validation) {
+  var rows = validation.feedback || [];
+  var host = el("div", { class: "validation " + (validation.ok ? "ok" : "error") });
+  if (!rows.length) host.appendChild(el("p", { text: validation.ok ? t("ui.renderReview.noProblems") : t("ui.validation.failed") }));
+  rows.forEach(function (row) {
+    host.appendChild(problemRow(row, [row.definition !== review.name && row.definition, placeWords(row.where || row.route), row.file !== review.file && row.file]));
+  });
+  return host;
+}
+
+// "1 added, 2 changed", counted from the changes themselves.
+function reviewCounts(changes) {
+  return [["ADDED", "ui.renderReview.count.added"], ["REMOVED", "ui.renderReview.count.removed"], ["CHANGED", "ui.renderReview.count.changed"]].map(function (kind) {
+    var count = changes.filter(function (change) { return String(change.kind || "CHANGED").toUpperCase() === kind[0]; }).length;
+    return count ? t(kind[1], { count: count }) : "";
+  }).filter(Boolean).join(", ");
+}
+
+// "old → new"; what was added or removed has one side only, so it is that value alone.
+function changeValues(change) {
+  var before = diagText(change.beforeText, change.before), after = diagText(change.afterText, change.after);
+  var kind = String(change.kind || "").toUpperCase();
+  if (kind === "ADDED" && after && !before) return after;
+  if (kind === "REMOVED" && before && !after) return before;
+  return (before || "—") + " → " + (after || "—");
 }
 
 function renderReviewDiff(review) {
   var frag = document.createDocumentFragment();
   var diff = review.diff || { changes: [], lines: [] };
-  frag.appendChild(el("h3", { text: t("ui.renderReview.changes", { summary: (diff.summary || "") }) }));
+  var counts = reviewCounts(diff.changes || []);
+  frag.appendChild(el("h3", { text: counts ? t("ui.renderReview.changes", { counts: counts }) : t("ui.renderReview.changesTitle") }));
   var changes = el("ul", { class: "changes" });
   (diff.changes || []).forEach(function (change) {
     changes.appendChild(el("li", { class: "change-" + cls(str(change.kind, "changed")).toLowerCase() }, [
       el("span", { class: "badge", text: reviewChangeKind(change.kind) }),
       el("span", { class: "mono", text: change.path }),
-      el("span", { class: "muted mono small", text: (diagText(change.beforeText, change.before) || "—") + " → " + (diagText(change.afterText, change.after) || "—") })
+      el("span", { class: "muted mono small", text: changeValues(change) })
     ]));
   });
   if (!(diff.changes || []).length) changes.appendChild(el("li", { class: "muted", text: t("ui.renderReview.noSemanticChanges") }));
@@ -377,18 +407,7 @@ function renderReview(review, quiet) {
 
   var validation = review.validation || { ok: false, feedback: [] };
   host.appendChild(el("h3", { text: t("ui.renderReview.validation") }));
-  var vhost = el("div", { class: "validation " + (validation.ok ? "ok" : "error") });
-  var rows = validation.feedback || [];
-  if (!rows.length) vhost.appendChild(el("div", { text: (validation.ok ? t("ui.renderReview.noParserErrors") : t("ui.renderReview.noDetails")) }));
-  rows.forEach(function (row) {
-    var where = [];
-    if (row.definition) where.push(row.definition);
-    if (row.where) where.push(row.where);
-    if (row.file) where.push(row.file);
-    var prefix = where.length ? " (" + where.join(" · ") + ")" : "";
-    vhost.appendChild(el("div", { class: "mono small", text: "[" + row.level + "] " + feedbackDetail(row) + prefix }));
-  });
-  host.appendChild(vhost);
+  host.appendChild(renderReviewProblems(review, validation));
   if (!quiet) showValidationToasts(validation, { definition: review.name, file: review.file, area: "Review validation", marksOnly: true });
 
   host.appendChild(renderReviewDiff(review));
@@ -424,7 +443,7 @@ function showConfirmDialog(opts) {
   // restoreFocus is also "this was a cancel" (Escape, the backdrop, the cancel button): opts.onCancel hears about it.
   function close(restoreFocus) {
     document.removeEventListener("keydown", handleKeydown);
-    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    dropDialog(overlay);
     if (restoreFocus !== false && previousFocus && document.body.contains(previousFocus)
         && typeof previousFocus.focus === "function") previousFocus.focus();
     if (restoreFocus !== false && typeof opts.onCancel === "function") opts.onCancel();
@@ -436,23 +455,7 @@ function showConfirmDialog(opts) {
       close(true);
       return;
     }
-    if (event.key !== "Tab" || !dialog) return;
-    var focusable = Array.prototype.slice.call(dialog.querySelectorAll(
-      "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
-    ));
-    if (!focusable.length) {
-      event.preventDefault();
-      return;
-    }
-    var first = focusable[0];
-    var last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    keepTabInside(dialog, event);
   }
 
   var cancelButton = el("button", {
@@ -479,9 +482,13 @@ function showConfirmDialog(opts) {
     }
   });
 
+  // points: what will happen, one line each, where a single paragraph would be too much to take in.
   var dialogChildren = [
     el("h2", { id: "confirm-dialog-title", text: opts.title || t("ui.common.confirm") }),
-    el("p", { id: "confirm-dialog-message", text: opts.message || "" })
+    el("div", { id: "confirm-dialog-message" }, [
+      opts.message ? el("p", { text: opts.message }) : null,
+      opts.points ? el("ul", { class: "confirm-points" }, opts.points.map(function (point) { return el("li", { text: point }); })) : null
+    ])
   ];
   if (opts.content) dialogChildren.push(opts.content);
   // extra: a third choice between Cancel and Continue (the draft switch's Discard).
@@ -503,7 +510,7 @@ function showConfirmDialog(opts) {
     if (event.target === overlay) close(true);
   });
   dialog.addEventListener("click", function (event) { event.stopPropagation(); });
-  document.body.appendChild(overlay);
+  pushDialog(overlay, function () { close(true); });
   document.addEventListener("keydown", handleKeydown);
   if (opts.initialFocus && typeof opts.initialFocus.focus === "function") opts.initialFocus.focus();
   else cancelButton.focus();
@@ -677,7 +684,7 @@ function submitApplyRequest(reviewData) {
 
     var warnings = validationWarnings(reviewData.validation);
     var message = t("ui.apply.saved", { target: str(body.target, t("ui.apply.configuration")) });
-    if (warnings.length) message += " " + tn("ui.apply.savedWarnings", warnings.length, { first: feedbackDetail(warnings[0]) });
+    if (warnings.length) message += " " + tn("ui.apply.savedWarnings", warnings.length, { first: [placeWords(warnings[0].where), problemText(warnings[0])].filter(Boolean).join(": ") });
     state.awaitingConsoleApply = false;
     clearRecoveryScope(definitionScope(reviewData.kind || "", reviewData.name || ""));
     state.draft = null;
@@ -850,6 +857,15 @@ function copyWithoutSlashButton(command, buttonClass) {
     type: "button", class: buttonClass || "link", text: t("ui.consoleCopy.withoutSlash"),
     title: bare, onclick: function () { copyText(bare); }
   }), "command");
+}
+
+// A command to run in the proxy console or in chat: all of it in view, then its two copy buttons.
+function consoleCommandBox(command, id) {
+  return el("div", { class: "console-command" }, [
+    el("pre", { class: "mono", id: id, text: command }),
+    withIcon(el("button", { type: "button", class: "primary btn-sm", text: t("ui.renderConsoleConfirm.copyCommand"), onclick: function () { copyText(command); } }), "copy"),
+    copyWithoutSlashButton(command, "link btn-sm")
+  ]);
 }
 
 // navigator.clipboard only exists in secure contexts, so plain-http LAN access needs the textarea fallback.

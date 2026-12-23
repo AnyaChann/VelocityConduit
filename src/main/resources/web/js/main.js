@@ -142,21 +142,21 @@ function bind() {
   document.addEventListener("keydown", function (e) {
     var tag = (e.target && e.target.tagName) || "";
     var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
-    var searchVisible = query.offsetParent !== null && !document.getElementById("confirm-overlay-host");
+    var searchVisible = query.offsetParent !== null;
     // Ctrl/Cmd+S saves the draft (the browser's own "save page" never helps here), even from inside a field.
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === "s" && state.session) {
       e.preventDefault();
-      if (document.getElementById("confirm-overlay-host")) return;
+      if (dialogIsOpen()) return;
       if (state.draft) quickSave();
       else toast(t("ui.quickSave.nothing"), "info");
       return;
     }
-    if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !dialogIsOpen()) {
       var wikiSearch = document.getElementById("wiki-query");
       // the floating Wiki's search takes "/" only while the focus is in that window; elsewhere "/" stays the page's
       var floatWindow = document.getElementById("wiki-float");
       var wikiHere = !wiki.floating || (floatWindow && floatWindow.contains(document.activeElement));
-      if (wikiSearch && wikiHere && wikiSearch.offsetParent !== null && !document.getElementById("confirm-overlay-host")) {
+      if (wikiSearch && wikiHere && wikiSearch.offsetParent !== null) {
         e.preventDefault();
         wikiSearch.focus();
         wikiSearch.select();

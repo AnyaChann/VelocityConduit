@@ -164,7 +164,7 @@ check(!marked(cmd), "6b. per-action diagnostic does not mark a command field");
 
 // 7. sensitive apply uses the in-page modal, not the browser's native confirmation.
 var modalTrigger = d.getElementById("modal-trigger");
-var applyMessage = "This applies the reviewed YAML changes, creates a backup and reloads the configuration. Drafts with privileged console/backend actions may require console confirmation. Continue?";
+var applyMessage = "This draft runs commands as the console or on a backend server, so it is saved from the proxy console. You get a one-time code to run there; the file is backed up first.";
 var continued = 0;
 modalTrigger.focus();
 T.showApplyConfirmation(function () { continued++; });
@@ -172,11 +172,14 @@ var confirmOverlay = d.getElementById("confirm-overlay-host");
 check(!!confirmOverlay && !!confirmOverlay.querySelector('[role="dialog"][aria-modal="true"]')
   && confirmOverlay.textContent.indexOf(applyMessage) >= 0,
   "7. sensitive apply shows the accessible confirmation modal and expected warning");
+check(d.getElementById("list").closest("[inert]") && d.getElementById("detail").closest("[inert]") && !d.getElementById("toasts").closest("[inert]")
+  && !confirmOverlay.closest("[inert]"), "7b. the page behind the modal is held, the messages and the modal are not");
 check(d.activeElement.textContent === "Cancel", "8. modal initially focuses Cancel");
 
 confirmOverlay.querySelector("button").click();
 check(!d.getElementById("confirm-overlay-host") && continued === 0 && d.activeElement === modalTrigger,
   "9. Cancel closes the modal without continuing and restores focus");
+check(!d.querySelector("[inert]"), "9b. and the page is free again");
 
 modalTrigger.focus();
 T.showApplyConfirmation(function () { continued++; });
@@ -292,9 +295,9 @@ commandFolder.querySelector(".explorer-folder-toggle").click();
 check(d.querySelectorAll("#list .explorer-definition .row").length === 3,
   "25. expanding a directory restores its nested YAML definitions");
 
-// 26. Explorer rows keep tags compact: type and enabled state, not a repeated source badge.
+// 26. Explorer rows keep tags compact: the type in words and the enabled state, not a repeated source badge.
 var explorerBadges = d.querySelectorAll("#list .explorer-definition .row .badge");
-check(explorerBadges.length === 6
+check(explorerBadges.length === 3
   && d.querySelectorAll("#list .explorer-definition .row .row-type-tag").length === 3
   && d.querySelectorAll("#list .explorer-definition .row .src-editor, #list .explorer-definition .row .src-default").length === 0,
   "26. Explorer leaves show compact type/state tags and avoid redundant source tags");
@@ -337,8 +340,8 @@ check(dependencyHost.querySelector(".dependency-tree h3").textContent === "Trigg
   && rootChainNodes[1].querySelector(".dependency-target").textContent === "blocked"
   && rootChainNodes[2].querySelector(".dependency-target").textContent === "disabled"
   && rootChainNodes[3].querySelector(".dependency-target").textContent === "after"
-  && rootChainNodes[0].querySelector(".dependency-relation").textContent === "run_trigger · action 1"
-  && rootChainNodes[3].querySelector(".dependency-relation").textContent.indexOf("then · after actions") === 0,
+  && rootChainNodes[0].querySelector(".dependency-relation").textContent === "from action 1"
+  && rootChainNodes[3].querySelector(".dependency-relation").textContent === "after its actions",
   "27. chain renders top-down with ordered run_trigger links and then timing");
 
 // 28-31. the Restore control reflects permission and snapshot state through the real attribute, not disabled="false" (CTE-94).
@@ -426,11 +429,11 @@ setTimeout(function () {
   var disabledNode = nodeNamed("disabled");
   var nestedNode = afterNode && afterNode.querySelector(".dependency-children > .dependency-node");
   check(!!nestedNode && nestedNode.querySelector(".dependency-target").textContent === "nested"
-    && afterNode.querySelector(".dependency-status").textContent === "on: chain",
-    "33. valid chain targets expand into nested Explorer children and show on: chain");
+    && afterNode.querySelector(".dependency-status").textContent === "ready",
+    "33. valid chain targets expand into nested Explorer children and say they are ready");
   var blockedChild = blockedNode && blockedNode.querySelector(".dependency-children > .dependency-node");
-  check(!!blockedNode && blockedNode.querySelector(".dependency-status").textContent.indexOf("missing on: chain") === 0
-    && blockedNode.querySelector(".dependency-status").textContent.indexOf("configuration only") >= 0
+  check(!!blockedNode && blockedNode.querySelector(".dependency-status").textContent.indexOf("not set to start from another trigger") === 0
+    && blockedNode.querySelector(".dependency-status").textContent.indexOf("the chain stops here") >= 0
     && !!blockedChild && blockedChild.querySelector(".dependency-target").textContent === "unreachable",
     "34. a non-chain target is marked as a runtime blocker but its static descendants stay inspectable");
   var disabledChild = disabledNode && disabledNode.querySelector(".dependency-children > .dependency-node");

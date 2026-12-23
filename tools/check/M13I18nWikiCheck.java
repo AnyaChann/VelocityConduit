@@ -384,6 +384,38 @@ public final class M13I18nWikiCheck {
          }
       }
       check(factsWithoutText.isEmpty(), "every condition fact has a name for the dry run" + (factsWithoutText.isEmpty() ? "" : " " + factsWithoutText));
+      // M36e: Weditor's list names a type in a word or two, "ui.typeName." + its id: one for every built-in type and event
+      List<String> typesWithoutName = new java.util.ArrayList<>();
+      List<String> typeIds = new java.util.ArrayList<>(com.bachcter.velocityconduit.types.CommandTypeRegistry.builtIn().ids());
+      typeIds.addAll(com.bachcter.velocityconduit.triggers.TriggerEventRegistry.builtIn().ids());
+      for (String id : typeIds) {
+         String key = "ui.typeName." + id;
+         used.add(key);
+         if (!en.containsKey(key)) {
+            typesWithoutName.add(key);
+         }
+      }
+      check(typesWithoutName.isEmpty(), "every command type and event has a short name for the list" + (typesWithoutName.isEmpty() ? "" : " " + typesWithoutName));
+      // M36e: its forms name a field by "ui.fieldName." + its key (dashes as underscores): one for every field of a command,
+      // an action and a console step, and for the settings of a trigger that are named away from their own form
+      List<String> fieldKeys = new java.util.ArrayList<>(List.of("type", "command", "aliases", "permission", "enabled", "subcommands", "delay",
+         "on", "scope", "on_failure", "on_error"));
+      fieldKeys.addAll(com.bachcter.velocityconduit.editor.StepLists.FIELDS);
+      var commandTypes = com.bachcter.velocityconduit.types.CommandTypeRegistry.builtIn();
+      commandTypes.ids().forEach(id -> commandTypes.find(id).fields().forEach(field -> fieldKeys.add(field.key())));
+      var actionTypes = com.bachcter.velocityconduit.actions.ActionTypeRegistry.builtIn();
+      for (var scope : com.bachcter.velocityconduit.actions.ActionTypeRegistry.Scope.values()) {
+         actionTypes.types(scope).forEach(id -> actionTypes.find(id).fields().forEach(field -> fieldKeys.add(field.key())));
+      }
+      Set<String> namesOfFields = fieldKeys.stream().map(key -> "ui.fieldName." + key.replace('-', '_')).collect(Collectors.toCollection(TreeSet::new));
+      used.addAll(namesOfFields);
+      namesOfFields.removeAll(en.keySet());
+      check(namesOfFields.isEmpty(), "every field of a form has a name in words" + (namesOfFields.isEmpty() ? "" : " " + namesOfFields));
+      // ... and says what a [name:type] of a command takes by "ui.paramType." + the type
+      Set<String> parameterTypes = com.bachcter.velocityconduit.types.CommandParameter.TYPES.stream().map(id -> "ui.paramType." + id).collect(Collectors.toCollection(TreeSet::new));
+      used.addAll(parameterTypes);
+      parameterTypes.removeAll(en.keySet());
+      check(parameterTypes.isEmpty(), "every parameter type of a command is said in words" + (parameterTypes.isEmpty() ? "" : " " + parameterTypes));
       Set<String> unused = new TreeSet<>(en.keySet());
       unused.removeAll(used);
       check(used.size() > 50, "the Weditor uses translation keys (" + used.size() + ")");

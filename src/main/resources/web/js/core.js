@@ -47,11 +47,11 @@ function el(tag, props, children) {
   if (props) {
     Object.keys(props).forEach(function (key) {
       var value = props[key];
+      if (value === null || value === undefined) return;
       if (key === "class") node.className = value;
       else if (key === "text") node.textContent = value;
       else if (key === "onclick") node.addEventListener("click", value);
       else if (key === "dataset") Object.keys(value).forEach(function (d) { node.dataset[d] = value[d]; });
-      else if (value === null || value === undefined) return;
       else if (typeof value === "boolean") {
         var attributeName = key.toLowerCase();
         // Only HTML boolean attributes use presence/absence semantics. ARIA and other attributes need
@@ -273,9 +273,11 @@ function i18nLookup(key) {
 
 function humanizeI18nKey(key) {
   var last = String(key || "").split(".").pop() || "";
-  var words = last.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").toLowerCase();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+  return capitalFirst(last.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").toLowerCase());
 }
+
+// The same words with a capital first letter, for a text that stands as a line of its own.
+function capitalFirst(words) { return words ? words.charAt(0).toUpperCase() + words.slice(1) : ""; }
 
 function formatNumber(value) {
   try { return new Intl.NumberFormat(I18N.locale).format(value); } catch (ignored) { return String(value); }
@@ -301,7 +303,8 @@ function interpolateText(template, params) {
 function t(key, params) {
   var template = i18nLookup(key);
   if (template === null) {
-    if (window.console && console.warn) console.warn("Missing translation: " + key);
+    // before the English messages have loaded every key is missing, and the page is drawn again once they have
+    if (I18N.bundles[DEFAULT_LOCALE] && window.console && console.warn) console.warn("Missing translation: " + key);
     return humanizeI18nKey(key);
   }
   return interpolateText(template, params);
@@ -491,20 +494,12 @@ function initI18n() {
 var LONG_TEXT_KEY = /(^|[-_.])(message|msg|text|title|subtitle|actionbar|motd|reason|line|description|format|prefix|suffix)s?($|[-_.])/i;
 function isLongTextSpec(spec) {
   if (!spec) return false;
-  if (LONG_TEXT_KEY.test(String(spec.key || ""))) return true;
+  if (spec.kind === "MULTILINE_TEXT" || LONG_TEXT_KEY.test(String(spec.key || ""))) return true;
   return /minimessage|chat text|&-code|motd/i.test(String(spec.help || ""));
 }
 // Browsers with CSS field-sizing (Chrome/Edge 123+, Safari 26+) size the textarea to its content natively, including
 // programmatic value changes and the moment the form becomes visible. Everywhere else a JS fallback does the same.
 var NATIVE_FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
-// Long-text fields (message, title, MOTD...) can be tall, so they are listed after every short field; the relative order
-// inside each group is the server's own.
-function orderFieldSpecs(specs) {
-  var list = specs || [];
-  var short = list.filter(function (spec) { return !isLongTextSpec(spec); });
-  var long = list.filter(function (spec) { return isLongTextSpec(spec); });
-  return short.concat(long);
-}
 function autoGrowTextarea(node) {
   if (NATIVE_FIELD_SIZING || !node || node.tagName !== "TEXTAREA") return;
   node.style.height = "auto";
@@ -553,22 +548,30 @@ function syncLinePreview(node) {
   var box = node._linePreview;
   if (!box) {
     if (!node.parentNode) return;
-    box = el("div", { class: "field-linepreview", "aria-hidden": "true" });
+    box = linePreviewBox();
     node.parentNode.insertBefore(box, node.nextSibling);
     node._linePreview = box;
     node._lpSync = linkLinePreviewScroll(node, box);
   }
   node._lpSync.lockBox();
+  fillLinePreview(box, node.value);
+  node._lpSync.align();
+}
+// A text as the player sees it, line by line, in a box of its own; an empty text has no box.
+function linePreviewBox() { return el("div", { class: "field-linepreview", "aria-hidden": "true", "data-caption": t("ui.field.serverView") }); }
+function fillLinePreview(box, text) {
   box.textContent = "";
-  if (!node.value) { box.hidden = true; return; }
-  box.hidden = false;
-  mcParseLines(node.value).forEach(function (segs, i) {
+  box.hidden = !text;
+  if (!text) return;
+  var lines = mcParseLines(text);
+  // One line needs no number.
+  box.classList.toggle("is-single", lines.length === 1);
+  lines.forEach(function (segs, i) {
     var cell = el("span", { class: "lp-t" });
     if (segs.length) mcAppendSegments(cell, segs);
     else cell.textContent = "\u00a0";
     box.appendChild(el("div", { class: "lp-row" }, [el("span", { class: "lp-n", text: String(i + 1) }), cell]));
   });
-  node._lpSync.align();
 }
 function scheduleAutoGrow(node) {
   if (!node || node.tagName !== "TEXTAREA") return;
@@ -576,10 +579,12 @@ function scheduleAutoGrow(node) {
   autoGrowTextarea(node);
   if (window.requestAnimationFrame) window.requestAnimationFrame(function () { syncLinePreview(node); autoGrowTextarea(node); });
 }
-// Build the control for one schema field: a textarea for long text, a plain text input otherwise.
+// Build the control for one schema field: a textarea for long text and for every text that is stored with a line break
+// (a one-line input would join its lines, and saving the form would then store them joined), a plain input otherwise.
 function createFieldControl(spec, props, value) {
   var v = value === undefined || value === null ? "" : String(value);
-  if (!isLongTextSpec(spec)) {
+  if (isBooleanSpec(spec)) return booleanControl(spec, props, v);
+  if (!isLongTextSpec(spec) && !/[\r\n]/.test(v)) {
     if (v !== "") props.value = v;
     return el("input", props);
   }
@@ -610,6 +615,41 @@ window.addEventListener("resize", function () {
   Array.prototype.forEach.call(document.querySelectorAll("textarea.field-textarea"), autoGrowTextarea);
 });
 
+// M36e: a true/false field is picked, not typed: not set (the default), yes or no. A stored text that is neither stays
+// as a choice of its own, so opening the form changes nothing. There is no placeholder to say what the field does, so
+// fieldHint() puts its help under the control.
+function isBooleanSpec(spec) { return !!spec && spec.kind === "BOOLEAN"; }
+// A list of actions or steps: it is edited in a list of its own, never as text.
+function isListSpec(spec) { return !!spec && (spec.kind === "ORDERED_LIST" || spec.kind === "KEYED_STEP_MAP"); }
+
+function booleanControl(spec, props, value) {
+  var choices = [["", t("ui.field.notSet")], ["true", t("ui.field.yes")], ["false", t("ui.field.no")]];
+  if (value !== "" && value !== "true" && value !== "false") choices.push([value, value]);
+  var select = el("select", { id: props.id, title: props.title || null, "aria-required": spec.required ? "true" : null },
+    choices.map(function (choice) { return el("option", { value: choice[0], text: choice[1] }); }));
+  setControlBaseline(select, value);
+  return select;
+}
+
+function fieldHint(spec) {
+  if (!isBooleanSpec(spec) || !spec.help) return null;
+  // The chat editor and the Wiki show the same help, where "(true or false)" says what to write; here the choices do.
+  var text = tx(spec.help).replace(/\s*\(true [^;)]*false\)/i, "").replace(/\(true [^;)]*false;\s*/i, "(");
+  return el("p", { class: "field-hint", text: capitalFirst(text) });
+}
+
+// Sets what a control shows, and makes that its saved value: what it shows afterwards is compared with it.
+function setControlBaseline(control, value) {
+  if (control.tagName === "SELECT") {
+    Array.prototype.forEach.call(control.options, function (option) { option.defaultSelected = option.value === value; });
+    control.value = value;
+    if (control._selectUiSync) control._selectUiSync();
+    return;
+  }
+  control.value = value;
+  control.defaultValue = value;
+}
+
 // The server names a change by its enum (ADDED, REMOVED, CHANGED); the badge says it in the page's language.
 var REVIEW_CHANGE_KINDS = { ADDED: "ui.renderReview.kind.added", REMOVED: "ui.renderReview.kind.removed", CHANGED: "ui.renderReview.kind.changed" };
 function reviewChangeKind(kind) {
@@ -639,8 +679,9 @@ function decorateSelect(select) {
   if (select.getAttribute("aria-label")) trigger.setAttribute("aria-label", select.getAttribute("aria-label"));
   if (select.hasAttribute("required") || select.getAttribute("aria-required") === "true") trigger.setAttribute("aria-required", "true");
 
-  // Keep the visible label associated with the actual, keyboard-accessible control.
-  Array.prototype.forEach.call(parent.querySelectorAll("label[for]"), function (label) {
+  // Keep the visible label associated with the actual, keyboard-accessible control. In a form the label stands beside
+  // the control's own box, not inside it, so the labels the browser knows of are looked at too.
+  Array.prototype.slice.call(parent.querySelectorAll("label[for]")).concat(Array.prototype.slice.call(select.labels || [])).forEach(function (label) {
     if (label.getAttribute("for") === select.id) label.setAttribute("for", triggerId);
   });
   // M25: a select laid out by its parent's flexbox keeps that size: the wrapper takes the select's flex
@@ -665,7 +706,7 @@ function decorateSelect(select) {
     trigger.disabled = !!select.disabled;
     if (select.getAttribute("aria-invalid") === "true") trigger.setAttribute("aria-invalid", "true");
     else trigger.removeAttribute("aria-invalid");
-    trigger.title = selected ? selected.textContent : "";
+    trigger.title = selected ? selected.title || selected.textContent : "";
     if (menu) {
       optionButtons.forEach(function (button, index) {
         var option = select.options[index];
@@ -719,6 +760,8 @@ function decorateSelect(select) {
       event.preventDefault();
       event.stopPropagation();
       closeMenu(true);
+    } else if (event.key === "Tab") {
+      closeMenu(true); // the menu stands at the end of the page: Tab goes on from the control it belongs to
     }
   }
 
@@ -751,7 +794,7 @@ function decorateSelect(select) {
     Array.prototype.forEach.call(select.options, function (option, index) {
       var item = el("button", {
         id: menuId + "-option-" + index, type: "button", class: "select-option",
-        role: "option", "aria-selected": String(index === select.selectedIndex),
+        role: "option", "aria-selected": String(index === select.selectedIndex), title: option.title || null,
         text: option.textContent
       });
       item.disabled = !!option.disabled;
@@ -800,6 +843,55 @@ function decorateSelect(select) {
   select._selectUiSync = sync;
   sync();
   return select;
+}
+
+// ---- Dialogs ----
+// An open dialog holds the page: everything that comes before it (the page, the floating Wiki, a dialog underneath) is
+// inert, so no click, key or screen reader reaches it. The messages stay live, and a list opened in the dialog comes
+// after it. Each entry is { overlay, cancel }; cancel does what Escape does. The last one is on top.
+var openDialogs = [];
+
+function dialogIsOpen() { return openDialogs.length > 0; }
+
+function pushDialog(overlay, cancel) {
+  openDialogs.push({ overlay: overlay, cancel: cancel });
+  document.body.appendChild(overlay);
+  holdPageBehindDialogs();
+}
+
+function dropDialog(overlay) {
+  openDialogs = openDialogs.filter(function (open) { return open.overlay !== overlay; });
+  if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+  holdPageBehindDialogs(); // before the caller gives the focus back: an inert element cannot take it
+}
+
+// The browser's Back closes the dialog on top instead of changing the screen under it. False when none is open.
+function cancelTopDialog() {
+  var top = openDialogs[openDialogs.length - 1];
+  if (top) top.cancel();
+  return !!top;
+}
+
+function holdPageBehindDialogs() {
+  var top = openDialogs.length ? openDialogs[openDialogs.length - 1].overlay : null;
+  Array.prototype.forEach.call(document.body.children, function (node) {
+    if (node.tagName === "SCRIPT" || node.id === "toasts" || node.id === "net-banner") return;
+    if (top && (node.compareDocumentPosition(top) & 4)) node.setAttribute("inert", ""); // 4: the dialog comes after it
+    else node.removeAttribute("inert");
+  });
+}
+
+// Tab and Shift+Tab go round inside an open dialog, and come back into it from anywhere else on the page.
+function keepTabInside(dialog, event) {
+  if (event.key !== "Tab" || !dialog) return;
+  var stops = Array.prototype.filter.call(dialog.querySelectorAll("button, [href], input, select, textarea, [tabindex]"), function (node) {
+    return !node.disabled && node.tabIndex >= 0 && !node.closest("[hidden], .hidden");
+  });
+  if (!stops.length) { event.preventDefault(); return; }
+  var first = stops[0], last = stops[stops.length - 1], active = document.activeElement;
+  if (event.shiftKey ? active !== first && dialog.contains(active) : active !== last && dialog.contains(active)) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
 }
 
 // M25: every <select> on the page is drawn by decorateSelect, so all dropdowns look and open the same way. A select
@@ -961,6 +1053,54 @@ function stateWordFor(value) {
   return str(value, t("ui.common.unknown"));
 }
 
+// ---- M36e: names for ids ----
+// The page says what a thing is in words; the id that the YAML file holds stays in tooltips and small code. An id
+// this page has no words for (another plugin's event, a typing mistake in the file) is shown as it is written,
+// without its underscores.
+// A command type or an event in a word or two, for a list: "First join".
+function typeShortName(id) {
+  var text = i18nLookup("ui.typeName." + id);
+  return text === null ? String(id).replace(/_+/g, " ") : text;
+}
+
+// Its name in the pickers and the Wiki: "A player joins for the first time".
+function typeLabel(id, kind) {
+  var text = i18nLookup("registry." + (kind === "triggers" ? "event." : "commandType.") + id + ".label");
+  return text === null ? typeShortName(id) : text;
+}
+
+// The same with the id, for a tooltip.
+function typeFullName(id, kind) { return typeLabel(id, kind) + " (" + id + ")"; }
+
+// The ids in what the server sends as a type: one for a command, one or more events for a trigger, "?" for none.
+function typeIds(text) { return String(text || "").split(/[\s,]+/).filter(function (id) { return id && id !== "?"; }); }
+
+function typeNames(ids, separator) { return (ids || []).map(typeShortName).join(separator || ", "); }
+
+function typeFullNames(ids, kind) { return (ids || []).map(function (id) { return typeFullName(id, kind); }).join(", "); }
+
+// An action's kind in words: the list's own label for it, else the registry's; "Wait" for a bare pause.
+function actionTypeWords(type, info) {
+  if (info && info.label) return tx(info.label);
+  var text = type ? i18nLookup("registry.actionType." + type + ".label") : null;
+  return text === null ? fieldLabel(type || "delay") : text;
+}
+
+// A form field's name, from its key or its spec: the schema's own label when it has one, the page's words for the key,
+// a trigger setting's label, else the key read as words ("max-uses" is "Max uses").
+function fieldLabel(field) {
+  var spec = field && typeof field === "object" ? field : null;
+  var key = String((spec ? spec.key : field) || "");
+  if (spec && spec.label) return tx(String(spec.label));
+  var text = i18nLookup("ui.fieldName." + key.replace(/-/g, "_"));
+  if (text === null) text = i18nLookup("registry.triggerField." + key + ".label");
+  return text === null ? fieldWords(key) : text;
+}
+
+function fieldWords(key) {
+  return capitalFirst(String(key || "").replace(/[-_]+/g, " ").trim()) || String(key || "");
+}
+
 function noteDraftConflict(error) {
   var body = error && error.status === 409 && error.body && typeof error.body === "object" ? error.body : null;
   if (!body) return;
@@ -994,10 +1134,20 @@ function cls(v) { return String(v || "unknown").replace(/[^a-z0-9-]/gi, "") || "
 // browser: the server mints a one-time code and the operator confirms it in the proxy console/chat. This view refreshes
 // its file tree and definition list only from the authoritative restore result.
 
+// Dates are written in the page's language, in the browser's own form of it when it has one (en-GB rather than en-US).
+function dateLocale() {
+   var own = I18N.locale.split("-")[0];
+   var listed = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+   for (var i = 0; i < listed.length; i++) {
+      if (String(listed[i] || "").toLowerCase().split("-")[0] === own) return listed[i];
+   }
+   return I18N.locale;
+}
+
 function formatStamp(ms) {
    var value = Number(ms);
    if (!isFinite(value) || value <= 0) return t("ui.formatStamp.unknownTime");
-   try { return new Date(value).toLocaleString(); } catch (e) { return String(ms); }
+   try { return new Date(value).toLocaleString(dateLocale()); } catch (e) { return String(ms); }
 }
 
 function formatBytes(size) {
@@ -1028,7 +1178,7 @@ function formatRelative(ms) {
 function formatClock(ms) {
    var value = Number(ms);
    if (!isFinite(value) || value <= 0) return t("ui.formatStamp.unknownTime");
-   try { return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return String(ms); }
+   try { return new Date(value).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch (e) { return String(ms); }
 }
 
 function backupDayKey(ms) {
@@ -1048,6 +1198,6 @@ function formatDayLabel(ms) {
    if (diff === 0) return t("ui.formatDayLabel.today");
    if (diff === 1) return t("ui.formatDayLabel.yesterday");
    try {
-      return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+      return d.toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
    } catch (e) { return d.toDateString(); }
 }

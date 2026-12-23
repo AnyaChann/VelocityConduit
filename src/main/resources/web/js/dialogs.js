@@ -23,9 +23,11 @@ function helpT(text) {
 
 function helpPanel(help) {
   var wrap = el("div", { class: "help-panel" });
+  // A sentence of the guide is drawn like the Wiki's other pages: **a name on the page**, `a command`.
+  function sentence(tag, text, attrs) { return renderWikiInline(helpT(text), el(tag, attrs || null)); }
   wrap.appendChild(el("h3", { text: t("help.quickStart") }));
   var steps = el("ol", { class: "help-steps" });
-  (help.quickStart || []).forEach(function (step) { steps.appendChild(el("li", { text: helpT(step) })); });
+  (help.quickStart || []).forEach(function (step) { steps.appendChild(sentence("li", step)); });
   wrap.appendChild(steps);
 
   if ((help.workflows || []).length) wrap.appendChild(el("h3", { text: t("help.howTo") }));
@@ -33,35 +35,42 @@ function helpPanel(help) {
   (help.workflows || []).forEach(function (workflow) {
     var card = el("section", { class: "help-card" });
     card.appendChild(el("h4", { text: workflow.title ? helpT(workflow.title) : t("help.workflow") }));
-    if (workflow.description) card.appendChild(el("p", { class: "muted", text: helpT(workflow.description) }));
+    if (workflow.description) card.appendChild(sentence("p", workflow.description, { class: "muted" }));
     var list = el("ol", { class: "help-workflow-steps" });
-    (workflow.steps || []).forEach(function (step) { list.appendChild(el("li", { text: helpT(step) })); });
+    (workflow.steps || []).forEach(function (step) { list.appendChild(sentence("li", step)); });
     card.appendChild(list);
     workflows.appendChild(card);
   });
   wrap.appendChild(workflows);
 
+  if ((help.troubleshooting || []).length) {
+    wrap.appendChild(el("h3", { text: t("help.commonIssues") }));
+    var issues = el("dl", { class: "help-issues" });
+    help.troubleshooting.forEach(function (row) {
+      issues.appendChild(el("div", null, [el("dt", { text: helpT(row.label) }), sentence("dd", row.text)]));
+    });
+    wrap.appendChild(issues);
+  }
+
+  // the tags of a file or of the preview, all in one column beside what they mean
   function legendBlock(title, rows) {
     if (!rows || !rows.length) return;
     wrap.appendChild(el("h3", { text: title }));
-    var list = el("ul", { class: "help-legend" });
-    (rows || []).forEach(function (row) {
-      list.appendChild(el("li", null, [
-        el("span", { class: "badge", text: helpT(row.label) }),
-        el("span", { text: helpT(row.text) })
-      ]));
+    var list = el("dl", { class: "help-legend" });
+    rows.forEach(function (row) {
+      list.appendChild(el("dt", null, [el("span", { class: "badge", text: helpT(row.label) })]));
+      list.appendChild(sentence("dd", row.text));
     });
     wrap.appendChild(list);
   }
 
-  legendBlock(t("help.commonIssues"), help.troubleshooting);
   legendBlock(t("help.sources"), help.sourceLegend);
   legendBlock(t("help.previewResults"), help.previewLegend);
 
   if ((help.safety || []).length) {
     wrap.appendChild(el("h3", { text: t("help.safety") }));
     var notes = el("ul", { class: "help-notes" });
-    help.safety.forEach(function (note) { notes.appendChild(el("li", { class: "muted", text: helpT(note) })); });
+    help.safety.forEach(function (note) { notes.appendChild(sentence("li", note)); });
     wrap.appendChild(notes);
   }
   return wrap;
@@ -73,11 +82,10 @@ function showFileNameDialog(opts) {
     id: "yaml-file-name",
     maxlength: "69",
     autocomplete: "off",
-    placeholder: t("ui.showFileNameDialog.sharedYml"),
-    "aria-label": t("ui.showFileNameDialog.yamlFilename")
+    placeholder: t("ui.showFileNameDialog.sharedYml")
   });
   input.value = opts.initialValue || "";
-  var content = el("div", { class: "file-name-dialog-field" }, [
+  var content = el("div", { class: "dialog-field" }, [
     el("label", { text: t("ui.showFileNameDialog.filename"), for: "yaml-file-name" }),
     input,
     el("p", { class: "muted small", text: t("ui.showFileNameDialog.useLettersDigitsYml") })
@@ -108,7 +116,7 @@ function openCreateFileDialog() {
   if (!state.canEdit || state.helpOpen) return;
   showFileNameDialog({
     title: t("ui.openCreateFileDialog.createYamlFile"),
-    message: t("ui.openCreateFileDialog.createEmptySourceFile", { kind: state.kind }),
+    message: t("ui.openCreateFileDialog.createEmptySourceFile", { folder: state.kind }),
     confirmLabel: t("ui.openCreateFileDialog.createFile"),
     onSubmit: function (name) {
       api("/api/" + state.kind + "/files", { method: "POST", body: { name: name } }).then(function (body) {
@@ -131,7 +139,7 @@ function openRenameDefinitionDialog(detail) {
   var input = el("input", { type: "text", id: "rename-definition-name", maxlength: "64", autocomplete: "off", "aria-label": t("ui.definitionOps.renameLabel") });
   input.value = detail.name;
   var error = el("p", { id: "rename-definition-error", class: "validation error hidden", role: "alert" });
-  var content = el("div", { class: "file-name-dialog-field" }, [
+  var content = el("div", { class: "dialog-field" }, [
     el("label", { text: t("ui.definitionOps.renameLabel"), for: "rename-definition-name" }),
     input,
     el("p", { class: "muted small", text: t("ui.definitionOps.renameUse") }),
@@ -205,11 +213,10 @@ function stageDefinitionChange(detail, op, body, close, fail) {
 
 function openRenameFileDialog(file) {
   if (!state.canEdit || state.helpOpen || !file || !file.name) return;
-  var sensitive = file.origin === "default" || file.origin === "manual";
   showFileNameDialog({
-    title: t("ui.openRenameFileDialog.renameYamlFile"),
-    message: (sensitive ? t("ui.files.renameSensitive", { origin: file.origin }) + " " : "")
-      + t("ui.files.renameConfirm", { file: file.name }),
+    title: t("ui.openRenameFileDialog.renameYamlFile", { file: file.name }),
+    // the plugin knows its own file by its name alone, so the renamed one counts as written by hand
+    message: t("ui.files.renameConfirm") + (file.origin === "default" ? " " + t("ui.files.renameDefault") : ""),
     initialValue: file.name,
     confirmLabel: t("ui.openRenameFileDialog.renameFile"),
     onSubmit: function (name) {
@@ -234,11 +241,15 @@ function openRenameFileDialog(file) {
 
 function confirmDeleteFile(file) {
   if (!state.canEdit || state.helpOpen || !file || !file.name) return;
-  var sensitive = file.origin === "default" || file.origin === "manual";
+  var count = Number(file.definitions || 0);
   showConfirmDialog({
-    title: t("ui.confirmDeleteFile.deleteYamlFile"),
-    message: (sensitive ? t("ui.files.deleteSensitive", { origin: file.origin }) + " " : "")
-      + t("ui.files.deleteConfirm", { file: file.path, count: Number(file.definitions || 0) }),
+    title: t("ui.confirmDeleteFile.deleteYamlFile", { file: file.name }),
+    points: [
+      count ? tn("ui.files.deleteConfirm", count) : t("ui.files.deleteEmpty"),
+      t("ui.files.deleteBackup"),
+      state.files.length === 1 ? t("ui.files.deleteLast") : "",
+      file.origin === "editor" ? "" : t("ui.files.deleteSensitive")
+    ].filter(Boolean),
     confirmLabel: t("ui.confirmDeleteFile.deleteFile"),
     danger: true,
     onConfirm: function () {
@@ -293,7 +304,7 @@ function buildAddDialog() {
   var isTrigger = kind === "triggers";
   var form = el("div", { class: "add-dialog-fields" });
 
-  var nameInput = el("input", { id: "add-name", type: "text", placeholder: t("ui.subcommandEditor.nameLettersDigits"), autocomplete: "off", maxlength: "64" });
+  var nameInput = el("input", { id: "add-name", type: "text", placeholder: t("ui.definitionOps.renameUse"), autocomplete: "off", maxlength: "64" });
   form.appendChild(el("label", { text: t("ui.buildAddDialog.name"), for: "add-name" }));
   form.appendChild(nameInput);
 
@@ -315,7 +326,7 @@ function buildAddDialog() {
   (state.files || []).forEach(function (file) {
     targetFileSelect.appendChild(el("option", {
       value: file.name,
-      text: file.name + " · " + str(file.origin, "source")
+      text: file.name + " · " + originWords(file.origin).brief
     }));
   });
   if (state.files.length) {
@@ -328,7 +339,6 @@ function buildAddDialog() {
   }
   form.appendChild(el("label", { text: t("ui.buildAddDialog.yamlFile"), for: "add-target-file" }));
   form.appendChild(targetFileSelect);
-  form.appendChild(el("p", { class: "muted small", text: t("ui.buildAddDialog.newDefinitionWillAdded") }));
   targetFileSelect.addEventListener("change", function () {
     state.targetFileName = targetFileSelect.value || null;
     renderList(state.listBody);
@@ -338,7 +348,7 @@ function buildAddDialog() {
   var eventSelect = null;
   if (isTrigger) {
     eventSelect = el("select", { id: "add-event" });
-    (state.triggerEvents || []).forEach(function (event) { eventSelect.appendChild(el("option", { value: event, text: event })); });
+    (state.triggerEvents || []).forEach(function (event) { eventSelect.appendChild(el("option", { value: event, text: typeLabel(event, "triggers") })); });
     form.appendChild(el("label", { text: t("ui.buildAddDialog.startingEvent"), for: "add-event" }));
     form.appendChild(eventSelect);
     form.appendChild(el("p", { class: "muted small", text: t("ui.buildAddDialog.scopeConditionsHandlersEdited") }));
@@ -379,7 +389,7 @@ function showAddError(message, targetId) {
   if (err) { err.textContent = ""; err.classList.add("hidden"); }
   var target = document.getElementById(targetId || "add-name");
   if (target) markValidationTarget(target, "ERROR");
-  toast(t("ui.showAddError.createDefinition", { message: message }), "error", target ? function () {
+  toast(message, "error", target ? function () {
     focusValidationTarget(target, { targetId: targetId || "add-name" });
   } : null, "validation", target ? target.id : null);
 }
@@ -417,7 +427,11 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
 // M36: a short menu of actions behind one button (the "more" button beside a definition's switch). The button says
 // whether the menu is open; the arrow keys, Home and End move between items, Esc closes it and gives focus back, and a
 // click outside closes it. Each item is { id, icon, label, hint, danger, onSelect }; a null item is skipped.
-function actionMenu(id, label, items) {
+// floating: the list is drawn over the page, at the button's place. A button in a box that scrolls (a file's row in the
+// list pane) needs it, as the box would cut a list inside it off.
+var openFloatingMenu = null; // closes the one that is open; the box can be rebuilt while its menu shows
+
+function actionMenu(id, label, items, floating) {
   var wrap = el("div", { class: "action-menu" });
   var trigger = el("button", {
     type: "button", id: id, class: "link icon-btn action-menu-button", title: label, "aria-label": label,
@@ -435,9 +449,27 @@ function actionMenu(id, label, items) {
     menu.appendChild(entry);
   });
   function entries() { return Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]:not(:disabled)")); }
-  function outside(event) { if (!wrap.contains(event.target)) close(false); }
+  function outside(event) { if (!wrap.contains(event.target) && !menu.contains(event.target)) close(false); }
+  function dismiss() { close(true); }
+  function place() {
+    var box = trigger.getBoundingClientRect();
+    var height = menu.offsetHeight, below = window.innerHeight - box.bottom;
+    var above = below < height + 12 && box.top > below;
+    menu.style.top = Math.max(8, above ? box.top - height - 4 : box.bottom + 4) + "px";
+    menu.style.left = Math.max(8, Math.min(box.right, document.body.clientWidth - 8) - menu.offsetWidth) + "px";
+  }
   function open(focusIndex) {
+    if (floating) {
+      if (openFloatingMenu) openFloatingMenu();
+      document.body.appendChild(menu);
+    }
     menu.hidden = false;
+    if (floating) {
+      place();
+      openFloatingMenu = function () { close(false); };
+      window.addEventListener("scroll", dismiss, true);
+      window.addEventListener("resize", dismiss);
+    }
     trigger.setAttribute("aria-expanded", "true");
     wrap.classList.add("open");
     document.addEventListener("mousedown", outside, true);
@@ -450,7 +482,13 @@ function actionMenu(id, label, items) {
     trigger.setAttribute("aria-expanded", "false");
     wrap.classList.remove("open");
     document.removeEventListener("mousedown", outside, true);
-    if (refocus) trigger.focus();
+    if (floating) {
+      openFloatingMenu = null;
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    }
+    if (refocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+    if (floating && menu.parentNode) menu.parentNode.removeChild(menu);
   }
   trigger.addEventListener("click", function () { if (menu.hidden) open(0); else close(true); });
   trigger.addEventListener("keydown", function (event) {
@@ -468,6 +506,6 @@ function actionMenu(id, label, items) {
     else if (event.key === "Tab") close(false);
   });
   wrap.appendChild(trigger);
-  wrap.appendChild(menu);
+  if (floating) menu.classList.add("floating"); else wrap.appendChild(menu);
   return wrap;
 }

@@ -50,10 +50,16 @@ function dryRunField(label, control, hint) {
 function renderDryRunForm(d, body) {
   body.textContent = "";
   body.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.intro") }));
+  var callers = el("div", { id: "dryrun-callers", class: "dryrun-callers", hidden: true });
+  body.appendChild(callers);
   var events = dryRunEvents(d);
   var event = el("select", { id: "dryrun-event" });
-  events.forEach(function (id) { event.appendChild(el("option", { value: id, text: id })); });
+  events.forEach(function (id) { event.appendChild(el("option", { value: id, text: typeLabel(id, "triggers") })); });
   event.appendChild(el("option", { value: "", text: t("ui.dryRun.noEvent") }));
+  // An event a dry run can assume comes first; "only when another trigger starts it" starts nothing by itself.
+  var capabilities = (d.trigger && d.trigger.eventCapabilities) || {};
+  var starting = events.filter(function (id) { return !capabilities[id] || capabilities[id].indexOf("event_source") >= 0; });
+  if (starting.length) event.value = starting[0];
   var player = el("input", { id: "dryrun-player", type: "text", maxlength: "32", autocomplete: "off", list: "dryrun-players", placeholder: t("ui.dryRun.playerPlaceholder") });
   var players = el("datalist", { id: "dryrun-players" });
   var server = el("input", { id: "dryrun-server", type: "text", maxlength: "64", autocomplete: "off", list: "dryrun-servers", placeholder: t("ui.dryRun.serverPlaceholder") });
@@ -93,7 +99,7 @@ function renderDryRunForm(d, body) {
       dryRunField(t("ui.dryRun.auth"), auth),
       dryRunField(t("ui.dryRun.online"), online)
     ]),
-    el("label", { class: "dryrun-check", for: "dryrun-firstjoin" }, [firstJoin, el("span", { text: t("ui.dryRun.firstJoin") })]),
+    el("label", { class: "dryrun-tick", for: "dryrun-firstjoin" }, [firstJoin, el("span", { text: t("ui.dryRun.firstJoin") })]),
     firstJoinHint
   ]);
   var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
@@ -126,6 +132,28 @@ function renderDryRunForm(d, body) {
   body.appendChild(servers);
   body.appendChild(el("div", { class: "dryrun-actions" }, [run]));
   body.appendChild(result);
+  renderDryRunCallers(d, callers);
+}
+
+// M36e: a trigger that only another one starts says so above the form, with a way to each trigger that starts it: the dry
+// run of that one shows the whole chain. Who they are is known once the chain is loaded, and flow.js calls this again.
+function renderDryRunCallers(d, place) {
+  var host = place || document.getElementById("dryrun-callers");
+  if (!host || !d) return;
+  var capabilities = (d.trigger && d.trigger.eventCapabilities) || {};
+  var events = dryRunEvents(d);
+  var graph = state.chainGraph && state.chainGraph.name === d.name ? state.chainGraph : null;
+  var names = [];
+  ((graph && graph.incoming[d.name]) || []).forEach(function (entry) { if (names.indexOf(entry.from) < 0) names.push(entry.from); });
+  host.textContent = "";
+  host.hidden = !events.length || !names.length
+    || events.some(function (id) { return !capabilities[id] || capabilities[id].indexOf("event_source") >= 0; });
+  if (host.hidden) return;
+  host.appendChild(el("p", { text: t("ui.dryRun.startedBy") }));
+  host.appendChild(el("ul", { class: "flow-links" }, names.map(function (name) {
+    return el("li", {}, [el("button", { type: "button", class: "flow-chip flow-link", title: t("ui.flowTriggerStages.open", { from: name }), text: name,
+      onclick: function () { navigateToDefinition("triggers", name); } })]);
+  })));
 }
 
 // M31: whose permissions to assume, as a choice: none (an ordinary player), every one ("*", like an admin), or a
@@ -223,54 +251,229 @@ function renderCommandDryRunForm(d, body) {
   body.appendChild(result);
 }
 
-// Named in full so the language check can see each key is used.
-function dryRunStateWord(stateName) {
-  if (stateName === "PASS") return t("ui.dryRun.state.pass");
-  if (stateName === "FAIL") return t("ui.dryRun.state.fail");
-  if (stateName === "UNKNOWN") return t("ui.dryRun.state.unknown");
-  if (stateName === "NOT_SIMULATED") return t("ui.dryRun.state.notSimulated");
-  if (stateName === "UNDETERMINED") return t("ui.dryRun.state.undetermined");
-  if (stateName === "WOULD_EXECUTE") return t("ui.dryRun.state.wouldRun");
-  return "";
+// ---- the result ----
+// M36e: one card. At the top the verdict; under it the checks, each with a mark; then what it would do, in rows that read
+// like the editor's own (a trigger it starts is indented under its row), and the notes. The words are the page's own,
+// chosen by the key of each line; a line whose key is not known here is shown in the server's words.
+function dryRunParam(line, name) {
+  var params = line.text && line.text.params;
+  var value = params ? params[name] : null;
+  if (value === null || value === undefined) return "";
+  return typeof value === "object" ? renderServerText(value) || "" : String(value);
 }
 
-var DRY_RUN_BADGE = { PASS: "ok", FAIL: "err", UNKNOWN: "warn", NOT_SIMULATED: "warn", UNDETERMINED: "warn", WOULD_EXECUTE: "ok" };
+// The server's traces are written for one line of chat: a sentence here starts with a capital and ends with a full stop.
+function dryRunSentence(text) {
+  var words = String(text || "").trim();
+  return words ? capitalFirst(words) + (/[.!?…:]$/.test(words) ? "" : ".") : "";
+}
+
+function dryRunServerWords(line) {
+  var english = line.message === null || line.message === undefined ? "" : String(line.message);
+  return dryRunSentence(line.text ? diagText(line.text, english) : english);
+}
+
+function dryRunEventWords(ids) {
+  return String(ids || "").split(/[\s,]+/).filter(Boolean).map(function (id) { return typeLabel(id, "triggers"); }).join(", ");
+}
+
+// Lines and notes the card says another way: the verdict, the rows themselves, or the check they repeat.
+var DRY_RUN_SILENT = {
+  "preview.flow.triggerHeader": 1, "preview.flow.events": 1, "preview.flow.scope": 1, "preview.dry.eventsChain": 1, "preview.dry.limits": 1,
+  "preview.dry.actions": 1, "preview.dry.actionsEventMismatch": 1, "preview.dry.actionsUndetermined": 1, "preview.dry.actionsChainRoot": 1,
+  "preview.dry.actionsConditionsFail": 1, "preview.dry.actionsConditionsUnknown": 1, "preview.dry.actionsServerSwitch": 1,
+  "preview.dry.cmd.header": 1, "preview.dry.cmd.aliases": 1, "preview.dry.cmd.line": 1, "preview.dry.cmd.lineAlone": 1, "preview.dry.cmd.syntaxRuns": 1,
+  "preview.dry.cmd.actionsPermissionUnknown": 1, "preview.dry.cmd.actionsPermissionMissing": 1,
+  "preview.dry.noteConditions": 1, "preview.dry.noteServerSwitch": 1, "preview.dry.noteEventMissing": 1, "preview.dry.noteEventUnknown": 1,
+  "preview.dry.noteEventChain": 1, "preview.dry.noteEventNoMatch": 1, "preview.dry.noteUnresolved": 1, "preview.dry.noteDepth": 1,
+  "preview.dry.noteCycle": 1, "preview.chain.warnRuns": 1, "preview.dry.cmd.noteLineMissing": 1, "preview.dry.cmd.noteOtherCommand": 1,
+  "preview.dry.cmd.notePermission": 1
+};
+
+// What a check says; p(name) is a value of its line, block the trigger it belongs to.
+var DRY_RUN_CHECKS = {
+  "preview.dry.eventMatches": function (p) { return t("ui.dryRun.check.event", { event: dryRunEventWords(p("event")) }); },
+  "preview.dry.eventNoMatch": function (p) { return t("ui.dryRun.check.otherEvent", { event: dryRunEventWords(p("event")), list: dryRunEventWords(p("list")) }); },
+  "preview.dry.eventMissing": function () { return t("ui.dryRun.check.noEvent"); },
+  "preview.dry.eventChain": function () { return t("ui.dryRun.check.chain"); },
+  "preview.dry.conditions": function (p, line, block) {
+    var words = conditionWords(state.detail && state.detail.trigger, block.proxy ? "proxy_conditions" : "conditions", line.conditions);
+    if (!words && line.state === "PASS") return "";
+    var values = { conditions: words || p("shape") };
+    return line.state === "PASS" ? t("ui.dryRun.check.conditionsMet", values)
+      : line.state === "FAIL" ? t("ui.dryRun.check.conditionsNotMet", values) : t("ui.dryRun.check.conditionsUnknown", values);
+  },
+  "preview.dry.serverSwitch": function () { return t("ui.dryRun.check.serverSwitch"); },
+  "preview.dry.notValid": function () { return t("ui.dryRun.check.notValid"); },
+  "preview.dry.triggerDisabled": function () { return t("ui.dryRun.check.off"); },
+  "preview.dry.cmd.disabled": function () { return t("ui.dryRun.check.off"); },
+  "preview.dry.cmd.lineMissing": function (p) { return t("ui.dryRun.check.lineMissing", { usage: p("usage") }); },
+  "preview.dry.cmd.otherCommand": function (p) { return t("ui.dryRun.check.otherCommand", { label: p("label"), name: p("name") }); },
+  "preview.dry.cmd.matches": function (p) { return t("ui.dryRun.check.line", { command: p("command") }); },
+  "preview.dry.cmd.permissionNone": function () { return t("ui.dryRun.check.permissionNone"); },
+  "preview.dry.cmd.permissionHeld": function (p) { return t("ui.dryRun.check.permissionHeld", { permission: p("permission") }); },
+  "preview.dry.cmd.permissionHeldAll": function (p) { return t("ui.dryRun.check.permissionHeld", { permission: p("permission") }); },
+  "preview.dry.cmd.permissionMissing": function (p) { return t("ui.dryRun.check.permissionMissing", { permission: p("permission") }); },
+  "preview.dry.cmd.permissionUnknown": function (p) { return t("ui.dryRun.check.permissionUnknown", { permission: p("permission") }); }
+};
+
+// A line under a check that adds to it.
+var DRY_RUN_DETAILS = {
+  "preview.dry.missingFacts": function (p) { return t("ui.dryRun.check.alsoAssume", { list: p("list") }); },
+  "preview.dry.unassumableFacts": function (p) { return t("ui.dryRun.check.cannotAssume", { list: p("list") }); },
+  "preview.dry.cmd.argument": function (p) { return p("name") + " = " + p("value"); },
+  "preview.dry.cmd.argumentLeftOut": function (p) { return t("ui.dryRun.check.argumentEmpty", { name: p("name") }); }
+};
+
+// What becomes of a call or of the steps after it, under the row of the call.
+var DRY_RUN_OUTCOMES = {
+  "preview.chain.unresolved": function (p, line) {
+    var reason = line.text.params && line.text.params.reason;
+    return reason && reason.key === "preview.chain.noChainEvent"
+      ? t("ui.dryRun.after.notChain", { name: p("target") }) : t("ui.dryRun.after.missing", { name: p("target") });
+  },
+  "preview.chain.beyondDepth": function (p) { return t("ui.dryRun.after.depth", { max: p("maxDepth") }); },
+  "preview.chain.stoppedRuns": function (p) { return t("ui.dryRun.after.runs", { max: p("maxRuns") }); },
+  "preview.dry.cycle": function (p) { return t("ui.dryRun.after.loop", { name: p("target") }); },
+  "preview.dry.remainingStopped": function () { return t("ui.dryRun.after.stopped"); },
+  "preview.dry.remainingUnknown": function () { return t("ui.dryRun.after.unknown"); }
+};
+
+// The rows of a command that is not a list of actions: the icon (an action's effect or type, or who runs it), the words
+// and what is shown after them.
+var DRY_RUN_EFFECTS = {
+  "preview.dry.cmd.messageSelf": function (p) { return { effect: "message", words: t("ui.dryRun.step.messageTo", { who: p("player") }), line: p("text") }; },
+  "preview.dry.cmd.messageOther": function (p) { return { effect: "message", words: t("ui.dryRun.step.messageTo", { who: p("target") }), line: p("text") }; },
+  "preview.dry.cmd.broadcast": function (p) { return { effect: "broadcast", words: t("ui.dryRun.step.broadcastAll"), line: p("text") }; },
+  "preview.dry.cmd.broadcastPermission": function (p) { return { effect: "broadcast", words: t("ui.dryRun.step.broadcastSome", { permission: p("permission") }), line: p("text") }; },
+  "preview.dry.cmd.server": function (p) { return { type: "connect", words: t("ui.dryRun.step.send", { who: p("player"), server: p("server") }) }; },
+  "preview.dry.cmd.serverAlready": function (p) { return { type: "connect", words: dryRunSentence(t("ui.dryRun.step.alreadyThere", { who: p("player"), server: p("server") })) }; },
+  "preview.dry.cmd.serverMessage": function (p) { return { effect: "message", words: t("ui.dryRun.step.messageLater"), line: p("text") }; },
+  "preview.dry.cmd.alias": function (p) { return { who: "player", words: t("ui.stepEditor.who.player"), line: p("line") }; },
+  "preview.dry.cmd.stepConsole": function (p) { return { who: "console", words: t("ui.stepEditor.who.console"), line: p("line"), where: t("ui.stepEditor.where.velocity") }; },
+  "preview.dry.cmd.stepPlayerProxy": function (p) { return { who: "player", words: t("ui.stepEditor.who.player"), line: p("line"), where: t("ui.stepEditor.where.velocity") }; },
+  "preview.dry.cmd.stepPlayerBackend": function (p) { return { who: "player", words: t("ui.stepEditor.who.player"), line: p("line"), where: t("ui.stepEditor.where.backend") }; },
+  "preview.dry.cmd.stepRefused": function (p) { return { words: t("ui.dryRun.step.refused", { token: p("token") }) }; },
+  "preview.dry.cmd.stepConsoleBackend": function () { return { words: t("ui.dryRun.step.consoleBackend") }; },
+  "preview.dry.cmd.sound": function (p) { return { effect: "sound", words: actionTypeWords("sound"), line: p("sound") }; },
+  "preview.dry.cmd.other": function (p) { return { words: typeLabel(p("type"), "commands") }; }
+};
+
+// The flat trace as blocks: one for the definition, and one inside the row of each trigger it calls. In a block the
+// checks sit at its depth, what adds to a check one deeper, and once the actions begin the rows are one deeper.
+function dryRunBlocks(lines) {
+  function block(depth) { return { depth: depth, proxy: false, acting: false, checks: [], steps: [], limits: false }; }
+  var root = block(0), open = [root];
+  (Array.isArray(lines) ? lines : []).forEach(function (line) {
+    var key = line.text && line.text.key ? String(line.text.key) : "";
+    var depth = Math.max(0, Number(line.depth) || 0);
+    while (open.length > 1 && depth < open[open.length - 1].depth) open.pop();
+    var here = open[open.length - 1], step = here.steps[here.steps.length - 1], check = here.checks[here.checks.length - 1];
+    if (step && depth > here.depth + 1) {
+      if (key === "preview.flow.triggerHeader") { step.called = block(depth); open.push(step.called); } else step.after.push({ line: line, key: key });
+      return;
+    }
+    if (key === "preview.dry.actions") here.acting = true;
+    if (key === "preview.flow.scope") here.proxy = !!(line.text.params && line.text.params.scope && line.text.params.scope.key === "preview.scope.proxy");
+    if (key === "preview.dry.limits" && /cooldown|max_times/.test(String(line.message))) root.limits = true;
+    if (DRY_RUN_SILENT[key]) return;
+    if (here.acting && depth > here.depth) {
+      if (key !== "preview.none") here.steps.push({ line: line, key: key, called: null, after: [] });
+    } else if (check && (depth > here.depth || DRY_RUN_DETAILS[key])) check.details.push({ line: line, key: key });
+    else here.checks.push({ line: line, key: key, details: [] });
+  });
+  return root;
+}
+
+function dryRunMark(stateName) {
+  var look = stateName === "PASS" ? "pass" : stateName === "FAIL" ? "fail" : "unsure";
+  var words = look === "pass" ? t("ui.dryRun.state.pass") : look === "fail" ? t("ui.dryRun.state.fail") : t("ui.dryRun.state.unknown");
+  return el("span", { class: "dryrun-mark is-" + look, role: "img", "aria-label": words, title: words });
+}
+
+function dryRunWords(table, entry, block) {
+  var say = table[entry.key];
+  return say ? say(function (name) { return dryRunParam(entry.line, name); }, entry.line, block) : dryRunServerWords(entry.line);
+}
+
+function dryRunCheckRow(stateName, text, details) {
+  return el("li", { class: "dryrun-check" }, [
+    dryRunMark(stateName),
+    el("div", { class: "dryrun-check-words" }, [el("p", { class: "dryrun-text", text: text })].concat(details || []))
+  ]);
+}
+
+function dryRunChecks(block) {
+  var rows = [];
+  block.checks.forEach(function (check) {
+    var text = dryRunWords(DRY_RUN_CHECKS, check, block);
+    if (!text) return;
+    // the values the typed line fills in are one line, whatever their number
+    var values = [], details = [];
+    check.details.forEach(function (detail) {
+      var words = dryRunWords(DRY_RUN_DETAILS, detail, block);
+      if (/\.cmd\.argument/.test(detail.key)) values.push(words);
+      else details.push(el("p", { class: "dryrun-detail", text: words }));
+    });
+    if (values.length) details.unshift(el("p", { class: "dryrun-detail", text: t("ui.dryRun.check.arguments", { list: values.join(", ") }) }));
+    rows.push(dryRunCheckRow(check.line.state, text, details));
+  });
+  return rows.length ? el("ul", { class: "dryrun-checks" }, rows) : null;
+}
+
+function dryRunSteps(block) {
+  if (!block.acting) return null;
+  if (!block.steps.length) return el("p", { class: "dryrun-empty", text: t("ui.dryRun.doesNothing") });
+  return el("ol", { class: "dryrun-steps" }, block.steps.map(function (step, index) {
+    if (DRY_RUN_OUTCOMES[step.key]) return dryRunCheckRow(step.line.state, dryRunWords(DRY_RUN_OUTCOMES, step, block));
+    var action = step.line.action;
+    var target = step.key === "preview.flow.stepRunTrigger" ? dryRunParam(step.line, "target") : "";
+    var shown = action ? { type: action.type, effect: action.effect, words: actionTypeWords(action.type, action), line: str(action.line) || target }
+      // a trigger named in "after its actions" is a call without an entry of its own in the list
+      : target ? { type: "run_trigger", effect: "trigger", words: actionTypeWords("run_trigger"), line: target, where: t("ui.flow.afterActions") }
+      : DRY_RUN_EFFECTS[step.key] ? dryRunWords(DRY_RUN_EFFECTS, step, block) : { words: dryRunServerWords(step.line) };
+    var refused = step.line.state === "FAIL";
+    var row = el("div", { class: "dryrun-step" + (shown.effect ? " effect-" + cls(shown.effect) : ""), "data-action-type": shown.type || null }, [
+      stepBadge(dryRunParam(step.line, "number") || index + 1, {}),
+      refused ? dryRunMark("FAIL") : el("span", { class: "block-icon" + (shown.who ? " who-" + cls(shown.who) : ""), "aria-hidden": "true" }),
+      el("span", { class: "dryrun-step-words" + (shown.line ? "" : " is-alone"), text: shown.words }),
+      shown.line ? el("span", { class: "dryrun-step-line mono", title: shown.line, text: shown.line }) : null,
+      shown.where ? el("span", { class: "dryrun-step-tag", text: shown.where }) : null,
+      step.line.state === "NOT_SIMULATED" ? el("span", { class: "dryrun-step-tag", title: t("ui.dryRun.notSimulatedHint"), text: t("ui.dryRun.state.notSimulated") }) : null
+    ]);
+    var under = step.after.map(function (outcome) { return dryRunCheckRow(outcome.line.state, dryRunWords(DRY_RUN_OUTCOMES, outcome, block)); });
+    var called = under.length ? [el("ul", { class: "dryrun-checks" }, under)] : step.called ? [dryRunChecks(step.called), dryRunSteps(step.called)].filter(Boolean) : [];
+    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" }, called) : null]);
+  }));
+}
 
 // isCommand: the source line names a command instead of a trigger (M31).
 function renderDryRunResult(result, resp, isCommand) {
   result.textContent = "";
   var match = String(resp.match || "");
-  var verdict = match === "PASS" ? t("ui.dryRun.verdict.runs")
-    : match === "FAIL" ? t("ui.dryRun.verdict.notRun")
-    : t("ui.dryRun.verdict.cannotTell");
-  result.appendChild(el("div", { class: "dryrun-verdict" }, [
-    el("span", { class: "badge " + (match === "PASS" ? "ok" : match === "FAIL" ? "err" : "warn"), text: verdict }),
-    el("span", { class: "muted small", text: isCommand
-      ? (resp.fromDraft ? t("ui.dryRun.fromDraftCommand") : t("ui.dryRun.fromSavedCommand"))
-      : (resp.fromDraft ? t("ui.dryRun.fromDraft") : t("ui.dryRun.fromSaved")) })
-  ]));
-  var list = el("ol", { class: "dryrun-trace" });
-  (Array.isArray(resp.lines) ? resp.lines : []).forEach(function (line) {
-    var english = line.message === null || line.message === undefined ? "" : String(line.message);
-    var text = line.text ? diagText(line.text, english) : english;
-    var word = dryRunStateWord(String(line.state || ""));
-    var item = el("li", { class: "dryrun-line dryrun-" + cls(String(line.state || "info").toLowerCase()) }, [
-      word ? el("span", { class: "badge " + (DRY_RUN_BADGE[line.state] || "off"), text: word }) : null,
-      el("span", { class: "dryrun-text", text: text })
-    ]);
-    item.style.marginLeft = Math.min(8, Math.max(0, Number(line.depth) || 0)) * 16 + "px";
-    list.appendChild(item);
-  });
-  result.appendChild(list);
-  var notes = Array.isArray(resp.notes) ? resp.notes : [];
+  var look = match === "PASS" ? "pass" : match === "FAIL" ? "fail" : "unsure";
+  var verdict = look === "pass" ? t("ui.dryRun.verdict.runs") : look === "fail" ? t("ui.dryRun.verdict.notRun") : t("ui.dryRun.verdict.cannotTell");
+  var root = dryRunBlocks(resp.lines);
+  var body = [dryRunChecks(root)];
+  var steps = dryRunSteps(root);
+  if (steps) body.push(el("h4", { text: t("ui.dryRun.does") }), steps);
+  var notes = (Array.isArray(resp.notes) ? resp.notes : []).filter(function (note) { return !(note.text && DRY_RUN_SILENT[note.text.key]); }).map(dryRunServerWords);
+  if (root.limits && look !== "fail") notes.push(t("ui.dryRun.limits"));
   if (notes.length) {
-    result.appendChild(el("p", { class: "dryrun-notes-title", text: t("ui.dryRun.notes") }));
-    var noteList = el("ul", { class: "dryrun-notes" });
-    notes.forEach(function (note) {
-      var english = note.message === null || note.message === undefined ? "" : String(note.message);
-      noteList.appendChild(el("li", { class: "muted small", text: note.text ? diagText(note.text, english) : english }));
-    });
-    result.appendChild(noteList);
+    body.push(el("h4", { text: t("ui.dryRun.notes") }));
+    body.push(el("ul", { class: "dryrun-notes" }, notes.map(function (note) { return el("li", { text: note }); })));
   }
-  result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.nothingRan") }));
+  body.push(el("p", { class: "dryrun-nothing", text: t("ui.dryRun.nothingRan") }));
+  result.appendChild(el("section", { class: "dryrun-card is-" + look }, [
+    el("div", { class: "dryrun-verdict" }, [
+      el("span", { class: "dryrun-mark is-" + look, "aria-hidden": "true" }),
+      el("strong", { class: "dryrun-verdict-word", text: verdict }),
+      el("span", { class: "dryrun-source", text: isCommand
+        ? (resp.fromDraft ? t("ui.dryRun.fromDraftCommand") : t("ui.dryRun.fromSavedCommand"))
+        : (resp.fromDraft ? t("ui.dryRun.fromDraft") : t("ui.dryRun.fromSaved")) })
+    ]),
+    el("div", { class: "dryrun-body-lines" }, body.filter(Boolean))
+  ]));
+  // the form is long enough to leave its answer below the window, on a phone nearly always
+  if (result.scrollIntoView) result.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
 }

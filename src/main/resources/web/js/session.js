@@ -353,7 +353,7 @@ function showSessionBanner() {
 function staySignedIn() {
   var button = document.getElementById("session-clock-add");
   if (button) button.disabled = true;
-  api("/api/session/extend", { method: "POST", body: {} }).then(function (body) {
+  return api("/api/session/extend", { method: "POST", body: {} }).then(function (body) {
     if (button) button.disabled = false;
     if (body.csrfToken) state.csrf = body.csrfToken;
     scheduleSessionWarning();
