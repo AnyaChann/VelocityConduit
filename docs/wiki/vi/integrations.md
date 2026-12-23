@@ -20,7 +20,7 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 
 ## Những gì đã được thử
 
-| Tích hợp | Đã được script kiểm chứng trên proxy thật (VelocityConduit 1.8.6; Velocity 3.5.1 nếu không ghi khác) | Đã có người dùng thử | Chưa thử |
+| Tích hợp | Đã được script kiểm chứng trên proxy thật (VelocityConduit 1.9.0; Velocity 3.5.1 nếu không ghi khác) | Đã có người dùng thử | Chưa thử |
 |---|---|---|---|
 | VeloAuth | có, VeloAuth 1.6.4 (Velocity 4.3.1) | có, chủ dự án | các chế độ `embedded`, `premium` và `bedrock` |
 | LuckPerms | có, LuckPerms 5.5.95 | có, chủ dự án | context, cơ sở dữ liệu dùng chung |

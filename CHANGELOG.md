@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.9.0 — Weditor redesigned where people work (Release, 2026-12-23)
+
+M36. No YAML, setting or command changes: your files are read and written as before. Still an open beta.
+
+**The detail page**
+- A command or trigger opens with its name, its file and where it came from in words, its switch, and one **⋯** menu for
+  rename, export and delete. Under it are tabs: **What it does**, **Try it**, **Recent runs** (triggers) and **Links**.
+- An action, a console step or a subcommand is one line; click it to edit it in place. **Only when** reads as sentences.
+- **One button saves**, and it says what it will do: **Save**, **Get the console code** when the change must be confirmed
+  in the console, or disabled with **Fix N problems first**.
+- **Commands and Triggers each have their own draft.** Neither blocks the other, and each tab keeps its open definition.
+- **On a phone** the list and the definition are two screens, with one way back.
+
+**The other screens**
+- Import is a table of definitions, each with its status and what to do with it. **Try it** answers in sentences and
+  follows a chain into other files. Sign-in moved from Configs to a panel behind your name.
+- Icons keep their size and place on every tab on a scaled Windows screen (125, 150, 175 %).
+- Wiki tables show all their columns on a desktop screen.
+- When the session ends, an open dialog comes back after you sign in again, with what you typed.
+
+**Fixed**
+- Emptying an optional field was never saved.
+- In a sequence command, adding a console action could save its text as the command's own, and a Sound action could
+  overwrite the command's sound.
+- Changing one field of a form could join the lines of a tab list, a resource pack's prompt or a subcommand's message.
+- A renamed definition moved to the end of its file.
+- Links and the chain map left out the targets of `run_random` and the links from failure lists.
+- A dry run could not read the conditions of a chained trigger in another file. The dry run, the flow and the log named
+  some actions by their Java class.
+- An empty `commands/` or `triggers/` folder offered no way to make the first file.
+- The chat editor's help for the fields of an action, and the import's warnings, were always in English.
+
+**For scripts that call the web API:** an item of the import plan has `type`, `command` and `actions` instead of the
+English `summary`. Everything else was only added to.
+
+What was checked: [docs/M36_ACCEPTANCE.md](docs/M36_ACCEPTANCE.md).
+
 ## 1.8.6 — Polished repository: documents, a fresh proxy, evidence (Release, 2026-12-22)
 
 M35a and M35c. Still an open beta: the owner chose to keep it for this release.

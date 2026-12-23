@@ -27,7 +27,7 @@ VelocityConduit puts all of it in one place, and makes changing it safe:
 
 20+ events, 15+ conditions (permission, server, time, chance, client version, language…) and 17 action types (titles, boss bars, sounds, tab list, server transfer, console commands…) to combine. Full list in the [Wiki](https://wiki.2c2tmc.io.vn).
 
-![Weditor on a phone: the trigger list, a trigger's settings and the draft bar with its Save button](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png)
+![Weditor on a phone: a trigger open on its own screen, with its tabs, its settings and the draft bar with its one button](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png)
 
 ## Works with the plugins you already run
 

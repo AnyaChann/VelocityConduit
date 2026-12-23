@@ -18,7 +18,7 @@ An **integration** is a connection between this plugin and something outside it:
 
 ## What has been tried
 
-| Integration | Proven by a script on a real proxy (VelocityConduit 1.8.6; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
+| Integration | Proven by a script on a real proxy (VelocityConduit 1.9.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
 |---|---|---|---|
 | VeloAuth | yes, VeloAuth 1.6.4 (Velocity 4.3.1) | yes, by the owner | the `embedded`, `premium` and `bedrock` modes |
 | LuckPerms | yes, LuckPerms 5.5.95 | yes, by the owner | contexts, a shared database |
