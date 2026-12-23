@@ -413,3 +413,61 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
     done();
   });
 }
+
+// M36: a short menu of actions behind one button (the "more" button beside a definition's switch). The button says
+// whether the menu is open; the arrow keys, Home and End move between items, Esc closes it and gives focus back, and a
+// click outside closes it. Each item is { id, icon, label, hint, danger, onSelect }; a null item is skipped.
+function actionMenu(id, label, items) {
+  var wrap = el("div", { class: "action-menu" });
+  var trigger = el("button", {
+    type: "button", id: id, class: "link icon-btn action-menu-button", title: label, "aria-label": label,
+    "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id + "-list"
+  }, [explorerActionIcon("more")]);
+  var menu = el("div", { id: id + "-list", class: "action-menu-list", role: "menu", "aria-label": label, hidden: true });
+  items.forEach(function (item) {
+    if (!item) return;
+    var entry = el("button", {
+      type: "button", role: "menuitem", id: item.id || null, tabindex: "-1", title: item.hint || null,
+      class: "action-menu-item" + (item.danger ? " danger" : "")
+    }, [explorerActionIcon(item.icon), el("span", { text: item.label })]);
+    // focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes
+    entry.addEventListener("click", function () { close(true); item.onSelect(); });
+    menu.appendChild(entry);
+  });
+  function entries() { return Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]:not(:disabled)")); }
+  function outside(event) { if (!wrap.contains(event.target)) close(false); }
+  function open(focusIndex) {
+    menu.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    wrap.classList.add("open");
+    document.addEventListener("mousedown", outside, true);
+    var list = entries();
+    if (list.length) list[focusIndex < 0 ? list.length - 1 : 0].focus();
+  }
+  function close(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    wrap.classList.remove("open");
+    document.removeEventListener("mousedown", outside, true);
+    if (refocus) trigger.focus();
+  }
+  trigger.addEventListener("click", function () { if (menu.hidden) open(0); else close(true); });
+  trigger.addEventListener("keydown", function (event) {
+    if (event.key === "ArrowDown") { event.preventDefault(); open(0); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); open(-1); }
+  });
+  menu.addEventListener("keydown", function (event) {
+    var list = entries();
+    var at = list.indexOf(document.activeElement);
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); list[(at + 1) % list.length].focus(); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); list[(at - 1 + list.length) % list.length].focus(); }
+    else if (event.key === "Home") { event.preventDefault(); list[0].focus(); }
+    else if (event.key === "End") { event.preventDefault(); list[list.length - 1].focus(); }
+    else if (event.key === "Tab") close(false);
+  });
+  wrap.appendChild(trigger);
+  wrap.appendChild(menu);
+  return wrap;
+}

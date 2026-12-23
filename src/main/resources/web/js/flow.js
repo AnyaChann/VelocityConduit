@@ -21,6 +21,7 @@ function flowJump(selector, slotKey) {
   }
   var target = document.querySelector(selector);
   if (!target) return;
+  revealDetailNode(target);
   var fold = target.closest ? target.closest("details") : null;
   if (target.tagName === "DETAILS") target.open = true;
   else if (fold) fold.open = true;
@@ -153,7 +154,8 @@ function flowFieldText(spec, value) {
   var label = tx(String(spec.label || spec.key));
   if (spec.kind === "condition-tree") {
     var count = Array.isArray(value) ? value.length : 1;
-    return label + ": " + tn("ui.count.rule", count);
+    // M36: "only if its 2 conditions are met", not "only if Player conditions: 2 rules"
+    return tn("ui.flow.conditionsMet", count);
   }
   if (value === true) return label;
   if (Array.isArray(value) && value.every(function (part) { return typeof part !== "object"; })) return label + ": " + value.join(", ");
@@ -311,7 +313,8 @@ function flowCommandStages(d) {
   }
   out.command = {
     title: t("ui.flowCommandStages.playersType", { invoked: invoked.replace(/^\/+/, "") }),
-    detail: [d.type ? "type " + d.type : ""].concat(own).filter(Boolean).join(" · "), state: "set"
+    // M36: the type is not repeated here; the type picker in the body shows it once
+    detail: own.join(" · "), state: "set"
   };
 
   if (hasList) {

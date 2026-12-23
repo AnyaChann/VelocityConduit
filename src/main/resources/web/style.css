@@ -35,6 +35,14 @@
   --radius-md: 6px;
   --radius-lg: 8px;
   --control-h: 36px;
+  --control-h-sm: 32px; /* small buttons in bars and rows; a 16px icon sits on whole pixels in it at 125 to 175% */
+  /* Icons come in three sizes, all multiples of 4: on a screen scaled to 125, 150 or 175 % (Windows) they are still a
+     whole number of screen pixels, so an icon has one size wherever it lands. At 150 % a 15 or 17px icon is 22.5 or
+     25.5 pixels, and was drawn one pixel larger or smaller from row to row. 12 inside chips and small buttons, 16
+     everywhere else, 20 where the icon stands alone. */
+  --icon-sm: 12px;
+  --icon: 16px;
+  --icon-lg: 20px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* M21: every other colour is one of these, so the light theme below only has to redefine them. The *-rgb channels
      feed the translucent tints: rgba(var(--accent-rgb), .14). */
@@ -505,16 +513,26 @@ main { padding: 0; }
    kept for the sign-in page. */
 body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .draft-info { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; }
+/* M36c: the bar says what is waiting in words, with a small amber dot, instead of a "Pending draft" badge and a revision */
+.draft-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn-fg); box-shadow: 0 0 0 3px rgba(var(--warn-rgb), .18); }
+.draft-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.draft-info .draft-file { color: var(--muted); }
+.draft-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.link.draft-note.warn { min-height: var(--control-h-sm); padding: 0 8px; border-color: transparent; background: transparent; color: var(--warn-fg); font-weight: 550; }
+.link.draft-note.warn:hover { background: rgba(var(--warn-rgb), .12); text-decoration: underline; }
+.draft-save:disabled { cursor: not-allowed; }
 .draft-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .draft-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 /* Phones: the draft bar stays one row — the file name gives way, the revision note is dropped. */
 @media (max-width: 640px) {
   .draft-panel { flex-wrap: nowrap; gap: 10px; padding: 8px 12px; }
   .draft-info { flex: 1 1 0; gap: 8px; }
-  .draft-info > .muted.small { display: none; }
+  .draft-info > .draft-file, .draft-note:not(.warn) { display: none; }
+  .draft-panel:has(.draft-note.warn) .draft-title { display: none; }
+  .link.draft-note.warn { padding: 0 4px; }
   .draft-actions { flex: none; }
 }
-@media (max-width: 400px) { .draft-info > .badge { display: none; } }
+@media (max-width: 400px) { .draft-title { font-size: 12.5px; } }
 /* A smaller primary button, for bars where a full-size one is too loud (the draft bar). */
 .primary.btn-sm, .link.btn-sm { min-height: 30px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
 .btn-sm svg { flex: none; width: 15px; height: 15px; }
@@ -666,7 +684,7 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   .explorer-header .link.explorer-collapse-toggle { display: inline-flex; }
   .columns { transition: grid-template-columns .18s ease; }
   .columns.explorer-resizing { transition: none; cursor: col-resize; user-select: none; }
-  .columns.explorer-collapsed { grid-template-columns: 44px minmax(0, 1fr); }
+  .columns.explorer-collapsed { grid-template-columns: 14px minmax(0, 1fr); }
   /* The collapsed slim rail (the Commands/Triggers switch kept within reach) is chrome, not a file list — it should
      still read as a full-height sidebar strip, so it keeps the stretch .list gave up above. */
   .columns.explorer-collapsed .list { padding: 0; overflow: hidden; scrollbar-gutter: auto; } /* no reserved scrollbar lane: the icons centre in the 44px strip */
@@ -680,8 +698,22 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   /* the drag handle straddles the Explorer's right edge */
   .explorer-resizer { display: block; position: absolute; z-index: 5; top: 0; bottom: 0; left: calc(var(--explorer-w, 310px) - 3px); width: 7px; cursor: col-resize; touch-action: none; transition: left .18s ease, background .12s ease; }
   /* on the rail the handle sits on the rail's edge, so it can be dragged back out */
-  .columns.explorer-collapsed > .explorer-resizer { left: calc(44px - 3px); }
+  .columns.explorer-collapsed > .explorer-resizer { left: calc(14px - 3px); }
   .columns.explorer-resizing > .explorer-resizer { transition: none; }
+  /* M36: folded, the Explorer is a 14px strip with a grip (three dots) in its middle, as an editor's folded side bar.
+     The unfold button is the whole strip, so a click anywhere on it, Enter or Space brings the Explorer back. */
+  .columns.explorer-collapsed .explorer-header, .columns.explorer-collapsed .list { position: static; padding: 0; }
+  .columns.explorer-collapsed .explorer-header .link.explorer-collapse-toggle {
+    position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; width: auto; height: auto; min-height: 0; margin: 0; padding: 0;
+    border: 0; border-radius: 0; background: transparent; color: var(--faint); cursor: pointer; }
+  .columns.explorer-collapsed .explorer-collapse-toggle > svg { display: none; }
+  /* three whole dots in the exact middle (a repeated gradient cut the third one in half, so the grip looked off centre) */
+  .columns.explorer-collapsed .explorer-collapse-toggle::before {
+    content: ""; width: 4px; height: 16px; background: currentColor; -webkit-mask: var(--ic-grip) center / contain no-repeat; mask: var(--ic-grip) center / contain no-repeat; }
+  .columns.explorer-collapsed .explorer-collapse-toggle:hover { background: var(--panel-2); color: var(--text); }
+  .columns.explorer-collapsed .explorer-collapse-toggle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); color: var(--text); }
+  /* the strip is the button; the drag handle keeps only the outer edge, so it never covers the dots */
+  .columns.explorer-collapsed > .explorer-resizer { width: 5px; left: calc(14px - 2px); }
   .explorer-resizer:hover, .explorer-resizer:focus-visible, .columns.explorer-resizing > .explorer-resizer { background: var(--accent-soft); box-shadow: inset -2px 0 0 var(--accent); }
   .columns.explorer-resizing-snap > .explorer-resizer { background: var(--danger-soft, rgba(255, 90, 90, .18)); box-shadow: inset -2px 0 0 var(--danger, #ff6b6b); }
 }
@@ -828,8 +860,68 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .detail > .state-box { margin: 24px 0; }
 .detail-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .detail-head h2 { margin: 0 4px 0 0; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
-.detail-file { margin: 6px 0 0; font-size: 12px; overflow-wrap: anywhere; }
 .detail-head .badge { overflow-wrap: anywhere; }
+/* M36: the detail pane's head: the name and one line under it on the left, the switch and the menu on the right */
+/* A grid, so the name shares its row with the switch and the menu, and the line under it has the full width (on a
+   phone it would otherwise wrap beside the switch). The title box is only a group for the two, not a box of its own. */
+#detail > .detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#detail > .detail-head > .detail-title { display: contents; }
+#detail > .detail-head h2 { grid-column: 1; grid-row: 1; font-size: 22px; line-height: 1.25; }
+#detail > .detail-head > .detail-head-side { grid-column: 2; grid-row: 1; }
+#detail > .detail-head .detail-sub { grid-column: 1 / -1; grid-row: 2; }
+.detail-title { min-width: 0; flex: 1 1 auto; }
+.detail-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.detail-sub > * { white-space: nowrap; }
+.detail-sub > * + *::before { content: "\00b7"; margin: 0 8px; color: var(--faint); }
+.detail-sub .detail-file { font-size: 12.5px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+.detail-origin { border: 0; }
+.detail-origin.src-manual, .detail-origin.src-unknown { color: var(--muted); }
+.detail-format.warn { color: var(--warn-fg); }
+.detail-head-side { display: flex; align-items: center; gap: 12px; flex: none; min-height: 36px; }
+.detail-head-side .switch { font-weight: 550; }
+.detail-state-draft { color: var(--warn-fg); font-size: 12.5px; }
+.detail-state { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.detail-state-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--off); }
+.detail-state.on .detail-state-dot { background: var(--ok); border-color: var(--ok); }
+
+/* M36: the detail pane's tabs */
+.detail-tabs { display: flex; gap: 2px; margin: 4px 0 18px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.detail-tabs::-webkit-scrollbar { display: none; }
+#detail > .detail-head + .detail-tabs { margin-top: 0; }
+#detail > .detail-head { border-bottom: 0; padding-bottom: 12px; }
+.detail-tab {
+  position: relative; flex: none; padding: 10px 14px 11px; border: 0; background: transparent; color: var(--muted);
+  font-weight: 550; white-space: nowrap; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.detail-tab:hover { color: var(--text); background: var(--panel-hover); }
+.detail-tab.active { color: var(--text); }
+.detail-tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.detail-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.detail-panel[hidden] { display: none; }
+/* a fold that a tab holds is the tab's content: no summary line of its own */
+.detail-panel > details > summary { display: none; }
+.detail-panel > details { margin: 0; border: 0; padding: 0; background: none; }
+
+/* M36: a short menu of actions behind one button */
+.action-menu { position: relative; }
+.action-menu-button { width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; }
+.action-menu.open .action-menu-button { background: var(--panel-3); border-color: var(--border-hover); }
+.action-menu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgba(var(--shadow-rgb), .28), 0 2px 6px rgba(var(--shadow-rgb), .12);
+}
+.action-menu-list[hidden] { display: none; }
+.action-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; font-weight: 500;
+}
+.action-menu-item svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.action-menu-item:hover, .action-menu-item:focus-visible { background: var(--panel-3); outline: none; }
+.action-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.action-menu-item.danger, .action-menu-item.danger svg { color: var(--danger-text); }
+.action-menu-item.danger { margin-top: 4px; position: relative; }
+.action-menu-item.danger::before { content: ""; position: absolute; left: 6px; right: 6px; top: -3px; border-top: 1px solid var(--line); }
 
 .badge {
   display: inline-block;
@@ -1413,7 +1505,6 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
 .trigger-condition-value-wrap .select-control { flex: 1 1 140px; min-width: 0; }
 .trigger-condition-value,
 .trigger-condition-mode { min-width: 0; }
-.trigger-condition-group-note { margin: 0; }
 .trigger-condition-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .trigger-condition-remove { flex: 0 0 auto; }
 .trigger-condition-editor > .trigger-condition-actions { padding-top: 2px; }
@@ -2248,11 +2339,8 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 
 /* Conditions read as a sentence (post-M13F). */
 .trigger-condition-summary { margin: 0 0 4px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); font-size: 13px; line-height: 1.45; }
-.trigger-condition-match-row { display: flex; }
-.trigger-condition-match-row > .select-control { max-width: 280px; }
 .trigger-condition-subject { color: var(--muted); font-size: 13px; flex: 0 0 auto; }
 .trigger-condition-node-head > .select-control { flex: 0 1 260px; max-width: 280px; }
-.link.add-link.subtle { color: var(--muted); font-weight: 500; }
 
 /* Value suggestions and the condition test (post-M13F). */
 .trigger-condition-suggest { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
@@ -2373,6 +2461,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .tab-recovery::before { --ic: var(--ic-history); }
 .tab-help::before { --ic: var(--ic-help); }
 /* About sits under the Wiki at the foot of the rail: it shares the Wiki tab's look, not its push to the bottom */
+:root { --ic-grip: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%204%2016'%3E%3Ccircle%20cx='2'%20cy='2'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='8'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='14'%20r='1.5'/%3E%3C/svg%3E"); }
 :root { --ic-info: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%2016v-5'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E"); }
 .tab-help.tab-about { margin-top: 0; }
 .tab-help.tab-about::before { --ic: var(--ic-info); }
@@ -2421,13 +2510,13 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .type-card-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .event-list .event-card.event-row.type-card.is-current { background: var(--accent-soft); border-color: rgba(var(--accent-rgb), .45); }
 .type-card.is-current .event-card-icon, .type-chip .event-card-icon { background: var(--accent-soft); color: var(--accent-fg); }
-[data-command-type="broadcast"] .event-card-icon::before { --ic: var(--ic-megaphone); }
-[data-command-type="message_self"] .event-card-icon::before { --ic: var(--ic-chat); }
-[data-command-type="message_other_player"] .event-card-icon::before { --ic: var(--ic-user); }
-[data-command-type="sequence"] .event-card-icon::before { --ic: var(--ic-list); }
-[data-command-type="console_command"] .event-card-icon::before { --ic: var(--ic-terminal); }
-[data-command-type="server"] .event-card-icon::before { --ic: var(--ic-shuffle); }
-[data-command-type="alias"] .event-card-icon::before, [data-command-type="redirect"] .event-card-icon::before { --ic: var(--ic-link); }
+[data-command-type="broadcast"] .event-card-icon::before, .block[data-command-type="broadcast"] .block-icon::before { --ic: var(--ic-megaphone); }
+[data-command-type="message_self"] .event-card-icon::before, .block[data-command-type="message_self"] .block-icon::before { --ic: var(--ic-chat); }
+[data-command-type="message_other_player"] .event-card-icon::before, .block[data-command-type="message_other_player"] .block-icon::before { --ic: var(--ic-user); }
+[data-command-type="sequence"] .event-card-icon::before, .block[data-command-type="sequence"] .block-icon::before { --ic: var(--ic-list); }
+[data-command-type="console_command"] .event-card-icon::before, .block[data-command-type="console_command"] .block-icon::before { --ic: var(--ic-terminal); }
+[data-command-type="server"] .event-card-icon::before, .block[data-command-type="server"] .block-icon::before { --ic: var(--ic-shuffle); }
+[data-command-type="alias"] .event-card-icon::before, .block[data-command-type="alias"] .block-icon::before, [data-command-type="redirect"] .event-card-icon::before, .block[data-command-type="redirect"] .block-icon::before { --ic: var(--ic-link); }
 .block-icon { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; color: var(--muted); }
 .block-icon::before { width: 15px; height: 15px; --ic: var(--ic-chat); }
 .effect-chat .block-icon::before { --ic: var(--ic-chat); }
@@ -2470,7 +2559,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .flow-icon[data-event="schedule"]::before { --ic: var(--ic-calendar); }
 .flow-icon[data-event="chain"]::before { --ic: var(--ic-link); }
 .stages { display: grid; margin: 18px 0 0; }
-.stage-off-note { margin: 12px 0 0; }
+.stage-off-note { margin: 0 0 12px; }
 .stage { --stage-rail-x: 16px; position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding-bottom: 26px; }
 .stage:last-child { padding-bottom: 0; }
 .stage:not(:last-child)::before { content: ""; position: absolute; left: calc(var(--stage-rail-x) - 1px); top: 36px; bottom: 11px; width: 2px; background: linear-gradient(to bottom, rgba(var(--accent-rgb), .75), rgba(var(--flow-rgb), .75)); }
@@ -2516,10 +2605,31 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 }
 .stage:not(.is-collapsed):not(.is-static) .stage-extras { display: none; }
 .stage-after .trigger-after > h4 { display: none; }
+.stage-body > .trigger-after { margin-top: 0; padding-top: 0; border-top: 0; }
 .stages.is-off .stage-card, .stages.is-off .flow-icon { opacity: .6; }
 /* A dimmed card is its own stacking context, which would trap the floating event list under the cards below it. */
 .stages.is-off .stage-card:has(.event-picker:not(.hidden):not(.event-picker-inline)) { opacity: 1; }
+/* M36: the parts of a definition are plain cards in a column; the rail of icons and arrows beside them is gone (the
+   headings already say the order). The heading is the part's name, with what it is set to beside it in muted text. */
+.stages { gap: 14px; margin: 0; }
+.stage { display: block; padding-bottom: 0; }
+.stage:not(:last-child)::before, .stage:not(:last-child)::after { content: none; }
+.stage > .flow-icon { display: none; }
+.stage-head { min-height: 48px; padding: 12px 44px 12px 16px; align-items: baseline; gap: 2px 12px; }
+.stage-kicker { flex: none; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--text); }
+.stage-title { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.stage-detail { font-size: 12.5px; color: var(--faint); }
+.stage-body { padding: 14px 16px 16px; }
+.stage-extras { padding: 0 16px 12px; }
 .stage-details { margin-top: 14px; }
+/* M36: a field's name in words, in the body font; the type picker is the first field of the form, not a banner */
+.field-inputs > label { font-family: inherit; font-size: 13px; font-weight: 500; color: var(--muted); }
+.field-inputs > label.required::after, .type-panel > label.required::after { content: " *"; color: var(--danger-text); }
+.type-panel { gap: 6px 16px; margin: 0 0 10px; padding: 0; background: none; border: 0; border-radius: 0; }
+.type-panel > label { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.type-hint { color: var(--faint); }
+/* the card already has a line under its heading; the first block in its body needs none of its own */
+.stage-body > .action-preview, .stage-body > #action-editor, .stage-body > #nested-steps, .stage-body > #nested-subcommands { border-top: 0; padding-top: 0; }
 .stage-details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0; }
 .stage-details > summary:hover { color: var(--text); }
 
@@ -3076,6 +3186,149 @@ html, body { overflow-x: clip; }
 .back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 480px) { .back-to-top { right: 14px; } }
 @media (prefers-reduced-motion: reduce) { .back-to-top { transition: none; transform: none; } }
+
+/* ───────── M36: an action is one line ───────── */
+/* The actions of a list read as one list: rows that share their borders, each with its number, its kind in words and
+   what it is set to. The row opens in place for editing; move, copy and remove appear on hover or focus (always on a
+   touch screen). The coloured left edges and the dashed connectors between cards are gone. */
+.detail .blocks > li.block.card { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 0; background: var(--panel); }
+.detail .blocks > li.block.card + li.block.card { margin-top: -1px; }
+.detail .blocks > li.block.card + li.block.card::after { content: none; }
+.detail .blocks > li.block.card:first-child { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
+.detail .blocks > li.block.card:last-child { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+.detail .blocks > li.block.card:hover { border-color: var(--line); background: var(--panel-2); position: relative; z-index: 1; }
+.detail .block.card .card-head { align-items: center; flex-wrap: nowrap; gap: 8px; min-height: 46px; padding: 3px 8px 3px 12px; }
+.detail .block.card .card-head .step { flex: 0 0 20px; width: 20px; height: auto; border: 0; background: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.block-open { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 6px; margin-left: -6px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.block-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.block-open .block-icon { color: var(--muted); }
+.block-type { flex: none; font-weight: 550; white-space: nowrap; }
+.detail .block.card .card-head .block-open .preview { flex: 1 1 auto; min-width: 0; padding: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block-flag { flex: none; font-size: 12px; color: var(--faint); white-space: nowrap; cursor: help; }
+.detail .block-controls { gap: 0; opacity: 0; transition: opacity .12s ease; }
+.detail .block:hover .block-controls, .detail .block:focus-within .block-controls, .detail .block.editing .block-controls { opacity: 1; }
+@media (hover: none) { .detail .block-controls { opacity: 1; } }
+.detail .block .link.icon-btn, .detail .block .link.icon-btn[aria-label^="Move"]:not(:disabled) { opacity: 1; border-color: transparent; background: transparent; color: var(--muted); }
+.detail .block .link.icon-btn:hover:not(:disabled), .detail .block .link.icon-btn[aria-label^="Move"]:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.detail .block .link.icon-btn.danger:hover:not(:disabled) { color: var(--danger-text); }
+.detail .block .link.icon-btn:disabled { opacity: .3; }
+.detail .block.editing { border-color: var(--line); background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); z-index: 2; position: relative; }
+.detail .block.editing > .add-form { margin: 0; padding: 14px 16px 16px 40px; border-top: 1px solid var(--line); background: var(--panel); }
+.detail .block.editing > .add-form > .form-title { display: none; }
+.add-fold.is-lent { display: none; }
+.detail .blocks + .add-fold, .detail .blocks + p { margin-top: 12px; }
+/* M36d: in a narrow list (a phone, or a narrow detail pane beside a wide list) a row is the kind over what it is set
+   to (one line, cut short; the row opens in place for all of it), and move, copy and remove fold into one menu. */
+.block-menu { display: none; }
+@container stage-body (max-width: 560px) {
+  .detail .block.card .card-head { flex-wrap: wrap; align-items: center; padding: 4px 4px 4px 12px; row-gap: 0; }
+  .block-open { flex: 1 1 0; min-width: 0; flex-wrap: wrap; row-gap: 1px; padding-top: 7px; padding-bottom: 7px; }
+  .detail .block.card .card-head .block-open .preview { flex-basis: 100%; padding-left: 32px; font-size: 12.5px; }
+  .block-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .detail .block.card .card-head .block-controls { display: none; }
+  .detail .block.card .card-head .block-menu { display: block; flex: none; }
+  .block-menu .action-menu-button { color: var(--muted); border-color: transparent; background: transparent; }
+  .block-flag { flex-basis: 100%; padding: 0 0 4px 60px; }
+  .detail .block.editing > .add-form { padding-left: 14px; }
+}
+
+/* M36: steps and subcommands are the same kind of list: a row each, opened in place for editing */
+.who-console::before { --ic: var(--ic-terminal) !important; }
+.who-player::before { --ic: var(--ic-user) !important; }
+.block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+.block-open.is-static { cursor: default; }
+.detail .block.card .card-head .step-key { flex: 0 0 auto; min-width: 20px; width: auto; font-family: var(--mono); }
+.block-note { margin: -6px 0 0; padding: 0 16px 10px 52px; font-size: 12.5px; color: var(--faint); }
+.detail .block.editing > .action-form.add-form { padding-left: 40px; }
+.block-editor > .validation:empty { display: none; }
+.dependency-empty { padding: 36px 24px; }
+.dependency-empty .muted.small { max-width: 52ch; }
+/* M36: the folded Actions section names its handler lists in one quiet line: "On failure none · On error 2 actions".
+   No tree lines and no warning sign (an empty handler list is normal, not a problem); the help stays in the tooltip
+   and the accessible name. A list that has actions reads in the normal text colour. */
+.stage-extras .flow-branches { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 8px 0 0; padding: 0; }
+.stage-extras .flow-branches > li { padding-left: 0; }
+.stage-extras .flow-branches > li::before { content: none; }
+.stage-extras .flow-branches > li + li::before { content: "\00b7"; position: static; display: inline-block; width: auto; height: auto; margin-right: 4px; border: 0; color: var(--faint); }
+.stage-extras .flow-branches > li { display: flex; align-items: center; }
+.stage-extras .flow-branch { width: auto; gap: 6px; padding: 2px 6px; border: 0; border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; }
+.stage-extras .flow-branch:hover { background: var(--panel-2); color: var(--text); }
+.stage-extras .flow-branch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.stage-extras .flow-branch-icon, .stage-extras .flow-branch-help { display: none; }
+.stage-extras .flow-branch-label { font-weight: 550; }
+.stage-extras .flow-branch-count { color: var(--faint); }
+.stage-extras .flow-branch.is-set .flow-branch-label, .stage-extras .flow-branch.is-set .flow-branch-count { color: var(--text); }
+/* M36: the conditions read like the action list. The sentence above them is plain text (muted while there are none),
+   the field label is left to screen readers (the fold already says "Only when"), the conditions are rows that share
+   their borders with the remove button on hover, and the test sits under them without a box of its own. */
+.trigger-setting-field:has(> .trigger-condition-editor) > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.trigger-condition-summary { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; }
+.trigger-condition-summary.is-empty { color: var(--muted); }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) { gap: 0; }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) > .trigger-condition-node { padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 0; background: var(--panel); }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) > .trigger-condition-node + .trigger-condition-node { margin-top: -1px; }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) > .trigger-condition-node:first-child { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) > .trigger-condition-node:last-child { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+.trigger-condition-editor > .trigger-condition-list:not(.nested) > .trigger-condition-node:hover { background: var(--panel-2); }
+.trigger-condition-node.is-group { border-left: 1px solid var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+.trigger-condition-node .trigger-condition-remove { opacity: 0; transition: opacity .12s ease; }
+.trigger-condition-node:hover > * > .trigger-condition-remove, .trigger-condition-node-head:focus-within > .trigger-condition-remove, .trigger-condition-group-head:focus-within > .trigger-condition-remove { opacity: 1; }
+@media (hover: none) { .trigger-condition-node .trigger-condition-remove { opacity: 1; } }
+.trigger-condition-editor > .trigger-condition-list:empty { display: none; }
+.trigger-condition-test { margin: 2px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+/* M36: the Explorer tree on one grid. Every row is 26px; a level is indented by 21px, so a definition's state dot sits
+   under its file's icon and its name lines up with the file name; the guide line runs through the centre of the parent's
+   caret, faint until the pointer is over the tree (as an editor's file tree does). */
+.explorer-toggle, .explorer-definition .row { min-height: 26px; padding-top: 0; padding-bottom: 0; }
+.explorer-toggle { padding-left: 6px; padding-right: 6px; gap: 6px; }
+.list ul.explorer-children { margin: 0 0 0 13px; padding: 0 0 0 7px; border-left: 1px solid transparent; transition: border-color .12s ease; }
+.list ul.explorer-children { border-left-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.list:hover ul.explorer-children, .list:focus-within ul.explorer-children { border-left-color: var(--line-strong); }
+.explorer-definition .row { gap: 6px; padding-left: 6px; padding-right: 6px; }
+.explorer-definition .row-state-tag { flex: 0 0 8px; margin: 0 3px; }
+.explorer-definition .row::before { top: 4px; bottom: 4px; }
+.explorer-file, .explorer-folder, .explorer-definition { margin: 0; }
+.list > .explorer-file + .explorer-file, .list > .explorer-folder + .explorer-file { margin-top: 2px; }
+/* M36: "Only when" reads as sentences. A narrow column before each row holds "If" on the first row and the list's
+   "and" / "or" on the others; the word is a button that switches the whole list. A group is an indented block whose
+   title says when it holds, with its own rows sharing their borders like the rows above it. */
+.trigger-condition-editor { container: conditions / inline-size; }
+.trigger-condition-node { position: relative; grid-template-columns: 2.75em minmax(0, 1fr); column-gap: 8px; align-items: start; }
+.trigger-condition-node.is-group { box-shadow: none; }
+.trigger-condition-join { margin-top: 8px; }
+.trigger-condition-join { justify-self: end; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.trigger-condition-join.is-first { color: var(--text); }
+button.trigger-condition-join { min-height: 0; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--accent-fg); font: inherit; font-size: 12px; font-weight: 600; line-height: 18px; cursor: pointer; transition: border-color .12s ease, background-color .12s ease; }
+button.trigger-condition-join:hover { border-color: var(--accent); background: var(--accent-soft); }
+button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.trigger-condition-editor > .trigger-condition-list.is-root > .trigger-condition-node.is-group:hover { background: var(--panel); }
+.trigger-condition-group { display: grid; gap: 6px; min-width: 0; padding: 2px 0 2px 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.trigger-condition-group-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.trigger-condition-group-head > .select-control { flex: 0 1 280px; max-width: 300px; }
+.trigger-condition-group-head > .trigger-condition-remove { margin-left: auto; }
+.trigger-condition-list.nested { margin: 0; padding: 0; border: 0; gap: 0; }
+.trigger-condition-list.nested > .trigger-condition-node { padding: 5px 8px; border: 1px solid var(--line); border-radius: 0; background: var(--panel-2); }
+.trigger-condition-list.nested > .trigger-condition-node + .trigger-condition-node { margin-top: -1px; }
+.trigger-condition-list.nested > .trigger-condition-node:first-child { border-top-left-radius: var(--radius-sm); border-top-right-radius: var(--radius-sm); }
+.trigger-condition-list.nested > .trigger-condition-node:last-child { border-bottom-left-radius: var(--radius-sm); border-bottom-right-radius: var(--radius-sm); }
+.trigger-condition-group > .trigger-condition-actions .link.add-link { font-size: 12px; padding: 2px 6px; }
+.trigger-condition-group-empty { margin: 0; }
+.trigger-condition-editor > .trigger-condition-summary { padding-top: 2px; }
+.trigger-condition-actions .link.add-link { border-color: transparent; }
+/* M36: in a narrow pane the word goes above its row (an empty one goes away), the rows take the full width and the
+   remove button sits in the row's top-right corner instead of on a line of its own. */
+@container conditions (max-width: 520px) {
+  .trigger-condition-node { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .trigger-condition-node-head { display: contents; }
+  .trigger-condition-join { margin-top: 0; }
+  .trigger-condition-join.is-first:empty { display: none; }
+  .trigger-condition-node-head > .select-control, .trigger-condition-node-head > .trigger-condition-value-wrap, .trigger-condition-group { flex: 1 1 100%; max-width: none; }
+  .trigger-condition-node-head > .select-control:first-child { flex-basis: calc(100% - 40px); }
+  .trigger-condition-node-head > .trigger-condition-remove, .trigger-condition-group-head > .trigger-condition-remove { position: absolute; top: 4px; right: 4px; margin: 0; }
+  .trigger-condition-group-head { padding-right: 34px; }
+  .trigger-condition-group { padding-left: 8px; }
+}
 /* M36: the tab of the kind not on screen carries a dot while its draft has unsaved changes (the draft bar shows only the
    draft of the kind on screen). In the narrow rail the dot sits on the icon's corner. */
 .tab { position: relative; }

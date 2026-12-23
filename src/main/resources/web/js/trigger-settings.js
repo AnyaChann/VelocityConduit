@@ -44,10 +44,6 @@ function triggerConditionLeaf(schema, type) {
   return null;
 }
 
-function triggerConditionNames(schema) {
-  return (schema.leaves || []).map(function (leaf) { return leaf.id; }).concat(schema.groups || []);
-}
-
 function isWholeNonNegative(value) {
   return typeof value !== "object" && /^(?:0|[1-9]\d*)$/.test(String(value));
 }
@@ -236,58 +232,33 @@ function createTriggerConditionEditor(trigger, key) {
       return "(" + sentence(children, t("ui.flow.and")) + ")";
     }).join(joiner);
   }
+  // ---- M36: the root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows ----
+  function rootLevel() {
+    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && tree[0].any.length) return { mode: "any", list: tree[0].any };
+    return { mode: "all", list: tree };
+  }
+  function setRootMode(mode) {
+    var level = rootLevel();
+    if (level.mode === mode) return;
+    tree = mode === "any" ? [{ any: level.list }] : level.list;
+    commit();
+  }
+  // After a change to the conditions: an emptied 'any' at the root is no condition at all.
+  function commit() {
+    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && !tree[0].any.length) tree = [];
+    root._conditionValue = tree;
+    repaint();
+  }
+  function joinWords(mode) { return mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"); }
   function summaryText() {
     if (!tree.length) return t("ui.createTriggerConditionEditor.noConditionsActionsRun");
-    var simple = simpleShape();
-    var body = simple ? sentence(simple.rows.map(rowNode), simple.mode === "any" ? " or " : " and ") : sentence(tree, " and ");
-    return t("ui.createTriggerConditionEditor.runsOnlyIf", { subject: (subject ? subject + " " : ""), body: body });
+    var level = rootLevel();
+    return t("ui.createTriggerConditionEditor.runsOnlyIf", { subject: (subject ? subject + " " : ""), body: sentence(level.list, joinWords(level.mode)) });
   }
   function updateSummary() {
     var node = root.querySelector(".trigger-condition-summary");
     if (node) node.textContent = summaryText();
     if (lastTest) { lastTest = null; markRows(); }
-  }
-
-  // ---- simple list: Match all / any over rows; anything else needs the group builder ----
-  function simpleShape() {
-    var mode = "all";
-    var list = tree;
-    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any)) {
-      mode = "any";
-      list = tree[0].any;
-    }
-    var rows = [];
-    for (var i = 0; i < list.length; i++) {
-      var row = asRow(list[i]);
-      if (!row) return null;
-      rows.push(row);
-    }
-    return { mode: mode, rows: rows };
-  }
-  function writeSimple(shape) {
-    var nodes = shape.rows.map(rowNode);
-    tree = shape.mode === "any" && nodes.length > 0 ? [{ any: nodes }] : nodes;
-    root._conditionValue = tree;
-  }
-  // The group builder stays chosen across redraws of this trigger; a tree the simple list cannot show always needs it.
-  var modeKey = (trigger && trigger.name ? trigger.name : "") + ":" + key;
-  state.conditionAdvanced = state.conditionAdvanced || Object.create(null);
-  var advanced = !simpleShape() || state.conditionAdvanced[modeKey] === true;
-  function setAdvanced(on) {
-    advanced = on;
-    state.conditionAdvanced[modeKey] = on;
-    repaint(true);
-  }
-
-  function listAtPath(path) {
-    var list = tree;
-    (path || []).forEach(function (index) {
-      var node = list[index];
-      if (!node || typeof node !== "object") { list = []; return; }
-      var type = Object.keys(node)[0];
-      list = groups.indexOf(type) >= 0 && Array.isArray(node[type]) ? node[type] : [];
-    });
-    return list;
   }
 
   function appendValueEditor(host, type, value, onValue) {
@@ -404,77 +375,121 @@ function createTriggerConditionEditor(trigger, key) {
     }
   }
 
-  function renderList(list, path, depth) {
-    var container = el("div", { class: "trigger-condition-list" + (path.length ? " nested" : "") });
-    if (!list.length && path.length) {
-      container.appendChild(el("p", { class: "muted small", text: t("ui.createTriggerConditionEditor.groupNeedsAtLeast") }));
-    }
+  // ---- M36: one builder. Each condition is a sentence; the word before it ("and" / "or") belongs to its list and
+  // switches with a click; a group is an indented block that says in words when it holds. ----
+  var GROUP_WORDS = {
+    all: "ui.createTriggerConditionEditor.groupAll",
+    any: "ui.createTriggerConditionEditor.groupAny",
+    not: "ui.createTriggerConditionEditor.groupNot"
+  };
+  function joinCell(index, mode, setMode, isRoot) {
+    if (index === 0) return el("span", { class: "trigger-condition-join is-first", text: isRoot ? t("ui.conditions.joinIf") : "" });
+    var words = mode === "any" ? t("ui.conditions.joinOr") : t("ui.conditions.joinAnd");
+    if (!setMode) return el("span", { class: "trigger-condition-join", text: words });
+    var other = mode === "any" ? "all" : "any";
+    return el("button", {
+      type: "button",
+      class: "trigger-condition-join is-switch",
+      text: words,
+      title: other === "any" ? t("ui.conditions.switchToOr") : t("ui.conditions.switchToAnd"),
+      onclick: function () { setMode(other); }
+    });
+  }
+  function renderLevel(list, mode, setMode, depth, isRoot) {
+    var container = el("div", { class: "trigger-condition-list" + (isRoot ? " is-root" : " nested") });
+    if (!list.length && !isRoot) container.appendChild(el("p", { class: "muted small trigger-condition-group-empty", text: t("ui.createTriggerConditionEditor.groupNeedsAtLeast") }));
     list.forEach(function (node, index) {
-      var type = Object.keys(node)[0];
-      var isGroup = groups.indexOf(type) >= 0;
-      var value = node[type];
-      var item = el("div", { class: "trigger-condition-node" + (isGroup ? " is-group" : "") });
-      var header = el("div", { class: "trigger-condition-node-head" });
-      var select = el("select", { class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.conditionType") });
-      var options = triggerConditionNames(schema);
-      if (options.indexOf(type) < 0) options.unshift(type);
-      var groupInfo = schema.groupInfo || {};
-      options.forEach(function (option) {
-        var label = groupInfo[option] && groupInfo[option].label ? tx(groupInfo[option].label) : leafPhrase(option, false);
-        var needs = integrationNeedsText(triggerConditionLeaf(schema, option));
-        select.appendChild(el("option", { value: option, text: needs ? label + " (" + needs + ")" : label }));
-      });
-      select.value = type;
-      select.addEventListener("change", function () {
-        list[index] = defaultTriggerConditionNode(select.value, schema);
-        root._conditionValue = tree;
-        repaint();
-      });
-      header.appendChild(select);
-      var remove = iconButton("trash", (isGroup ? t("ui.createTriggerConditionEditor.removeGroup") : t("ui.createTriggerConditionEditor.removeCondition")), false, function () {
-        list.splice(index, 1);
-        root._conditionValue = tree;
-        repaint();
-      }, true);
-      remove.classList.add("trigger-condition-remove");
-      item.appendChild(header);
-
-      if (isGroup) {
-        var children = Array.isArray(value) ? value : [];
-        item.appendChild(el("p", { class: "muted small trigger-condition-group-note", text: tx(((schema.groupInfo || {})[type] || {}).help || "") }));
-        item.appendChild(renderList(children, path.concat(index), depth + 1));
-        var childActions = [limitAdd(el("button", { type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.condition") }), 1)];
-        childActions[0].addEventListener("click", function () {
-          children.push(defaultTriggerConditionNode(firstLeafId, schema));
-          root._conditionValue = tree;
-          repaint();
-        });
-        if (depth < (schema.maxDepth || 8) - 1) {
-          var addGroup = el("button", { type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.group") });
-          addGroup.addEventListener("click", function () {
-            children.push(defaultTriggerConditionNode(groups[0], schema));
-            root._conditionValue = tree;
-            repaint();
-          });
-          childActions.push(limitAdd(addGroup, 2));
-        }
-        if (!hasRoom(1)) childActions.push(el("span", { class: "muted small", text: limitText() }));
-        item.appendChild(el("div", { class: "trigger-condition-actions" }, childActions));
-        header.appendChild(remove);
-      } else {
-        // A leaf reads as one line: what is checked, the value, and its remove button.
-        var valueHost = el("div", { class: "trigger-condition-value-wrap" });
-        appendValueEditor(valueHost, type, value, function (next) {
-          node[type] = next;
-          root._conditionValue = tree;
-          updateSummary();
-        });
-        header.appendChild(valueHost);
-        header.appendChild(remove);
-      }
+      var row = asRow(node);
+      var item = el("div", { class: "trigger-condition-node" + (row ? "" : " is-group") });
+      item.appendChild(joinCell(index, mode, setMode, isRoot));
+      item.appendChild(row ? renderRow(row, list, index) : renderGroup(node, list, index, depth));
       container.appendChild(item);
     });
     return container;
+  }
+  // "+ Condition", and a group of the other kind: alternatives in a list that needs all, all-of in a list of alternatives.
+  function levelActions(list, mode, depth) {
+    var add = limitAdd(el("button", {
+      type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.condition"),
+      onclick: function () { list.push(defaultTriggerConditionNode(firstLeafId, schema)); commit(); }
+    }), 1);
+    var actions = [add];
+    var groupType = mode === "any" ? "all" : "any";
+    if (groups.indexOf(groupType) >= 0 && depth < (schema.maxDepth || 8) - 1) {
+      actions.push(limitAdd(el("button", {
+        type: "button", class: "link add-link",
+        text: groupType === "any" ? t("ui.createTriggerConditionEditor.addAnyGroup") : t("ui.createTriggerConditionEditor.addAllGroup"),
+        onclick: function () { list.push(defaultTriggerConditionNode(groupType, schema)); commit(); }
+      }), 2));
+    }
+    return actions;
+  }
+  function renderRow(row, list, index) {
+    var head = el("div", { class: "trigger-condition-node-head" });
+    if (subject) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject }));
+    function write() { list[index] = rowNode(row); root._conditionValue = tree; }
+    // One select names the check and whether it must hold: "is on server" / "is not on server".
+    var what = el("select", { class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
+    (schema.leaves || []).forEach(function (leaf) {
+      var needs = integrationNeedsText(leaf);
+      what.appendChild(el("option", { value: leaf.id + ":yes", text: leafPhrase(leaf.id, false) + (needs ? " (" + needs + ")" : "") }));
+      what.appendChild(el("option", { value: leaf.id + ":no", text: leafPhrase(leaf.id, true) + (needs ? " (" + needs + ")" : "") }));
+    });
+    what.value = row.id + (row.negated ? ":no" : ":yes");
+    what.addEventListener("change", function () {
+      var parts = what.value.split(":");
+      var changedLeaf = parts[0] !== row.id;
+      row.id = parts[0];
+      row.negated = parts[1] === "no";
+      if (changedLeaf) row.value = defaultTriggerConditionNode(row.id, schema)[row.id];
+      write();
+      commit();
+    });
+    head.appendChild(what);
+    var leaf = triggerConditionLeaf(schema, row.id);
+    if (!(leaf && leaf.kind === "boolean")) {
+      var valueHost = el("div", { class: "trigger-condition-value-wrap" });
+      appendValueEditor(valueHost, row.id, row.value, function (next) {
+        row.value = next;
+        write();
+        updateSummary();
+      });
+      head.appendChild(valueHost);
+    }
+    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () {
+      list.splice(index, 1);
+      commit();
+    }, true);
+    remove.classList.add("trigger-condition-remove");
+    head.appendChild(remove);
+    return head;
+  }
+  function renderGroup(node, list, index, depth) {
+    var type = Object.keys(node)[0];
+    if (!Array.isArray(node[type])) node[type] = [];
+    var children = node[type];
+    var mode = type === "any" ? "any" : "all";
+    function retype(next) { var fresh = {}; fresh[next] = children; list[index] = fresh; commit(); }
+    var box = el("div", { class: "trigger-condition-group" });
+    var head = el("div", { class: "trigger-condition-group-head" });
+    var kind = el("select", { class: "trigger-condition-group-type", "aria-label": t("ui.createTriggerConditionEditor.groupHolds") });
+    groups.forEach(function (option) {
+      if (GROUP_WORDS[option]) kind.appendChild(el("option", { value: option, text: t(GROUP_WORDS[option]) }));
+    });
+    kind.value = type;
+    kind.addEventListener("change", function () { retype(kind.value); });
+    head.appendChild(kind);
+    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeGroup"), false, function () {
+      list.splice(index, 1);
+      commit();
+    }, true);
+    remove.classList.add("trigger-condition-remove");
+    head.appendChild(remove);
+    box.appendChild(head);
+    // Inside "not all of these" the word stays "and": switching it would change what the group means.
+    box.appendChild(renderLevel(children, mode, type === "not" ? null : retype, depth + 1, false));
+    box.appendChild(el("div", { class: "trigger-condition-actions" }, levelActions(children, mode, depth + 1)));
+    return box;
   }
 
   // A complete tree saves itself shortly after a change; one with an empty value waits until it is filled in, so adding
@@ -502,109 +517,6 @@ function createTriggerConditionEditor(trigger, key) {
   }
   root.addEventListener("change", scheduleSave);
 
-  function renderSimple() {
-    var shape = simpleShape();
-    if (shape.rows.length > 1 && groups.indexOf("any") >= 0) {
-      var match = el("select", { class: "trigger-condition-match", "aria-label": t("ui.createTriggerConditionEditor.howConditionsCombine") });
-      match.appendChild(el("option", { value: "all", text: t("ui.createTriggerConditionEditor.allTheseMustTrue") }));
-      match.appendChild(el("option", { value: "any", text: t("ui.createTriggerConditionEditor.anyOneTheseEnough") }));
-      match.value = shape.mode;
-      match.addEventListener("change", function () { shape.mode = match.value; writeSimple(shape); repaint(); });
-      root.appendChild(el("div", { class: "trigger-condition-match-row" }, [match]));
-    }
-    var list = el("div", { class: "trigger-condition-list" });
-    shape.rows.forEach(function (row, index) {
-      var line = el("div", { class: "trigger-condition-node" });
-      var head = el("div", { class: "trigger-condition-node-head" });
-      if (subject) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject.charAt(0).toUpperCase() + subject.slice(1) }));
-      // One select names the check and whether it must hold: "is on server" / "is not on server".
-      var what = el("select", { class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
-      (schema.leaves || []).forEach(function (leaf) {
-        var needs = integrationNeedsText(leaf);
-        what.appendChild(el("option", { value: leaf.id + ":yes", text: leafPhrase(leaf.id, false) + (needs ? " (" + needs + ")" : "") }));
-        what.appendChild(el("option", { value: leaf.id + ":no", text: leafPhrase(leaf.id, true) + (needs ? " (" + needs + ")" : "") }));
-      });
-      what.value = row.id + (row.negated ? ":no" : ":yes");
-      what.addEventListener("change", function () {
-        var parts = what.value.split(":");
-        var changedLeaf = parts[0] !== row.id;
-        row.id = parts[0];
-        row.negated = parts[1] === "no";
-        if (changedLeaf) {
-          var fresh = defaultTriggerConditionNode(row.id, schema);
-          row.value = fresh[row.id];
-        }
-        writeSimple(shape);
-        repaint();
-      });
-      head.appendChild(what);
-      var leaf = triggerConditionLeaf(schema, row.id);
-      if (!(leaf && leaf.kind === "boolean")) {
-        var valueHost = el("div", { class: "trigger-condition-value-wrap" });
-        appendValueEditor(valueHost, row.id, row.value, function (next) {
-          row.value = next;
-          writeSimple(shape);
-          updateSummary();
-        });
-        head.appendChild(valueHost);
-      }
-      var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () {
-        shape.rows.splice(index, 1);
-        writeSimple(shape);
-        repaint();
-      }, true);
-      remove.classList.add("trigger-condition-remove");
-      head.appendChild(remove);
-      line.appendChild(head);
-      list.appendChild(line);
-    });
-    root.appendChild(list);
-    var add = el("button", { type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.condition") });
-    add.addEventListener("click", function () {
-      var fresh = defaultTriggerConditionNode(firstLeafId, schema);
-      shape.rows.push(asRow(fresh));
-      writeSimple(shape);
-      repaint();
-    });
-    limitAdd(add, 1);
-    var actions = [add];
-    if (!hasRoom(1)) actions.push(el("span", { class: "muted small", text: limitText() }));
-    if (groups.length) {
-      var toAdvanced = el("button", { type: "button", class: "link add-link subtle", text: t("ui.createTriggerConditionEditor.useGroupsAdvanced") });
-      toAdvanced.addEventListener("click", function () { setAdvanced(true); });
-      actions.push(toAdvanced);
-    }
-    return actions;
-  }
-
-  function renderAdvanced() {
-    root.appendChild(renderList(tree, [], 0));
-    var add = el("button", { type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.condition") });
-    add.addEventListener("click", function () {
-      tree.push(defaultTriggerConditionNode(firstLeafId, schema));
-      root._conditionValue = tree;
-      repaint();
-    });
-    limitAdd(add, 1);
-    var actions = [add];
-    if (!hasRoom(1)) actions.push(el("span", { class: "muted small", text: limitText() }));
-    if (groups.length) {
-      var addGroup = el("button", { type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.group") });
-      addGroup.addEventListener("click", function () {
-        tree.push(defaultTriggerConditionNode(groups[0], schema));
-        root._conditionValue = tree;
-        repaint();
-      });
-      actions.push(limitAdd(addGroup, 2));
-    }
-    if (simpleShape()) {
-      var toSimple = el("button", { type: "button", class: "link add-link subtle", text: t("ui.createTriggerConditionEditor.backSimpleList") });
-      toSimple.addEventListener("click", function () { setAdvanced(false); });
-      actions.push(toSimple);
-    }
-    return actions;
-  }
-
   // ---- "Would this run for …?" against an online player (or the current player count) ----
   var lastTest = null;
   state.conditionTestPlayer = state.conditionTestPlayer || "";
@@ -620,15 +532,15 @@ function createTriggerConditionEditor(trigger, key) {
     return found;
   }
   function markRows() {
-    var rows = root.querySelectorAll(".trigger-condition-list:not(.nested) > .trigger-condition-node");
+    var rows = root.querySelectorAll(".trigger-condition-list.is-root > .trigger-condition-node");
     Array.prototype.forEach.call(rows, function (row, index) {
       row.classList.remove("test-pass", "test-fail");
       var old = row.querySelector(".test-mark");
       if (old) old.remove();
-      if (!lastTest || advanced || !Array.isArray(lastTest.rows) || index >= lastTest.rows.length) return;
+      if (!lastTest || rootLevel().mode !== "all" || !Array.isArray(lastTest.rows) || index >= lastTest.rows.length) return;
       var ok = lastTest.rows[index] === true;
       row.classList.add(ok ? "test-pass" : "test-fail");
-      var head = row.querySelector(".trigger-condition-node-head");
+      var head = row.querySelector(".trigger-condition-node-head, .trigger-condition-group-head");
       if (head) head.insertBefore(el("span", { class: "test-mark", title: (ok ? t("ui.createTriggerConditionEditor.trueTest") : t("ui.createTriggerConditionEditor.falseTest")), text: ok ? "✓" : "✗" }), head.firstChild);
     });
   }
@@ -699,20 +611,23 @@ function createTriggerConditionEditor(trigger, key) {
     return box;
   }
 
-  // viewOnly: a change of presentation (simple list / groups), not of the conditions, so nothing is saved.
-  function repaint(viewOnly) {
+  function repaint() {
     root.textContent = "";
     root._conditionValue = tree;
-    root.appendChild(el("p", { class: "trigger-condition-summary", "aria-live": "polite", text: summaryText() }));
-    var actions = advanced ? renderAdvanced() : renderSimple();
+    var level = rootLevel();
+    root.appendChild(renderLevel(level.list, level.mode, groups.indexOf("any") >= 0 ? setRootMode : null, 0, true));
+    var actions = levelActions(level.list, level.mode, 0);
+    if (!hasRoom(1)) actions.push(el("span", { class: "muted small", text: limitText() }));
     actions.push(el("span", { class: "muted small trigger-condition-waiting hidden", text: t("ui.createTriggerConditionEditor.fillEveryValueSave") }));
     root.appendChild(el("div", { class: "trigger-condition-actions" }, actions));
-    if (maxNodes) root.appendChild(el("p", { class: "muted small trigger-condition-count", text: t("ui.createTriggerConditionEditor.count", { count: countNodes(tree), max: maxNodes }) }));
-    if (!viewOnly) lastTest = null;
-    root.appendChild(renderTest());
+    // M36: the sentence sums the rows up under them; the count shows only near the limit, the test once there is something to test.
+    root.appendChild(el("p", { class: "trigger-condition-summary" + (tree.length ? "" : " is-empty"), "aria-live": "polite", text: summaryText() }));
+    if (maxNodes && countNodes(tree) >= maxNodes * 0.8) root.appendChild(el("p", { class: "muted small trigger-condition-count", text: t("ui.createTriggerConditionEditor.count", { count: countNodes(tree), max: maxNodes }) }));
+    lastTest = null;
+    if (tree.length) root.appendChild(renderTest());
     Array.prototype.forEach.call(root.querySelectorAll("select"), decorateSelect);
     markRows();
-    if (painted && !viewOnly) scheduleSave();
+    if (painted) scheduleSave();
     painted = true;
   }
 
@@ -1086,8 +1001,8 @@ function renderTriggerSettings(t, name) {
     var switched = [];
     selected.forEach(function (event) {
       var meta = info[event] || {};
-      var remove = el("button", { type: "button", class: "event-chip-remove", text: "\u00d7",
-        "aria-label": i18nT("ui.events.remove", { event: tx(meta.label || event) }), title: i18nT("ui.events.remove", { event: tx(meta.label || event) }) });
+      var remove = el("button", { type: "button", class: "event-chip-remove",
+        "aria-label": i18nT("ui.events.remove", { event: tx(meta.label || event) }), title: i18nT("ui.events.remove", { event: tx(meta.label || event) }) }, [explorerActionIcon("close")]);
       remove.hidden = selected.length < 2;
       remove.addEventListener("click", function () {
         var box = document.getElementById("trigger-event-" + event);

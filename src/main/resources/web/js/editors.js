@@ -93,8 +93,10 @@ function nestedSelect(id, options, value) {
 }
 
 // A labelled control in the editor grid the command form uses, so the nested forms line up with it.
-function nestedField(labelText, forId, control) {
-  return [el("label", { text: labelText, for: forId }), el("div", { class: "field-control" }, [control])];
+// M36: the label is the key in words ("runs-on" reads "Runs on"); the stored key stays in the tooltip, and a required
+// field is marked by the label's class, not by a star in the text.
+function nestedField(key, forId, control, required, words) {
+  return [el("label", { text: words || fieldWords(key), for: forId, title: key, class: required ? "required" : null }), el("div", { class: "field-control" }, [control])];
 }
 
 function stepEditor(data, name) {
@@ -102,26 +104,38 @@ function stepEditor(data, name) {
   var steps = data.steps || [];
   var maxSteps = Number(data.maxSteps) || 0;
   var stepsFull = maxSteps > 0 && steps.length >= maxSteps;
-  if (maxSteps) wrap.appendChild(el("p", { class: "muted small step-count", text: t("ui.stepEditor.count", { count: steps.length, max: maxSteps }) }));
-  wrap.appendChild(el("h3", { text: t("ui.stepEditor.steps", { stepsCount: steps.length }) }));
+  // M36: the count shows only near the limit, and the stage head already names the list.
+  if (maxSteps && steps.length >= maxSteps * 0.8) wrap.appendChild(el("p", { class: "muted small step-count", text: t("ui.stepEditor.count", { count: steps.length, max: maxSteps }) }));
   wrap.appendChild(el("p", { id: "nested-steps-validation", class: "validation" }));
-  var list = el("ol", { class: "blocks" });
+  var list = el("ol", { class: "blocks nested-blocks" });
+  var editingRow = null;
+  var whoWords = { console: t("ui.stepEditor.who.console"), player: t("ui.stepEditor.who.player") };
+  var whereWords = { velocity: t("ui.stepEditor.where.velocity"), backend: t("ui.stepEditor.where.backend") };
   steps.forEach(function (step, i) {
     var f = step.fields || {};
-    var head = el("div", { class: "block-head" }, [
-      el("span", { class: "badge mono step-key", text: step.key, title: t("ui.stepEditor.storedKey") }),
-      el("span", { class: "badge", text: (f["executes-on"] || "?") + " / " + (f["runs-on"] || "?") }),
-      el("span", { class: "preview mono", text: f.command || "" })
+    var who = String(f["executes-on"] || "?"), where = String(f["runs-on"] || "?");
+    var editingThis = nestedState.stepEdit === step.key;
+    var head = el("div", { class: "card-head" }, [
+      el("span", { class: "step step-key mono", text: step.key, title: t("ui.stepEditor.storedKey") }),
+      el(data.canEdit ? "button" : "div", {
+        type: data.canEdit ? "button" : null, class: "block-open" + (data.canEdit ? "" : " is-static"), "aria-expanded": data.canEdit ? String(editingThis) : null, "aria-label": data.canEdit ? t("ui.stepEditor.editStep", { key: step.key }) : null,
+        title: t("ui.stepEditor.rowHover", { executes: who, runs: where }),
+        onclick: data.canEdit ? function () { nestedState.stepEdit = editingThis ? null : step.key; renderNested("steps", data, name); } : null,
+      }, [
+        el("span", { class: "block-icon who-" + cls(who), "aria-hidden": "true" }),
+        el("span", { class: "block-type", text: whoWords[who] || who }),
+        el("span", { class: "preview mono", text: f.command || "" }),
+        el("span", { class: "block-meta", text: whereWords[where] || where })
+      ])
     ]);
-    var row = el("li", { id: "step-row-" + step.key, class: "block", tabindex: "-1" }, [head]);
-    if (step.foreign && step.foreign.length) row.appendChild(el("p", { class: "muted small", text: t("ui.stepEditor.kept", { foreign: step.foreign.join(", ") }) }));
+    var row = el("li", { id: "step-row-" + step.key, class: "block card" + (editingThis ? " editing" : ""), tabindex: "-1" }, [head]);
+    if (editingThis) editingRow = row;
+    if (step.foreign && step.foreign.length) row.appendChild(el("p", { class: "block-note", text: t("ui.stepEditor.kept", { foreign: step.foreign.join(", ") }) }));
     if (data.canEdit) {
       head.appendChild(el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.stepEditor.stepTools", { key: step.key }) }, [
         iconButton("up", t("ui.stepEditor.moveStepUp", { key: step.key }), i === 0, function () { nestedMutate("steps", { op: "move", key: step.key, delta: -1 }); }),
         iconButton("down", t("ui.stepEditor.moveStepDown", { key: step.key }), i === steps.length - 1, function () { nestedMutate("steps", { op: "move", key: step.key, delta: 1 }); }),
-        el("span", { class: "toolbar-sep", "aria-hidden": "true" }),
         iconButton("copy", t("ui.stepEditor.copyStep", { key: step.key }), stepsFull, function () { nestedMutate("steps", { op: "copy", key: step.key }); }),
-        iconButton("pencil", t("ui.stepEditor.editStep", { key: step.key }), false, function () { nestedState.stepEdit = step.key; renderNested("steps", data, name); }),
         iconButton("trash", t("ui.stepEditor.removeStep2", { key: step.key }), false, function () {
           showConfirmDialog({
             title: t("ui.stepEditor.removeStep", { key: step.key }),
@@ -146,12 +160,11 @@ function stepEditor(data, name) {
   var command = el("input", { id: "step-command", type: "text", placeholder: t("ui.stepEditor.commandRequired") });
   command.value = cur.command || "";
   command.defaultValue = command.value;
-  var form = el("div", { class: "action-form" }, [
-    editing ? el("h4", { text: t("ui.stepEditor.editStep", { key: editing.key }) }) : null,
+  var form = el("div", { class: "action-form" + (editing ? " add-form" : "") }, [
     el("div", { class: "field-inputs" },
-      nestedField("executes-on", "step-executes-on", executes)
-        .concat(nestedField("runs-on", "step-runs-on", runs))
-        .concat(nestedField("command *", "step-command", command)))
+      nestedField("executes-on", "step-executes-on", executes, false, t("ui.stepEditor.field.executesOn"))
+        .concat(nestedField("runs-on", "step-runs-on", runs, false, t("ui.stepEditor.field.runsOn")))
+        .concat(nestedField("command", "step-command", command, true, t("ui.stepEditor.field.command"))))
   ]);
   var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.stepEditor.saveStep") : t("ui.stepEditor.addStep")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
@@ -163,37 +176,46 @@ function stepEditor(data, name) {
   if (editing) actions.appendChild(button(t("ui.showFileNameDialog.cancel"), false, function () { nestedState.stepEdit = null; renderNested("steps", data, name); }));
   form.appendChild(actions);
   if (!editing && stepsFull) wrap.appendChild(el("p", { class: "muted", role: "status", text: t("ui.stepEditor.limitReached", { count: steps.length, max: maxSteps }) }));
-  else wrap.appendChild(editing ? form : addFold("step-add-fold", t("ui.stepEditor.addStep"), form));
+  else if (editing && editingRow) editingRow.appendChild(form);
+  else wrap.appendChild(addFold("step-add-fold", t("ui.stepEditor.addStep"), form));
   return wrap;
 }
 
 function subcommandEditor(data, name) {
   var wrap = el("div", { class: "block-editor" });
   var children = data.children || [];
-  wrap.appendChild(el("h3", { text: t("ui.subcommandEditor.subcommands", { childrenCount: children.length }) }));
   wrap.appendChild(el("p", { id: "nested-subcommands-validation", class: "validation" }));
   if (data.malformed) {
     wrap.appendChild(el("p", { class: "muted", text: t("ui.subcommandEditor.subcommandsFileNotMapping") }));
     return wrap;
   }
-  var list = el("ol", { class: "blocks" });
+  var list = el("ol", { class: "blocks nested-blocks" });
+  var editingRow = null;
   children.forEach(function (child, i) {
-    var head = el("div", { class: "block-head" }, [
-      el("span", { class: "badge mono step-key", text: child.name, title: t("ui.subcommandEditor.subcommandName") }),
-      el("span", { class: "badge", text: child.type || "?" }),
-      el("span", { class: "preview mono", text: (child.fields && child.fields.command) || "" })
+    var editingThis = nestedState.subEdit === child.name;
+    var head = el("div", { class: "card-head" }, [
+      stepBadge(i + 1, {}),
+      el(data.canEdit ? "button" : "div", {
+        type: data.canEdit ? "button" : null, class: "block-open" + (data.canEdit ? "" : " is-static"), "aria-expanded": data.canEdit ? String(editingThis) : null, "aria-label": data.canEdit ? t("ui.subcommandEditor.edit", { name: child.name }) : null,
+        title: t("ui.subcommandEditor.subcommandName") + ": " + child.name,
+        onclick: data.canEdit ? function () { nestedState.subEdit = editingThis ? null : child.name; renderNested("subcommands", data, name); } : null,
+      }, [
+        el("span", { class: "block-icon", "aria-hidden": "true" }),
+        el("span", { class: "block-type mono", text: child.name }),
+        el("span", { class: "preview mono", text: (child.fields && child.fields.command) || "" }),
+        el("span", { class: "block-meta mono", text: child.type || "?" })
+      ])
     ]);
-    var row = el("li", { id: "sub-row-" + child.name, class: "block", tabindex: "-1" }, [head]);
+    var row = el("li", { id: "sub-row-" + child.name, class: "block card" + (editingThis ? " editing" : ""), tabindex: "-1", "data-command-type": child.type || "" }, [head]);
+    if (editingThis) editingRow = row;
     if (child.inactive && child.inactive.length) {
-      row.appendChild(el("p", { class: "muted small", text: t("ui.subcommandEditor.inactiveKeptParserIgnores", { inactive: child.inactive.join(", ") }) }));
+      row.appendChild(el("p", { class: "block-note", text: t("ui.subcommandEditor.inactiveKeptParserIgnores", { inactive: child.inactive.join(", ") }) }));
     }
-    if (child.foreign && child.foreign.length) row.appendChild(el("p", { class: "muted small", text: t("ui.stepEditor.kept", { foreign: child.foreign.join(", ") }) }));
+    if (child.foreign && child.foreign.length) row.appendChild(el("p", { class: "block-note", text: t("ui.stepEditor.kept", { foreign: child.foreign.join(", ") }) }));
     if (data.canEdit) {
       head.appendChild(el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.subcommandEditor.subcommandTools", { name: child.name }) }, [
         iconButton("up", t("ui.subcommandEditor.moveUp", { name: child.name }), i === 0, function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: -1 }); }),
         iconButton("down", t("ui.subcommandEditor.moveDown", { name: child.name }), i === children.length - 1, function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: 1 }); }),
-        el("span", { class: "toolbar-sep", "aria-hidden": "true" }),
-        iconButton("pencil", t("ui.subcommandEditor.edit", { name: child.name }), false, function () { nestedState.subEdit = child.name; renderNested("subcommands", data, name); }),
         iconButton("trash", t("ui.subcommandEditor.remove", { name: child.name }), false, function () {
           showConfirmDialog({
             title: t("ui.subcommandEditor.removeSubcommand", { name: child.name }),
@@ -230,14 +252,13 @@ function subcommandEditor(data, name) {
       var existing = editing && editing.type === typeSelect.value && editing.fields ? editing.fields[spec.key] : "";
       input.value = existing || "";
       input.defaultValue = input.value;
-      nestedField(spec.key + (spec.required ? " *" : ""), "sub-field-" + spec.key, input).forEach(function (node) { fieldHost.appendChild(node); });
+      nestedField(spec.key, "sub-field-" + spec.key, input, spec.required, tx(spec.label)).forEach(function (node) { fieldHost.appendChild(node); });
     });
   }
   typeSelect.addEventListener("change", drawFields);
   drawFields();
-  var form = el("div", { class: "action-form" }, [
-    editing ? el("h4", { text: t("ui.subcommandEditor.edit", { name: editing.name }) }) : null,
-    el("div", { class: "field-inputs" }, nestedField("name *", "sub-name", nameInput).concat(nestedField("type", "sub-type", typeSelect))),
+  var form = el("div", { class: "action-form" + (editing ? " add-form" : "") }, [
+    el("div", { class: "field-inputs" }, nestedField("name", "sub-name", nameInput, true, t("ui.subcommandEditor.field.name")).concat(nestedField("type", "sub-type", typeSelect, false, t("ui.subcommandEditor.field.type")))),
     fieldHost
   ]);
   if (editing) {
@@ -248,7 +269,7 @@ function subcommandEditor(data, name) {
     var renameButton = button(t("ui.subcommandEditor.rename"), false, function () {
       nestedMutate("subcommands", { op: "rename", child: editing.name, to: renameInput.value.trim() }, function () { nestedState.subEdit = renameInput.value.trim(); });
     });
-    form.appendChild(el("div", { class: "field-inputs" }, nestedField("rename to", "sub-rename", renameInput)));
+    form.appendChild(el("div", { class: "field-inputs" }, nestedField("rename-to", "sub-rename", renameInput, false, t("ui.subcommandEditor.field.renameTo"))));
     form.appendChild(el("div", { class: "form-actions" }, [renameButton]));
   }
   var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.subcommandEditor.saveSubcommand") : t("ui.subcommandEditor.addSubcommand")) }), editing ? "check" : "plus");
@@ -265,7 +286,8 @@ function subcommandEditor(data, name) {
   var actions = el("div", { class: "form-actions" }, [save]);
   if (editing) actions.appendChild(button(t("ui.showFileNameDialog.cancel"), false, function () { nestedState.subEdit = null; renderNested("subcommands", data, name); }));
   form.appendChild(actions);
-  wrap.appendChild(editing ? form : addFold("sub-add-fold", t("ui.subcommandEditor.addSubcommand"), form));
+  if (editing && editingRow) editingRow.appendChild(form);
+  else wrap.appendChild(addFold("sub-add-fold", t("ui.subcommandEditor.addSubcommand"), form));
   return wrap;
 }
 
@@ -476,9 +498,6 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   host.textContent = "";
   var wrap = el("div", { class: "block-editor" });
   wrap.appendChild(el("h3", { text: (sequenceInvocationOnly ? t("ui.renderCommandForm.invocationFields") : t("ui.renderCommandForm.commandFields")) }));
-  if (sequenceInvocationOnly) {
-    wrap.appendChild(el("p", { class: "muted small", text: t("ui.renderCommandForm.setCommandPlayersUse") }));
-  }
   wrap.appendChild(el("p", { id: sequenceInvocationOnly ? "sequence-command-validation" : "validation", class: "validation" }));
 
   // The select stays the form's value (submitForm reads it), hidden; the type is picked in commandTypePicker.
@@ -496,7 +515,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   typeRow.appendChild(el("p", { class: "type-hint", text: t("ui.renderCommandForm.changingTypeChangesFields") }));
   wrap.appendChild(typeRow);
 
-  wrap.appendChild(el("h4", { class: "fields-title", text: t("ui.form.fieldsFor", { type: select.value || t("ui.form.thisType") }) }));
+  // M36: no "Fields for <type>" heading: the picker right above already names the type
   var fieldHost = el("div", { id: "form-fields", class: "field-inputs" });
   orderFieldSpecs(form.fields || []).forEach(function (spec) {
     if (spec.key === "type") return;
@@ -520,8 +539,9 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
       e.preventDefault();
       submitForm(name, false, true);
     });
+    // M36: the field's name in words when the schema has one; the YAML key stays in the tooltip
     fieldHost.appendChild(el("label", {
-      text: spec.key + (spec.required ? " *" : ""), for: "field-" + spec.key
+      text: tx(spec.label) || fieldWords(spec.key), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
     }));
     var control = el("div", { class: "field-control" });
     control.appendChild(input);
@@ -570,6 +590,12 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("command-form");
 }
+// M36: a YAML key read as words when the schema gives no label ("max-uses" -> "Max uses")
+function fieldWords(key) {
+  var words = String(key || "").replace(/[-_]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : String(key || "");
+}
+
 function currentFormType() {
   var select = document.getElementById("form-type");
   return select ? select.value : null;
@@ -665,38 +691,59 @@ function actionEditor(alist, name) {
 
   var maxActions = Number(alist && alist.maxActions) || 0;
   var actionsFull = maxActions > 0 && items.length >= maxActions;
-  if (maxActions) wrap.appendChild(el("p", { class: "muted small action-count", text: t("ui.actionEditor.count", { count: items.length, max: maxActions }) }));
+  // M36: the limit is mentioned only when it is near (80 % of it); far from it, it is noise
+  if (maxActions && items.length >= Math.ceil(maxActions * 0.8)) wrap.appendChild(el("p", { class: "muted small action-count", text: t("ui.actionEditor.count", { count: items.length, max: maxActions }) }));
+  var typeInfo = (alist && alist.typeInfo) || {};
   var list = el("ol", { class: "blocks" });
   items.forEach(function (item, i) {
+    // M36: one line per action: its number, its kind in words and what it is set to. The line itself opens the action
+    // for editing (in place); move, copy and remove sit at its end.
     var row = el("li", { id: "action-block-" + (i + 1), class: "block card effect-" + (item.effect || "other"), tabindex: "-1" });
-    var head = el("div", { class: "card-head" }, [
-      stepBadge(i + 1, {}),
+    var info = typeInfo[item.type] || {};
+    var typeWords = info.label ? tx(info.label) : fieldWords(item.type || "delay");
+    var open = el("button", {
+      type: "button", class: "block-open", "aria-label": t("ui.actionEditor.editAction", { i: (i + 1) }) + ": " + typeWords,
+      title: (item.type || "") + (item.summary ? ": " + item.summary : ""),
+      onclick: function () { if (formState.editIndex === item.index) resetForm(); else fillForm(item); }
+    }, [
       el("span", { class: "block-icon", "aria-hidden": "true" }),
-      el("span", { class: "badge", text: item.type || "delay" }),
+      el("span", { class: "block-type", text: typeWords }),
       el("span", { class: "preview mono", text: item.summary || "" })
     ]);
-    row.appendChild(head);
+    var head = el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open]);
     if (item.foreignFields && item.foreignFields.length) {
-      row.appendChild(el("p", { class: "muted small", text: t("ui.actionEditor.kept", { foreignFields: item.foreignFields.join(", ") }) }));
+      // Keys this action type does not use: they stay in the file untouched. Said once, on hover, not as a line of its own.
+      head.appendChild(el("span", { class: "block-flag", title: t("ui.actionEditor.kept", { foreignFields: item.foreignFields.join(", ") }), text: t("ui.actionEditor.keptShort") }));
     }
+    row.appendChild(head);
 
+    var moveUp = function () { mutate({ op: "move", index: i, delta: -1 }); };
+    var moveDown = function () { mutate({ op: "move", index: i, delta: 1 }); };
+    var copy = function () { mutate({ op: "copy", index: i }); };
+    var remove = function () {
+      showConfirmDialog({
+        title: t("ui.actionEditor.removeAction", { i: (i + 1) }),
+        message: t("ui.stepEditor.removedFromDraftOnly"),
+        confirmLabel: t("ui.stepEditor.remove"),
+        danger: true,
+        onConfirm: function () { mutate({ op: "remove", index: i }); }
+      });
+    };
     var controls = el("div", { class: "block-controls", role: "toolbar", "aria-label": t("ui.actionEditor.actionTools", { i: (i + 1) }) }, [
-      iconButton("up", t("ui.actionEditor.moveActionUp", { i: (i + 1) }), i === 0, function () { mutate({ op: "move", index: i, delta: -1 }); }),
-      iconButton("down", t("ui.actionEditor.moveActionDown", { i: (i + 1) }), i === items.length - 1, function () { mutate({ op: "move", index: i, delta: 1 }); }),
-      el("span", { class: "toolbar-sep", "aria-hidden": "true" }),
-      iconButton("copy", t("ui.actionEditor.copyAction", { i: (i + 1) }), actionsFull, function () { mutate({ op: "copy", index: i }); }),
-      iconButton("pencil", t("ui.actionEditor.editAction", { i: (i + 1) }), false, function () { fillForm(item); }),
-      iconButton("trash", t("ui.actionEditor.removeAction2", { i: (i + 1) }), false, function () {
-        showConfirmDialog({
-          title: t("ui.actionEditor.removeAction", { i: (i + 1) }),
-          message: t("ui.stepEditor.removedFromDraftOnly"),
-          confirmLabel: t("ui.stepEditor.remove"),
-          danger: true,
-          onConfirm: function () { mutate({ op: "remove", index: i }); }
-        });
-      }, true)
+      iconButton("up", t("ui.actionEditor.moveActionUp", { i: (i + 1) }), i === 0, moveUp),
+      iconButton("down", t("ui.actionEditor.moveActionDown", { i: (i + 1) }), i === items.length - 1, moveDown),
+      iconButton("copy", t("ui.actionEditor.copyAction", { i: (i + 1) }), actionsFull, copy),
+      iconButton("trash", t("ui.actionEditor.removeAction2", { i: (i + 1) }), false, remove, true)
     ]);
     head.appendChild(controls);
+    // M36d: on a phone the four buttons fold into one menu, so the row keeps its width for the action itself
+    // (style.css shows one or the other); an item that cannot apply here is left out
+    head.appendChild(el("div", { class: "block-menu" }, [actionMenu("action-menu-" + (i + 1), t("ui.actionEditor.actionTools", { i: (i + 1) }), [
+      i > 0 ? { icon: "up", label: t("ui.actionEditor.menuMoveUp"), onSelect: moveUp } : null,
+      i < items.length - 1 ? { icon: "down", label: t("ui.actionEditor.menuMoveDown"), onSelect: moveDown } : null,
+      actionsFull ? null : { icon: "copy", label: t("ui.actionEditor.menuCopy"), onSelect: copy },
+      { icon: "trash", label: t("ui.actionEditor.menuRemove"), danger: true, onSelect: remove }
+    ])]));
     list.appendChild(row);
   });
   wrap.appendChild(list);
@@ -732,7 +779,9 @@ function actionForm(alist, name) {
   var form = el("div", { class: "add-form" });
   var select = el("select", { id: "action-type" });
   types.forEach(function (type) {
-    select.appendChild(el("option", { value: type, text: type }));
+    // M36: the kind in words, as on the action's own line; the id stays the value
+    var optionInfo = ((alist && alist.typeInfo) || {})[type] || {};
+    select.appendChild(el("option", { value: type, text: optionInfo.label ? tx(optionInfo.label) : type }));
   });
   select.addEventListener("change", function () {
     clearToasts("validation");
@@ -764,8 +813,9 @@ function actionForm(alist, name) {
   };
   select.addEventListener("change", describeType);
   describeType();
-
-  form.appendChild(el("h4", { id: "action-fields-title", class: "fields-title" }));
+  // M36: editing an action sets the type without a change event; the sentence under the picker follows it too
+  formState.describeType = describeType;
+  // M36: no "Fields for <type>" heading: the type picker right above names the type
   var fieldHost = el("div", { id: "action-fields", class: "field-inputs" });
   form.appendChild(fieldHost);
   form.appendChild(el("p", { id: "action-form-validation", class: "validation", role: "status" }));
@@ -842,7 +892,7 @@ function renderFieldInputs(specs) {
       updateActionFormValidity(formState.currentSpecs);
       syncActionClearButton();
     });
-    host.appendChild(el("label", { text: spec.key + (spec.required ? " *" : ""), for: "field-" + spec.key }));
+    host.appendChild(el("label", { text: tx(spec.label) || fieldWords(spec.key), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null }));
     var control = el("div", { class: "field-control" });
     control.appendChild(input);
 
@@ -895,6 +945,7 @@ function fillForm(item, quiet) {
       specs = Object.keys(item.fields || {}).map(function (k) { return { key: k }; });
     }
     renderFieldInputs(specs);
+    if (formState.describeType) formState.describeType();
   }
   Object.keys(item.fields || {}).forEach(function (key) {
     var input = document.getElementById("field-" + key);
@@ -934,9 +985,25 @@ function markEditingBlock(index) {
     node.classList.remove("editing");
     node.removeAttribute("aria-current");
   });
-  if (typeof index !== "number") return;
-  var block = document.getElementById("action-block-" + (index + 1));
-  if (block) { block.classList.add("editing"); block.setAttribute("aria-current", "true"); }
+  var form = document.querySelector("#action-editor .add-form");
+  var fold = document.getElementById("action-add-fold");
+  var block = typeof index === "number" ? document.getElementById("action-block-" + (index + 1)) : null;
+  // M36: the action being edited opens in place: the one action form moves into its line, and back to "Add action"
+  // when the edit ends. The form keeps its controls and their values; only its place changes.
+  if (form && block) {
+    if (form.parentNode !== block) block.appendChild(form);
+    if (fold) fold.classList.add("is-lent");
+  } else if (form && fold && form.parentNode !== fold) {
+    fold.appendChild(form);
+    fold.classList.remove("is-lent");
+  }
+  var opener = document.querySelectorAll("#action-editor .block-open");
+  Array.prototype.forEach.call(opener, function (node) { node.setAttribute("aria-expanded", "false"); });
+  if (!block) return;
+  block.classList.add("editing");
+  block.setAttribute("aria-current", "true");
+  var own = block.querySelector(".block-open");
+  if (own) own.setAttribute("aria-expanded", "true");
 }
 
 // What the user typed into the "Add action" form, so a move/copy/remove (which redraws the editor) does not wipe it.

@@ -161,7 +161,7 @@ waitForServer(function () { (async () => {
   check(stageCount >= 3, 'the editable parts sit on one rail as stages: when it runs, what it does, after it runs', String(stageCount));
   check(/A player joins/.test(await page.locator('#stage-when .stage-title').innerText()), 'the first stage names the picked event by its readable name');
   check(/\d+ actions?, in order/.test(await page.locator('#stage-run .stage-title').innerText()), 'the actions stage says how many actions run, in order');
-  check(/only if/i.test(await page.locator('#stage-when .stage-detail').innerText()) && /1 rule/.test(await page.locator('#stage-when .stage-detail').innerText()), 'a saved condition is summed up in the header of the stage it belongs to');
+  check(/only if/i.test(await page.locator('#stage-when .stage-detail').innerText()) && /its condition is met/.test(await page.locator('#stage-when .stage-detail').innerText()), 'a saved condition is summed up in the header of the stage it belongs to (M36: "only if its condition is met")');
   check(await page.evaluate(() => { const t = id => document.getElementById(id).getBoundingClientRect().top; return t('stage-when') < t('stage-run') && t('stage-run') < t('stage-after'); }), 'the stages follow the order of a run');
   check(await page.locator('#stage-run').evaluate(n => !n.classList.contains('is-collapsed')) && await page.locator('#stage-run .stage-head').getAttribute('aria-expanded') === 'true', 'a stage starts open and exposes that state');
   await page.locator('#stage-run .stage-head').click();
@@ -175,7 +175,15 @@ waitForServer(function () { (async () => {
   await page.locator('#stage-when .stage-head').click();
   check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too');
   await page.locator('#stage-when .stage-head').click();
-  // Chain map: the links between triggers, from the ones that start this one to the ones it starts.
+  // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs and Links, and the first is shown
+  check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allTextContents()) === '["What it does","Try it","Recent runs","Links"]'
+    && await page.locator('#detail-tab-does').getAttribute('aria-selected') === 'true' && !(await page.locator('#detail-panel-does').evaluate(n => n.hidden))
+    && await page.locator('#detail-panel-links').evaluate(n => n.hidden), 'a trigger opens on What it does, with Try it, Recent runs and Links beside it');
+  await page.locator('#detail-tab-does').focus();
+  await page.keyboard.press('End');
+  check(await page.locator('#detail-tab-links').getAttribute('aria-selected') === 'true' && await page.evaluate(() => document.activeElement.id) === 'detail-tab-links'
+    && await page.locator('#detail-panel-does').evaluate(n => n.hidden), 'the tabs follow the keyboard (End selects the last one and moves focus to it)');
+  // Chain map: the links between triggers, from the ones that start this one to the ones it starts. It is on the Links tab.
   await page.waitForSelector('#chain-map-host .chain-node', { timeout: 8000 });
   const chainNodes = await page.locator('#chain-map-host .chain-node').count();
   check(chainNodes >= 3 && await page.locator('#chain-map-host .chain-node.is-current').count() === 1, 'the chain map draws the linked triggers and marks the open one', String(chainNodes));
@@ -183,6 +191,7 @@ waitForServer(function () { (async () => {
   check(chainLabels.includes('then') && chainLabels.some(t => /^action \d+$/.test(t)), 'each link says how it starts the next trigger: after the actions (then) or at an action step', chainLabels.join(' | '));
   check(await page.locator('#chain-map-host .chain-edges path[marker-end]').count() === chainLabels.length, 'every link is drawn with an arrow toward the trigger it starts');
   check(/left to right/i.test(await page.locator('#chain-map-host .chain-lead').innerText()), 'the map says how to read it');
+  await page.locator('#detail-tab-does').click();
 
   const beforeNeg = requests.length;
   await page.locator('#trigger-field-conditions select.trigger-condition-type').first().selectOption('first_join:no');
@@ -1104,7 +1113,7 @@ waitForServer(function () { (async () => {
     check(await hp.locator('#detail #history-fold').count() === 1 && !(await hp.evaluate(() => document.getElementById('history-fold').open)),
       'a trigger has a Recent runs section, folded at first');
     check(historyFetches === 0, 'nothing is fetched while Recent runs is folded', String(historyFetches));
-    await hp.click('#history-fold > summary');
+    await hp.click('#detail-tab-runs');
     await hp.waitForSelector('#history-body .history-row');
     await hp.waitForTimeout(250);
     check(historyFetches === 1, 'opening Recent runs fetches the history exactly once', String(historyFetches));
@@ -1149,7 +1158,7 @@ waitForServer(function () { (async () => {
     await hp.click('#history-refresh');
     await hp.waitForFunction(() => /bỏ qua/.test((document.querySelector('#history-body') || {}).textContent || ''));
     const viDetail = await hp.locator('#history-body .history-row').nth(1).locator('.history-detail').innerText();
-    check(viDetail === 'điều kiện không đạt: server: [survival]' && /Lần chạy gần đây/.test(await hp.locator('#history-fold > summary').innerText()),
+    check(viDetail === 'điều kiện không đạt: server: [survival]' && /Lần chạy gần đây/.test(await hp.locator('#detail-tab-runs').innerText()),
       'in Vietnamese the section, the outcome and the reason are translated; the condition stays as written', viDetail);
     await hp.selectOption('#locale-select', 'en');
     await hctx.close();
@@ -1179,7 +1188,7 @@ waitForServer(function () { (async () => {
     check(order.join() === 'dryrun-fold,history-fold', 'a trigger has a Dry run section just above Recent runs', JSON.stringify(order));
     check(!(await mp.evaluate(() => document.getElementById('dryrun-fold').open)) && await mp.locator('#dryrun-event').count() === 0,
       'the Dry run section is folded at first and builds nothing until opened');
-    await mp.click('#dryrun-fold > summary');
+    await mp.click('#detail-tab-try');
     await mp.waitForSelector('#dryrun-event');
     const events = await mp.evaluate(() => Array.from(document.querySelectorAll('#dryrun-event option')).map(o => o.value));
     check(events[0] === 'join' && events[events.length - 1] === '', 'the event list starts with the trigger\'s own event and ends with "no event"', JSON.stringify(events));
@@ -1219,7 +1228,7 @@ waitForServer(function () { (async () => {
       axeDry.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
 
     // Recent runs: a player's name opens their runs across every trigger
-    await mp.click('#history-fold > summary');
+    await mp.click('#detail-tab-runs');
     await mp.waitForSelector('#history-body .history-row');
     const link = mp.locator('#history-body .history-player-link', { hasText: 'Alex' }).first();
     check(await link.count() === 1 && /Runs of Alex across every trigger/.test(await link.getAttribute('title')), 'a player\'s name is a button to their runs');
@@ -1258,6 +1267,9 @@ waitForServer(function () { (async () => {
     await mp.waitForTimeout(300);
     check(await mp.locator('.confirm-dialog').count() === 0, 'leaving after typing into the dry run asks nothing (it is not unsaved draft input)');
     await mp.waitForSelector('#detail h2:has-text("on-first-join")');
+    // M36: the tab chosen last (Recent runs) stays chosen for the next trigger; the dry run is on Try it
+    check(await mp.locator('#detail-tab-runs').getAttribute('aria-selected') === 'true', 'the chosen tab stays chosen when another trigger is opened');
+    await mp.click('#detail-tab-try');
     await mp.waitForSelector('#dryrun-event');
     await mp.selectOption('#dryrun-event', 'first_join');
     check(await mp.evaluate(() => { const box = document.getElementById('dryrun-firstjoin'); return box.checked && box.disabled; }),
@@ -1278,13 +1290,13 @@ waitForServer(function () { (async () => {
     await rp.click('.tab[data-kind="triggers"]');
     await rp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await rp.waitForSelector('#detail h2:has-text("on-join")');
-    // the folds stay as they were left in this browser's state; open them if they are closed
-    if (!(await rp.evaluate(() => document.getElementById('dryrun-fold').open))) await rp.click('#dryrun-fold > summary');
+    // M36: the dry run and the run history are tabs
+    await rp.click('#detail-tab-try');
     await rp.waitForSelector('#dryrun-run');
     await rp.click('#dryrun-run');
     await rp.waitForSelector('#dryrun-result .dryrun-verdict');
     check(/Would run/.test(await rp.locator('#dryrun-result .dryrun-verdict').innerText()), 'a read-only session can dry-run');
-    if (!(await rp.evaluate(() => document.getElementById('history-fold').open))) await rp.click('#history-fold > summary');
+    await rp.click('#detail-tab-runs');
     await rp.waitForSelector('#history-body .history-player-link');
     await rp.locator('#history-body .history-player-link', { hasText: 'Alex' }).first().click();
     await rp.waitForSelector('#history-body .history-player-title');
@@ -1305,7 +1317,7 @@ waitForServer(function () { (async () => {
     await cp.waitForSelector('#detail h2:has-text("welcome")');
     check(await cp.locator('#detail #dryrun-fold').count() === 1 && await cp.locator('#detail #history-fold').count() === 0,
       'a command has a Dry run section (and no Recent runs, which are a trigger\'s)');
-    await cp.click('#dryrun-fold > summary');
+    await cp.click('#detail-tab-try');
     await cp.waitForSelector('#dryrun-line');
     check(await cp.inputValue('#dryrun-line') === '/welcome ' && await cp.locator('#dryrun-event').count() === 0,
       'the form asks for the typed line, starting with the command, and for no event');
@@ -1493,7 +1505,9 @@ waitForServer(function () { (async () => {
     // Open nine screens, one after another.
     const visited = [start];
     await openDef('.tab[data-kind="commands"]', 'welcome'); visited.push(await at());
-    if (width > 820) { await np.evaluate(() => window.scrollTo(0, 300)); await np.waitForTimeout(500); }
+    // M36: the page is shorter than it was, so it is scrolled as far as it goes up to 300px, and that place is expected back
+    let leftAt = 0;
+    if (width > 820) { leftAt = await np.evaluate(() => { window.scrollTo(0, 300); return Math.round(window.scrollY); }); await np.waitForTimeout(500); }
     await openDef('.tab[data-kind="commands"]', 'broadcast'); visited.push(await at());
     await np.click('.tab[data-kind="triggers"]'); await settle(); visited.push(await at());
     await np.locator('#list').getByText('on-join', { exact: true }).first().click(); await np.waitForSelector('#detail h2:has-text("on-join")'); await settle(); visited.push(await at());
@@ -1524,7 +1538,7 @@ waitForServer(function () { (async () => {
     await np.evaluate(() => window.scrollTo(0, 0));
     await np.click('#nav-back'); await settle();
     const viaButton = await at();
-    check(viaButton.route === visited[1].route && viaButton.title === 'welcome' && (width < 820 || Math.abs(viaButton.y - 300) <= 2),
+    check(viaButton.route === visited[1].route && viaButton.title === 'welcome' && (width < 820 || (leftAt > 0 && Math.abs(viaButton.y - leftAt) <= 2)),
       'at ' + width + 'px the top bar\'s Back button goes back one screen' + (width > 820 ? ', where the page was scrolled' : ''), JSON.stringify(viaButton));
 
     // Typed text that is not in the draft yet: Back asks first; Keep editing stays (history included), Discard goes.
@@ -1592,7 +1606,8 @@ waitForServer(function () { (async () => {
     check(wide.columns === 2 && narrow.columns === 1 && narrow.body < 560 && narrow.input >= narrow.body - 40,
       'in a narrow detail pane the labels go above the fields, which keep the width; with room they stay beside them', JSON.stringify({ wide, narrow }));
     // The same for a trigger: an action row's summary was left 91px beside its five tools, and "Where it runs" put its
-    // note beside the From field, cutting the field short.
+    // note beside the From field, cutting the field short. M36: the tools sit at the right of the row's first line, beside
+    // the action's kind, and the summary has the full width of the line under them.
     await fp.click('.tab[data-kind="triggers"]');
     await fp.locator('#list').getByText('lobby-greeting', { exact: true }).first().click();
     await fp.waitForSelector('#detail h2:has-text("lobby-greeting")');
@@ -1604,11 +1619,11 @@ waitForServer(function () { (async () => {
       const from = document.getElementById('trigger-field-from');
       const group = from && from.closest('.trigger-settings-group');
       const box = e => e ? e.getBoundingClientRect() : { width: 0, top: 0, bottom: 0 };
-      return { row: Math.round(box(row).width), preview: Math.round(box(preview).width), toolsBelow: box(tools).top >= box(preview).bottom - 1,
+      return { row: Math.round(box(row).width), preview: Math.round(box(preview).width), toolsAbove: box(tools).bottom <= box(preview).top + 1,
         from: Math.round(box(from).width), group: Math.round(box(group).width) };
     });
-    check(trigger.preview >= trigger.row * .55 && trigger.toolsBelow && trigger.from >= trigger.group - 40,
-      'a trigger in a narrow detail pane: an action\'s summary keeps the row\'s width, its tools go below, and its settings take one column', JSON.stringify(trigger));
+    check(trigger.preview >= trigger.row * .55 && trigger.toolsAbove && trigger.from >= trigger.group - 40,
+      'a trigger in a narrow detail pane: an action\'s summary keeps the row\'s width on its own line under the tools (M36), and its settings take one column', JSON.stringify(trigger));
     await fctx.close();
   }
 
@@ -1923,7 +1938,7 @@ waitForServer(function () { (async () => {
     await lp.click('.tab[data-kind="triggers"]');
     await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await lp.waitForSelector('#detail h2:has-text("on-join")');
-    await lp.click('#history-fold > summary');
+    await lp.click('#detail-tab-runs');
     await lp.waitForSelector('#history-body .history-row');
     await lp.evaluate(axeSource);
     const axeLightTrigger = await lp.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
@@ -2022,7 +2037,7 @@ waitForServer(function () { (async () => {
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     check(await ep.locator('#definition-rename').count() === 1 && await ep.locator('#definition-delete').count() === 1, 'M34d: the open definition offers Rename and Delete');
-    await ep.click('#definition-rename');
+    await ep.click('#definition-menu'); await ep.click('#definition-rename');
     await ep.waitForSelector('#rename-definition-name');
     await ep.fill('#rename-definition-name', 'welcome');
     await ep.click('#confirm-overlay-host .confirm-dialog .primary');
@@ -2041,7 +2056,7 @@ waitForServer(function () { (async () => {
     await ep.waitForSelector('#draft-panel.hidden', { state: 'attached' });
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
-    await ep.click('#definition-delete');
+    await ep.click('#definition-menu'); await ep.click('#definition-delete');
     await ep.click('#confirm-overlay-host .confirm-dialog .primary');
     await ep.waitForSelector('#draft-panel:not(.hidden)');
     check(/Pending deletion of welcome/.test(await ep.locator('#detail').innerText()), 'M34d: the detail pane says what deletion is pending', await ep.locator('#detail').innerText());
@@ -2090,12 +2105,12 @@ waitForServer(function () { (async () => {
     await ep.mouse.move(colLeft + 40, box2.y + 200, { steps: 6 });
     await ep.mouse.up();
     await ep.waitForTimeout(300);
-    check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 46, 'Explorer: dragging it narrow folds it into the slim rail', String(await listWidth()));
+    check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 16, 'Explorer: dragging it narrow folds it into the 14px strip (M36)', String(await listWidth()));
     check(await ep.locator('#list .explorer-header-actions > *:visible').count() === 1 && await ep.locator('#list .explorer-collapse-toggle').isVisible()
           && await ep.locator('#list .explorer-fold-all').isHidden() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
       'Explorer: the rail keeps only its unfold button; Commands / Triggers stay in the navigation rail');
     const railBox = await ep.locator('#explorer-resizer').boundingBox();
-    check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 44) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
+    check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 14) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
     await ep.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
     await ep.mouse.down();
     await ep.mouse.move(colLeft + 380, railBox.y + 200, { steps: 8 });
@@ -2114,7 +2129,7 @@ waitForServer(function () { (async () => {
     await ep.keyboard.press('Control+b');
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1, 'Explorer: Ctrl+B hides it');
-    await ep.locator('#list').click({ position: { x: 22, y: 400 } });
+    await ep.locator('#list').click({ position: { x: 7, y: 400 } });
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 0, 'Explorer: the empty part of the rail brings it back');
     await ectx.close();
@@ -2336,29 +2351,97 @@ waitForServer(function () { (async () => {
     await gctx.close();
   }
 
-  // ---- M36: a draft of each kind, and each kind's own selection ----
+  // ---- M36c: the draft bar's one button says what it will do; M36: an empty Links tab says why it is empty ----
   {
     const mctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const mp = await mctx.newPage();
     mp.on('pageerror', e => errors.push(String(e)));
     await mp.goto(base + '/dev-login');
     await mp.waitForSelector('#workspace:not(.hidden)');
-    // (an earlier section leaves drafts in the mock's store: drop both kinds first, so no switch question opens)
-    await mp.evaluate(async () => {
-      const shown = state.kind;
-      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
-      state.kind = shown;
-      return loadSession();
-    });
     await mp.click('.tab[data-kind="commands"]');
+    const stage = async (def, path, body) => {
+      await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
+      await mp.evaluate(([d, pth, b]) => rawApi('/api/commands/' + d + '/' + pth, { method: 'POST', body: b }).catch(() => null), [def, path, body]);
+      await mp.evaluate(() => loadSession());
+      await mp.locator('#list .row-name', { hasText: new RegExp('^' + def + '$') }).first().click();
+      await mp.waitForFunction(() => currentDraftStatus() !== null, null, { timeout: 6000 }).catch(() => {});
+      return mp.evaluate(() => {
+        const save = document.querySelector('#draft-panel .draft-save');
+        const note = document.querySelector('#draft-panel .draft-note');
+        return { title: document.querySelector('#draft-panel .draft-title').textContent, save: save.textContent, disabled: save.disabled, note: note ? note.textContent : '' };
+      });
+    };
+    const plain = await stage('welcome_back', 'actions', { op: 'add', type: 'delay', fields: { delay: '3s' } });
+    check(plain.title === '1 unsaved change' && plain.save === 'Save' && !plain.disabled && plain.note === '',
+      'M36c: the draft bar counts the changes and offers Save when the change can be written from the page', JSON.stringify(plain));
+    const viaConsole = await stage('welcome', 'actions', { op: 'add', type: 'delay', fields: { delay: '3s' } });
+    check(viaConsole.save === 'Get the console code' && !viaConsole.disabled && /code in the console/.test(viaConsole.note),
+      'M36c: when the plugin will ask for a console code, the bar says so and its button is Get the console code', JSON.stringify(viaConsole));
+    const broken = await stage('spawn', 'field', { field: 'target', value: '' });
+    check(broken.disabled && broken.note === 'Fix 1 problem first',
+      'M36c: a draft with errors disables the button and says how many problems to fix first', JSON.stringify(broken));
+    await mp.click('#draft-panel .draft-note.warn');
+    await mp.waitForSelector('#draft-diff-panel.open #review-host:not(.hidden) .validation', { timeout: 6000 }).catch(() => {});
+    check(await mp.locator('#draft-diff-panel.open #review-host .validation').count() === 1, 'M36c: the problem count opens the review with the list of problems');
+    await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
+
     await mp.locator('#list .row-name', { hasText: /^messageself$/ }).first().click();
     await mp.waitForSelector('#detail h2:has-text("messageself")');
+    await mp.click('#detail-tab-links');
+    await mp.waitForSelector('#dependency-tree-host .dependency-empty', { timeout: 6000 }).catch(() => {});
+    check(await mp.locator('#detail-panel-links .dependency-empty').isVisible().catch(() => false), 'M36: a command that links to nothing says so on the Links tab instead of showing an empty tab');
+    await mp.click('#detail-panel-links .dependency-empty button');
+    check(await mp.locator('#detail-tab-does').getAttribute('aria-selected') === 'true', 'M36: its button opens What it does');
+
+    // M36: each kind remembers its own selection; a definition named like its file still shows "file / name"
     await mp.click('.tab[data-kind="triggers"]');
     await mp.waitForSelector('.tab.active[data-kind="triggers"]');
     await mp.click('.tab[data-kind="commands"]');
     await mp.waitForSelector('#detail h2:has-text("messageself")', { timeout: 6000 }).catch(() => {});
     check(await mp.locator('#detail h2:has-text("messageself")').count() === 1 && await mp.locator('#list .row.selected .row-name', { hasText: /^messageself$/ }).count() === 1,
       'M36: the command chosen before going to Triggers is still chosen on coming back');
+    await mp.locator('#list .row-name', { hasText: /^broadcast$/ }).first().click();
+    await mp.waitForSelector('#detail h2:has-text("broadcast")');
+    const crumb = (await mp.locator('#explorer-breadcrumb').innerText()).replace(/\s+/g, '');
+    check(crumb === 'broadcast.yml/broadcast', 'M36: a definition named like its file shows "file / name" in the breadcrumb', crumb);
+
+    // M36: Only when is one builder of sentences: "If", then the list's "and" / "or", which switches with a click; a group
+    // is a block titled in words, and the sentence under the rows follows every change
+    // (an earlier section leaves a trigger draft in the mock's store: drop both kinds first, so no switch question opens)
+    await mp.evaluate(async () => {
+      const shown = state.kind;
+      for (const kind of ['commands', 'triggers']) { state.kind = kind; await rawApi('/api/draft/discard', { method: 'POST', body: {} }).catch(() => null); }
+      state.kind = shown;
+      return loadSession();
+    });
+    await mp.click('.tab[data-kind="triggers"]');
+    await mp.locator('#list .row-name', { hasText: /^lobby-greeting$/ }).first().click();
+    await mp.waitForSelector('#detail h2:has-text("lobby-greeting")');
+    await mp.evaluate(() => document.querySelectorAll('#trigger-settings details.trigger-settings-advanced').forEach(d => { d.open = true; }));
+    const cond = '#trigger-field-conditions';
+    const builder = await mp.evaluate(c => {
+      const root = document.querySelector(c);
+      const rows = Array.from(root.querySelectorAll('.trigger-condition-list.is-root > .trigger-condition-node'));
+      return {
+        joins: rows.map(r => r.querySelector(':scope > .trigger-condition-join').textContent),
+        group: (root.querySelector('.trigger-condition-group-type') || {}).value,
+        inner: Array.from(root.querySelectorAll('.trigger-condition-list.nested > .trigger-condition-node > .trigger-condition-join')).map(j => j.textContent),
+        modeSwitch: root.querySelectorAll('.trigger-condition-match, .add-link.subtle').length,
+        summaryLast: root.querySelector('.trigger-condition-actions + .trigger-condition-summary') !== null
+      };
+    }, cond);
+    check(JSON.stringify(builder.joins) === '["If","and"]' && builder.group === 'any' && JSON.stringify(builder.inner) === '["","or"]' && builder.modeSwitch === 0 && builder.summaryLast,
+      'M36: a trigger\'s conditions read "If … and …", a group says "One of these is true", and there is no simple / advanced switch', JSON.stringify(builder));
+    await mp.click(cond + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join');
+    await mp.waitForFunction(c => document.querySelector(c + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join')?.textContent === 'or', cond, { timeout: 4000 }).catch(() => {});
+    const ored = await mp.locator(cond + ' .trigger-condition-summary').innerText();
+    check(/\) or name does not match/.test(ored), 'M36: clicking "and" makes it "or" for the whole list, and the sentence says so', ored);
+    await mp.click(cond + ' .trigger-condition-list.nested button.trigger-condition-join');
+    check(await mp.locator(cond + ' .trigger-condition-group-type').first().inputValue() === 'all', 'M36: the word inside a group switches the group too (One of these → All of these)');
+    await mp.click(cond + ' > .trigger-condition-actions button:has-text("+ Group that must all hold")');
+    check(await mp.locator(cond + ' .trigger-condition-list.is-root > .trigger-condition-node.is-group').count() === 2, 'M36: a list of alternatives offers a group that must all hold');
+    await mp.waitForTimeout(900); // the builder saves 400ms after a change; let that land before discarding
+    await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
 
     // M36: a draft of each kind. A trigger draft and a command draft live side by side; the bar shows the one of the tab
     // on screen and the other tab carries a dot; discarding one leaves the other

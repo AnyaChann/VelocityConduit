@@ -2119,9 +2119,6 @@ ui:
     unavailable: "The run history is not available on this server."
   integrationNeeds: "Needs {name}: {state}"
   count:
-    rule:
-      one: "{count} rule"
-      other: "{count} rules"
     action:
       one: "{count} action"
       other: "{count} actions"
@@ -2184,7 +2181,6 @@ ui:
     loadingDraftPreview: "Loading draft preview…"
     loadingSteps: "Loading steps…"
     loadingSubcommands: "Loading subcommands…"
-    whatTriggerStartsAs: "What this trigger starts, as a list"
     readOnlyPreviewRendered: "Read-only preview. \"rendered\" is an approximate display of the supported colour/format codes; \"raw\" is the exact configured text. STATIC = read from the parsed configuration; NOT_SIMULATED = would run a command or trigger and is not executed here."
   loadNested:
     couldNotLoad: "Could not load {which}."
@@ -2231,7 +2227,17 @@ ui:
   renderChainMap:
     mappingHowTriggersConnect: "Mapping how triggers connect…"
   stepEditor:
-    steps: "Steps ({stepsCount})"
+    rowHover: "executes-on: {executes}, runs-on: {runs}"
+    field:
+      executesOn: "Run as"
+      runsOn: "Run on"
+      command: "Command"
+    who:
+      console: "Console"
+      player: "Player"
+    where:
+      velocity: "on Velocity"
+      backend: "on the backend server"
     storedKey: "stored key"
     kept: "kept: {foreign}"
     removeStep: "Remove step {key}?"
@@ -2250,7 +2256,10 @@ ui:
     removeStep2: "Remove step {key}"
     stepTools: "Step {key} tools"
   subcommandEditor:
-    subcommands: "Subcommands ({childrenCount})"
+    field:
+      name: "Name"
+      type: "Type"
+      renameTo: "New name"
     subcommandsFileNotMapping: "'subcommands' in this file is not a mapping, so it cannot be edited here. Fix it in the YAML first."
     subcommandName: "subcommand name"
     inactiveKeptParserIgnores: "inactive, kept: {inactive} (the parser ignores these on a subcommand)"
@@ -2270,7 +2279,6 @@ ui:
   renderCommandForm:
     invocationFields: "Invocation fields"
     commandFields: "Command fields"
-    setCommandPlayersUse: "Set the command players use to invoke this sequence. Edit its actions separately below."
     type: "Type"
     changingTypeChangesFields: "Changing the type changes the fields below and saves to the draft."
     parameters: "parameters: "
@@ -2278,7 +2286,8 @@ ui:
     remove: "Remove '{key}'?"
     parametersReadFromCommand: "Parameters read from the command text"
   actionEditor:
-    kept: "kept: {foreignFields}"
+    kept: "Other keys in the file, kept as they are: {foreignFields}"
+    keptShort: "+ other keys"
     removeAction: "Remove action {i}?"
     count: "{count} of {max} actions used"
     limitReached: "This list already has {count} actions, the most allowed ({max}). Remove one before adding another."
@@ -2289,6 +2298,10 @@ ui:
     editAction: "Edit action {i}"
     removeAction2: "Remove action {i}"
     actionTools: "Action {i} tools"
+    menuMoveUp: "Move up"
+    menuMoveDown: "Move down"
+    menuCopy: "Copy"
+    menuRemove: "Remove"
   actionForm:
     serverOfferedNoAction: "The server offered no action types, so blocks cannot be added here."
     addAction: "Add action"
@@ -2307,6 +2320,9 @@ ui:
     raw: "raw"
     raw2: "raw: {value}"
   renderDependencyTree:
+    noLinksTitle: "Links to nothing else"
+    noLinksHint: "This command does not start a trigger or another command. When one of its actions does, the link shows here."
+    noLinksAction: "Open What it does"
     triggerChain: "Trigger chain"
     linkedDefinitions: "Linked definitions"
     whatOneStartsListed: "What this one starts, listed from it downward. These are the configured links, not a runtime timeline. The map above also shows what starts it."
@@ -2331,9 +2347,18 @@ ui:
     otherFieldsKeptAs: "Other fields (kept as-is)"
   draftBar:
     tabDot: "Unsaved draft"
+    unsaved: "Unsaved changes"
+    changes:
+      one: "1 unsaved change"
+      other: "{count} unsaved changes"
+    errors:
+      one: "Fix 1 problem first"
+      other: "Fix {count} problems first"
+    getCode: "Get the console code"
+    consoleNote: "Saving this needs a code in the console"
+    consoleHint: "This change is saved from the console: you get a one-time code to run there (Ctrl+S does the same)."
+    blockedHint: "Not saved while the draft has errors. Review changes lists them."
   renderDraftPanel:
-    pendingDraft: "Pending draft"
-    rev: "rev {revision} ({draft})"
     discard: "Discard"
     reviewChanges: "Review changes"
   draftDiffPanel:
@@ -2527,6 +2552,12 @@ ui:
     createCommand: "Create command"
     targetYamlFile: "Target YAML file"
   createTriggerConditionEditor:
+    addAnyGroup: "+ Group of alternatives"
+    addAllGroup: "+ Group that must all hold"
+    groupAll: "All of these are true"
+    groupAny: "One of these is true"
+    groupNot: "Not all of these are true"
+    groupHolds: "When the group holds"
     exactly: "Exactly"
     betweenMinMax: "Between (min / max)"
     playerCount: "Player count"
@@ -2540,11 +2571,6 @@ ui:
     valueTooLong: "A value can be at most {max} characters."
     groupNeedsAtLeast: "This group needs at least one condition."
     condition: "+ Condition"
-    group: "+ Group"
-    allTheseMustTrue: "All of these must be true"
-    anyOneTheseEnough: "Any one of these is enough"
-    useGroupsAdvanced: "Use groups (advanced)"
-    backSimpleList: "Back to a simple list"
     trueTest: "True for this test"
     falseTest: "False for this test"
     testNow: "Test now"
@@ -2572,8 +2598,6 @@ ui:
     maximumOnlinePlayers: "Maximum online players"
     conditionValue: "{g} condition value"
     suggestions: "Suggestions"
-    conditionType: "Condition type"
-    howConditionsCombine: "How the conditions combine"
     condition2: "Condition"
     onlinePlayerTest: "Online player to test with"
   createTriggerFieldEditor:
@@ -2732,11 +2756,24 @@ ui:
     continue: "Continue"
     confirm: "Confirm"
     save: "Save"
+  detailTabs:
+    label: "Parts of this definition"
+    does: "What it does"
+    try: "Try it"
+    runs: "Recent runs"
+    links: "Links"
   detail:
     incomplete: "The server returned an incomplete definition."
     enabledDraft: "enabled · draft"
     disabledDraft: "disabled · draft"
     source: "source: {origin}"
+    draftNote: "changed in the draft"
+    menu: "More for {name}"
+    origin:
+      editor: "made in Weditor"
+      default: "bundled default"
+      manual: "written by hand"
+      unknown: "source unknown"
   state:
     enabled: "enabled"
     disabled: "disabled"
@@ -2748,13 +2785,16 @@ ui:
       started: "Started by"
       when: "When it runs"
       command: "Command"
-      run: "What it does"
+      run: "Actions"
       after: "After it runs"
       subs: "Subcommands"
     inOrder: "{count}, in order"
     actionN: "action {index}"
     oncePerProxy: "once for the whole proxy"
     perPlayer: "separately for each player"
+    conditionsMet:
+      one: "its condition is met"
+      other: "its {count} conditions are met"
     onlyIf: "only if {checks}"
     and: " and "
     noLimits: "no limits or conditions"
@@ -3007,6 +3047,11 @@ ui:
     failed: "The definition could not be created."
   conditions:
     or: " or "
+    joinIf: "If"
+    joinAnd: "and"
+    joinOr: "or"
+    switchToOr: "Switch to or"
+    switchToAnd: "Switch to and"
     notGroup: "not ({inner})"
     anyOption: "{phrase}: none"
   test:

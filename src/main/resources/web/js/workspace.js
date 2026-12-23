@@ -419,7 +419,7 @@ function renderRecoveryBanner() {
     });
     banner.appendChild(list);
   }
-  var anchor = configs ? parent.querySelector(".configs-head") : parent.querySelector(".detail-file");
+  var anchor = configs ? parent.querySelector(".configs-head") : parent.querySelector(":scope > .detail-head"); // M36: right under the head
   if (anchor && anchor.nextSibling) parent.insertBefore(banner, anchor.nextSibling);
   else if (anchor) parent.appendChild(banner);
   else parent.insertBefore(banner, parent.firstChild);

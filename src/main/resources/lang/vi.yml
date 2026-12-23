@@ -2117,9 +2117,6 @@ ui:
     unavailable: "Máy chủ này không có lịch sử chạy."
   integrationNeeds: "Cần {name}: {state}"
   count:
-    rule:
-      one: "{count} quy tắc"
-      other: "{count} quy tắc"
     action:
       one: "{count} hành động"
       other: "{count} hành động"
@@ -2182,7 +2179,6 @@ ui:
     loadingDraftPreview: "Đang tải bản xem trước của bản nháp…"
     loadingSteps: "Đang tải các bước…"
     loadingSubcommands: "Đang tải các lệnh con…"
-    whatTriggerStartsAs: "Những gì trigger này khởi động, dạng danh sách"
     readOnlyPreviewRendered: "Bản xem trước chỉ đọc. \"đã hiển thị\" là cách hiển thị gần đúng các mã màu/định dạng được hỗ trợ; \"nguyên văn\" là văn bản đúng như cấu hình. STATIC = đọc từ cấu hình đã phân tích; NOT_SIMULATED = sẽ chạy một lệnh hoặc trigger và không được chạy ở đây."
   loadNested:
     couldNotLoad: "Không tải được {which}."
@@ -2229,7 +2225,17 @@ ui:
   renderChainMap:
     mappingHowTriggersConnect: "Đang dựng sơ đồ liên kết giữa các trigger…"
   stepEditor:
-    steps: "Các bước ({stepsCount})"
+    rowHover: "executes-on: {executes}, runs-on: {runs}"
+    field:
+      executesOn: "Chạy bằng"
+      runsOn: "Chạy trên"
+      command: "Lệnh"
+    who:
+      console: "Console"
+      player: "Người chơi"
+    where:
+      velocity: "trên Velocity"
+      backend: "trên server backend"
     storedKey: "khoá đã lưu"
     kept: "được giữ: {foreign}"
     removeStep: "Xoá bước {key}?"
@@ -2248,7 +2254,10 @@ ui:
     removeStep2: "Xoá bước {key}"
     stepTools: "Công cụ của bước {key}"
   subcommandEditor:
-    subcommands: "Lệnh con ({childrenCount})"
+    field:
+      name: "Tên"
+      type: "Loại"
+      renameTo: "Tên mới"
     subcommandsFileNotMapping: "'subcommands' trong file này không phải mapping nên không sửa được ở đây. Hãy sửa trong YAML trước."
     subcommandName: "tên lệnh con"
     inactiveKeptParserIgnores: "không hoạt động, được giữ: {inactive} (bộ phân tích bỏ qua các trường này ở lệnh con)"
@@ -2268,7 +2277,6 @@ ui:
   renderCommandForm:
     invocationFields: "Trường gọi lệnh"
     commandFields: "Trường của lệnh"
-    setCommandPlayersUse: "Đặt lệnh mà người chơi dùng để gọi chuỗi này. Sửa các hành động của nó riêng ở bên dưới."
     type: "Loại"
     changingTypeChangesFields: "Đổi loại sẽ đổi các trường bên dưới và lưu vào bản nháp."
     parameters: "tham số: "
@@ -2276,7 +2284,8 @@ ui:
     remove: "Xoá '{key}'?"
     parametersReadFromCommand: "Tham số đọc từ văn bản lệnh"
   actionEditor:
-    kept: "được giữ: {foreignFields}"
+    kept: "Các khoá khác trong file, được giữ nguyên: {foreignFields}"
+    keptShort: "+ khoá khác"
     removeAction: "Xoá hành động {i}?"
     count: "Đã dùng {count}/{max} hành động"
     limitReached: "Danh sách này đã có {count} hành động, tối đa cho phép là {max}. Hãy xoá bớt trước khi thêm."
@@ -2287,6 +2296,10 @@ ui:
     editAction: "Sửa hành động {i}"
     removeAction2: "Xoá hành động {i}"
     actionTools: "Công cụ của hành động {i}"
+    menuMoveUp: "Chuyển lên"
+    menuMoveDown: "Chuyển xuống"
+    menuCopy: "Sao chép"
+    menuRemove: "Xoá"
   actionForm:
     serverOfferedNoAction: "Máy chủ không cung cấp loại hành động nào nên không thể thêm khối ở đây."
     addAction: "Thêm hành động"
@@ -2305,6 +2318,9 @@ ui:
     raw: "nguyên văn"
     raw2: "nguyên văn: {value}"
   renderDependencyTree:
+    noLinksTitle: "Không liên kết với gì khác"
+    noLinksHint: "Lệnh này không khởi động trigger hay lệnh nào khác. Khi một hành động của nó làm vậy, liên kết sẽ hiện ở đây."
+    noLinksAction: "Mở Nó làm gì"
     triggerChain: "Chuỗi trigger"
     linkedDefinitions: "Định nghĩa liên kết"
     whatOneStartsListed: "Những gì định nghĩa này khởi động, liệt kê từ nó trở xuống. Đây là các liên kết đã cấu hình, không phải dòng thời gian lúc chạy. Sơ đồ phía trên cũng cho thấy cái gì khởi động nó."
@@ -2329,9 +2345,18 @@ ui:
     otherFieldsKeptAs: "Các trường khác (giữ nguyên)"
   draftBar:
     tabDot: "Bản nháp chưa lưu"
+    unsaved: "Thay đổi chưa lưu"
+    changes:
+      one: "1 thay đổi chưa lưu"
+      other: "{count} thay đổi chưa lưu"
+    errors:
+      one: "Sửa 1 lỗi trước"
+      other: "Sửa {count} lỗi trước"
+    getCode: "Lấy mã console"
+    consoleNote: "Lưu thay đổi này cần một mã trong console"
+    consoleHint: "Thay đổi này được lưu từ console: bạn nhận một mã dùng một lần để chạy ở đó (Ctrl+S cũng vậy)."
+    blockedHint: "Chưa lưu được khi bản nháp còn lỗi. Xem thay đổi liệt kê các lỗi."
   renderDraftPanel:
-    pendingDraft: "Bản nháp đang chờ"
-    rev: "bản sửa {revision} ({draft})"
     discard: "Bỏ"
     reviewChanges: "Xem thay đổi"
   draftDiffPanel:
@@ -2525,6 +2550,12 @@ ui:
     createCommand: "Tạo lệnh"
     targetYamlFile: "File YAML đích"
   createTriggerConditionEditor:
+    addAnyGroup: "+ Nhóm lựa chọn thay thế"
+    addAllGroup: "+ Nhóm phải đúng cả"
+    groupAll: "Tất cả điều sau đều đúng"
+    groupAny: "Một trong các điều sau đúng"
+    groupNot: "Không phải tất cả điều sau đều đúng"
+    groupHolds: "Khi nào nhóm đúng"
     exactly: "Chính xác"
     betweenMinMax: "Trong khoảng (min / max)"
     playerCount: "Số người chơi"
@@ -2538,11 +2569,6 @@ ui:
     valueTooLong: "Mỗi giá trị tối đa {max} ký tự."
     groupNeedsAtLeast: "Nhóm này cần ít nhất một điều kiện."
     condition: "+ Điều kiện"
-    group: "+ Nhóm"
-    allTheseMustTrue: "Tất cả phải đúng"
-    anyOneTheseEnough: "Chỉ cần một điều kiện đúng"
-    useGroupsAdvanced: "Dùng nhóm (nâng cao)"
-    backSimpleList: "Quay lại danh sách đơn giản"
     trueTest: "Đúng khi thử"
     falseTest: "Sai khi thử"
     testNow: "Thử ngay"
@@ -2570,8 +2596,6 @@ ui:
     maximumOnlinePlayers: "Số người online tối đa"
     conditionValue: "giá trị điều kiện {g}"
     suggestions: "Gợi ý"
-    conditionType: "Loại điều kiện"
-    howConditionsCombine: "Cách kết hợp các điều kiện"
     condition2: "Điều kiện"
     onlinePlayerTest: "Người chơi online để thử"
   createTriggerFieldEditor:
@@ -2730,11 +2754,24 @@ ui:
     continue: "Tiếp tục"
     confirm: "Xác nhận"
     save: "Lưu"
+  detailTabs:
+    label: "Các phần của định nghĩa này"
+    does: "Nó làm gì"
+    try: "Chạy thử"
+    runs: "Lần chạy gần đây"
+    links: "Liên kết"
   detail:
     incomplete: "Máy chủ trả về một định nghĩa không đầy đủ."
     enabledDraft: "đang bật · nháp"
     disabledDraft: "đang tắt · nháp"
     source: "nguồn: {origin}"
+    draftNote: "đã đổi trong bản nháp"
+    menu: "Thêm cho {name}"
+    origin:
+      editor: "tạo trong Weditor"
+      default: "mặc định đi kèm plugin"
+      manual: "viết tay"
+      unknown: "không rõ nguồn"
   state:
     enabled: "đang bật"
     disabled: "đang tắt"
@@ -2746,13 +2783,16 @@ ui:
       started: "Được khởi động bởi"
       when: "Khi nào chạy"
       command: "Lệnh"
-      run: "Làm gì"
+      run: "Hành động"
       after: "Sau khi chạy"
       subs: "Lệnh con"
     inOrder: "{count}, theo thứ tự"
     actionN: "hành động {index}"
     oncePerProxy: "một lần cho cả proxy"
     perPlayer: "riêng cho từng người chơi"
+    conditionsMet:
+      one: "điều kiện của nó đúng"
+      other: "{count} điều kiện của nó đều đúng"
     onlyIf: "chỉ khi {checks}"
     and: " và "
     noLimits: "không có giới hạn hay điều kiện"
@@ -3005,6 +3045,11 @@ ui:
     failed: "Không tạo được định nghĩa."
   conditions:
     or: " hoặc "
+    joinIf: "Nếu"
+    joinAnd: "và"
+    joinOr: "hoặc"
+    switchToOr: "Đổi thành hoặc"
+    switchToAnd: "Đổi thành và"
     notGroup: "không ({inner})"
     anyOption: "{phrase}: không có"
   test:

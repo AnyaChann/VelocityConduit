@@ -163,34 +163,27 @@ function renderDetail(d) {
   if (state.kind === "commands" && d.type && d.form && Array.isArray(d.form.capabilities)) capabilitiesByType[d.type] = d.form.capabilities;
   var detail = document.getElementById("detail");
   detail.textContent = "";
-  var detailHead = el("div", { class: "detail-head" }, [
-    el("h2", { text: d.name }),
-    el("span", { class: "badge", text: d.type || (state.kind === "triggers" ? "trigger" : "?") }),
-    el("span", { id: "detail-enabled-status", class: "badge " + (d.enabled ? "ok" : "off") + (d.enabledDraft ? " warn" : ""), text: d.enabledDraft ? (d.enabled ? t("ui.detail.enabledDraft") : t("ui.detail.disabledDraft")) : stateWordFor(d.state) }),
-    el("span", { class: "badge src-" + cls(d.origin), text: t("ui.detail.source", { origin: str(d.origin, t("ui.common.unknown")) }) })
+  // M36: the head says each thing once. The name; one line with the file and where it came from in words; the switch
+  // (or, read-only, the state); and one menu with Rename, Export and Delete. The type is shown by the type picker below.
+  var exportKind = state.kind === "triggers" ? "trigger" : "command";
+  var origin = String(d.origin || "unknown");
+  var originWords = { editor: t("ui.detail.origin.editor"), "default": t("ui.detail.origin.default"), manual: t("ui.detail.origin.manual") };
+  var originWord = originWords[origin] || t("ui.detail.origin.unknown");
+  var sub = el("p", { class: "detail-sub" }, [
+    el("span", { class: "mono detail-file", text: d.file }),
+    el("span", { class: "detail-origin src-" + cls(origin), title: t("ui.detail.source", { origin: str(d.origin, t("ui.common.unknown")) }), text: originWord })
   ]);
   Object.keys(d.textFormats || {}).forEach(function (key) {
     var info = d.textFormats[key] || {};
     var format = typeof info === "string" ? info : info.format;
     if (!format) return;
-    detailHead.appendChild(el("span", {
-      class: "badge " + (format === "MIXED" ? "warn" : (format === "LEGACY" || format === "MINIMESSAGE" ? "ok" : "muted")),
-      title: diagText(info.text, info.message) || "",
-      text: key + ": " + String(format).toLowerCase()
-    }));
+    // Only a text that mixes two colour formats needs attention here; the others are named beside their field.
+    if (format !== "MIXED") return;
+    sub.appendChild(el("span", { class: "detail-format warn", title: diagText(info.text, info.message) || "", text: key + ": " + String(format).toLowerCase() }));
   });
-  var exportKind = state.kind === "triggers" ? "trigger" : "command";
-  detailHead.appendChild(el("div", { class: "detail-export" }, [
-    exportIconButton("export-definition", "download", t("ui.export.button"), t("ui.export.buttonHint"),
-      function () { openExportDialog({ scope: "definition", kind: exportKind, name: d.name }); }),
-    state.kind === "triggers" ? exportIconButton("export-chain", "chain", t("ui.export.withChain"), t("ui.export.withChain"),
-      function () { openExportDialog({ scope: "chain", kind: "trigger", name: d.name, direction: "down" }); }) : null
-  ]));
-  detail.appendChild(detailHead);
-  detail.appendChild(el("p", { class: "muted mono detail-file", text: d.file }));
-
+  var headSide = el("div", { class: "detail-head-side" });
   if (d.canEditHere) {
-    var enabledButton = el("button", {
+    headSide.appendChild(el("button", {
       id: "enabled-toggle", type: "button", role: "switch",
       title: t("ui.renderDetail.hotEnableDisableSaves"),
       class: "switch" + (d.enabled ? " on" : ""),
@@ -199,18 +192,29 @@ function renderDetail(d) {
     }, [
       el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })]),
       el("span", { class: "switch-label", text: t("ui.renderDetail.enabled") })
-    ]);
-    // M34d: rename or delete this definition; both stage a draft, nothing is written until it is saved
-    var renameButton = el("button", {
-      id: "definition-rename", type: "button", class: "link btn-sm", title: t("ui.definitionOps.renameHint"),
-      onclick: function () { openRenameDefinitionDialog(d); }
-    }, [explorerActionIcon("pencil"), el("span", { text: t("ui.definitionOps.rename") })]);
-    var deleteButton = el("button", {
-      id: "definition-delete", type: "button", class: "link btn-sm danger", title: t("ui.definitionOps.deleteHint"),
-      onclick: function () { confirmDeleteDefinition(d); }
-    }, [explorerActionIcon("trash"), el("span", { text: t("ui.definitionOps.delete") })]);
-    detail.appendChild(el("div", { class: "definition-actions" }, [enabledButton, renameButton, deleteButton]));
+    ]));
+    if (d.enabledDraft) headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state-draft", text: t("ui.detail.draftNote") }));
+  } else {
+    headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state " + (d.enabled ? "on" : "off") }, [
+      el("span", { class: "detail-state-dot", "aria-hidden": "true" }),
+      el("span", { text: d.enabledDraft ? (d.enabled ? t("ui.detail.enabledDraft") : t("ui.detail.disabledDraft")) : stateWordFor(d.state) })
+    ]));
   }
+  headSide.appendChild(actionMenu("definition-menu", t("ui.detail.menu", { name: d.name }), [
+    // M34d: rename or delete this definition; both stage a draft, nothing is written until it is saved
+    d.canEditHere ? { id: "definition-rename", icon: "pencil", label: t("ui.definitionOps.rename"), hint: t("ui.definitionOps.renameHint"), onSelect: function () { openRenameDefinitionDialog(d); } } : null,
+    { id: "export-definition", icon: "download", label: t("ui.export.button"), hint: t("ui.export.buttonHint"), onSelect: function () { openExportDialog({ scope: "definition", kind: exportKind, name: d.name }); } },
+    state.kind === "triggers" ? { id: "export-chain", icon: "chain", label: t("ui.export.withChain"), hint: t("ui.export.withChain"), onSelect: function () { openExportDialog({ scope: "chain", kind: "trigger", name: d.name, direction: "down" }); } } : null,
+    d.canEditHere ? { id: "definition-delete", icon: "trash", label: t("ui.definitionOps.delete"), hint: t("ui.definitionOps.deleteHint"), danger: true, onSelect: function () { confirmDeleteDefinition(d); } } : null
+  ]));
+  detail.appendChild(el("div", { class: "detail-head" }, [
+    el("div", { class: "detail-title" }, [el("h2", { text: d.name }), sub]),
+    headSide
+  ]));
+  var tabs = detailTabs(state.kind);
+  detail.appendChild(tabs.bar);
+  Object.keys(tabs.panels).forEach(function (key) { detail.appendChild(tabs.panels[key]); });
+  var doesPanel = tabs.panels.does;
 
 
   // Keep editable values in the same visual section as the definition preview instead of duplicating
@@ -243,11 +247,11 @@ function renderDetail(d) {
   // One rail carries every editable part: each part is a stage whose header says what it is set to.
   var railHost = null;
   if (d.canEditHere && (state.kind === "triggers" ? !!d.trigger : !!d.form)) {
-    if (!d.enabled) detail.appendChild(el("p", { class: "stage-off-note muted small", text: t("ui.renderDetail.disabledNoneRunsUntil") }));
+    if (!d.enabled) doesPanel.appendChild(el("p", { class: "stage-off-note muted small", text: t("ui.renderDetail.disabledNoneRunsUntil") }));
     railHost = el("div", { id: "stages", class: "stages" });
-    detail.appendChild(railHost);
+    doesPanel.appendChild(railHost);
   }
-  var stageParent = railHost || detail;
+  var stageParent = railHost || doesPanel;
   var afterStage = null;
   var runStage = null;
   var definitionPreviewHost = null;
@@ -271,7 +275,7 @@ function renderDetail(d) {
       firstStage.body.appendChild(definitionPreviewHost);
       railHost.appendChild(firstStage.root);
     } else {
-      detail.appendChild(definitionPreviewHost);
+      doesPanel.appendChild(definitionPreviewHost);
     }
     if (commandFormHost) renderCommandForm(d.form, d.name, false);
   }
@@ -314,7 +318,7 @@ function renderDetail(d) {
     }
     loadActions();
   } else if (d.actions && d.actions.length) {
-    detail.appendChild(actionTimeline(d.actions));
+    doesPanel.appendChild(actionTimeline(d.actions));
   }
   // Rendered after the action editor exists, so settings that belong below the action lists can be placed there.
   if (triggerSettingsHost) renderTriggerSettings(d.trigger, d.name);
@@ -338,31 +342,23 @@ function renderDetail(d) {
 
   renderFlow();
 
+  // M36: what this starts and what starts it have their own tab (the map first for a trigger, then the list)
   var dependencyHost = el("div", { id: "dependency-tree-host" });
   if (state.kind === "triggers") {
-    // The chain map and the list of what this trigger starts belong to the end of its path.
-    var chainParent = afterStage ? afterStage.body : detail;
-    chainParent.appendChild(el("div", { id: "chain-map-host", class: "chain-map-host" }));
-    chainParent.appendChild(el("details", { class: "stage-details" }, [
-      el("summary", { text: t("ui.renderDetail.whatTriggerStartsAs") }),
-      dependencyHost
-    ]));
+    tabs.panels.links.appendChild(el("div", { id: "chain-map-host", class: "chain-map-host" }));
     renderChainMap();
-  } else {
-    (runStage ? runStage.body : detail).appendChild(dependencyHost);
   }
+  tabs.panels.links.appendChild(dependencyHost);
   renderDependencyTree(d, state.kind, dependencyHost);
-  // M20b: what happened to this trigger lately, fetched only while the section is open
-  if (state.kind === "triggers") {
-    detail.appendChild(dryRunFold(d)); // M30: a dry run beside the trigger, the twin of editor dryrun
-    detail.appendChild(historyFold(d.name));
-  } else {
-    detail.appendChild(dryRunFold(d)); // M31: and beside a command, from the line a player types
-  }
+  // M30/M31: a dry run beside the definition; M20b: what happened to a trigger lately. Each is built the first time its
+  // tab is opened (the fold inside opens with it, so the fold's own lazy build runs unchanged).
+  tabs.panels["try"].appendChild(dryRunFold(d));
+  if (state.kind === "triggers") tabs.panels.runs.appendChild(historyFold(d.name));
 
-  if (d.extraFields && d.extraFields.length) detail.appendChild(extraFields(d.extraFields));
+  if (d.extraFields && d.extraFields.length) doesPanel.appendChild(extraFields(d.extraFields));
   var note = (d.canEditHere ? "" : t("ui.renderDetail.readOnlyPreviewRendered"));
-  if (note) detail.appendChild(el("p", { class: "muted small", text: note }));
+  if (note) doesPanel.appendChild(el("p", { class: "muted small", text: note }));
+  showDetailTab(state.detailTab || "does", false);
   restorePageScroll();
   restoreFocus();
   saveWorkspace();
@@ -383,6 +379,70 @@ function renderDetail(d) {
     detail.classList.add("enter");
     setTimeout(function () { detail.classList.remove("enter"); }, 500);
   }
+}
+
+// M36: the detail pane's tabs. "What it does" holds the editor; "Try it" the dry run; "Recent runs" (triggers only) the run
+// history; "Links" what this starts and what starts it. The chosen tab is kept while moving between definitions of the
+// same kind. Arrow keys, Home and End move between tabs (one tab stop, as in the WAI-ARIA tabs pattern).
+var DETAIL_TABS = {
+  commands: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["links", "ui.detailTabs.links"]],
+  triggers: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["runs", "ui.detailTabs.runs"], ["links", "ui.detailTabs.links"]]
+};
+
+function detailTabs(kind) {
+  var list = DETAIL_TABS[kind === "triggers" ? "triggers" : "commands"];
+  var bar = el("div", { id: "detail-tabs", class: "detail-tabs", role: "tablist", "aria-label": t("ui.detailTabs.label") });
+  var panels = {};
+  list.forEach(function (entry) {
+    var key = entry[0];
+    var tab = el("button", {
+      type: "button", role: "tab", id: "detail-tab-" + key, class: "detail-tab", "aria-controls": "detail-panel-" + key,
+      "aria-selected": "false", tabindex: "-1", "data-tab": key, text: t(entry[1])
+    });
+    tab.addEventListener("click", function () { showDetailTab(key, true); });
+    bar.appendChild(tab);
+    panels[key] = el("div", { id: "detail-panel-" + key, class: "detail-panel detail-panel-" + key, role: "tabpanel", "aria-labelledby": "detail-tab-" + key, hidden: true });
+  });
+  bar.addEventListener("keydown", function (event) {
+    var tabs = Array.prototype.slice.call(bar.querySelectorAll("[role=tab]"));
+    var at = tabs.indexOf(document.activeElement);
+    if (at < 0) return;
+    var next = null;
+    if (event.key === "ArrowRight") next = tabs[(at + 1) % tabs.length];
+    else if (event.key === "ArrowLeft") next = tabs[(at - 1 + tabs.length) % tabs.length];
+    else if (event.key === "Home") next = tabs[0];
+    else if (event.key === "End") next = tabs[tabs.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    showDetailTab(next.getAttribute("data-tab"), true);
+    next.focus();
+  });
+  return { bar: bar, panels: panels };
+}
+
+function showDetailTab(key, chosen) {
+  var bar = document.getElementById("detail-tabs");
+  if (!bar) return;
+  if (!document.getElementById("detail-panel-" + key)) key = "does";
+  Array.prototype.forEach.call(bar.querySelectorAll("[role=tab]"), function (tab) {
+    var on = tab.getAttribute("data-tab") === key;
+    tab.setAttribute("aria-selected", String(on));
+    tab.setAttribute("tabindex", on ? "0" : "-1");
+    tab.classList.toggle("active", on);
+    var panel = document.getElementById(tab.getAttribute("aria-controls"));
+    if (panel) panel.hidden = !on;
+  });
+  if (chosen) state.detailTab = key;
+  // A fold inside the tab (the dry run, the run history) opens with it, so its first build happens now.
+  var panel = document.getElementById("detail-panel-" + key);
+  var fold = panel && panel.querySelector(":scope > details");
+  if (fold && !fold.open) fold.open = true;
+}
+
+// The tab that holds a node is shown before the page scrolls to it (a jump from the flow, a validation mark).
+function revealDetailNode(node) {
+  var panel = node && node.closest ? node.closest(".detail-panel") : null;
+  if (panel && panel.hidden) showDetailTab(panel.id.replace("detail-panel-", ""), true);
 }
 
 function displayEnabledValidation(validation) {

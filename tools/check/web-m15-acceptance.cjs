@@ -319,7 +319,7 @@ waitForServer(function () { (async function () {
 
   await openDefinition("commands", "welcome");
   await page.waitForSelector("#action-block-1");
-  await page.click('#action-block-1 button[aria-label="Edit action 1"]');
+  await page.click('#action-block-1 button[aria-label^="Edit action 1"]');
   await page.waitForFunction(function () { return formState.editIndex === 0; }, null, { timeout: 4000 }).catch(function () {});
   await typeUnsaved("#action-fields #field-message", "edited-in-form");
   await reloadTo("welcome", "#action-block-1");
@@ -391,7 +391,7 @@ waitForServer(function () { (async function () {
 
   // ---- 21. a definition: summary first, then a download with a safe name ----
   await openDefinition("commands", "welcome");
-  await page.click("#export-definition");
+  await page.click("#definition-menu"); await page.click("#export-definition");
   await page.waitForSelector(".export-dialog .export-line", { timeout: 6000 }).catch(function () {});
   check(/command-welcome\.yml/.test(await page.locator(".export-dialog").innerText()), "the export dialog names the file before anything is downloaded");
   check(exportRequests.every(function (u) { return u.indexOf("/api/export/plan") >= 0; }), "opening the dialog only asks for a plan, it downloads nothing");
@@ -408,7 +408,7 @@ waitForServer(function () { (async function () {
   }
 
   // ---- 22. copy ----
-  await page.click("#export-definition");
+  await page.click("#definition-menu"); await page.click("#export-definition");
   await page.waitForSelector("#export-copy", { timeout: 6000 });
   await page.click("#export-copy");
   await page.waitForFunction(function () { return /cop/i.test((document.getElementById("toasts") || {}).textContent || ""); }, null, { timeout: 4000 }).catch(function () {});
@@ -417,7 +417,7 @@ waitForServer(function () { (async function () {
 
   // ---- 23. privileged and open-draft warnings ----
   await openDefinition("commands", "reload_all");
-  await page.click("#export-definition");
+  await page.click("#definition-menu"); await page.click("#export-definition");
   await page.waitForSelector(".export-dialog .export-warn", { timeout: 6000 }).catch(function () {});
   check(/console or backend actions/.test(await page.locator(".export-dialog").innerText()), "a privileged definition is flagged before export");
   await page.click("#confirm-overlay-host button:has-text('Close')");
@@ -427,7 +427,7 @@ waitForServer(function () { (async function () {
   await page.waitForTimeout(250);
   await page.locator("#list").getByText("on-join", { exact: true }).first().click();
   await page.waitForSelector("#detail h2:has-text('on-join')", { timeout: 8000 });
-  await page.click("#export-chain");
+  await page.click("#definition-menu"); await page.click("#export-chain");
   await page.waitForSelector(".export-members li", { timeout: 6000 });
   var memberCount = await page.locator(".export-members li").count();
   check(memberCount >= 2, "the chain dialog lists the triggers that would be exported (" + memberCount + ")");
@@ -440,7 +440,7 @@ waitForServer(function () { (async function () {
   var chainFile = await chainDownload.catch(function () { return null; });
   check(!!chainFile && chainFile.suggestedFilename() === "triggers-chain-on-join.yml", "the chain downloads as triggers-chain-on-join.yml");
   check(exportRequests.some(function (u) { return /include=on-join/.test(u) && u.indexOf("scope=chain") >= 0; }), "an unticked trigger is left out through the include list", exportRequests.join(" | "));
-  await page.click("#export-chain");
+  await page.click("#definition-menu"); await page.click("#export-chain");
   await page.waitForSelector("#export-direction", { timeout: 6000 });
   await page.selectOption("#export-direction", "up");
   await page.waitForTimeout(400);

@@ -133,7 +133,7 @@ waitForServer(function () { (async function () {
     { name: "About", go: async function (p) { await p.click("#about-tab"); await p.waitForTimeout(400); } },
     { name: "a draft waiting, with the review panel open", go: async function (p) {
       await openDefinition(p, "commands", "welcome");
-      await p.click("#definition-rename");
+      await p.click("#definition-menu"); await p.click("#definition-rename");
       await p.waitForSelector("#rename-definition-name");
       await p.fill("#rename-definition-name", "renamed-in-sweep");
       await p.click("#confirm-overlay-host .confirm-dialog .primary");
@@ -188,9 +188,11 @@ waitForServer(function () { (async function () {
   // ---- keyboard only: the new Rename / Delete buttons are reachable, show focus, and focus returns after the dialog ----
   var kb = await open(VIEWPORTS[1], "dark", "en", "editor");
   await openDefinition(kb.page, "commands", "welcome");
-  var reached = {};
+  // M36: Rename and Delete are in the definition's menu ("more" button): Tab reaches the button, Enter opens the menu on
+  // its first item, the arrows move, Esc closes it; a dialog opened from it gives focus back to the button.
+  var reached = null;
   await kb.page.focus("#detail");
-  for (var press = 0; press < 40 && !(reached.rename && reached.del); press++) {
+  for (var press = 0; press < 40 && !reached; press++) {
     await kb.page.keyboard.press("Tab");
     var at = await kb.page.evaluate(function () {
       var a = document.activeElement;
@@ -198,20 +200,31 @@ waitForServer(function () { (async function () {
       var st = getComputedStyle(a);
       return { id: a.id, outline: st.outlineStyle !== "none" && parseFloat(st.outlineWidth) > 0, shadow: st.boxShadow !== "none" };
     });
-    if (at && at.id === "definition-rename") reached.rename = at;
-    if (at && at.id === "definition-delete") reached.del = at;
+    if (at && at.id === "definition-menu") reached = at;
   }
-  check(!!reached.rename && !!reached.del, "keyboard: Tab reaches Rename and Delete", JSON.stringify(reached));
-  check(!!reached.rename && (reached.rename.outline || reached.rename.shadow), "keyboard: the focused Rename button shows a focus ring", JSON.stringify(reached.rename));
-  await kb.page.focus("#definition-rename");
+  check(!!reached, "keyboard: Tab reaches the definition's menu button", JSON.stringify(reached));
+  check(!!reached && (reached.outline || reached.shadow), "keyboard: the focused menu button shows a focus ring", JSON.stringify(reached));
+  await kb.page.keyboard.press("Enter");
+  await kb.page.waitForTimeout(200);
+  var first = await kb.page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+  check(first === "definition-rename" && await kb.page.getAttribute("#definition-menu", "aria-expanded") === "true", "keyboard: Enter opens the menu on its first item (Rename)", String(first));
+  await kb.page.keyboard.press("End");
+  var last = await kb.page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+  check(last === "definition-delete", "keyboard: End moves to the last item (Delete)", String(last));
+  await kb.page.keyboard.press("Escape");
+  await kb.page.waitForTimeout(200);
+  var closed = await kb.page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+  check(closed === "definition-menu" && await kb.page.getAttribute("#definition-menu", "aria-expanded") === "false", "keyboard: Esc closes the menu and focus returns to its button", String(closed));
+  await kb.page.keyboard.press("ArrowDown");
+  await kb.page.waitForTimeout(200);
   await kb.page.keyboard.press("Enter");
   await kb.page.waitForTimeout(400);
   var inDialog = await kb.page.evaluate(function () { var a = document.activeElement; return !!a && !!a.closest("[role=dialog], dialog, .confirm-dialog"); });
-  check(inDialog, "keyboard: opening the rename dialog moves focus into it", "");
+  check(inDialog, "keyboard: Rename from the menu opens the rename dialog with focus in it", "");
   await kb.page.keyboard.press("Escape");
   await kb.page.waitForTimeout(400);
   var back = await kb.page.evaluate(function () { return document.activeElement && document.activeElement.id; });
-  check(back === "definition-rename", "keyboard: Esc closes the dialog and focus returns to the Rename button", String(back));
+  check(back === "definition-menu", "keyboard: Esc closes the dialog and focus returns to the menu button", String(back));
   await kb.context.close();
 
   await browser.close();

@@ -23,14 +23,49 @@ function renderDraftPanel() {
     return;
   }
   panel.classList.remove("hidden");
+  drawDraftBar(panel);
+  syncBannerOffset();
+  // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
+  // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
+  refreshDraftDiffPanel();
+}
+
+// M36c: what the page last learned about the open draft from a review it fetched anyway (the field marks, Review, a
+// save). It is only trusted for the revision it was read at; any later edit makes it unknown again, and the bar then
+// simply offers Save. The bar never fetches a review of its own (M19c decision 2: no review while the panel is closed).
+function noteDraftReview(body) {
+  if (!body || !body.name || !body.validation || !state.draft) return;
+  var feedback = body.validation.feedback || [];
+  var errors = feedback.filter(function (row) { return String(row && row.level || "").toUpperCase() === "ERROR"; }).length;
+  if (!body.validation.ok && !errors) errors = 1;
+  var diff = body.diff || {};
+  var changes = Array.isArray(diff.changes) ? diff.changes.length : Number(diff.added || 0) + Number(diff.removed || 0) + Number(diff.changed || 0);
+  // M36: kept per kind, so coming back to a tab shows its draft's counts again
+  state.draftStatusByKind = state.draftStatusByKind || {};
+  state.draftStatusByKind[draftKindKey(body.kind)] = { name: body.name, kind: String(body.kind || ""), revision: body.revision, errors: errors, console: !!body.needsConfirmation, changes: changes };
+  var panel = document.getElementById("draft-panel");
+  if (panel && !panel.classList.contains("hidden")) { drawDraftBar(panel); syncBannerOffset(); }
+}
+
+function currentDraftStatus() {
+  var status = state.draft ? (state.draftStatusByKind || {})[draftKindKey(state.draft.kind)] : null;
+  // A new draft starts again at revision 1, so the definition must match too, not only the revision.
+  return status && state.draft && status.revision === state.draft.revision && status.name === state.draft.name
+    && String(state.draft.kind || "").indexOf(status.kind) === 0 ? status : null;
+}
+
+// The draft bar: what is waiting, then one primary button that says what it will do. Save when the change can be
+// written from here; Get the console code when the plugin will ask for a code in the console; disabled, with the
+// reason beside it, while the draft has errors. Review changes stays a secondary link, for reading the diff first.
+function drawDraftBar(panel) {
+  panel.textContent = "";
+  var status = currentDraftStatus();
+  var title = status && status.changes > 0 ? tn("ui.draftBar.changes", status.changes) : t("ui.draftBar.unsaved");
   panel.appendChild(el("div", { class: "draft-info" }, [
-    el("span", { class: "badge warn", text: t("ui.renderDraftPanel.pendingDraft") }),
-    el("span", { class: "mono draft-file", text: state.draft.file, title: state.draft.file }),
-    el("span", { class: "muted small", text: t("ui.renderDraftPanel.rev", { revision: state.draft.revision, draft: state.draft.state }) })
+    el("span", { class: "draft-dot", "aria-hidden": "true" }),
+    el("span", { class: "draft-title", text: title }),
+    el("span", { class: "mono draft-file", text: state.draft.file, title: state.draft.file })
   ]));
-  // Compact: Discard is an icon button (its name stays in the tooltip and the accessible name). Save writes the draft
-  // in one step (Ctrl/Cmd+S does the same); Review changes opens the panel with the diff, the validation and
-  // Confirm & apply, for when you want to look first.
   var discardButton = compactIconButton("trash", t("ui.renderDraftPanel.discard"), discard, "danger");
   discardButton.classList.add("draft-discard");
   var reviewToggle = el("button", {
@@ -42,18 +77,24 @@ function renderDraftPanel() {
     "aria-controls": "draft-diff-panel",
     onclick: toggleDraftDiffPanel
   }, [explorerActionIcon("review"), el("span", { class: "draft-review-label", text: t("ui.renderDraftPanel.reviewChanges") })]);
+  var blocked = !!(status && status.errors > 0);
+  var viaConsole = !blocked && !!(status && status.console);
+  var note = null;
+  if (blocked) {
+    note = el("button", { type: "button", class: "link draft-note warn", "aria-controls": "draft-diff-panel", text: tn("ui.draftBar.errors", status.errors), onclick: openDraftDiffPanel });
+  } else if (viaConsole) {
+    note = el("span", { id: "draft-note", class: "draft-note", text: t("ui.draftBar.consoleNote") });
+  }
   var saveButton = el("button", {
     type: "button",
-    class: "primary btn-sm draft-save",
-    title: t("ui.quickSave.hint"),
+    class: "primary btn-sm draft-save" + (viaConsole ? " via-console" : ""),
+    title: blocked ? t("ui.draftBar.blockedHint") : viaConsole ? t("ui.draftBar.consoleHint") : t("ui.quickSave.hint"),
     "aria-keyshortcuts": "Control+S Meta+S",
+    "aria-describedby": viaConsole ? "draft-note" : null,
+    disabled: blocked,
     onclick: function () { quickSave(); }
-  }, [explorerActionIcon("check"), el("span", { text: t("ui.quickSave.save") })]);
-  panel.appendChild(el("div", { class: "draft-actions" }, [discardButton, reviewToggle, saveButton]));
-  syncBannerOffset();
-  // M19c: the panel's own diff is refreshed from the same draft mutation this bar already redraws for — on open and
-  // on every subsequent save while it stays open, never while collapsed and never on a timer (decision 2).
-  refreshDraftDiffPanel();
+  }, [explorerActionIcon(viaConsole ? "command" : "check"), el("span", { text: viaConsole ? t("ui.draftBar.getCode") : t("ui.quickSave.save") })]);
+  panel.appendChild(el("div", { class: "draft-actions" }, [note, discardButton, reviewToggle, saveButton]));
 }
 
 // M19c: a persistent, collapsible right-hand panel showing the pending draft's diff beside the still-interactive
@@ -168,6 +209,7 @@ function review(quiet) {
     if (requestSeq !== state.reviewSeq) return;
     if (scroller) scroller.removeAttribute("aria-busy");
     if (result.message && !result.name) { hideReview(); toast(serverMessage(result), "error"); return; }
+    noteDraftReview(result);
     renderReview(result, quiet === true);
   }).catch(function (error) {
     if (requestSeq !== state.reviewSeq) return;
@@ -698,6 +740,7 @@ function saveDraftNow() {
   if (!state.draft) return Promise.resolve("applied");
   return api("/api/draft/review").then(function (reviewData) {
     if (reviewData.message && !reviewData.name) { toast(serverMessage(reviewData), "error"); return "failed"; }
+    noteDraftReview(reviewData);
     if (!reviewData.validation || !reviewData.validation.ok) {
       renderReview(reviewData, true);
       toast(t("ui.quickSave.fixErrors"), "error");

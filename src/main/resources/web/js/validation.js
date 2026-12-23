@@ -14,6 +14,7 @@ function restoreValidationMarks() {
   api("/api/draft/review").then(function (body) {
     if (seq !== state.markSeq || detailSeq !== state.detailSeq || kind !== state.kind) return;
     if (!body || body.name !== name || !body.validation) return;
+    noteDraftReview(body);
     var contexts = kind === "triggers"
       ? [{ definition: name, area: "Trigger settings" }, { definition: name, area: "Review validation" }]
       : [{ definition: name, area: "Review validation" }];
@@ -221,6 +222,7 @@ function focusValidationTarget(target, context) {
   if (!target || !document.body.contains(target)) return;
   // A diagnostic about another action list opens that list first.
   if (target.classList && target.classList.contains("slot-tab") && target.getAttribute("aria-pressed") !== "true") target.click();
+  if (typeof revealDetailNode === "function") revealDetailNode(target);
   if (target.scrollIntoView) target.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
   target.classList.add("validation-target");
   setTimeout(function () { if (target && target.classList) target.classList.remove("validation-target"); }, 3000);

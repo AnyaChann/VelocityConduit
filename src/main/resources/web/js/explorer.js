@@ -56,7 +56,9 @@ function explorerActionIcon(name) {
     // M29: the floating Wiki's window controls
     move: ["M12 3v18", "M3 12h18", "M9 6l3-3 3 3", "M9 18l3 3 3-3", "M6 9l-3 3 3 3", "M18 9l3 3-3 3"],
     minimize: ["M5 12h14"],
-    maximize: ["M4 4h16v16H4z", "M4 9h16"]
+    maximize: ["M4 4h16v16H4z", "M4 9h16"],
+    // M36: the menu behind a definition's "more" button (three dots)
+    more: ["M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
@@ -481,7 +483,8 @@ function renderList(body) {
     var meta = file.meta || {};
     var toggle = el("button", {
       type: "button",
-      class: "explorer-toggle explorer-file-toggle" + (state.targetFileName === file.name ? " target-selected" : ""),
+      class: "explorer-toggle explorer-file-toggle" + (isMarkedTargetFile(file.name, collapsed) ? " target-selected" : ""),
+      dataset: { file: file.name },
       "aria-expanded": String(!collapsed),
       title: t("ui.renderList.clickFilenameChooseWhere", { path: file.path }),
       onclick: function (event) {
@@ -579,11 +582,7 @@ function renderList(body) {
 // file and the selected definition. Plain text, not links: this is current-location context, not new navigation.
 function explorerBreadcrumbSegments() {
   var segments = [t(state.kind === "triggers" ? "nav.triggers" : "nav.commands")];
-  var item = null;
-  if (state.selected) {
-    item = state.items.filter(function (candidate) { return candidate.name === state.selected; })[0];
-    if (!item && state.draft && state.draft.name === state.selected) item = state.draft;
-  }
+  var item = openDefinitionItem();
   var filePath = item && typeof item.file === "string" ? item.file : (!state.selected && state.targetFileName ? state.targetFileName : null);
   var fileName = null;
   if (filePath) {
@@ -593,9 +592,9 @@ function explorerBreadcrumbSegments() {
     parts.forEach(function (part) { segments.push(part); });
     if (fileName) segments.push(fileName);
   }
-  // a one-definition file named after its definition ("spawn.yml" holding "spawn") says it once
-  var sameAsFile = fileName && fileName.replace(/\.ya?ml$/i, "") === state.selected;
-  if (state.selected && !sameAsFile) segments.push(state.selected);
+  // M36: the definition is always named, also when its file has the same name ("test.yml / test"): leaving it out
+  // made the header read as if the file itself were open
+  if (state.selected) segments.push(state.selected);
   return segments;
 }
 
@@ -620,6 +619,22 @@ function updateExplorerBreadcrumb() {
       text: segment
     }));
   });
+}
+
+// The open definition as the list knows it, or the draft when it is new and not in the list yet.
+function openDefinitionItem() {
+  if (!state.selected) return null;
+  var item = state.items.filter(function (candidate) { return candidate.name === state.selected; })[0];
+  return item || (state.draft && state.draft.name === state.selected ? state.draft : null);
+}
+
+// The file that new definitions go into is marked in the tree, except when the open definition shows right under it:
+// that row already says where you are, and two marked rows read as two things being open.
+function isMarkedTargetFile(fileName, collapsed) {
+  if (!fileName || state.targetFileName !== fileName) return false;
+  var item = openDefinitionItem();
+  var openFile = item && typeof item.file === "string" ? item.file.replace(/\\/g, "/").split("/").pop() : null;
+  return collapsed || openFile !== fileName;
 }
 
 function definitionKey(kind, name) { return kind + ":" + name; }
@@ -654,6 +669,10 @@ function markSelected() {
     var on = row.dataset.name === state.selected;
     row.classList.toggle("selected", on);
     if (on) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+  });
+  // the marked file follows the open definition: without a rebuild of the tree it stayed on the previous file
+  Array.prototype.forEach.call(document.querySelectorAll("#list .explorer-file-toggle"), function (toggle) {
+    toggle.classList.toggle("target-selected", isMarkedTargetFile(toggle.dataset.file, toggle.getAttribute("aria-expanded") === "false"));
   });
   updateExplorerBreadcrumb();
 }
