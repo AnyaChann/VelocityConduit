@@ -1,7 +1,7 @@
 # M38 acceptance
 
 What [M38_PRESETS_AND_DEFAULTS_SCOPE.md](M38_PRESETS_AND_DEFAULTS_SCOPE.md) asked for, kept apart: what a script proved,
-what a person tried, and what is open. Built by Claude for `1.10.0`, which is not released yet.
+what a person tried, and what is open. Built by Claude, released as `1.10.0` on 2026-12-24.
 
 ## Proven by a script
 
@@ -19,13 +19,13 @@ what a person tried, and what is open. Built by Claude for `1.10.0`, which is no
 - `mvn package`, and 371 runs of the Java check programs: all of them on Velocity's current API, on 3.3.0 and on 4.3.1,
   and the runtime checks on Adventure 5.2.0. One check failed in that run: `M30ParityCheck` still expected 22 presets, and
   there are 23. It was corrected and passed on all three versions (157 checks each).
-- The browser checks: 1,405 passed, 0 failed.
+- The browser checks: 1,416 passed, 0 failed.
 
 | Script | Passed |
 |---|---|
-| `web-browser-acceptance.cjs` | 467 |
+| `web-browser-acceptance.cjs` | 470 |
 | `web-m38-acceptance.cjs`, all its runs | 251 |
-| `web-polish-sweep.cjs` | 243 |
+| `web-polish-sweep.cjs` | 251 |
 | `web-m15-acceptance.cjs` | 191 |
 | `web-validation-runtime.cjs` | 173 |
 | `wiki-site-acceptance.cjs` | 46 |
@@ -54,10 +54,12 @@ what a person tried, and what is open. Built by Claude for `1.10.0`, which is no
 
 ## Tried by a person
 
-Nothing yet. The owner approved the preset mockup and has not used the built screens.
+The owner opened Weditor at a phone's width before the release and found two faults, both corrected: the seventh tab crowded
+the bottom bar, and a short list ended in a differently coloured page.
 
 ## Open
 
 - A person using the built screens on a server of their own. A script has walked the whole way, with a bot as the player.
 - The plugins: what only a person can try is at the end of the [M38c plugin notes](M38C_PLUGIN_NOTES.md).
-- The whole suite in CI, on the revision that is released. It has to be green before the tag.
+
+The suite also runs in CI: on the release commit before the tag, and again before anything is published.

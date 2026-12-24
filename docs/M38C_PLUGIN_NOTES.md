@@ -1,6 +1,6 @@
 # M38c — More plugins: what each one offers, and what was built
 
-**Status:** Built 2026-12-24 by Claude, for `1.10.0`. LibreLogin, NuVotifier, ajQueue, SayanVanish and TAB are in;
+**Status:** Built 2026-12-24 by Claude, released as `1.10.0`. LibreLogin, NuVotifier, ajQueue, SayanVanish and TAB are in;
 PAPIProxyBridge is left out (below).
 **Audience:** Contributors, QA.
 **Scope:** section 6 of [M38](M38_PRESETS_AND_DEFAULTS_SCOPE.md). The pattern is M33's: read and react only, names of our

@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 — Presets, five more plugins and a check-up (Release, 2026-12-24)
 
-M38, for 1.10.0. Presets, new default files, five more plugins, a cooldown for commands and a check-up. Your files are read and written as before.
+M38: presets, new default files, five more plugins, a cooldown for commands and a check-up. Your files are read and written
+as before. Still an open beta.
 
 **New: presets**
 - **Add**, beside the search in Weditor, starts from one of 23 ready-made presets: a first-join welcome, `/lobby`,
@@ -44,6 +45,7 @@ How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in 
   reason and a way to open it: a server the proxy does not have (with the nearest name), a plugin that is missing, a chain
   whose next trigger is off. Two triggers that both greet a new player are a suggestion.
 - It runs only when you ask, and changes nothing.
+- On a phone it is in the bottom bar, beside **Triggers**. **About** has moved from there into the account menu.
 
 The cooldown and the check-up (M38d) were chosen and designed by Claude; the owner decided the rest.
 
@@ -60,6 +62,8 @@ The cooldown and the check-up (M38d) were chosen and designed by Claude; the own
 `config.yaml` gains the new integration lines, all on `auto`, which is what a missing line already meant.
 
 **Fixed**
+- On a phone, a short list of commands, triggers or backups no longer ends in a differently coloured page: it is one
+  surface down to the bottom bar.
 - **Import** refuses a file whose YAML aliases repeat each other many times over. A few lines of such a file could use up
   the proxy's memory. Ordinary anchors and aliases work as before.
 

@@ -2,7 +2,8 @@
 
 **Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
 The owner approved the preset mockup the same day, and **M38b is built** (section 5.5) and so is
-**M38a** (end of section 4), **M38d** (section 8.3) and **M38c** (end of section 6), none released yet. Section 8 was handed to Claude by the owner
+**M38a** (end of section 4), **M38d** (section 8.3) and **M38c** (end of section 6), released together as
+`1.10.0`. Section 8 was handed to Claude by the owner
 ("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
@@ -303,8 +304,9 @@ reason and a way to the definition.
   left alone, and nothing is said while the proxy has no servers.
 - **It repeats the warnings of loading**, which is where the missing plugins and broken chains come from: problems when
   something never runs, suggestions otherwise. So a new warning is in the check-up without a line of code.
-- **In Weditor it is a page of its own**, one card for each definition. On a narrow phone the seven tabs of the bottom bar
-  now take the width their word needs.
+- **In Weditor it is a page of its own**, one card for each definition. The owner saw on a phone that a seventh tab
+  crowded the bottom bar and moved Commands and Triggers out of its middle. So the bar has six even columns there, with
+  Check-up beside Triggers, and *About*, the page opened least, is in the account menu.
 - **Checks:** `M38dCheck` (51), and the runs `check`, `checkphone`, `checkdark` and `fresh` of `web-m38-acceptance.cjs`.
 
 ### 8.4 What I leave alone
