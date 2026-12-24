@@ -660,9 +660,14 @@ waitForServer(function () { (async () => {
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
       // its six items sit in even columns with no overflow menu (About is in the account panel there), so every item must stay on
       // screen with none cut off or overlapping another, in both languages (Vietnamese labels are longer).
-      for (const locale of ['en', 'vi']) {
+      // The last run has a font as wide as the widest a phone or CI's Linux has.
+      for (const [locale, wide] of [['en', false], ['vi', false], ['en', true], ['vi', true]]) {
         await lp.selectOption('#locale-select', locale);
         await lp.waitForFunction(l => document.documentElement.lang === l, locale);
+        await lp.evaluate(on => {
+          const sheet = document.styleSheets[0], ours = sheet.cssRules[0].selectorText === '.nav-rail .tab-label';
+          if (on && !ours) sheet.insertRule('.nav-rail .tab-label { font-family: Verdana, "DejaVu Sans" !important; }', 0);
+        }, wide);
         const row = await lp.evaluate(() => {
           // In on-screen order, not DOM order: the bar reorders its items so Commands and Triggers sit in the middle.
           const items = Array.from(document.querySelectorAll('.nav-rail > button')).filter(b => b.offsetWidth)
@@ -678,14 +683,21 @@ waitForServer(function () { (async () => {
             const tileBottom = x.r.top + parseFloat(s.top) + parseFloat(s.height);
             return { id: x.b.dataset.kind || x.b.id, clear: tileBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
           }).filter(Boolean);
-          return { count: rects.length, even: Math.max(...rects.map(r => r.width)) - Math.min(...rects.map(r => r.width)) < 1.5, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
+          return { count: rects.length, // even columns; only one whose word needs more room (a wide font, the bold names) may be wider, and by no more
+            even: (() => {
+              const wide = i => items[i].b.querySelector('.tab-label').getBoundingClientRect().width + 4 + 1.5;
+              const usual = rects.map(r => r.width).filter((w, i) => w > wide(i));
+              return usual.length >= 3 && Math.max(...usual) - Math.min(...usual) < 1.5 && rects.every((r, i) => r.width <= wide(i) || r.width <= Math.min(...usual) + 1.5);
+            })(),
+            widths: rects.map(r => Math.round(r.width)), cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
         });
         check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
-          'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + ')', JSON.stringify(row.tiles));
-        check(row.count === 6 && row.even && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
+          'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.tiles));
+        check(row.count === 6 && row.even && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row));
         check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,checkup-tab,help-tab',
-          'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + ')', JSON.stringify(row.order));
+          'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.order));
       }
+      await lp.evaluate(() => document.styleSheets[0].deleteRule(0));
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
 

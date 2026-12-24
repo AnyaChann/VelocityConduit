@@ -19,11 +19,11 @@ what a person tried, and what is open. Built by Claude, released as `1.10.0` on 
 - `mvn package`, and 371 runs of the Java check programs: all of them on Velocity's current API, on 3.3.0 and on 4.3.1,
   and the runtime checks on Adventure 5.2.0. One check failed in that run: `M30ParityCheck` still expected 22 presets, and
   there are 23. It was corrected and passed on all three versions (157 checks each).
-- The browser checks: 1,416 passed, 0 failed.
+- The browser checks: 1,422 passed, 0 failed.
 
 | Script | Passed |
 |---|---|
-| `web-browser-acceptance.cjs` | 470 |
+| `web-browser-acceptance.cjs` | 476 |
 | `web-m38-acceptance.cjs`, all its runs | 251 |
 | `web-polish-sweep.cjs` | 251 |
 | `web-m15-acceptance.cjs` | 191 |
