@@ -2,58 +2,74 @@
 
 # VelocityConduit
 
-Custom commands and automatic triggers for your Velocity proxy. Write them in YAML, or build them in a web editor or with buttons in chat. Every change shows its diff before it is saved, is backed up, and is rolled back if the reload fails.
+**Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
 **Current version:** `1.10.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
-> **Open beta.** VelocityConduit is feature-complete and tested by an automated suite on every change, but it is new to public servers and may still have bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [report a bug](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md) when something looks wrong.
+> **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
+
+## Why VelocityConduit?
+
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 35 events, 24 conditions and 17 actions to combine.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-commands-light.png">
-  <img src="docs/images/weditor-commands.png" alt="Weditor, the built-in web editor, with the &quot;welcome&quot; command open: the Explorer on the left lists command files, and the editor shows its six actions in order">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-trigger-light.png">
+  <img src="docs/images/weditor-trigger.png" alt="Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message">
 </picture>
 
-## What you can do
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The check-up finds what is switched on but cannot work, such as a server name with a typo.
 
-- **Add your own commands.** `/discord`, `/rules`, `/lobby`, a staff-only `/alert`: reply to the player, message another player, broadcast, send the player to a server, run console commands, or play a sequence of titles, sounds, boss bars and pauses.
-- **Run things automatically.** Triggers start on their own: on a first join, a server switch, a disconnect or a kick, at set times (`03:55` on Mondays), every 30 minutes, when a player types a command, when the proxy starts, and more. Conditions decide who they run for (permission, server, time, chance, client version, language…) and limits stop repeats (`once`, `cooldown`, `max_times`).
-- **Chain triggers.** One trigger can start the next, so a first-join welcome can continue into a rules reminder. The editor draws the chain.
-- **Start from a preset.** A welcome message, `/lobby`, a restart warning and more than a dozen others: choose one, answer two or three questions, save. Anything you build can become a preset of your own.
-- **Edit without opening a file.** Use Weditor in your browser, or the chat editor in game. A change stays a draft until you review it: you see the validation and the exact diff first.
-- **Stay safe.** Applying a change backs up the file, writes it and reloads. If the reload fails, the file is restored. A file with an error never replaces the configuration that is running, and old versions can be browsed and restored.
-- **In your language.** The editors and the plugin's own messages are in English and Vietnamese, and each player sees their client's language. You can add more languages.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-runs-light.png">
+  <img src="docs/images/weditor-runs.png" alt="The Recent runs of a VIP greeting: it ran for Alex, was skipped for Steve because the permission was missing, and was skipped for Alex again because of the cooldown">
+</picture>
 
-## Install
+**3. You can change it while players are online.** Edit in your browser, on your phone or with buttons in chat. A change stays a draft until you save it, and you can read the exact difference first. Saving backs up the file. A file with an error never replaces what is running, and if the reload fails the old one is put back.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-review-light.png">
+  <img src="docs/images/weditor-review.png" alt="Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and the button Confirm and apply">
+</picture>
+
+## Is it for you?
+
+**Yes, if** you run several servers behind Velocity and want more than one or two of these things without writing Java.
+
+**Use something else if:**
+- You only want `/lobby` or `/discord`. A plugin made for just that is smaller, with nothing to learn.
+- You have one server and no proxy. VelocityConduit runs on Velocity only.
+- You cannot accept a beta on a busy network yet.
+
+## Get started
+
+1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases) into the proxy's `plugins/` folder, and restart the proxy. A `.sha256` file next to it lets you check the download.
+2. Run `/vc weditor` in the proxy console and open the link it prints.
+3. Press **Add** and choose a preset, for example the **First-join welcome** preset. There are 23 ready-made presets.
+4. Answer its two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because Velocity does not say whether the command is signed.
 
-1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases). A `.sha256` file next to it lets you check the download.
-2. Put the jar in the proxy's `plugins/` folder and restart the proxy.
-3. The plugin creates `plugins/velocityconduit/`:
+## Works with the plugins you already run
 
-| Path | What it holds |
+All optional. When one is on the proxy, VelocityConduit reads it. It changes none of them, and each can be switched off in `config.yaml`.
+
+| Plugin | What you get |
 |---|---|
-| `config.yaml` | Plugin settings: the web editor, backups, trigger-chain limits, languages, integrations. |
-| `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
-| `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
+| **VeloAuth**, **LimboAuth**, **AuthMeVelocity**, **LibreLogin** | a trigger when a player has logged in |
+| **LuckPerms** | group, prefix and suffix in your messages, conditions, triggers when a group is added or removed |
+| **NuVotifier** | a trigger for each vote |
+| **LibertyBans** | triggers when a player is punished or pardoned |
+| **Maintenance** | triggers and conditions for maintenance mode |
+| **ajQueue** | a player's place in the queue, and a trigger when the wait ends |
+| **SayanVanish** | a condition for hidden players, so a "left the network" message can keep quiet, and triggers when they hide or show themselves |
+| **Floodgate** or **Geyser** | conditions and placeholders for Bedrock players |
+| **MiniPlaceholders** | its tags in your messages, and VelocityConduit's placeholders for other plugins |
+| **TAB** | VelocityConduit's placeholders in the tab list and scoreboard |
 
-The two `default.yaml` files hold a few short examples: `/lobby`, `/discord`, `/rules`, a staff `/alert`, a first-join welcome, a restart warning. All are switched off (`enabled: false`) except `/showcase`, which only answers the player who types it. Change what you like and switch it on, or press **Add** in Weditor for more than twenty ready-made ones.
+Other login plugins can report a login with a console command.
 
-Other plugins are optional. When they are on the proxy, VelocityConduit reads them, and each one can be switched off in
-`config.yaml`:
-
-- **Login plugins:** VeloAuth, LimboAuth, AuthMeVelocity and LibreLogin. Other login plugins can report a login with a command.
-- **LuckPerms:** groups, prefixes and group changes.
-- **Floodgate or Geyser:** Bedrock players.
-- **MiniPlaceholders:** both ways.
-- **Maintenance.**
-- **LibertyBans:** punishments.
-- **NuVotifier:** votes.
-- **ajQueue:** a player's place in line, and the end of the wait.
-- **SayanVanish:** who is hidden, so a "left the network" message can keep quiet.
-- **TAB:** VelocityConduit's placeholders in its texts.
-
-What has been tried, so you know what to expect:
+<details>
+<summary>What has been tried with each of them, so you know what to expect</summary>
 
 | Integration | Proven by a script on a real proxy (VelocityConduit 1.10.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
 |---|---|---|---|
@@ -71,10 +87,12 @@ What has been tried, so you know what to expect:
 | SayanVanish | yes, SayanVanish 1.7.2, hidden from the proxy | no | `/vanish` on a backend server |
 | TAB | yes, TAB 6.3.0, its header | no | scoreboard, name tags |
 
+</details>
+
 If you try one, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
 issue. See the Wiki's *Integrations* page.
 
-## Your first command and trigger
+## Prefer files?
 
 Create `plugins/velocityconduit/commands/network.yml`:
 
@@ -120,29 +138,33 @@ Then run `/vc reload` (short for `/velocityconduit reload`). If a file has a mis
 
 Text can use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`<gold>`, `<bold>`, `<gradient:…>`), legacy colour codes (`&6`) or plain text. More copy-ready examples (server shortcuts, scheduled broadcasts, visit counters, resource packs, VIP-only servers…) are on the [examples page](docs/wiki/en/examples.md).
 
+The plugin creates `plugins/velocityconduit/`:
+
+| Path | What it holds |
+|---|---|
+| `config.yaml` | Plugin settings: the web editor, backups, trigger-chain limits, languages, integrations. |
+| `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
+| `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
+
+The two `default.yaml` files hold a few short examples: `/lobby`, `/discord`, `/rules`, a staff `/alert`, a first-join welcome, a restart warning. All are switched off (`enabled: false`) except `/showcase`, which only answers the player who types it. Change what you like and switch it on.
+
 ## Edit in the browser: Weditor
 
-1. In the proxy console, or in game with the edit permission, run `/vc weditor`. It opens through the relay, so no port is needed; `/vc weditor mode local` opens it on this machine's port instead.
+1. In the proxy console, or in game with the edit permission, run `/vc weditor`. No port has to be open.
 2. Open the one-time link it prints.
 3. Change what you need, then press **Save** (or `Ctrl+S`). **Review changes** shows the validation and the exact diff first, if you want to look.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-phone-light.png">
-  <img src="docs/images/weditor-phone.png" alt="Weditor on a phone: the on-join trigger open on its own screen with a way back to the list, its tabs, the draft bar with its one button, and the bottom tab bar with Commands and Triggers highlighted in the middle" width="260" align="right">
+  <img src="docs/images/weditor-phone.png" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages" width="260" align="right">
 </picture>
 
 - Weditor works on a phone too.
 - It has a dark and a light theme and follows your system's choice. The theme button cycles through Automatic, Light and Dark.
 - The **Wiki** tab has guides and a reference for every command type, action, event, condition and placeholder, generated by the plugin you are running. It works offline.
-- By default the editor only listens on the proxy's own machine (`127.0.0.1`, port `38123`) and closes itself after 30 idle minutes. `/vc weditor stop` closes it at once.
-- **Proxy on a remote server?** Forward the port over SSH from your computer, then open the printed link on your computer:
-
-  ```bash
-  ssh -L 38123:127.0.0.1:38123 you@your-server
-  ```
-
-  Any free local port works (`-L 8080:127.0.0.1:38123`). On a home network or a VPN such as Tailscale, set `allow-lan-http: true`; on a hosting panel such as Pterodactyl, give it the panel's IP and port with `allow-insecure-http: true`; with a domain, put it behind HTTPS with `editor.web.public-base-url`. Plain http shows **Not encrypted** in Weditor. See [Opening it from another machine](docs/wiki/en/connecting.md#opening-it-from-another-machine) and [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
-- **No port at all?** (experimental) That is the default: `/vc weditor` opens Weditor through a relay, with nothing listening on the proxy. Everything is encrypted end to end with a key that only the link holds. See [Without a port](docs/wiki/en/connecting.md#without-a-port-the-relay).
+- By default it opens through a relay (experimental), with nothing listening on the proxy. Everything is encrypted end to end with a key that only the link holds. See [Without a port](docs/wiki/en/connecting.md#without-a-port-the-relay).
+- `/vc weditor mode local` keeps it on the proxy's own machine instead (`127.0.0.1`, port `38123`). To reach that from another computer, over SSH, a VPN, a hosting panel or your own domain, see [Opening it from another machine](docs/wiki/en/connecting.md#opening-it-from-another-machine) and [the web editor settings](docs/CONFIGURATION_REFERENCE.md#web-editor-editorweb).
+- It closes itself after 30 idle minutes. `/vc weditor stop` closes it at once.
 - If the page will not open, `/vc weditor check` lists what is wrong.
 
 A change that adds or edits a console command is never applied from the browser alone. Weditor gives you a one-time code to confirm in the console or in chat.

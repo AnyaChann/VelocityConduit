@@ -47,3 +47,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M36: Weditor, redesigned where people work](../M36_WEDITOR_DETAIL_SCOPE.md) — the detail page, saving, the phone and the words of the other screens. Done (1.9.0; [acceptance record](../M36_ACCEPTANCE.md)).
 - [M37: A blank event](../M37_BLANK_EVENT_SCOPE.md) — `on: conditions_met`, a trigger started by its own conditions. Done (1.9.1).
 - [M38: Presets, new default files, more plugins, and Claude's own pick](../M38_PRESETS_AND_DEFAULTS_SCOPE.md) — short default files, bundled and custom presets, five more integrations, a cooldown for commands and a check-up. Done (1.10.0); the plugins are in the [M38c notes](../M38C_PLUGIN_NOTES.md), the proof in the [acceptance record](../M38_ACCEPTANCE.md).
+- [M39: Why would anyone use VelocityConduit?](../M39_WHY_USE_VC_SCOPE.md) — be found, say why, prove the cost, listen to the first outside users. In progress.

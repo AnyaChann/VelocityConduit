@@ -1,5 +1,7 @@
 # Overview and getting started
 
+VelocityConduit makes things happen across your whole network: welcomes, restart warnings, vote and rank messages, and your own commands. You set them up without writing a plugin, and when something does not run, [Recent runs](editor#recent-runs) says why.
+
 Weditor is the built-in web editor of VelocityConduit. It lets an administrator browse, preview and change Commands, Triggers and a few supported `config.yaml` settings from a browser. Everything on these Wiki pages ships inside the plugin, so the Wiki works without Internet access.
 
 ## Sign in

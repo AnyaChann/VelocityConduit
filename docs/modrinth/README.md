@@ -32,7 +32,7 @@ affected.
 | Name | Velocity Conduit |
 | Slug | `velocityconduit` |
 | Project type | Plugin |
-| Summary | Custom commands and automatic triggers for Velocity, built in a web editor or in chat. Every change is previewed, backed up and rolled back if it breaks. |
+| Summary | Welcomes, restart warnings, vote and rank messages and your own commands for your whole Velocity network. No plugin to write, and it tells you why something did not run. |
 | Categories | Utility, Management |
 | Environment | Server-side only (client: unsupported, server: required) |
 | License | MIT |
@@ -40,11 +40,39 @@ affected.
 | Issue tracker | https://github.com/AnyaChann/VelocityConduit/issues |
 | Wiki | https://wiki.2c2tmc.io.vn |
 | Icon | [docs/images/logo-512.png](../images/logo-512.png) |
-| Gallery | [weditor-commands.png](../images/weditor-commands.png) (Weditor, a command and its actions), [weditor-commands-light.png](../images/weditor-commands-light.png) (the light theme), [weditor-phone.png](../images/weditor-phone.png) (on a phone) |
+| Gallery | [weditor-trigger.png](../images/weditor-trigger.png) (a first-join welcome, step by step), [weditor-runs.png](../images/weditor-runs.png) (what ran, what was skipped and why), [weditor-review.png](../images/weditor-review.png) (the exact change, before it is saved), [weditor-phone.png](../images/weditor-phone.png) (presets, on a phone) |
 
 What each version gets (set by `tools/release/modrinth.py`): loader **Velocity**; environment **server only**; game versions **every Minecraft
 release from 1.7.2 on**, read from Modrinth when it runs (Velocity proxies them all); version type *release*, or *beta*
 for a version with a `-` (`1.7.0-beta.1`); no dependencies (VeloAuth is optional and not on Modrinth).
+
+## The pictures
+
+They come from a small network that really runs, not from sample data: the `pictures` scenario starts a proxy with two
+servers and LuckPerms, lets players join, and photographs Weditor in both themes. Take them again when a release changes
+what they show, look at each one, then copy them to `docs/images/`:
+
+```
+VC_PICTURES_DIR=<a folder> NODE_PATH=<tmp>/node-tools/node_modules \
+  node tools/check/real-proxy-acceptance.cjs pictures
+```
+
+`M39bPagesCheck` keeps the numbers, preset names, plugins and pictures of the page and the README true.
+
+## The clip
+
+About 15 seconds, recorded in a real Minecraft client, to show what a player sees. A window of 1280 × 720, GUI scale 3,
+music off, no other mods or names on the screen that should not be public.
+
+| Seconds | On screen |
+|---|---|
+| 0 to 5 | Weditor: **Add**, **First-join welcome**, the network's name typed in, **Save** |
+| 5 to 8 | Minecraft: a player who has never been there presses **Join Server** |
+| 8 to 12 | the title *Welcome to …* appears, with its sound |
+| 12 to 15 | the message *Type /rules to get started.* arrives in chat |
+
+To record it again with the same player, run `/vc state forget <player>` first: they then count as new. Keep the clip
+under 10 MB as a GIF or MP4. It goes at the top of the README and the page, above the first picture.
 
 ## The open beta
 

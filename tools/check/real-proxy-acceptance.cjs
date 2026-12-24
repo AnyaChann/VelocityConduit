@@ -28,6 +28,9 @@
 //   tab       M38c: TAB from Modrinth: this plugin's placeholders in TAB's header, also after /tab reload
 //   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
 //             the next new player is greeted; also needs playwright, with its Chromium
+//   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
+//             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
+//             (default: run/pictures); look at them before they replace the ones in docs/images
 //
 // Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
 // downloads its own libraries on its first start) and opens local ports.
@@ -57,7 +60,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets', 'pictures'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1317,6 +1320,172 @@ async function presetsScenario(plugin, procs) {
     'each made one file of its own, and the shipped file is as it was', fs.readdirSync(triggers).join());
 }
 
+// ---- scenario: the pictures of the README and the Modrinth page (M39) ----------------------------------------------------
+
+const PICTURE_COMMANDS = `commands:
+  lobby:
+    type: server
+    command: /lobby
+    aliases: [hub]
+    server: lobby
+  survival:
+    type: server
+    command: /survival
+    server: survival
+  discord:
+    type: message_self
+    command: /discord
+    message: "<aqua>Join our Discord: <white>discord.gg/example"
+  rules:
+    type: message_self
+    command: /rules
+    message: "<gold>1. <white>Be kind.<newline><gold>2. <white>No cheating.<newline><gold>3. <white>Have fun."
+`;
+const PICTURE_WELCOME = `triggers:
+  first-welcome:
+    on: first_join
+    actions:
+      - type: title
+        title: "<gold>Welcome to Oakvale"
+        subtitle: "<gray>Good to have you, %player_name%"
+      - type: sound
+        sound: ui.toast.in
+      - delay: 3s
+      - type: message
+        message: "<white>Type <aqua>/rules</aqua> to get started."
+    then: [tell-staff]
+  tell-staff:
+    on: chain
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% is new here. Say hello!"
+        view_permission: oakvale.staff
+  vip-greeting:
+    on: join
+    conditions:
+      - permission: oakvale.vip
+    cooldown: 1h
+    actions:
+      - type: broadcast
+        message: "<gold>%player_name% <yellow>is back. Welcome, VIP!"
+`;
+const PICTURE_NETWORK = `triggers:
+  restart-warning:
+    on: schedule
+    at: "03:55"
+    days: [mon, thu]
+    actions:
+      - type: broadcast
+        message: "<red>The network restarts in 5 minutes."
+      - delay: 5m
+      - type: broadcast
+        message: "<red>Restarting now."
+  now-on:
+    on: server_switch
+    cooldown: 10s
+    actions:
+      - type: actionbar
+        message: "<aqua>Now on <white>%server_name%"
+  rank-up:
+    on: luckperms_group_added
+    actions:
+      - type: title
+        title: "<gold>You are now %luckperms_changed_group%"
+      - type: sound
+        sound: entity.player.levelup
+`;
+
+async function picturesScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  const out = path.resolve(process.env.VC_PICTURES_DIR || path.join(RUN, 'pictures'));
+  const luckPerms = await luckPermsJar();
+  await prepareProxy([plugin.jar, luckPerms.jar]);
+  fs.mkdirSync(out, { recursive: true });
+  patchVelocityToml({ lobby: BACKEND_PORT, survival: SURVIVAL_PORT });
+  const config = path.join(DATA, 'config.yaml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  for (const kind of ['commands', 'triggers']) fs.rmSync(path.join(DATA, kind, 'default.yaml'));
+  fs.writeFileSync(path.join(DATA, 'commands', 'network.yml'), PICTURE_COMMANDS);
+  fs.writeFileSync(path.join(DATA, 'triggers', 'network.yml'), PICTURE_NETWORK);
+  fs.writeFileSync(path.join(DATA, 'triggers', 'welcome.yml'), PICTURE_WELCOME);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(SURVIVAL_LIMBO, SURVIVAL_PORT, 'survival'));
+  const proxy = startProxy('proxy-pictures.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the network starts');
+
+  // what Recent runs will show: a VIP greeted, one who is not, and the same VIP again too soon
+  const brief = async () => { await sleep(1500); };
+  await visit('Alex joins', { username: 'Alex', script: brief });
+  await consoleCommand(proxy, 'lpv user Alex permission set oakvale.vip true', 3000);
+  for (const username of ['Alex', 'Steve', 'Alex']) await visit(`${username} joins`, { username, script: brief });
+
+  const browser = await chromium.launch();
+  try {
+    const shoot = async (name, size, steps) => {
+      const from = proxy.mark();
+      proxy.send('velocityconduit weditor');
+      const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+      const context = await browser.newContext({
+        viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.touch ? 2 : 1.5, colorScheme: 'dark', locale: 'en',
+        hasTouch: !!size.touch, isMobile: !!size.touch,
+      });
+      const page = await context.newPage();
+      const faults = [];
+      page.on('pageerror', (e) => faults.push(String(e)));
+      try {
+        await page.goto(link[1]);
+        await page.waitForSelector('#list .row-name', { timeout: 15000 });
+        await steps(page);
+        await page.mouse.move(0, 0); // nothing looks hovered
+        for (const theme of ['dark', 'light']) {
+          await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+          await page.waitForTimeout(900);
+          await page.screenshot({ path: path.join(out, `${name}${theme === 'light' ? '-light' : ''}.png`) });
+        }
+      } catch (e) {
+        faults.push(String(e && e.message || e).split('\n').slice(0, 3).join(' '));
+        await page.screenshot({ path: path.join(out, `${name}-failed.png`) }).catch(() => {});
+      }
+      await context.close();
+      check(!faults.length, `picture: ${name}`, faults.join('; '));
+    };
+    const laptop = { width: 1280, height: 800 };
+    const open = async (page, name) => {
+      await page.click('.tab[data-kind="triggers"]');
+      await page.locator('#list .row-name', { hasText: name }).first().click();
+      await page.waitForSelector('#detail-tab-does');
+    };
+    await shoot('weditor-trigger', laptop, (page) => open(page, 'first-welcome'));
+    await shoot('weditor-runs', { width: 1280, height: 560 }, async (page) => {
+      await open(page, 'vip-greeting');
+      await page.click('#detail-tab-runs');
+      await page.waitForSelector('.history-list');
+    });
+    await shoot('weditor-review', { width: 1280, height: 720 }, async (page) => {
+      await open(page, 'vip-greeting');
+      const cooldown = page.locator('#trigger-field-cooldown');
+      await cooldown.fill('12h');
+      await cooldown.press('Tab');
+      await page.click('.draft-review-toggle');
+      await page.waitForSelector('#review-host:not(.hidden) .apply-commit');
+    });
+    await shoot('weditor-phone', { width: 390, height: 844, touch: true }, async (page) => {
+      await page.click('.tab[data-kind="triggers"]');
+      await page.click('#preset-add');
+      await page.waitForSelector('#preset-first-join');
+    });
+  } finally {
+    await browser.close();
+  }
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
@@ -1353,6 +1522,8 @@ async function presetsScenario(plugin, procs) {
       await tabScenario(plugin, procs);
     } else if (SCENARIO === 'presets') {
       await presetsScenario(plugin, procs);
+    } else if (SCENARIO === 'pictures') {
+      await picturesScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

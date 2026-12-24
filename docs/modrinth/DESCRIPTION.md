@@ -1,49 +1,56 @@
-**Custom commands and automatic triggers for your Velocity proxy, built in a web editor instead of a YAML file, and never able to break what is running.**
+**Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-> 🧪 **Open beta.** VelocityConduit is feature-complete and tested on every change, but it is new to public networks and may still have bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [report anything odd](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md): every report helps.
-
-![Weditor, the built-in web editor, with the "welcome" command open: the Explorer lists the command files and the editor shows its actions in order](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-commands.png)
+> 🧪 **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
 ## Why VelocityConduit?
 
-Running a network means a pile of small things: a `/lobby` and a `/discord`, a welcome for new players, a warning before the nightly restart, a reminder of the rules. On a proxy, each one usually means another plugin, or a config file edited by hand on a live server, where one typo takes everything down.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 35 events, 24 conditions and 17 actions to combine.
 
-VelocityConduit puts all of it in one place, and makes changing it safe:
+![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
-- 🧩 **One plugin for the small things.** Commands, welcome messages, scheduled broadcasts, server shortcuts, first-join tours: no more five plugins for five jobs.
-- 🖱️ **No YAML required.** Build commands and triggers in **Weditor**, a web editor that works on your phone, or with clickable buttons in chat. The YAML is still there if you prefer it.
-- 🛡️ **A mistake can't take your network down.** Every change is a draft until you save it. You see the exact diff, the file is backed up, and if the reload fails it is put back as it was. Something broken never replaces what is running.
-- 🔍 **No more guessing why it didn't run.** *Recent runs* tells you, per trigger or per player, what ran, what was skipped and why ("condition not met: server lobby"), and what failed.
-- 🧪 **Try it before your players do.** A dry run shows what a trigger would do for a player you describe, or what typing `/warp lobby fast` would do, without running anything.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The check-up finds what is switched on but cannot work, such as a server name with a typo.
 
-## What you can build
+![The Recent runs of a VIP greeting: it ran for Alex, was skipped for Steve because the permission was missing, and was skipped for Alex again because of the cooldown](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-runs.png)
 
-- `/lobby`, `/hub`, `/survival`: **server shortcuts** in four lines.
-- A **first-join tour**: a title, a sound, a pause, then a rules reminder, chained one after another.
-- **Scheduled messages**: "Restart in 5 minutes" at 03:55 on Mondays and Thursdays, or a tip every 30 minutes while enough players are online.
-- **Staff tools**: an `/alert` only staff can use, console commands behind a permission.
-- **Smart reactions**: greet players by their client's language, react to a kick or a server switch, welcome a player after a login, announce a LuckPerms rank change, offer a resource pack and help those who decline it.
-- **Counters and limits**: run something once per player, at most three times, or once a day, with player variables to count visits.
+**3. You can change it while players are online.** Edit in your browser, on your phone or with buttons in chat. A change stays a draft until you save it, and you can read the exact difference first. Saving backs up the file. A file with an error never replaces what is running, and if the reload fails the old one is put back.
 
-20+ events, 15+ conditions (permission, server, time, chance, client version, language…) and 17 action types (titles, boss bars, sounds, tab list, server transfer, console commands…) to combine. Full list in the [Wiki](https://wiki.2c2tmc.io.vn).
+![Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and the button Confirm and apply](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-review.png)
 
-![Weditor on a phone: a trigger open on its own screen, with its tabs, its settings and the draft bar with its one button](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png)
+## Is it for you?
+
+**Yes, if** you run several servers behind Velocity and want more than one or two of these things without writing Java.
+
+**Use something else if:**
+- You only want `/lobby` or `/discord`. A plugin made for just that is smaller, with nothing to learn.
+- You have one server and no proxy. VelocityConduit runs on Velocity only.
+- You cannot accept a beta on a busy network yet.
+
+## Get started
+
+1. Drop the jar into your proxy's `plugins/` folder and restart the proxy.
+2. Run `/vc weditor` in the proxy console and open the link it prints.
+3. Press **Add** and choose a preset, for example the **First-join welcome** preset. There are 23 ready-made presets.
+4. Answer its two or three questions and press **Save**. It is on at once, and the next new player is greeted.
+
+<img src="https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png" width="300" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages">
+
+Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML, with a few short examples to start from and many more on the [examples page](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/wiki/en/examples.md).
 
 ## Works with the plugins you already run
 
-All optional. When one is on the proxy, VelocityConduit reads it; none is modified, and each can be switched off in `config.yaml`.
+All optional. When one is on the proxy, VelocityConduit reads it. It changes none of them, and each can be switched off in `config.yaml`.
 
 | Plugin | What you get |
 |---|---|
 | **VeloAuth**, **LimboAuth**, **AuthMeVelocity**, **LibreLogin** | a trigger when a player has logged in |
-| **LuckPerms** | group, prefix, suffix and meta placeholders, conditions, group added or removed events |
+| **LuckPerms** | group, prefix and suffix in your messages, conditions, triggers when a group is added or removed |
+| **NuVotifier** | a trigger for each vote |
+| **LibertyBans** | triggers when a player is punished or pardoned |
+| **Maintenance** | triggers and conditions for maintenance mode |
+| **ajQueue** | a player's place in the queue, and a trigger when the wait ends |
+| **SayanVanish** | a condition for hidden players, so a "left the network" message can keep quiet, and triggers when they hide or show themselves |
 | **Floodgate** or **Geyser** | conditions and placeholders for Bedrock players |
 | **MiniPlaceholders** | its tags in your messages, and VelocityConduit's placeholders for other plugins |
-| **Maintenance** | events, conditions and placeholders for maintenance mode |
-| **LibertyBans** | triggers when a player is punished or pardoned |
-| **NuVotifier** | a trigger for each vote |
-| **ajQueue** | a player's place in the queue, and a trigger when their wait ends |
-| **SayanVanish** | a condition for hidden players, and triggers when they hide or show themselves |
 | **TAB** | VelocityConduit's placeholders in the tab list and scoreboard |
 
 Other login plugins can report a login with a console command.
@@ -52,19 +59,11 @@ Other login plugins can report a login with a console command.
 
 ## Made to be easy to live with
 
-- **Opens anywhere.** `/vc weditor` gives you a link, and the editor opens even when your proxy runs on a hosting panel or a home connection with no port open (through an end-to-end encrypted relay). It can also stay entirely on your machine.
-- **Explains itself.** A built-in Wiki, in the editor and offline, covers every command type, action, event, condition and placeholder.
-- **Speaks your players' language.** English and Vietnamese out of the box, each player in their own client's language, and you can add more.
-- **Careful with power.** Changes that add console commands need a one-time code confirmed in the console or in chat, and three permission levels separate who can look, who can edit and who can touch the console.
-- **Upgrades without surprises.** New settings are added to your `config.yaml` with their comments; your commands and triggers are kept.
-
-## Get started in a minute
-
-1. Drop the jar into your proxy's `plugins/` folder and restart.
-2. Run `/vc weditor` in the console and open the link.
-3. Pick one of the examples (they ship switched off) and switch it on: it applies at once. Or build your own and press **Save**.
-
-Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML, full of commented examples. See the [worked examples](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/wiki/en/examples.md).
+- **Opens anywhere.** `/vc weditor` gives you a link that works even on a hosting panel or a home connection with no port open, through an end-to-end encrypted relay. It can also stay on your machine.
+- **Explains itself.** The built-in Wiki covers every command type, action, event, condition and placeholder, offline too.
+- **Speaks your players' language.** English and Vietnamese are included, each player gets their own client's language, and you can add more.
+- **Careful with power.** A change that adds a console command needs a one-time code from the console or chat. Separate permissions decide who can look, who can edit and who can touch the console.
+- **Easy to upgrade.** New settings are added to your `config.yaml`; your commands and triggers are kept.
 
 ## Good to know
 

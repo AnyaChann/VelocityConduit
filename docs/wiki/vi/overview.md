@@ -1,5 +1,7 @@
 # Tổng quan và bắt đầu
 
+VelocityConduit giúp mọi thứ tự diễn ra trên cả mạng của bạn: lời chào, cảnh báo khởi động lại, tin nhắn khi có người bình chọn hoặc lên hạng, và các lệnh của riêng bạn. Bạn thiết lập mà không cần viết plugin, và khi một thứ không chạy, [Lần chạy gần đây](editor#lan-chay-gan-day) cho biết lý do.
+
 Weditor là công cụ chỉnh sửa cấu hình VelocityConduit chạy trên trình duyệt và được tích hợp sẵn trong plugin. Quản trị viên có thể dùng Weditor để xem, xem trước và chỉnh sửa các cấu hình **Lệnh**, **Trigger** cùng một số tuỳ chọn trong `config.yaml`.
 
 Trong Wiki, **Trigger** là một quy tắc tự động: khi sự kiện tương ứng xảy ra và các điều kiện được đáp ứng, trigger sẽ chạy những hành động bạn đã cấu hình. **Placeholder** là biến thay thế, dùng để chèn thông tin như tên người chơi hoặc tên server vào tin nhắn.
