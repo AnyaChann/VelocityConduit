@@ -65,7 +65,7 @@ public final class ConfigMigrationCheck {
          "the first release's file gets exactly what it lacks, outermost keys only: " + result.added());
       check(result.text().contains("# Weditor without a port") || result.text().contains("Weditor without a port"),
          "a new setting arrives with the comment that explains it");
-      String last = Files.readString(Path.of("tools/check/fixtures/config-history/1.9.1.yaml"), StandardCharsets.UTF_8);
+      String last = Files.readString(Path.of("tools/check/fixtures/config-history/1.9.1.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
       ConfigMigrator.Result switches = ConfigMigrator.migrate(last, bundled);
       check(switches.added().equals(List.of("integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
          "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "integrations.librelogin", "integrations.nuvotifier",

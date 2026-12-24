@@ -658,14 +658,14 @@ waitForServer(function () { (async () => {
         'on a phone the top bar scrolls away with the page', JSON.stringify(topbar));
       check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element (the top bar line stays on the top bar)', topbar.loose.join(', '));
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
-      // seven items (About, and since M38d Check-up) sit in one row with no overflow menu, so every item must stay on screen with none cut off or
-      // overlapping another, in both languages (Vietnamese labels are longer).
+      // its six items sit in even columns with no overflow menu (About is in the account panel there), so every item must stay on
+      // screen with none cut off or overlapping another, in both languages (Vietnamese labels are longer).
       for (const locale of ['en', 'vi']) {
         await lp.selectOption('#locale-select', locale);
         await lp.waitForFunction(l => document.documentElement.lang === l, locale);
         const row = await lp.evaluate(() => {
           // In on-screen order, not DOM order: the bar reorders its items so Commands and Triggers sit in the middle.
-          const items = Array.from(document.querySelectorAll('.nav-rail > button'))
+          const items = Array.from(document.querySelectorAll('.nav-rail > button')).filter(b => b.offsetWidth)
             .map(b => ({ b, r: b.getBoundingClientRect() })).sort((x, y) => x.r.left - y.r.left);
           const rects = items.map(x => x.r);
           const cut = items.filter(x => x.r.left < -0.5 || x.r.right > window.innerWidth + 0.5).map(x => x.b.textContent.trim());
@@ -678,16 +678,33 @@ waitForServer(function () { (async () => {
             const tileBottom = x.r.top + parseFloat(s.top) + parseFloat(s.height);
             return { id: x.b.dataset.kind || x.b.id, clear: tileBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
           }).filter(Boolean);
-          return { count: rects.length, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
+          return { count: rects.length, even: Math.max(...rects.map(r => r.width)) - Math.min(...rects.map(r => r.width)) < 1.5, cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
         });
         check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
           'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + ')', JSON.stringify(row.tiles));
-        check(row.count === 7 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
-        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,checkup-tab,help-tab,about-tab',
+        check(row.count === 6 && row.even && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
+        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,checkup-tab,help-tab',
           'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + ')', JSON.stringify(row.order));
       }
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
+
+      // About, on a phone: in the account panel, which closes behind it
+      await lp.click('#session-account');
+      await lp.click('#session-about');
+      await lp.waitForSelector('.about-page');
+      check(await lp.locator('#session-panel').isHidden() && !(await lp.locator('#about-tab').isVisible()), 'on a phone About opens from the account panel');
+      // A list shorter than the screen goes on in its own colour to the bottom bar; Backups, whose list is stacked, too
+      for (const screen of ['.tab[data-kind="commands"]', '#backups-tab']) {
+        await lp.click(screen);
+        await lp.waitForTimeout(300);
+        if (await lp.locator('#detail-back').isVisible()) { await lp.click('#detail-back'); await lp.waitForTimeout(300); }
+        const ground = await lp.evaluate(() => {
+          const panel = getComputedStyle(document.querySelector('.nav-rail')).backgroundColor, page = getComputedStyle(document.body, '::before');
+          return { panel, page: page.backgroundColor, image: page.backgroundImage };
+        });
+        check(ground.page === ground.panel && ground.image === 'none', 'on a phone the list and the bottom bar are one surface (' + screen + ')', JSON.stringify(ground));
+      }
 
       await lp.click('#help-tab');
       await lp.waitForSelector('#wiki-article h2');
@@ -843,7 +860,7 @@ waitForServer(function () { (async () => {
     const signIn = await kp.evaluate(() => {
       const panel = document.getElementById('session-panel'), box = panel.getBoundingClientRect(), rows = {};
       panel.querySelectorAll('dt').forEach(dt => { rows[dt.textContent.trim()] = dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : ''; });
-      return { rows, who: panel.querySelector('.session-panel-who').textContent, buttons: Array.from(panel.querySelectorAll('button')).filter(b => !b.hidden).map(b => b.textContent.trim()),
+      return { rows, who: panel.querySelector('.session-panel-who').textContent, buttons: Array.from(panel.querySelectorAll('button')).filter(b => !b.hidden && b.offsetWidth).map(b => b.textContent.trim()),
         editable: panel.querySelectorAll('input, select, textarea').length, inside: box.left >= 0 && box.right <= document.body.clientWidth && box.bottom <= innerHeight,
         expanded: document.getElementById('session-account').getAttribute('aria-expanded'), focused: document.activeElement === panel };
     });

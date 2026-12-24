@@ -136,7 +136,7 @@ waitForServer(function () { (async function () {
     { name: "Configs", go: async function (p) { await p.click("#configs-tab"); await p.waitForTimeout(400); } },
     { name: "Backups", go: async function (p) { await p.click("#backups-tab"); await p.waitForTimeout(400); } },
     { name: "Help", go: async function (p) { await p.click("#help-tab"); await p.waitForTimeout(400); } },
-    { name: "About", go: async function (p) { await p.click("#about-tab"); await p.waitForTimeout(400); } },
+    { name: "About", go: async function (p) { if (await p.locator("#about-tab").isVisible()) await p.click("#about-tab"); else { await p.click("#session-account"); await p.waitForTimeout(150); await inspect(p, "the account panel"); await p.click("#session-about"); } await p.waitForSelector(".about-page"); await p.waitForTimeout(400); } },
     { name: "Check-up", go: async function (p) { await p.click("#checkup-tab"); await p.waitForSelector(".checkup-card"); await p.waitForTimeout(200); } },
     { name: "a draft waiting, with the review panel open", go: async function (p) {
       await openDefinition(p, "commands", "welcome");

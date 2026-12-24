@@ -155,7 +155,7 @@ Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm
 
 ## Kiểm tra
 
-Trang **Kiểm tra**, ở danh sách bên trái, xem lại các lệnh và trigger đang bật rồi liệt kê những chỗ không chạy được như đã viết hoặc nên xem lại. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó. Trong chat hoặc console: `/velocityconduit check`.
+Trang **Kiểm tra**, ở danh sách bên trái (trên điện thoại là thanh dưới cùng), xem lại các lệnh và trigger đang bật rồi liệt kê những chỗ không chạy được như đã viết hoặc nên xem lại. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó. Trong chat hoặc console: `/velocityconduit check`.
 
 - **Vấn đề:** tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
 - **Gợi ý:** hai trigger cùng chào người chơi mới, và các cảnh báo khác của lần tải gần nhất.

@@ -515,6 +515,8 @@ function openSessionPanel() {
   var panel = document.getElementById("session-panel");
   if (!panel || !panel.hidden) return;
   renderSessionFacts();
+  var about = document.getElementById("session-about");
+  if (about) { if (state.aboutOpen) about.setAttribute("aria-current", "page"); else about.removeAttribute("aria-current"); }
   panel.hidden = false;
   document.getElementById("session-account").setAttribute("aria-expanded", "true");
   document.addEventListener("mousedown", sessionPanelOutside, true);
@@ -541,6 +543,12 @@ function sessionPanel(who) {
   var deadline = sessionDeadline();
   extend.hidden = !deadline || deadline.binding === "limit";
   var signOut = withIcon(el("button", { type: "button", id: "session-signout", class: "link btn-sm", text: t("session.signOut"), onclick: logout }), "signOut");
+  // on a phone the bottom bar has no room for About, so it is here (style.css shows it only there)
+  var about = withIcon(el("button", { type: "button", id: "session-about", class: "link", text: t("nav.about"), onclick: function () {
+    closeSessionPanel(false);
+    ++state.navigationSeq;
+    showAbout();
+  } }), "info");
   return el("div", { id: "session-panel", class: "session-panel", role: "dialog", "aria-label": t("session.panel.title"), tabindex: "-1", hidden: true }, [
     el("div", { class: "session-panel-head" }, [
       el("span", { class: "session-avatar", "aria-hidden": "true", text: who.initial }),
@@ -550,6 +558,7 @@ function sessionPanel(who) {
       ])
     ]),
     el("dl", { id: "session-panel-facts", class: "session-panel-facts" }),
+    el("div", { class: "session-panel-nav" }, [about]),
     el("div", { class: "session-panel-actions" }, [extend, signOut])
   ]);
 }

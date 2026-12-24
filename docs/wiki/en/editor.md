@@ -155,7 +155,7 @@ It is fetched when you open the tab and when you press **Refresh**. The plugin k
 
 ## Check-up
 
-**Check-up**, in the list on the left, looks through the commands and triggers that are switched on and lists what cannot work as written, or deserves a second look. Each finding gives its reason, and **Open** goes to the definition. From chat or the console: `/velocityconduit check`.
+**Check-up**, in the list on the left (in the bar at the bottom on a phone), looks through the commands and triggers that are switched on and lists what cannot work as written, or deserves a second look. Each finding gives its reason, and **Open** goes to the definition. From chat or the console: `/velocityconduit check`.
 
 - **Problems:** a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
 - **Suggestions:** two triggers that both greet a new player, and the other warnings from the last load.

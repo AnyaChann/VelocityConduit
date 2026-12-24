@@ -487,7 +487,8 @@ async function runCheckup(id, port) {
     await page.waitForSelector(".checkup-card", { timeout: 5000 });
     say(await page.evaluate(function () { return state.checkupOpen; }), "and Back returns to the check-up");
     for (var tab of ["about", "configs", "backups", "help"]) {
-      await page.click("#" + tab + "-tab");
+      if (tab === "about" && !await page.locator("#about-tab").isVisible()) { await page.click("#session-account"); await page.click("#session-about"); }
+      else await page.click("#" + tab + "-tab");
       await page.waitForSelector("#" + tab + "-host:not(.hidden)", { timeout: 4000 });
       var both = await page.locator("#checkup-host").isVisible();
       await page.click("#checkup-tab");

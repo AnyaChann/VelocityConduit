@@ -305,6 +305,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .session-panel-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 1.5; }
 .session-panel-facts dt { color: var(--muted); }
 .session-panel-facts dd { margin: 0; overflow-wrap: anywhere; }
+.session-panel-nav { display: none; padding: 6px 8px; border-top: 1px solid var(--line); }
+.session-panel-nav .link { justify-content: flex-start; width: 100%; min-height: 40px; padding: 0 8px; border-color: transparent; background: transparent; color: var(--text); }
+.session-panel-nav .link:hover, .session-panel-nav .link[aria-current="page"] { background: var(--panel-hover); }
+@media (max-width: 820px) { .session-panel-nav { display: block; } }
 .session-panel-actions { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .session-panel-actions #session-signout { margin-left: auto; }
 .session-avatar {
@@ -461,15 +465,16 @@ main { padding: 0; }
   .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup { flex: 1 1 0; width: auto; height: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); }
   .tab-help { margin-top: 0; }
   /* Commands and Triggers, the two places most visits are for, sit in the middle of the bar where a thumb lands
-     first, flanked by Configs/Backups and Wiki/About. Only the visual order changes: the desktop rail keeps them
-     on top, and the DOM (so screen-reader and Tab order) stays Commands first. */
+     first, flanked by Configs/Backups and Check-up/Wiki. Only the visual order changes: the desktop rail keeps them
+     on top, and the DOM (so screen-reader and Tab order) stays Commands first. About, the page opened least, has no place
+     in the bar: it is in the account panel there (shell.js sessionPanel), which leaves six even columns. */
   .tab-configs { order: 1; }
   .tab-recovery { order: 2; }
   .tab[data-kind="commands"] { order: 3; }
   .tab[data-kind="triggers"] { order: 4; }
   .tab-checkup { order: 5; }
   #help-tab { order: 6; }
-  #about-tab { order: 7; }
+  #about-tab { display: none; }
   /* The leading-edge accent bar reads as a vertical rail's "currently open" cue; at this size and orientation the
      icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
   .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-checkup.active { box-shadow: none; }
@@ -2547,12 +2552,6 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .tab-configs::before { --ic: var(--ic-sliders); }
 .tab-recovery::before { --ic: var(--ic-history); }
 .tab-checkup::before { --ic: var(--ic-checkup); }
-/* M38d: seven tabs in the bottom bar of a narrow phone: each takes what its word needs, so that no word is cut */
-@media (max-width: 480px) {
-  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup { flex: 1 1 auto; padding-inline: 0; }
-  .tab[data-kind] { min-width: 46px; }
-}
-@media (max-width: 360px) { .nav-rail .tab-label { font-size: 10px; } }
 .tab-help::before { --ic: var(--ic-help); }
 /* About sits under the Wiki at the foot of the rail: it shares the Wiki tab's look, not its push to the bottom */
 :root { --ic-grip: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%204%2016'%3E%3Ccircle%20cx='2'%20cy='2'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='8'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='14'%20r='1.5'/%3E%3C/svg%3E"); }
@@ -3551,6 +3550,9 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   .columns.has-open > .explorer-resizer,
   .columns:not(.has-open) > .detail { display: none; }
   .columns:not(.has-open) > .explorer-pane { border-bottom: 0; }
+  /* A list shorter than the screen: its colour goes on to the bottom bar, instead of ending where the rows do. */
+  body:has(#workspace:not(.hidden) .columns:not(.has-open, .hidden))::before,
+  body:has(#workspace:not(.hidden) .backups:not(.hidden))::before { background: var(--panel); }
   .columns:not(.has-open) .list { max-height: none; overflow: visible; }
   .columns:not(.has-open) .explorer-header { top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); background: var(--panel); }
   .columns.has-open > .detail-back {
