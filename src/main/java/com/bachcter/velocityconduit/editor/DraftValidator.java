@@ -161,6 +161,15 @@ public final class DraftValidator {
       return new Parsed(problems, parsedCommands.commands(), parsedCommands.subcommands(), triggerSet);
    }
 
+   /** M38d: what is loaded, parsed once more as a reload would, with every problem it has: what the check-up looks at. */
+   public static Parsed parseLoaded(Context base) {
+      Problems problems = new Problems();
+      CommandsManager.ParsedCommands commands = CommandsManager.parseCommands(base.commandSources(), problems, base.registries());
+      TriggerSet triggers = TriggerFactory.parse(base.triggerSources(), problems, base.chain(), base.registries());
+      integrationWarnings(base, base.commandSources(), base.triggerSources(), triggers, problems);
+      return new Parsed(problems, commands.commands(), commands.subcommands(), triggers);
+   }
+
    /**
     * The same warnings a reload gives for definitions that use an event, condition or placeholder of an integration that is
     * not active (M16), so a draft says so while it is being edited, not only when it is loaded. Warnings only.

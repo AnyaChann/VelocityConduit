@@ -111,6 +111,12 @@ the privileged-code rule are the same.
 
 Intentional difference: Weditor only reads; there is no toggle and no `check` button, so nothing in the browser can change what the proxy binds.
 
+## Check-up (M38d)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| List what is switched on but cannot work as written, with the reason and a way to the definition | `check` (admin permission); a click opens the definition for a player who may browse the editor | the **Check-up** page; `GET /api/checkup` | M38dCheck, web-m38-acceptance |
+
 ## Connecting and keeping state (M15c, M15d)
 
 | Operation | Chat / console | Web | Test |

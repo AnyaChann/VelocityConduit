@@ -2,7 +2,7 @@
 
 **Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
 The owner approved the preset mockup the same day, and **M38b is built** (section 5.5) and so is
-**M38a** (end of section 4), neither released yet. M38d and M38c are not started. Section 8 was handed to Claude by the owner
+**M38a** (end of section 4) and **M38d** (section 8.3), none released yet. M38c is not started. Section 8 was handed to Claude by the owner
 ("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
@@ -284,7 +284,26 @@ reason and a way to the definition.
 - **Why this one:** "it does nothing and there is no error" is the hardest problem for an owner to solve alone. The
   start-up log already knows some of these, once, among other lines. Presets and more plugins will make them more common.
 
-### 8.3 What I leave alone
+### 8.3 As built
+
+2026-12-24. What the text above left open, or got wrong:
+
+- **The cooldown is on the subcommand too**, and only there: `/kit` with `cooldown: 1h` does not hold back `/kit list`.
+- **"The console has none"** needed no code: the console cannot run these commands at all.
+- **The time of the last run is kept, not the end of the wait**, so an owner who shortens a cooldown and reloads helps the
+  players who are waiting now.
+- **A value that cannot be read is an error**, not a warning. A cooldown that silently does nothing would be found by the
+  first player who abuses the command.
+- **The check-up reads every server name:** the `server` type, `connect`, `from` and `to`, the conditions `server`,
+  `server_online` and `server_up`, and the placeholders `%proxy_server_…:name%`. A name filled in when it runs (`%to%`) is
+  left alone, and nothing is said while the proxy has no servers.
+- **It repeats the warnings of loading**, which is where the missing plugins and broken chains come from: problems when
+  something never runs, suggestions otherwise. So a new warning is in the check-up without a line of code.
+- **In Weditor it is a page of its own**, one card for each definition. On a narrow phone the seven tabs of the bottom bar
+  now take the width their word needs.
+- **Checks:** `M38dCheck` (51), and the runs `check`, `checkphone`, `checkdark` and `fresh` of `web-m38-acceptance.cjs`.
+
+### 8.4 What I leave alone
 
 - **The end of the open beta.** M35's rule is met, and the owner chose to keep it. That stays the owner's call.
 - **Splitting `WebServer.java`** (2,835 lines). It would help contributors, but it helps no server owner and would make

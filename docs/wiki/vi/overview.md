@@ -53,6 +53,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.
 - [Mẫu](editor#mau): bắt đầu từ một lệnh hoặc trigger dựng sẵn, và lưu mẫu của riêng bạn.
+- [Kiểm tra](editor#kiem-tra): tìm lý do một thứ không chạy.
 - [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.

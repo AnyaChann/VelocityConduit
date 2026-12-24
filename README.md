@@ -153,6 +153,7 @@ All `/velocityconduit` (`/vc`) commands need `velocityconduit.admin`.
 | `/vc reload` | Reload `config.yaml`, commands and triggers. |
 | `/vc triggers` | List the active triggers. |
 | `/vc history [trigger <name> \| player <name>]` | What the triggers did recently, and why one did not run. |
+| `/vc check` | Look for what is switched on but cannot work: an unknown server, a missing plugin, a broken chain. |
 | `/vc debug on [player\|trigger\|command <name>]` · `off` | Watch, live, each trigger decision and command run (with the reason when one is skipped or fails), in chat and in the console. Switches itself off after 30 minutes. |
 | `/vc editor` | Open the chat editor. |
 | `/vc weditor` · `stop` · `status` · `check` | Open, stop, inspect or troubleshoot the web editor. |
@@ -169,7 +170,7 @@ The editors need one more permission:
 | `velocityconduit.editor.edit` | Change and apply definitions; start Weditor. |
 | `velocityconduit.editor.privileged` | Apply changes that add or edit console commands. |
 
-Each of your commands can have its own `permission:`. Leave it out to let every player use the command.
+Each of your commands can have its own `permission:`. Leave it out to let every player use the command. A `cooldown:` makes a player wait between two runs; `velocityconduit.cooldown.bypass` skips every such wait.
 
 > **Console commands run with full console rights.** Anyone who can apply them can run any command on your proxy. Give `velocityconduit.editor.privileged` only to people you would trust with the console.
 

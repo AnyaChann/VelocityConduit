@@ -436,7 +436,7 @@ public class M10cCheck {
          // the form's value. A pick still submits with typeChanged = true, for sequences too.
          check(appBody.contains("commandTypePicker(select, function () { submitForm(name, true); })")
                && !appBody.contains("select.hidden = true")
-               && appBody.contains("var common = [\"command\", \"aliases\", \"permission\", \"sound\"];"),
+               && appBody.contains("var common = [\"command\", \"aliases\", \"permission\", \"cooldown\", \"sound\"];"),
             "the Type selector stays visible for sequences and switches without sending stale type-specific fields or coercing enabled");
 
          HttpResponse<String> toBroadcast = harness.postJson("/api/commands/builtin/form",

@@ -341,6 +341,7 @@
   "registry.commandField.command.help": "the command line, e.g. /alert [message:greedy_string]",
   "registry.commandField.aliases.help": "extra names the command also answers to (comma separated)",
   "registry.commandField.permission.help": "permission a player needs to run the command",
+  "registry.commandField.cooldown.help": "how long the same player waits before running it again, such as 30s, 10m or 2h",
   "registry.commandField.sound.help": "sound played for the player after the command runs",
   "registry.commandField.enabled.help": "whether the command is active (default: true)",
   "registry.command.broadcast.message.help": "text shown to everyone, MiniMessage accepted",

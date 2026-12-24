@@ -45,6 +45,16 @@ Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h
 A step that reports a normal failure or an execution error is logged by default; when the enclosing trigger defines `on_failure` or `on_error`, the corresponding handler is run as well. The main sequence still continues with subsequent steps.
 The following actions are only available **inside triggers**: `run_trigger`, `console_command`, `player_command` (see below).
 
+### Cooldown
+
+`cooldown: 30s` on a command makes the same player wait that long between two runs (`ms`, `s`, `m`, `h`, `d`; above 0 and at most `3650d`). A value that cannot be read is an error, as for a trigger.
+
+- It is counted for each player and each command, whichever alias they type. A subcommand has its own `cooldown`, or none: its parent's does not count for it.
+- The wait starts when the command runs, not when it is refused for a missing permission or a line that does not fit. A refused run is not reported to other plugins as a use.
+- The player is told how long is left, in their language. `velocityconduit.cooldown.bypass` skips every cooldown.
+- It is kept in memory: a reload keeps the wait (a shorter `cooldown` counts at once), a restart clears it. `state reset` does not touch it; that is for triggers.
+- An `alias` command and a trigger's `player_command` run a line as the player, so the cooldown of the command they run counts.
+
 ### Subcommands
 
 A command can have one level of child commands under `subcommands`. Each child is written like a command, with its
@@ -660,6 +670,7 @@ Permission: `velocityconduit.admin`
 - `/velocityconduit reload`: reload configuration, commands, and triggers
 - `/velocityconduit triggers`: list active triggers
 - `/velocityconduit history [trigger <name> | player <name | UUID> | clear]` (M20): the newest 15 decisions the trigger runtime made, newest first: a trigger **ran**, was **skipped** (and why: the condition that did not hold, as written, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried), **failed** (the action, by its `type:`, and its reason) or had its chain **stopped** (a missing target, a chain limit). Identical decisions are merged into one line with a count (`×12`); hover a line's time for the first and last occurrence. With `trigger <name>` and nothing recorded, it says whether that trigger is loaded and which events it waits for. The history holds at most 500 lines, lives in memory only (it survives `reload`, not a proxy restart), and `clear` empties it. A `command` trigger whose pattern did not match the typed command is not recorded.
+- `/velocityconduit check` (M38d): look through the commands and triggers that are switched on for what cannot work as written: a server name the proxy does not know (with the nearest one it does), an event or condition of a plugin that is missing, off or incompatible, a chain whose next trigger is off or that nothing calls. Suggestions are listed after the problems: two `first_join` triggers that both greet a new player, and every other warning loading gave. A player who may open the editor can click a finding to open the definition. The same list is Weditor's **Check-up** page. It is read-only and never runs by itself, because servers can be registered later
 - `/velocityconduit state reset <player | UUID> [trigger]`: reset `once` / `cooldown` / `max_times` counters for one or all triggers
 - `/velocityconduit state forget <player | UUID>`: treat the player as never seen (`first_join` runs again). Best used after they have disconnected, because an online player is recorded again when they leave
 - `/velocityconduit integrations [info <id> | check]`: list the integrations (the proxy itself and other plugins such as VeloAuth) with their state and reason; `info` adds version, error count and the triggers that depend on it; `check` re-detects, re-arms an integration the error limit switched off, and says whether a restart is needed. See *Integrations* below.

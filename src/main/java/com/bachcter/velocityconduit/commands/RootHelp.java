@@ -32,7 +32,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 public final class RootHelp {
    /** The order help lists them in; a subcommand added later follows, alphabetically. */
    private static final List<String> ORDER = List.of(
-      "info", "help", "commands", "triggers", "history", "reload", "state", "auth", "integrations", "editor", "weditor", "debug");
+      "info", "help", "commands", "triggers", "history", "check", "reload", "state", "auth", "integrations", "editor", "weditor", "debug");
    /** An old spelling of another subcommand: it works, but is not listed. */
    private static final Set<String> HIDDEN = Set.of("web");
    private static final int USAGE_LINES = 6;

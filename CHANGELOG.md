@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-M38, for 1.10.0. So far M38b, presets, and M38a, new default files. Your files are read and written as before.
+M38, for 1.10.0. So far M38b, presets, M38a, new default files, and M38d, a cooldown for commands and a check-up. Your files are read and written as before.
 
 **New: presets**
 - **Add**, beside the search in Weditor, starts from one of 22 ready-made presets: a first-join welcome, `/lobby`,
@@ -21,6 +21,20 @@ M38, for 1.10.0. So far M38b, presets, and M38a, new default files. Your files a
 - An answer only fills in a value. It can never add a line, an action or a setting to what is saved.
 
 How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in the Wiki.
+
+**New: a cooldown for commands**
+- `cooldown: 30s` on any command makes the same player wait between two runs. They are told how long is left, in their
+  language. A subcommand has its own cooldown, or none.
+- The wait starts when the command runs, not when it is refused for a permission or a wrong argument.
+  `velocityconduit.cooldown.bypass` skips it. It is kept over a reload and forgotten at a restart.
+
+**New: a check-up**
+- `/vc check`, and the page **Check-up** in Weditor, list what is switched on but cannot work as written, each with its
+  reason and a way to open it: a server the proxy does not have (with the nearest name), a plugin that is missing, a chain
+  whose next trigger is off. Two triggers that both greet a new player are a suggestion.
+- It runs only when you ask, and changes nothing.
+
+The cooldown and the check-up (M38d) were chosen and designed by Claude; the owner decided the rest.
 
 **Changed: what a new installation starts with**
 - Two short files instead of 23 demonstrations. Commands: `/showcase`, `/lobby` (also `/hub`), `/discord`,

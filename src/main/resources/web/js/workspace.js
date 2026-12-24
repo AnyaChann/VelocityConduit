@@ -668,7 +668,7 @@ function readWorkspaceSnapshot() {
     var query = typeof saved.query === "string" ? saved.query.slice(0, 256) : "";
     var listScrollTop = typeof saved.listScrollTop === "number" && isFinite(saved.listScrollTop) && saved.listScrollTop >= 0 ? saved.listScrollTop : 0;
     var pageScrollY = typeof saved.pageScrollY === "number" && isFinite(saved.pageScrollY) && saved.pageScrollY >= 0 ? saved.pageScrollY : 0;
-    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), detail: sanitizeDetailRoute(saved.detail), selectedByKind: sanitizeSelectedByKind(saved.selectedByKind) };
+    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, checkupOpen: saved.checkupOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), detail: sanitizeDetailRoute(saved.detail), selectedByKind: sanitizeSelectedByKind(saved.selectedByKind) };
   } catch (ignored) {
     return route ? { kind: route.kind, query: "", selected: route.selected, helpOpen: false, reviewOpen: false, listScrollTop: 0, pageScrollY: 0 } : null;
   }
@@ -692,7 +692,7 @@ function saveWorkspace() {
       query: String(state.query || "").slice(0, 256),
       selected: typeof state.selected === "string" ? state.selected.slice(0, 256) : null,
       selectedByKind: (function () { rememberSelectionOfKind(); return state.selectedByKind; })(),
-      helpOpen: !!state.helpOpen, wikiPage: state.helpOpen ? wiki.page : null, reviewOpen: !!state.reviewOpen, configsOpen: !!state.configsOpen, aboutOpen: !!state.aboutOpen,
+      helpOpen: !!state.helpOpen, wikiPage: state.helpOpen ? wiki.page : null, reviewOpen: !!state.reviewOpen, configsOpen: !!state.configsOpen, aboutOpen: !!state.aboutOpen, checkupOpen: !!state.checkupOpen,
       backups: state.backupsOpen ? {
         open: true, kind: state.backupsKind === "triggers" ? "triggers" : "commands",
         group: state.backupsGroup ? { kind: state.backupsGroup.kind, targetName: state.backupsGroup.targetName, targetPath: state.backupsGroup.targetPath } : null,
@@ -717,7 +717,7 @@ function clearWorkspaceSnapshot() {
 function syncWorkspaceTabs() {
   syncWikiFloatToggle(); // M29: the floating Wiki's button is hidden on the Wiki tab
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
-    var on = !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen && tab.dataset.kind === state.kind;
+    var on = !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen && !state.checkupOpen && tab.dataset.kind === state.kind;
     tab.classList.toggle("active", on);
     if (on) tab.setAttribute("aria-current", "true"); else tab.removeAttribute("aria-current");
   });
@@ -736,6 +736,11 @@ function syncWorkspaceTabs() {
     aboutButton.classList.toggle("active", !!state.aboutOpen);
     if (state.aboutOpen) aboutButton.setAttribute("aria-current", "page"); else aboutButton.removeAttribute("aria-current");
   }
+  var checkupButton = document.getElementById("checkup-tab");
+  if (checkupButton) {
+    checkupButton.classList.toggle("active", !!state.checkupOpen);
+    if (state.checkupOpen) checkupButton.setAttribute("aria-current", "page"); else checkupButton.removeAttribute("aria-current");
+  }
   var configsButton = document.getElementById("configs-tab");
   if (configsButton) {
     configsButton.classList.toggle("active", !!state.configsOpen);
@@ -752,6 +757,7 @@ function topbarSectionLabel() {
   if (state.backupsOpen) return t("nav.backups");
   if (state.configsOpen) return t("nav.configs");
   if (state.aboutOpen) return t("nav.about");
+  if (state.checkupOpen) return t("nav.checkup");
   return t(state.kind === "triggers" ? "nav.triggers" : "nav.commands");
 }
 function updateTopbarBreadcrumb() {

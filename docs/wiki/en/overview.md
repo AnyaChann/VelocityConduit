@@ -47,6 +47,7 @@ Weditor follows your system's light or dark setting. The button beside the langu
 
 - [Commands and Triggers](editor) — a short tour of the editor.
 - [Presets](editor#presets) — start from a ready-made command or trigger, and save your own.
+- [Check-up](editor#check-up) — find out why something does not run.
 - [Configs tab](configs) — the supported `config.yaml` settings.
 - [Message formats](text-formats) — Legacy, Raw and MiniMessage.
 - [Export and import](import-export) — move YAML between servers.

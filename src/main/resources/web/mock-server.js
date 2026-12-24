@@ -1059,6 +1059,7 @@ function api(req, res, url, session, body) {
     }
     cmdLines.push(traceLine(0, "PASS", "preview.dry.cmd.matches", { command: "/" + name }, "matches /" + name));
     cmdLines.push(traceLine(0, "PASS", "preview.dry.cmd.permissionNone", {}, "permission: none needed"));
+    if (e.form && e.form.cooldown) cmdLines.push(traceLine(0, "INFO", "preview.dry.cmd.cooldown", { cooldown: e.form.cooldown }, "cooldown: " + e.form.cooldown + " between two runs of the same player (not evaluated: the dry run reads no state)"));
     cmdLines.push(traceLine(0, "INFO", "preview.dry.actions", {}, "actions (would execute):"));
     if (Array.isArray(e.actions)) traceSteps(cmdLines, 1, name, e, [name]);
     else cmdLines.push(traceLine(1, "WOULD_EXECUTE", "preview.dry.cmd.messageSelf", { player: who, text: (e.form && e.form.message) || "" }, "message to " + whoWords));
@@ -1473,6 +1474,18 @@ http.createServer(function (req, res) {
           { id: "d4e5f60718293a4b", timestamp: hnow - 86400000, sizeBytes: 512, restorable: false, protectedSnapshot: false, targetExists: false, unavailableReason: "The file no longer exists." }
         ];
         return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
+      }
+      if (p === "/api/checkup" && req.method === "GET") {
+        // M38d: one of each kind of finding; a new server (VC_MOCK_FRESH) has none
+        var unknown = { message: "names the server 'loby', which this proxy does not have; did you mean 'lobby'?", text: { key: "diag.checkUp.unknownServerNear", params: { server: "loby", near: "lobby" } } };
+        var absent = { message: "listens to 'libertybans_punished', but LibertyBans is not installed, so it never runs", text: { key: "diag.triggerManager.needsIntegration.absent", params: { event: "libertybans_punished", integration: "LibertyBans", id: "libertybans" } } };
+        var welcomes = { message: "greets a new player, and so does 'welcome': they get both", text: { key: "diag.checkUp.twoWelcomes", params: { other: "welcome" } } };
+        var some = function (list, n) { return Object.keys(list)[n]; };
+        var finding = function (level, on, name, said) { return Object.assign({ level: level, kind: on, name: name, file: (store[on][name] || {}).file || on + "/default.yaml" }, said); };
+        var on = function (list) { return Object.keys(list).filter(function (name) { return list[name].enabled; }).length; };
+        return send(res, 200, { commands: on(store.commands), triggers: on(store.triggers), findings: FRESH ? [] : [
+          finding("fault", "commands", some(store.commands, 0), unknown), finding("fault", "triggers", some(store.triggers, 1), absent),
+          finding("fault", "triggers", some(store.triggers, 1), unknown), finding("hint", "triggers", some(store.triggers, 2), welcomes)] });
       }
       if (p === "/api/about" && req.method === "GET") {
         // the About tab: the version is read from VelocityConduit.VERSION, so the mock never shows a stale one

@@ -443,6 +443,8 @@ public class VelocityConduit {
          // M20: what the triggers did recently, and why one did not run
          .then(new com.bachcter.velocityconduit.commands.HistoryCommand(
             this.proxy, this.stateStore, this.triggerManager.history(), () -> this.triggerManager.current().all()).build())
+         // M38d: what is switched on but cannot work as written
+         .then(new com.bachcter.velocityconduit.commands.CheckCommand(this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers()).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
          .then(new WebCommand(this.webServer).build())

@@ -71,7 +71,8 @@ The **Enabled** switch does not wait for a save: it takes effect at once. It is 
 
 ## A command
 
-- **Command** holds the type, the line players type, the aliases, the permission and the sound, then the fields of the chosen type. A required field is marked with an asterisk.
+- **Command** holds the type, the line players type, the aliases, the permission, the cooldown and the sound, then the fields of the chosen type. A required field is marked with an asterisk.
+- **Cooldown** makes the same player wait between two runs, such as `30s`, `10m` or `2h`. They are told how long is left. Each subcommand has its own, or none. Players with the permission `velocityconduit.cooldown.bypass` never wait, and a proxy restart clears every wait.
 - **Actions** is there for the type **Sequence** (`sequence`): add, edit, copy, reorder or remove actions; they run from top to bottom. For **Console steps** (`console_command`) it lists the steps, which run in order.
 - **Subcommands** holds one level of subcommands, each with its own type and fields. A command of any type can have them.
 - A field that the chosen type does not use stays in the file and is listed on the page. It is used again when you change the type back.
@@ -151,6 +152,15 @@ The **Recent runs** tab of a trigger shows what happened to it lately, newest fi
 A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
 It is fetched when you open the tab and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
+
+## Check-up
+
+**Check-up**, in the list on the left, looks through the commands and triggers that are switched on and lists what cannot work as written, or deserves a second look. Each finding gives its reason, and **Open** goes to the definition. From chat or the console: `/velocityconduit check`.
+
+- **Problems:** a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
+- **Suggestions:** two triggers that both greet a new player, and the other warnings from the last load.
+
+It looks at what is loaded, not at an open draft, and it changes nothing. It never runs by itself: press **Check again** after a change.
 
 ## The Wiki beside the editor
 

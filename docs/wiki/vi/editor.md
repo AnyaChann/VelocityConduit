@@ -71,7 +71,8 @@ Công tắc **Bật** không chờ bạn lưu: nó có hiệu lực ngay. Công 
 
 ## Một lệnh
 
-- **Lệnh** gồm loại, dòng lệnh người chơi gõ, các bí danh, quyền và âm thanh, rồi tới các trường của loại đã chọn. Trường bắt buộc có dấu sao.
+- **Lệnh** gồm loại, dòng lệnh người chơi gõ, các bí danh, quyền, thời gian chờ và âm thanh, rồi tới các trường của loại đã chọn. Trường bắt buộc có dấu sao.
+- **Thời gian chờ** (`cooldown`) buộc cùng một người chơi phải đợi giữa hai lần chạy, ví dụ `30s`, `10m` hoặc `2h`. Họ được báo còn phải đợi bao lâu. Mỗi lệnh con có thời gian chờ riêng, hoặc không có. Người chơi có quyền `velocityconduit.cooldown.bypass` không bao giờ phải đợi, và khởi động lại proxy sẽ xoá mọi lượt chờ.
 - **Hành động** có ở loại **Chuỗi hành động** (`sequence`): bạn có thể thêm, sửa, sao chép, sắp xếp lại hoặc xoá từng hành động; chúng chạy lần lượt từ trên xuống dưới. Với loại **Các bước console** (`console_command`), phần này liệt kê các bước, chạy theo thứ tự.
 - **Lệnh con** chứa một cấp lệnh con, mỗi lệnh con có loại và các trường riêng. Lệnh thuộc loại nào cũng có thể có lệnh con.
 - Trường mà loại đã chọn không dùng vẫn nằm trong file và được liệt kê trên trang. Nó được dùng lại khi bạn đổi loại về như cũ.
@@ -151,6 +152,15 @@ Thẻ **Lần chạy gần đây** của một trigger cho biết những gì v�
 Nhấn vào tên một người chơi để xem các lần chạy **của họ** ở mọi trigger, mỗi dòng ghi rõ trigger nào; **Quay lại** để trở về trigger. Nếu có quyền chỉnh sửa, màn hình này còn cho phép xoá bộ đếm của người chơi đó cho trigger này (`once`, `max_times` và thời gian chờ (`cooldown`) được đặt lại cho người chơi đó, giống lệnh `/velocityconduit state reset`); trình chỉnh sửa hỏi lại trước, và bản thân trigger không thay đổi.
 
 Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin chỉ giữ các kết quả gần nhất của mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
+
+## Kiểm tra
+
+Trang **Kiểm tra**, ở danh sách bên trái, xem lại các lệnh và trigger đang bật rồi liệt kê những chỗ không chạy được như đã viết hoặc nên xem lại. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó. Trong chat hoặc console: `/velocityconduit check`.
+
+- **Vấn đề:** tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
+- **Gợi ý:** hai trigger cùng chào người chơi mới, và các cảnh báo khác của lần tải gần nhất.
+
+Trang này xem những gì đang được tải, không xem bản nháp đang mở, và không thay đổi gì. Nó không bao giờ tự chạy: hãy nhấn **Kiểm tra lại** sau khi sửa.
 
 ## Wiki cạnh trình chỉnh sửa
 

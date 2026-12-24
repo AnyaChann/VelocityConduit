@@ -103,6 +103,7 @@ public final class CommandTypeRegistry {
       FieldSpec.required("command", "the command line, e.g. /alert [message:greedy_string]"),
       FieldSpec.optional("aliases", "extra names the command also answers to (comma separated)").of(FieldKind.STRING_LIST),
       FieldSpec.optional("permission", "permission a player needs to run the command"),
+      FieldSpec.optional("cooldown", "how long the same player waits before running it again, such as 30s, 10m or 2h"),
       FieldSpec.optional("sound", "sound played for the player after the command runs"),
       FieldSpec.optional("enabled", "whether the command is active (default: true)").of(FieldKind.BOOLEAN)
    );

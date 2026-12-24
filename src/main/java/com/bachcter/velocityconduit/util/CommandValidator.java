@@ -162,6 +162,27 @@ public final class CommandValidator {
       return List.copyOf(result);
    }
 
+   /** M38d: how long a player waits between two runs, in milliseconds; 0 when absent. A value that cannot be read is an error. */
+   public static long cooldown(Section section, String where, Problems problems) {
+      Object raw = section.get("cooldown");
+      if (raw == null || raw instanceof String blank && blank.isBlank()) {
+         return 0L;
+      }
+
+      java.time.Duration duration = DurationParser.parse(String.valueOf(raw));
+      if (duration == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidCooldownWriteNumberUnit", "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, "cooldown"));
+         return 0L;
+      }
+
+      if (duration.isZero() || duration.toMillis() > DurationParser.MAX_COOLDOWN_MILLIS) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cooldownAboveAtMostD", "raw", raw), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, "cooldown"));
+         return 0L;
+      }
+
+      return duration.toMillis();
+   }
+
    public static String sound(Section section, String where, Problems problems) {
       String sound = optionalText(section, "sound", where, problems);
       if (sound == null) {

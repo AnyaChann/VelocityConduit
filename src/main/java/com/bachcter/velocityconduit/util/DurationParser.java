@@ -8,6 +8,8 @@ import java.util.regex.Pattern;
 /** Reads durations written as a number plus a unit: 500ms, 3s, 1.5s, 2m, 1h, 7d. The unit is required. */
 public final class DurationParser {
    public static final String EXAMPLES = "e.g. 500ms, 3s, 1.5s, 2m, 1h, 7d";
+   /** The longest cooldown a command or trigger may have: ten years. */
+   public static final long MAX_COOLDOWN_MILLIS = 3650L * 24 * 60 * 60 * 1000;
    private static final Pattern PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(ms|s|m|h|d)", Pattern.CASE_INSENSITIVE);
 
    private DurationParser() {

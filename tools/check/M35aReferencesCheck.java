@@ -60,6 +60,7 @@ public class M35aReferencesCheck {
       debug.then(on).then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(c -> 1));
       root.then(debug);
       root.then(new IntegrationsCommand(null, List::of, () -> null).build());
+      root.then(new com.bachcter.velocityconduit.commands.CheckCommand(() -> null, List::of).build());
       root.then(new StateCommand(null, null, List::of).build());
       root.then(new HistoryCommand(null, null, null, List::of).build());
       root.then(new AuthCommand(null, null).build());

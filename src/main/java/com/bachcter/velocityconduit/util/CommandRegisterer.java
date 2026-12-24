@@ -10,6 +10,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.VelocityConduit;
 import com.bachcter.velocityconduit.types.BaseCommand;
+import com.bachcter.velocityconduit.types.CommandCooldowns;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -35,6 +36,9 @@ public class CommandRegisterer {
    }
 
    private static volatile UseListener useListener;
+
+   /** M38d: who ran which command when; one for the life of the proxy, so a reload does not end a wait. */
+   private static final CommandCooldowns COOLDOWNS = new CommandCooldowns();
 
    /** M32b: the one listener of command uses, or null for none. */
    public static void onUse(UseListener listener) {
@@ -167,17 +171,42 @@ public class CommandRegisterer {
    }
 
    /**
-    * What the proxy's tree of {@code root} runs at each executable node: the permission check, the use reported to
-    * {@link #onUse} (M32b), then the command. Public so a check can drive the very same executor.
+    * What the proxy's tree of {@code root} runs at each executable node: the permission check, the cooldown (M38d), the
+    * use reported to {@link #onUse} (M32b), then the command. Public so a check can drive the very same executor.
     */
    public static Executor proxyExecutor(BaseCommand root) {
-      return (reached, context) -> executeWithPermission(root, reached, context);
+      return proxyExecutor(root, COOLDOWNS);
    }
 
-   private static int executeWithPermission(BaseCommand root, BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException {
+   /** The same with its own memory of the last runs, for a check that moves the clock. */
+   public static Executor proxyExecutor(BaseCommand root, CommandCooldowns cooldowns) {
+      return (reached, context) -> executeWithPermission(root, reached, context, cooldowns);
+   }
+
+   /** Whether the player has to wait; they are told how long. A subcommand has its own cooldown and its own wait. */
+   private static boolean mustWait(BaseCommand root, BaseCommand command, com.velocitypowered.api.proxy.Player player, CommandCooldowns cooldowns) {
+      if (command.cooldownMillis() <= 0L || player.hasPermission(CommandCooldowns.BYPASS)) {
+         return false;
+      }
+
+      String name = command == root ? root.name : root.name + " " + command.name;
+      long left = cooldowns.tryRun(player.getUniqueId(), name, command.cooldownMillis());
+      if (left > 0L) {
+         player.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(player, "chat.command.cooldown",
+            "command", "/" + name, "time", CommandCooldowns.words(Messages.language(player), left)))));
+      }
+
+      return left > 0L;
+   }
+
+   private static int executeWithPermission(BaseCommand root, BaseCommand command, CommandContext<CommandSource> context, CommandCooldowns cooldowns) throws CommandSyntaxException {
       CommandSource source = context.getSource();
       if (!hasPermission(source, command.permission)) {
          sendNoPermission(source);
+         return 1;
+      }
+
+      if (source instanceof com.velocitypowered.api.proxy.Player player && mustWait(root, command, player, cooldowns)) {
          return 1;
       }
 

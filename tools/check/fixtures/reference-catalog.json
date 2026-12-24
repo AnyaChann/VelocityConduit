@@ -150,6 +150,12 @@
       "help": "permission a player needs to run the command"
     },
     {
+      "key": "cooldown",
+      "required": false,
+      "kind": "string",
+      "help": "how long the same player waits before running it again, such as 30s, 10m or 2h"
+    },
+    {
       "key": "sound",
       "required": false,
       "kind": "string",

@@ -411,7 +411,7 @@ public final class M13I18nWikiCheck {
       check(typesWithoutName.isEmpty(), "every command type and event has a short name for the list" + (typesWithoutName.isEmpty() ? "" : " " + typesWithoutName));
       // M36e: its forms name a field by "ui.fieldName." + its key (dashes as underscores): one for every field of a command,
       // an action and a console step, and for the settings of a trigger that are named away from their own form
-      List<String> fieldKeys = new java.util.ArrayList<>(List.of("type", "command", "aliases", "permission", "enabled", "subcommands", "delay",
+      List<String> fieldKeys = new java.util.ArrayList<>(List.of("type", "command", "aliases", "permission", "cooldown", "enabled", "subcommands", "delay",
          "on", "scope", "on_failure", "on_error"));
       fieldKeys.addAll(com.bachcter.velocityconduit.editor.StepLists.FIELDS);
       var commandTypes = com.bachcter.velocityconduit.types.CommandTypeRegistry.builtIn();

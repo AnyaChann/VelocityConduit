@@ -325,6 +325,8 @@ function loadSession() {
         });
       } else if (saved && saved.aboutOpen) {
         showAbout();
+      } else if (saved && saved.checkupOpen) {
+        showCheckup();
       } else if (saved && saved.configsOpen) {
         // Configs reopens too; its saved draft lives on the server, so the page reads it back from there.
         showConfigs();

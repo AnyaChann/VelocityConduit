@@ -47,7 +47,6 @@ public final class TriggerFactory {
    public static final List<CommandParameter> PROXY_VARIABLES = ActionSlotRegistry.PROXY_TRIGGER_VARIABLES;
    private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})");
    /** Longest cooldown accepted: ten years, which is "practically never again" and stays far from overflow. */
-   private static final long MAX_COOLDOWN_MILLIS = 3650L * 24 * 60 * 60 * 1000;
    public static final int MAX_TIMES_LIMIT = 1_000_000;
    /** Shortest and longest 'every' of an interval trigger. */
    public static final long MIN_EVERY_MILLIS = 5_000L;
@@ -875,7 +874,7 @@ public final class TriggerFactory {
          return 0L;
       }
 
-      if (duration.isZero() || duration.toMillis() > MAX_COOLDOWN_MILLIS) {
+      if (duration.isZero() || duration.toMillis() > DurationParser.MAX_COOLDOWN_MILLIS) {
          problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cooldownAboveAtMostD", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_INVALID_COOLDOWN, "cooldown"));
          return 0L;
       }

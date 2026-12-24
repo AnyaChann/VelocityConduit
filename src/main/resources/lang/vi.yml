@@ -31,6 +31,8 @@ nav:
   definitionType: "Loại định nghĩa"
   commands: "Lệnh"
   triggers: "Trigger"
+  checkup: "Kiểm tra"
+  checkupTitle: "Kiểm tra: những chỗ không chạy được như đã viết"
   configs: "Cấu hình"
   backups: "Sao lưu"
   wiki: "Wiki"
@@ -644,6 +646,12 @@ chat:
     toggle: "Đổi"
   command:
     noPermission: "Bạn không có quyền dùng lệnh này."
+    cooldown: "Hãy đợi {time} rồi mới dùng lại {command}."
+    wait:
+      days: "{count} ngày"
+      hours: "{count} giờ"
+      minutes: "{count} phút"
+      seconds: "{count} giây"
     playersOnly: "Chỉ người chơi mới dùng được lệnh này."
   debug:
     statusOff: "Debug đang tắt. {command} cho xem trực tiếp VelocityConduit quyết định gì, trong {minutes} phút."
@@ -1019,6 +1027,7 @@ chat:
         commands: "các lệnh đã tải"
         triggers: "các trigger đã tải"
         history: "các trigger vừa làm gì, và vì sao một trigger không chạy"
+        check: "tìm những chỗ không chạy được: server lạ, thiếu plugin, chuỗi trigger bị đứt"
         reload: "tải lại cấu hình, lệnh và trigger từ các file"
         state: "bộ đếm trigger của một người chơi: đặt lại hoặc xoá"
         auth: "báo một lượt đăng nhập do plugin đăng nhập khác xử lý"
@@ -1030,6 +1039,13 @@ chat:
     loadedTriggers: "Trigger đã tải ({count}):"
     maintainer: "Người duy trì: {name}"
     version: "Phiên bản: {version}"
+  check:
+    clean: "Kiểm tra: không thấy vấn đề gì trong {commands} lệnh và {triggers} trigger."
+    found: "Đã kiểm tra {commands} lệnh và {triggers} trigger: {list}."
+    faults: "{count} vấn đề"
+    hints: "{count} gợi ý"
+    open: "Mở {name} trong trình chỉnh sửa trên chat"
+    more: "... và {count} mục nữa. Weditor liệt kê đủ ở trang Kiểm tra."
   integrations:
     usage: "Cách dùng: {command}"
     header: "{count} tích hợp:"
@@ -1610,6 +1626,10 @@ diag:
       incompatible: "dùng {item} nhưng {integration} đã cài không phải bản plugin này đọc được, nên không hiện gì (/velocityconduit integrations info {id})"
       failed: "dùng {item} nhưng {integration} đã bị tắt do lỗi liên tục, nên không hiện gì (/velocityconduit integrations check)"
       disabled: "dùng {item} nhưng {integration} đang tắt (integrations.{id}: off), nên không hiện gì"
+  checkUp:
+    unknownServer: "nhắc tới server '{server}' mà proxy này không có"
+    unknownServerNear: "nhắc tới server '{server}' mà proxy này không có; có phải bạn muốn viết '{near}'?"
+    twoWelcomes: "chào người chơi mới, mà '{other}' cũng vậy: họ nhận cả hai"
   triggerManager:
     needsIntegration:
       absent: "nghe sự kiện '{event}' nhưng {integration} chưa được cài, nên không bao giờ chạy"
@@ -2146,6 +2166,7 @@ ui:
     does: "Nó sẽ làm gì"
     doesNothing: "Không làm gì: chưa có hành động nào."
     limits: "Thời gian chờ giữa hai lần chạy và giới hạn số lần chạy không được xét ở đây."
+    cooldown: "Cùng một người chơi phải đợi {cooldown} giữa hai lần chạy; ở đây không xét họ còn phải đợi hay không."
     notSimulatedHint: "Chạy thử không làm việc này, nên không biết kết quả của nó."
     startedBy: "Trigger này chỉ do trigger khác khởi động. Để thấy cả chuỗi, hãy chạy thử trigger khởi động nó:"
     nothingRan: "Chỉ là lần theo: không có gì được chạy hay được gửi đi."
@@ -2354,6 +2375,7 @@ ui:
     command: "Lệnh"
     aliases: "Bí danh"
     permission: "Quyền"
+    cooldown: "Thời gian chờ"
     sound: "Âm thanh"
     enabled: "Bật"
     message: "Nội dung"
@@ -3385,6 +3407,21 @@ ui:
       error: "lỗi"
       warn: "cảnh báo"
       note: "ghi chú"
+  checkup:
+    intro: "Xem lại các lệnh và trigger đang bật, tìm những chỗ không chạy được như đã viết hoặc nên xem lại. Trang này không thay đổi gì."
+    loading: "Đang xem lại các lệnh và trigger…"
+    failed: "Chưa kiểm tra được."
+    again: "Kiểm tra lại"
+    looked: "Đã kiểm tra {commands} lệnh và {triggers} trigger"
+    faults: "{count} vấn đề"
+    hints: "{count} gợi ý"
+    fault: "Vấn đề"
+    hint: "Gợi ý"
+    open: "Mở"
+    openName: "Mở {name}"
+    cleanTitle: "Không có vấn đề gì"
+    cleanHint: "Mọi server, plugin và trigger được nhắc tới đều có đủ."
+    draft: "Bản nháp đang mở không được xét: trang này nói về những gì đang được tải."
   about:
     loading: "Đang tải thông tin phiên bản…"
     failed: "Không tải được thông tin phiên bản."
@@ -3855,6 +3892,8 @@ registry:
       help: "các bí danh mà lệnh chấp nhận (phân tách bằng dấu phẩy)"
     permission:
       help: "quyền người chơi cần để chạy lệnh"
+    cooldown:
+      help: "cùng một người chơi phải đợi bao lâu mới chạy lại được, ví dụ 30s, 10m hoặc 2h"
     sound:
       help: "âm thanh phát cho người chơi sau khi lệnh chạy"
     enabled:
@@ -4401,6 +4440,7 @@ preview:
       permissionMissing: "quyền {permission}: không có"
       actionsPermissionMissing: "hành động: không tới được (người chơi được báo là không được dùng lệnh này)"
       permissionHeld: "quyền {permission}: có"
+      cooldown: "thời gian chờ: {cooldown} giữa hai lần chạy của cùng một người chơi (không đánh giá: chạy thử không đọc trạng thái)"
       thePlayer: "người chơi"
       messageSelf: "tin nhắn tới {player}: {text}"
       messageOther: "tin nhắn tới {target}: {text}"
