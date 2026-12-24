@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 /**
  * M39b: the two pages that introduce the plugin, README.md and docs/modrinth/DESCRIPTION.md, say what this version does:
  * the numbers of events, conditions, actions and presets, the names of presets and Weditor's buttons, the integrations,
- * and pictures that exist in both themes. Both open with the same sentence, and both say who should use something else.
+ * and pictures that exist in both themes. Both open with the same sentence, give the same cost, and say who should use something else.
  */
 public final class M39bPagesCheck {
    private static final String RAW = "https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/";
@@ -93,6 +93,7 @@ public final class M39bPagesCheck {
       }
 
       List<String> leads = new ArrayList<>();
+      List<String> costs = new ArrayList<>();
       for (Map.Entry<String, String> entry : pages.entrySet()) {
          String name = entry.getKey();
          String page = entry.getValue();
@@ -107,6 +108,7 @@ public final class M39bPagesCheck {
          Set<String> unknown = all("\\*\\*([^*\\n]+)\\*\\* preset", page);
          check(!unknown.isEmpty() && presets.containsAll(unknown), name + " names presets that are there " + unknown);
 
+         costs.add(section(page, "What it costs your proxy").replaceAll("\\]\\([^)]*M39_COST\\.md\\)", "]"));
          String works = section(page, "Works with the plugins you already run");
          List<String> missing = new ArrayList<>();
          for (String id : IntegrationManager.CONFIGURABLE_IDS) {
@@ -128,6 +130,7 @@ public final class M39bPagesCheck {
       }
 
       check(leads.get(0).equals(leads.get(1)), "both pages open with the same sentence " + leads);
+      check(!costs.get(0).isBlank() && costs.get(0).equals(costs.get(1)), "both pages give the same cost, with a link to how it was measured");
 
       System.out.println("\nM39bPagesCheck: " + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);

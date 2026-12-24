@@ -92,6 +92,18 @@ Other login plugins can report a login with a console command.
 If you try one, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
 issue. See the Wiki's *Integrations* page.
 
+## What it costs your proxy
+
+Measured on a laptop with version 1.10.0, with and without the plugin:
+
+- **Start-up:** 0.7 seconds more. **Memory:** about 10 MB more.
+- **A join:** 0.05 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
+- **With nobody online:** no difference we could measure.
+
+[How this was measured, and what was not](docs/M39_COST.md)
+
+**If the relay is ever gone,** your commands and triggers go on as before, because they never use it. You can still edit with `/vc weditor mode local`, in chat or in the files.
+
 ## Prefer files?
 
 Create `plugins/velocityconduit/commands/network.yml`:

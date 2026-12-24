@@ -63,6 +63,7 @@ The LAN and hosting panel lines use plain http, so the link, the session and you
 - **Same Weditor**: the page itself still comes from your proxy, so it always matches the plugin version you run. Sign-in, the session clock, drafts and console confirmations work as on a local link.
 - **This tab**: a reload keeps you signed in; another tab or browser needs a new link.
 - **Stopping**: `/velocityconduit weditor stop`, or the idle timeout, closes the relay connection too. `weditor status` shows `relay=` and `listener=`.
+- **If the relay is gone**: only this way of opening Weditor stops. Your commands and triggers never use the relay, and `/velocityconduit weditor mode local`, the chat editor and the YAML files keep working. Anyone can run [a relay of their own](https://github.com/AnyaChann/VelocityConduit/blob/master/relay/README.md#your-own-copy).
 
 The relay is set under `editor.web.relay` in `config.yaml`: `enabled` (on by default) and `url` (empty for the project's relay, or the address of your own copy). A failed start names the setting to change.
 

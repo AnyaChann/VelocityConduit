@@ -65,6 +65,7 @@ Các phương án LAN và hosting panel bên trên sử dụng HTTP thường, k
 - **Vẫn là Weditor**: bản thân trang vẫn được tải từ proxy của bạn, nên luôn khớp với phiên bản plugin đang chạy. Đăng nhập, đồng hồ phiên, bản nháp và bước xác nhận trong console đều hoạt động như với liên kết cục bộ.
 - **Chỉ trong tab này**: tải lại trang vẫn giữ trạng thái đăng nhập; một tab hoặc trình duyệt khác thì cần liên kết mới.
 - **Dừng**: `/velocityconduit weditor stop`, hoặc khi hết thời gian chờ, cũng đóng kết nối relay. `weditor status` cho biết `relay=` và `listener=`.
+- **Nếu relay ngừng hoạt động**: chỉ cách mở Weditor này dừng lại. Lệnh và trigger của bạn không bao giờ dùng relay; `/velocityconduit weditor mode local`, trình chỉnh sửa trong chat và các file YAML vẫn hoạt động. Ai cũng có thể chạy [relay của riêng mình](https://github.com/AnyaChann/VelocityConduit/blob/master/relay/README.md#your-own-copy).
 
 Relay được thiết lập trong mục `editor.web.relay` của `config.yaml`: `enabled` (mặc định bật) và `url` (để trống để dùng relay của dự án, hoặc điền địa chỉ relay riêng của bạn). Nếu không khởi động được, thông báo sẽ nêu thiết lập cần thay đổi.
 

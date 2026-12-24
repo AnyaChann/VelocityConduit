@@ -1,8 +1,9 @@
 # M39 — Why would anyone use VelocityConduit?: Scope
 
 **Status:** Drafted 2026-12-24. The owner took decisions 1 to 7 of section 9 the same day, all as recommended.
-**M39b is built** on the branch `feat/m39`, except the clip, which the owner records (end of section 6). Decision 8,
-raised by the owner while it was built, is open (section 12).
+**M39b and M39c are built** on the branch `feat/m39`, except the clip, which the owner records (end of sections 6 and
+7). Decision 8, raised by the owner on the way, was taken the same day: a version for a single server becomes M40
+(section 12).
 **Milestone:** M39.
 **Audience:** Project owner, contributors.
 **Primary outcome:** a network owner who has never heard of VelocityConduit can find it, understands within ten seconds
@@ -146,6 +147,16 @@ Measured on a real proxy with a script kept in the repository, with the machine 
 The result is published whatever it says. A bad number is fixed first if the fix is small, and named if it is not. The
 page also gets a short "If the relay is gone" answer: local mode and the files keep working, and anyone can run a relay.
 
+**As built, 2026-12-24.** The numbers are in [What VelocityConduit costs the proxy](M39_COST.md): 0.7 seconds of start-up,
+about 10 MB, and 0.5 ms for a join on which 10 triggers run. Nothing in them needed fixing first.
+
+- **How:** the scenario `real-proxy-acceptance.cjs cost` puts a small measuring plugin on the proxy
+  (`tools/check/fixtures/cost-probe`). It listens to the join event before and after VelocityConduit, so the network is
+  not in the number.
+- **The third measurement is only half an answer.** A script needs 4.6 seconds from the command to the saved welcome. How
+  long a person needs is left to M39d.
+- **"If the relay is gone"** is on both pages and on the Wiki's *Connecting* page.
+
 ## 8. M39d — Listen
 
 - Ask a few network owners the owner knows, in the owner's own words, to try it for a week. Claude prepares a one-page
@@ -158,7 +169,8 @@ page also gets a short "If the relay is gone" answer: local mode and the files k
 
 ## 9. Decisions
 
-Decisions 1 to 7 were taken by the owner on 2026-12-24, each as recommended. Decision 8 is open.
+Decisions 1 to 7 were taken by the owner on 2026-12-24, each as recommended. Decision 8 was
+added and taken later the same day, as recommended.
 
 1. **What we lead with.** Recommended: automation for the whole network, with custom commands second. The alternative is
    to keep commands first, where others are already established.

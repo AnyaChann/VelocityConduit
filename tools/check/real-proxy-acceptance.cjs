@@ -31,6 +31,10 @@
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
 //             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
 //             (default: run/pictures); look at them before they replace the ones in docs/images
+//   cost      M39c: what the plugin costs the proxy, measured from inside by a small plugin of its own (fixtures/
+//             cost-probe): start-up time and memory with and without it, CPU while nobody is on, and the time a join
+//             takes with 0, 10 and 100 triggers. A measurement: run it with nothing else busy. VC_COST_STARTS says how
+//             many starts of each kind (default 5)
 //
 // Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
 // downloads its own libraries on its first start) and opens local ports.
@@ -60,7 +64,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets', 'pictures'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets', 'pictures', 'cost'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1258,6 +1262,7 @@ async function presetsScenario(plugin, procs) {
   patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
   patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
   procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const began = Date.now();
   const proxy = startProxy('proxy-presets.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'a fresh Velocity starts with VelocityConduit');
@@ -1279,6 +1284,7 @@ async function presetsScenario(plugin, procs) {
 
   const browser = await chromium.launch();
   try {
+    let opened = 0;
     const seen = await visit('the owner, in Weditor and in chat', {
       username: owner,
       script: async (bot) => {
@@ -1292,10 +1298,12 @@ async function presetsScenario(plugin, procs) {
           return (raw.slice(from).join('\n').match(answer) || [])[1] || '';
         };
         for (const [name, how] of [['laptop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844, touch: true }]]) {
+          opened = opened || Date.now();
           const link = await ask('/velocityconduit weditor', /(https?:\/\/[^"\s]+#pair=[A-Za-z0-9_-]+)/);
           check(!!link, `${name}: /velocityconduit weditor in chat gives a link`);
           const fault = await welcomeInWeditor(browser, link, how, name, `hello from ${name}`);
           check(!fault, `${name}, ${how.width} px: Add, the preset, three answers, Save`, fault);
+          if (name === 'laptop') console.log(`   a script needs ${((Date.now() - opened) / 1000).toFixed(1)} s from the command to the saved welcome (and the proxy started ${((opened - began) / 1000).toFixed(1)} s before)`);
           const greeted = await newcomer(`a new player after ${name}`, BOT + name[0]);
           const want = name === 'laptop' ? 'hello from laptop' : 'hello from laptop,hello from phone';
           check(greeted.chat === want && greeted.titles.includes(`Welcome to ${name}`), `${name}: the next new player is greeted, with the title and the message`, JSON.stringify(greeted));
@@ -1486,6 +1494,122 @@ async function picturesScenario(plugin, procs) {
   }
 }
 
+// ---- scenario: what the plugin costs (M39c) ------------------------------------------------------------------------------
+
+/** The measuring plugin, compiled against the Velocity it will run on. */
+function costProbeJar(velocity) {
+  const dir = path.join(RUN, 'probe');
+  fs.mkdirSync(dir, { recursive: true });
+  const tool = (args) => {
+    const done = spawnSync('java', args, { encoding: 'utf8' });
+    if (done.status !== 0) throw new Error(`the probe does not build: ${done.stdout}${done.stderr}`);
+  };
+  tool(['-m', 'jdk.compiler/com.sun.tools.javac.Main', '--release', '21', '-proc:none', '-nowarn', '-cp', velocity, '-d', dir,
+    path.join(__dirname, 'fixtures', 'cost-probe', 'CostProbe.java')]);
+  fs.writeFileSync(path.join(dir, 'velocity-plugin.json'), JSON.stringify({ id: 'costprobe', name: 'CostProbe', version: '1', main: 'costprobe.CostProbe', authors: [], dependencies: [] }));
+  const jar = path.join(RUN, 'cost-probe.jar');
+  tool(['-m', 'jdk.jartool/sun.tools.jar.Main', '--create', '--file', jar, '-C', dir, '.']);
+  return jar;
+}
+
+const middle = (numbers) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
+const spread = (numbers) => `${middle(numbers)} (${Math.min(...numbers)} to ${Math.max(...numbers)})`;
+
+async function costScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const probe = costProbeJar(path.join(PROXY, 'velocity.jar'));
+  fs.copyFileSync(probe, path.join(PROXY, 'plugins', path.basename(probe)));
+  const own = path.join(PROXY, 'plugins', path.basename(plugin.jar));
+  const aside = path.join(RUN, path.basename(plugin.jar));
+  fs.copyFileSync(own, aside);
+  const ask = async (proxy, what) => {
+    const from = proxy.mark();
+    proxy.send(`costprobe ${what}`);
+    const line = await proxy.waitFor(new RegExp(`PROBE ${what} ([^\\r\\n]+)`), 20000, from);
+    if (!line) throw new Error(`the probe did not answer '${what}'`);
+    return Object.fromEntries(line[1].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
+  };
+
+  // start-up, memory and idle CPU: with and without in turn, so that a busy moment does not favour one of them
+  const IDLE_SECONDS = 10;
+  const seen = { without: [], with: [] };
+  const starts = Number(process.env.VC_COST_STARTS || 5);
+  for (let round = 0; round < starts; round++) {
+    for (const kind of round % 2 ? ['with', 'without'] : ['without', 'with']) {
+      fs.rmSync(own, { force: true });
+      if (kind === 'with') fs.copyFileSync(aside, own);
+      const proxy = startProxy(`proxy-cost-${kind}.log`);
+      procs.push(proxy);
+      const start = await proxy.waitFor(/PROBE start ms=(\d+)/, 60000);
+      if (!start || !(await proxy.waitFor(DONE, 60000))) throw new Error(`the proxy ${kind} the plugin did not start`);
+      await sleep(3000);
+      const memory = await ask(proxy, 'memory');
+      const before = await ask(proxy, 'cpu');
+      await sleep(IDLE_SECONDS * 1000);
+      const after = await ask(proxy, 'cpu');
+      seen[kind].push({ start: Number(start[1]), heap: memory.heapKb, code: memory.codeKb, idle: after.ms - before.ms });
+      await proxy.stop();
+    }
+  }
+  const column = (kind, what) => seen[kind].map((one) => one[what]);
+  for (const [what, label] of [['start', 'start-up, ms'], ['heap', 'heap after a collection, KB'], ['code', 'classes and compiled code, KB'], ['idle', `CPU in ${IDLE_SECONDS} idle seconds, ms`]]) {
+    console.log(`COST ${label}: without ${spread(column('without', what))}, with ${spread(column('with', what))}, difference of the middles ${middle(column('with', what)) - middle(column('without', what))}`);
+  }
+  check(seen.with.length === starts && seen.without.length === starts, `start-up measured ${starts} times with and without the plugin`);
+
+  // a join, with more and more triggers that all run
+  fs.copyFileSync(aside, own);
+  for (const kind of ['commands', 'triggers']) fs.rmSync(path.join(DATA, kind, 'default.yaml'));
+  const file = path.join(DATA, 'triggers', 'cost.yml');
+  const triggers = (count) => 'triggers:' + (count ? '\n' : ' {}\n') + Array.from({ length: count }, (_, i) =>
+    `  cost-${i}:\n    on: join\n    conditions:\n      - server: lobby\n    actions:\n      - type: message\n        message: "<gray>cost ${i} <white>%player_name%"\n`).join('');
+  fs.writeFileSync(file, triggers(10));
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-cost-joins.log');
+  procs.push(proxy);
+  if (!(await proxy.waitFor(DONE, 120000))) throw new Error('the proxy did not start for the joins');
+  let number = 0;
+  const join = async (count) => {
+    let told = 0;
+    for (let left = count; left > 0; left -= 5) {
+      const seenNow = await Promise.all(Array.from({ length: Math.min(5, left) }, () => quietVisit(`${BOT.slice(0, 8)}${number++}`)));
+      told += seenNow.reduce((a, b) => a + b, 0);
+    }
+    return told;
+  };
+  await join(20);
+  const cold = await ask(proxy, 'joins');
+  console.log(`COST the first joins after a start, 10 triggers: first ${cold.firstUs} us, middle of ${cold.n} ${cold.medianUs} us`);
+  const use = async (count) => {
+    fs.writeFileSync(file, triggers(count));
+    proxy.send('velocityconduit reload');
+    await sleep(2500);
+  };
+  await use(100);
+  await join(100); // from here on the JVM has compiled what a trigger uses
+  await ask(proxy, 'joins');
+  for (const count of [0, 10, 100]) {
+    await use(count);
+    const told = await join(100);
+    const joins = await ask(proxy, 'joins');
+    console.log(`COST a join with ${count} triggers that all run: middle ${joins.medianUs} us, 95 % under ${joins.p95Us} us, longest ${joins.maxUs} us (${joins.n} joins)`);
+    check(joins.n === 100 && told === 100 * count, `${count} triggers: 100 joins measured, and every trigger ran for each`, `${joins.n} joins, ${told} messages`);
+  }
+}
+
+/** A join that waits only until the messages have come. Resolves with how many of the cost triggers spoke. */
+function quietVisit(username) {
+  return new Promise((resolve) => {
+    let told = 0;
+    const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version: BOT_VERSION });
+    bot.on('messagestr', (m) => { if (m.startsWith('cost ')) told++; });
+    bot.on('error', () => {});
+    bot.once('login', () => setTimeout(() => bot.quit(), 700));
+    bot.on('end', () => resolve(told));
+  });
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
@@ -1524,6 +1648,8 @@ async function picturesScenario(plugin, procs) {
       await presetsScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
       await picturesScenario(plugin, procs);
+    } else if (SCENARIO === 'cost') {
+      await costScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

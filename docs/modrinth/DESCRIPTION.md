@@ -57,6 +57,18 @@ Other login plugins can report a login with a console command.
 
 **For developers:** a public [API](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/API.md), stable since 1.8.0, lets your plugin read what is loaded, run commands and triggers, listen to what happens and add its own events, conditions, actions and placeholders.
 
+## What it costs your proxy
+
+Measured on a laptop with version 1.10.0, with and without the plugin:
+
+- **Start-up:** 0.7 seconds more. **Memory:** about 10 MB more.
+- **A join:** 0.05 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
+- **With nobody online:** no difference we could measure.
+
+[How this was measured, and what was not](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/M39_COST.md)
+
+**If the relay is ever gone,** your commands and triggers go on as before, because they never use it. You can still edit with `/vc weditor mode local`, in chat or in the files.
+
 ## Made to be easy to live with
 
 - **Opens anywhere.** `/vc weditor` gives you a link that works even on a hosting panel or a home connection with no port open, through an end-to-end encrypted relay. It can also stay on your machine.
