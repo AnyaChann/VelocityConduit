@@ -84,6 +84,9 @@ public final class TriggerSchema {
       String key, String label, String kind, String placeholder, String help,
       String group, boolean advanced, boolean required, String when, List<Option> options
    ) {
+      FieldView asRequired() {
+         return new FieldView(this.key, this.label, this.kind, this.placeholder, this.help, this.group, this.advanced, true, this.when, this.options);
+      }
    }
 
    /** An editor-level compatibility problem; {@code level} is {@code error} (refused) or {@code warn} (hint only). */
@@ -229,7 +232,10 @@ public final class TriggerSchema {
          // edited with the shared block editor, not generic field controls.
          if (field == Field.ON || field == Field.SCOPE || field == Field.ACTIONS || field == Field.ON_FAILURE || field == Field.ON_ERROR) continue;
          Rule rule = this.rule(field, events, scope);
-         views.add(presentation(field, rule.when()));
+         FieldView view = presentation(field, rule.when());
+         // M37: a trigger whose event is its conditions cannot do without them
+         boolean needed = field == Field.CONDITIONS && this.eventRegistry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS);
+         views.add(needed ? view.asRequired() : view);
       }
       // Read in the order the questions come up: where, when, how often, only if, and finally what follows the actions.
       views.sort(java.util.Comparator.comparingInt(view -> GROUP_ORDER.indexOf(view.group())));

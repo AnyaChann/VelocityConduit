@@ -111,6 +111,25 @@ triggers:
         message: "<aqua>Type /rules to read the server rules"
 ```
 
+## Something that happens when a player qualifies
+
+No event fits "when the player is on `survival` and has the VIP permission": they may get the permission long after joining. [conditions_met](trigger-events#conditions-met) waits for the conditions themselves. It runs once when they become true, or right after the join if they already are, and `once: true` keeps it to a single time per player.
+
+```yaml
+triggers:
+  vip-gift:
+    on: conditions_met
+    once: true
+    conditions:
+      - server: survival
+      - permission: network.vip
+    actions:
+      - type: message
+        message: "<gold>Thank you for being a VIP! Here is a gift."
+      - type: console_command
+        command: "alert %player_name% is now a VIP"
+```
+
 ## Counting a player's visits
 
 A [variable](action-types#set-var) per player, added to on every join and shown with `%var:visits%`; a second trigger reads it with the [var](conditions#var) condition. Variables are kept in `state.json` across restarts.

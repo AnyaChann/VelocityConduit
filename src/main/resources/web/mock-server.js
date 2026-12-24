@@ -177,7 +177,7 @@ Object.keys(store).forEach(function (kind) {
     fileRegistry[kind][filename] = { origin: entry.origin };
   });
 });
-var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "chain", "quests_plus_quest_done"];
+var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "conditions_met", "chain", "quests_plus_quest_done"];
 // M32c: one plugin built on the API (QuestsPlus), switched off by the admin (integrations.quests_plus: off): its
 // vocabulary stays declared, so the editors list it under its own name with a "Needs QuestsPlus" badge.
 var MOCK_ADDON = { id: "quests_plus", name: "QuestsPlus", state: "disabled" };
@@ -487,7 +487,7 @@ function triggerForm(name, e) {
   var fieldSpecs = Object.keys(SPEC).filter(function (k) { return shown.indexOf(k) >= 0; }).map(function (k) {
     var v = SPEC[k];
     return { key: k, label: v[0], kind: v[1], placeholder: v[4] || "", help: v[2], group: v[3], groupHelp: GROUP_HELP[v[3]],
-      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Event details" ? "event" : "settings"), advanced: v[3] === "Only when" || v[3] === "Per-player limits", required: k === "every" || k === "at", when: WHEN[k] || "", options: OPTIONS[k] || [] };
+      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Event details" ? "event" : "settings"), advanced: v[3] === "Only when" || v[3] === "Per-player limits", required: k === "every" || k === "at" || (k === "conditions" && events.indexOf("conditions_met") >= 0), when: WHEN[k] || "", options: OPTIONS[k] || [] };
   }).sort(function (x, y) { return ORDER.indexOf(x.group) - ORDER.indexOf(y.group); });
   return {
     fieldSpecs: fieldSpecs,
@@ -503,8 +503,8 @@ function triggerForm(name, e) {
         mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
       proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "" }] }
     },
-    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
-    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", chain: "player", quests_plus_quest_done: "player" },
+    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
+    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
     eventInfo: {
       join: { source: "Velocity proxy", label: "A player joins", description: "Every time a player connects to the network.", group: "Joining and leaving" },
       first_join: { source: "Velocity proxy", label: "A player joins for the first time", description: "Only the first time a player ever connects.", group: "Joining and leaving" },
@@ -521,6 +521,7 @@ function triggerForm(name, e) {
       server_unregistered: { source: "Velocity proxy", label: "A server is removed", description: "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
       interval: { source: "Velocity proxy", label: "Repeatedly", description: "Again and again after a fixed time, for each player or once for the whole proxy.", group: "On a timer" },
       schedule: { source: "Velocity proxy", label: "At set times", description: "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", group: "On a timer" },
+      conditions_met: { source: "Velocity proxy", label: "Its conditions become true", description: "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.", group: "No event of its own" },
       chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" },
       quests_plus_quest_done: mockAddonNeeds({ source: "QuestsPlus", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.", group: "Other", provides: "quests_plus_quest,quests_plus_reward" })
     },

@@ -539,9 +539,18 @@ const LUCKPERMS_TRIGGERS = [
   '    actions:',
   '      - type: message',
   '        message: "lp removed=%luckperms_changed_group%"',
+  // the blank event (M37): only its condition starts it
+  '  lp-met:',
+  '    on: conditions_met',
+  '    conditions:',
+  '      - luckperms_group: vip',
+  '    actions:',
+  '      - type: message',
+  '        message: "lp met by=%trigger%"',
   '',
 ].join('\n');
 const lpLines = (chat) => chat.filter((m) => m.startsWith('lp '));
+const lpMet = (chat) => lpLines(chat).filter((m) => m === 'lp met by=conditions_met').length;
 
 async function luckPermsScenario(plugin, procs) {
   const luckPerms = await luckPermsJar();
@@ -564,10 +573,17 @@ async function luckPermsScenario(plugin, procs) {
   await consoleCommand(proxy, 'lpv group vip meta set rank-color gold', 3000);
 
   // 1. a new player: the default group; then a group added and removed while they are online
+  const met = [];
   const first = await visit('first visit', {
     script: async (bot, chat) => {
       await sleep(3000);
+      met.push(lpMet(chat));
       await consoleCommand(proxy, `lpv user ${BOT} parent add vip`, 4000);
+      met.push(lpMet(chat));
+      await consoleCommand(proxy, `lpv user ${BOT} parent remove vip`, 4000);
+      met.push(lpMet(chat));
+      await consoleCommand(proxy, `lpv user ${BOT} parent add vip`, 4000);
+      met.push(lpMet(chat));
       await consoleCommand(proxy, `lpv user ${BOT} parent remove vip`, 4000);
     },
   });
@@ -576,6 +592,7 @@ async function luckPermsScenario(plugin, procs) {
   check(!lpLines(first.chat).includes('lp is-vip'), 'luckperms_group: vip is not met for them');
   check(lpLines(first.chat).includes('lp added=vip'), 'lpv user … parent add vip runs luckperms_group_added with the group');
   check(lpLines(first.chat).includes('lp removed=vip'), 'lpv user … parent remove vip runs luckperms_group_removed');
+  check(met.join() === '0,1,1,2', 'on: conditions_met runs once when the group makes its condition true, and again only after it was false', met.join());
 
   // 2. set while they are away: no event; on the next visit everything reads vip
   const offlineMark = proxy.mark();
@@ -586,6 +603,7 @@ async function luckPermsScenario(plugin, procs) {
   check(lpLines(second.chat).includes('lp group=vip prefix=[[VIP]] meta=[gold]'),
     'the next visit: %luckperms_group% vip, %luckperms_prefix% as plain text, %luckperms_meta:rank-color% gold', JSON.stringify(lpLines(second.chat)));
   check(lpLines(second.chat).includes('lp is-vip'), 'luckperms_group: vip is met (vip through the condition)');
+  check(lpMet(second.chat) === 1, 'on: conditions_met runs once for a player who joins with its condition already true', String(lpMet(second.chat)));
   check(!/LuckPerms: a call failed|Integration LuckPerms/.test(proxy.text.slice(offlineMark)), 'no integration error during the run');
   await consoleCommand(proxy, 'velocityconduit integrations info luckperms', 3000);
 }

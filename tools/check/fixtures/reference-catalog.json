@@ -1084,6 +1084,27 @@
       "example": "restart-warning:\n  on: schedule\n  at: \"03:55\"\n  days: [mon, thu]\n  actions:\n    - type: broadcast\n      message: \"<red>The network restarts in 5 minutes.\""
     },
     {
+      "id": "conditions_met",
+      "label": "Its conditions become true",
+      "description": "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.",
+      "group": "No event of its own",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "arena-rules:\n  on: conditions_met\n  cooldown: 10m\n  conditions:\n    - server: arena\n    - not:\n        - permission: network.rules.read\n  actions:\n    - type: actionbar\n      message: \"<aqua>Type /rules to read the arena rules\""
+    },
+    {
       "id": "chain",
       "label": "Only when another trigger starts it",
       "description": "Never fires by itself; another trigger starts it with 'After it runs' or a run_trigger action.",

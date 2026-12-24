@@ -113,6 +113,25 @@ triggers:
         message: "<aqua>Nhập /rules để đọc nội quy server"
 ```
 
+## Chạy ngay khi người chơi đủ điều kiện
+
+Không có sự kiện nào ứng với "khi người chơi đang ở `survival` và có quyền VIP", vì họ có thể nhận quyền rất lâu sau khi vào mạng. [conditions_met](trigger-events#conditions-met) chờ chính các điều kiện đó. Trigger chạy một lần khi điều kiện trở thành đúng, hoặc ngay sau khi người chơi vào mạng nếu điều kiện đã đúng sẵn; `once: true` giới hạn mỗi người chơi chỉ một lần duy nhất.
+
+```yaml
+triggers:
+  vip-gift:
+    on: conditions_met
+    once: true
+    conditions:
+      - server: survival
+      - permission: network.vip
+    actions:
+      - type: message
+        message: "<gold>Cảm ơn bạn đã ủng hộ VIP! Đây là quà của bạn."
+      - type: console_command
+        command: "alert %player_name% vừa trở thành VIP"
+```
+
 ## Đếm số lần người chơi truy cập server
 
 Ví dụ này dùng một [biến](action-types#set-var) riêng cho từng người chơi. Mỗi lần người chơi vào mạng, giá trị biến tăng thêm 1 và có thể hiển thị bằng `%var:visits%`. Trigger thứ hai sử dụng điều kiện [var](conditions#var) để kiểm tra giá trị đó.

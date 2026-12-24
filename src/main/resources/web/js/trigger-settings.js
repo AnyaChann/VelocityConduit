@@ -257,6 +257,8 @@ function createTriggerConditionEditor(trigger, key) {
     if (!row.negated) return node;
     return { not: [node] };
   }
+  // an event that is nothing but its conditions (conditions_met) cannot do without them
+  var needed = (Array.isArray(trigger.fieldSpecs) ? trigger.fieldSpecs : []).some(function (spec) { return spec && spec.key === key && spec.required; });
   function rootLevel() { return reader.rootLevel(tree); }
   function setRootMode(mode) {
     var level = rootLevel();
@@ -271,7 +273,7 @@ function createTriggerConditionEditor(trigger, key) {
     repaint();
   }
   function summaryText() {
-    if (!tree.length) return t("ui.createTriggerConditionEditor.noConditionsActionsRun");
+    if (!tree.length) return t(needed ? "ui.createTriggerConditionEditor.needsConditions" : "ui.createTriggerConditionEditor.noConditionsActionsRun");
     return t("ui.createTriggerConditionEditor.runsOnlyIf", { conditions: reader.words(tree) });
   }
   function updateSummary() {
@@ -859,6 +861,9 @@ function renderTriggerSettings(t, name) {
   var info = t.eventInfo || {};
   var contexts = t.eventContexts || {};
   var eventCaps = t.eventCapabilities || {};
+  function eventCan(event, capability) { return Array.isArray(eventCaps[event]) && eventCaps[event].indexOf(capability) >= 0; }
+  function eventStandsAlone(event) { return eventCan(event, "standalone"); }
+  function eventNeedsConditions(event) { return eventCan(event, "needs_conditions"); }
   var eventSelect = el("div", { id: "trigger-events", class: "event-group event-list", role: "group", "aria-label": i18nT("ui.renderTriggerSettings.startsWhen") });
   var current = {};
   (t.events || []).forEach(function (event) { current[event] = true; });
@@ -1068,8 +1073,9 @@ function renderTriggerSettings(t, name) {
     }
     if (!selected.length) chips.appendChild(el("li", { class: "event-chip-empty muted", text: i18nT("ui.events.none") }));
 
-    anyNote.textContent = selected.length > 1 ? i18nT("ui.events.anyOf") : "";
-    anyNote.classList.toggle("hidden", selected.length < 2);
+    var blank = selected.length === 1 && eventNeedsConditions(selected[0]);
+    anyNote.textContent = selected.length > 1 ? i18nT("ui.events.anyOf") : blank ? i18nT("ui.events.blankNote") : "";
+    anyNote.classList.toggle("hidden", selected.length < 2 && !blank);
     var sameMoment = selected.filter(function (event) { return Array.isArray(eventCaps[event]) && eventCaps[event].indexOf("shared_join_moment") >= 0; });
     momentNote.textContent = sameMoment.length > 1 ? i18nT("ui.events.sameMoment", { events: sameMoment.map(function (event) { return tx((info[event] || {}).label || event); }).join(" + ") }) : "";
     momentNote.classList.toggle("hidden", sameMoment.length < 2);
@@ -1130,15 +1136,17 @@ function renderTriggerSettings(t, name) {
   var proxyNote = el("p", { class: "muted small", text: i18nT("ui.renderTriggerSettings.runsOnceWholeProxy") });
   whenSection.appendChild(proxyNote);
 
-  // A trigger that runs for the whole proxy listens to exactly one event, so other choices are locked while it is picked.
+  // A trigger that runs for the whole proxy listens to exactly one event, so other choices are locked while it is picked;
+  // so are they beside an event that stands alone (conditions_met).
   function lockIncompatibleEvents(selected, context) {
     Array.prototype.forEach.call(eventSelect.querySelectorAll("input[type=checkbox]"), function (box) {
-      var locked = !box.checked && selected.length > 0 && (context === "proxy" || contexts[box.value] === "proxy");
+      var standalone = eventStandsAlone(box.value) || selected.some(eventStandsAlone);
+      var locked = !box.checked && selected.length > 0 && (standalone || context === "proxy" || contexts[box.value] === "proxy");
       box.disabled = locked;
       var card = box.closest ? box.closest(".event-card") : null;
       if (card) {
         card.classList.toggle("locked", locked);
-        if (locked) card.title = i18nT("ui.renderTriggerSettings.triggerRunsOnceWhole");
+        if (locked) card.title = i18nT(standalone ? "ui.events.standalone" : "ui.renderTriggerSettings.triggerRunsOnceWhole");
       }
     });
   }
@@ -1165,7 +1173,8 @@ function renderTriggerSettings(t, name) {
       var held = configured.map(function (candidate) { return triggerSettingWords(candidate, triggerFieldValue(t, String(candidate.key))); }).filter(Boolean);
       var summary = el("summary", { text: [optional ? i18nT("ui.common.optionalLabel", { label: tx(title) }) : tx(title)].concat(held).join(" · ") });
       var foldId = "trigger-group-" + name + "-" + title;
-      section.open = state.openFolds && foldId in state.openFolds ? !!state.openFolds[foldId] : configured.length > 0;
+      // Required and still empty: open even if it was folded away while it was optional.
+      section.open = (!optional && !configured.length) || (state.openFolds && foldId in state.openFolds ? !!state.openFolds[foldId] : configured.length > 0 || !optional);
       section.addEventListener("toggle", function () {
         state.openFolds = state.openFolds || Object.create(null);
         state.openFolds[foldId] = section.open;
@@ -1219,7 +1228,8 @@ function renderTriggerSettings(t, name) {
     applyEventVisibility();
     toggle.textContent = selectedEvents.length ? i18nT("ui.events.add") : i18nT("ui.events.choose");
     toggle.setAttribute("aria-expanded", pickerOpen && !replaceTarget ? "true" : "false");
-    toggle.classList.toggle("hidden", pickerInline);
+    // nothing can be added beside an event that stands alone; its chip swaps it
+    toggle.classList.toggle("hidden", pickerInline || selectedEvents.some(eventStandsAlone));
     scopeLabel.classList.toggle("hidden", !triggerRuleApplies(t.scopeWhen, selectedEvents, context, t.eventCapabilities || {}));
     scopeControl.classList.toggle("hidden", !triggerRuleApplies(t.scopeWhen, selectedEvents, context, t.eventCapabilities || {}));
     proxyNote.classList.toggle("hidden", context !== "proxy");
