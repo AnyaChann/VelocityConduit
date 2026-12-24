@@ -13,10 +13,10 @@
 .ps-foot { display: flex; flex: none; justify-content: flex-end; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--line); }
 .ps-foot.hidden { display: none; }
 .ps-heading { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 20px; color: var(--muted); }
-.ps-hint, .ps-error { margin: 0; font-size: 12.5px; line-height: 18px; }
+.confirm-dialog .ps-hint, .confirm-dialog .ps-error { margin: 0; font-size: 12.5px; line-height: 18px; }
 .ps-hint:empty, .ps-error:empty, .ps-hint.hidden { display: none; }
 .confirm-dialog .ps-error { color: var(--danger-text); }
-.ps-inline { padding: 0; border: 0; background: none; color: var(--accent-fg); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ps-inline { padding: 0; vertical-align: top; border: 0; background: none; color: var(--accent-fg); font: inherit; line-height: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* choose */
 .ps-choose { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
@@ -93,6 +93,8 @@
 /* save as preset */
 .ps-save { display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; overflow-y: auto; }
 .ps-save > * { flex: none; }
+.confirm-dialog .ps-save > .ps-error { margin: 0 0 -10px; }
+.confirm-dialog .ps-hint.mono { font-size: 12px; }
 .ps-save > .ps-heading { margin: 4px 0 -10px; color: var(--text); font-size: 13px; }
 .ps-checks, .ps-asks { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel-2); }
 .ps-checks li, .ps-asks li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; }
@@ -103,6 +105,17 @@
 .ps-asks input[type="text"] { flex: 0 0 46%; min-width: 0; }
 .ps-ask-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ps-asks input[type="checkbox"], .ps-checks input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; }
+
+/* the list: save one definition as a preset, over its type while the pointer is on the row (as the file's own actions) */
+.explorer-definition { position: relative; }
+.explorer-definition .ps-keep { position: absolute; top: 50%; right: 3px; width: 24px; height: 24px; min-height: 0; padding: 0; transform: translateY(-50%); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); opacity: 0; pointer-events: none; }
+.explorer-definition:hover .ps-keep, .explorer-definition .ps-keep:focus-visible { opacity: 1; pointer-events: auto; }
+.explorer-definition:has(> .ps-keep):hover .row-type-tag { visibility: hidden; }
+.explorer-definition .ps-keep:hover { background: var(--panel-3); color: var(--accent-fg); }
+@media (hover: none) {
+  .explorer-definition .ps-keep { display: none; }
+  .explorer-definition:has(> .ps-keep):hover .row-type-tag { visibility: visible; }
+}
 
 .explorer-pane > .searchbar { flex-wrap: nowrap; gap: 8px; }
 .explorer-pane > .searchbar .search-field { flex: 1 1 0; }

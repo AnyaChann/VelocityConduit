@@ -146,9 +146,13 @@ A preset that runs a console command says so on its card and still needs the pri
 
 - They live in `plugins/velocityconduit/presets/<id>.yml` (at most 100). The folder is never loaded as definitions, and a
   broken file is listed with its reason and stops nothing.
-- **Save as preset** is in a definition's **⋯** menu. It can take the triggers it starts along, as the export of a chain
-  does. The page lists the values that look like answers (server names, permissions, durations, times) and the person
-  ticks which become inputs.
+- **Save as preset** works on any command or trigger in any file, whoever wrote it: from its row in the list, from its
+  **⋯** menu once it is open, and from a file's **⋯** menu for everything in that file. It can take the triggers it
+  starts along, as the export of a chain does. The page lists the values that look like answers (server names,
+  permissions, durations, times, texts) and the person ticks which become inputs, at most 12.
+- **A preset's name is checked as it is typed**, against your own presets and the bundled ones. Capitals, accents and
+  spaces make no difference, as the name becomes the file's name. A taken name offers a free one, or to replace your own.
+- A command's aliases are left out, and the page says so: the copy would clash with the original at once.
 - Replacing or deleting one asks first and keeps a backup.
 - To share one, download it. The import recognises the `preset:` header and asks: keep it as a preset, or use it now.
 
@@ -159,7 +163,8 @@ A preset that runs a console command says so on its card and still needs the pri
    a blank definition in that file: a preset writes a file of its own.
 2. One screen with the inputs and a **name** on one side, and the result on the other: the preview or the YAML, and the
    files that will be written. The name prefixes the definitions when the preset holds more than one. A name in use is
-   replaced by a free one before anyone sees a clash.
+   replaced by a free one before anyone sees a clash. In use means, in any letter case: a definition, an alias, the word
+   players type for another command, a file, or a name the plugin keeps (`vc`). It is checked again on saving.
 3. The same save as an import (M15b), with the console code where one is needed. The import's plan is what the result
    side shows, so it is not a screen of its own.
 
@@ -172,7 +177,8 @@ together with the names, through the same reader the chain map uses.
 
 **Design first.** The *Add* screen, the inputs and *Save as preset* have a clickable mockup in `tools/design/m38/`, on the
 real Weditor page: `node src/main/resources/web/mock-server.js 8080`, then `http://localhost:8080/design/m38/`. Its
-`presets.js` holds the 22 bundled presets in both languages. The owner approves it before code, as in M36a. The finish is held to M36's bar, at 150 % scaling, in both themes and languages.
+`presets.js` holds the 22 bundled presets in both languages. The owner approves it before code, as in M36a. The finish is
+held to M36's bar, at 150 % scaling, in both themes and languages.
 
 **Checks:** `M38bPresetCheck` (format, inputs, hostile answers, renamed references, every bundled preset loads with its
 defaults and no warning), a section in `M30ParityCheck` for chat, and one in `web-browser-acceptance.cjs`.
