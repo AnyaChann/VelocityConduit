@@ -99,7 +99,7 @@ costs, and what happens if the relay or its author disappears. The jar is 2.7 MB
 | Step | Who |
 |---|---|
 | Press **Submit for review** on Modrinth, and answer the reviewers | owner |
-| GitHub topics: `velocity`, `velocity-plugin`, `minecraft`, `minecraft-plugin`, `automation`, `custom-commands` | Claude, after a yes |
+| GitHub topics: `velocity`, `velocity-plugin`, `minecraft`, `minecraft-plugin`, `automation`, `custom-commands` | done 2026-12-24 |
 | A Hangar page with the same text, and an upload step in the release workflow | owner makes the project and the key, Claude the rest |
 | A lasting domain for the relay and the Wiki, with the old addresses kept working | owner chooses, Claude changes the code and texts |
 
