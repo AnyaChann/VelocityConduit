@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.9.1 — A trigger started by its conditions (Release, 2026-12-24)
+
+M37. Your files are read and written as before. Still an open beta.
+
+**New: `on: conditions_met`**, a trigger with no event of its own. It runs when its conditions become true for an online
+player.
+
+```yaml
+triggers:
+  vip-thanks:
+    on: conditions_met
+    conditions:
+      - permission: network.vip
+    once: true
+    actions:
+      - type: message
+        message: "<gold>Thank you for supporting us!"
+```
+
+- It runs **once each time the conditions become true**, also for a player who joins with them already true, and again
+  only after they were false in between. They are looked at about once a second.
+- It needs at least one condition and cannot be combined with another event. `once`, `max_times` and `cooldown` work as
+  usual.
+- In Weditor the event is called **Its conditions become true**; searching for "blank" finds it too. The events that
+  cannot stand beside it are locked, and **Only when** stays open until it has a condition.
+- To run again and again for as long as conditions are true, use `on: interval` with conditions, as before.
+
+All the details: [the configuration reference](docs/CONFIGURATION_REFERENCE.md).
+
 ## 1.9.0 — Weditor redesigned where people work (Release, 2026-12-23)
 
 M36. No YAML, setting or command changes: your files are read and written as before. Still an open beta.

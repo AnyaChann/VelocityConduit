@@ -1,6 +1,6 @@
 # M37 — A blank event: `on: conditions_met`
 
-Status: built on the branch `feat/blank-event` for release 1.9.1 (2026-12-24).
+Status: done, released as 1.9.1 (2026-12-24).
 
 Asked for by the owner on 2026-12-23, while M36 was finishing: a trigger with no event of its own, for which only the
 *Per-player limits* and *Only when* decide whether it runs, and which cannot be combined with another event.
