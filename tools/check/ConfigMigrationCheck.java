@@ -40,17 +40,17 @@ public final class ConfigMigrationCheck {
    }
 
    private static void bundledVersion() throws Exception {
-      check(bundled.contains("\nconfig-version: 2\n") || bundled.contains("\r\nconfig-version: 2\r\n"), "config.yaml starts with config-version: 2");
+      check(bundled.contains("\nconfig-version: 3\n") || bundled.contains("\r\nconfig-version: 3\r\n"), "config.yaml starts with config-version: 3");
       ConfigMigrator.Result same = ConfigMigrator.migrate(bundled, bundled);
       check(!same.changed() && same.refusal() == null, "the bundled file itself needs nothing");
    }
 
    private static void history() throws Exception {
-      for (String name : List.of("initial", "1.2.0", "1.3.1")) {
+      for (String name : List.of("initial", "1.2.0", "1.3.1", "1.9.1")) {
          String old = Files.readString(Path.of("tools/check/fixtures/config-history/" + name + ".yaml"), StandardCharsets.UTF_8);
          ConfigMigrator.Result result = ConfigMigrator.migrate(old, bundled);
-         check(result.changed() && result.refusal() == null && result.fromVersion() == 1 && result.toVersion() == 2,
-            name + ": brought from version 1 to 2 (added " + result.added() + ")");
+         check(result.changed() && result.refusal() == null && result.fromVersion() == (name.equals("1.9.1") ? 2 : 1) && result.toVersion() == 3,
+            name + ": brought from version " + result.fromVersion() + " to 3 (added " + result.added() + ")");
          check(missing(result.text()).isEmpty(), name + ": every bundled setting is now in the file " + missing(result.text()));
          check(sameValues(old, result.text()), name + ": every value it had is unchanged");
          check(result.text().startsWith(old.substring(0, old.indexOf('\n'))), name + ": its own first lines stay first");
@@ -59,10 +59,19 @@ public final class ConfigMigrationCheck {
       }
       String initial = Files.readString(Path.of("tools/check/fixtures/config-history/initial.yaml"), StandardCharsets.UTF_8);
       ConfigMigrator.Result result = ConfigMigrator.migrate(initial, bundled);
-      check(result.added().equals(List.of("config-version", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
+      check(result.added().equals(List.of("config-version", "integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
+         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
          "the first release's file gets exactly what it lacks, outermost keys only: " + result.added());
       check(result.text().contains("# Weditor without a port") || result.text().contains("Weditor without a port"),
          "a new setting arrives with the comment that explains it");
+      String last = Files.readString(Path.of("tools/check/fixtures/config-history/1.9.1.yaml"), StandardCharsets.UTF_8);
+      ConfigMigrator.Result switches = ConfigMigrator.migrate(last, bundled);
+      check(switches.added().equals(List.of("integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
+         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans")),
+         "a file from 1.9.1 gets the switch of every other integration and nothing else: " + switches.added());
+      ConfigMigrator.Result kept = ConfigMigrator.migrate(last.replace("  veloauth: auto\n", "  veloauth: off\n  luckperms: off\n"), bundled);
+      check(kept.refusal() == null && kept.text().contains("  veloauth: off\n  luckperms: off\n") && !kept.added().contains("integrations.luckperms") && !kept.text().contains("luckperms: auto"),
+         "a switch the owner had already written stays as it was: " + kept.added());
    }
 
    private static void placement() throws Exception {
@@ -73,7 +82,7 @@ public final class ConfigMigrationCheck {
       int proxies = text.indexOf("trusted-proxies:");
       check(insecure > 0 && insecure < relay && relay < proxies, "relay goes after allow-insecure-http and before trusted-proxies, as in the bundled file");
       check(text.contains("    relay:\n      enabled: true\n      url: \"\""), "and keeps its own children, indented under it");
-      int version = text.indexOf("config-version: 2");
+      int version = text.indexOf("config-version: 3");
       int language = text.indexOf("\nlanguage:");
       check(version > 0 && version < language, "config-version goes before the first section");
       check(text.contains("\n\nlanguage:"), "with a blank line between it and the first section");
@@ -125,9 +134,9 @@ public final class ConfigMigrationCheck {
       String out = ConfigMigrator.migrate(crlf, bundled).text();
       check(out.contains("\r\n") && !out.replace("\r\n", "").contains("\n"), "Windows line endings stay Windows line endings");
 
-      String versioned = bundled.replace("config-version: 2", "config-version: 1");
+      String versioned = bundled.replace("config-version: 3", "config-version: 1");
       ConfigMigrator.Result bumped = ConfigMigrator.migrate(versioned, bundled);
-      check(bumped.changed() && bumped.text().contains("config-version: 2") && bumped.added().isEmpty(), "an older config-version is raised");
+      check(bumped.changed() && bumped.text().contains("config-version: 3") && bumped.added().isEmpty(), "an older config-version is raised");
    }
 
    private static void migrations() throws Exception {

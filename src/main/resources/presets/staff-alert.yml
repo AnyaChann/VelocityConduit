@@ -13,8 +13,8 @@ preset:
       default: ALERT
 
 commands:
-  alert:
+  announce:
     type: broadcast
-    command: /alert [message:greedy_string]
+    command: /announce [message:greedy_string]
     permission: ${permission}
     message: <dark_gray>[<aqua>${tag}</aqua>]</dark_gray> <white>%message%

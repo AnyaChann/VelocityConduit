@@ -445,38 +445,45 @@ public class M1Check {
    private static void shippedDefaults() throws Exception {
       try (InputStream stream = M1Check.class.getResourceAsStream("/default-commands.yaml")) {
          check(stream != null, "default-commands.yaml is on the classpath");
-         if (stream == null) {
-            return;
+         if (stream != null) {
+            everyCommandLoads("default-commands.yaml", stream.readAllBytes());
          }
+      }
 
-         YamlDocument document = YamlDocument.create(stream);
-         Section commands = document.getSection("commands");
-         for (Object key : commands.getKeys()) {
-            Problems problems = new Problems();
-            BaseCommand command = CommandFactory.create(String.valueOf(key), commands.getSection(String.valueOf(key)), "default > " + key, problems);
-            check(command != null && !problems.hasErrors(), "default-commands.yaml: '" + key + "' loads without errors " + describe(problems));
-         }
+      // The longer example file a server from 1.9.1 or before still has.
+      byte[] examples = java.nio.file.Files.readAllBytes(java.nio.file.Path.of("tools/check/fixtures/example-commands.yaml"));
+      everyCommandLoads("example-commands.yaml", examples);
+      Section commands = YamlDocument.create(new java.io.ByteArrayInputStream(examples)).getSection("commands");
+      check(commands.contains("info") && commands.getSection("info").contains("subcommands"), "example-commands.yaml has a subcommands example");
 
-         // Shipped switched off is not enough: every example must also work once an admin switches it on.
-         for (Object key : commands.getKeys()) {
-            Section copy = YamlDocument.create(M1Check.class.getResourceAsStream("/default-commands.yaml")).getSection("commands." + key);
-            copy.set("enabled", true);
-            Problems enabled = new Problems();
-            BaseCommand on = CommandFactory.create(String.valueOf(key), copy, "default > " + key, enabled);
-            List<BaseCommand> children = CommandFactory.createSubcommands(copy, "default > " + key, enabled);
-            check(on != null && enabled.size() == 0, "default-commands.yaml: '" + key + "' is valid when enabled, with no warnings " + describe(enabled));
-            if (copy.contains("subcommands")) {
-               check(children.size() == copy.getSection("subcommands").getKeys().size(), "default-commands.yaml: every subcommand of '" + key + "' loads");
-            }
-         }
-         check(commands.contains("info") && commands.getSection("info").contains("subcommands"), "default-commands.yaml has a subcommands example");
+      check(commands.contains("welcomedemo"), "example-commands.yaml has the welcomedemo example");
+      Section demo = commands.getSection("welcomedemo");
+      demo.set("enabled", true);
+      Problems problems = new Problems();
+      BaseCommand command = CommandFactory.create("welcomedemo", demo, "default > welcomedemo", problems);
+      check(command instanceof SequenceCommand && problems.size() == 0, "example-commands.yaml: welcomedemo is valid when enabled, with no warnings " + describe(problems));
+   }
 
-         check(commands.contains("welcomedemo"), "default-commands.yaml has the welcomedemo example");
-         Section demo = commands.getSection("welcomedemo");
-         demo.set("enabled", true);
+   private static void everyCommandLoads(String file, byte[] text) throws Exception {
+      YamlDocument document = YamlDocument.create(new java.io.ByteArrayInputStream(text));
+      Section commands = document.getSection("commands");
+      for (Object key : commands.getKeys()) {
          Problems problems = new Problems();
-         BaseCommand command = CommandFactory.create("welcomedemo", demo, "default > welcomedemo", problems);
-         check(command instanceof SequenceCommand && problems.size() == 0, "default-commands.yaml: welcomedemo is valid when enabled, with no warnings " + describe(problems));
+         BaseCommand command = CommandFactory.create(String.valueOf(key), commands.getSection(String.valueOf(key)), "default > " + key, problems);
+         check(command != null && !problems.hasErrors(), file + ": '" + key + "' loads without errors " + describe(problems));
+      }
+
+      // Shipped switched off is not enough: every example must also work once an admin switches it on.
+      for (Object key : commands.getKeys()) {
+         Section copy = YamlDocument.create(new java.io.ByteArrayInputStream(text)).getSection("commands." + key);
+         copy.set("enabled", true);
+         Problems enabled = new Problems();
+         BaseCommand on = CommandFactory.create(String.valueOf(key), copy, "default > " + key, enabled);
+         List<BaseCommand> children = CommandFactory.createSubcommands(copy, "default > " + key, enabled);
+         check(on != null && enabled.size() == 0, file + ": '" + key + "' is valid when enabled, with no warnings " + describe(enabled));
+         if (copy.contains("subcommands")) {
+            check(children.size() == copy.getSection("subcommands").getKeys().size(), file + ": every subcommand of '" + key + "' loads");
+         }
       }
    }
 

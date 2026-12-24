@@ -13,7 +13,7 @@ preset:
       default: 10s
 
 triggers:
-  switch-notice:
+  server-notice:
     on: server_switch
     cooldown: ${cooldown}
     actions:

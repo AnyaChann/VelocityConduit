@@ -13,9 +13,9 @@ preset:
       default: No spam and no advertising.
 
 commands:
-  rules:
+  rulebook:
     type: message_self
-    command: /rules
+    command: /rulebook
     message: <gold>/${name} general</gold> <dark_gray>·</dark_gray> <gold>/${name} chat</gold>
     subcommands:
       general:

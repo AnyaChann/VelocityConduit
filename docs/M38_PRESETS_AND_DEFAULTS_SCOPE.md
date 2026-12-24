@@ -1,8 +1,8 @@
 # M38 — Presets, new default files, more plugins, and Claude's own pick: Scope
 
 **Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
-The owner approved the preset mockup the same day, and **M38b is built** (section 5.5), not yet released.
-M38a, M38d and M38c are not started. Section 8 was handed to Claude by the owner
+The owner approved the preset mockup the same day, and **M38b is built** (section 5.5) and so is
+**M38a** (end of section 4), neither released yet. M38d and M38c are not started. Section 8 was handed to Claude by the owner
 ("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
@@ -93,6 +93,20 @@ event is either used in a default file or a bundled preset, or is on a short lis
 (`transfer`, for example, needs a second network). New vocabulary has to go to one or the other, so the examples cannot
 fall behind unnoticed again.
 
+**As built, 2026-12-24.** What differs from the text above, and why:
+
+- **The Wiki counts too.** The check accepts what is shown on the *Worked examples* page (which the checks also load), not
+  only the default files and presets. Otherwise twenty-one things would have needed an excuse or a preset nobody asked for.
+  Eight are excused, each with its reason.
+- **Two examples moved to the Wiki, not into a preset:** the demonstration of every effect (`welcomedemo`) and the command
+  that runs other commands (`commandshowcase`). They show how something works; nobody would add them as they are.
+- **Seven presets suggest another name,** because a fresh install already has `lobby`, `discord`, `rules`, `alert`,
+  `welcome`, `switch-notice` and `restart-warning`: they now offer `/survival`, `/store`, `/rulebook`, `/announce`,
+  `first-welcome`, `server-notice` and `restart-notice`. The check keeps the two apart.
+- **The earlier files are kept as fixtures** (`tools/check/fixtures/example-*.yaml`). Every server installed before has
+  them, so the checks go on loading and editing them. The mock shows them too; `VC_MOCK_FRESH=1` shows a new server.
+- Servers that already have the old `/showcase` keep it, and it still writes to everyone. The changelog says how to change it.
+
 ## 5. M38b — Presets
 
 ### 5.1 What a preset is
@@ -137,7 +151,7 @@ triggers:
 
 | Group | Presets |
 |---|---|
-| Commands | Server shortcut (`/lobby`), Link (`/discord`), Rules with subcommands, Staff alert, Staff chat, Private message |
+| Commands | Server shortcut (`/survival`), Link (`/store`), Rules with subcommands, Staff alert, Staff chat, Private message |
 | Welcome | First-join welcome, Welcome after login (choose the login plugin), Welcome journey (a chain of five) |
 | Every day | Join and leave messages, Server-switch notice, Reminder for one server, Announcement every so often, Visit counter with a reward |
 | Upkeep | Restart warning, Tell staff when a player is kicked, Message when the proxy has started |

@@ -82,21 +82,21 @@ waitForServer(function () { (async () => {
   await page.goto(base + '/dev-login');
   await page.waitForSelector('#list li, #list .item, #list button', { timeout: 8000 }).catch(() => {});
 
-  // The mock shows the examples a fresh install has: its commands/default.yaml and triggers/default.yaml are the shipped
-  // default-commands.yaml and default-triggers.yaml, read with tools/check/example-yaml.cjs. That reader gets the same
-  // data from the editor's format and from the older hand-written copy, so it reads both styles the way the plugin does.
+  // The mock's commands/default.yaml and triggers/default.yaml are the longer example files of the releases up to 1.9.1,
+  // read with tools/check/example-yaml.cjs. That reader gets the same data from the editor's format and from the older
+  // hand-written copy, so it reads both styles the way the plugin does.
   {
     const { parseExampleYaml } = require(path.join(root, 'tools', 'check', 'example-yaml.cjs'));
     const read = file => parseExampleYaml(fs.readFileSync(path.join(root, file), 'utf8'));
     const bothStyles = ['commands', 'triggers'].every(kind =>
-      JSON.stringify(read('src/main/resources/default-' + kind + '.yaml')) === JSON.stringify(read('tools/check/fixtures/handwritten-default-' + kind + '.yaml')));
+      JSON.stringify(read('tools/check/fixtures/example-' + kind + '.yaml')) === JSON.stringify(read('tools/check/fixtures/handwritten-default-' + kind + '.yaml')));
     check(bothStyles, 'the example reader gets the same data from the editor\'s format and from the hand-written style');
-    const shipped = { commands: Object.keys(read('src/main/resources/default-commands.yaml').commands), triggers: Object.keys(read('src/main/resources/default-triggers.yaml').triggers) };
+    const shipped = { commands: Object.keys(read('tools/check/fixtures/example-commands.yaml').commands), triggers: Object.keys(read('tools/check/fixtures/example-triggers.yaml').triggers) };
     const listed = await page.evaluate(async () => ({
       commands: (await api('/api/commands?pageSize=200')).items.filter(i => i.file === 'commands/default.yaml').map(i => i.name),
       triggers: (await api('/api/triggers?pageSize=200')).items.filter(i => i.file === 'triggers/default.yaml').map(i => i.name) }));
     check(JSON.stringify(listed) === JSON.stringify(shipped) && shipped.commands.length >= 7 && shipped.triggers.length >= 16,
-      'the mock\'s default.yaml files hold the shipped examples, in their order', JSON.stringify({ listed, shipped }));
+      'the mock\'s default.yaml files hold the examples of the fixture, in their order', JSON.stringify({ listed, shipped }));
   }
 
   async function open(name) {

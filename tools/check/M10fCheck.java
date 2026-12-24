@@ -221,8 +221,8 @@ public class M10fCheck {
       Path dir = Files.createTempDirectory("m10f-check");
       Files.createDirectories(dir.resolve("commands"));
       Files.createDirectories(dir.resolve("triggers"));
-      Files.writeString(dir.resolve("commands/default.yaml"), resource("/default-commands.yaml"), StandardCharsets.UTF_8);
-      Files.writeString(dir.resolve("triggers/default.yaml"), resource("/default-triggers.yaml"), StandardCharsets.UTF_8);
+      Files.writeString(dir.resolve("commands/default.yaml"), Files.readString(Path.of("tools/check/fixtures/example-commands.yaml"), StandardCharsets.UTF_8), StandardCharsets.UTF_8);
+      Files.writeString(dir.resolve("triggers/default.yaml"), Files.readString(Path.of("tools/check/fixtures/example-triggers.yaml"), StandardCharsets.UTF_8), StandardCharsets.UTF_8);
       return dir;
    }
 

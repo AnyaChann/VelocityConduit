@@ -4101,18 +4101,18 @@ preset:
     plugins: "Cùng plugin khác"
   server-shortcut:
     name: "Lối tắt tới server"
-    description: "Một lệnh như /lobby đưa người chơi tới một server."
+    description: "Một lệnh như /survival đưa người chơi tới một server."
     server:
       label: "Server nào?"
     message:
       label: "Nói gì khi chuyển"
-      default: "<gray>Đang đưa bạn về sảnh…"
+      default: "<gray>Đang chuyển bạn sang server khác…"
   link:
     name: "Đường dẫn"
-    description: "Trả lời bằng một đường dẫn bấm được: Discord, cửa hàng, bản đồ, trang vote."
+    description: "Trả lời bằng một đường dẫn bấm được: cửa hàng, bản đồ, trang vote, Discord."
     label:
       label: "Chữ hiển thị"
-      default: "Vào Discord của chúng tôi"
+      default: "Ghé cửa hàng của chúng tôi"
     url:
       label: "Địa chỉ"
   rules:

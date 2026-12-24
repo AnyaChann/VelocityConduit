@@ -14,7 +14,7 @@ preset:
       default: 5m
 
 triggers:
-  restart-warning:
+  restart-notice:
     on: schedule
     at: ${at}
     actions:

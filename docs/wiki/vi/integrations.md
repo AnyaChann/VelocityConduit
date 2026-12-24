@@ -182,8 +182,15 @@ message: "Sảnh: %proxy_server_online:lobby% người chơi, bạn đang chơi 
 ```yaml
 integrations:
   veloauth: auto          # auto hoặc off
+  luckperms: auto
+  bedrock: auto           # Floodgate hoặc Geyser
+  miniplaceholders: auto
+  maintenance: auto
+  limboauth: auto
+  authmevelocity: auto
+  libertybans: auto
   call-timeout: 1s
   failure-threshold: 20
 ```
 
-Xem tài liệu tham chiếu cấu hình để biết các giới hạn. Thay đổi `veloauth` cần khởi động lại proxy; hai giá trị còn lại có hiệu lực sau khi tải lại (`/velocityconduit reload`).
+Xem tài liệu tham chiếu cấu hình để biết các giới hạn. Bật hoặc tắt một plugin cần khởi động lại proxy; `call-timeout` và `failure-threshold` có hiệu lực sau khi tải lại (`/velocityconduit reload`). Dòng nào không có thì được coi là `auto`.

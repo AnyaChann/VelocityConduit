@@ -3,7 +3,8 @@
 // M38 browser acceptance (optional tool, like web-m16-acceptance.cjs): drives the preset screens of the real Weditor page
 // in a real Chromium against the dev mock server. Covers Add from a preset, every built-in preset, name clashes, the
 // console code, Save as preset for a definition and a file, presets of your own, and an uploaded preset, at a laptop's
-// 150% scale, on a phone and on a wide screen, in both languages and themes.
+// 150% scale, on a phone and on a wide screen, in both languages and themes. The run "fresh" shows a new server, with
+// nothing but the default files the plugin ships (M38a).
 //
 // It is NOT a substitute for a run against the real plugin on a real Velocity proxy.
 //
@@ -32,7 +33,8 @@ var RUNS = {
   desk: { width: 1440, height: 900, locale: "en", theme: "dark", all: true },
   phone: { width: 390, height: 844, locale: "vi", theme: "dark", touch: true },
   small: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana", all: true },
-  wide: { width: 1920, height: 1080, locale: "en", theme: "light" }
+  wide: { width: 1920, height: 1080, locale: "en", theme: "light" },
+  fresh: { width: 1280, height: 720, locale: "vi", theme: "light", fresh: true }
 };
 var wanted = (process.env.VC_M38_RUNS || Object.keys(RUNS).join(",")).split(",");
 var results = [];
@@ -42,8 +44,8 @@ function check(ok, name, extra) {
   console.log((ok ? "PASS " : "FAIL ") + name + (extra && !ok ? "  -> " + extra : ""));
 }
 
-function startServer(port) {
-  var server = cp.spawn(process.execPath, [path.join(root, "src", "main", "resources", "web", "mock-server.js"), String(port)], { stdio: "ignore" });
+function startServer(port, env) {
+  var server = cp.spawn(process.execPath, [path.join(root, "src", "main", "resources", "web", "mock-server.js"), String(port)], { stdio: "ignore", env: Object.assign({}, process.env, env) });
   process.on("exit", function () { try { server.kill(); } catch (e) { /* already gone */ } });
   return new Promise(function (resolve, reject) {
     (function wait(left) {
@@ -348,10 +350,60 @@ async function run(id, port) {
   server.kill();
 }
 
+// M38a: a new server. Every default opens and reads well, and no preset has to look for another name.
+async function runFresh(id, port) {
+  var how = RUNS[id], base = "http://localhost:" + port, errors = [];
+  var server = await startServer(port, { VC_MOCK_FRESH: "1" });
+  var browser = await playwright.chromium.launch();
+  var context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: how.width, height: how.height }, deviceScaleFactor: 1.5 });
+  await context.addInitScript(function (set) { localStorage.setItem("vc-weditor-locale", set[0]); localStorage.setItem("vc-weditor-theme", set[1]); }, [how.locale, how.theme]);
+  var page = await context.newPage();
+  page.on("pageerror", function (e) { errors.push(String(e)); });
+  page.on("console", function (m) { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) errors.push(m.text()); });
+  function say(ok, name, extra) { check(ok, id + ": " + name, extra === undefined ? "" : JSON.stringify(extra).slice(0, 600)); }
+  try {
+    await page.goto(base + "/dev-login");
+    await page.waitForSelector("#list .row-name", { timeout: 10000 });
+    var expected = { commands: ["showcase", "lobby", "discord", "rules", "alert"], triggers: ["welcome", "switch-notice", "rules-reminder", "restart-warning"] };
+    for (var kind of ["commands", "triggers"]) {
+      await page.click('.tab[data-kind="' + kind + '"]');
+      await page.waitForFunction(function (name) { return Array.from(document.querySelectorAll("#list .row-name")).some(function (n) { return n.textContent.trim() === name; }); }, expected[kind][0], { timeout: 5000 });
+      for (var name of expected[kind]) {
+        await page.locator("#list").getByText(name, { exact: true }).first().click();
+        await page.waitForSelector('#detail h2:has-text("' + name + '")', { timeout: 5000 });
+        await page.waitForTimeout(150);
+        var faults = await page.evaluate(function () {
+          var out = [], detail = document.getElementById("detail");
+          if (document.documentElement.scrollWidth > innerWidth + 1) out.push("the page scrolls sideways");
+          if (/\b(ui|diag|preset)\.[a-z]+\.[A-Za-z.]+/.test(detail.textContent)) out.push("a text key is shown");
+          return out;
+        });
+        if (pictures) await page.screenshot({ path: path.join(pictures, id + "-" + kind + "-" + name + ".png") });
+        say(!faults.length, kind + "/" + name + " opens", faults);
+      }
+    }
+    var offers = await page.evaluate(async function () {
+      var list = (await api("/api/presets?lang=en")).presets, out = [];
+      for (var preset of list) {
+        var made = await api("/api/presets/preview", { method: "POST", body: { id: preset.id, own: false } });
+        out.push([preset.id, made.name]);
+      }
+      return out;
+    });
+    say(offers.length >= 22 && offers.every(function (o) { return o[1] && !/-\d+$/.test(o[1]); }), "every preset offers its own name, none a second choice", offers);
+  } catch (e) {
+    if (pictures) await page.screenshot({ path: path.join(pictures, id + "-stopped.png") }).catch(function () {});
+    say(false, "the run reached its end", String(e && e.message).split("\n").slice(0, 3).join(" "));
+  }
+  say(!errors.length, "no script errors", errors.slice(0, 3));
+  await browser.close();
+  server.kill();
+}
+
 (async function () {
   try { await (await playwright.chromium.launch()).close(); } catch (e) { skip("no Chromium for playwright (" + String(e.message).split("\n")[0] + ")"); }
   var port = 20400 + Math.floor(Math.random() * 400), queue = wanted.filter(function (id) { return RUNS[id]; });
-  async function worker() { while (queue.length) { var id = queue.shift(); await run(id, port++); } }
+  async function worker() { while (queue.length) { var id = queue.shift(); await (RUNS[id].fresh ? runFresh : run)(id, port++); } }
   await Promise.all([worker(), worker(), worker()]);
   var failed = results.filter(function (ok) { return !ok; }).length;
   console.log("\nM38 browser acceptance: " + (results.length - failed) + " passed, " + failed + " failed");

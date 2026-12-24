@@ -429,8 +429,8 @@ public class M8eCheck {
 
    private static void backwardCompat() throws Exception {
       Env env = env();
-      byte[] manualCommands = resource("/default-commands.yaml");
-      byte[] manualTriggers = resource("/default-triggers.yaml");
+      byte[] manualCommands = Files.readAllBytes(Path.of("tools/check/fixtures/example-commands.yaml"));
+      byte[] manualTriggers = Files.readAllBytes(Path.of("tools/check/fixtures/example-triggers.yaml"));
       writeBytes(env.dir().resolve("commands/manual.yml"), manualCommands);
       writeBytes(env.dir().resolve("triggers/manual.yml"), manualTriggers);
 

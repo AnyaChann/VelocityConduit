@@ -1,19 +1,19 @@
 preset:
   format: 1
   name: Link
-  description: "Answers with a link to click: Discord, store, map, vote page."
+  description: "Answers with a link to click: store, map, vote page, Discord."
   inputs:
     label:
       type: text
       label: Text to show
-      default: Join our Discord
+      default: Visit our store
     url:
       type: text
       label: Address
-      default: https://discord.gg/example
+      default: https://store.example.com
 
 commands:
-  discord:
+  store:
     type: message_self
-    command: /discord
+    command: /store
     message: "<aqua><click:open_url:'${url}'>${label}: <white><underlined>${url}</underlined></white></click>"

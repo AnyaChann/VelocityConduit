@@ -24,6 +24,55 @@ commands:
         message: "<gray>Nhập <white>/help</white> để bắt đầu."
 ```
 
+## Mọi hiệu ứng trong một lệnh
+
+Một [chuỗi hành động](command-types#sequence) lần lượt hiện tiêu đề, phát âm thanh, hiện chữ trên thanh hành động và [thanh boss](action-types#bossbar). Thời gian của tiêu đề tính bằng tick: 20 tick là một giây.
+
+```yaml
+commands:
+  effects:
+    type: sequence
+    command: /effects
+    actions:
+      - type: title
+        title: "<gold>Xin chào %player_name%"
+        subtitle: "<gray>Tiêu đề và dòng phụ"
+        fade-in: 10
+        stay: 70
+        fade-out: 20
+      - type: sound
+        sound: ui.toast.in
+      - delay: 3s
+      - type: actionbar
+        message: "<aqua>Ping: %player_ping% ms"
+      - type: bossbar
+        message: "<yellow>Thanh boss, hiện trong 8 giây"
+        color: yellow
+        overlay: progress
+        duration: 8s
+```
+
+## Một lệnh cho nhân viên, chạy hai lệnh khác
+
+Lệnh kiểu [console_command](command-types#console-command) chạy các bước theo thứ tự: bước đầu do console chạy trên proxy, bước sau do chính người chơi chạy trên server của họ. Bước của console có toàn quyền, nên hãy đặt một quyền chỉ nhân viên mới có.
+
+```yaml
+commands:
+  bring:
+    type: console_command
+    command: /bring [playerName:player] [serverName:word]
+    permission: network.staff
+    to-run:
+      1:
+        executes-on: console
+        runs-on: velocity
+        command: "send %playerName% %serverName%"
+      2:
+        executes-on: player
+        runs-on: backend
+        command: "/say %playerName% đang được chuyển tới %serverName%"
+```
+
 ## Hướng dẫn cho người mới, tiếp nối bằng trigger thứ hai
 
 Trigger đầu tiên chạy khi người chơi [vào mạng lần đầu](trigger-events#first-join), sau đó khởi chạy `show-rules`, một trigger lắng nghe [sự kiện chain](trigger-events#chain). Xem [Chuỗi trigger](chains).

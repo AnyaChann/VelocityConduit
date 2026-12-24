@@ -37,7 +37,7 @@ You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin ru
 | `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
 | `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
 
-The two `default.yaml` files are full of commented examples. All of them are switched off (`enabled: false`) except `/showcase`: type it in game to see the placeholders working. Read those comments and switch on what you like.
+The two `default.yaml` files hold a few short examples: `/lobby`, `/discord`, `/rules`, a staff `/alert`, a first-join welcome, a restart warning. All are switched off (`enabled: false`) except `/showcase`, which only answers the player who types it. Change what you like and switch it on, or press **Add** in Weditor for more than twenty ready-made ones.
 
 Other plugins are optional. When they are on the proxy, VelocityConduit reads them, and each one can be switched off in
 `config.yaml`:

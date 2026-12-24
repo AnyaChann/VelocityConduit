@@ -436,15 +436,21 @@ public class M13F3Check {
    }
 
    private static void shippedRoundTrip() throws Exception {
+      roundTrip(resource("default-commands.yaml"), resource("default-triggers.yaml"));
+      // the longer example files a server from 1.9.1 or before still has
+      roundTrip(Files.readAllBytes(Path.of("tools/check/fixtures/example-commands.yaml")), Files.readAllBytes(Path.of("tools/check/fixtures/example-triggers.yaml")));
+   }
+
+   private static void roundTrip(byte[] commandFile, byte[] triggerFile) throws Exception {
       Path dir = Files.createTempDirectory("m13f3-shipped");
       Files.createDirectories(dir.resolve("commands"));
       Files.createDirectories(dir.resolve("triggers"));
-      Files.write(dir.resolve("commands/default-commands.yaml"), resource("default-commands.yaml"));
-      Files.write(dir.resolve("triggers/default-triggers.yaml"), resource("default-triggers.yaml"));
+      Files.write(dir.resolve("commands/default-commands.yaml"), commandFile);
+      Files.write(dir.resolve("triggers/default-triggers.yaml"), triggerFile);
       EditorService service = service(dir);
       Fixture f = new Fixture(browser(dir, service), actor(EditorPermission.BROWSE, EditorPermission.EDIT));
 
-      YamlDocument commands = DraftDocuments.load(resource("default-commands.yaml"));
+      YamlDocument commands = DraftDocuments.load(commandFile);
       for (String name : commands.getSection("commands").getRoutesAsStrings(false)) {
          String type = String.valueOf(commands.get("commands." + name + ".type"));
          DraftSession session = f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, name, type, shown(f, name)).session();
@@ -456,7 +462,7 @@ public class M13F3Check {
          f.browser.cancel(f.editor);
       }
 
-      YamlDocument triggers = DraftDocuments.load(resource("default-triggers.yaml"));
+      YamlDocument triggers = DraftDocuments.load(triggerFile);
       for (String name : triggers.getSection("triggers").getRoutesAsStrings(false)) {
          TriggerEditor trigger = f.browser.trigger(f.editor, name);
          DraftSession session = trigger.session();

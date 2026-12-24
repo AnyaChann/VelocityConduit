@@ -25,7 +25,7 @@ import java.util.Map;
  * & apply and the backups showed a diff of every line. Now an edit changes only its own lines.
  *
  * <p>The hand-written copies kept in tools/check/fixtures (flow lists, double quotes, number keys) still load with no
- * errors or warnings and hold the same data, so YAML written by hand in that style keeps working. Needs no proxy.
+ * errors or warnings and hold the same data as the longer example files that shipped up to 1.9.1, so YAML written by hand in that style keeps working. Needs no proxy.
  *
  * <p>To put an edited example file back in the editor's format, run this check: when a file is not, it writes the
  * editor's version to a temporary file and prints where.
@@ -39,8 +39,9 @@ public final class DefaultsFormatCheck {
          editorFormat(kind);
       }
 
-      editOnlyChangesItsLines("commands", "commands.welcomedemo.actions");
-      editOnlyChangesItsLines("triggers", "triggers.leave-broadcast.actions");
+      editOnlyChangesItsLines("default-triggers.yaml", shipped("triggers"), "triggers.switch-notice.actions");
+      editOnlyChangesItsLines("example-commands.yaml", examples("commands"), "commands.welcomedemo.actions");
+      editOnlyChangesItsLines("example-triggers.yaml", examples("triggers"), "triggers.leave-broadcast.actions");
       handWrittenCommands();
       handWrittenTriggers();
       System.out.println("\n" + passed + " passed, " + failed + " failed");
@@ -62,8 +63,7 @@ public final class DefaultsFormatCheck {
 
    // What the editor does for a structural edit (ActionLists: the list set again with one entry more, then a dump):
    // only the new entry's lines appear, nothing else in the file moves.
-   private static void editOnlyChangesItsLines(String kind, String route) throws Exception {
-      String shipped = shipped(kind);
+   private static void editOnlyChangesItsLines(String file, String shipped, String route) throws Exception {
       YamlDocument document = DraftDocuments.load(shipped);
       List<Object> actions = new ArrayList<>(document.getList(route));
       Map<String, Object> added = new LinkedHashMap<>();
@@ -73,7 +73,7 @@ public final class DefaultsFormatCheck {
       document.set(route, actions);
       int[] changed = lineDiff(lines(shipped), lines(document.dump()));
       check(changed[0] == 0 && changed[1] == 2,
-         "default-" + kind + ".yaml: adding an action in the editor changes only its own 2 lines (removed " + changed[0] + ", added " + changed[1] + ")");
+         file + ": adding an action in the editor changes only its own 2 lines (removed " + changed[0] + ", added " + changed[1] + ")");
    }
 
    private static void handWrittenCommands() throws Exception {
@@ -95,7 +95,7 @@ public final class DefaultsFormatCheck {
 
       check(commands.getKeys().size() >= 7 && clean == commands.getKeys().size(),
          "the hand-written commands (flow lists, double quotes, number keys) all load with no errors or warnings (" + clean + " of " + commands.getKeys().size() + ")");
-      check(sameData(text, shipped("commands")), "the hand-written commands hold the same data as the shipped file in the editor's format");
+      check(sameData(text, examples("commands")), "the hand-written commands hold the same data as the example file in the editor's format");
    }
 
    private static void handWrittenTriggers() throws Exception {
@@ -111,7 +111,7 @@ public final class DefaultsFormatCheck {
       TriggerSet set = TriggerFactory.parse(List.of(new ConfigManager.Source("triggers/default.yaml", triggers)), problems);
       check(count >= 10 && set.all().size() == count && problems.size() == 0,
          "the hand-written triggers (flow lists, double quotes, a quoted time) all load with no errors or warnings (" + set.all().size() + " of " + count + ")" + (problems.size() == 0 ? "" : " " + problems.entries()));
-      check(sameData(text, shipped("triggers")), "the hand-written triggers hold the same data as the shipped file in the editor's format");
+      check(sameData(text, examples("triggers")), "the hand-written triggers hold the same data as the example file in the editor's format");
    }
 
    // The same data: the editor's serialisation of both, comments and blank lines aside (the shipped comments were
@@ -171,6 +171,11 @@ public final class DefaultsFormatCheck {
 
          return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
       }
+   }
+
+   // The longer example files that shipped up to 1.9.1 (M38a): servers installed before still have them.
+   private static String examples(String kind) throws Exception {
+      return Files.readString(Path.of("tools/check/fixtures/example-" + kind + ".yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
    }
 
    private static String fixture(String kind) throws Exception {

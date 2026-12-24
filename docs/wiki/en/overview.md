@@ -24,6 +24,15 @@ Commands and triggers each have their own draft, open side by side: a change to 
 
 Two exceptions are immediate: the **Enabled** switch of a definition, and creating, renaming or deleting a YAML file. Both still back up and reload on the server. A definition with console or backend actions (`console_command`, `kick`, `transfer`…) is not switched at once, on or off: Weditor shows the one-time command to confirm it in the console, the same way as saving such a draft.
 
+## What a new installation has
+
+A few short examples, all switched off except `/showcase`, which answers only the player who types it:
+
+- **Commands:** `/lobby` (also `/hub`), `/discord`, `/rules`, and `/alert` for staff.
+- **Triggers:** a welcome on the first join, a notice after changing server, a reminder of the rules and a restart warning.
+
+Open one, change the server, the address or the text to yours, and turn on **Enabled**. For anything else, press **Add** and choose a [preset](editor#presets), or copy one of the [worked examples](examples).
+
 ## Light and dark
 
 Weditor follows your system's light or dark setting. The button beside the language picker switches between **Automatic**, **Light** and **Dark**; a choice you make is remembered in this browser. Message previews keep the dark background of Minecraft chat in both, so colours look as they will in game.

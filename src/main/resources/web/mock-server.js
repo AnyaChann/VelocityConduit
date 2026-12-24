@@ -94,10 +94,14 @@ var store = {
       actions: [act("message", { message: "&c/%command% is disabled here" })] }
   }
 };
-// The examples a fresh install has: commands/default.yaml and triggers/default.yaml are the plugin's shipped
-// default-commands.yaml and default-triggers.yaml, read here with tools/check/example-yaml.cjs, so the mock shows what a
-// new server shows. The fixtures above stay in files of their own; the checks drive them.
-var EXAMPLE_SOURCE = path.join(__dirname, "..");
+// commands/default.yaml and triggers/default.yaml, read here with tools/check/example-yaml.cjs. They are the longer
+// example files a server from 1.9.1 or before has (tools/check/fixtures): they use more of the editor, and the checks
+// open them by name. VC_MOCK_FRESH=1 shows a new server instead: the two files the plugin ships now, and nothing else.
+var FRESH = process.env.VC_MOCK_FRESH === "1";
+var FIXTURES = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures");
+var EXAMPLES = { commands: FRESH ? path.join(__dirname, "..", "default-commands.yaml") : path.join(FIXTURES, "example-commands.yaml"),
+  triggers: FRESH ? path.join(__dirname, "..", "default-triggers.yaml") : path.join(FIXTURES, "example-triggers.yaml") };
+if (FRESH) { store.commands = {}; store.triggers = {}; }
 // Every field of a command that is plain text, whatever its type ("enabled" is the switch, not a field here).
 var COMMAND_FIELD_KEYS = CATALOGUE.commonCommandFields.concat.apply(CATALOGUE.commonCommandFields, CATALOGUE.commandTypes.map(function (type) { return type.fields; }))
   .filter(function (field) { return !isStructured(field) && field.key !== "enabled"; }).map(function (field) { return field.key; })
@@ -152,9 +156,9 @@ function exampleTrigger(raw) {
 (function loadShippedExamples() {
   try {
     var parseExampleYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs")).parseExampleYaml;
-    [["commands", "default-commands.yaml", exampleCommand], ["triggers", "default-triggers.yaml", exampleTrigger]].forEach(function (source) {
+    [["commands", EXAMPLES.commands, exampleCommand], ["triggers", EXAMPLES.triggers, exampleTrigger]].forEach(function (source) {
       var kind = source[0];
-      var parsed = parseExampleYaml(fs.readFileSync(path.join(EXAMPLE_SOURCE, source[1]), "utf8")) || {};
+      var parsed = parseExampleYaml(fs.readFileSync(source[1], "utf8")) || {};
       Object.keys(parsed[kind] || {}).forEach(function (name) {
         if (store[kind][name]) { console.warn("mock: the shipped example '" + name + "' has the name of a fixture; the fixture is kept"); return; }
         store[kind][name] = source[2](parsed[kind][name] || {});

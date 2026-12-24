@@ -441,13 +441,13 @@ public class M6bCheck {
       check(unknown.errors() == 0, "a bad scope on a trigger that has no use for it is only ignored " + describe(unknown));
    }
 
-   // ---------------------------------------------------------------- shipped files
+   // ---------------------------------------------------------------- the example files of the releases up to 1.9.1
 
    private static void shipped() throws Exception {
-      try (InputStream stream = M6bCheck.class.getResourceAsStream("/default-triggers.yaml")) {
+      try (InputStream stream = new java.io.FileInputStream("tools/check/fixtures/example-triggers.yaml")) {
          YamlDocument document = YamlDocument.create(stream);
          var triggers = document.getSection("triggers");
-         check(triggers.contains("announcement") && triggers.contains("restart-warning"), "default-triggers.yaml has the proxy interval and the schedule examples");
+         check(triggers.contains("announcement") && triggers.contains("restart-warning"), "the examples of the releases up to 1.9.1 have the proxy interval and the schedule examples");
          check(!triggers.getSection("announcement").getBoolean("enabled", true) && !triggers.getSection("restart-warning").getBoolean("enabled", true), "and they are switched off");
          triggers.getSection("announcement").set("enabled", true);
          triggers.getSection("restart-warning").set("enabled", true);

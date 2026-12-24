@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 /**
- * Pure-logic checks for M2: TriggerType, TriggerFactory (validation, filters), the shipped default-triggers.yaml and
+ * Pure-logic checks for M2: TriggerType, TriggerFactory (validation, filters), the shipped and the earlier example triggers and
  * JsonStateStore. Needs no proxy. Prints one line per check, exit code 1 on failure.
  */
 public class M2Check {
@@ -208,27 +208,32 @@ public class M2Check {
    private static void shippedDefaults() throws Exception {
       try (InputStream stream = M2Check.class.getResourceAsStream("/default-triggers.yaml")) {
          check(stream != null, "default-triggers.yaml is on the classpath");
-         if (stream == null) {
-            return;
+         if (stream != null) {
+            everyTriggerLoads("default-triggers.yaml", stream.readAllBytes(), 4);
          }
-
-         YamlDocument document = YamlDocument.create(stream);
-         Section triggers = document.getSection("triggers");
-         int count = 0;
-         for (Object key : triggers.getKeys()) {
-            triggers.getSection(String.valueOf(key)).set("enabled", true);
-            count++;
-         }
-
-         Problems problems = new Problems();
-         TriggerSet set = TriggerFactory.parse(List.of(new ConfigManager.Source("triggers/default.yaml", triggers)), problems);
-         check(count >= 10 && set.all().size() == count && problems.size() == 0, "default-triggers.yaml: all " + count + " examples are valid when enabled, with no warnings " + describe(problems));
-
-         Problems asShipped = new Problems();
-         YamlDocument shipped = YamlDocument.create(M2Check.class.getResourceAsStream("/default-triggers.yaml"));
-         TriggerSet shippedSet = TriggerFactory.parse(List.of(new ConfigManager.Source("triggers/default.yaml", shipped.getSection("triggers"))), asShipped);
-         check(shippedSet.all().isEmpty() && shippedSet.disabled() == count && shippedSet.skipped() == 0 && asShipped.size() == 0, "default-triggers.yaml: every example ships disabled and is valid " + describe(asShipped));
       }
+
+      // The longer example file a server from 1.9.1 or before still has.
+      everyTriggerLoads("example-triggers.yaml", Files.readAllBytes(Path.of("tools/check/fixtures/example-triggers.yaml")), 10);
+   }
+
+   private static void everyTriggerLoads(String file, byte[] text, int atLeast) throws Exception {
+      YamlDocument document = YamlDocument.create(new java.io.ByteArrayInputStream(text));
+      Section triggers = document.getSection("triggers");
+      int count = 0;
+      for (Object key : triggers.getKeys()) {
+         triggers.getSection(String.valueOf(key)).set("enabled", true);
+         count++;
+      }
+
+      Problems problems = new Problems();
+      TriggerSet set = TriggerFactory.parse(List.of(new ConfigManager.Source("triggers/default.yaml", triggers)), problems);
+      check(count >= atLeast && set.all().size() == count && problems.size() == 0, file + ": all " + count + " examples are valid when enabled, with no warnings " + describe(problems));
+
+      Problems asShipped = new Problems();
+      YamlDocument shipped = YamlDocument.create(new java.io.ByteArrayInputStream(text));
+      TriggerSet shippedSet = TriggerFactory.parse(List.of(new ConfigManager.Source("triggers/default.yaml", shipped.getSection("triggers"))), asShipped);
+      check(shippedSet.all().isEmpty() && shippedSet.disabled() == count && shippedSet.skipped() == 0 && asShipped.size() == 0, file + ": every example ships disabled and is valid " + describe(asShipped));
    }
 
    // ---------------------------------------------------------------- JsonStateStore

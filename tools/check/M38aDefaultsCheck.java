@@ -1,0 +1,201 @@
+import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.editor.DraftDocuments;
+import com.bachcter.velocityconduit.editor.DraftTarget;
+import com.bachcter.velocityconduit.editor.PresetFile;
+import com.bachcter.velocityconduit.integration.Integration;
+import com.bachcter.velocityconduit.integration.IntegrationManager;
+import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
+import dev.dejvokep.boostedyaml.YamlDocument;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * M38a checks: what a fresh install gets. Nothing that ships switched on can reach another player; every command type,
+ * action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is listed here with
+ * the reason why not; no preset suggests a name the default files already use; config.yaml has the switch of every integration.
+ */
+public final class M38aDefaultsCheck {
+   private static int passed;
+   private static int failed;
+
+   /** What the default files, the presets and the Wiki's worked examples do not show, and why. New vocabulary goes into one of them, or here. */
+   private static final Map<String, String> NOT_SHOWN = new TreeMap<>(Map.ofEntries(
+      Map.entry("action clear_title", "only useful together with a title of another plugin"),
+      Map.entry("action kick", "disconnects a player; not something to switch on by accident"),
+      Map.entry("action player_command", "the alias type does the same for a command, and it depends on the backend's commands"),
+      Map.entry("action transfer", "needs a second network that accepts transfers"),
+      Map.entry("event brand_received", "for finding out about clients; there is nothing to show the player"),
+      Map.entry("event locale_change", "for servers with their own translations"),
+      Map.entry("event proxy_reload", "fires on Velocity's own reload, which few networks use"),
+      Map.entry("event proxy_shutdown", "players are already leaving; it needs a command of another plugin to be useful")
+   ));
+
+   /** Command types and actions that only the player who sets them off notices. */
+   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "delay", "message", "title", "actionbar", "bossbar", "sound");
+
+   private static final Set<String> USED = new TreeSet<>();
+
+   public static void main(String[] args) throws Exception {
+      Section commands = document("/default-commands.yaml").getSection("commands");
+      Section triggers = document("/default-triggers.yaml").getSection("triggers");
+      Set<String> commandNames = names(commands);
+      Set<String> triggerNames = names(triggers);
+
+      System.out.println("-- the default files");
+      check(commandNames.equals(Set.of("showcase", "lobby", "discord", "rules", "alert")), "commands/default.yaml: showcase, lobby, discord, rules and alert " + commandNames);
+      check(triggerNames.equals(Set.of("welcome", "switch-notice", "rules-reminder", "restart-warning")), "triggers/default.yaml: welcome, switch-notice, rules-reminder and restart-warning " + triggerNames);
+      check(enabled(commands).equals(List.of("showcase")), "only /showcase is switched on " + enabled(commands));
+      check(enabled(triggers).isEmpty(), "no trigger is switched on " + enabled(triggers));
+      List<String> reaching = new ArrayList<>();
+      for (String name : enabled(commands)) {
+         Map<String, Object> body = plain(commands.getSection(name));
+         Set<String> inside = new TreeSet<>();
+         collect(body, "type", inside);
+         inside.removeAll(SELF_ONLY);
+         if (!inside.isEmpty()) reaching.add(name + " " + inside);
+      }
+      check(reaching.isEmpty(), "nothing that is switched on can reach another player, run a command or change anything " + reaching);
+      check(!triggers.getSection("restart-warning").contains("timezone"), "restart-warning follows the proxy's own clock");
+      check(String.valueOf(triggers.get("rules-reminder.actions")).contains("/rules") && commandNames.contains("rules"), "rules-reminder points to a command that is there");
+
+      System.out.println("-- everything is shown somewhere");
+      RegistrySet registries = RegistrySet.builtIns().build();
+      gather(DraftTarget.Kind.COMMAND, plain(commands));
+      gather(DraftTarget.Kind.TRIGGER, plain(triggers));
+      int presets = 0;
+      List<String> clashes = new ArrayList<>();
+      for (Object ids : plain(document("/presets/index.yml")).values()) {
+         for (Object id : (Collection<?>) ids) {
+            PresetFile file = PresetFile.read(bytes("/presets/" + id + ".yml"), id + ".yml");
+            presets++;
+            for (PresetFile.Input input : file.inputs()) {
+               if (input.type() == PresetFile.InputType.CHOICE) input.options().forEach(option -> USED.add("event " + option.value()));
+            }
+            String base = !file.base().isEmpty() ? file.base() : file.parts().size() == 1 ? file.parts().get(0).part() : String.valueOf(id);
+            for (PresetFile.Filled filled : file.fill(Map.of(), base)) {
+               gather(filled.kind(), Map.of(filled.name(), filled.body()));
+               if ((filled.kind() == DraftTarget.Kind.COMMAND ? commandNames : triggerNames).contains(filled.name().toLowerCase(Locale.ROOT))) clashes.add(id + " makes " + filled.name());
+            }
+         }
+      }
+      check(presets >= 22 && clashes.isEmpty(), "none of the " + presets + " presets suggests a name the default files use " + clashes);
+
+      Matcher blocks = Pattern.compile("```yaml\\R(.*?)```", Pattern.DOTALL).matcher(Files.readString(Path.of("docs/wiki/en/examples.md"), StandardCharsets.UTF_8));
+      while (blocks.find()) {
+         YamlDocument example = DraftDocuments.load(blocks.group(1));
+         if (example.contains("commands")) gather(DraftTarget.Kind.COMMAND, plain(example.getSection("commands")));
+         if (example.contains("triggers")) gather(DraftTarget.Kind.TRIGGER, plain(example.getSection("triggers")));
+      }
+
+      Set<String> wanted = new TreeSet<>();
+      registries.commands().ids().forEach(id -> wanted.add("command " + id));
+      for (ActionTypeRegistry.Scope scope : ActionTypeRegistry.Scope.values()) registries.actions().types(scope).forEach(id -> wanted.add("action " + id));
+      TriggerEventRegistry.builder().addCore().build().ids().forEach(id -> wanted.add("event " + id));
+      Set<String> missing = new TreeSet<>(wanted);
+      missing.removeAll(USED);
+      missing.removeAll(NOT_SHOWN.keySet());
+      check(wanted.size() >= 35 && missing.isEmpty(), "every command type, action and core event (" + wanted.size() + ") is in a default file, a preset or the worked examples, or is excused here " + missing);
+      Set<String> stale = new TreeSet<>(NOT_SHOWN.keySet());
+      stale.removeIf(id -> wanted.contains(id) && !USED.contains(id));
+      check(stale.isEmpty(), "nothing is excused that is shown, or that does not exist " + stale);
+
+      System.out.println("-- config.yaml");
+      Section switches = document("/config.yaml").getSection("integrations");
+      List<String> unlisted = new ArrayList<>();
+      List<String> all = new ArrayList<>(List.of("veloauth"));
+      IntegrationManager.pluginIntegrations().stream().map(Integration::id).forEach(all::add);
+      for (String id : all) if (!"auto".equals(String.valueOf(switches.get(id)))) unlisted.add(id);
+      check(all.size() >= 8 && unlisted.isEmpty(), "each of the " + all.size() + " integrations with another plugin has its switch, on auto " + unlisted);
+
+      System.out.println("\n" + passed + " passed, " + failed + " failed");
+      System.exit(failed == 0 ? 0 : 1);
+   }
+
+   private static void gather(DraftTarget.Kind kind, Map<String, ?> definitions) {
+      for (Object body : definitions.values()) {
+         Map<?, ?> map = (Map<?, ?>) body;
+         if (kind == DraftTarget.Kind.COMMAND) {
+            if (map.get("type") != null) USED.add("command " + map.get("type"));
+         } else {
+            Object on = map.get("on");
+            (on instanceof Collection<?> list ? list : List.of(String.valueOf(on))).forEach(event -> USED.add("event " + event));
+         }
+         for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (kind == DraftTarget.Kind.COMMAND && "subcommands".equals(entry.getKey())) {
+               for (Object child : ((Map<?, ?>) entry.getValue()).values()) USED.add("command " + ((Map<?, ?>) child).get("type"));
+            } else if (entry.getValue() instanceof Collection<?>) {
+               Set<String> types = new TreeSet<>();
+               collect(entry.getValue(), "type", types);
+               types.forEach(type -> USED.add("action " + type));
+               Set<String> delays = new TreeSet<>();
+               collect(entry.getValue(), "delay", delays);
+               if (!delays.isEmpty()) USED.add("action delay");
+            }
+         }
+      }
+   }
+
+   /** The values of {@code key}, at any depth. */
+   private static void collect(Object value, String key, Set<String> into) {
+      if (value instanceof Map<?, ?> map) {
+         if (map.get(key) != null && !(map.get(key) instanceof Map<?, ?>)) into.add(String.valueOf(map.get(key)));
+         map.values().forEach(child -> collect(child, key, into));
+      } else if (value instanceof Collection<?> list) {
+         list.forEach(child -> collect(child, key, into));
+      }
+   }
+
+   /** The section as plain maps and lists. */
+   private static Map<String, Object> plain(Section section) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      for (String key : section.getRoutesAsStrings(false)) {
+         Object value = section.get(key);
+         out.put(key, value instanceof Section child ? plain(child) : value);
+      }
+      return out;
+   }
+
+   private static Set<String> names(Section section) {
+      return new TreeSet<>(section.getRoutesAsStrings(false));
+   }
+
+   private static List<String> enabled(Section section) {
+      return section.getRoutesAsStrings(false).stream().filter(name -> section.getSection(name).getBoolean("enabled", true)).sorted().toList();
+   }
+
+   private static YamlDocument document(String resource) throws Exception {
+      return DraftDocuments.load(bytes(resource));
+   }
+
+   private static byte[] bytes(String resource) throws Exception {
+      try (InputStream in = M38aDefaultsCheck.class.getResourceAsStream(resource)) {
+         if (in == null) throw new IllegalStateException(resource + " is not on the classpath");
+         return in.readAllBytes();
+      }
+   }
+
+   private static void check(boolean condition, String name) {
+      if (condition) {
+         passed++;
+         System.out.println("  ok    " + name);
+      } else {
+         failed++;
+         System.out.println("  FAIL  " + name);
+      }
+   }
+}

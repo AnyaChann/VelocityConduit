@@ -17,7 +17,7 @@ preset:
       default: 3s
 
 triggers:
-  welcome:
+  first-welcome:
     on: first_join
     actions:
       - type: title

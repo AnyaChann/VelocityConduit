@@ -181,8 +181,15 @@ message: "Lobby: %proxy_server_online:lobby% online, you play on %proxy_client_b
 ```yaml
 integrations:
   veloauth: auto          # auto or off
+  luckperms: auto
+  bedrock: auto           # Floodgate or Geyser
+  miniplaceholders: auto
+  maintenance: auto
+  limboauth: auto
+  authmevelocity: auto
+  libertybans: auto
   call-timeout: 1s
   failure-threshold: 20
 ```
 
-See the configuration reference for the limits. Changing `veloauth` needs a restart; the other two apply on reload.
+See the configuration reference for the limits. Switching a plugin on or off needs a restart; `call-timeout` and `failure-threshold` apply on reload. A line that is missing counts as `auto`.

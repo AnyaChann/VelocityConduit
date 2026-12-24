@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-M38, for 1.10.0. So far M38b, presets. Your files are read and written as before.
+M38, for 1.10.0. So far M38b, presets, and M38a, new default files. Your files are read and written as before.
 
 **New: presets**
 - **Add**, beside the search in Weditor, starts from one of 22 ready-made presets: a first-join welcome, `/lobby`,
@@ -21,6 +21,18 @@ M38, for 1.10.0. So far M38b, presets. Your files are read and written as before
 - An answer only fills in a value. It can never add a line, an action or a setting to what is saved.
 
 How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in the Wiki.
+
+**Changed: what a new installation starts with**
+- Two short files instead of 23 demonstrations. Commands: `/showcase`, `/lobby` (also `/hub`), `/discord`,
+  `/rules`, and `/alert` for staff. Triggers: a first-join welcome, a server-switch notice, a rules reminder and a restart
+  warning. All are switched off except `/showcase`.
+- `/showcase` now answers only the player who types it. Before, any player could use it to write to the whole network.
+- `config.yaml` lists the switch of every integration (`luckperms`, `bedrock`, `maintenance`…), not only `veloauth`.
+- The larger examples are now presets, or on the Wiki's *Worked examples* page.
+
+**If you are upgrading:** your `commands/` and `triggers/` files are not touched. If you still have the old `/showcase` in
+`commands/default.yaml`, its message goes to everyone; change its `type` to `message_self` or switch it off.
+`config.yaml` gains the new integration lines, all on `auto`, which is what a missing line already meant.
 
 **Fixed**
 - **Import** refuses a file whose YAML aliases repeat each other many times over. A few lines of such a file could use up

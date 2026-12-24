@@ -878,7 +878,7 @@ public class M30ParityCheck {
       check(env.run(new FakeSource("velocityconduit.admin", EditorPermission.BROWSE), "velocityconduit editor presets") == -1, "a browse-only person has no presets command");
       FakeConsole console = new FakeConsole();
       env.run(console, "velocityconduit editor presets use link");
-      check(clicks(console, "run_command").isEmpty() && console.plain().contains("velocityconduit editor presets use link name=discord"), "the console gets the command to type instead of buttons");
+      check(clicks(console, "run_command").isEmpty() && console.plain().contains("velocityconduit editor presets use link name=store"), "the console gets the command to type instead of buttons");
    }
 
    private static String preset(String id, String rest) {

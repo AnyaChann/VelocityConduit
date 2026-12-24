@@ -1,7 +1,7 @@
 "use strict";
 
-// Development-only reader for the plugin's shipped example files (src/main/resources/default-commands.yaml and
-// default-triggers.yaml), used by the dev mock server to show the same examples a fresh install has. The plugin reads
+// Development-only reader for example files (tools/check/fixtures/example-*.yaml and the plugin's own
+// default-commands.yaml and default-triggers.yaml), used by the dev mock server to list them. The plugin reads
 // these files with its real YAML parser (BoostedYAML); this mirror only has to agree with it on the subset they use, in
 // the editor's own format and in the older hand-written style:
 //   - block mappings and block sequences, with "- " at the key's own indentation (the editor) or indented under it;

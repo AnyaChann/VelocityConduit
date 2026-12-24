@@ -3466,18 +3466,18 @@ preset:
     plugins: "With other plugins"
   server-shortcut:
     name: "Server shortcut"
-    description: "A command such as /lobby that sends the player to a server."
+    description: "A command such as /survival that sends the player to a server."
     server:
       label: "Which server?"
     message:
       label: "What to say on the way"
-      default: "<gray>Sending you to the lobby…"
+      default: "<gray>On the way…"
   link:
     name: "Link"
-    description: "Answers with a link to click: Discord, store, map, vote page."
+    description: "Answers with a link to click: store, map, vote page, Discord."
     label:
       label: "Text to show"
-      default: "Join our Discord"
+      default: "Visit our store"
     url:
       label: "Address"
   rules:

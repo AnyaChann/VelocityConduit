@@ -30,6 +30,15 @@ Lệnh và trigger có bản nháp riêng, mở song song: thay đổi một tri
 
 Có hai loại thao tác được áp dụng ngay, không cần qua quy trình bản nháp thông thường: bật/tắt công tắc **Bật** của một định nghĩa; hoặc tạo, đổi tên hay xoá file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng định nghĩa có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
 
+## Bản cài mới có sẵn gì
+
+Vài ví dụ ngắn, tất cả đang tắt, trừ `/showcase` chỉ trả lời chính người gõ lệnh:
+
+- **Lệnh:** `/lobby` (hoặc `/hub`), `/discord`, `/rules`, và `/alert` cho nhân viên.
+- **Trigger:** lời chào lần đầu vào, thông báo khi đổi server, lời nhắc đọc nội quy và cảnh báo khởi động lại.
+
+Mở một ví dụ, đổi server, địa chỉ hoặc nội dung cho đúng với mạng của bạn, rồi bật công tắc **Bật**. Cần thứ khác thì nhấn **Thêm** và chọn một [mẫu](editor#mau), hoặc chép một trong các [ví dụ hoàn chỉnh](examples).
+
 ## Giao diện sáng và tối
 
 Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
