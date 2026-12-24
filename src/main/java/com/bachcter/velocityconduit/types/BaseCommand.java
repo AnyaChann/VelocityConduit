@@ -27,6 +27,8 @@ public class BaseCommand implements Command<CommandSource> {
    String file;
    public String command;
    public List<CommandParameter> parameters;
+   /** M38d: how long a player waits before running it again, 0 for no wait; set by {@link #from} and {@link CommandFactory#create}. */
+   long cooldownMillis;
    boolean enabled;
    public List<String> aliases;
    public String sound;
@@ -89,6 +91,7 @@ public class BaseCommand implements Command<CommandSource> {
          CommandValidator.optionalText(section, "permission", where, problems)
       );
       base.typeId = registered.id();
+      base.cooldownMillis = CommandValidator.cooldown(section, where, problems);
       return base;
    }
 
@@ -99,6 +102,11 @@ public class BaseCommand implements Command<CommandSource> {
    /** The registry id this command was read as ({@code message_self}, {@code sequence} ...), or null on a hand-built instance. */
    public String typeId() {
       return this.typeId;
+   }
+
+   /** How long a player waits before running it again, in milliseconds; 0 for no wait. */
+   public long cooldownMillis() {
+      return this.cooldownMillis;
    }
 
    /** The file it was loaded from, or null on a hand-built instance. */

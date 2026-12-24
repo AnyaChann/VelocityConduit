@@ -179,7 +179,9 @@ public final class ExecutionContext {
    /** Trigger values that come from what the player typed or the client sent; the other trigger values are the proxy's. */
    private static final java.util.Set<String> PLAYER_TRIGGER_VALUES = java.util.Set.of("command_args", "failed_command", "previous_locale",
       // M33g: what staff typed into LibertyBans (a reason, the target's name) may hold anything
-      "punish_reason", "punished_name");
+      "punish_reason", "punished_name",
+      // M38c: a voting site passes on whatever name was typed there
+      "vote_player", "vote_site");
 
    private Filled fill(String template, List<CommandParameter> parameters, boolean console) {
       if (template == null || template.indexOf('%') < 0) {

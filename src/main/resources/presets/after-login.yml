@@ -1,0 +1,27 @@
+preset:
+  format: 1
+  name: Welcome after login
+  description: "For servers with a login plugin: it waits until the player has logged in."
+  inputs:
+    event:
+      type: choice
+      label: How do players log in?
+      default: veloauth_auth_success
+      options:
+        veloauth_auth_success: VeloAuth
+        limboauth_auth_success: LimboAuth
+        authmevelocity_auth_success: AuthMeVelocity
+        librelogin_auth_success: LibreLogin
+        online_mode_auth_success: Premium accounts only
+        external_auth_success: Another plugin
+    message:
+      type: text
+      label: Message
+      default: Welcome back, %player_name%!
+
+triggers:
+  login-welcome:
+    on: ${event}
+    actions:
+      - type: message
+        message: <green>${message}

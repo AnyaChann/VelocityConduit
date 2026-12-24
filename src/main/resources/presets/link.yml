@@ -1,0 +1,19 @@
+preset:
+  format: 1
+  name: Link
+  description: "Answers with a link to click: store, map, vote page, Discord."
+  inputs:
+    label:
+      type: text
+      label: Text to show
+      default: Visit our store
+    url:
+      type: text
+      label: Address
+      default: https://store.example.com
+
+commands:
+  store:
+    type: message_self
+    command: /store
+    message: "<aqua><click:open_url:'${url}'>${label}: <white><underlined>${url}</underlined></white></click>"

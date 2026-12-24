@@ -73,7 +73,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M18LimitsCheck.java` | Safe limits: conditions and groups, values per condition, value length, actions per list and console steps. | Java only |
 | `M1Check.java` | Pure-logic checks for M1: DurationParser, the ActionSequence runner (with a manual scheduler), ActionParser validation and CommandFactory for type 'sequence'. | Java only |
 | `M20HistoryCheck.java` | M20: the trigger run history. The real TriggerManager, driven with fake players (as M17ICheck does), records every decision: ran, skipped with the reason (server filter, the failing condition as written, cooldown, once / max_times, proxy... | Java only |
-| `M2Check.java` | Pure-logic checks for M2: TriggerType, TriggerFactory (validation, filters), the shipped default-triggers.yaml and JsonStateStore. | Java only |
+| `M2Check.java` | Pure-logic checks for M2: TriggerType, TriggerFactory (validation, filters), the shipped and the earlier example triggers and JsonStateStore. | Java only |
 | `M30ParityCheck.java` | M30 checks: chat and Weditor do the same things. | Java only |
 | `M31CommandDryRunCheck.java` | M31 checks: a dry run of a command. The line a player types is parsed by the very Brigadier tree the proxy registers, so the arguments (word, string, greedy, optional), the aliases and the subcommands come out as on the proxy; the... | Java only |
 | `M32ApiCheck.java` | M32a: the public API's foundation. The provider (before, during and after a run; its class-loader guard), the API before it is ready, the registration window (plugin lookup, namespace, refusals, closing), the read-only snapshots against... | Java only |
@@ -96,6 +96,10 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M34cFailureCheck.java` | M34c: the failures of docs/M34_ACCEPTANCE.md that can be provoked without a proxy: what an unreadable config.yaml says, and the words of the messages added for it. | Java only |
 | `M35aReferencesCheck.java` | M35a: the Wiki and the plugin's messages name only commands and settings that exist. | Java only |
 | `M37BlankEventCheck.java` | M37: the blank event, on: conditions_met. | Java only |
+| `M38aDefaultsCheck.java` | M38a checks: what a fresh install gets. Nothing that ships switched on can reach another player; every command type, action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is listed here with... | Java only |
+| `M38bPresetCheck.java` | M38b checks: the preset file (format, questions, marks), hostile answers that stay plain text, names and references rewritten together, names in use found and a free one offered, every bundled preset loading in both languages with its... | Java only |
+| `M38cCheck.java` | M38c: LibreLogin, NuVotifier, ajQueue, SayanVanish and TAB, read by reflection. | Java only |
+| `M38dCheck.java` | M38d checks: the cooldown of a command (what is accepted, who waits, what a wait is counted for, what the player is told, the bypass permission, a clock that is moved) and the check-up (every kind of finding, what it must stay quiet... | Java only |
 | `M3Check.java` | Pure-logic checks for M3: durations in days, trigger conditions, once / cooldown / max_times validation, state.prune-after, and the version 2 JsonStateStore (atomic claims, cooldowns on a virtual clock, reading version 1 files, pruning). | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
@@ -147,6 +151,7 @@ Node. They drive the real Weditor page, or the public Wiki, in a real Chromium a
 | `web-browser-acceptance.cjs` | M13F F9 browser acceptance (optional tool, like web-validation-runtime.cjs): drives the real Weditor page (src/main/resources/web) in a real Chromium against the dev mock server, which answers the same routes in the same shapes as the... | Node, playwright with Chromium, axe-core |
 | `web-m15-acceptance.cjs` | M15 browser acceptance (optional tool, like web-browser-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-m16-acceptance.cjs` | M16 browser acceptance (optional tool, like web-m15-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
+| `web-m38-acceptance.cjs` | M38 browser acceptance (optional tool, like web-m16-acceptance.cjs): drives the preset screens of the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-polish-sweep.cjs` | M34b browser sweep (optional tool, like the other web-*.cjs checks): every Weditor screen at a phone, a laptop and a wide monitor width, in both themes and both languages, against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-relay-acceptance.cjs` | M26c relay acceptance (optional tool, like web-m16-acceptance.cjs): the real Weditor page in a real Chromium, opened through the local copy of the relay (relay/test/local-relay.mjs), against a real plugin web server with no listener... | Node, playwright with Chromium, the compiled checks |
 | `web-validation-runtime.cjs` | M11-F1 runtime check (not a static string scan): loads the real page script (src/main/resources/web/js/*.js, in index.html order) into a jsdom document and drives the editor's validation and confirmation UI as a browser would. | Node, jsdom |
@@ -159,7 +164,7 @@ Not checks: measurements, shared helpers and readers the checks use.
 | Program | What it proves | Needs |
 | --- | --- | --- |
 | `Clicks.java` | Reads a click event the same way on every Adventure the plugin meets: 4.x (Velocity 3.x) and 5.x (Velocity 4.x). | Java only |
-| `example-yaml.cjs` | Development-only reader for the plugin's shipped example files (src/main/resources/default-commands.yaml and default-triggers.yaml), used by the dev mock server to show the same examples a fresh install has. | Node |
+| `example-yaml.cjs` | Development-only reader for example files (tools/check/fixtures/example-*.yaml and the plugin's own default-commands.yaml and default-triggers.yaml), used by the dev mock server to list them. | Node |
 | `lang-yaml.cjs` | Development-only reader for the plugin's language files (src/main/resources/lang/ .yml and the server's lang/ .yml overrides), used by the dev mock server and the Node check harnesses. | Node |
 | `M34bReloadSize.java` | M34b, section 5.3: how long it takes, and how much memory it needs, to read and validate a large configuration. | Java only |
 | `real-proxy-acceptance.cjs` | Real-proxy acceptance: the plugin as built on a real Velocity, with real backends (NanoLimbo) and a bot player (mineflayer). | a real Velocity proxy and the plugin jar (not run by the suite) |

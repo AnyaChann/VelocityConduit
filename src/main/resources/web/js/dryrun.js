@@ -279,7 +279,7 @@ function dryRunEventWords(ids) {
 
 // Lines and notes the card says another way: the verdict, the rows themselves, or the check they repeat.
 var DRY_RUN_SILENT = {
-  "preview.flow.triggerHeader": 1, "preview.flow.events": 1, "preview.flow.scope": 1, "preview.dry.eventsChain": 1, "preview.dry.limits": 1,
+  "preview.flow.triggerHeader": 1, "preview.flow.events": 1, "preview.flow.scope": 1, "preview.dry.eventsChain": 1, "preview.dry.limits": 1, "preview.dry.cmd.cooldown": 1,
   "preview.dry.actions": 1, "preview.dry.actionsEventMismatch": 1, "preview.dry.actionsUndetermined": 1, "preview.dry.actionsChainRoot": 1,
   "preview.dry.actionsConditionsFail": 1, "preview.dry.actionsConditionsUnknown": 1, "preview.dry.actionsServerSwitch": 1,
   "preview.dry.cmd.header": 1, "preview.dry.cmd.aliases": 1, "preview.dry.cmd.line": 1, "preview.dry.cmd.lineAlone": 1, "preview.dry.cmd.syntaxRuns": 1,
@@ -376,6 +376,7 @@ function dryRunBlocks(lines) {
     if (key === "preview.dry.actions") here.acting = true;
     if (key === "preview.flow.scope") here.proxy = !!(line.text.params && line.text.params.scope && line.text.params.scope.key === "preview.scope.proxy");
     if (key === "preview.dry.limits" && /cooldown|max_times/.test(String(line.message))) root.limits = true;
+    if (key === "preview.dry.cmd.cooldown") root.cooldown = dryRunParam(line, "cooldown");
     if (DRY_RUN_SILENT[key]) return;
     if (here.acting && depth > here.depth) {
       if (key !== "preview.none") here.steps.push({ line: line, key: key, called: null, after: [] });
@@ -459,6 +460,7 @@ function renderDryRunResult(result, resp, isCommand) {
   if (steps) body.push(el("h4", { text: t("ui.dryRun.does") }), steps);
   var notes = (Array.isArray(resp.notes) ? resp.notes : []).filter(function (note) { return !(note.text && DRY_RUN_SILENT[note.text.key]); }).map(dryRunServerWords);
   if (root.limits && look !== "fail") notes.push(t("ui.dryRun.limits"));
+  if (root.cooldown && look !== "fail") notes.push(t("ui.dryRun.cooldown", { cooldown: root.cooldown }));
   if (notes.length) {
     body.push(el("h4", { text: t("ui.dryRun.notes") }));
     body.push(el("ul", { class: "dryrun-notes" }, notes.map(function (note) { return el("li", { text: note }); })));

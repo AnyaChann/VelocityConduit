@@ -1,0 +1,18 @@
+preset:
+  format: 1
+  name: Maintenance notice
+  description: Tells everyone when maintenance starts or ends.
+  needs:
+    - maintenance
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: Maintenance is now %maintenance_state%
+
+triggers:
+  maintenance-notice:
+    on: maintenance_changed
+    actions:
+      - type: broadcast
+        message: <yellow>${message}

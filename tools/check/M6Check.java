@@ -283,13 +283,13 @@ public class M6Check {
       check(has(unknown, Problems.Level.WARN, "evry"), "a typo still gets the unknown-field warning " + describe(unknown));
    }
 
-   // ---------------------------------------------------------------- shipped files
+   // ---------------------------------------------------------------- the example files of the releases up to 1.9.1
 
    private static void shipped() throws Exception {
-      try (InputStream stream = M6Check.class.getResourceAsStream("/default-triggers.yaml")) {
+      try (InputStream stream = new java.io.FileInputStream("tools/check/fixtures/example-triggers.yaml")) {
          YamlDocument document = YamlDocument.create(stream);
          var triggers = document.getSection("triggers");
-         check(triggers.contains("reminder") && triggers.contains("welcome-kit"), "default-triggers.yaml has the interval and the command examples");
+         check(triggers.contains("reminder") && triggers.contains("welcome-kit"), "the examples of the releases up to 1.9.1 have the interval and the command examples");
          check(!triggers.getSection("reminder").getBoolean("enabled", true) && !triggers.getSection("welcome-kit").getBoolean("enabled", true), "and they are switched off");
          triggers.getSection("reminder").set("enabled", true);
          triggers.getSection("welcome-kit").set("enabled", true);

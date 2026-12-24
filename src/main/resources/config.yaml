@@ -1,10 +1,9 @@
-# VelocityConduit plugin settings. Commands are defined in the 'commands' folder (see commands/default.yaml),
-# triggers in the 'triggers' folder (see triggers/default.yaml).
+# VelocityConduit plugin settings. Commands are defined in the 'commands' folder, triggers in the 'triggers' folder.
 # Message formatting is detected independently for each message: MiniMessage, Legacy codes, or plain Raw text.
 
 # The version of this file's settings. After an upgrade the plugin adds the new settings here, with their comments,
 # and raises this number; your values are never changed, and a backup is kept in .editor-backups/. Leave it as it is.
-config-version: 2
+config-version: 3
 
 language:
   # Language of the plugin's own chat and console text (the editor, /velocityconduit replies). Bundled: en, vi.
@@ -25,7 +24,7 @@ state:
   prune-after: off
 
 chain:
-  # Limits for triggers that start other triggers ('then' and 'type: run_trigger', see triggers/default.yaml).
+  # Limits for triggers that start other triggers ('then' and 'type: run_trigger', see Trigger chains in Weditor's Wiki).
   # Everything one real event (a join, a server switch, ...) sets off is one chain.
   # max-depth: how many levels a chain may have (1-32). Triggers that call each other in a loop count as one level.
   #            Checked when triggers load: a trigger whose chain is deeper is an error.
@@ -41,11 +40,35 @@ chain:
   retry-delay: 1s
 
 integrations:
-  # How this plugin uses other plugins and the proxy's own API (see /velocityconduit integrations).
-  # veloauth: auto = use VeloAuth when it is installed and has the login event (one source of logins: veloauth_auth_success); off = never
-  #           bind it (veloauth_auth_success then never runs; logins come from /velocityconduit auth or online-mode-auth). Changing this
-  #           needs a proxy restart.
+  # Other plugins VelocityConduit works with, when they are on this proxy (see /velocityconduit integrations).
+  # auto: used when the plugin is installed. off: never used; its events do not run and its placeholders stay empty.
+  # Changing one of these needs a proxy restart.
+  # VeloAuth, a login plugin: the event veloauth_auth_success.
   veloauth: auto
+  # LuckPerms: a player's groups, prefix and suffix, and the events when their groups change.
+  luckperms: auto
+  # Floodgate or Geyser: tells Bedrock players from Java players.
+  bedrock: auto
+  # MiniPlaceholders: its placeholders in your messages, and VelocityConduit's in other plugins.
+  miniplaceholders: auto
+  # Maintenance (by kennytv): events when maintenance starts and ends, and a condition.
+  maintenance: auto
+  # LimboAuth, a login plugin: the event limboauth_auth_success.
+  limboauth: auto
+  # AuthMeVelocity, the proxy part of the login plugin AuthMe: the event authmevelocity_auth_success.
+  authmevelocity: auto
+  # LibertyBans: events when a player is punished or pardoned.
+  libertybans: auto
+  # LibreLogin, a login plugin: the event librelogin_auth_success.
+  librelogin: auto
+  # NuVotifier: the event nuvotifier_vote when someone votes for your server.
+  nuvotifier: auto
+  # ajQueue: a player's place in the queue, and the event when their wait ends.
+  ajqueue: auto
+  # SayanVanish: tells players who are hidden (vanished: true or false), and the events when that changes.
+  vanish: auto
+  # TAB: VelocityConduit's placeholders in TAB's texts, as %velocityconduit_player_name%.
+  tab: auto
   # A call into another plugin that takes longer than this is abandoned and counted as an error (100ms-10s).
   call-timeout: 1s
   # An integration that makes this many errors within one minute is switched off until you run

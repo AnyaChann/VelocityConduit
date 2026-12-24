@@ -48,7 +48,7 @@ import java.util.function.Supplier;
 public final class EditorBrowser {
    /** Presentation-only sets used to tell "fields" from "extra fields (kept)" in the detail view. */
    private static final Set<String> KNOWN_COMMAND_FIELDS = Set.of(
-      "type", "command", "aliases", "enabled", "permission", "sound", "message", "view_permission", "to-run", "actions", "subcommands"
+      "type", "command", "aliases", "enabled", "permission", "cooldown", "sound", "message", "view_permission", "to-run", "actions", "subcommands"
    );
    private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
       "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
@@ -406,6 +406,17 @@ public final class EditorBrowser {
             this.service.sessions(), this.service.sources(), java.time.Clock.systemDefaultZone());
       }
       return this.imports;
+   }
+
+   private PresetService presets;
+
+   /** M38b: the bundled presets and the server's own, shared by Weditor and the Chat/console command. */
+   public synchronized PresetService presets() {
+      if (this.presets == null) {
+         this.presets = new PresetService(this.service.files().dataDirectory(), this.service::context, this.service.writer(), this::imports,
+            id -> this.integrationView.apply(id), this::actionRow);
+      }
+      return this.presets;
    }
 
    private ExportService exports;
@@ -1582,6 +1593,11 @@ public final class EditorBrowser {
       return out;
    }
 
+   /** What the pages need to put a condition into words: the same as a trigger's settings carry. */
+   public Map<String, Object> conditionSchema() {
+      return this.conditionSchemaWithIntegrations();
+   }
+
    @SuppressWarnings("unchecked") // the schema is a tree of String-keyed maps; a Map cast cannot be checked at run time
    private Map<String, Object> conditionSchemaWithIntegrations() {
       Map<String, Object> schema = this.triggerSchema.conditionSchema();
@@ -1867,6 +1883,11 @@ public final class EditorBrowser {
 
    private List<com.bachcter.velocityconduit.configs.ConfigManager.Source> triggerSources() {
       return this.service.context().triggerSources();
+   }
+
+   /** M38d: what is loaded, looked through for what cannot work as written. */
+   public CheckUp.Result checkUp(java.util.Collection<String> servers) {
+      return CheckUp.run(this.service.context(), servers);
    }
 
    /** Converts BoostedYAML sections and nested collections into JSON-safe values for the web form. */

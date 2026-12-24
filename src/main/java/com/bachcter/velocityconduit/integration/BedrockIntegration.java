@@ -77,10 +77,8 @@ public final class BedrockIntegration extends PluginApiIntegration {
    /** A yes/no condition on the player (true or false as its value); not met for a player that is not known. */
    private ConditionRegistry.PlayerHandler flag(String id, Question<Boolean> question) {
       return (value, at, problems) -> {
-         Boolean expected = value instanceof Boolean flag ? flag
-            : value instanceof String text && (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) ? Boolean.valueOf(text) : null;
+         Boolean expected = flag(id, value, at, problems);
          if (expected == null) {
-            problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.integrations.flagValue", "condition", id));
             return null;
          }
 

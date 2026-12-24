@@ -15,6 +15,10 @@ Các thao tác bật hoặc tắt lệnh và trigger cũng dùng chung cơ chế
 
 **Khôi phục phiên bản** không ghi gì từ trình duyệt. Trang hiển thị một lệnh dùng một lần, và bạn xác nhận việc khôi phục bằng cách chạy lệnh đó trong console của proxy hoặc trong chat. File hiện tại được sao lưu trước khi khôi phục, nên chính việc khôi phục cũng có thể được hoàn tác.
 
+## Bản sao lưu của mẫu
+
+Khi bạn xoá hoặc thay một [mẫu](editor#mau) của mình, file của mẫu được chép vào `plugins/velocityconduit/presets/.editor-backups/` trước. Thẻ **Sao lưu** không liệt kê các bản này. Để lấy lại một mẫu, hãy chép bản sao vào thư mục `presets` rồi bỏ phần ngày giờ và `.bak` ở cuối tên file.
+
 ## Thiết lập liên quan
 
 `editor.backups.max-per-file` (mặc định 20, cho phép từ 1 đến 100) có thể thay đổi trong [thẻ Cấu hình](configs).

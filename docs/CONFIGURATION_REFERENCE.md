@@ -17,7 +17,7 @@ The data directory `plugins/velocityconduit/` contains:
 
 **After an upgrade** (M27a) the plugin brings `config.yaml` up to date when it starts and on `/velocityconduit reload`: every setting the new version adds is written into your file with its comment, after the setting that comes before it in the bundled file, in your file's indentation and line endings; a renamed setting gets its new name, and one the plugin no longer reads gets a `# Not used since config-version <n>` line. Your values, your comments and keys you added are never changed. The old file is kept in `.editor-backups/` first (restorable from Weditor's Backups tab), the console lists what was added, and `config-version` at the top records the version. If the result would not parse, or would change a value, nothing is written and the console says why.
 
-On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with examples that are **disabled** (`enabled: false`). Read the comments in those two files; they are the most complete documentation for each field.
+On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with a few short examples that are **disabled** (`enabled: false`), except `/showcase`, which only answers the player who types it. Larger ready-made ones are [presets](wiki/en/editor.md#presets), and complete files to copy are on the Wiki's [Worked examples](wiki/en/examples.md) page. Files you already have are never replaced; the examples are written only when the folder holds no YAML file.
 Each file can wrap its contents in a `commands:` or `triggers:` section (recommended).
 
 `/velocityconduit reload` reloads everything. **If any file contains an error, the entire reload is aborted** and the currently running commands and triggers are kept unchanged. Startup behaves differently: valid parts are still used, invalid parts are skipped and reported to the console (with `file > name > ...`).
@@ -44,6 +44,16 @@ Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h
 
 A step that reports a normal failure or an execution error is logged by default; when the enclosing trigger defines `on_failure` or `on_error`, the corresponding handler is run as well. The main sequence still continues with subsequent steps.
 The following actions are only available **inside triggers**: `run_trigger`, `console_command`, `player_command` (see below).
+
+### Cooldown
+
+`cooldown: 30s` on a command makes the same player wait that long between two runs (`ms`, `s`, `m`, `h`, `d`; above 0 and at most `3650d`). A value that cannot be read is an error, as for a trigger.
+
+- It is counted for each player and each command, whichever alias they type. A subcommand has its own `cooldown`, or none: its parent's does not count for it.
+- The wait starts when the command runs, not when it is refused for a missing permission or a line that does not fit. A refused run is not reported to other plugins as a use.
+- The player is told how long is left, in their language. `velocityconduit.cooldown.bypass` skips every cooldown.
+- It is kept in memory: a reload keeps the wait (a shorter `cooldown` counts at once), a restart clears it. `state reset` does not touch it; that is for triggers.
+- An `alias` command and a trigger's `player_command` run a line as the player, so the cooldown of the command they run counts.
 
 ### Subcommands
 
@@ -312,6 +322,11 @@ integrations:
   limboauth: auto         # auto | off (M33f). limboauth_auth_success
   authmevelocity: auto    # auto | off (M33f). authmevelocity_auth_success
   libertybans: auto       # auto | off (M33g). libertybans_punished, libertybans_pardoned
+  librelogin: auto        # auto | off (M38c). librelogin_auth_success
+  nuvotifier: auto        # auto | off (M38c). nuvotifier_vote
+  ajqueue: auto           # auto | off (M38c). ajQueue's placeholders, condition and event
+  vanish: auto            # auto | off (M38c). Hidden players, from SayanVanish
+  tab: auto               # auto | off (M38c). These placeholders in TAB's texts
   call-timeout: 1s        # 100ms-10s, a bounded call into another plugin that takes longer is abandoned and counted as an error
   failure-threshold: 20   # errors within one minute that switch an integration off until `integrations check` (0-1000; 0 = never)
 ```
@@ -460,6 +475,54 @@ is typed by staff: it is plain text, and a console line refuses it if it holds a
 LibertyBans' own command. LibertyBans' API is reached through its Omnibus event bus by reflection (its API jar is not
 on a repository this build can reach); checked on a real proxy with LibertyBans 1.1.4 (`real-proxy-acceptance.cjs
 libertybans`). LiteBans is not supported yet (see the M33 scope).
+
+### NuVotifier (`nuvotifier`, M38c)
+
+| Event (proxy) | When | Values |
+|---|---|---|
+| `nuvotifier_vote` | a voting site told [NuVotifier](https://github.com/NuVotifier/NuVotifier) about a vote | `%vote_player%` (the name typed on the site), `%vote_site%` |
+
+The voter may be offline, so it runs once for the proxy. Both values are outside text: they are never expanded, and a
+console line refuses one that holds a space. Checked with NuVotifier 2.7.3.
+
+### ajQueue (`ajqueue`, M38c)
+
+| Kind | Name | Meaning |
+|---|---|---|
+| placeholder | `%ajqueue_position%` | the player's place in the queue [ajQueue](https://modrinth.com/plugin/ajqueue) shows them, 1 being next; empty in no queue |
+| placeholder | `%ajqueue_server%` | the server or group they wait for; empty in no queue |
+| condition | `ajqueue_queued: true` or `false` | the player waits in a queue, or in none. Neither is met without ajQueue |
+| event | `ajqueue_sent` | ajQueue moved the player to the server they waited for; they are there by then |
+
+Checked with ajQueue 2.9.1.
+
+### Hidden players (`vanish`, M38c)
+
+From [SayanVanish](https://modrinth.com/plugin/sayanvanish) on the proxy.
+
+| Kind | Name | Meaning |
+|---|---|---|
+| condition | `vanished: true` or `false` | the player is hidden, or is not |
+| event | `vanish_started` | a player who is online became hidden |
+| event | `vanish_ended` | a hidden player who is online is visible again |
+
+- **Without a vanish plugin** (or with `integrations.vanish: off`) nobody can be hidden: `vanished: false` is met, with no
+  warning. When the plugin is there but cannot be read, neither value is met. So write `vanished: false`, never
+  `not: [vanished: true]`: that one is met when nobody knows, and gives hidden staff away.
+- Joining while hidden runs neither event; nor does changing servers.
+- A `/vanish` on a backend server reaches the proxy through the database both share (SayanVanish's `database.yml`).
+
+Checked with SayanVanish 1.7.2, hidden by its proxy command.
+
+### TAB (`tab`, M38c)
+
+Every placeholder of this plugin, in [TAB](https://modrinth.com/plugin/tab-was-taken)'s texts as
+`%velocityconduit_<name>%` or `%velocityconduit_<name>:<argument>%`, refreshed every second. An unknown name is empty. A
+value is plain text: colour codes, tags and `%placeholders%` inside it are removed. TAB reads the same names through
+MiniPlaceholders when that is installed. Checked with TAB 6.3.0; a TAB whose API has no placeholder patterns is shown as
+incompatible.
+
+Notes on all of M38c, and why PAPIProxyBridge is not supported: [M38c plugin notes](M38C_PLUGIN_NOTES.md).
 
 ### Backend status: `integrations.server-status` (M17F)
 
@@ -625,6 +688,7 @@ Every source of a login has an event of its own, so a trigger names the source i
 | `online_mode_auth_success` | **The proxy's online mode**: with `integrations.online-mode-auth: true`, an online-mode player counts as logged in when they join | `premium` |
 | `limboauth_auth_success` | **LimboAuth** (M33f), on its own; needs LimboAuth. After a login or registration in LimboAuth's virtual server, or, when LimboAuth lets the player through without a password (a remembered login, a premium or Floodgate player), as they reach a server | `login`, `register`, `session` or `premium` |
 | `authmevelocity_auth_success` | **AuthMeVelocity** (M33f), on its own; needs AuthMeVelocity. When AuthMe, on a backend, logged the player in or registered them | `login` or `register` |
+| `librelogin_auth_success` | **LibreLogin** (M38c), on its own; needs LibreLogin. When LibreLogin lets the player in | `login`, `register`, `session` or `premium` |
 | `external_auth_success` | **Any other login plugin** through the console command `/velocityconduit auth <player> [method] [server]`: put it in the plugin's "commands after login" setting. With a server, the triggers wait until the player is there. Only the console may run it | what the command named (letters, digits, `_`, `-`; `external` by default) |
 
 List several in `on` to react to more than one source (`on: [veloauth_auth_success, external_auth_success]`); a visit then runs the trigger once per source that reports. `join` / `first_join` still mean "just connected" (before login). Without a source, a login trigger is valid and simply never runs.
@@ -660,6 +724,7 @@ Permission: `velocityconduit.admin`
 - `/velocityconduit reload`: reload configuration, commands, and triggers
 - `/velocityconduit triggers`: list active triggers
 - `/velocityconduit history [trigger <name> | player <name | UUID> | clear]` (M20): the newest 15 decisions the trigger runtime made, newest first: a trigger **ran**, was **skipped** (and why: the condition that did not hold, as written, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried), **failed** (the action, by its `type:`, and its reason) or had its chain **stopped** (a missing target, a chain limit). Identical decisions are merged into one line with a count (`×12`); hover a line's time for the first and last occurrence. With `trigger <name>` and nothing recorded, it says whether that trigger is loaded and which events it waits for. The history holds at most 500 lines, lives in memory only (it survives `reload`, not a proxy restart), and `clear` empties it. A `command` trigger whose pattern did not match the typed command is not recorded.
+- `/velocityconduit check` (M38d): look through the commands and triggers that are switched on for what cannot work as written: a server name the proxy does not know (with the nearest one it does), an event or condition of a plugin that is missing, off or incompatible, a chain whose next trigger is off or that nothing calls. Suggestions are listed after the problems: two `first_join` triggers that both greet a new player, and every other warning loading gave. A player who may open the editor can click a finding to open the definition. The same list is Weditor's **Check-up** page. It is read-only and never runs by itself, because servers can be registered later
 - `/velocityconduit state reset <player | UUID> [trigger]`: reset `once` / `cooldown` / `max_times` counters for one or all triggers
 - `/velocityconduit state forget <player | UUID>`: treat the player as never seen (`first_join` runs again). Best used after they have disconnected, because an online player is recorded again when they leave
 - `/velocityconduit integrations [info <id> | check]`: list the integrations (the proxy itself and other plugins such as VeloAuth) with their state and reason; `info` adds version, error count and the triggers that depend on it; `check` re-detects, re-arms an integration the error limit switched off, and says whether a restart is needed. See *Integrations* below.
@@ -798,6 +863,20 @@ Both move only Commands and Triggers YAML; no new setting and no new permission.
 | Reads / writes | stored files only; never changes them | nothing is written before Review and Apply |
 
 Import limits (constants): YAML 512 KiB; zip 2 MiB, 400 entries, 1 MiB per entry, 8 MiB expanded; 200 definitions of at most 64 KiB each; nesting depth 64. A hostile archive (a name that leaves its folder, an encrypted or damaged zip, a bomb, bad UTF-8, control characters) is refused whole. Every definition is classified (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip. New definitions go to a new `_imported-<date>-<time>.yml` per kind, a replacement patches the file that holds the definition. The combined result is validated, then written all-or-nothing through the backup/reload/rollback path. The write is not atomic if the proxy dies between two file writes; the backups remain. See [M15a](M15A_EXPORT_DESIGN.md) and [M15b](M15B_IMPORT_DESIGN.md).
+
+### Presets (M38b)
+
+A preset is one YAML file: a `preset:` header with questions, and ordinary definitions with `${question}` marks. The bundled ones are in the jar; your own are `plugins/velocityconduit/presets/<id>.yml` (at most 100). That folder is never loaded as definitions. No new setting and no new permission: presets need `velocityconduit.editor.edit`, and one that holds console or backend actions also needs `velocityconduit.editor.privileged` to be used.
+
+| | Weditor | Chat / console |
+|---|---|---|
+| Use one | **Add** beside the search | `editor presets`, then `editor presets use <id> [input=value …]` (also `name=` and `enabled=no`; an answer with spaces in double quotes), `editor import review`, `confirm <token>` |
+| Save one | **Save as preset** on a definition or a file | `editor presets save <id> from command\|trigger <name>` |
+| Take one in | **Import YAML**: keep it, or use it now | put the file in `imports/`, then `editor presets keep <file>` |
+
+Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 50). Limits (constants): 12 inputs, 50 definitions, 256 KB, 1000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
+
+One definition gets the chosen name; several get `<name>-<their own name>`, and `then`, `run_trigger`, `run_random` and the failure lists follow. The result is one new file `<name>.yml` for each kind, written all or nothing through the import's plan, so validation, confirmation, reload and rollback are the same. A preset that is replaced or deleted is copied to `presets/.editor-backups/` first, with the same `editor.backups.max-per-file`. See the Wiki's [Preset files](wiki/en/import-export.md#preset-files) for an example, and [M38](M38_PRESETS_AND_DEFAULTS_SCOPE.md).
 
 ## Related design and implementation notes
 

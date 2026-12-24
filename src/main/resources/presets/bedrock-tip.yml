@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Tip for Bedrock players
+  description: A message only Bedrock players get when they join.
+  needs:
+    - bedrock
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: Sneak and tap to open menus.
+
+triggers:
+  bedrock-tip:
+    on: join
+    conditions:
+      - bedrock: true
+    actions:
+      - type: message
+        message: <gray>${message}

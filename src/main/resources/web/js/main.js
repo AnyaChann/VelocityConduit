@@ -33,6 +33,7 @@ function bind() {
         if (state.helpOpen) hideHelp();
         if (state.configsOpen) hideConfigs();
         if (state.aboutOpen) hideAbout();
+        if (state.checkupOpen) hideCheckup();
         return;
       }
       guardUnsaved(function () {
@@ -41,6 +42,7 @@ function bind() {
         if (state.backupsOpen) hideBackups();
         if (state.configsOpen) hideConfigs();
         if (state.aboutOpen) hideAbout();
+        if (state.checkupOpen) hideCheckup();
         hideReview();
         // M36: each kind remembers its own open definition, so Triggers and back returns to the same command
         // (all of the switch is in state before hideHelp(), which saves the workspace snapshot)
@@ -101,6 +103,14 @@ function bind() {
       showAbout();
     });
   }
+  var checkupTab = document.getElementById("checkup-tab");
+  if (checkupTab) {
+    checkupTab.addEventListener("click", function () {
+      ++state.navigationSeq;
+      if (state.checkupOpen) { hideCheckup(); return; }
+      showCheckup();
+    });
+  }
   var configsTab = document.getElementById("configs-tab");
   if (configsTab) {
     configsTab.addEventListener("click", function () {
@@ -127,6 +137,9 @@ function bind() {
       if (event.key === "Escape") { event.preventDefault(); closeDraftDiffPanel(); }
     });
   }
+
+  var addButton = document.getElementById("preset-add");
+  if (addButton) addButton.addEventListener("click", function () { if (state.canEdit) guardUnsaved(function () { openPresets(null); }); });
 
   var query = document.getElementById("query");
   query.maxLength = SEARCH_MAX_LENGTH;

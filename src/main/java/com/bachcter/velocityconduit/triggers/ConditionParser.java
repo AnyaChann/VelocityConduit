@@ -32,7 +32,9 @@ import java.util.regex.PatternSyntaxException;
 public final class ConditionParser {
    public static final List<String> NAMES = List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up",
       // M33: the built-in plugin integrations' conditions
-      "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server", "all", "any", "not");
+      "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server",
+      // M38c
+      "ajqueue_queued", "vanished", "all", "any", "not");
    /** The methods VeloAuth reports today; another value is allowed (a newer VeloAuth may add one) but draws a warning. */
    public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "offline", "bedrock", "external");
    /**

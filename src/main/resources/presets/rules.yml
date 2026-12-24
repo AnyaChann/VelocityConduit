@@ -1,0 +1,28 @@
+preset:
+  format: 1
+  name: Rules with pages
+  description: A short menu, with a subcommand for each part.
+  inputs:
+    general:
+      type: text
+      label: General rules
+      default: 1. Be kind.<br>2. No griefing.<br>3. Have fun.
+    chat:
+      type: text
+      label: Chat rules
+      default: No spam and no advertising.
+
+commands:
+  rulebook:
+    type: message_self
+    command: /rulebook
+    message: <gold>/${name} general</gold> <dark_gray>·</dark_gray> <gold>/${name} chat</gold>
+    subcommands:
+      general:
+        type: message_self
+        command: /general
+        message: <white>${general}
+      chat:
+        type: message_self
+        command: /chat
+        message: <white>${chat}

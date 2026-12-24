@@ -123,7 +123,9 @@ public final class IntegrationManager {
    /** M33: the built-in integrations with other plugins' published APIs, in the order they are listed. */
    public static List<Integration> pluginIntegrations() {
       return List.of(new LuckPermsIntegration(), new BedrockIntegration(), new MiniPlaceholdersIntegration(), new MaintenanceIntegration(),
-         LoginPluginIntegration.limboAuth(), LoginPluginIntegration.authMeVelocity(), new LibertyBansIntegration());
+         LoginPluginIntegration.limboAuth(), LoginPluginIntegration.authMeVelocity(), new LibertyBansIntegration(),
+         // M38c
+         new LibreLoginIntegration(), new NuVotifierIntegration(), new AjQueueIntegration(), new VanishIntegration(), new TabIntegration());
    }
 
    /** @param disabled ids switched off for the whole run; the proxy integration can never be disabled */

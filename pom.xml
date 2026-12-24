@@ -81,6 +81,10 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>false</filtering>
+                <!-- M38b: part of the local mock server, of no use in the JAR -->
+                <excludes>
+                    <exclude>web/mock-presets.js</exclude>
+                </excludes>
             </resource>
             <!-- M13b: the offline Wiki is authored in docs/wiki and served by WebServer from /web/wiki inside the JAR. -->
             <resource>

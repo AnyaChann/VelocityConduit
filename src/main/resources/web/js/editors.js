@@ -689,7 +689,7 @@ function currentFormType() {
 // left out.
 function collectFormFields(commonOnly) {
   var fields = {};
-  var common = ["command", "aliases", "permission", "sound"];
+  var common = ["command", "aliases", "permission", "cooldown", "sound"];
   Array.prototype.forEach.call(document.querySelectorAll("#form-fields input, #form-fields textarea"), function (input) {
     if (input.id.indexOf("field-") !== 0 || (input.value === "" && input.defaultValue === "")) return;
     var key = input.id.slice("field-".length);

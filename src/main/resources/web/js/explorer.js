@@ -25,6 +25,7 @@ function explorerActionIcon(name) {
     down: ["M12 5v14", "M19 12l-7 7-7-7"],
     copy: ["M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1Z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"],
     file: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5"],
+    fileAdd: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5", "M12 11v6", "M9 14h6"],
     archive: ["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"],
     collapse: ["M7 4l5 5 5-5", "M7 20l5-5 5 5"],
     sidebarClose: ["M3 4h18v16H3z", "M9 4v16", "M16 9l-3 3 3 3"],
@@ -57,6 +58,8 @@ function explorerActionIcon(name) {
     // M29: the floating Wiki's window controls
     move: ["M12 3v18", "M3 12h18", "M9 6l3-3 3 3", "M9 18l3 3 3-3", "M6 9l-3 3 3 3", "M18 9l3 3-3 3"],
     minimize: ["M5 12h14"],
+    // M38b: a bookmark, as the box already means Backups
+    preset: ["M6 3h12v18l-6-4.5L6 21z"],
     maximize: ["M4 4h16v16H4z", "M4 9h16"],
     // M36: the menu behind a definition's "more" button (three dots)
     more: ["M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"]
@@ -300,6 +303,7 @@ function renderList(body) {
       I18N.locale]); // a language switch must rebuild the header/row tooltips too
   } catch (ignored) { signature = null; }
   applyExplorerCollapsed();
+  placePresetAdd();
   if (signature !== null && signature === lastListSignature && list.querySelector(".explorer-header")) return;
   lastListSignature = signature;
   if (openFloatingMenu) openFloatingMenu(); // the row its button is in is about to be replaced
@@ -423,7 +427,7 @@ function renderList(body) {
   // drawn as a row of its own (it only repeated the section the rail already shows).
   var addFileButton = null;
   if (state.canEdit && !state.helpOpen) {
-    addFileButton = explorerActionButton("plus", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
+    addFileButton = explorerActionButton("fileAdd", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
     addFileButton.classList.add("explorer-header-add");
   }
   list.appendChild(el("li", { class: "explorer-header" }, [
@@ -534,6 +538,7 @@ function renderList(body) {
       fileActions.push(actionMenu("file-menu-" + (++fileMenus), t("ui.detail.menu", { name: file.name }), [
         canChangeFile ? { icon: "pencil", label: t("ui.definitionOps.rename"), onSelect: function () { openRenameFileDialog(fileMeta); } } : null,
         canUseFile ? { icon: "download", label: t("ui.export.button"), onSelect: function () { openExportDialog({ scope: "file", kind: state.kind === "triggers" ? "trigger" : "command", file: file.name }); } } : null,
+        canChangeFile && items.length ? { icon: "preset", label: t("ui.presets.saveAs"), onSelect: function () { openSavePreset(state.kind, { file: file.name, path: file.path }); } } : null,
         canUseFile ? { icon: "archive", label: t("nav.backups"), onSelect: function () { openBackups({ kind: state.kind, targetName: file.name, targetPath: file.path }); } } : null,
         canChangeFile ? { icon: "trash", label: t("ui.definitionOps.delete"), danger: true, onSelect: function () { confirmDeleteFile(fileMeta); } } : null
       ], true));
@@ -680,7 +685,13 @@ function listItem(item) {
     })
   ]);
   if (state.selected === item.name) button.setAttribute("aria-current", "true");
-  return el("li", { class: "explorer-definition" }, [button]);
+  // M38b: over the type, while the pointer is on the row. The keyboard and touch have the same action in the menu of the
+  // open definition, so the list keeps one Tab stop for each row.
+  var keep = state.canEdit && !state.helpOpen && !item.draftOnly ? el("button", {
+    type: "button", class: "link icon-btn row-preset", tabindex: "-1", title: t("ui.presets.saveAs"), "aria-label": t("ui.presets.saveAsName", { name: item.name }),
+    onclick: function () { openSavePreset(state.kind, { name: item.name }); }
+  }, [explorerActionIcon("preset")]) : null;
+  return el("li", { class: "explorer-definition" }, [button, keep]);
 }
 
 function markSelected() {

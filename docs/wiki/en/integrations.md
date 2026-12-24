@@ -18,7 +18,7 @@ An **integration** is a connection between this plugin and something outside it:
 
 ## What has been tried
 
-| Integration | Proven by a script on a real proxy (VelocityConduit 1.9.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
+| Integration | Proven by a script on a real proxy (VelocityConduit 1.9.0, the last five 1.10.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
 |---|---|---|---|
 | VeloAuth | yes, VeloAuth 1.6.4 (Velocity 4.3.1) | yes, by the owner | the `embedded`, `premium` and `bedrock` modes |
 | LuckPerms | yes, LuckPerms 5.5.95 | yes, by the owner | contexts, a shared database |
@@ -28,6 +28,11 @@ An **integration** is a connection between this plugin and something outside it:
 | LimboAuth | yes, LimboAuth 1.1.14 with LimboAPI 1.2.0 (Velocity 4.4.1) | no | |
 | AuthMeVelocity | yes, AuthMeVelocity 4.3.0: its events are bound | no | a login through AuthMe |
 | LibertyBans | yes, LibertyBans 1.1.4 | no | a mute, an IP ban |
+| LibreLogin | yes, LibreLogin 0.24.0 | no | premium players |
+| NuVotifier | yes, NuVotifier 2.7.3, with its test vote | no | a vote from a real site |
+| ajQueue | yes, ajQueue 2.9.1 | no | server groups, priorities |
+| SayanVanish | yes, SayanVanish 1.7.2, hidden from the proxy | no | `/vanish` on a backend server |
+| TAB | yes, TAB 6.3.0, its header | no | scoreboard, name tags |
 
 A script starts a real Velocity proxy with the other plugin and checks what VelocityConduit reads from it. If you try one
 on your server, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
@@ -61,11 +66,12 @@ guessed.
 
 ## Other login plugins
 
-Besides VeloAuth, two login plugins are read directly, each with a login event of its own (once per visit):
+Besides VeloAuth, three login plugins are read directly, each with a login event of its own (once per visit):
 
 - **LimboAuth**: `limboauth_auth_success`, with `%auth_method%` `login`, `register`, `session` (LimboAuth remembered
   the login) or `premium`.
 - **AuthMeVelocity** (AuthMe on your backends): `authmevelocity_auth_success`, with `login` or `register`.
+- **LibreLogin**: `librelogin_auth_success`, with `login`, `register`, `session` (remembered) or `premium`.
 
 Any other login plugin (nLogin, JPremium …) can report a login with the console command
 `/velocityconduit auth <player> [method] [server]` in its "commands after login" setting: `external_auth_success`.
@@ -145,6 +151,71 @@ triggers:
         message: "<red>%punished_name% got a %punish_type% (%punish_duration%)"
 ```
 
+## NuVotifier
+
+With NuVotifier on the proxy, each vote it receives runs `on: nuvotifier_vote`, with `%vote_player%` (the name typed on
+the voting site) and `%vote_site%`. The voter is often offline, so it runs once for the proxy. The name can be anything
+somebody typed: a console command refuses one with a space in it.
+
+```yaml
+triggers:
+  vote-thanks:
+    on: nuvotifier_vote
+    actions:
+      - type: broadcast
+        message: "<green>%vote_player% voted on %vote_site%. Thank you!"
+```
+
+The preset *Vote thank-you* makes this one for you.
+
+## ajQueue
+
+With ajQueue on the proxy, `%ajqueue_position%` is the player's place in line (1 is next) and `%ajqueue_server%` the server
+they wait for; both are empty for a player in no queue. `ajqueue_queued: true` picks out the players who wait, and
+`on: ajqueue_sent` runs when ajQueue has moved a player to the server they waited for.
+
+```yaml
+triggers:
+  queue-news:
+    on: interval
+    every: 30s
+    conditions:
+      - ajqueue_queued: true
+    actions:
+      - type: actionbar
+        message: "<yellow>Number %ajqueue_position% in line for %ajqueue_server%"
+```
+
+## Hidden players (SayanVanish)
+
+With SayanVanish on the proxy, `vanished: true` is met for a player who is hidden. Its main use is the other way round:
+without it, a "left the network" message gives hidden staff away.
+
+```yaml
+triggers:
+  goodbye:
+    on: disconnect
+    conditions:
+      - vanished: false
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% left the network"
+```
+
+**Without a vanish plugin** nobody can be hidden, so `vanished: false` is met for everyone and this message works as
+before. If SayanVanish is there but cannot be read, neither `true` nor `false` is met: the message stays away rather than
+give somebody away.
+
+`on: vanish_started` and `on: vanish_ended` run when a player who is online hides or shows themselves. Joining while hidden
+is not a change. For a `/vanish` typed on a backend server, SayanVanish on the proxy and on the servers must share one
+database (its `database.yml`). Switch it off with `integrations.vanish: off`.
+
+## TAB
+
+With TAB on the proxy, its texts can show VelocityConduit's placeholders, with `velocityconduit_` in front:
+`%velocityconduit_player_name%`, `%velocityconduit_var:coins%`, `%velocityconduit_proxy_server_status:survival%`. They are
+asked again every second and arrive as plain text. If you use MiniPlaceholders you have them in TAB already.
+
 ## Plugins that add to the vocabulary
 
 Another plugin on the proxy can add its own trigger events, `%placeholders%` and conditions through VelocityConduit's
@@ -181,8 +252,20 @@ message: "Lobby: %proxy_server_online:lobby% online, you play on %proxy_client_b
 ```yaml
 integrations:
   veloauth: auto          # auto or off
+  luckperms: auto
+  bedrock: auto           # Floodgate or Geyser
+  miniplaceholders: auto
+  maintenance: auto
+  limboauth: auto
+  authmevelocity: auto
+  libertybans: auto
+  librelogin: auto
+  nuvotifier: auto
+  ajqueue: auto
+  vanish: auto            # SayanVanish
+  tab: auto
   call-timeout: 1s
   failure-threshold: 20
 ```
 
-See the configuration reference for the limits. Changing `veloauth` needs a restart; the other two apply on reload.
+See the configuration reference for the limits. Switching a plugin on or off needs a restart; `call-timeout` and `failure-threshold` apply on reload. A line that is missing counts as `auto`.

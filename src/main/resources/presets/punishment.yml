@@ -1,0 +1,19 @@
+preset:
+  format: 1
+  name: Punishment notice
+  description: Staff see each ban, mute, warning and kick.
+  needs:
+    - libertybans
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+
+triggers:
+  punishment-notice:
+    on: libertybans_punished
+    actions:
+      - type: broadcast
+        message: "<red>%punished_name%<gray>: %punish_type%, %punish_duration% (%punish_reason%)"
+        view_permission: ${permission}

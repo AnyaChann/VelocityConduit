@@ -1,0 +1,26 @@
+preset:
+  format: 1
+  name: Join and leave messages
+  description: Tells everyone when a player joins or leaves the network.
+  base: presence
+  inputs:
+    joined:
+      type: text
+      label: When someone joins
+      default: <green>+</green> <gray>%player_name%
+    left:
+      type: text
+      label: When someone leaves
+      default: <red>-</red> <gray>%player_name%
+
+triggers:
+  join:
+    on: join
+    actions:
+      - type: broadcast
+        message: ${joined}
+  leave:
+    on: disconnect
+    actions:
+      - type: broadcast
+        message: ${left}

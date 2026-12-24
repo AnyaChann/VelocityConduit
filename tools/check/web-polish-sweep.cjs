@@ -137,6 +137,7 @@ waitForServer(function () { (async function () {
     { name: "Backups", go: async function (p) { await p.click("#backups-tab"); await p.waitForTimeout(400); } },
     { name: "Help", go: async function (p) { await p.click("#help-tab"); await p.waitForTimeout(400); } },
     { name: "About", go: async function (p) { await p.click("#about-tab"); await p.waitForTimeout(400); } },
+    { name: "Check-up", go: async function (p) { await p.click("#checkup-tab"); await p.waitForSelector(".checkup-card"); await p.waitForTimeout(200); } },
     { name: "a draft waiting, with the review panel open", go: async function (p) {
       await openDefinition(p, "commands", "welcome");
       await p.click("#definition-menu"); await p.click("#definition-rename");
@@ -147,20 +148,23 @@ waitForServer(function () { (async function () {
       await p.waitForTimeout(800);
     } }
   ];
-  for (var v = 0; v < VIEWPORTS.length; v++) {
-    for (var t = 0; t < THEMES.length; t++) {
-      for (var l = 0; l < LANGUAGES.length; l++) {
-        var s = await open(VIEWPORTS[v], THEMES[t], LANGUAGES[l], "editor");
-        for (var k = 0; k < screens.length; k++) {
-          var tag = VIEWPORTS[v].name + " " + THEMES[t] + " " + LANGUAGES[l] + " / " + screens[k].name;
-          try { await screens[k].go(s.page); } catch (e) { check(false, tag + ": the screen opens", String(e.message).split("\n")[0]); continue; }
-          await inspect(s.page, tag);
-        }
-        check(s.errors.length === 0, VIEWPORTS[v].name + " " + THEMES[t] + " " + LANGUAGES[l] + ": the page raised no script error", s.errors.join(" | "));
-        await s.context.close();
+  // three at a time, each in a browser context of its own: they only read the mock server, whose mode stays "ok" here
+  var combinations = [];
+  VIEWPORTS.forEach(function (viewport) { THEMES.forEach(function (theme) { LANGUAGES.forEach(function (language) { combinations.push([viewport, theme, language]); }); }); });
+  async function sweep() {
+    while (combinations.length) {
+      var next = combinations.shift(), label = next[0].name + " " + next[1] + " " + next[2];
+      var s = await open(next[0], next[1], next[2], "editor");
+      for (var k = 0; k < screens.length; k++) {
+        var tag = label + " / " + screens[k].name;
+        try { await screens[k].go(s.page); } catch (e) { check(false, tag + ": the screen opens", String(e.message).split("\n")[0]); continue; }
+        await inspect(s.page, tag);
       }
+      check(s.errors.length === 0, label + ": the page raised no script error", s.errors.join(" | "));
+      await s.context.close();
     }
   }
+  await Promise.all([sweep(), sweep(), sweep()]);
 
   // ---- the states that are not the happy path, in both languages, on a phone and a laptop ----
   var states = [

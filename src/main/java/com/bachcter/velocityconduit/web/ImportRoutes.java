@@ -59,6 +59,13 @@ final class ImportRoutes {
          byte[] body = this.readBytes(exchange, ImportService_MAX_BODY);
          String label = query.get("name") == null ? "upload" : query.get("name").replaceAll("[^A-Za-z0-9._ -]", "_");
          if (label.length() > 100) label = label.substring(0, 100);
+         if (com.bachcter.velocityconduit.editor.PresetFile.isPreset(body)) {
+            // A preset is not a file of definitions: the page asks whether to keep it or to use it now.
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("preset", this.owner.presetRoutes.hold(actor, body));
+            this.owner.send(exchange, 200, out, null);
+            return;
+         }
          ImportService.Plan plan = service.create(actor, body, label, forced);
          this.owner.send(exchange, 200, WebViews.importPlan(plan), null);
          return;

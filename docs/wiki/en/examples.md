@@ -22,6 +22,55 @@ commands:
         message: "<gray>Type <white>/help</white> to get started."
 ```
 
+## Every effect in one command
+
+A [sequence](command-types#sequence) that shows a title, a sound, the action bar and a [boss bar](action-types#bossbar), one after another. Title times are in ticks: 20 ticks are one second.
+
+```yaml
+commands:
+  effects:
+    type: sequence
+    command: /effects
+    actions:
+      - type: title
+        title: "<gold>Hello, %player_name%"
+        subtitle: "<gray>A title and its subtitle"
+        fade-in: 10
+        stay: 70
+        fade-out: 20
+      - type: sound
+        sound: ui.toast.in
+      - delay: 3s
+      - type: actionbar
+        message: "<aqua>Ping: %player_ping% ms"
+      - type: bossbar
+        message: "<yellow>A boss bar, for 8 seconds"
+        color: yellow
+        overlay: progress
+        duration: 8s
+```
+
+## A staff command that runs two others
+
+A [console_command](command-types#console-command) runs its steps in order: the first as the console on the proxy, the second as the player on their own server. Console steps run with full trust, so give it a permission that only staff have.
+
+```yaml
+commands:
+  bring:
+    type: console_command
+    command: /bring [playerName:player] [serverName:word]
+    permission: network.staff
+    to-run:
+      1:
+        executes-on: console
+        runs-on: velocity
+        command: "send %playerName% %serverName%"
+      2:
+        executes-on: player
+        runs-on: backend
+        command: "/say %playerName% is on the way to %serverName%"
+```
+
 ## A first-join tour that continues in a second trigger
 
 The first trigger runs on a player's [first join](trigger-events#first-join) and then starts `show-rules`, which listens to the [chain event](trigger-events#chain). See [Trigger chains](chains).

@@ -43,17 +43,20 @@ public final class CommandFactory {
    /** Creates a command against the registries of {@code registries}; production passes the plugin's own set. */
    public static BaseCommand create(RegistrySet registries, String name, Section section, String where, Problems problems) {
       CommandTypeRegistry registry = registries.commands();
+      int errorsBefore = problems.errors(); // the shared fields count too: a cooldown that cannot be read stops the command
       BaseCommand base = BaseCommand.from(registry, name, section, where, problems);
       if (base == null || !base.isEnabled()) {
          return base;
       }
 
-      int errorsBefore = problems.errors();
       CommandTypeRegistry.Type type = registry.find(base.typeId);
       BaseCommand result = type == null ? null : type.handler().build(name, section, base, registries, where, problems);
       if (result != null && result.typeId == null) {
          // each type builds its own subclass from the base; keep the id it was read as (M32a: the API shows it)
          result.typeId = base.typeId;
+      }
+      if (result != null) {
+         result.cooldownMillis = base.cooldownMillis;
       }
 
       return problems.errors() > errorsBefore ? null : result;

@@ -1,0 +1,29 @@
+preset:
+  format: 1
+  name: Repeating announcement
+  description: One message to everyone every so often, only while enough players are online.
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: Vote for us with /vote!
+    every:
+      type: duration
+      label: How often
+      default: 30m
+    min:
+      type: number
+      label: Players needed
+      default: 5
+
+triggers:
+  announcement:
+    on: interval
+    scope: proxy
+    every: ${every}
+    proxy_conditions:
+      - online_players:
+          min: ${min}
+    actions:
+      - type: broadcast
+        message: <aqua>${message}

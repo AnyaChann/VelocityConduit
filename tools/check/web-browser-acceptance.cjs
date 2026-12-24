@@ -82,21 +82,21 @@ waitForServer(function () { (async () => {
   await page.goto(base + '/dev-login');
   await page.waitForSelector('#list li, #list .item, #list button', { timeout: 8000 }).catch(() => {});
 
-  // The mock shows the examples a fresh install has: its commands/default.yaml and triggers/default.yaml are the shipped
-  // default-commands.yaml and default-triggers.yaml, read with tools/check/example-yaml.cjs. That reader gets the same
-  // data from the editor's format and from the older hand-written copy, so it reads both styles the way the plugin does.
+  // The mock's commands/default.yaml and triggers/default.yaml are the longer example files of the releases up to 1.9.1,
+  // read with tools/check/example-yaml.cjs. That reader gets the same data from the editor's format and from the older
+  // hand-written copy, so it reads both styles the way the plugin does.
   {
     const { parseExampleYaml } = require(path.join(root, 'tools', 'check', 'example-yaml.cjs'));
     const read = file => parseExampleYaml(fs.readFileSync(path.join(root, file), 'utf8'));
     const bothStyles = ['commands', 'triggers'].every(kind =>
-      JSON.stringify(read('src/main/resources/default-' + kind + '.yaml')) === JSON.stringify(read('tools/check/fixtures/handwritten-default-' + kind + '.yaml')));
+      JSON.stringify(read('tools/check/fixtures/example-' + kind + '.yaml')) === JSON.stringify(read('tools/check/fixtures/handwritten-default-' + kind + '.yaml')));
     check(bothStyles, 'the example reader gets the same data from the editor\'s format and from the hand-written style');
-    const shipped = { commands: Object.keys(read('src/main/resources/default-commands.yaml').commands), triggers: Object.keys(read('src/main/resources/default-triggers.yaml').triggers) };
+    const shipped = { commands: Object.keys(read('tools/check/fixtures/example-commands.yaml').commands), triggers: Object.keys(read('tools/check/fixtures/example-triggers.yaml').triggers) };
     const listed = await page.evaluate(async () => ({
       commands: (await api('/api/commands?pageSize=200')).items.filter(i => i.file === 'commands/default.yaml').map(i => i.name),
       triggers: (await api('/api/triggers?pageSize=200')).items.filter(i => i.file === 'triggers/default.yaml').map(i => i.name) }));
     check(JSON.stringify(listed) === JSON.stringify(shipped) && shipped.commands.length >= 7 && shipped.triggers.length >= 16,
-      'the mock\'s default.yaml files hold the shipped examples, in their order', JSON.stringify({ listed, shipped }));
+      'the mock\'s default.yaml files hold the examples of the fixture, in their order', JSON.stringify({ listed, shipped }));
   }
 
   async function open(name) {
@@ -658,7 +658,7 @@ waitForServer(function () { (async () => {
         'on a phone the top bar scrolls away with the page', JSON.stringify(topbar));
       check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element (the top bar line stays on the top bar)', topbar.loose.join(', '));
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
-      // six items (About included) sit in one row with no overflow menu, so every item must stay on screen with none cut off or
+      // seven items (About, and since M38d Check-up) sit in one row with no overflow menu, so every item must stay on screen with none cut off or
       // overlapping another, in both languages (Vietnamese labels are longer).
       for (const locale of ['en', 'vi']) {
         await lp.selectOption('#locale-select', locale);
@@ -682,8 +682,8 @@ waitForServer(function () { (async () => {
         });
         check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
           'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + ')', JSON.stringify(row.tiles));
-        check(row.count === 6 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
-        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,help-tab,about-tab',
+        check(row.count === 7 && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + ')', JSON.stringify(row));
+        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,checkup-tab,help-tab,about-tab',
           'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + ')', JSON.stringify(row.order));
       }
       await lp.selectOption('#locale-select', 'en');
@@ -1009,19 +1009,19 @@ waitForServer(function () { (async () => {
     await np.click('.tab[data-kind="triggers"]');
     await np.waitForTimeout(150);
     check(await np.evaluate(() => document.querySelector('.tab[data-kind="triggers"]').getAttribute('aria-current')) === 'true', 'clicking an icon-only item still switches aria-current');
-    // Tab order: focus starts before the rail and reaches all six items (About included) before the search field.
+    // Tab order: focus starts before the rail and reaches all seven items (Check-up and About included) before the search field.
     await np.evaluate(() => document.querySelector('.locale-select').focus());
     const order = [];
     // (the top bar holds the theme button too, so a few more presses than there are rail items)
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       await np.keyboard.press('Tab');
       order.push(await np.evaluate(() => {
         const a = document.activeElement;
         return a && (a.closest('.nav-rail') ? a.dataset.kind || a.id : a.id || a.tagName);
       }));
     }
-    const railOrder = order.filter(id => ['commands', 'triggers', 'configs-tab', 'backups-tab', 'help-tab', 'about-tab'].includes(id));
-    check(railOrder.length === 6, 'all six rail items are reachable by keyboard in document order', JSON.stringify(order));
+    const railOrder = order.filter(id => ['commands', 'triggers', 'checkup-tab', 'configs-tab', 'backups-tab', 'help-tab', 'about-tab'].includes(id));
+    check(railOrder.length === 7, 'all seven rail items are reachable by keyboard in document order', JSON.stringify(order));
     await np.evaluate(axeSource);
     const axeRes = await np.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
     check(axeRes.violations.length === 0, 'axe: no WCAG A/AA violation on the icon-only rail', axeRes.violations.map(v => v.id + ' ' + v.nodes[0].target.join(' ')).join(' ; '));

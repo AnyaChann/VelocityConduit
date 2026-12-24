@@ -84,6 +84,8 @@ public class M30ParityCheck {
       section("web: a dry run line carries its action and its conditions; a form's fields carry their kind", M30ParityCheck::webRows);
       section("web: one player's runs across every trigger", M30ParityCheck::webPlayerHistory);
       section("web: clearing a player's counters needs the edit permission", M30ParityCheck::webReset);
+      section("chat: presets are listed, used through a plan, and saved from a definition (M38b)", M30ParityCheck::presetsChat);
+      section("web: the same presets, with a preview that holds nothing (M38b)", M30ParityCheck::presetsWeb);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }
@@ -823,6 +825,110 @@ public class M30ParityCheck {
          check(web.send("POST", "/api/triggers/welcome/reset", "{}").statusCode() == 400, "no player is 400");
          check(web.send("POST", "/api/commands/hello/reset", "{\"player\":\"Alex\"}").statusCode() == 404, "commands have no counters route");
          check(read(web.env.dir.resolve("triggers/welcome.yml")).equals(WELCOME), "the trigger itself is not changed");
+      }
+   }
+
+   // ---- M38b: presets --------------------------------------------------------------------------------------
+
+   private static void presetsChat() throws Exception {
+      Env env = env();
+      FakeSource source = FakeSource.admin();
+      check(env.run(source, "velocityconduit editor presets") == 1 && source.plain().contains("Presets: 23") && source.plain().contains("Every day"), "the list has the groups and the count");
+      check(source.plain().contains("rank-up  Rank-up message (needs luckperms)") && source.plain().contains("uses the console"), "it says what a preset needs and that it uses the console");
+      check(clicks(source, "run_command").contains(ROOT + " presets use announcement"), "each has a Use button");
+
+      source.clear();
+      env.run(source, "velocityconduit editor presets use announcement message=\"Vote now, please\" every=45m name=vote");
+      check(source.plain().contains("message = Vote now, please  (Message)") && source.plain().contains("min = 5  (Players needed)"), "the questions are shown with their answers, defaults included");
+      check(source.plain().contains("triggers/vote.yml") && clicks(source, "run_command").contains(ROOT + " import review"), "it makes the plan that import review and confirm save");
+      check(clicks(source, "suggest_command").stream().anyMatch(command -> command.contains("message=\"Vote now, please\" every=45m min=5")), "Change fills the chat box with every answer");
+      source.clear();
+      env.run(source, "velocityconduit editor import review");
+      Matcher token = Pattern.compile("import confirm (\\S+)").matcher(String.join("\n", clicks(source, "run_command")));
+      check(token.find() && env.run(source, "velocityconduit editor import confirm " + token.group(1)) == 1 && read(env.dir.resolve("triggers/vote.yml")).contains("Vote now, please"), "and it is saved from chat");
+
+      source.clear();
+      env.run(source, "velocityconduit editor presets use announcement name=VOTE every=soon");
+      check(source.plain().contains("already defined in triggers/vote.yml") && source.plain().contains("Try name=VOTE-2") && source.plain().contains("every: Write a time such as"), "a taken name and a wrong answer are said, with a free name");
+      source.clear();
+      env.run(source, "velocityconduit editor presets use announcement colour=red");
+      check(source.plain().contains("'colour' is not a question") && source.plain().contains("name, message, every, min"), "an unknown answer names the questions");
+      source.clear();
+      env.run(source, "velocityconduit editor presets use announcement message=two words");
+      check(source.plain().contains("'words' is not input=value"), "a value with spaces needs quotes, and the message says so");
+
+      source.clear();
+      env.run(source, "velocityconduit editor presets save my-welcome from trigger welcome");
+      check(source.plain().contains("Saved as the preset “my-welcome”") && source.plain().contains("server (lobby), permission (vc.vip)"), "a definition is kept, asking for its server and permission");
+      source.clear();
+      env.run(source, "velocityconduit editor presets use my-welcome server=survival");
+      check(source.plain().contains("name = welcome-2") && source.plain().contains("server = survival"), "and used at once under a free name");
+      source.clear();
+      env.run(source, "velocityconduit editor presets save My-Welcome from trigger welcome");
+      check(source.plain().contains("already have a preset"), "the name is checked as on the page");
+
+      Files.createDirectories(env.dir.resolve("imports"));
+      Files.writeString(env.dir.resolve("imports/shared.yml"), read(env.dir.resolve("presets/my-welcome.yml")).replace("name: my-welcome", "name: Shared one"), StandardCharsets.UTF_8);
+      source.clear();
+      env.run(source, "velocityconduit editor import shared.yml");
+      check(source.plain().contains("shared.yml is a preset") && clicks(source, "run_command").contains(ROOT + " presets keep shared.yml"), "import recognises a preset file and offers to keep it");
+      source.clear();
+      env.run(source, "velocityconduit editor presets keep shared.yml");
+      check(source.plain().contains("Shared one") && Files.exists(env.dir.resolve("presets/shared-one.yml")), "it is kept");
+      check(env.run(new FakeSource("velocityconduit.admin", EditorPermission.BROWSE), "velocityconduit editor presets") == -1, "a browse-only person has no presets command");
+      FakeConsole console = new FakeConsole();
+      env.run(console, "velocityconduit editor presets use link");
+      check(clicks(console, "run_command").isEmpty() && console.plain().contains("velocityconduit editor presets use link name=store"), "the console gets the command to type instead of buttons");
+   }
+
+   private static String preset(String id, String rest) {
+      return "{\"id\":\"" + id + "\"," + rest + "}";
+   }
+
+   private static void presetsWeb() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         check(web.send("GET", "/api/presets", null).statusCode() == 403, "presets need the edit permission");
+      }
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE, EditorPermission.EDIT))) {
+         web.server.setLiveFacts(FACTS);
+         JsonObject list = json(web.send("GET", "/api/presets?lang=vi", null).body()).getAsJsonObject();
+         check(list.getAsJsonArray("presets").size() == 23 && list.getAsJsonArray("servers").size() == 2 && !list.get("canPrivileged").getAsBoolean(), "the list comes with the proxy's servers and what the person may do");
+         check(list.toString().contains("Lối tắt tới server"), "in the language the page asks for");
+
+         HttpResponse<String> looked = web.send("POST", "/api/presets/preview", preset("server-reminder", "\"answers\":{\"server\":\"survival\"}"));
+         JsonObject preview = json(looked.body()).getAsJsonObject();
+         check(looked.statusCode() == 200 && preview.get("name").getAsString().equals("reminder") && preview.get("nameProblem").isJsonNull(), "without a name the server suggests a free one");
+         JsonObject definition = preview.getAsJsonArray("definitions").get(0).getAsJsonObject();
+         check(definition.getAsJsonArray("items").size() == 1 && definition.toString().contains("survival") && preview.get("yaml").getAsString().contains("server: survival"), "the preview has the rows, the details and the YAML");
+         JsonObject news = json(web.send("POST", "/api/presets/preview", preset("announcement", "\"answers\":{\"min\":\"7\"}")).body()).getAsJsonObject().getAsJsonArray("definitions").get(0).getAsJsonObject();
+         check(news.toString().contains("\"min\":7") && news.get("details").toString().equals("[\"30m\"]") && list.getAsJsonObject("conditionSchema").has("proxy"), "conditions travel as they are, with what the page needs to word them");
+         check(!preview.getAsJsonObject("plan").has("planId") && json(web.send("GET", "/api/import/plan", null).body()).getAsJsonObject().get("plan").isJsonNull(), "and holds no plan");
+         JsonObject wrong = json(web.send("POST", "/api/presets/preview", preset("server-reminder", "\"name\":\"Welcome\",\"answers\":{\"every\":\"x\"}")).body()).getAsJsonObject();
+         check(wrong.get("nameProblem").toString().contains("already defined") && wrong.get("free").getAsString().equals("Welcome-2") && wrong.getAsJsonObject("answers").has("every") && wrong.get("plan").isJsonNull(), "a taken name and a wrong answer come back by field");
+
+         JsonObject plan = json(web.send("POST", "/api/presets/plan", preset("server-reminder", "\"name\":\"hint\",\"enabled\":false")).body()).getAsJsonObject().getAsJsonObject("plan");
+         String id = plan.get("planId").getAsString();
+         String token = json(web.send("POST", "/api/import/review", "{\"planId\":\"" + id + "\"}").body()).getAsJsonObject().get("token").getAsString();
+         check(web.send("POST", "/api/import/apply", "{\"planId\":\"" + id + "\",\"token\":\"" + token + "\"}").statusCode() == 200 && read(web.env.dir.resolve("triggers/hint.yml")).contains("enabled: false"), "the import's own routes save it");
+
+         JsonObject source = json(web.send("POST", "/api/presets/source", "{\"kind\":\"triggers\",\"name\":\"welcome\"}").body()).getAsJsonObject();
+         check(source.getAsJsonArray("pieces").size() == 1 && source.getAsJsonArray("candidates").size() == 3, "the save dialog gets the definitions and the values that look like answers");
+         String save = "{\"kind\":\"triggers\",\"name\":\"welcome\",\"title\":\"Mine\",\"pieces\":[\"triggers/welcome\"],\"asks\":[{\"type\":\"server\",\"value\":\"lobby\",\"label\":\"Where?\"}]}";
+         check(web.send("POST", "/api/presets/save", save).statusCode() == 200 && web.send("POST", "/api/presets/save", save).statusCode() == 400, "it is saved once; the same name again is refused");
+         check(web.send("POST", "/api/presets/save", save.replace("\"title\"", "\"replaces\":\"mine\",\"title\"")).statusCode() == 200, "or replaced when the person says so");
+         HttpResponse<String> file = web.send("GET", "/api/presets/own/mine", null);
+         check(file.statusCode() == 200 && file.body().contains("label: Where?") && file.headers().firstValue("content-disposition").orElse("").contains("mine.yml"), "an own preset is downloaded");
+         check(web.send("GET", "/api/presets/own/..%2F..%2Fconfig", null).statusCode() >= 400 && web.send("DELETE", "/api/presets/own/link", null).statusCode() >= 400, "a path is no id, and a built-in one is not deleted");
+
+         HttpResponse<String> upload = web.send("POST", "/api/import/plan?name=x.yml", file.body().replace("name: Mine", "name: Theirs"));
+         check(upload.statusCode() == 200 && json(upload.body()).getAsJsonObject().getAsJsonObject("preset").get("name").getAsString().equals("Theirs"), "the import says that a file is a preset");
+         check(web.send("POST", "/api/presets/preview", "{\"upload\":true}").statusCode() == 200, "it can be used without keeping it");
+         check(web.send("POST", "/api/presets/keep", "{}").statusCode() == 200 && Files.exists(web.env.dir.resolve("presets/theirs.yml")), "or kept");
+         check(web.send("DELETE", "/api/presets/own/theirs", null).statusCode() == 200 && !Files.exists(web.env.dir.resolve("presets/theirs.yml")), "and deleted");
+         String csrf = web.csrf;
+         web.csrf = null;
+         check(web.send("DELETE", "/api/presets/own/mine", null).statusCode() == 403 && Files.exists(web.env.dir.resolve("presets/mine.yml")), "not without the CSRF header");
+         web.csrf = csrf;
       }
    }
 }

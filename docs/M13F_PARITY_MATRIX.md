@@ -93,6 +93,8 @@ changed after the question is refused instead of replaced.
 |---|---|---|---|
 | Export one definition (comments kept), one file (byte for byte), a trigger chain, or everything as a zip | `export definition|file|chain|all …` (writes into `exports/`, needs the edit permission) | `/api/export/plan`, `/api/export` (download or copy, browse permission) | M15aCheck |
 | Import a YAML file or export zip through a plan (new / identical / conflict / invalid / reserved / blocked), resolve per item, review, two-stage apply, all-or-nothing write | `import <file>`, `show`, `resolve`, `review`, `confirm <token>`, `cancel` (reads `imports/`, edit permission); privileged plans: `weditor import <code> confirm` | `/api/import/*` (upload or paste; privileged plans mint a console code) | M15bCheck |
+| Use a preset: choose, answer, name, preview, review, all-or-nothing write (M38b) | `presets`, `presets use <id> [input=value …]`, then `import review`, `confirm <token>` | **Add**; `/api/presets`, `/api/presets/preview`, `/api/presets/plan`, then `/api/import/review` and `apply` | M38bPresetCheck, M30ParityCheck |
+| Keep a definition, or a preset file, as a preset (M38b) | `presets save <id> from command\|trigger <name>` (asks for the servers and permissions it finds), `presets keep <file>` (reads `imports/`) | **Save as preset** on a definition or a file, with the choice of pieces and questions; **Import YAML**; `/api/presets/source`, `save`, `keep`, `own/<id>` (download, delete) | M38bPresetCheck, M30ParityCheck |
 
 Intentional differences: the browser downloads or copies; Chat and the console write a generated file name into the one
 fixed `exports/` folder. Neither path changes any stored file. For import, the browser uploads or pastes while Chat and the console
@@ -108,6 +110,12 @@ the privileged-code rule are the same.
 | Switch an integration on or off, change `call-timeout` / `failure-threshold` | edit `config.yaml` (reload; `veloauth` needs a restart) | not applicable (view-only, like `editor.web.*`) | M16bCheck |
 
 Intentional difference: Weditor only reads; there is no toggle and no `check` button, so nothing in the browser can change what the proxy binds.
+
+## Check-up (M38d)
+
+| Operation | Chat / console | Web | Test |
+|---|---|---|---|
+| List what is switched on but cannot work as written, with the reason and a way to the definition | `check` (admin permission); a click opens the definition for a player who may browse the editor | the **Check-up** page; `GET /api/checkup` | M38dCheck, web-m38-acceptance |
 
 ## Connecting and keeping state (M15c, M15d)
 

@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Server shortcut
+  description: A command such as /survival that sends the player to a server.
+  inputs:
+    server:
+      type: server
+      label: Which server?
+      default: survival
+    message:
+      type: text
+      label: What to say on the way
+      default: <gray>On the way…
+
+commands:
+  survival:
+    type: server
+    command: /survival
+    server: ${server}
+    message: ${message}

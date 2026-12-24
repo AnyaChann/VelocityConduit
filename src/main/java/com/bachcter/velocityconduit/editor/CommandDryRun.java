@@ -163,6 +163,10 @@ final class CommandDryRun {
          lines.add(new Line(0, State.PASS, Text.of("preview.dry.cmd.permissionHeld", "permission", permission)));
       }
 
+      if (executed.cooldownMillis() > 0L) {
+         lines.add(new Line(0, Text.of("preview.dry.cmd.cooldown", "cooldown", FlowPreview.formatDelay(executed.cooldownMillis()))));
+      }
+
       // the line fits and the permission is held: the command runs. What it does is marked line by line; a part that
       // cannot be predicted (a trigger it starts, a console line) does not make it any less certain that it runs.
       lines.add(new Line(0, Text.of("preview.dry.actions")));

@@ -11,6 +11,7 @@ function showAbout() {
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
+  if (state.checkupOpen) hideCheckup();
   hideReview();
   state.aboutOpen = true;
   syncWorkspaceTabs();
@@ -163,6 +164,7 @@ function renderAbout() {
   var authors = Array.isArray(info.authors) ? info.authors.filter(function (a) { return typeof a === "string" && a; }) : [];
   var credits = el("section", { class: "about-section about-credits" }, [
     authors.length ? el("p", { text: t("ui.about.madeBy", { authors: authors.join(", ") }) }) : null,
+    el("p", { text: t("ui.about.withClaude") }),
     el("p", { class: "muted small", text: t("ui.about.inspired") }),
     el("p", { class: "muted small", text: t("ui.about.license") })
   ]);

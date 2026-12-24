@@ -27,14 +27,19 @@ function fetchExport(params) {
   }, function () { throw apiError(t("ui.rawApi.cannotReachServerCheck"), 0, "network"); });
 }
 
+// A file for the person to keep. It is fetched first: a link to the server itself would not go through the relay.
+function saveBlob(blob, filename) {
+  var url = URL.createObjectURL(blob);
+  var link = el("a", { href: url, download: filename, class: "offscreen" });
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
 function downloadExport(params) {
   return fetchExport(params).then(function (result) {
-    var url = URL.createObjectURL(result.blob);
-    var link = el("a", { href: url, download: result.filename, class: "offscreen" });
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    saveBlob(result.blob, result.filename);
     toast(t("ui.export.downloaded", { file: result.filename }), "success");
   }).catch(function (error) { if (error && error.status === 401) fail(error); else toast(t("ui.export.failed", { message: str(error && error.message) }), "error"); });
 }
@@ -293,7 +298,7 @@ function openImportDialog() {
     function busy(on) { read.disabled = on; file.disabled = on; paste.disabled = on; }
     function send(data, name, type) {
       busy(true);
-      uploadImport(data, name, type).then(function (result) { plan = result; drawPlan(); }, function (error) { busy(false); fail(error); });
+      uploadImport(data, name, type).then(function (result) { if (result.preset) { drawPreset(result.preset); return; } plan = result; drawPlan(); }, function (error) { busy(false); fail(error); });
     }
     function take(picked) {
       if (!picked || file.disabled) return;
@@ -318,6 +323,32 @@ function openImportDialog() {
     body.appendChild(el("div", { class: "dialog-field" }, [el("label", { for: "import-paste", text: t("ui.import.pasteLabel") }), paste]));
     setFoot([closeButton(), read]);
     file.focus();
+  }
+
+  // M38b: the upload is a preset. It is kept with the person's own, or used at once; nothing is imported from it here.
+  function drawPreset(preset) {
+    var back = el("button", { type: "button", class: "link", text: t("ui.import.back"), onclick: drawChoose });
+    var use = el("button", { type: "button", class: "link", id: "import-preset-use", text: t("ui.presets.upload.use"), onclick: function () { close(); openPresets(preset); } });
+    var keep = el("button", { type: "button", class: "primary", id: "import-preset-keep", text: t("ui.presets.upload.keep"), onclick: function () {
+      keep.disabled = true;
+      loadPresets().then(function (known) {
+        var same = presetNamed(known.presets.filter(function (one) { return one.own; }), preset.name);
+        keep.disabled = false;
+        if (same) askReplacePreset(same, function () { send(same.id); }); else send(null);
+      }).catch(function (error) { keep.disabled = false; fail(error); });
+    } });
+    function send(replaces) {
+      keep.disabled = true;
+      api("/api/presets/keep", { method: "POST", body: { replaces: replaces, lang: I18N.locale } }).then(function (kept) {
+        close();
+        toast(t("ui.presets.kept", { name: kept.name }), "success");
+      }, function (error) { keep.disabled = false; fail(error); });
+    }
+    body.textContent = "";
+    body.appendChild(el("p", { text: t("ui.presets.upload.intro", { name: preset.name }) }));
+    if (preset.description) body.appendChild(el("p", { class: "muted", text: preset.description }));
+    setFoot([back, use, keep]);
+    keep.focus();
   }
 
   function choose(item, action, name) {

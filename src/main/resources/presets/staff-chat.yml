@@ -1,0 +1,17 @@
+preset:
+  format: 1
+  name: Staff chat
+  description: A private channel that only staff write to and see.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+
+commands:
+  sc:
+    type: broadcast
+    command: /sc [message:greedy_string]
+    permission: ${permission}
+    view_permission: ${permission}
+    message: "<dark_aqua>[Staff]</dark_aqua> <aqua>%player_name%</aqua><gray>: <white>%message%"

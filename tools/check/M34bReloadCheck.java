@@ -69,8 +69,9 @@ public final class M34bReloadCheck {
       check(LoadReport.Change.between(n1, n3).commandsChanged() == 1, "and a change deep inside one is seen", "");
 
       System.out.println("-- the files the plugin ships: read twice, the same");
-      for (String[] bundled : new String[][] {{"default-commands.yaml", "c"}, {"default-triggers.yaml", "t"}}) {
-         String text = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/" + bundled[0]), StandardCharsets.UTF_8);
+      for (String[] bundled : new String[][] {{"src/main/resources/default-commands.yaml", "c"}, {"src/main/resources/default-triggers.yaml", "t"},
+         {"tools/check/fixtures/example-commands.yaml", "c"}, {"tools/check/fixtures/example-triggers.yaml", "t"}}) {
+         String text = java.nio.file.Files.readString(java.nio.file.Path.of(bundled[0]), StandardCharsets.UTF_8);
          Map<String, String> one = "c".equals(bundled[1]) ? CommandsManager.signatures(List.of(source("a.yaml", text)), List.of()) : CommandsManager.signatures(List.of(), List.of(source("a.yaml", text)));
          Map<String, String> two = "c".equals(bundled[1]) ? CommandsManager.signatures(List.of(source("b.yaml", text)), List.of()) : CommandsManager.signatures(List.of(), List.of(source("b.yaml", text)));
          List<String> differing = new java.util.ArrayList<>();

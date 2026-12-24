@@ -1,0 +1,35 @@
+preset:
+  format: 1
+  name: Visit counter with a reward
+  description: Counts each player's visits and runs a command on the one you choose.
+  base: visits
+  inputs:
+    visits:
+      type: number
+      label: Reward on visit number
+      default: 10
+    command:
+      type: text
+      label: Command that gives the reward
+      help: Run by the console, without a slash.
+      default: crate give %player_name% vote 1
+
+triggers:
+  count:
+    on: join
+    actions:
+      - type: set_var
+        name: visits
+        op: add
+    then:
+      - reward
+  reward:
+    on: chain
+    conditions:
+      - var: visits = ${visits}
+    once: true
+    actions:
+      - type: console_command
+        command: ${command}
+      - type: message
+        message: <gold>Thank you for visit number %var:visits%!

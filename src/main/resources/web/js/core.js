@@ -460,13 +460,14 @@ function setLocale(locale) {
     else if (state.gateMessage !== null && state.gateMessage !== undefined) gate(state.gateMessage, state.gateRetry);
     if (state.configsOpen && state.configSnapshot) renderConfigs();
     if (state.aboutOpen) renderAbout();
+    if (state.checkupOpen) renderCheckup();
     if (state.helpOpen || (typeof wiki !== "undefined" && wiki.floating)) renderWikiView();
     // Commands/Triggers: the Explorer and the draft banner redraw from memory. The open definition is read again (a
     // GET, no draft change) and redrawn in place: text typed into its forms, the Add/Edit action form included, is
     // carried over, so a language switch never loses input.
     if (state.session && state.listBody) renderList(state.listBody);
     if (state.session) renderDraftPanel();
-    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !state.aboutOpen) refreshDetail();
+    if (state.session && state.selected && !state.helpOpen && !state.configsOpen && !state.backupsOpen && !state.aboutOpen && !state.checkupOpen) refreshDetail();
     // The right-hand panel: the review is read again (a GET), the one-time console code is redrawn from what it showed.
     if (state.session && state.draftDiffOpen) {
       if (state.reviewMode === "console" && state.consoleConfirmBody) renderConsoleConfirm(state.consoleConfirmBody);

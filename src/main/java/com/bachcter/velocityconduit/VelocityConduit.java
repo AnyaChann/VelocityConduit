@@ -63,7 +63,10 @@ import org.slf4j.Logger;
       @Dependency(id = "floodgate", optional = true), @Dependency(id = "geyser", optional = true),
       @Dependency(id = "miniplaceholders", optional = true), @Dependency(id = "maintenance", optional = true),
       @Dependency(id = "limboauth", optional = true), @Dependency(id = "authmevelocity", optional = true),
-      @Dependency(id = "libertybans", optional = true)}
+      @Dependency(id = "libertybans", optional = true),
+      @Dependency(id = "librelogin", optional = true), @Dependency(id = "nuvotifier", optional = true),
+      @Dependency(id = "ajqueue", optional = true), @Dependency(id = "sayanvanish", optional = true),
+      @Dependency(id = "tab", optional = true)}
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
@@ -443,6 +446,8 @@ public class VelocityConduit {
          // M20: what the triggers did recently, and why one did not run
          .then(new com.bachcter.velocityconduit.commands.HistoryCommand(
             this.proxy, this.stateStore, this.triggerManager.history(), () -> this.triggerManager.current().all()).build())
+         // M38d: what is switched on but cannot work as written
+         .then(new com.bachcter.velocityconduit.commands.CheckCommand(this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers()).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
          .then(new WebCommand(this.webServer).build())

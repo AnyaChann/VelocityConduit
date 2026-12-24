@@ -383,10 +383,10 @@ public class M4Check {
          }
       }
 
-      try (InputStream stream = M4Check.class.getResourceAsStream("/default-triggers.yaml")) {
+      try (InputStream stream = new java.io.FileInputStream("tools/check/fixtures/example-triggers.yaml")) {
          YamlDocument document = YamlDocument.create(stream);
          Section triggers = document.getSection("triggers");
-         check(triggers.contains("welcome-tour") && triggers.contains("show-rules"), "default-triggers.yaml has the basic then example");
+         check(triggers.contains("welcome-tour") && triggers.contains("show-rules"), "the examples of the releases up to 1.9.1 have the basic then example");
          for (Object key : triggers.getKeys()) {
             triggers.getSection(String.valueOf(key)).set("enabled", true);
          }

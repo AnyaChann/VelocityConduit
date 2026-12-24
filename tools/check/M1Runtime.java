@@ -84,7 +84,7 @@ public class M1Runtime {
    static void scenarios() throws Exception {
       // 1. the shipped welcomedemo: title+sound, 3s, actionbar+bossbar, 2s, message; the bossbar is removed 8s after it was shown
       reset(true);
-      BaseCommand demo = buildFromDefaults("welcomedemo");
+      BaseCommand demo = buildFromExamples("welcomedemo");
       demo.run(ExecutionContext.of(player));
       runClock();
       expect(
@@ -269,8 +269,8 @@ public class M1Runtime {
       return create("t", document.getSection("commands.t"));
    }
 
-   static BaseCommand buildFromDefaults(String name) throws Exception {
-      try (InputStream stream = M1Runtime.class.getResourceAsStream("/default-commands.yaml")) {
+   static BaseCommand buildFromExamples(String name) throws Exception {
+      try (InputStream stream = new java.io.FileInputStream("tools/check/fixtures/example-commands.yaml")) {
          YamlDocument document = YamlDocument.create(stream);
          document.getSection("commands." + name).set("enabled", true);
          return create(name, document.getSection("commands." + name));

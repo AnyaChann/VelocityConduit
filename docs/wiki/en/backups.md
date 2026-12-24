@@ -13,6 +13,10 @@ Every save made by the editor first copies the target file into a `.editor-backu
 
 **Restore version** writes nothing from the browser. The page shows a one-time command, and you confirm the restore by running it in the proxy console or in chat. The current file is backed up before the restore, so a restore can itself be undone.
 
+## Backups of presets
+
+When you delete or replace one of your [presets](editor#presets), its file is copied to `plugins/velocityconduit/presets/.editor-backups/` first. The **Backups** tab does not list these. To bring one back, copy it into the `presets` folder and take the date and `.bak` off the end of its name.
+
 ## Related settings
 
 `editor.backups.max-per-file` (default 20, allowed 1–100) can be changed in the [Configs tab](configs).

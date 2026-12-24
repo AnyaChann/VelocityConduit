@@ -59,7 +59,9 @@ public final class EditorCommand {
    private final BackupBrowserRoutes backupRoutes = new BackupBrowserRoutes(this);
 
    /** M15b: the chat import flow, carved out of the main dispatch (chat twin of {@code WebServer.ImportRoutes}). */
-   private final ImportRoutes importRoutes = new ImportRoutes(this);
+   final ImportRoutes importRoutes = new ImportRoutes(this);
+   /** M38b: presets, the twin of Weditor's Add screen. */
+   final PresetRoutes presetRoutes = new PresetRoutes(this);
 
    /** M15a: the chat export flow, carved out of the main dispatch (chat twin of {@code WebServer.ExportRoutes}). */
    private final ExportRoutes exportRoutes = new ExportRoutes(this);
@@ -95,6 +97,7 @@ public final class EditorCommand {
          .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.draftReviewRoutes.reviewDraft(context.getSource())))
          .then(this.exportRoutes.export())
          .then(this.importRoutes.importCommand())
+         .then(this.presetRoutes.presets())
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("flow")
                .then(
@@ -1190,6 +1193,8 @@ public final class EditorCommand {
          root + " flow <command|trigger> <name>  - " + tr(source, "chat.usage.flow"),
          root + " export definition|file|chain|all ...  - " + tr(source, "chat.usage.export"),
          root + " import <file>|show|resolve|review|confirm|cancel  - " + tr(source, "chat.usage.import"),
+         root + " presets [use <id> [input=value ...]]  - " + tr(source, "chat.usage.presets"),
+         root + " presets save <id> from command|trigger <name>  - " + tr(source, "chat.usage.presetSave"),
          root + " review  - " + tr(source, "chat.usage.review"),
          root + " diff  - " + tr(source, "chat.usage.diff"),
          root + " preview  - " + tr(source, "chat.usage.preview"),

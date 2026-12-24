@@ -30,6 +30,15 @@ Lệnh và trigger có bản nháp riêng, mở song song: thay đổi một tri
 
 Có hai loại thao tác được áp dụng ngay, không cần qua quy trình bản nháp thông thường: bật/tắt công tắc **Bật** của một định nghĩa; hoặc tạo, đổi tên hay xoá file YAML. Cả hai vẫn được sao lưu và tải lại trên máy chủ. Riêng định nghĩa có hành động console hoặc backend (`console_command`, `kick`, `transfer`…) thì không bật hay tắt ngay: Weditor hiển thị một lệnh dùng một lần để bạn xác nhận trong console, giống như khi lưu bản nháp có các hành động đó.
 
+## Bản cài mới có sẵn gì
+
+Vài ví dụ ngắn, tất cả đang tắt, trừ `/showcase` chỉ trả lời chính người gõ lệnh:
+
+- **Lệnh:** `/lobby` (hoặc `/hub`), `/discord`, `/rules`, và `/alert` cho nhân viên.
+- **Trigger:** lời chào lần đầu vào, thông báo khi đổi server, lời nhắc đọc nội quy và cảnh báo khởi động lại.
+
+Mở một ví dụ, đổi server, địa chỉ hoặc nội dung cho đúng với mạng của bạn, rồi bật công tắc **Bật**. Cần thứ khác thì nhấn **Thêm** và chọn một [mẫu](editor#mau), hoặc chép một trong các [ví dụ hoàn chỉnh](examples).
+
 ## Giao diện sáng và tối
 
 Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
@@ -38,18 +47,20 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 - **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi file cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
 - **Quay lại bản cũ.** Thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Nếu bản cũ không đọc được `state.json` (bộ đếm của người chơi), nó chuyển file sang một bên thành `state.json.corrupt-<thời gian>` thay vì ghi đè và bắt đầu với bộ đếm trống; hãy chuyển file về chỗ cũ nếu bạn quay lại bản mới.
-- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/` và `imports/`. Các lệnh nó đã đăng ký biến mất cùng nó.
+- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` và `presets/`. Các lệnh nó đã đăng ký biến mất cùng nó.
 
 ## Đọc tiếp
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.
+- [Mẫu](editor#mau): bắt đầu từ một lệnh hoặc trigger dựng sẵn, và lưu mẫu của riêng bạn.
+- [Kiểm tra](editor#kiem-tra): tìm lý do một thứ không chạy.
 - [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.
 - [Kết nối](connecting): hết phiên, kết nối lại và lệnh kiểm tra kết nối.
 - [Sao lưu và khôi phục](backups): hoàn tác thay đổi một cách an toàn.
 - [Quy trình từng bước](workflows): hướng dẫn chi tiết cho từng tác vụ.
-- [Tích hợp](integrations): proxy, các plugin đăng nhập, LuckPerms, người chơi Bedrock, MiniPlaceholders, Maintenance, LibertyBans, và điều gì xảy ra khi thiếu một tích hợp.
+- [Tích hợp](integrations): proxy, các plugin đăng nhập, LuckPerms, người chơi Bedrock, MiniPlaceholders, Maintenance, LibertyBans, bình chọn, hàng đợi, người chơi đang ẩn, TAB, và điều gì xảy ra khi thiếu một tích hợp.
 - [Ngôn ngữ và bản dịch](language): ngôn ngữ giao diện và cách thêm ngôn ngữ mới.
 
 Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện trigger, điều kiện và placeholder. Phần này được tạo ra từ chính plugin bạn đang chạy, nên luôn khớp với phiên bản đó:

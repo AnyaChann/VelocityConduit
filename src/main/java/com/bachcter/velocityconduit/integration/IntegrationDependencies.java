@@ -61,7 +61,13 @@ public final class IntegrationDependencies {
             for (String name : new String[] {"conditions", "proxy_conditions"}) {
                Object conditions = definition.get(name);
                if (conditions != null) {
-                  collectLeaves(conditions, leafNeeds, (leaf, integration) -> report(true, leaf, integration, where, view, reported, problems));
+                  collectLeaves(conditions, leafNeeds, (leaf, value, integration) -> {
+                     // M38c: 'vanished: false' is true of everyone without a vanish plugin, so there is nothing to warn about
+                     IntegrationState state = view.apply(integration).map(IntegrationReport::state).orElse(IntegrationState.ABSENT);
+                     if (!VanishIntegration.worksWithout(leaf, value, state)) {
+                        report(true, leaf, integration, where, view, reported, problems);
+                     }
+                  });
                }
             }
 
@@ -112,12 +118,16 @@ public final class IntegrationDependencies {
       void found(String item, String integration);
    }
 
-   private static void collectLeaves(Object node, Map<String, String> leafNeeds, Found found) {
+   private interface FoundLeaf {
+      void found(String leaf, Object value, String integration);
+   }
+
+   private static void collectLeaves(Object node, Map<String, String> leafNeeds, FoundLeaf found) {
       if (node instanceof Section section) {
          for (String key : section.getRoutesAsStrings(false)) {
             String needs = leafNeeds.get(key.toLowerCase(Locale.ROOT));
             if (needs != null) {
-               found.found(key.toLowerCase(Locale.ROOT), needs);
+               found.found(key.toLowerCase(Locale.ROOT), section.get(key), needs);
             }
 
             collectLeaves(section.get(key), leafNeeds, found);
@@ -127,7 +137,7 @@ public final class IntegrationDependencies {
             String key = String.valueOf(entry.getKey()).toLowerCase(Locale.ROOT);
             String needs = leafNeeds.get(key);
             if (needs != null) {
-               found.found(key, needs);
+               found.found(key, entry.getValue(), needs);
             }
 
             collectLeaves(entry.getValue(), leafNeeds, found);

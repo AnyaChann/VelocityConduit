@@ -40,6 +40,7 @@
       <nav class="nav-rail" aria-label="Definition type" data-i18n-attr="aria-label:nav.definitionType">
         <button type="button" class="tab active" data-kind="commands" title="Commands" data-i18n-attr="title:nav.commands"><span class="tab-label" data-i18n="nav.commands">Commands</span></button>
         <button type="button" class="tab" data-kind="triggers" title="Triggers" data-i18n-attr="title:nav.triggers"><span class="tab-label" data-i18n="nav.triggers">Triggers</span></button>
+        <button type="button" class="tab-checkup" id="checkup-tab" aria-controls="checkup-host" title="Check-up: what cannot work as written" data-i18n-attr="title:nav.checkupTitle"><span class="tab-label" data-i18n="nav.checkup">Check-up</span></button>
         <button type="button" class="tab-configs" id="configs-tab" aria-controls="configs-host" title="Configs" data-i18n-attr="title:nav.configs"><span class="tab-label" data-i18n="nav.configs">Configs</span></button>
         <button type="button" class="tab-recovery" id="backups-tab" aria-controls="backups-host" title="Backups" data-i18n-attr="title:nav.backups"><span class="tab-label" data-i18n="nav.backups">Backups</span></button>
         <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n-attr="title:nav.wikiTitle"><span class="tab-label" data-i18n="nav.wiki">Wiki</span></button>
@@ -59,6 +60,7 @@
         <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
         <section id="backups-host" class="backups hidden"></section>
         <section id="configs-host" class="configs hidden"></section>
+        <section id="checkup-host" class="checkup hidden" aria-label="Check-up" data-i18n-attr="aria-label:nav.checkup"></section>
         <section id="about-host" class="about hidden" aria-label="About" data-i18n-attr="aria-label:nav.about"></section>
         <div class="columns">
           <div class="explorer-pane">
@@ -67,6 +69,7 @@
                 <input id="query" type="search" maxlength="80" aria-label="Search definitions" aria-keyshortcuts="/" title="Press / to focus search" placeholder="Name, type, summary or file…" autocomplete="off" data-i18n-attr="aria-label:search.label;title:search.shortcut;placeholder:search.placeholder">
                 <kbd aria-hidden="true">/</kbd>
               </div>
+              <button type="button" id="preset-add" class="primary btn-sm has-icon hidden"><span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span><span class="btn-label" data-i18n="ui.presets.add">Add</span></button>
               <span id="count" class="offscreen" aria-live="polite"></span>
             </div>
             <ul id="list" class="list" aria-label="Definitions" data-i18n-attr="aria-label:list.label"></ul>
@@ -113,8 +116,10 @@
 <script src="/js/dryrun.js"></script>
 <script src="/js/backups.js"></script>
 <script src="/js/dialogs.js"></script>
+<script src="/js/presets.js"></script>
 <script src="/js/trigger-settings.js"></script>
 <script src="/js/about.js"></script>
+<script src="/js/checkup.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/main.js"></script>
 </body>

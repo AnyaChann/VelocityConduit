@@ -89,38 +89,48 @@ final class ImportRoutes {
    }
 
    private int importFile(CommandSource source, String file) {
-      EditorActor actor = this.owner.actor(source);
-      if (!EditorPermission.canEdit(actor)) {
-         return this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.noPermission", "permission", EditorPermission.EDIT));
-      }
-
-      if (!file.matches("[A-Za-z0-9._-]{1,100}") || file.startsWith(".")) {
-         return this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.badFile", "file", file));
-      }
-
-      java.nio.file.Path folder = this.owner.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER).normalize();
-      java.nio.file.Path path = folder.resolve(file).normalize();
       try {
-         if (!folder.equals(path.getParent()) || java.nio.file.Files.isSymbolicLink(folder)
-            || !java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            return this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.noFile", "file", file, "folder", EditorCommand.EXPORT_FOLDER + IMPORT_FOLDER + "/"));
-         }
-
-         if (java.nio.file.Files.size(path) > com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES) {
-            return this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
-         }
-
-         byte[] bytes = java.nio.file.Files.readAllBytes(path);
-         ImportService.Plan plan = this.owner.browser.imports().create(actor, bytes, file, null);
-         this.printPlan(source, plan);
+         byte[] bytes = this.read(source, file);
+         if (bytes == null) return 1;
+         if (com.bachcter.velocityconduit.editor.PresetFile.isPreset(bytes)) return this.owner.presetRoutes.offer(source, file);
+         this.printPlan(source, this.owner.browser.imports().create(this.owner.actor(source), bytes, file, null));
          return 1;
       } catch (Text.Refusal refusal) {
          return this.owner.error(source, Messages.render(source, refusal.text()));
       } catch (EditorService.EditorPermissionException denied) {
          return this.owner.error(source, denied.getMessage());
-      } catch (java.io.IOException e) {
-         return this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.noFile", "file", file, "folder", EditorCommand.EXPORT_FOLDER + IMPORT_FOLDER + "/"));
       }
+   }
+
+   /** The bytes of {@code imports/<file>} after every safety check, or null once the reason has been said. */
+   byte[] read(CommandSource source, String file) {
+      if (!EditorPermission.canEdit(this.owner.actor(source))) {
+         this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.noPermission", "permission", EditorPermission.EDIT));
+         return null;
+      }
+
+      if (!file.matches("[A-Za-z0-9._-]{1,100}") || file.startsWith(".")) {
+         this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.badFile", "file", file));
+         return null;
+      }
+
+      java.nio.file.Path folder = this.owner.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER).normalize();
+      java.nio.file.Path path = folder.resolve(file).normalize();
+      try {
+         if (folder.equals(path.getParent()) && !java.nio.file.Files.isSymbolicLink(folder)
+            && java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            if (java.nio.file.Files.size(path) <= com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES) {
+               return java.nio.file.Files.readAllBytes(path);
+            }
+
+            this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
+            return null;
+         }
+      } catch (java.io.IOException ignored) {
+         // said below, like a file that is not there
+      }
+      this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.noFile", "file", file, "folder", EditorCommand.EXPORT_FOLDER + IMPORT_FOLDER + "/"));
+      return null;
    }
 
    private int importShow(CommandSource source, int n) {
@@ -238,7 +248,7 @@ final class ImportRoutes {
       return 1;
    }
 
-   private void printPlan(CommandSource source, ImportService.Plan plan) {
+   void printPlan(CommandSource source, ImportService.Plan plan) {
       source.sendMessage(Usefuls.PREFIX.append(Component.text(EditorCommand.tr(source, "chat.editor.import.title", "count", plan.items().size()), NamedTextColor.GOLD)));
       for (Text note : plan.fileNotes()) {
          source.sendMessage(Component.text(" " + Messages.render(source, note), NamedTextColor.GRAY));

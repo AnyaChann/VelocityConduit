@@ -2,13 +2,24 @@ package com.bachcter.velocityconduit.editor;
 
 import com.bachcter.velocityconduit.i18n.Text;
 import dev.dejvokep.boostedyaml.YamlDocument;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.LoadSettings;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.lowlevel.Parse;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.common.Anchor;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.events.AliasEvent;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.events.CollectionEndEvent;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.events.CollectionStartEvent;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.events.Event;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.events.NodeEvent;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +41,8 @@ public final class ImportArchive {
    public static final int MAX_ENTRY_BYTES = 1024 * 1024;
    public static final int MAX_TOTAL_BYTES = 8 * 1024 * 1024;
    public static final int MAX_NESTING = 64;
+   /** How many values a text may hold once its aliases stand for what they repeat. */
+   private static final int MAX_VALUES = 200_000;
    private static final int MAX_MANIFEST_BYTES = 64 * 1024;
 
    private static final Pattern ENTRY = Pattern.compile("(commands|triggers)/([A-Za-z0-9_-]{1,64}\\.(?i:yml|yaml))");
@@ -221,6 +234,40 @@ public final class ImportArchive {
          } else if (c == ']' || c == '}') {
             depth = Math.max(0, depth - 1);
          }
+      }
+      if (text.indexOf('&') >= 0 && text.indexOf('*') >= 0) checkRepeats(text, label);
+   }
+
+   /**
+    * Refuses a text whose aliases repeat aliases: a few lines of it would fill the memory once they are values. The size is
+    * counted from the parser's events, so nothing is built to find it out.
+    */
+   private static void checkRepeats(String text, String label) {
+      Map<Anchor, Long> sizes = new HashMap<>();
+      Deque<Anchor> anchors = new ArrayDeque<>();
+      Deque<Long> before = new ArrayDeque<>();
+      Anchor none = new Anchor("none");
+      long total = 0;
+      try {
+         for (Event event : new Parse(LoadSettings.builder().build()).parseString(text)) {
+            if (event instanceof AliasEvent alias) {
+               total += sizes.getOrDefault(alias.getAlias(), 1L);
+            } else if (event instanceof CollectionStartEvent start) {
+               before.push(total++);
+               anchors.push(start.getAnchor().orElse(none));
+            } else if (event instanceof CollectionEndEvent) {
+               Anchor anchor = anchors.pop();
+               long size = total - before.pop();
+               if (anchor != none) sizes.put(anchor, size);
+            } else if (event instanceof NodeEvent) {
+               total++;
+            }
+            if (total > MAX_VALUES) throw refusal("diag.import.repeats", "file", label);
+         }
+      } catch (Text.Refusal refusal) {
+         throw refusal;
+      } catch (RuntimeException notYaml) {
+         // whoever loads the text says what is wrong with it
       }
    }
 

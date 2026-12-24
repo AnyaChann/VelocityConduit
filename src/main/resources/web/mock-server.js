@@ -6,7 +6,8 @@
 //
 //   Fake login : http://localhost:8080/dev-login          (or http://localhost:8080/#pair=dev)
 //   Read-only  : http://localhost:8080/dev-login?role=viewer
-//   Fault mode : http://localhost:8080/__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth>
+//   Fault mode : http://localhost:8080/__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|noprivilege>
+//   Presets    : http://localhost:8080/__mock/presets/<own|broken|reset>   (see mock-presets.js)
 
 var http = require("http");
 var fs = require("fs");
@@ -93,10 +94,14 @@ var store = {
       actions: [act("message", { message: "&c/%command% is disabled here" })] }
   }
 };
-// The examples a fresh install has: commands/default.yaml and triggers/default.yaml are the plugin's shipped
-// default-commands.yaml and default-triggers.yaml, read here with tools/check/example-yaml.cjs, so the mock shows what a
-// new server shows. The fixtures above stay in files of their own; the checks drive them.
-var EXAMPLE_SOURCE = path.join(__dirname, "..");
+// commands/default.yaml and triggers/default.yaml, read here with tools/check/example-yaml.cjs. They are the longer
+// example files a server from 1.9.1 or before has (tools/check/fixtures): they use more of the editor, and the checks
+// open them by name. VC_MOCK_FRESH=1 shows a new server instead: the two files the plugin ships now, and nothing else.
+var FRESH = process.env.VC_MOCK_FRESH === "1";
+var FIXTURES = path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures");
+var EXAMPLES = { commands: FRESH ? path.join(__dirname, "..", "default-commands.yaml") : path.join(FIXTURES, "example-commands.yaml"),
+  triggers: FRESH ? path.join(__dirname, "..", "default-triggers.yaml") : path.join(FIXTURES, "example-triggers.yaml") };
+if (FRESH) { store.commands = {}; store.triggers = {}; }
 // Every field of a command that is plain text, whatever its type ("enabled" is the switch, not a field here).
 var COMMAND_FIELD_KEYS = CATALOGUE.commonCommandFields.concat.apply(CATALOGUE.commonCommandFields, CATALOGUE.commandTypes.map(function (type) { return type.fields; }))
   .filter(function (field) { return !isStructured(field) && field.key !== "enabled"; }).map(function (field) { return field.key; })
@@ -138,6 +143,9 @@ function exampleTrigger(raw) {
   ["every", "scope", "start", "timezone", "cooldown"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
   if (raw.once != null) entry.once = raw.once === true;
   if (raw.max_times != null) entry.max_times = raw.max_times;
+  if (raw.commands != null) entry.commands = list(raw.commands);
+  if (raw.cancel === true) entry.cancel = true;
+  if (raw.arguments != null) entry.arguments = String(raw.arguments);
   if (raw.conditions) entry.conditions = raw.conditions;
   if (raw.proxy_conditions) entry.proxy_conditions = raw.proxy_conditions;
   ["on_failure", "on_error"].forEach(function (slot) {
@@ -148,9 +156,9 @@ function exampleTrigger(raw) {
 (function loadShippedExamples() {
   try {
     var parseExampleYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs")).parseExampleYaml;
-    [["commands", "default-commands.yaml", exampleCommand], ["triggers", "default-triggers.yaml", exampleTrigger]].forEach(function (source) {
+    [["commands", EXAMPLES.commands, exampleCommand], ["triggers", EXAMPLES.triggers, exampleTrigger]].forEach(function (source) {
       var kind = source[0];
-      var parsed = parseExampleYaml(fs.readFileSync(path.join(EXAMPLE_SOURCE, source[1]), "utf8")) || {};
+      var parsed = parseExampleYaml(fs.readFileSync(source[1], "utf8")) || {};
       Object.keys(parsed[kind] || {}).forEach(function (name) {
         if (store[kind][name]) { console.warn("mock: the shipped example '" + name + "' has the name of a fixture; the fixture is kept"); return; }
         store[kind][name] = source[2](parsed[kind][name] || {});
@@ -657,8 +665,23 @@ function mockExport(res, url, plan) {
 var importPlan = null;
 var importConfirmed = null;
 var importCounter = 0;
+// M38b: the preset routes. What a preset makes is held as an import plan (made), reviewed and applied by the routes below.
+var LIVE_SERVERS = ["lobby", "minigames", "survival"];
+var presets = require(path.join(__dirname, "mock-presets.js"))({
+  store: store, files: fileRegistry, send: send, catalogue: CATALOGUE, typeInfo: TYPE_INFO, servers: LIVE_SERVERS,
+  langSource: path.join(__dirname, "..", "lang"), langServer: process.env.VC_MOCK_LANG_DIR || null,
+  mode: function () { return MODE; },
+  conditionSchema: function () { return triggerForm("", exampleTrigger({ on: "join", actions: [] })).conditionSchema; },
+  actionItems: function (actions) { return alist({ actions: actions.map(exampleAction) }).items; },
+  holdPlan: function (made) {
+    importPlan = { id: "plan" + (++importCounter), made: made, token: null, items: [] };
+    importPlan.privileged = importJson().privileged;
+    return importJson();
+  }
+});
 function importJson() {
   if (!importPlan) return null;
+  if (importPlan.made) return importPlan.made.plan(importPlan.id);
   var items = importPlan.items;
   var accepted = items.filter(function (i) { return i.action !== "skip"; });
   var files = [];
@@ -673,6 +696,15 @@ function importJson() {
 }
 function applyImportPlan() {
   var created = [], replaced = [];
+  if (importPlan.made) importPlan.made.definitions.forEach(function (d) {
+    var entry = (d.kind === "commands" ? exampleCommand : exampleTrigger)(d.raw);
+    entry.file = d.file;
+    entry.origin = "editor";
+    if (d.kind === "commands" && !entry.form.command) entry.form.command = "/" + d.name;
+    store[d.kind][d.name] = entry;
+    fileRegistry[d.kind][path.basename(d.file)] = { origin: "editor" };
+    if (created.indexOf(d.file) < 0) created.push(d.file);
+  });
   importPlan.items.forEach(function (i) {
     if (i.action === "import" || i.action === "rename") {
       store.commands[i.target] = { type: "sequence", enabled: true, origin: "editor", file: "commands/_imported-mock.yml", actions: [act("message", { message: "imported" })] };
@@ -686,9 +718,25 @@ function applyImportPlan() {
   importPlan = null;
   return { created: created, replaced: replaced };
 }
-function mockImport(req, res, url, p, body, raw) {
+// The answers that differ for a plan a preset made: it is whole, and a name taken meanwhile stops it. True when answered.
+function refuseMadePlan(res, p, body) {
+  var error = function (status, key, params) { presets.error(res, status, key, params); return true; };
+  if (["/api/import/resolve", "/api/import/review", "/api/import/apply", "/api/import/apply-code"].indexOf(p) < 0) return false;
+  if (body.planId !== importPlan.id) return p === "/api/import/apply" ? error(409, "diag.import.noPending") : error(p === "/api/import/resolve" ? 400 : 404, "diag.import.noPlan");
+  if (p === "/api/import/resolve") return error(400, "diag.preset.planIsWhole");
+  var now = importJson();
+  if (p === "/api/import/apply") {
+    if (importPlan.privileged) { send(res, 409, Object.assign(presets.words("diag.import.needsConsole"), { code: "NEEDS_CONSOLE" })); return true; }
+    if (body.token !== importPlan.token) return error(409, importPlan.token ? "diag.import.staleToken" : "diag.import.noPending");
+    return now.canReview ? false : error(409, "diag.import.changedSinceReview");
+  }
+  if (!now.canReview || (p === "/api/import/apply-code" && !now.privileged)) return error(409, "diag.import.notReady");
+  return false;
+}
+function mockImport(req, res, url, p, body, raw, session) {
   if (p === "/api/import/plan" && req.method === "GET") return send(res, 200, { plan: importJson() });
   if (p === "/api/import/plan" && req.method === "POST") {
+    if (presets.isPreset(raw)) return presets.hold(res, session, raw);
     if (/HOSTILE/.test(raw)) return send(res, 400, { message: "The archive contains an entry name that is not allowed ('../x'), so none of it was read." });
     var names = [];
     String(raw).replace(/^(?:  )?([A-Za-z0-9_-]+):\s*$/gm, function (m, name) { if (["commands", "triggers", "actions", "then", "conditions"].indexOf(name) < 0 && names.indexOf(name) < 0) names.push(name); return m; });
@@ -700,10 +748,11 @@ function mockImport(req, res, url, p, body, raw) {
     return send(res, 200, importJson());
   }
   if (p.indexOf("/api/import/apply-code/") === 0) {
-    if (importConfirmed) return send(res, 200, { status: "confirmed", applied: true, created: importConfirmed.created, replaced: importConfirmed.replaced, message: "Imported" });
+    if (importConfirmed) return send(res, 200, Object.assign({ status: "confirmed", applied: true, created: importConfirmed.created, replaced: importConfirmed.replaced, message: "Imported" }, importConfirmed.words));
     return send(res, 200, { status: "waiting" });
   }
   if (!importPlan) return send(res, 404, { message: "There is no import plan (it may have expired). Upload the file again." });
+  if (importPlan.made && refuseMadePlan(res, p, body)) return;
   if (p === "/api/import/resolve") {
     var bad = null;
     (body.items || []).forEach(function (row) {
@@ -723,8 +772,9 @@ function mockImport(req, res, url, p, body, raw) {
   if (p === "/api/import/apply") {
     if (importPlan.privileged) return send(res, 409, { message: "This plan contains console or backend actions. Confirm it from the proxy console or in chat with the one-time code.", code: "NEEDS_CONSOLE" });
     if (body.token !== importPlan.token) return send(res, 409, { message: "That confirmation is out of date. Review the plan again." });
-    var result = applyImportPlan();
-    return send(res, 200, { applied: true, message: "Imported", created: result.created, replaced: result.replaced, backups: {} });
+    var made = importPlan.made, result = applyImportPlan();
+    return send(res, 200, Object.assign({ applied: true, message: "Imported", created: result.created, replaced: result.replaced, backups: {} },
+      made ? Object.assign(presets.words("diag.import.applied", { created: result.created.length, replaced: 0 }), { warning: null, warningText: null }) : null));
   }
   if (p === "/api/import/apply-code") {
     importConfirmed = null;
@@ -1009,6 +1059,7 @@ function api(req, res, url, session, body) {
     }
     cmdLines.push(traceLine(0, "PASS", "preview.dry.cmd.matches", { command: "/" + name }, "matches /" + name));
     cmdLines.push(traceLine(0, "PASS", "preview.dry.cmd.permissionNone", {}, "permission: none needed"));
+    if (e.form && e.form.cooldown) cmdLines.push(traceLine(0, "INFO", "preview.dry.cmd.cooldown", { cooldown: e.form.cooldown }, "cooldown: " + e.form.cooldown + " between two runs of the same player (not evaluated: the dry run reads no state)"));
     cmdLines.push(traceLine(0, "INFO", "preview.dry.actions", {}, "actions (would execute):"));
     if (Array.isArray(e.actions)) traceSteps(cmdLines, 1, name, e, [name]);
     else cmdLines.push(traceLine(1, "WOULD_EXECUTE", "preview.dry.cmd.messageSelf", { player: who, text: (e.form && e.form.message) || "" }, "message to " + whoWords));
@@ -1264,7 +1315,11 @@ http.createServer(function (req, res) {
 
   if (p === "/__mock/confirm-import") {
     // A test hook standing in for the operator running "weditor import <code> confirm" in the console.
-    if (importPlan) importConfirmed = applyImportPlan();
+    if (importPlan) {
+      var fromPreset = !!importPlan.made;
+      importConfirmed = applyImportPlan();
+      if (fromPreset) importConfirmed.words = presets.words("diag.import.applied", { created: importConfirmed.created.length, replaced: 0 });
+    }
     return send(res, 200, "confirmed\n");
   }
   if (p === "/__mock/restore-draft") {
@@ -1284,6 +1339,10 @@ http.createServer(function (req, res) {
     // A test hook standing in for the operator running "weditor apply <code> confirm" in the console.
     if (pendingFor(draft)) { draft = null; pendingApply = null; }
     return send(res, 200, "applied\n");
+  }
+  if (p.indexOf("/__mock/presets/") === 0) {
+    var hook = p.slice("/__mock/presets/".length);
+    return presets.hook(hook) ? send(res, 200, "mock presets: " + hook + "\n") : send(res, 404, "use own, broken or reset\n");
   }
   if (p.indexOf("/__mock/mode/") === 0) {
     MODE = p.slice("/__mock/mode/".length);
@@ -1390,7 +1449,8 @@ http.createServer(function (req, res) {
         return send(res, 200, { timing: sessionTiming(session), addedMs: Math.max(0, session.extraMs - beforeExtra), csrfToken: session.csrf });
       }
       if ((p === "/api/export" || p === "/api/export/plan") && req.method === "GET") return mockExport(res, url, p === "/api/export/plan");
-      if (p.indexOf("/api/import/") === 0 && session) return mockImport(req, res, url, p, body, raw);
+      if (p.indexOf("/api/import/") === 0 && session) return mockImport(req, res, url, p, body, raw, session);
+      if (p === "/api/presets" || p.indexOf("/api/presets/") === 0) return presets.handle(req, res, url, p, body, session);
       if (p === "/api/backups" && req.method === "GET") {
         // Stand-in for WebServer.handleBackupGroups so the Backups tab can be previewed: two files, one with history.
         var bkind = url.searchParams.get("kind") === "triggers" ? "triggers" : "commands";
@@ -1414,6 +1474,18 @@ http.createServer(function (req, res) {
           { id: "d4e5f60718293a4b", timestamp: hnow - 86400000, sizeBytes: 512, restorable: false, protectedSnapshot: false, targetExists: false, unavailableReason: "The file no longer exists." }
         ];
         return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
+      }
+      if (p === "/api/checkup" && req.method === "GET") {
+        // M38d: one of each kind of finding; a new server (VC_MOCK_FRESH) has none
+        var unknown = { message: "names the server 'loby', which this proxy does not have; did you mean 'lobby'?", text: { key: "diag.checkUp.unknownServerNear", params: { server: "loby", near: "lobby" } } };
+        var absent = { message: "listens to 'libertybans_punished', but LibertyBans is not installed, so it never runs", text: { key: "diag.triggerManager.needsIntegration.absent", params: { event: "libertybans_punished", integration: "LibertyBans", id: "libertybans" } } };
+        var welcomes = { message: "greets a new player, and so does 'welcome': they get both", text: { key: "diag.checkUp.twoWelcomes", params: { other: "welcome" } } };
+        var some = function (list, n) { return Object.keys(list)[n]; };
+        var finding = function (level, on, name, said) { return Object.assign({ level: level, kind: on, name: name, file: (store[on][name] || {}).file || on + "/default.yaml" }, said); };
+        var on = function (list) { return Object.keys(list).filter(function (name) { return list[name].enabled; }).length; };
+        return send(res, 200, { commands: on(store.commands), triggers: on(store.triggers), findings: FRESH ? [] : [
+          finding("fault", "commands", some(store.commands, 0), unknown), finding("fault", "triggers", some(store.triggers, 1), absent),
+          finding("fault", "triggers", some(store.triggers, 1), unknown), finding("hint", "triggers", some(store.triggers, 2), welcomes)] });
       }
       if (p === "/api/about" && req.method === "GET") {
         // the About tab: the version is read from VelocityConduit.VERSION, so the mock never shows a stale one
@@ -1453,7 +1525,7 @@ http.createServer(function (req, res) {
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
       if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
-      if (p === "/api/live") return send(res, 200, { available: true, servers: ["lobby", "minigames", "survival"], players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
+      if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
       api(req, res, url, session, body);
     };
@@ -1461,5 +1533,5 @@ http.createServer(function (req, res) {
   });
 }).listen(PORT, function () {
   console.log("mock server on http://localhost:" + PORT + "/dev-login   (viewer: ?role=viewer, pair token: #pair=dev)");
-  console.log("fault modes: /__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|nowiki>");
+  console.log("fault modes: /__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|nowiki|noprivilege>");
 });

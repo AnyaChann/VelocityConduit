@@ -165,13 +165,13 @@ public class M5Check {
       check(own.size() == 0, "no warning when veloauth_auth_success is among the events " + describe(own));
    }
 
-   // ---------------------------------------------------------------- shipped files
+   // ---------------------------------------------------------------- the example files of the releases up to 1.9.1
 
    private static void shipped() throws Exception {
-      try (InputStream stream = M5Check.class.getResourceAsStream("/default-triggers.yaml")) {
+      try (InputStream stream = new java.io.FileInputStream("tools/check/fixtures/example-triggers.yaml")) {
          YamlDocument document = YamlDocument.create(stream);
          var triggers = document.getSection("triggers");
-         check(triggers.contains("auth-welcome"), "default-triggers.yaml has the veloauth_auth_success example");
+         check(triggers.contains("auth-welcome"), "the examples of the releases up to 1.9.1 have the veloauth_auth_success example");
          check(!triggers.getSection("auth-welcome").getBoolean("enabled", true), "and it is switched off");
          triggers.getSection("auth-welcome").set("enabled", true);
 

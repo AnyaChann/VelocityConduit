@@ -231,6 +231,17 @@ public abstract class PluginApiIntegration implements Integration {
       };
    }
 
+   /** The value of a yes/no condition: true or false (a quoted "true" too); null after reporting the error. */
+   protected static Boolean flag(String id, Object value, String at, com.bachcter.velocityconduit.util.Problems problems) {
+      Boolean expected = value instanceof Boolean flag ? flag
+         : value instanceof String text && (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) ? Boolean.valueOf(text) : null;
+      if (expected == null) {
+         problems.error(at, com.bachcter.velocityconduit.i18n.Text.of("diag.integrations.flagValue", "condition", id));
+      }
+
+      return expected;
+   }
+
    /** Text another plugin formats (legacy {@code &} or {@code §} codes, MiniMessage tags), as plain text. */
    public static String plain(String text) {
       if (text == null || text.isEmpty()) {

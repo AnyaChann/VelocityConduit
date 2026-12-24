@@ -110,7 +110,7 @@ public class M13F6Check {
    }
 
    private static void vocabulary() {
-      check(REGISTRY.leafIds(Scope.PLAYER).equals(List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server")), "the player leaves, in the parser's order (M17F added var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen and server_up; M33 the plugin integrations')");
+      check(REGISTRY.leafIds(Scope.PLAYER).equals(List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server", "ajqueue_queued", "vanished")), "the player leaves, in the parser's order (M17F added var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen and server_up; M33 the plugin integrations')");
       check(REGISTRY.leafIds(Scope.PROXY).equals(List.of("online_players", "time", "chance", "server_online", "server_up", "maintenance", "maintenance_server")), "the proxy leaves (M17F added time, chance, server_online and server_up; M33e Maintenance's)");
       check(REGISTRY.groups().equals(List.of("all", "any", "not")), "the shared group operators");
       check(REGISTRY.names(Scope.PLAYER).equals(ConditionParser.NAMES) && REGISTRY.names(Scope.PROXY).equals(ProxyConditionParser.NAMES),
@@ -184,6 +184,8 @@ public class M13F6Check {
       playerSamples.put("bedrock_linked", false);
       playerSamples.put("maintenance", false);
       playerSamples.put("maintenance_server", "survival");
+      playerSamples.put("ajqueue_queued", true);
+      playerSamples.put("vanished", false);
       for (String id : REGISTRY.leafIds(Scope.PLAYER)) {
          check(!parsePlayer(list(one(id, playerSamples.get(id))), REGISTRY).hasErrors(), "the player parser handles the registered leaf '" + id + "'");
          // M17F: server_up exists in both scopes, so only the player-only leaves must be refused by the proxy parser.
@@ -203,7 +205,7 @@ public class M13F6Check {
       }
 
       Problems unknown = parsePlayer(list(one("bogus", 1)), REGISTRY);
-      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (24 conditions exist; the Wiki's Reference pages list them)")),
+      check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (26 conditions exist; the Wiki's Reference pages list them)")),
          "M34a: an unknown condition with no near name points to the Wiki with the registry's count");
       Problems unknownProxy = parseProxy(list(one("bogus", 1)), REGISTRY);
       check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid proxy conditions: online_players, time, chance, server_online, server_up, maintenance, maintenance_server, all, any, not)")),

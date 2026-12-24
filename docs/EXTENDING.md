@@ -102,7 +102,10 @@ Also check:
   so the first edit made in Weditor changes only the edited lines. Write block lists (`- item`), not `[a, b]`; quotes
   only where the editor puts them. `DefaultsFormatCheck` fails when a file is not in that format and writes the
   editor's version to a temporary file, which you can copy over. Their earlier hand-written copies in
-  `tools/check/fixtures/` keep the hand-written style covered; leave those as they are.
+  `tools/check/fixtures/` keep the hand-written style covered; leave those as they are. So do the longer example files
+  that shipped up to 1.9.1 (`example-commands.yaml`, `example-triggers.yaml`), which many checks and the mock open.
+- Something new (a command type, an action, an event) has to be shown in a default file, a bundled preset or the Wiki's
+  *Worked examples*, or be excused with a reason in `M38aDefaultsCheck`, which fails otherwise.
 
 ## 2. An action
 

@@ -1,0 +1,29 @@
+# The bundled presets by group, in the order they are shown.
+commands:
+  - server-shortcut
+  - link
+  - rules
+  - staff-alert
+  - staff-chat
+  - private-message
+welcome:
+  - first-join
+  - after-login
+  - journey
+daily:
+  - join-leave
+  - switch-notice
+  - server-reminder
+  - announcement
+  - visit-reward
+upkeep:
+  - restart
+  - kick-note
+  - started
+plugins:
+  - vip-thanks
+  - rank-up
+  - bedrock-tip
+  - maintenance
+  - punishment
+  - vote-thanks

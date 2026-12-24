@@ -100,6 +100,8 @@ public final class WebServer {
    private final ImportRoutes importRoutes = new ImportRoutes(this);
    /** M15a: the read-only export flow; see {@code ExportRoutes}. */
    private final ExportRoutes exportRoutes = new ExportRoutes(this);
+   /** M38b: presets; see the nested {@code PresetRoutes}. */
+   final PresetRoutes presetRoutes = new PresetRoutes(this);
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -201,6 +203,11 @@ public final class WebServer {
    public void setProxyVersion(String name, String version) {
       this.proxyName = name == null ? "" : name;
       this.proxyVersion = version == null ? "" : version;
+   }
+
+   /** The proxy's servers by name, for a question that asks for one. */
+   List<String> liveServers() {
+      return this.live.servers();
    }
 
    /** Facts about the running proxy for suggestions and condition tests; {@link LiveFacts#NONE} when unknown. */
@@ -402,6 +409,7 @@ public final class WebServer {
       this.sessions.clear();
       this.applyCodes.clear();
       this.importRoutes.clear();
+      this.presetRoutes.clear();
       synchronized (this.pendingFileDeletes) { this.pendingFileDeletes.clear(); }
       this.backupRoutes.clear();
    }
@@ -842,6 +850,32 @@ public final class WebServer {
       body.put("authors", List.of(com.bachcter.velocityconduit.VelocityConduit.AUTHOR));
       body.put("proxy", proxy);
       body.put("java", java);
+      this.send(exchange, 200, body, null);
+   }
+
+   /** M38d: the check-up of what is loaded (the page of that name; the chat twin is /velocityconduit check). */
+   private void handleCheckUp(HttpExchange exchange, EditorActor actor) throws IOException {
+      if (!EditorPermission.canBrowse(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      com.bachcter.velocityconduit.editor.CheckUp.Result result = this.browser.checkUp(this.live.servers());
+      List<Map<String, Object>> findings = new ArrayList<>();
+      for (com.bachcter.velocityconduit.editor.CheckUp.Finding finding : result.findings()) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("level", finding.level() == com.bachcter.velocityconduit.editor.CheckUp.Level.FAULT ? "fault" : "hint");
+         row.put("kind", finding.kind() == null ? null : finding.kind() == DraftTarget.Kind.COMMAND ? "commands" : "triggers");
+         row.put("name", finding.name());
+         row.put("file", finding.file());
+         row.putAll(WebViews.textRow(finding.text()));
+         findings.add(row);
+      }
+
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("commands", result.commands());
+      body.put("triggers", result.triggers());
+      body.put("findings", findings);
       this.send(exchange, 200, body, null);
    }
 
@@ -1456,6 +1490,12 @@ public final class WebServer {
          return;
       }
 
+      if (path.equals("/api/checkup")) {
+         this.requireMethod(exchange, method, "GET");
+         this.handleCheckUp(exchange, actor);
+         return;
+      }
+
       if (path.equals("/api/about")) {
          this.requireMethod(exchange, method, "GET");
          this.handleAbout(exchange, actor);
@@ -1470,6 +1510,11 @@ public final class WebServer {
 
       if (path.equals("/api/import/plan") || path.startsWith("/api/import/")) {
          this.importRoutes.handleImport(exchange, method, path, session, actor);
+         return;
+      }
+
+      if (path.equals("/api/presets") || path.startsWith("/api/presets/")) {
+         this.presetRoutes.handle(exchange, method, path, actor);
          return;
       }
 

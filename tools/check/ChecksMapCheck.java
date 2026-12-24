@@ -34,6 +34,7 @@ public final class ChecksMapCheck {
       "web-browser-acceptance.cjs", "Node, playwright with Chromium, axe-core",
       "web-m15-acceptance.cjs", "Node, playwright with Chromium, axe-core",
       "web-m16-acceptance.cjs", "Node, playwright with Chromium, axe-core",
+      "web-m38-acceptance.cjs", "Node, playwright with Chromium, axe-core",
       "web-polish-sweep.cjs", "Node, playwright with Chromium, axe-core",
       "web-relay-acceptance.cjs", "Node, playwright with Chromium, the compiled checks",
       "wiki-site-acceptance.cjs", "Node, playwright with Chromium",

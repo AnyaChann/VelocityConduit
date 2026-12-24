@@ -1,5 +1,68 @@
 # Changelog
 
+## Unreleased
+
+M38, for 1.10.0. Presets, new default files, five more plugins, a cooldown for commands and a check-up. Your files are read and written as before.
+
+**New: presets**
+- **Add**, beside the search in Weditor, starts from one of 23 ready-made presets: a first-join welcome, `/lobby`,
+  `/rules`, a restart warning, announcements, a rank-up message… Answer a few questions, see the preview, the YAML and the
+  files beside them, and save. **Blank** is still there.
+- What a preset makes is switched on when it is saved; a switch adds it switched off. It goes into a new file of its own,
+  written all or nothing, with the same validation, console confirmation and rollback as an import.
+- **A name in use is caught as you type it**: a definition, an alias, what players type for another command, a file. A
+  free one is offered.
+- **Save as preset** keeps any command, trigger or whole file, with the triggers it starts, and lets you choose what to
+  ask next time. A chain can be used twice: the copies start their own triggers, not each other's.
+- Your presets are plain files in `plugins/velocityconduit/presets/`. Download one to share it. **Import YAML** recognises
+  a preset and asks whether to keep it or use it now. Replacing or deleting one keeps a backup.
+- **In chat and the console:** `/vc editor presets`, `presets use <id> [input=value …]`,
+  `presets save <id> from command|trigger <name>` and `presets keep <file>`.
+- An answer only fills in a value. It can never add a line, an action or a setting to what is saved.
+
+How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in the Wiki.
+
+**New: five more plugins**
+- **LibreLogin:** `on: librelogin_auth_success`, with `%auth_method%`.
+- **NuVotifier:** `on: nuvotifier_vote` for each vote, with `%vote_player%` and `%vote_site%`. The preset *Vote thank-you*
+  uses it.
+- **ajQueue:** `%ajqueue_position%`, `%ajqueue_server%`, the condition `ajqueue_queued` and the event `ajqueue_sent`.
+- **SayanVanish:** `vanished: false` keeps a "left the network" message quiet about hidden staff, and holds for everyone on
+  a server without a vanish plugin. Events: `vanish_started`, `vanish_ended`.
+- **TAB:** its texts can show VelocityConduit's placeholders, as `%velocityconduit_var:coins%`.
+- Each has its switch in `config.yaml` and was run on a real proxy with the released plugin. PAPIProxyBridge is not
+  supported: it answers too late for a placeholder ([why](docs/M38C_PLUGIN_NOTES.md#papiproxybridge-not-taken)).
+
+**New: a cooldown for commands**
+- `cooldown: 30s` on any command makes the same player wait between two runs. They are told how long is left, in their
+  language. A subcommand has its own cooldown, or none.
+- The wait starts when the command runs, not when it is refused for a permission or a wrong argument.
+  `velocityconduit.cooldown.bypass` skips it. It is kept over a reload and forgotten at a restart.
+
+**New: a check-up**
+- `/vc check`, and the page **Check-up** in Weditor, list what is switched on but cannot work as written, each with its
+  reason and a way to open it: a server the proxy does not have (with the nearest name), a plugin that is missing, a chain
+  whose next trigger is off. Two triggers that both greet a new player are a suggestion.
+- It runs only when you ask, and changes nothing.
+
+The cooldown and the check-up (M38d) were chosen and designed by Claude; the owner decided the rest.
+
+**Changed: what a new installation starts with**
+- Two short files instead of 23 demonstrations. Commands: `/showcase`, `/lobby` (also `/hub`), `/discord`,
+  `/rules`, and `/alert` for staff. Triggers: a first-join welcome, a server-switch notice, a rules reminder and a restart
+  warning. All are switched off except `/showcase`.
+- `/showcase` now answers only the player who types it. Before, any player could use it to write to the whole network.
+- `config.yaml` lists the switch of every integration (`luckperms`, `bedrock`, `maintenance`…), not only `veloauth`.
+- The larger examples are now presets, or on the Wiki's *Worked examples* page.
+
+**If you are upgrading:** your `commands/` and `triggers/` files are not touched. If you still have the old `/showcase` in
+`commands/default.yaml`, its message goes to everyone; change its `type` to `message_self` or switch it off.
+`config.yaml` gains the new integration lines, all on `auto`, which is what a missing line already meant.
+
+**Fixed**
+- **Import** refuses a file whose YAML aliases repeat each other many times over. A few lines of such a file could use up
+  the proxy's memory. Ordinary anchors and aliases work as before.
+
 ## 1.9.1 — A trigger started by its conditions (Release, 2026-12-24)
 
 M37. Your files are read and written as before. Still an open beta.

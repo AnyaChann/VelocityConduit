@@ -44,7 +44,9 @@ public final class ActionSlotRegistry {
       new CommandParameter("maintenance_state", "string"), new CommandParameter("maintenance_server", "string"),
       // M33g: LibertyBans' events
       new CommandParameter("punish_type", "string"), new CommandParameter("punish_reason", "string"), new CommandParameter("punish_operator", "string"),
-      new CommandParameter("punish_duration", "string"), new CommandParameter("punished_name", "string"));
+      new CommandParameter("punish_duration", "string"), new CommandParameter("punished_name", "string"),
+      // M38c: NuVotifier's event
+      new CommandParameter("vote_player", "string"), new CommandParameter("vote_site", "string"));
    /** What a failure or error handler can additionally read. */
    public static final List<CommandParameter> FAILURE_VARIABLES = List.of(
       new CommandParameter("failed_action", "string"),

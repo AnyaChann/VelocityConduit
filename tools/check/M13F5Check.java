@@ -32,7 +32,9 @@ public class M13F5Check {
    private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
       // M33b: LuckPerms' events, after the core ones
       "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
-      "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned");
+      "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned",
+      // M38c
+      "librelogin_auth_success", "nuvotifier_vote", "ajqueue_sent", "vanish_started", "vanish_ended");
 
    /**
     * The core events (up to chain): every combination of them is swept, as before M33. M37: conditions_met stands alone,
