@@ -1,7 +1,7 @@
 # M39 — Why would anyone use VelocityConduit?: Scope
 
 **Status:** Drafted 2026-12-24. The owner took decisions 1 to 7 of section 9 the same day, all as recommended.
-**M39b and M39c are built** on the branch `feat/m39`, except the clip, which the owner records (end of sections 6 and
+**M39b and M39c are built** and released as `1.10.1`, except the clip, which the owner records (end of sections 6 and
 7). Decision 8, raised by the owner on the way, was taken the same day: a version for a single server becomes M40
 (section 12).
 **Milestone:** M39.
@@ -105,6 +105,10 @@ costs, and what happens if the relay or its author disappears. The jar is 2.7 MB
 
 The domain matters most before people arrive: the relay's address is built into the jar, so every server installed
 before a move keeps the old one until it is updated.
+
+**Said by the owner, 2026-12-24:** `2c2tmc.io.vn` stays in use for now and is still temporary, so `1.10.1` goes out on it
+and the pages go on saying so. This differs from decision 4: a later move has to keep the old addresses working, or servers
+that are not updated lose the default way to open Weditor.
 
 ## 6. M39b — Say why
 

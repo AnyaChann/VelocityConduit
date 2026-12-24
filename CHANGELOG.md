@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.10.1 — What it is for, and what it costs (Release, 2026-12-24)
+
+M39: the README and the Modrinth page now say what VelocityConduit is for, who should use something else, and what it
+costs. No new features, and nothing to change in your files. Still an open beta.
+
+**The pages**
+- They start with what happens on your network and three reasons to use it, each with a picture from a real proxy.
+- **"Is it for you?"** also says when another plugin is the better choice.
+- Getting started goes through a preset: **Add**, two or three answers, **Save**.
+- The numbers are exact now: 35 events, 24 conditions, 17 actions and 23 presets.
+
+**Measured on a real proxy**
+- About 0.7 seconds more start-up time and 10 MB more memory. A join takes 0.5 ms when 10 triggers run and 3 ms when
+  100 run. [How it was measured, and what was not](docs/M39_COST.md).
+
+**The Wiki**
+- *Overview* opens with what the plugin does. *Connecting* says what happens if the relay is ever gone: your commands and
+  triggers go on, and you can still edit with `/vc weditor mode local`, in chat or in the files.
+
+**For developers**
+- `real-proxy-acceptance.cjs` has two new scenarios: `pictures` takes the pictures of the pages, `cost` measures.
+- `M39bPagesCheck` fails when a number, a preset name, a plugin or a picture on the two pages is no longer true.
+
 ## 1.10.0 — Presets, five more plugins and a check-up (Release, 2026-12-24)
 
 M38: presets, new default files, five more plugins, a cooldown for commands and a check-up. Your files are read and written
