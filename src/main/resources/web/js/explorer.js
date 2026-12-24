@@ -25,6 +25,7 @@ function explorerActionIcon(name) {
     down: ["M12 5v14", "M19 12l-7 7-7-7"],
     copy: ["M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1Z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"],
     file: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5"],
+    fileAdd: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5", "M12 11v6", "M9 14h6"],
     archive: ["M3 4h18v4H3z", "M5 8v12h14V8", "M10 12h4"],
     collapse: ["M7 4l5 5 5-5", "M7 20l5-5 5 5"],
     sidebarClose: ["M3 4h18v16H3z", "M9 4v16", "M16 9l-3 3 3 3"],
@@ -426,7 +427,7 @@ function renderList(body) {
   // drawn as a row of its own (it only repeated the section the rail already shows).
   var addFileButton = null;
   if (state.canEdit && !state.helpOpen) {
-    addFileButton = explorerActionButton("plus", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
+    addFileButton = explorerActionButton("fileAdd", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
     addFileButton.classList.add("explorer-header-add");
   }
   list.appendChild(el("li", { class: "explorer-header" }, [
