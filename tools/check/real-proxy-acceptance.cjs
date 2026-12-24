@@ -1,5 +1,5 @@
 // Real-proxy acceptance: the plugin as built on a real Velocity, with real backends (NanoLimbo) and a bot player
-// (mineflayer). Two scenarios:
+// (mineflayer). The scenarios:
 //
 //   example   (default) the public API (M32): tools/example-addon's action, event, placeholder and condition, with its
 //             integration on and then off; Velocity 3.5.1 by default
@@ -26,13 +26,15 @@
 //   vanish    M38c: SayanVanish from Modrinth: hidden and shown by its proxy command, one event per change, and a
 //             "left the network" message that keeps quiet about a hidden player
 //   tab       M38c: TAB from Modrinth: this plugin's placeholders in TAB's header, also after /tab reload
+//   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
+//             the next new player is greeted; also needs playwright, with its Chromium
 //
 // Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
 // downloads its own libraries on its first start) and opens local ports.
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|presets]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -55,7 +57,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1208,6 +1210,113 @@ async function tabScenario(plugin, procs) {
   check(!/TAB: a call failed|Integration TAB/.test(proxy.text), 'no error while working with TAB');
 }
 
+// ---- scenario: from an empty proxy to a greeting in game, with a preset (M38) -------------------------------------------
+
+/** One preset added in Weditor by a person who only fills in its three answers. Resolves with what went wrong, or ''. */
+async function welcomeInWeditor(browser, link, how, name, message) {
+  const context = await browser.newContext({ viewport: { width: how.width, height: how.height }, hasTouch: !!how.touch, isMobile: !!how.touch, locale: 'en' });
+  const page = await context.newPage();
+  const faults = [];
+  page.on('pageerror', (e) => faults.push(String(e)));
+  const press = (selector) => (how.touch ? page.tap(selector) : page.click(selector));
+  try {
+    await page.goto(link);
+    await page.waitForSelector('#preset-add', { timeout: 15000 });
+    await press('#preset-add');
+    await press('#preset-first-join');
+    await page.waitForSelector('.ps-result .import-files');
+    await page.fill('#preset-in-name', name);
+    await page.fill('#preset-in-network', name);
+    await page.fill('#preset-in-message', message);
+    await page.waitForTimeout(800);
+    await press('#preset-save');
+    await page.waitForSelector('#preset-overlay', { state: 'detached', timeout: 10000 });
+    await page.waitForFunction((wanted) => document.getElementById('detail').textContent.includes(wanted), name, { timeout: 10000 });
+  } catch (e) {
+    faults.push(String(e && e.message || e).split('\n')[0]);
+  }
+  await page.waitForTimeout(1500); // the page has faded in
+  await page.screenshot({ path: path.join(RUN, `weditor-${name}.png`) }).catch(() => {});
+  await context.close();
+  return faults.join('; ');
+}
+
+async function presetsScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  const luckPerms = await luckPermsJar();
+  await prepareProxy([plugin.jar, luckPerms.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const config = path.join(DATA, 'config.yaml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-presets.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'a fresh Velocity starts with VelocityConduit');
+  const triggers = path.join(DATA, 'triggers');
+  const before = fs.readdirSync(triggers).join();
+  const shipped = fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8');
+  const owner = BOT + 'o';
+  const greetings = (chat) => chat.filter((m) => m.startsWith('hello from '));
+  // someone who has never been here: what they are greeted with
+  const newcomer = async (label, username) => {
+    const titles = [];
+    const seen = await visit(label, { username, script: async (bot) => { bot.on('title', (text) => titles.push(JSON.stringify(text))); await sleep(6000); } });
+    return { chat: greetings(seen.chat).sort().join(), titles: titles.join(' '), problem: seen.problem };
+  };
+
+  const nobody = await newcomer('the owner, before any preset', owner);
+  check(!nobody.problem && !nobody.chat, 'a new proxy greets nobody', nobody.problem);
+  await consoleCommand(proxy, `lpv user ${owner} permission set velocityconduit.* true`, 3000);
+
+  const browser = await chromium.launch();
+  try {
+    const seen = await visit('the owner, in Weditor and in chat', {
+      username: owner,
+      script: async (bot) => {
+        const raw = [];
+        bot.on('message', (m) => raw.push(JSON.stringify(m.json)));
+        await sleep(3000);
+        const ask = async (line, answer) => {
+          const from = raw.length;
+          bot.chat(line);
+          await waitUntil(() => answer.test(raw.slice(from).join('\n')), 10000);
+          return (raw.slice(from).join('\n').match(answer) || [])[1] || '';
+        };
+        for (const [name, how] of [['laptop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844, touch: true }]]) {
+          const link = await ask('/velocityconduit weditor', /(https?:\/\/[^"\s]+#pair=[A-Za-z0-9_-]+)/);
+          check(!!link, `${name}: /velocityconduit weditor in chat gives a link`);
+          const fault = await welcomeInWeditor(browser, link, how, name, `hello from ${name}`);
+          check(!fault, `${name}, ${how.width} px: Add, the preset, three answers, Save`, fault);
+          const greeted = await newcomer(`a new player after ${name}`, BOT + name[0]);
+          const want = name === 'laptop' ? 'hello from laptop' : 'hello from laptop,hello from phone';
+          check(greeted.chat === want && greeted.titles.includes(`Welcome to ${name}`), `${name}: the next new player is greeted, with the title and the message`, JSON.stringify(greeted));
+        }
+        const plan = await ask('/velocityconduit editor presets use first-join name=chat network=chat message="hello from chat"', /(import review)/);
+        const token = await ask('/velocityconduit editor import review', /import confirm ([^"\s]+)/);
+        check(!!plan && !!token, 'chat: the preset makes a plan, and the review offers to save it');
+        bot.chat(`/velocityconduit editor import confirm ${token}`);
+        await waitUntil(() => fs.existsSync(path.join(triggers, 'chat.yml')), 8000);
+        await sleep(1000);
+      },
+    });
+    check(seen.joined && !seen.problem, 'the owner stays throughout', seen.problem);
+  } finally {
+    await browser.close();
+  }
+  const last = await newcomer('a new player after chat', BOT + 'c');
+  check(last.chat === 'hello from chat,hello from laptop,hello from phone' && last.titles.includes('Welcome to chat'), 'chat: the next new player is greeted by all three', JSON.stringify(last));
+  const again = await newcomer('the same player again', BOT + 'c');
+  check(!again.problem && !again.chat, 'and not a second time', JSON.stringify(again));
+  check(fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8') === shipped && fs.readdirSync(triggers).sort().join() === [...before.split(','), 'laptop.yml', 'phone.yml', 'chat.yml'].sort().join(),
+    'each made one file of its own, and the shipped file is as it was', fs.readdirSync(triggers).join());
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
@@ -1242,6 +1351,8 @@ async function tabScenario(plugin, procs) {
       await vanishScenario(plugin, procs);
     } else if (SCENARIO === 'tab') {
       await tabScenario(plugin, procs);
+    } else if (SCENARIO === 'presets') {
+      await presetsScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

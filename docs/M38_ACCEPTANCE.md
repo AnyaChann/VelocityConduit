@@ -7,7 +7,7 @@ what a person tried, and what is open. Built by Claude for `1.10.0`, which is no
 
 | Asked for | Proof |
 |---|---|
-| A first-join welcome from a preset, without opening a file, on a laptop, on a phone and from chat | `web-m38-acceptance.cjs` (choose, answer, preview, save; at 1280, 390 and other widths), `M30ParityCheck` (the same presets in chat and over the web), `M38bPresetCheck` (what is written, and that it goes through the import) |
+| On a fresh proxy, a first-join welcome from a preset, seen in game without opening a file: on a laptop, at 390 px and from chat | `real-proxy-acceptance.cjs presets`: the link from chat, the real Weditor in Chromium, three answers and Save; the next new player gets the title and the message, once. Also `web-m38-acceptance.cjs` for every screen, `M30ParityCheck` and `M38bPresetCheck` |
 | A chain saved as a preset and used again does not touch the first one | `M38bPresetCheck`: `tour` is saved, then used as `tour2`; the new chain starts its own triggers |
 | An upgrade from `1.9.1` leaves every file in `commands/` and `triggers/` byte for byte as it was | Velocity 3.5.1, started once with the new jar on the files `1.9.1` ships: both folders identical. `config.yaml` gained the integration switches and `config-version: 3`, nothing else |
 | No default that is switched on can reach another player | `M38aDefaultsCheck` |
@@ -32,8 +32,7 @@ what a person tried, and what is open. Built by Claude for `1.10.0`, which is no
 | `web-m16-acceptance.cjs` | 17 |
 | `web-relay-acceptance.cjs` | 17 |
 
-- `real-proxy-acceptance.cjs` on a real proxy, with the released plugins: 79 passed, 0 failed. The last two are older
-  integrations whose code M38c touched; the other seven older scenarios were not run again.
+- `real-proxy-acceptance.cjs`, all fifteen scenarios on a real proxy with the released plugins: 199 passed, 0 failed.
 
 | Scenario | Passed |
 |---|---|
@@ -42,8 +41,16 @@ what a person tried, and what is open. Built by Claude for `1.10.0`, which is no
 | `ajqueue` | 10 |
 | `tab` | 9 |
 | `nuvotifier` | 8 |
+| `presets` (Weditor and chat, no other plugin tested) | 18 |
+| `example` | 21 |
+| `veloauth` | 20 |
+| `luckperms` | 18 |
+| `limboauth` | 17 |
 | `maintenance` | 12 |
+| `libertybans` | 11 |
 | `bedrock` | 9 |
+| `miniplaceholders` | 9 |
+| `authmevelocity` | 6 |
 
 ## Tried by a person
 
@@ -51,8 +58,6 @@ Nothing yet. The owner approved the preset mockup and has not used the built scr
 
 ## Open
 
-- A person adding a first-join welcome from a preset and seeing it in game. The scripts stop at the saved file; what a
-  loaded trigger does is covered by the older checks.
+- A person using the built screens on a server of their own. A script has walked the whole way, with a bot as the player.
 - The plugins: what only a person can try is at the end of the [M38c plugin notes](M38C_PLUGIN_NOTES.md).
-- The seven older real-proxy scenarios, with the released jar.
 - The whole suite in CI, on the revision that is released. It has to be green before the tag.
