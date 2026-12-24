@@ -81,7 +81,11 @@ function layoutProblems() {
 async function openDefinition(p, kind, name) {
   await p.click('.tab[data-kind="' + kind + '"]');
   await p.waitForSelector("#list li", { state: "attached" });
-  // M36d: on a phone a definition still open from before covers the list; its bar goes back to it
+  // M36d: on a phone a definition still open from before covers the list; its bar goes back to it. It comes back once the
+  // list has been loaded, so wait for it when this page has opened one of this kind already.
+  p.vcOpened = p.vcOpened || {};
+  if (p.vcOpened[kind] && p.viewportSize().width <= 820) await p.waitForSelector("#detail-back", { state: "visible" }).catch(function () {});
+  p.vcOpened[kind] = true;
   if (await p.locator("#detail-back").isVisible().catch(function () { return false; })) { await p.click("#detail-back"); await p.waitForTimeout(400); }
   await p.locator("#list").getByText(name, { exact: true }).first().click();
   await p.waitForSelector("#detail h2");
