@@ -81,6 +81,16 @@ public enum TriggerType {
    LIBERTYBANS_PUNISHED("libertybans_punished"),
    /** M33g: LibertyBans lifted a punishment (a proxy event). Needs LibertyBans. */
    LIBERTYBANS_PARDONED("libertybans_pardoned"),
+   /** M38c: LibreLogin let a player in (its own event). Needs LibreLogin. */
+   LIBRELOGIN_AUTH_SUCCESS("librelogin_auth_success"),
+   /** M38c: a voting site told NuVotifier about a vote (a proxy event: the voter may be offline). Needs NuVotifier. */
+   NUVOTIFIER_VOTE("nuvotifier_vote"),
+   /** M38c: ajQueue moved a player to the server they waited for. Needs ajQueue. */
+   AJQUEUE_SENT("ajqueue_sent"),
+   /** M38c: a player who is online became hidden. Needs SayanVanish. */
+   VANISH_STARTED("vanish_started"),
+   /** M38c: a hidden player who is online is visible again. Needs SayanVanish. */
+   VANISH_ENDED("vanish_ended"),
    /*
     * M32c: spare tags for the events other plugins declare through the API. The registries give every event a tag of its
     * own, so each plugin event takes one of these when it is registered, and the tag takes the event's id (see

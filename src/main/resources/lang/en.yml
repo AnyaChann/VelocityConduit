@@ -2372,6 +2372,11 @@ ui:
     maintenance_server_changed: "Server maintenance"
     libertybans_punished: "Punished"
     libertybans_pardoned: "Punishment lifted"
+    librelogin_auth_success: "LibreLogin login"
+    nuvotifier_vote: "Vote"
+    ajqueue_sent: "Queue done"
+    vanish_started: "Vanished"
+    vanish_ended: "Visible again"
   fieldName:
     type: "Type"
     command: "Command"
@@ -3448,6 +3453,7 @@ ui:
     releases: "Releases and what changed in each"
     source: "Project page"
     madeBy: "Made by {authors}."
+    withClaude: "Version 1.10 was designed and built with Claude (Anthropic), who chose the command cooldown and the check-up."
     inspired: "Originally inspired by VelocityCommands by Daniel Banks (Dann)."
     license: "Released under the MIT License."
   commandType:
@@ -3680,6 +3686,12 @@ preset:
     description: "Staff see each ban, mute, warning and kick."
     permission:
       label: "Permission of your staff"
+  vote-thanks:
+    name: "Vote thank-you"
+    description: "Thanks a voter in front of everyone, for each vote NuVotifier receives."
+    message:
+      label: "Message"
+      default: "%vote_player% voted on %vote_site%. Thank you!"
 
 preview:
   whereMessage: "{where}: {message}"
@@ -3988,6 +4000,8 @@ log:
       through: "through {plugin}"
     miniplaceholders:
       both: "both ways: its tags in these messages, and these placeholders as the expansion {expansion}"
+    tab:
+      names: "its texts can show these placeholders, for example {example}"
     login:
       noPlayer: "Installed, but its {event} no longer leads to the player"
     state:

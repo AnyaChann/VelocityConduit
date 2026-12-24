@@ -2370,6 +2370,11 @@ ui:
     maintenance_server_changed: "Bảo trì server"
     libertybans_punished: "Bị phạt"
     libertybans_pardoned: "Gỡ hình phạt"
+    librelogin_auth_success: "Đăng nhập LibreLogin"
+    nuvotifier_vote: "Bình chọn"
+    ajqueue_sent: "Hết hàng đợi"
+    vanish_started: "Ẩn mình"
+    vanish_ended: "Hiện lại"
   fieldName:
     type: "Loại"
     command: "Lệnh"
@@ -3446,6 +3451,7 @@ ui:
     releases: "Các bản phát hành và thay đổi của từng bản"
     source: "Trang dự án"
     madeBy: "Tác giả: {authors}."
+    withClaude: "Phiên bản 1.10 do Claude (Anthropic) cùng thiết kế và xây dựng; thời gian chờ của lệnh và trang Kiểm tra là do Claude chọn."
     inspired: "Ý tưởng ban đầu từ VelocityCommands của Daniel Banks (Dann)."
     license: "Phát hành theo giấy phép MIT."
   commandType:
@@ -3518,6 +3524,21 @@ registry:
     libertybans_pardoned:
       label: "Một hình phạt được gỡ"
       description: "Khi LibertyBans gỡ một lệnh ban, mute hoặc warn. Các giá trị giống libertybans_punished; %punish_operator% là người gỡ. Chạy một lần cho cả proxy. Cần LibertyBans."
+    librelogin_auth_success:
+      label: "Người chơi đăng nhập bằng LibreLogin"
+      description: "Khi LibreLogin cho người chơi vào. %auth_method% là login, register, session (phiên đã nhớ) hoặc premium. Mỗi lượt vào một lần. Cần LibreLogin."
+    nuvotifier_vote:
+      label: "Có người bình chọn cho server"
+      description: "Khi một trang bình chọn báo cho NuVotifier về một lượt bình chọn. %vote_player% là tên người đó gõ trên trang, %vote_site% là trang bình chọn. Người bình chọn có thể đang offline, nên trigger chạy một lần cho cả proxy. Cần NuVotifier."
+    ajqueue_sent:
+      label: "Người chơi hết phải đợi trong hàng"
+      description: "Khi ajQueue vừa chuyển người chơi tới server họ đang đợi. Lúc đó họ đã ở server ấy. Cần ajQueue."
+    vanish_started:
+      label: "Người chơi ẩn mình"
+      description: "Khi một người chơi đang online trở nên ẩn. Vào mạng trong lúc đang ẩn không tính là thay đổi. Cần SayanVanish trên proxy và các server."
+    vanish_ended:
+      label: "Người chơi hiện lại"
+      description: "Khi một người chơi đang ẩn và đang online hiện lại. Cần SayanVanish trên proxy và các server."
     limboauth_auth_success:
       label: "Người chơi đăng nhập bằng LimboAuth"
       description: "Sau một lượt đăng nhập LimboAuth (trong server ảo của nó, trước khi người chơi được chuyển đi), hoặc khi LimboAuth cho người chơi qua mà không cần mật khẩu, lúc họ tới một server. %auth_method% là login, register, session (phiên đã nhớ) hoặc premium. Mỗi lượt vào một lần. Cần LimboAuth."
@@ -3594,6 +3615,10 @@ registry:
     limboauth: "LimboAuth"
     authmevelocity: "AuthMeVelocity"
     libertybans: "LibertyBans"
+    librelogin: "LibreLogin"
+    nuvotifier: "NuVotifier"
+    ajqueue: "ajQueue"
+    sayanvanish: "SayanVanish"
   eventGroup:
     on-a-timer: "Theo thời gian"
     no-event-of-its-own: "Không có sự kiện riêng"
@@ -3637,6 +3662,14 @@ registry:
       label: "chơi Bedrock Edition"
       negLabel: "chơi Java Edition"
       help: "người chơi vào từ Bedrock Edition (qua Geyser), theo Floodgate hoặc Geyser"
+    ajqueue_queued:
+      label: "đang đợi trong hàng"
+      negLabel: "không đợi trong hàng nào"
+      help: "người chơi đang đợi trong một hàng (ajQueue); false kiểm tra rằng họ không đợi trong hàng nào"
+    vanished:
+      label: "đang ẩn mình"
+      negLabel: "không ẩn mình"
+      help: "người chơi đang được một plugin vanish (SayanVanish) ẩn đi; false kiểm tra rằng họ không ẩn, điều luôn đúng với mọi người khi không có plugin như vậy"
     bedrock_linked:
       label: "có tài khoản Java đã liên kết"
       negLabel: "không có tài khoản Java liên kết"
@@ -4020,6 +4053,10 @@ registry:
       description: "cách người chơi Bedrock điều khiển: keyboard_mouse, touch, controller hoặc vr; rỗng với người chơi Java"
     bedrock_username:
       description: "tên riêng (Xbox) của người chơi Bedrock, không có tiền tố mà Floodgate thêm vào; rỗng với người chơi Java"
+    ajqueue_position:
+      description: "vị trí của người chơi trong hàng họ đang đợi (ajQueue), 1 là người kế tiếp; rỗng khi không ở hàng nào"
+    ajqueue_server:
+      description: "server hoặc nhóm server người chơi đang đợi (ajQueue); rỗng khi không ở hàng nào"
     maintenance_enabled:
       description: "true khi cả mạng đang bảo trì (Maintenance), ngược lại là false"
     maintenance_servers:
@@ -4131,6 +4168,10 @@ registry:
       description: "hình phạt kéo dài bao lâu (7d, 2h 30m) hoặc permanent (libertybans_punished, libertybans_pardoned)"
     punished_name:
       description: "tên người chơi bị phạt (libertybans_punished, libertybans_pardoned)"
+    vote_player:
+      description: "tên người bình chọn gõ trên trang bình chọn (nuvotifier_vote)"
+    vote_site:
+      description: "trang bình chọn, theo tên nó tự gọi (nuvotifier_vote)"
 preset:
   group:
     commands: "Lệnh"
@@ -4317,6 +4358,12 @@ preset:
     description: "Nhân viên thấy mỗi lần cấm, khoá chat, cảnh cáo và đuổi."
     permission:
       label: "Quyền của nhân viên"
+  vote-thanks:
+    name: "Cảm ơn người bình chọn"
+    description: "Cảm ơn trước mọi người, mỗi khi NuVotifier nhận một lượt bình chọn."
+    message:
+      label: "Tin nhắn"
+      default: "%vote_player% vừa bình chọn trên %vote_site%. Cảm ơn bạn!"
 
 preview:
   whereMessage: "{where}: {message}"
@@ -4625,6 +4672,8 @@ log:
       through: "qua {plugin}"
     miniplaceholders:
       both: "cả hai chiều: tag của nó trong các tin nhắn này, và placeholder ở đây thành expansion {expansion}"
+    tab:
+      names: "văn bản của nó hiện được các placeholder ở đây, ví dụ {example}"
     login:
       noPlayer: "Đã cài, nhưng {event} của nó không còn dẫn tới người chơi"
     state:

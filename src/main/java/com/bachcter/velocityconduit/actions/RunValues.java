@@ -70,6 +70,11 @@ public final class RunValues {
          "message: \"For %punish_duration%\""),
       new Value("punished_name", Group.EVENT, "the punished player's name (libertybans_punished, libertybans_pardoned)",
          "message: \"%punished_name% was punished\""),
+      // M38c
+      new Value("vote_player", Group.EVENT, "the name the voter typed on the voting site (nuvotifier_vote)",
+         "message: \"%vote_player% voted\""),
+      new Value("vote_site", Group.EVENT, "the voting site, as it calls itself (nuvotifier_vote)",
+         "message: \"A vote on %vote_site%\""),
       new Value("server", Group.EVENT, "the backend server that was added to or removed from the proxy",
          "message: \"%server% joined the network\""),
       new Value("failed_action", Group.FAILURE, "the action that failed or threw, for example connect or console_command",

@@ -60,14 +60,16 @@ public final class ConfigMigrationCheck {
       String initial = Files.readString(Path.of("tools/check/fixtures/config-history/initial.yaml"), StandardCharsets.UTF_8);
       ConfigMigrator.Result result = ConfigMigrator.migrate(initial, bundled);
       check(result.added().equals(List.of("config-version", "integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
-         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
+         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "integrations.librelogin", "integrations.nuvotifier",
+         "integrations.ajqueue", "integrations.vanish", "integrations.tab", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
          "the first release's file gets exactly what it lacks, outermost keys only: " + result.added());
       check(result.text().contains("# Weditor without a port") || result.text().contains("Weditor without a port"),
          "a new setting arrives with the comment that explains it");
       String last = Files.readString(Path.of("tools/check/fixtures/config-history/1.9.1.yaml"), StandardCharsets.UTF_8);
       ConfigMigrator.Result switches = ConfigMigrator.migrate(last, bundled);
       check(switches.added().equals(List.of("integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
-         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans")),
+         "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "integrations.librelogin", "integrations.nuvotifier",
+         "integrations.ajqueue", "integrations.vanish", "integrations.tab")),
          "a file from 1.9.1 gets the switch of every other integration and nothing else: " + switches.added());
       ConfigMigrator.Result kept = ConfigMigrator.migrate(last.replace("  veloauth: auto\n", "  veloauth: off\n  luckperms: off\n"), bundled);
       check(kept.refusal() == null && kept.text().contains("  veloauth: off\n  luckperms: off\n") && !kept.added().contains("integrations.luckperms") && !kept.text().contains("luckperms: auto"),

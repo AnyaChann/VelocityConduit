@@ -2,7 +2,7 @@
 
 **Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
 The owner approved the preset mockup the same day, and **M38b is built** (section 5.5) and so is
-**M38a** (end of section 4) and **M38d** (section 8.3), none released yet. M38c is not started. Section 8 was handed to Claude by the owner
+**M38a** (end of section 4), **M38d** (section 8.3) and **M38c** (end of section 6), none released yet. Section 8 was handed to Claude by the owner
 ("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
@@ -217,7 +217,7 @@ Where the build says more than the plan above:
 - A kept or saved preset is written anew from what was read, and read back before it counts as saved. Comments in an
   uploaded file are therefore lost.
 - Saving refuses a definition whose text already holds `${word}`, which would turn into a question nobody asked for.
-- The Vote thank-you preset waits for NuVotifier (M38c), so 22 presets are bundled.
+- The Vote thank-you preset waits for NuVotifier (M38c), so 22 presets were bundled with M38b; it came with M38c, the 23rd.
 - Code: `PresetFile` (the format), `PresetMaker` (definitions to a preset), `PresetService` (lists, names, files), and
   `PresetRoutes` for the web and for chat. The Wiki has it under *Commands and Triggers* and *Export and import*.
 
@@ -242,6 +242,10 @@ still starts with a research note against its released jar.
 - SayanVanish's events are on its main branch; the note checks that the released jar has them.
 - **Not taken:** LiteBans and PremiumVanish (paid, so the suite cannot run them), nLogin and JPremium (no public build to
   read, as in M33), SkinsRestorer (its one event says a skin was applied, which no one has asked to react to).
+
+**As built, 2026-12-24:** the first five, each run on a real proxy with its released jar, and the *Vote thank-you* preset.
+PAPIProxyBridge is not in: its answers come later than a placeholder can wait. What the jars changed in this plan, what
+`vanished: false` means and what is still open for a person are in the [M38c plugin notes](M38C_PLUGIN_NOTES.md).
 
 ## 7. What stays the same
 

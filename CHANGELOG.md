@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-M38, for 1.10.0. So far M38b, presets, M38a, new default files, and M38d, a cooldown for commands and a check-up. Your files are read and written as before.
+M38, for 1.10.0. Presets, new default files, five more plugins, a cooldown for commands and a check-up. Your files are read and written as before.
 
 **New: presets**
-- **Add**, beside the search in Weditor, starts from one of 22 ready-made presets: a first-join welcome, `/lobby`,
+- **Add**, beside the search in Weditor, starts from one of 23 ready-made presets: a first-join welcome, `/lobby`,
   `/rules`, a restart warning, announcements, a rank-up message… Answer a few questions, see the preview, the YAML and the
   files beside them, and save. **Blank** is still there.
 - What a preset makes is switched on when it is saved; a switch adds it switched off. It goes into a new file of its own,
@@ -21,6 +21,17 @@ M38, for 1.10.0. So far M38b, presets, M38a, new default files, and M38d, a cool
 - An answer only fills in a value. It can never add a line, an action or a setting to what is saved.
 
 How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in the Wiki.
+
+**New: five more plugins**
+- **LibreLogin:** `on: librelogin_auth_success`, with `%auth_method%`.
+- **NuVotifier:** `on: nuvotifier_vote` for each vote, with `%vote_player%` and `%vote_site%`. The preset *Vote thank-you*
+  uses it.
+- **ajQueue:** `%ajqueue_position%`, `%ajqueue_server%`, the condition `ajqueue_queued` and the event `ajqueue_sent`.
+- **SayanVanish:** `vanished: false` keeps a "left the network" message quiet about hidden staff, and holds for everyone on
+  a server without a vanish plugin. Events: `vanish_started`, `vanish_ended`.
+- **TAB:** its texts can show VelocityConduit's placeholders, as `%velocityconduit_var:coins%`.
+- Each has its switch in `config.yaml` and was run on a real proxy with the released plugin. PAPIProxyBridge is not
+  supported: it answers too late for a placeholder ([why](docs/M38C_PLUGIN_NOTES.md#papiproxybridge-not-taken)).
 
 **New: a cooldown for commands**
 - `cooldown: 30s` on any command makes the same player wait between two runs. They are told how long is left, in their

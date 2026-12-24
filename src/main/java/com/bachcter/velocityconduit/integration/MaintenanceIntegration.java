@@ -117,17 +117,6 @@ public final class MaintenanceIntegration extends PluginApiIntegration {
             .providing(SERVER, STATE));
    }
 
-   /** true or false (a quoted "true" too); null after reporting the error. */
-   private static Boolean flag(String id, Object value, String at, Problems problems) {
-      Boolean expected = value instanceof Boolean flag ? flag
-         : value instanceof String text && (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) ? Boolean.valueOf(text) : null;
-      if (expected == null) {
-         problems.error(at, Text.of("diag.integrations.flagValue", "condition", id));
-      }
-
-      return expected;
-   }
-
    /** One server name or a list; null after reporting the error. */
    private static List<String> servers(String id, Object value, String at, Problems problems) {
       List<String> names = new ArrayList<>();

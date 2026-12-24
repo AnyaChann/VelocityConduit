@@ -1328,6 +1328,125 @@
       "needsName": "Velocity",
       "needsState": "absent",
       "example": "unban-notice:\n  on: libertybans_pardoned\n  actions:\n    - type: broadcast\n      message: \"<green>%punished_name%'s %punish_type% was lifted by %punish_operator%\""
+    },
+    {
+      "id": "librelogin_auth_success",
+      "label": "A player logs in with LibreLogin",
+      "description": "When LibreLogin lets the player in. %auth_method% is login, register, session (remembered) or premium. Once per visit. Needs LibreLogin.",
+      "group": "Logins",
+      "source": "LibreLogin",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "librelogin",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "libre-welcome:\n  on: librelogin_auth_success\n  actions:\n    - type: message\n      message: \"<green>Signed in (%auth_method%)\""
+    },
+    {
+      "id": "nuvotifier_vote",
+      "label": "Someone votes for the server",
+      "description": "When a voting site tells NuVotifier about a vote. %vote_player% is the name typed on the site, %vote_site% the site. The voter may be offline, so it runs once for the proxy. Needs NuVotifier.",
+      "group": "The network",
+      "source": "NuVotifier",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "vote_player",
+        "vote_site"
+      ],
+      "requires": "nuvotifier",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "vote-thanks:\n  on: nuvotifier_vote\n  actions:\n    - type: broadcast\n      message: \"<green>%vote_player% voted on %vote_site%. Thank you!\""
+    },
+    {
+      "id": "ajqueue_sent",
+      "label": "A player's wait in the queue ends",
+      "description": "When ajQueue has moved the player to the server they waited for. They are on that server by then. Needs ajQueue.",
+      "group": "While playing",
+      "source": "ajQueue",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "ajqueue",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "queue-done:\n  on: ajqueue_sent\n  actions:\n    - type: message\n      message: \"<green>Thanks for waiting. Welcome to %server_name%!\""
+    },
+    {
+      "id": "vanish_started",
+      "label": "A player vanishes",
+      "description": "When a player who is online becomes hidden. Joining while hidden is not a change. Needs SayanVanish on the proxy and the servers.",
+      "group": "While playing",
+      "source": "SayanVanish",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "vanish",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "vanish-on:\n  on: vanish_started\n  actions:\n    - type: message\n      message: \"<gray>You are hidden now\""
+    },
+    {
+      "id": "vanish_ended",
+      "label": "A player is visible again",
+      "description": "When a hidden player who is online shows themselves again. Needs SayanVanish on the proxy and the servers.",
+      "group": "While playing",
+      "source": "SayanVanish",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "vanish",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "vanish-off:\n  on: vanish_ended\n  actions:\n    - type: message\n      message: \"<gray>Everyone can see you again\""
     }
   ],
   "conditions": {
@@ -1611,6 +1730,36 @@
         "needsName": "Velocity",
         "needsState": "absent",
         "example": "conditions:\n  - maintenance_server: survival"
+      },
+      {
+        "id": "ajqueue_queued",
+        "scope": "player",
+        "label": "waits in a queue",
+        "negLabel": "waits in no queue",
+        "help": "the player waits in a queue (ajQueue); false checks that they wait in none",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "ajqueue",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - ajqueue_queued: true"
+      },
+      {
+        "id": "vanished",
+        "scope": "player",
+        "label": "is vanished",
+        "negLabel": "is not vanished",
+        "help": "the player is hidden by a vanish plugin (SayanVanish); false checks that they are not, which is true of everyone without such a plugin",
+        "kind": "boolean",
+        "default": false,
+        "options": [],
+        "requires": "vanish",
+        "requiresName": "Velocity",
+        "needsName": "Velocity",
+        "needsState": "absent",
+        "example": "conditions:\n  - vanished: false"
       },
       {
         "id": "online_players",
@@ -2140,6 +2289,30 @@
       "needsName": "Velocity",
       "needsState": "absent",
       "example": "message: \"Closed for maintenance: %maintenance_servers%\""
+    },
+    {
+      "id": "ajqueue_position",
+      "token": "%ajqueue_position%",
+      "scope": "player",
+      "description": "the player's place in the queue they wait in (ajQueue), 1 being next; empty when they are in none",
+      "parameterised": false,
+      "requires": "ajqueue",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"You are number %ajqueue_position% in line\""
+    },
+    {
+      "id": "ajqueue_server",
+      "token": "%ajqueue_server%",
+      "scope": "player",
+      "description": "the server or group the player waits for (ajQueue); empty when they are in no queue",
+      "parameterised": false,
+      "requires": "ajqueue",
+      "requiresName": "Velocity",
+      "needsName": "Velocity",
+      "needsState": "absent",
+      "example": "message: \"Waiting for %ajqueue_server%\""
     }
   ],
   "values": [
@@ -2331,6 +2504,26 @@
         "libertybans_pardoned"
       ],
       "example": "message: \"%punished_name% was punished\""
+    },
+    {
+      "id": "vote_player",
+      "token": "%vote_player%",
+      "group": "event",
+      "description": "the name the voter typed on the voting site (nuvotifier_vote)",
+      "events": [
+        "nuvotifier_vote"
+      ],
+      "example": "message: \"%vote_player% voted\""
+    },
+    {
+      "id": "vote_site",
+      "token": "%vote_site%",
+      "group": "event",
+      "description": "the voting site, as it calls itself (nuvotifier_vote)",
+      "events": [
+        "nuvotifier_vote"
+      ],
+      "example": "message: \"A vote on %vote_site%\""
     },
     {
       "id": "server",

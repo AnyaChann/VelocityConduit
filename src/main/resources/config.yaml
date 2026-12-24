@@ -59,6 +59,16 @@ integrations:
   authmevelocity: auto
   # LibertyBans: events when a player is punished or pardoned.
   libertybans: auto
+  # LibreLogin, a login plugin: the event librelogin_auth_success.
+  librelogin: auto
+  # NuVotifier: the event nuvotifier_vote when someone votes for your server.
+  nuvotifier: auto
+  # ajQueue: a player's place in the queue, and the event when their wait ends.
+  ajqueue: auto
+  # SayanVanish: tells players who are hidden (vanished: true or false), and the events when that changes.
+  vanish: auto
+  # TAB: VelocityConduit's placeholders in TAB's texts, as %velocityconduit_player_name%.
+  tab: auto
   # A call into another plugin that takes longer than this is abandoned and counted as an error (100ms-10s).
   call-timeout: 1s
   # An integration that makes this many errors within one minute is switched off until you run

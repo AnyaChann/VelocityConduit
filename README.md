@@ -42,16 +42,20 @@ The two `default.yaml` files hold a few short examples: `/lobby`, `/discord`, `/
 Other plugins are optional. When they are on the proxy, VelocityConduit reads them, and each one can be switched off in
 `config.yaml`:
 
-- **Login plugins:** VeloAuth, LimboAuth and AuthMeVelocity. Other login plugins can report a login with a command.
+- **Login plugins:** VeloAuth, LimboAuth, AuthMeVelocity and LibreLogin. Other login plugins can report a login with a command.
 - **LuckPerms:** groups, prefixes and group changes.
 - **Floodgate or Geyser:** Bedrock players.
 - **MiniPlaceholders:** both ways.
 - **Maintenance.**
 - **LibertyBans:** punishments.
+- **NuVotifier:** votes.
+- **ajQueue:** a player's place in line, and the end of the wait.
+- **SayanVanish:** who is hidden, so a "left the network" message can keep quiet.
+- **TAB:** VelocityConduit's placeholders in its texts.
 
 What has been tried, so you know what to expect:
 
-| Integration | Proven by a script on a real proxy (VelocityConduit 1.9.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
+| Integration | Proven by a script on a real proxy (VelocityConduit 1.9.0, the last five 1.10.0; Velocity 3.5.1 unless named) | Tried by a person | Not tried yet |
 |---|---|---|---|
 | VeloAuth | yes, VeloAuth 1.6.4 (Velocity 4.3.1) | yes, by the owner | the `embedded`, `premium` and `bedrock` modes |
 | LuckPerms | yes, LuckPerms 5.5.95 | yes, by the owner | contexts, a shared database |
@@ -61,6 +65,11 @@ What has been tried, so you know what to expect:
 | LimboAuth | yes, LimboAuth 1.1.14 with LimboAPI 1.2.0 (Velocity 4.4.1) | no | |
 | AuthMeVelocity | yes, AuthMeVelocity 4.3.0: its events are bound | no | a login through AuthMe |
 | LibertyBans | yes, LibertyBans 1.1.4 | no | a mute, an IP ban |
+| LibreLogin | yes, LibreLogin 0.24.0 | no | premium players |
+| NuVotifier | yes, NuVotifier 2.7.3, with its test vote | no | a vote from a real site |
+| ajQueue | yes, ajQueue 2.9.1 | no | server groups, priorities |
+| SayanVanish | yes, SayanVanish 1.7.2, hidden from the proxy | no | `/vanish` on a backend server |
+| TAB | yes, TAB 6.3.0, its header | no | scoreboard, name tags |
 
 If you try one, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
 issue. See the Wiki's *Integrations* page.
@@ -205,7 +214,7 @@ with a tested example plugin in [tools/example-addon](tools/example-addon/).
 
 ## Credits
 
-VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). It is not affiliated with or endorsed by the original author.
+VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). Version 1.10 (presets, the new default files, five more plugins, the command cooldown and the check-up) was designed and built by **Claude**, who chose the last two; BachCter decided the rest. It is not affiliated with or endorsed by the original author.
 
 ## License
 

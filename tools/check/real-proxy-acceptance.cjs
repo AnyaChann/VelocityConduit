@@ -19,13 +19,20 @@
 //   authmevelocity  M33f: AuthMeVelocity from Modrinth binds (a login needs AuthMe on a Paper backend: for a person)
 //   libertybans  M33g: LibertyBans from Modrinth: warn, a timed ban and unban from its console commands run
 //             libertybans_punished and libertybans_pardoned with their values
+//   librelogin  M38c: LibreLogin from Modrinth: nothing without a login, /register and /login each run
+//             librelogin_auth_success once, with register and login, and so does a remembered session
+//   nuvotifier  M38c: NuVotifier from its GitHub release: its own test vote runs nuvotifier_vote for a voter who is offline
+//   ajqueue   M38c: ajQueue from Modrinth: a player waits for a paused server (place, server, condition), then is sent
+//   vanish    M38c: SayanVanish from Modrinth: hidden and shown by its proxy command, one event per change, and a
+//             "left the network" message that keeps quiet about a hidden player
+//   tab       M38c: TAB from Modrinth: this plugin's placeholders in TAB's header, also after /tab reload
 //
 // Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
 // downloads its own libraries on its first start) and opens local ports.
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -47,7 +54,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
-const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans'];
+const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -70,6 +78,9 @@ const SURVIVAL_PORT = BACKEND_PORT + 2;
 // NanoLimbo has no published checksum: this one was taken from the v1.14.0 release asset on 2026-12-01
 const LIMBO_URL = 'https://github.com/Nan1t/NanoLimbo/releases/download/v1.14.0/NanoLimbo.jar';
 const LIMBO_SHA256 = '5d821d704271022dff02db6480be35852b071454677c5002a6bc2f022c995113';
+// NuVotifier is not on Modrinth: the 2.7.3 release asset, its checksum taken on 2026-12-24 (none is published)
+const NUVOTIFIER_URL = 'https://github.com/NuVotifier/NuVotifier/releases/download/v2.7.3/nuvotifier.jar';
+const NUVOTIFIER_SHA256 = '5fe5457e9ba7989dc9446f522a690e4e877236ba2fc5e90ed66fad33d3c69f39';
 const EXAMPLE_JAR = path.join(PROJECT, 'tools', 'example-addon', 'target', 'conduit-example-1.0.0.jar');
 const BOT = 'CB' + String(Date.now()).slice(-8);
 
@@ -142,6 +153,11 @@ const limboApiJar = () => modrinthJar('limboapi', 'LimboAPI', process.env.VC_LIM
 const limboAuthJar = () => modrinthJar('limboauth', 'LimboAuth', process.env.VC_LIMBOAUTH_VERSION || '*');
 const authMeVelocityJar = () => modrinthJar('authmevelocity', 'AuthMeVelocity', process.env.VC_AUTHMEVELOCITY_VERSION);
 const libertyBansJar = () => modrinthJar('libertybans', 'LibertyBans', process.env.VC_LIBERTYBANS_VERSION);
+const libreLoginJar = () => modrinthJar('libre-login', 'LibreLogin', process.env.VC_LIBRELOGIN_VERSION);
+// ajQueue publishes its builds for Velocity as betas
+const ajQueueJar = () => modrinthJar('ajqueue', 'ajQueue', process.env.VC_AJQUEUE_VERSION || '*');
+const sayanVanishJar = () => modrinthJar('sayanvanish', 'SayanVanish', process.env.VC_SAYANVANISH_VERSION);
+const tabJar = () => modrinthJar('tab-was-taken', 'TAB', process.env.VC_TAB_VERSION);
 
 /** Floodgate or Geyser for Velocity from GeyserMC's download API (not on Modrinth for Velocity): the newest build, sha256 as listed. */
 async function geyserMcJar(project) {
@@ -220,6 +236,8 @@ function patchVelocityToml(servers) {
   let s = fs.readFileSync(file, 'utf8');
   s = s.replace(/^bind = .*$/m, `bind = "127.0.0.1:${PROXY_PORT}"`)
     .replace(/^online-mode = .*$/m, 'online-mode = false')
+    // the bots all come from one address
+    .replace(/^login-ratelimit = .*$/m, 'login-ratelimit = 0')
     .replace(/^player-info-forwarding-mode = .*$/m, 'player-info-forwarding-mode = "none"');
   const lines = Object.entries(servers).map(([name, port]) => `${name} = "127.0.0.1:${port}"`).join('\n');
   // only these backends, and no forced hosts pointing at servers that are not there
@@ -917,12 +935,286 @@ async function libertyBansScenario(plugin, procs) {
   check(!/LibertyBans: a call failed|Integration LibertyBans/.test(proxy.text), 'no error while reading LibertyBans');
 }
 
+// ---- scenarios of M38c ---------------------------------------------------------------------------------------------------
+
+/** One changed line in a plugin's own config; the run says so when the plugin no longer writes it that way. */
+function patchConfig(file, from, to, what) {
+  const text = fs.readFileSync(file, 'utf8');
+  const next = text.replace(from, to);
+  check(next !== text, what);
+  fs.writeFileSync(file, next);
+}
+
+const quoted = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const active = (proxy, name) => new RegExp(`\\[OK\\] ${quoted(name)} [^\\n]*: active|Installed: [^\\n]*${quoted(name)} \\d`).test(proxy.text);
+const starting = (chat, prefix) => chat.filter((m) => m.startsWith(prefix));
+
+async function waitUntil(test, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end && !test()) await sleep(200);
+  return test();
+}
+
+const LIBRELOGIN_TRIGGERS = [
+  'triggers:',
+  '  ll-login:',
+  '    on: librelogin_auth_success',
+  '    actions:',
+  '      - type: message',
+  '        message: "ll method=%auth_method%"',
+  '',
+].join('\n');
+
+// LibreLogin stops the proxy after writing its first config, so it joins the plugins only then.
+async function libreLoginScenario(plugin, procs) {
+  const libreLogin = await libreLoginJar();
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, limbo: AUTH_PORT });
+  fs.copyFileSync(libreLogin.jar, path.join(PROXY, 'plugins', 'librelogin.jar'));
+  const first = startProxy('proxy-librelogin-config.log');
+  const end = Date.now() + 180000;
+  while (!first.exited && Date.now() < end) await sleep(300);
+  const config = path.join(PROXY, 'plugins', 'librelogin', 'config.conf');
+  check(first.exited && fs.existsSync(config), 'LibreLogin writes its config.conf and stops the proxy');
+  await first.stop();
+  patchConfig(config, /^limbo=\[[^\]]*\]/m, 'limbo=[\n    limbo\n]', 'its auth server is limbo');
+  patchConfig(config, /(lobby \{[^}]*root=\[)[^\]]*\]/, '$1\n        lobby\n    ]', 'its lobby is lobby');
+  patchConfig(config, /^session-timeout=0/m, 'session-timeout=600', 'it remembers a session for ten minutes');
+  fs.writeFileSync(path.join(DATA, 'triggers', 'librelogin.yaml'), LIBRELOGIN_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(AUTH_LIMBO, AUTH_PORT, 'auth'));
+
+  const proxy = startProxy('proxy-librelogin.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and LibreLogin');
+  check(active(proxy, 'LibreLogin'), `start-up: LibreLogin ${libreLogin.version} is active`);
+  const signIn = (line) => async (bot, chat) => {
+    await sleep(3000);
+    bot.chat(line);
+    await waitUntil(() => starting(chat, 'll ').length > 0, 12000);
+    await sleep(2500);
+  };
+  const stranger = await visit('never logs in', { username: BOT + 'x', script: () => sleep(5000) });
+  check(stranger.joined && starting(stranger.chat, 'll ').length === 0, 'a player who never logs in: no librelogin_auth_success');
+  const register = await visit('register', { script: signIn(`/register ${PASSWORD} ${PASSWORD}`) });
+  check(starting(register.chat, 'll ').join() === 'll method=register', '/register: librelogin_auth_success once, %auth_method% register', JSON.stringify(starting(register.chat, 'll ')));
+  const again = await visit('comes back', { script: () => sleep(6000) });
+  check(starting(again.chat, 'll ').join() === 'll method=session', 'a remembered visit: once, session', JSON.stringify(starting(again.chat, 'll ')));
+  // another player registers and comes back after the session is over: only a restart with sessions off shows /login
+  await proxy.stop('end');
+  patchConfig(config, /^session-timeout=600/m, 'session-timeout=0', 'sessions are off for the last visit');
+  const later = startProxy('proxy-librelogin-2.log');
+  procs.push(later);
+  check(!!(await later.waitFor(DONE, 180000)), 'Velocity starts again');
+  const login = await visit('login', { script: signIn(`/login ${PASSWORD}`) });
+  check(starting(login.chat, 'll ').join() === 'll method=login', '/login: once, login', JSON.stringify(starting(login.chat, 'll ')));
+  check(!/LibreLogin: a call failed|Integration LibreLogin/.test(proxy.text + later.text), 'no error while reading LibreLogin');
+}
+
+const NUVOTIFIER_TRIGGERS = [
+  'triggers:',
+  '  nv-vote:',
+  '    on: nuvotifier_vote',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "nv who=%vote_player% site=%vote_site%"',
+  '',
+].join('\n');
+
+async function nuVotifierScenario(plugin, procs) {
+  await prepareProxy([plugin.jar, await download(NUVOTIFIER_URL, path.join(CACHE, 'nuvotifier-2.7.3.jar'), NUVOTIFIER_SHA256)]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const config = path.join(PROXY, 'plugins', 'nuvotifier', 'config.toml');
+  patchConfig(config, /^host = "0\.0\.0\.0"/m, 'host = "127.0.0.1"', 'NuVotifier listens on this computer only');
+  fs.writeFileSync(path.join(DATA, 'triggers', 'nuvotifier.yaml'), NUVOTIFIER_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-nuvotifier.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and NuVotifier');
+  check(active(proxy, 'NuVotifier'), 'start-up: NuVotifier 2.7.3 is active');
+  const watcher = await visit('a watcher', {
+    script: async (bot, chat) => {
+      await sleep(2500);
+      await consoleCommand(proxy, 'ptestvote Steve serviceName=example-votes.org', 1000);
+      await waitUntil(() => starting(chat, 'nv ').length > 0, 6000);
+    },
+  });
+  check(starting(watcher.chat, 'nv ').join() === 'nv who=Steve site=example-votes.org', 'a vote by someone who is offline: nuvotifier_vote once, with the name and the site', JSON.stringify(watcher.chat));
+  check(!/NuVotifier: a call failed|Integration NuVotifier/.test(proxy.text), 'no error while reading NuVotifier');
+}
+
+const AJQUEUE_TRIGGERS = [
+  'triggers:',
+  '  aq-waiting:',
+  '    on: interval',
+  '    every: 5s',
+  '    start: join',
+  '    conditions:',
+  '      - ajqueue_queued: true',
+  '    actions:',
+  '      - type: message',
+  '        message: "aq place=%ajqueue_position% for=%ajqueue_server%"',
+  '  aq-free:',
+  '    on: server_switch',
+  '    conditions:',
+  '      - ajqueue_queued: false',
+  '    actions:',
+  '      - type: message',
+  '        message: "aq free place=[%ajqueue_position%]"',
+  '  aq-sent:',
+  '    on: ajqueue_sent',
+  '    actions:',
+  '      - type: message',
+  '        message: "aq sent now=%server_name%"',
+  '',
+].join('\n');
+
+async function ajQueueScenario(plugin, procs) {
+  const ajQueue = await ajQueueJar();
+  await prepareProxy([plugin.jar, ajQueue.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, survival: SURVIVAL_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'ajqueue.yaml'), AJQUEUE_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(SURVIVAL_LIMBO, SURVIVAL_PORT, 'survival'));
+  const proxy = startProxy('proxy-ajqueue.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and ajQueue');
+  check(active(proxy, 'ajQueue'), `start-up: ajQueue ${ajQueue.version} is active`);
+  await consoleCommand(proxy, 'ajqueue pause survival on', 1500);
+  const visitor = await visit('waits in line', {
+    script: async (bot, chat) => {
+      await sleep(1000);
+      bot.chat('/queue survival');
+      await waitUntil(() => starting(chat, 'aq place').length > 0, 12000);
+      await consoleCommand(proxy, 'ajqueue pause survival off', 1000);
+      await waitUntil(() => starting(chat, 'aq sent').length > 0, 15000);
+      bot.chat('/server lobby');
+      await sleep(2500);
+    },
+  });
+  const lines = starting(visitor.chat, 'aq ');
+  check(lines.includes('aq place=1 for=survival'), 'waiting for a paused server: ajqueue_queued: true, place 1, for survival');
+  check(starting(lines, 'aq sent').join() === 'aq sent now=survival', 'sent there: ajqueue_sent once, already on survival', JSON.stringify(starting(lines, 'aq sent')));
+  check(lines[lines.length - 1] === 'aq free place=[]', 'back on lobby, in no queue: ajqueue_queued: false, no place', JSON.stringify(lines));
+  check(!/ajQueue: a call failed|Integration ajQueue/.test(proxy.text), 'no error while reading ajQueue');
+}
+
+const VANISH_TRIGGERS = [
+  'triggers:',
+  '  vn-on:',
+  '    on: vanish_started',
+  '    actions:',
+  '      - type: message',
+  '        message: "vn hidden"',
+  '  vn-off:',
+  '    on: vanish_ended',
+  '    actions:',
+  '      - type: message',
+  '        message: "vn shown"',
+  '  vn-join-hidden:',
+  '    on: join',
+  '    conditions:',
+  '      - vanished: true',
+  '    actions:',
+  '      - type: message',
+  '        message: "vn came-in hidden"',
+  '  vn-left:',
+  '    on: disconnect',
+  '    conditions:',
+  '      - vanished: false',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "vn left %player_name%"',
+  '  vn-left-hidden:',
+  '    on: disconnect',
+  '    conditions:',
+  '      - vanished: true',
+  '    actions:',
+  '      - type: broadcast',
+  '        message: "vn hidden-left %player_name%"',
+  '',
+].join('\n');
+
+// Storage is SayanVanish's own default, one SQLite file. A vanish made on a backend server needs a database both share,
+// and a Paper server: that part is for a person.
+async function vanishScenario(plugin, procs) {
+  const sayanVanish = await sayanVanishJar();
+  const luckPerms = await luckPermsJar();
+  await prepareProxy([plugin.jar, sayanVanish.jar, luckPerms.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, survival: SURVIVAL_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'vanish.yaml'), VANISH_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(SURVIVAL_LIMBO, SURVIVAL_PORT, 'survival'));
+  const proxy = startProxy('proxy-vanish.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and SayanVanish');
+  check(active(proxy, 'Vanish (SayanVanish)'), `start-up: SayanVanish ${sayanVanish.version} is active`);
+  const staff = BOT + 's';
+  // only someone who may vanish can be hidden
+  await consoleCommand(proxy, 'lpv group default permission set sayanvanish.vanish.use true', 3000);
+  const watcher = await visit('a watcher', {
+    script: async (bot, chat) => {
+      await sleep(2000);
+      const plain = await visit('a visible player leaves', { username: staff, script: async (b) => { await sleep(2000); b.chat('/server survival'); await sleep(3000); } });
+      check(starting(plain.chat, 'vn hidden').length + starting(plain.chat, 'vn shown').length === 0, 'joining and changing servers while visible: no vanish event', JSON.stringify(starting(plain.chat, 'vn ')));
+      await waitUntil(() => chat.includes(`vn left ${staff}`), 4000);
+      check(chat.includes(`vn left ${staff}`), 'a visible player leaves: vanished: false holds');
+      const seen = chat.length;
+      const hides = await visit('a player hides, shows, hides', {
+        username: staff,
+        script: async (b) => {
+          await sleep(2500);
+          for (let i = 0; i < 3; i++) await consoleCommand(proxy, `sayanvanishproxy ${staff}`, 2000);
+          b.chat('/server survival');
+          await sleep(3000);
+        },
+      });
+      check(starting(hides.chat, 'vn hidden').concat(starting(hides.chat, 'vn shown')).length === 3
+        && starting(hides.chat, 'vn ').filter((m) => !m.includes('left')).join() === 'vn hidden,vn shown,vn hidden',
+      'hidden, shown, hidden, then another server: one event per change', JSON.stringify(starting(hides.chat, 'vn ')));
+      await waitUntil(() => chat.includes(`vn hidden-left ${staff}`), 4000);
+      check(!chat.slice(seen).includes(`vn left ${staff}`) && chat.includes(`vn hidden-left ${staff}`), 'they leave hidden: vanished: true holds, and nothing says they left', JSON.stringify(chat.slice(seen)));
+      const back = await visit('comes back hidden', { username: staff, script: () => sleep(3500) });
+      check(back.chat.includes('vn came-in hidden'), 'on: join already knows a player who comes back hidden');
+      check(!back.chat.includes('vn hidden'), 'who comes back hidden has not just vanished', JSON.stringify(starting(back.chat, 'vn ')));
+    },
+  });
+  check(watcher.joined && !watcher.problem, 'the watcher stays throughout', watcher.problem);
+  check(!/Vanish \(SayanVanish\): a call failed|Integration Vanish/.test(proxy.text), 'no error while reading SayanVanish');
+}
+
+async function tabScenario(plugin, procs) {
+  const tab = await tabJar();
+  await prepareProxy([plugin.jar, tab.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const config = path.join(PROXY, 'plugins', 'tab', 'config.yml');
+  patchConfig(config, /(\n {4}default:\r?\n {6}header:\r?\n)/, '$1        - "vc name=%velocityconduit_player_name% here=%velocityconduit_proxy_server_online:lobby% none=[%velocityconduit_no_such%]"\n', "a line of ours in TAB's header");
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-tab.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'Velocity starts with VelocityConduit and TAB');
+  check(active(proxy, 'TAB'), `start-up: TAB ${tab.version} is active`);
+  const want = `vc name=${BOT} here=1 none=[]`;
+  await visit('reads the tab list', {
+    script: async (bot) => {
+      const header = () => String(bot.tablist.header).split('\n').find((line) => line.startsWith('vc ')) || '';
+      await waitUntil(() => header() === want, 8000);
+      check(header() === want, "TAB's header shows the player's name and the players on lobby", header());
+      await consoleCommand(proxy, 'btab reload', 2500);
+      await waitUntil(() => header() === want, 8000);
+      check(header() === want && /reload/i.test(proxy.text), 'and still does after TAB reloads', header());
+    },
+  });
+  check(!/TAB: a call failed|Integration TAB/.test(proxy.text), 'no error while working with TAB');
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
   const procs = [];
   try {
     const plugin = pluginJar();
+    fs.mkdirSync(CACHE, { recursive: true });
     console.log(`-- scenario ${SCENARIO}: VelocityConduit ${plugin.version}, bot ${BOT} on ${BOT_VERSION}, working in ${RUN}`);
     if (SCENARIO === 'veloauth') {
       await veloAuthScenario(plugin, procs);
@@ -940,6 +1232,16 @@ async function libertyBansScenario(plugin, procs) {
       await authMeVelocityScenario(plugin, procs);
     } else if (SCENARIO === 'libertybans') {
       await libertyBansScenario(plugin, procs);
+    } else if (SCENARIO === 'librelogin') {
+      await libreLoginScenario(plugin, procs);
+    } else if (SCENARIO === 'nuvotifier') {
+      await nuVotifierScenario(plugin, procs);
+    } else if (SCENARIO === 'ajqueue') {
+      await ajQueueScenario(plugin, procs);
+    } else if (SCENARIO === 'vanish') {
+      await vanishScenario(plugin, procs);
+    } else if (SCENARIO === 'tab') {
+      await tabScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

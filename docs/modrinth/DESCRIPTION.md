@@ -35,12 +35,16 @@ All optional. When one is on the proxy, VelocityConduit reads it; none is modifi
 
 | Plugin | What you get |
 |---|---|
-| **VeloAuth**, **LimboAuth**, **AuthMeVelocity** | a trigger when a player has logged in |
+| **VeloAuth**, **LimboAuth**, **AuthMeVelocity**, **LibreLogin** | a trigger when a player has logged in |
 | **LuckPerms** | group, prefix, suffix and meta placeholders, conditions, group added or removed events |
 | **Floodgate** or **Geyser** | conditions and placeholders for Bedrock players |
 | **MiniPlaceholders** | its tags in your messages, and VelocityConduit's placeholders for other plugins |
 | **Maintenance** | events, conditions and placeholders for maintenance mode |
 | **LibertyBans** | triggers when a player is punished or pardoned |
+| **NuVotifier** | a trigger for each vote |
+| **ajQueue** | a player's place in the queue, and a trigger when their wait ends |
+| **SayanVanish** | a condition for hidden players, and triggers when they hide or show themselves |
+| **TAB** | VelocityConduit's placeholders in the tab list and scoreboard |
 
 Other login plugins can report a login with a console command.
 

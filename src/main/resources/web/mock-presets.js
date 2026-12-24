@@ -23,7 +23,7 @@ var MAX = { inputs: 12, definitions: 50, bytes: 256 * 1024, name: 60, descriptio
 var EDIT = "velocityconduit.editor.edit", PRIVILEGED = "velocityconduit.editor.privileged";
 var INTEGRATIONS = {
   luckperms: { label: "LuckPerms", present: true }, bedrock: { label: "Bedrock (Floodgate or Geyser)", present: true }, proxy: { label: "Velocity", present: true },
-  maintenance: { label: "Maintenance", present: false }, libertybans: { label: "LibertyBans", present: false }, veloauth: { label: "VeloAuth", present: false }
+  maintenance: { label: "Maintenance", present: false }, libertybans: { label: "LibertyBans", present: false }, nuvotifier: { label: "NuVotifier", present: false }, veloauth: { label: "VeloAuth", present: false }
 };
 var NAME = /^[A-Za-z0-9_-]+$/, INPUT_ID = /^[a-z][a-z0-9_]{0,31}$/, MARK = /\$\{([a-z][a-z0-9_]{0,31})\}/g, WHOLE_MARK = /^\$\{([a-z][a-z0-9_]{0,31})\}$/;
 var TYPES = ["text", "number", "duration", "time", "server", "permission", "choice"];

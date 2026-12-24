@@ -1,0 +1,18 @@
+preset:
+  format: 1
+  name: Vote thank-you
+  description: Thanks a voter in front of everyone, for each vote NuVotifier receives.
+  needs:
+    - nuvotifier
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: "%vote_player% voted on %vote_site%. Thank you!"
+
+triggers:
+  vote-thanks:
+    on: nuvotifier_vote
+    actions:
+      - type: broadcast
+        message: <green>${message}

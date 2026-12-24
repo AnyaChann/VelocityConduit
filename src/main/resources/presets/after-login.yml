@@ -11,6 +11,7 @@ preset:
         veloauth_auth_success: VeloAuth
         limboauth_auth_success: LimboAuth
         authmevelocity_auth_success: AuthMeVelocity
+        librelogin_auth_success: LibreLogin
         online_mode_auth_success: Premium accounts only
         external_auth_success: Another plugin
     message:

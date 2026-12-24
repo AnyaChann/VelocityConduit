@@ -95,8 +95,10 @@ public final class M16cCheck {
       check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("luckperms_")).allMatch(l -> l.requires().equals("luckperms"))
          && set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("bedrock")).allMatch(l -> l.requires().equals("bedrock"))
          && set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> l.id().startsWith("maintenance")).allMatch(l -> l.requires().equals("maintenance")), "M33's LuckPerms, Bedrock and Maintenance conditions need their integration");
-      check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> !l.id().equals("server_up") && !l.id().startsWith("luckperms_") && !l.id().startsWith("bedrock") && !l.id().startsWith("maintenance")).allMatch(l -> l.requires().isEmpty()), "the other conditions need nothing");
-      check(set.placeholders().names().size() == 14 + 9, "a built-in set carries the six placeholders, M17F's eight and M33's nine (LuckPerms four, Bedrock three, Maintenance two)");
+      check(set.conditions().find(ConditionRegistry.Scope.PLAYER, "ajqueue_queued").requires().equals("ajqueue") && set.conditions().find(ConditionRegistry.Scope.PLAYER, "vanished").requires().equals("vanish"),
+         "M38c's ajqueue_queued and vanished name their integration");
+      check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> !l.id().equals("server_up") && !l.id().startsWith("luckperms_") && !l.id().startsWith("bedrock") && !l.id().startsWith("maintenance") && !l.id().equals("ajqueue_queued") && !l.id().equals("vanished")).allMatch(l -> l.requires().isEmpty()), "the other conditions need nothing");
+      check(set.placeholders().names().size() == 14 + 9 + 2, "a built-in set carries the six placeholders, M17F's eight, M33's nine (LuckPerms four, Bedrock three, Maintenance two) and ajQueue's two");
    }
 
    private static final class Fake implements Integration {

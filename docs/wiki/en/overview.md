@@ -54,7 +54,7 @@ Weditor follows your system's light or dark setting. The button beside the langu
 - [Connecting](connecting) — expiry, reconnecting and the connection check.
 - [Backups and recovery](backups) — undo a change safely.
 - [Step-by-step workflows](workflows) — detailed task guides.
-- [Integrations](integrations) — the proxy, the login plugins, LuckPerms, Bedrock players, MiniPlaceholders, Maintenance, LibertyBans, and what happens when one is missing.
+- [Integrations](integrations) — the proxy, the login plugins, LuckPerms, Bedrock players, MiniPlaceholders, Maintenance, LibertyBans, votes, queues, hidden players, TAB, and what happens when one is missing.
 - [Language and translations](language) — the interface language and adding a new one.
 
 The reference covers every command type, action, trigger event, condition and placeholder. It is generated from the plugin you are running, so it always matches its version:

@@ -385,7 +385,7 @@ public class M38bPresetCheck {
    private static void bundled() throws Exception {
       Env env = new Env(null, null);
       List<PresetService.Preset> english = env.presets.list("en");
-      check(english.size() == 22 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 22 presets");
+      check(english.size() == 23 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 23 presets");
       for (String language : List.of("en", "vi")) {
          for (PresetService.Preset preset : env.presets.list(language)) {
             PresetService.Result result = env.presets.preview(ADMIN, use(preset, preset.base(), Map.of()));
@@ -406,7 +406,7 @@ public class M38bPresetCheck {
       check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("journey", "visit-reward", "started")), "the ones that use the console are marked");
       PresetService.Preset rank = env.presets.find("rank-up", false, "en");
       check(rank.needs().size() == 1 && rank.needs().get(0).id().equals("luckperms") && !rank.needs().get(0).present(), "a preset for a plugin that is not here is listed and says so");
-      Set<String> known = Set.of("luckperms", "bedrock", "maintenance", "libertybans");
+      Set<String> known = Set.of("luckperms", "bedrock", "maintenance", "libertybans", "nuvotifier");
       check(english.stream().flatMap(preset -> preset.needs().stream()).allMatch(need -> known.contains(need.id())), "every need is an integration's id");
    }
 

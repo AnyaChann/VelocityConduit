@@ -322,6 +322,11 @@ integrations:
   limboauth: auto         # auto | off (M33f). limboauth_auth_success
   authmevelocity: auto    # auto | off (M33f). authmevelocity_auth_success
   libertybans: auto       # auto | off (M33g). libertybans_punished, libertybans_pardoned
+  librelogin: auto        # auto | off (M38c). librelogin_auth_success
+  nuvotifier: auto        # auto | off (M38c). nuvotifier_vote
+  ajqueue: auto           # auto | off (M38c). ajQueue's placeholders, condition and event
+  vanish: auto            # auto | off (M38c). Hidden players, from SayanVanish
+  tab: auto               # auto | off (M38c). These placeholders in TAB's texts
   call-timeout: 1s        # 100ms-10s, a bounded call into another plugin that takes longer is abandoned and counted as an error
   failure-threshold: 20   # errors within one minute that switch an integration off until `integrations check` (0-1000; 0 = never)
 ```
@@ -470,6 +475,54 @@ is typed by staff: it is plain text, and a console line refuses it if it holds a
 LibertyBans' own command. LibertyBans' API is reached through its Omnibus event bus by reflection (its API jar is not
 on a repository this build can reach); checked on a real proxy with LibertyBans 1.1.4 (`real-proxy-acceptance.cjs
 libertybans`). LiteBans is not supported yet (see the M33 scope).
+
+### NuVotifier (`nuvotifier`, M38c)
+
+| Event (proxy) | When | Values |
+|---|---|---|
+| `nuvotifier_vote` | a voting site told [NuVotifier](https://github.com/NuVotifier/NuVotifier) about a vote | `%vote_player%` (the name typed on the site), `%vote_site%` |
+
+The voter may be offline, so it runs once for the proxy. Both values are outside text: they are never expanded, and a
+console line refuses one that holds a space. Checked with NuVotifier 2.7.3.
+
+### ajQueue (`ajqueue`, M38c)
+
+| Kind | Name | Meaning |
+|---|---|---|
+| placeholder | `%ajqueue_position%` | the player's place in the queue [ajQueue](https://modrinth.com/plugin/ajqueue) shows them, 1 being next; empty in no queue |
+| placeholder | `%ajqueue_server%` | the server or group they wait for; empty in no queue |
+| condition | `ajqueue_queued: true` or `false` | the player waits in a queue, or in none. Neither is met without ajQueue |
+| event | `ajqueue_sent` | ajQueue moved the player to the server they waited for; they are there by then |
+
+Checked with ajQueue 2.9.1.
+
+### Hidden players (`vanish`, M38c)
+
+From [SayanVanish](https://modrinth.com/plugin/sayanvanish) on the proxy.
+
+| Kind | Name | Meaning |
+|---|---|---|
+| condition | `vanished: true` or `false` | the player is hidden, or is not |
+| event | `vanish_started` | a player who is online became hidden |
+| event | `vanish_ended` | a hidden player who is online is visible again |
+
+- **Without a vanish plugin** (or with `integrations.vanish: off`) nobody can be hidden: `vanished: false` is met, with no
+  warning. When the plugin is there but cannot be read, neither value is met. So write `vanished: false`, never
+  `not: [vanished: true]`: that one is met when nobody knows, and gives hidden staff away.
+- Joining while hidden runs neither event; nor does changing servers.
+- A `/vanish` on a backend server reaches the proxy through the database both share (SayanVanish's `database.yml`).
+
+Checked with SayanVanish 1.7.2, hidden by its proxy command.
+
+### TAB (`tab`, M38c)
+
+Every placeholder of this plugin, in [TAB](https://modrinth.com/plugin/tab-was-taken)'s texts as
+`%velocityconduit_<name>%` or `%velocityconduit_<name>:<argument>%`, refreshed every second. An unknown name is empty. A
+value is plain text: colour codes, tags and `%placeholders%` inside it are removed. TAB reads the same names through
+MiniPlaceholders when that is installed. Checked with TAB 6.3.0; a TAB whose API has no placeholder patterns is shown as
+incompatible.
+
+Notes on all of M38c, and why PAPIProxyBridge is not supported: [M38c plugin notes](M38C_PLUGIN_NOTES.md).
 
 ### Backend status: `integrations.server-status` (M17F)
 
@@ -635,6 +688,7 @@ Every source of a login has an event of its own, so a trigger names the source i
 | `online_mode_auth_success` | **The proxy's online mode**: with `integrations.online-mode-auth: true`, an online-mode player counts as logged in when they join | `premium` |
 | `limboauth_auth_success` | **LimboAuth** (M33f), on its own; needs LimboAuth. After a login or registration in LimboAuth's virtual server, or, when LimboAuth lets the player through without a password (a remembered login, a premium or Floodgate player), as they reach a server | `login`, `register`, `session` or `premium` |
 | `authmevelocity_auth_success` | **AuthMeVelocity** (M33f), on its own; needs AuthMeVelocity. When AuthMe, on a backend, logged the player in or registered them | `login` or `register` |
+| `librelogin_auth_success` | **LibreLogin** (M38c), on its own; needs LibreLogin. When LibreLogin lets the player in | `login`, `register`, `session` or `premium` |
 | `external_auth_success` | **Any other login plugin** through the console command `/velocityconduit auth <player> [method] [server]`: put it in the plugin's "commands after login" setting. With a server, the triggers wait until the player is there. Only the console may run it | what the command named (letters, digits, `_`, `-`; `external` by default) |
 
 List several in `on` to react to more than one source (`on: [veloauth_auth_success, external_auth_success]`); a visit then runs the trigger once per source that reports. `join` / `first_join` still mean "just connected" (before login). Without a source, a login trigger is valid and simply never runs.

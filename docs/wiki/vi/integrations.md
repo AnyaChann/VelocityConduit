@@ -20,7 +20,7 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 
 ## Những gì đã được thử
 
-| Tích hợp | Đã được script kiểm chứng trên proxy thật (VelocityConduit 1.9.0; Velocity 3.5.1 nếu không ghi khác) | Đã có người dùng thử | Chưa thử |
+| Tích hợp | Đã được script kiểm chứng trên proxy thật (VelocityConduit 1.9.0, năm dòng cuối là 1.10.0; Velocity 3.5.1 nếu không ghi khác) | Đã có người dùng thử | Chưa thử |
 |---|---|---|---|
 | VeloAuth | có, VeloAuth 1.6.4 (Velocity 4.3.1) | có, chủ dự án | các chế độ `embedded`, `premium` và `bedrock` |
 | LuckPerms | có, LuckPerms 5.5.95 | có, chủ dự án | context, cơ sở dữ liệu dùng chung |
@@ -30,6 +30,11 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 | LimboAuth | có, LimboAuth 1.1.14 với LimboAPI 1.2.0 (Velocity 4.4.1) | chưa | |
 | AuthMeVelocity | có, AuthMeVelocity 4.3.0: các sự kiện được liên kết | chưa | đăng nhập qua AuthMe |
 | LibertyBans | có, LibertyBans 1.1.4 | chưa | mute, ban IP |
+| LibreLogin | có, LibreLogin 0.24.0 | chưa | người chơi premium |
+| NuVotifier | có, NuVotifier 2.7.3, bằng lượt bình chọn thử của nó | chưa | một lượt bình chọn từ trang thật |
+| ajQueue | có, ajQueue 2.9.1 | chưa | nhóm server, độ ưu tiên |
+| SayanVanish | có, SayanVanish 1.7.2, ẩn từ proxy | chưa | `/vanish` trên server backend |
+| TAB | có, TAB 6.3.0, phần header | chưa | scoreboard, name tag |
 
 Script khởi động một proxy Velocity thật cùng plugin kia và kiểm tra những gì VelocityConduit đọc được. Nếu bạn dùng thử
 một tích hợp trên máy chủ của mình, hãy báo cho chúng tôi qua issue [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md),
@@ -63,12 +68,13 @@ thích* chứ không đoán mò.
 
 ## Các plugin đăng nhập khác
 
-Ngoài VeloAuth, có hai plugin đăng nhập được đọc trực tiếp, mỗi plugin có sự kiện đăng nhập riêng (mỗi lượt vào một
+Ngoài VeloAuth, có ba plugin đăng nhập được đọc trực tiếp, mỗi plugin có sự kiện đăng nhập riêng (mỗi lượt vào một
 lần):
 
 - **LimboAuth**: `limboauth_auth_success`, với `%auth_method%` là `login`, `register`, `session` (LimboAuth nhớ lượt
   đăng nhập) hoặc `premium`.
 - **AuthMeVelocity** (AuthMe trên các server backend): `authmevelocity_auth_success`, với `login` hoặc `register`.
+- **LibreLogin**: `librelogin_auth_success`, với `login`, `register`, `session` (phiên đã nhớ) hoặc `premium`.
 
 Mọi plugin đăng nhập khác (nLogin, JPremium …) có thể báo một lượt đăng nhập bằng lệnh console
 `/velocityconduit auth <người chơi> [method] [server]` trong mục "lệnh sau khi đăng nhập" của nó:
@@ -149,6 +155,71 @@ triggers:
         message: "<red>%punished_name% vừa nhận %punish_type% (%punish_duration%)"
 ```
 
+## NuVotifier
+
+Khi proxy có NuVotifier, mỗi lượt bình chọn nó nhận được sẽ chạy `on: nuvotifier_vote`, với `%vote_player%` (tên người đó gõ
+trên trang bình chọn) và `%vote_site%`. Người bình chọn thường đang offline, nên trigger chạy một lần cho cả proxy. Tên này
+có thể là bất cứ thứ gì ai đó gõ vào: lệnh console từ chối tên có dấu cách.
+
+```yaml
+triggers:
+  vote-thanks:
+    on: nuvotifier_vote
+    actions:
+      - type: broadcast
+        message: "<green>%vote_player% vừa bình chọn trên %vote_site%. Cảm ơn bạn!"
+```
+
+Mẫu *Cảm ơn người bình chọn* tạo sẵn trigger này cho bạn.
+
+## ajQueue
+
+Khi proxy có ajQueue, `%ajqueue_position%` là vị trí của người chơi trong hàng (1 là người kế tiếp) và `%ajqueue_server%` là
+server họ đang đợi; cả hai đều rỗng khi người chơi không ở hàng nào. `ajqueue_queued: true` chọn ra những người đang đợi, và
+`on: ajqueue_sent` chạy khi ajQueue vừa chuyển người chơi tới server họ đợi.
+
+```yaml
+triggers:
+  queue-news:
+    on: interval
+    every: 30s
+    conditions:
+      - ajqueue_queued: true
+    actions:
+      - type: actionbar
+        message: "<yellow>Bạn đứng thứ %ajqueue_position% trong hàng vào %ajqueue_server%"
+```
+
+## Người chơi đang ẩn (SayanVanish)
+
+Khi proxy có SayanVanish, `vanished: true` đúng với người chơi đang ẩn. Công dụng chính lại là chiều ngược lại: thiếu nó, tin
+nhắn "đã rời mạng" sẽ làm lộ nhân viên đang ẩn.
+
+```yaml
+triggers:
+  goodbye:
+    on: disconnect
+    conditions:
+      - vanished: false
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% đã rời mạng"
+```
+
+**Khi không có plugin vanish** thì không ai ẩn được, nên `vanished: false` đúng với mọi người và tin nhắn trên vẫn chạy như
+trước. Nếu có SayanVanish nhưng không đọc được nó, cả `true` lẫn `false` đều không đúng: thà tin nhắn không hiện còn hơn làm
+lộ ai đó.
+
+`on: vanish_started` và `on: vanish_ended` chạy khi một người chơi đang online ẩn đi hoặc hiện lại. Vào mạng trong lúc đang
+ẩn không tính là thay đổi. Để lệnh `/vanish` gõ trên server backend có tác dụng, SayanVanish trên proxy và trên các server
+phải dùng chung một cơ sở dữ liệu (`database.yml` của nó). Tắt bằng `integrations.vanish: off`.
+
+## TAB
+
+Khi proxy có TAB, văn bản của nó hiện được các placeholder của VelocityConduit, với `velocityconduit_` ở phía trước:
+`%velocityconduit_player_name%`, `%velocityconduit_var:coins%`, `%velocityconduit_proxy_server_status:survival%`. Chúng được
+hỏi lại mỗi giây và luôn là chữ thường. Nếu bạn dùng MiniPlaceholders thì TAB đã có sẵn chúng.
+
 ## Plugin mở rộng các thành phần cấu hình
 
 Một plugin khác trên proxy có thể thêm sự kiện trigger, `%placeholders%` và điều kiện của riêng nó qua API của
@@ -189,6 +260,11 @@ integrations:
   limboauth: auto
   authmevelocity: auto
   libertybans: auto
+  librelogin: auto
+  nuvotifier: auto
+  ajqueue: auto
+  vanish: auto            # SayanVanish
+  tab: auto
   call-timeout: 1s
   failure-threshold: 20
 ```

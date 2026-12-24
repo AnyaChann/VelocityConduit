@@ -63,7 +63,10 @@ import org.slf4j.Logger;
       @Dependency(id = "floodgate", optional = true), @Dependency(id = "geyser", optional = true),
       @Dependency(id = "miniplaceholders", optional = true), @Dependency(id = "maintenance", optional = true),
       @Dependency(id = "limboauth", optional = true), @Dependency(id = "authmevelocity", optional = true),
-      @Dependency(id = "libertybans", optional = true)}
+      @Dependency(id = "libertybans", optional = true),
+      @Dependency(id = "librelogin", optional = true), @Dependency(id = "nuvotifier", optional = true),
+      @Dependency(id = "ajqueue", optional = true), @Dependency(id = "sayanvanish", optional = true),
+      @Dependency(id = "tab", optional = true)}
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
