@@ -1258,6 +1258,7 @@ function api(req, res, url, session, body) {
   return send(res, 404, { message: "Unknown route." });
 }
 
+var m38 = null; // the M38 mockup's routes, read when they are first asked for
 http.createServer(function (req, res) {
   var url = new URL(req.url, "http://localhost");
   var p = url.pathname;
@@ -1309,6 +1310,15 @@ http.createServer(function (req, res) {
         "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" });
       res.end(data);
     });
+  }
+  // M38b: the preset mockup, from tools/design/m38: this very page with the proposed screens on top (development only)
+  if (p.indexOf("/design/m38/") === 0) {
+    m38 = m38 || require(path.join(__dirname, "..", "..", "..", "..", "tools", "design", "m38", "server.cjs"))({
+      web: __dirname, store: store, files: fileRegistry, send: send, exampleCommand: exampleCommand, exampleTrigger: exampleTrigger,
+      newSession: function () { return newSession(res, "editor"); },
+      signedIn: function (request) { var c = /vc_session=([a-f0-9]+)/.exec(request.headers.cookie || ""); return !!(c && sessions[c[1]]); }
+    });
+    return m38(req, res, p, url);
   }
   // M22: the page script files, the same names WebServer serves
   if (/^\/js\/[a-z][a-z0-9-]{0,40}\.js$/.test(p)) STATIC[p] = p.slice(1);

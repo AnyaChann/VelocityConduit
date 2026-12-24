@@ -1,8 +1,8 @@
 # M38 — Presets, new default files, more plugins, and Claude's own pick: Scope
 
-**Status:** Drafted 2026-12-24 by Claude. Nothing is built. Decisions 1 to 6 of section 10 wait for the owner; section 8
-was handed to Claude by the owner ("do whatever you think is best for this project") and is decided, though the owner
-can still strike any of it.
+**Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
+The preset mockup is ready for the owner's review; nothing else is built. Section 8 was handed to Claude by the owner
+("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
 **Audience:** Project owner, contributors, QA.
@@ -154,11 +154,14 @@ A preset that runs a console command says so on its card and still needs the pri
 
 ### 5.4 Using one
 
-1. **Add** opens with *Blank* and the presets, with a search and the groups above. *Blank* is today's dialog, one click
-   away. An empty folder offers the same choice.
-2. The inputs, with a preview, and a **name**. The name prefixes the definitions when the preset holds more than one.
-3. The import's plan (M15b): what is new, what clashes, the files, warnings, privileged actions. Then the same save,
-   with the console code where one is needed.
+1. **Add**, a new button beside the search, opens with *Blank* and the presets, with a search and the groups. *Blank* is
+   today's dialog, one click away. An empty folder offers the same choice. The **+** on a file's row stays as it is, for
+   a blank definition in that file: a preset writes a file of its own.
+2. One screen with the inputs and a **name** on one side, and the result on the other: the preview or the YAML, and the
+   files that will be written. The name prefixes the definitions when the preset holds more than one. A name in use is
+   replaced by a free one before anyone sees a clash.
+3. The same save as an import (M15b), with the console code where one is needed. The import's plan is what the result
+   side shows, so it is not a screen of its own.
 
 **One thing the import lacks.** It does not rewrite references when a definition is renamed, so a chain used twice would
 start the first copy's triggers. For presets, `then`, `run_trigger`, `run_random` and the failure lists are rewritten
@@ -167,8 +170,9 @@ together with the names, through the same reader the chain map uses.
 **Chat:** `editor presets` lists them, `editor presets use <id> [input=value …]` makes the plan, and
 `editor presets save <id> from command|trigger <name>` keeps one.
 
-**Design first.** The *Add* screen, the inputs and *Save as preset* get a clickable mockup in `tools/design/m38/`, laptop
-and phone, before code, as M36a did. The finish is held to M36's bar, at 150 % scaling, in both themes and languages.
+**Design first.** The *Add* screen, the inputs and *Save as preset* have a clickable mockup in `tools/design/m38/`, on the
+real Weditor page: `node src/main/resources/web/mock-server.js 8080`, then `http://localhost:8080/design/m38/`. Its
+`presets.js` holds the 22 bundled presets in both languages. The owner approves it before code, as in M36a. The finish is held to M36's bar, at 150 % scaling, in both themes and languages.
 
 **Checks:** `M38bPresetCheck` (format, inputs, hostile answers, renamed references, every bundled preset loads with its
 defaults and no warning), a section in `M30ParityCheck` for chat, and one in `web-browser-acceptance.cjs`.
@@ -252,19 +256,19 @@ At the owner's request, M38 carries Claude's credit in full:
 
 ## 10. Decisions
 
-Open, each with a recommendation:
+Taken by the owner on 2026-12-24, each as recommended:
 
-1. **Stages and release.** Recommended: all four, in the order b, a, d, c, released once as `1.10.0`. A plugin whose note
+1. **Stages and release.** All four, in the order b, a, d, c, released once as `1.10.0`. A plugin whose note
    or real-proxy run is not finished moves to a patch release. The alternative is `1.10.0` without M38c and `1.11.0` for
    the plugins.
-2. **What the default files hold.** Recommended: the short list of section 4. The alternative is empty default files and
+2. **What the default files hold.** The short list of section 4. The alternative is empty default files and
    only presets, which leaves nothing to read for someone who edits by hand.
-3. **On or off after using a preset.** Recommended: on, with a switch on the plan to add it switched off. The person has
+3. **On or off after using a preset.** On, with a switch on the plan to add it switched off. The person has
    answered, seen the plan and pressed Save. Blank and copied definitions still start switched off.
-4. **The mark for an input.** Recommended: `${name}`. It needs no quotes in YAML and cannot be mistaken for
+4. **The mark for an input.** `${name}`. It needs no quotes in YAML and cannot be mistaken for
    `%placeholder%` or a MiniMessage tag.
-5. **Plugins.** Recommended: the first five of section 6, and PAPIProxyBridge only if its note finds a clean way.
-6. **A mockup before the preset screens.** Recommended: yes, as in M36.
+5. **Plugins.** The first five of section 6, and PAPIProxyBridge only if its note finds a clean way.
+6. **A mockup before the preset screens.** Yes, as in M36.
 
 Taken by Claude (section 8), open to the owner's veto: a cooldown for commands, and the check-up.
 
