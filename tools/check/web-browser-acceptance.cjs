@@ -2986,6 +2986,13 @@ waitForServer(function () { (async () => {
     check(['rail', 'tab', 'wiki', 'tools'].every(k => Math.abs(short[k] - long[k]) < 0.1), 'M36: at 150% nothing in the rail or the top bar moves when the scrollbar comes and goes', JSON.stringify([short, long]));
     const lane = await sp.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.querySelector('.topbar')).backgroundColor]);
     check(lane[0] === lane[1], "M36: the scrollbar's lane has the colour of the top bar", JSON.stringify(lane));
+    // 1.9.1: a screenshot showed a black strip above the page; the drawing tool had added it, and the page must never have one
+    const upper = await sp.evaluate(() => {
+      scrollTo(0, 0);
+      const bar = document.querySelector('.topbar').getBoundingClientRect(), wide = document.documentElement.clientWidth;
+      return { top: bar.top, left: bar.left, right: bar.right, wide, painted: [1, wide / 2, wide - 1].map(x => !!document.elementFromPoint(x, 0)?.closest('.topbar')) };
+    });
+    check(upper.top === 0 && upper.left === 0 && Math.abs(upper.right - upper.wide) < 1 && upper.painted.every(Boolean), 'the top bar starts at the upper edge of the window, over its whole width', JSON.stringify(upper));
 
     // the switch: the same gap on every side of the thumb, off and on
     const thumb = () => sp.evaluate(() => {

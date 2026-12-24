@@ -51,9 +51,17 @@ On the revision released as 1.9.0:
   screen in Vietnamese. The longest name now takes a second line there, the check tries a wide font on every machine, and
   the browser checks this touches ran again.
 
+## Settled afterwards
+
+- **The black strip above the page on one of the owner's screenshots** (settled for 1.9.1) was not part of the page. The
+  picture is 1931 × 962 px and the page in it 1913 × 901, the size it has in the owner's other screenshots, with nothing
+  cut off. The black is the rest: 61 px at the top and 18 px on the right, on just the two sides where the red circle
+  drawn on the picture runs past the page, and the circle ends at the picture's edge. So the drawing tool most likely
+  enlarged the picture to hold the circle. The owner has only seen the strip in that picture. The browser check now holds
+  the top bar to the window's upper edge, over its whole width.
+
 ## Not proven
 
 - The screenshots of the mockup and the built page side by side, which the scope asked for, are not in the repository.
-- The black strip above the page on one of the owner's screenshots was not reproduced, so its cause is not known.
 - The scenarios drive the plugin without a person. What nobody has tried yet is in the integrations table of the
   [README](../README.md).
