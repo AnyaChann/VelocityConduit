@@ -1,9 +1,12 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.editor.schema.ActionSchema;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * M14: the simple "visualised flow" of one saved definition, for the Chat editor (Weditor draws the same idea as
@@ -164,6 +167,55 @@ public final class FlowMap {
       }
 
       return links;
+   }
+
+   /**
+    * M38b: a definition's values with every trigger it names passed through {@code rename}: {@code then}, the target of a
+    * {@code run_trigger} and those of a {@code run_random}, in every action list it has (actions, on_failure, on_error,
+    * a subcommand's own). The input is not changed.
+    */
+   static Object renameTargets(Object value, UnaryOperator<String> rename) {
+      return renameTargets(value, true, rename);
+   }
+
+   private static Object renameTargets(Object value, boolean definition, UnaryOperator<String> rename) {
+      if (value instanceof List<?> list) {
+         List<Object> out = new ArrayList<>();
+         for (Object item : list) out.add(renameTargets(item, false, rename));
+         return out;
+      }
+      if (!(value instanceof Map<?, ?> map)) {
+         return value;
+      }
+
+      String type = ActionSchema.normalise(text(map.get("type")));
+      Map<String, Object> out = new LinkedHashMap<>();
+      map.forEach((rawKey, item) -> {
+         String key = String.valueOf(rawKey);
+         boolean target = definition && key.equals("then") || type.equals("run_trigger") && key.equals("trigger")
+            || type.equals("run_random") && key.equals("triggers");
+         out.put(key, target ? renamed(item, rename) : renameTargets(item, false, rename));
+      });
+      return out;
+   }
+
+   private static Object renamed(Object value, UnaryOperator<String> rename) {
+      if (value instanceof List<?> list) {
+         List<Object> out = new ArrayList<>();
+         for (Object item : list) out.add(item instanceof String name ? rename.apply(name) : item);
+         return out;
+      }
+      return value instanceof String name ? rename.apply(name) : value;
+   }
+
+   /** M38b: the names a definition's values refer to, wherever {@link #renameTargets} would rewrite them. */
+   static List<String> targets(Object value) {
+      List<String> names = new ArrayList<>();
+      renameTargets(value, name -> {
+         if (!name.isBlank()) names.add(name.trim());
+         return name;
+      });
+      return names;
    }
 
    /** The other triggers whose {@code then} or {@code run_trigger} names this one. */

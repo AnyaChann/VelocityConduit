@@ -7,11 +7,54 @@ On a phone or in a narrow window (up to 820 px) the list and the page are two sc
 ## Explorer
 
 - Definitions are grouped by YAML file. The search box (press `/`) filters by name, type, summary or file; a type is found by its name on the page or by its id in the YAML.
+- **Add**, beside the search box, starts a command or a trigger from a [preset](#presets) or from nothing.
 - The buttons above the list hide the Explorer, fold all files, export everything, import YAML and add a YAML file.
-- On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file and opens its backups.
+- On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file, opens its backups and saves the whole file as a preset.
 - To rename or delete **one definition**, select it and use the **⋯** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
 - The tag on a file says where the file comes from: **Weditor** (made in this editor), **default** (the file that comes with the plugin) or **by hand** (written outside the editor). All three are edited the same way. Renaming a default or hand-written file asks you to confirm first. Deleting one also needs a one-time command in the proxy console, and a deleted default file is not made again.
 - **On a Windows server** a file made in the editor is tagged **by hand**, and is renamed or deleted with the same questions as a hand-written one. The editor can tell its own files from others only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
+
+## Presets
+
+A preset is a ready-made command, trigger or group of them that asks a few questions first: which server, how often, what to say. The plugin comes with more than twenty, and you can [save your own](#save-as-preset).
+
+### Add from a preset
+
+1. Press **Add** and choose a preset. Search by name, or pick a group. **Blank command** and **Blank trigger** start from nothing instead.
+2. Give it a **name** and answer the questions. For a single command the name is what players type. When a preset makes several definitions, the name goes in front of each one: `tour` gives `tour-start`, `tour-rules` and so on.
+3. Look at the result beside the form: a **Preview**, the **YAML**, and the files that will be written.
+4. Press **Save**.
+
+- A name that is in use is refused, in any letter case: a definition, another command's name or alias, or a file. **Use …** fills in a free one.
+- What you add is switched on. Turn off **Switch on as soon as it is saved** to add it switched off.
+- It goes into a new file with the name you chose, in the commands folder, the triggers folder or both. No existing file is changed. All of it is written, or nothing.
+- Afterwards it is an ordinary definition. Edit it as you like; it keeps no link to the preset.
+- **Uses the console** marks a preset with a console or backend action. It needs the privileged permission, and **Get the console code** takes the place of **Save**: run the one-time command it shows in the proxy console or in chat.
+- **Needs …** names a plugin the preset uses. When that plugin is not on the proxy you can still add the preset; it starts working once the plugin is installed.
+
+### Save as preset
+
+Any command or trigger can become a preset, in any file, whoever wrote it. Choose **Save as preset** in the **⋯** menu of the open definition or on its row in the list. In the **⋯** menu of a file it takes everything in that file.
+
+1. **Preset name**: it must differ from your other presets and from the built-in ones. Capitals, accents and spaces make no difference. You can replace one of your own.
+2. **What goes in**: the definition and the triggers it starts. Untick what you do not want.
+3. **What to ask each time**: the servers, permissions, times and texts that were found. Tick those that change from one use to the next (12 at most) and write the question for each. The rest stays as it is now.
+4. Press **Save preset**. It is under **Your presets** the next time you press **Add**.
+
+A preset leaves out the aliases of a command, because two commands cannot share one. Saving a preset does not change the definition it was made from.
+
+The **⋯** menu of one of your presets downloads or deletes it. Deleting or replacing a preset asks first and keeps a [backup](backups#backups-of-presets); what was made from it stays. To hand a preset to someone or to write one by hand, see [Preset files](import-export#preset-files).
+
+### Presets in chat
+
+| Command | What it does |
+|---|---|
+| `/velocityconduit editor presets` | lists them, each with its id |
+| `editor presets use <id>` | shows the questions with their usual answers, and the plan |
+| `editor presets use <id> name=news every=30m message="Vote for us!"` | the same with your answers; put quotes around an answer with spaces |
+| `editor presets save <id> from command <name>` | keeps a command as a preset; `from trigger <name>` for a trigger |
+
+`use` writes nothing yet. Finish with `editor import review` and the `confirm` command it shows. Add `enabled=no` to add it switched off. A preset saved from chat takes the triggers that the definition starts along, and asks for the servers and permissions it found; use Weditor to choose.
 
 ## A definition's page
 

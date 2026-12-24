@@ -110,12 +110,21 @@ public final class ImportService {
    ) {
    }
 
+   /**
+    * M38b: definitions made from a preset: one new file {@code <fileName>.yml} for each kind, with the text it holds. Such a
+    * plan is all or nothing: a name in use is an error of the plan, never a definition that is left out, as the names and
+    * the references between them were made together.
+    */
+   public record Made(String fileName, String label, Map<DraftTarget.Kind, String> yaml) {
+   }
+
    private static final class Pending {
       final String id;
       final List<Incoming> incoming;
       final List<Text> fileNotes;
       final String label;
       final Map<Integer, Choice> choices = new HashMap<>();
+      Made made;
       long touched;
       Ticket ticket;
 
@@ -160,6 +169,9 @@ public final class ImportService {
    public synchronized Plan create(EditorActor actor, byte[] bytes, String label, DraftTarget.Kind forcedKind) {
       requireEdit(actor);
       ImportArchive.Result archive = ImportArchive.read(bytes, forcedKind);
+      for (ImportArchive.File file : archive.files()) {
+         if (PresetFile.isPreset(file.text())) throw refusal("diag.preset.notAnImport");
+      }
       List<Text> notes = new ArrayList<>(archive.warnings());
       for (String ignored : archive.ignored()) notes.add(Text.of("diag.import.ignoredEntry", "name", ignored));
 
@@ -175,6 +187,34 @@ public final class ImportService {
       Pending created = new Pending(actor.id(), newId(), incoming, notes, label == null ? "upload" : label, this.now());
       this.pending.put(actor.id(), created);
       return this.rebuild(created, actor).plan();
+   }
+
+   /** M38b: holds the plan of what a preset makes. It is reviewed and applied exactly like an upload's. */
+   public synchronized Plan create(EditorActor actor, Made made) {
+      requireEdit(actor);
+      Pending created = this.pendingOf(actor, made);
+      this.pending.put(actor.id(), created);
+      return this.rebuild(created, actor).plan();
+   }
+
+   /** M38b: the same plan, only to look at: nothing is held, and a plan that waits stays as it is. */
+   public synchronized Plan preview(EditorActor actor, Made made) {
+      requireEdit(actor);
+      return this.rebuild(this.pendingOf(actor, made), actor).plan();
+   }
+
+   private Pending pendingOf(EditorActor actor, Made made) {
+      List<ImportArchive.File> files = new ArrayList<>();
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         String text = made.yaml().getOrDefault(kind, "");
+         if (!text.isEmpty()) files.add(new ImportArchive.File(kind.directory() + "/" + made.fileName() + ".yml", kind, text));
+      }
+      List<Text> notes = new ArrayList<>();
+      List<Incoming> incoming = this.parse(new ImportArchive.Result(files, List.of(), List.of()), notes, null);
+      if (incoming.isEmpty()) throw refusal("diag.import.noDefinitions");
+      Pending created = new Pending(actor.id(), newId(), incoming, notes, made.label(), this.now());
+      created.made = made;
+      return created;
    }
 
    public synchronized Optional<Plan> current(EditorActor actor) {
@@ -323,6 +363,7 @@ public final class ImportService {
    public synchronized Plan resolve(EditorActor actor, String planId, Map<Integer, Choice> choices) {
       requireEdit(actor);
       Pending found = this.require(actor, planId);
+      if (found.made != null) throw refusal("diag.preset.planIsWhole");
       Plan before = this.rebuild(found, actor).plan();
       for (Map.Entry<Integer, Choice> entry : choices.entrySet()) {
          Item item = before.item(entry.getKey());
@@ -405,6 +446,7 @@ public final class ImportService {
          item.action = this.effectiveAction(item, p.choices.get(in.id()));
          item.target = item.action == Action.RENAME ? p.choices.get(in.id()).name() : in.name();
          item.accepted = item.action != Action.SKIP;
+         if (p.made != null && !item.accepted && item.reasons.isEmpty()) item.reasons.add(Text.of("diag.import.nameTaken", "name", in.name()));
          items.add(item);
       }
 
@@ -435,7 +477,8 @@ public final class ImportService {
 
          StringBuilder text = new StringBuilder();
          ZonedDateTime now = ZonedDateTime.now(this.clock.withZone(ZoneId.systemDefault()));
-         text.append("# Imported on ").append(now.format(DateTimeFormatter.ISO_LOCAL_DATE)).append(" from ").append(p.label.replaceAll("[\\p{Cntrl}]", " ")).append('\n');
+         text.append(p.made == null ? "# Imported on " : "# Made on ").append(now.format(DateTimeFormatter.ISO_LOCAL_DATE))
+            .append(p.made == null ? " from " : " from the preset ").append(p.label.replaceAll("[\\p{Cntrl}]", " ")).append('\n');
          text.append(kind.directory()).append(":\n");
          int written = 0;
          for (MutableItem item : fresh) {
@@ -454,7 +497,10 @@ public final class ImportService {
          }
          if (written == 0) continue;
 
-         Path path = this.freshFile(kind, now, changes);
+         Path path = p.made == null ? this.freshFile(kind, now, changes) : this.dataDirectory.resolve(kind.directory()).resolve(p.made.fileName() + ".yml");
+         if (p.made != null && fileTaken(path)) {
+            for (MutableItem item : fresh) item.errors.add(Text.of("diag.preset.clash.file", "file", kind.directory() + "/" + path.getFileName()));
+         }
          byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
          changes.add(new ManagedFileWriter.Change(path, bytes, null));
          files.add(new FileChange(kind.directory() + "/" + path.getFileName(), true, written));
@@ -550,6 +596,7 @@ public final class ImportService {
          if (built.status() == Status.INVALID || built.status() == Status.RESERVED || built.status() == Status.BADNAME) invalid++;
          if (!built.accepted()) {
             skipped++;
+            if (p.made != null) hasErrors = true;
             continue;
          }
          if (built.privileged()) privileged++;
@@ -624,6 +671,16 @@ public final class ImportService {
          Section stored = DraftRoutes.section(doc, in.kind(), entry.name());
          return stored != null && in.section().getStringRouteMappedValues(true).equals(stored.getStringRouteMappedValues(true));
       } catch (Exception e) {
+         return false;
+      }
+   }
+
+   /** Whether a file of this name exists in any letter case, with either YAML ending: only one of them could be told apart. */
+   static boolean fileTaken(Path path) {
+      String stem = path.getFileName().toString().replaceFirst("(?i)\\.ya?ml$", "");
+      try (java.util.stream.Stream<Path> listing = Files.list(path.getParent())) {
+         return listing.anyMatch(file -> file.getFileName().toString().equalsIgnoreCase(stem + ".yml") || file.getFileName().toString().equalsIgnoreCase(stem + ".yaml"));
+      } catch (IOException noFolder) {
          return false;
       }
    }

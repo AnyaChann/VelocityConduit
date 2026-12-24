@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Server shortcut
+  description: A command such as /lobby that sends the player to a server.
+  inputs:
+    server:
+      type: server
+      label: Which server?
+      default: lobby
+    message:
+      type: text
+      label: What to say on the way
+      default: <gray>Sending you to the lobby…
+
+commands:
+  lobby:
+    type: server
+    command: /lobby
+    server: ${server}
+    message: ${message}

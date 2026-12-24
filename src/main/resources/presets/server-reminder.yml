@@ -1,0 +1,27 @@
+preset:
+  format: 1
+  name: Reminder on one server
+  description: Repeats a short text for the players of one server.
+  inputs:
+    server:
+      type: server
+      label: Which server?
+      default: lobby
+    message:
+      type: text
+      label: Text
+      default: Type /rules to read the rules
+    every:
+      type: duration
+      label: How often
+      default: 10m
+
+triggers:
+  reminder:
+    on: interval
+    every: ${every}
+    conditions:
+      - server: ${server}
+    actions:
+      - type: actionbar
+        message: <aqua>${message}

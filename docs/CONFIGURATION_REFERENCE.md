@@ -799,6 +799,20 @@ Both move only Commands and Triggers YAML; no new setting and no new permission.
 
 Import limits (constants): YAML 512 KiB; zip 2 MiB, 400 entries, 1 MiB per entry, 8 MiB expanded; 200 definitions of at most 64 KiB each; nesting depth 64. A hostile archive (a name that leaves its folder, an encrypted or damaged zip, a bomb, bad UTF-8, control characters) is refused whole. Every definition is classified (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip. New definitions go to a new `_imported-<date>-<time>.yml` per kind, a replacement patches the file that holds the definition. The combined result is validated, then written all-or-nothing through the backup/reload/rollback path. The write is not atomic if the proxy dies between two file writes; the backups remain. See [M15a](M15A_EXPORT_DESIGN.md) and [M15b](M15B_IMPORT_DESIGN.md).
 
+### Presets (M38b)
+
+A preset is one YAML file: a `preset:` header with questions, and ordinary definitions with `${question}` marks. The bundled ones are in the jar; your own are `plugins/velocityconduit/presets/<id>.yml` (at most 100). That folder is never loaded as definitions. No new setting and no new permission: presets need `velocityconduit.editor.edit`, and one that holds console or backend actions also needs `velocityconduit.editor.privileged` to be used.
+
+| | Weditor | Chat / console |
+|---|---|---|
+| Use one | **Add** beside the search | `editor presets`, then `editor presets use <id> [input=value …]` (also `name=` and `enabled=no`; an answer with spaces in double quotes), `editor import review`, `confirm <token>` |
+| Save one | **Save as preset** on a definition or a file | `editor presets save <id> from command\|trigger <name>` |
+| Take one in | **Import YAML**: keep it, or use it now | put the file in `imports/`, then `editor presets keep <file>` |
+
+Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 50). Limits (constants): 12 inputs, 50 definitions, 256 KB, 1000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
+
+One definition gets the chosen name; several get `<name>-<their own name>`, and `then`, `run_trigger`, `run_random` and the failure lists follow. The result is one new file `<name>.yml` for each kind, written all or nothing through the import's plan, so validation, confirmation, reload and rollback are the same. A preset that is replaced or deleted is copied to `presets/.editor-backups/` first, with the same `editor.backups.max-per-file`. See the Wiki's [Preset files](wiki/en/import-export.md#preset-files) for an example, and [M38](M38_PRESETS_AND_DEFAULTS_SCOPE.md).
+
 ## Related design and implementation notes
 
 - [M7: Action Failure Handling and Proxy Conditions](ERROR_HANDLING_PROXY_CONDITIONS.md)

@@ -250,6 +250,7 @@ function renderDetail(d) {
     d.canEditHere ? { id: "definition-rename", icon: "pencil", label: t("ui.definitionOps.rename"), hint: t("ui.definitionOps.renameHint"), onSelect: function () { openRenameDefinitionDialog(d); } } : null,
     { id: "export-definition", icon: "download", label: t("ui.export.button"), hint: t("ui.export.buttonHint"), onSelect: function () { openExportDialog({ scope: "definition", kind: exportKind, name: d.name }); } },
     state.kind === "triggers" ? { id: "export-chain", icon: "chain", label: t("ui.export.withChain"), hint: t("ui.export.withChain"), onSelect: function () { openExportDialog({ scope: "chain", kind: "trigger", name: d.name, direction: "down" }); } } : null,
+    state.canEdit && !state.helpOpen ? { id: "definition-save-preset", icon: "preset", label: t("ui.presets.saveAs"), hint: t("ui.presets.saveAsHint"), onSelect: function () { openSavePreset(state.kind, { name: d.name }); } } : null,
     d.canEditHere ? { id: "definition-delete", icon: "trash", label: t("ui.definitionOps.delete"), hint: t("ui.definitionOps.deleteHint"), danger: true, onSelect: function () { confirmDeleteDefinition(d); } } : null
   ]));
   detail.appendChild(el("div", { class: "detail-head" }, [

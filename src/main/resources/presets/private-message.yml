@@ -1,0 +1,16 @@
+preset:
+  format: 1
+  name: Private message
+  description: One player writes to another, on any server.
+  inputs:
+    sound:
+      type: text
+      label: Sound for the one who gets it
+      default: ui.toast.in
+
+commands:
+  msg:
+    type: message_other_player
+    command: /msg [otherPlayer:player] [message:greedy_string]
+    message: <gray>%player_name% <dark_gray>→</dark_gray> <white>%message%
+    sound: ${sound}

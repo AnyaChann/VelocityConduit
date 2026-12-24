@@ -7,11 +7,54 @@ Trên điện thoại hoặc cửa sổ hẹp (tới 820 px), danh sách và tra
 ## Explorer
 
 - Các định nghĩa được nhóm theo từng file YAML. Ô tìm kiếm (nhấn `/`) lọc theo tên, loại, tóm tắt hoặc file; có thể tìm một loại bằng tên hiện trên trang hoặc bằng mã của nó trong YAML.
+- Nút **Thêm** cạnh ô tìm kiếm tạo một lệnh hoặc trigger từ một [mẫu](#mau), hoặc từ đầu.
 - Các nút phía trên danh sách dùng để ẩn Explorer, thu gọn mọi file, xuất tất cả, nhập YAML và thêm một file YAML.
-- Trên mỗi file, nút **+** thêm một lệnh hoặc trigger vào file đó. Menu **⋯** của file dùng để đổi tên, xuất hoặc xoá file, và mở các bản sao lưu của nó.
+- Trên mỗi file, nút **+** thêm một lệnh hoặc trigger vào file đó. Menu **⋯** của file dùng để đổi tên, xuất hoặc xoá file, mở các bản sao lưu của nó và lưu cả file thành một mẫu.
 - Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn nó rồi dùng menu **⋯** cạnh công tắc **Bật**. Cả hai việc đều nằm trong bản nháp, và chưa có gì được ghi cho đến khi bạn nhấn **Lưu**. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
 - Nhãn trên mỗi file cho biết file đó từ đâu mà có: **Weditor** (tạo trong trình chỉnh sửa này), **mặc định** (file đi kèm plugin) hoặc **viết tay** (viết bên ngoài trình chỉnh sửa). Cả ba loại đều được sửa theo cùng một cách. Khi đổi tên một file mặc định hoặc viết tay, bạn được hỏi xác nhận trước. Khi xoá, bạn còn phải chạy một lệnh dùng một lần trong console của proxy, và file mặc định đã xoá không được tạo lại.
 - **Trên máy chủ Windows**, file tạo trong trình chỉnh sửa được ghi nhãn **viết tay**, và khi đổi tên hoặc xoá, bạn được hỏi giống như với file viết tay. Trình chỉnh sửa chỉ phân biệt được file của nó với file khác nhờ định danh của file trên ổ đĩa, mà Java không cung cấp thông tin này trên Windows, nên nó chọn cách an toàn. Ngoài ra không có gì khác: file vẫn hoạt động và sửa được như bình thường.
+
+## Mẫu
+
+Mẫu là một lệnh, một trigger hoặc cả một nhóm đã dựng sẵn, chỉ hỏi bạn vài câu trước: server nào, bao lâu một lần, nội dung gì. Plugin có sẵn hơn hai mươi mẫu, và bạn có thể [lưu mẫu của riêng mình](#luu-thanh-mau).
+
+### Thêm từ một mẫu
+
+1. Nhấn **Thêm** rồi chọn một mẫu. Bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
+2. Đặt **tên** và trả lời các câu hỏi. Với một lệnh đơn lẻ, tên chính là những gì người chơi gõ. Khi mẫu tạo ra nhiều định nghĩa, tên được đặt trước từng cái: `tour` cho ra `tour-start`, `tour-rules`, v.v.
+3. Xem kết quả bên cạnh các câu hỏi: phần **Xem trước**, phần **YAML** và những file sẽ được ghi.
+4. Nhấn **Lưu**.
+
+- Tên đã được dùng sẽ bị từ chối, không phân biệt chữ hoa chữ thường: tên của một định nghĩa, tên hoặc bí danh của một lệnh khác, hoặc tên một file. Nút **Dùng …** điền sẵn một tên còn trống.
+- Những gì bạn thêm sẽ được bật. Hãy tắt **Bật ngay khi lưu xong** nếu muốn thêm ở trạng thái tắt.
+- Nội dung được ghi vào một file mới mang tên bạn đã chọn, trong thư mục lệnh, thư mục trigger hoặc cả hai. Không file nào đang có bị thay đổi. Hoặc tất cả được ghi, hoặc không có gì.
+- Sau đó, đây là định nghĩa bình thường. Bạn sửa tuỳ ý; nó không còn liên kết với mẫu.
+- **Dùng console** đánh dấu một mẫu có hành động console hoặc backend. Mẫu này cần quyền đặc quyền, và nút **Lấy mã cho console** thay cho **Lưu**: hãy chạy lệnh dùng một lần hiện ra trong console của proxy hoặc trong chat.
+- **Cần …** nêu plugin mà mẫu sử dụng. Khi proxy chưa có plugin đó, bạn vẫn thêm được; mẫu sẽ chạy khi plugin được cài.
+
+### Lưu thành mẫu
+
+Mọi lệnh và trigger đều có thể trở thành mẫu, dù nằm trong file nào và do ai viết. Chọn **Lưu thành mẫu** trong menu **⋯** của định nghĩa đang mở, hoặc trên hàng của nó trong danh sách. Trong menu **⋯** của một file, mục này lấy mọi thứ trong file đó.
+
+1. **Tên mẫu**: phải khác các mẫu khác của bạn và các mẫu có sẵn. Chữ hoa, dấu và khoảng trắng không tạo ra khác biệt. Bạn có thể thay một mẫu của chính mình.
+2. **Gồm những gì**: định nghĩa đó và các trigger mà nó khởi động. Hãy bỏ chọn những gì bạn không cần.
+3. **Mỗi lần dùng sẽ hỏi gì**: các server, quyền, thời gian và nội dung tìm thấy. Đánh dấu những gì thay đổi giữa các lần dùng (tối đa 12) và viết câu hỏi cho từng mục. Phần còn lại giữ như hiện tại.
+4. Nhấn **Lưu mẫu**. Lần sau khi nhấn **Thêm**, bạn sẽ thấy nó trong **Mẫu của bạn**.
+
+Mẫu không gồm bí danh của lệnh, vì hai lệnh không thể dùng chung một tên. Việc lưu mẫu không làm thay đổi định nghĩa ban đầu.
+
+Menu **⋯** của một mẫu của bạn dùng để tải xuống hoặc xoá mẫu. Khi xoá hoặc thay một mẫu, bạn được hỏi trước và mẫu cũ được giữ một [bản sao lưu](backups#ban-sao-luu-cua-mau); những gì đã tạo từ mẫu vẫn còn. Để đưa mẫu cho người khác hoặc tự viết một mẫu, xem [File mẫu](import-export#file-mau).
+
+### Mẫu trong chat
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/velocityconduit editor presets` | liệt kê các mẫu, mỗi mẫu kèm id |
+| `editor presets use <id>` | hiện các câu hỏi với câu trả lời có sẵn, và kế hoạch |
+| `editor presets use <id> name=news every=30m message="Vote for us!"` | như trên nhưng với câu trả lời của bạn; đặt câu trả lời có khoảng trắng trong ngoặc kép |
+| `editor presets save <id> from command <tên>` | giữ một lệnh làm mẫu; dùng `from trigger <tên>` cho trigger |
+
+`use` chưa ghi gì. Hãy hoàn tất bằng `editor import review` rồi lệnh `confirm` mà nó đưa ra. Thêm `enabled=no` để thêm ở trạng thái tắt. Mẫu lưu từ chat lấy kèm các trigger mà định nghĩa đó khởi động, và hỏi về các server và quyền tìm thấy; hãy dùng Weditor nếu muốn tự chọn.
 
 ## Trang của một định nghĩa
 

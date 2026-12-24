@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+M38, for 1.10.0. So far M38b, presets. Your files are read and written as before.
+
+**New: presets**
+- **Add**, beside the search in Weditor, starts from one of 22 ready-made presets: a first-join welcome, `/lobby`,
+  `/rules`, a restart warning, announcements, a rank-up message… Answer a few questions, see the preview, the YAML and the
+  files beside them, and save. **Blank** is still there.
+- What a preset makes is switched on when it is saved; a switch adds it switched off. It goes into a new file of its own,
+  written all or nothing, with the same validation, console confirmation and rollback as an import.
+- **A name in use is caught as you type it**: a definition, an alias, what players type for another command, a file. A
+  free one is offered.
+- **Save as preset** keeps any command, trigger or whole file, with the triggers it starts, and lets you choose what to
+  ask next time. A chain can be used twice: the copies start their own triggers, not each other's.
+- Your presets are plain files in `plugins/velocityconduit/presets/`. Download one to share it. **Import YAML** recognises
+  a preset and asks whether to keep it or use it now. Replacing or deleting one keeps a backup.
+- **In chat and the console:** `/vc editor presets`, `presets use <id> [input=value …]`,
+  `presets save <id> from command|trigger <name>` and `presets keep <file>`.
+- An answer only fills in a value. It can never add a line, an action or a setting to what is saved.
+
+How to write one: [Preset files](docs/wiki/en/import-export.md#preset-files) in the Wiki.
+
+**Fixed**
+- **Import** refuses a file whose YAML aliases repeat each other many times over. A few lines of such a file could use up
+  the proxy's memory. Ordinary anchors and aliases work as before.
+
 ## 1.9.1 — A trigger started by its conditions (Release, 2026-12-24)
 
 M37. Your files are read and written as before. Still an open beta.

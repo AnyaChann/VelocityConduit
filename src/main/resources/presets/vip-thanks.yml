@@ -1,0 +1,23 @@
+preset:
+  format: 1
+  name: VIP thank-you
+  description: Once, as soon as a player has the permission your store gives.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of a VIP
+      default: network.vip
+    message:
+      type: text
+      label: Message
+      default: Thank you for supporting us!
+
+triggers:
+  vip-thanks:
+    on: conditions_met
+    conditions:
+      - permission: ${permission}
+    once: true
+    actions:
+      - type: message
+        message: <gold>${message}

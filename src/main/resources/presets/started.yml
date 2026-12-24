@@ -1,0 +1,17 @@
+preset:
+  format: 1
+  name: When the proxy has started
+  description: Runs one console command each time the proxy starts.
+  inputs:
+    command:
+      type: text
+      label: Console command
+      help: Without a slash.
+      default: velocity info
+
+triggers:
+  proxy-started:
+    on: proxy_start
+    actions:
+      - type: console_command
+        command: ${command}

@@ -656,6 +656,29 @@ chat:
     disabled: "Debug is off."
     alreadyDisabled: "Debug is already off."
   editor:
+    presets:
+      title: "Presets: {count}"
+      own: "Your presets"
+      needs: "needs {plugin}"
+      console: "uses the console"
+      use: "Use"
+      useHover: "See its questions and what it makes"
+      hint: "Use one: {command}"
+      with: "“{name}” with these answers:"
+      change: "Change"
+      changeHover: "Fill the chat box with these answers to change them"
+      nameLabel: "Name"
+      wrongName: "{problem} Try name={free}."
+      wrongAnswer: "{input}: {problem}"
+      badPair: "'{text}' is not input=value. Put quotes around a value with spaces."
+      unknownInput: "'{input}' is not a question of this preset. It asks for: {list}."
+      missing: "{plugin} is not on this proxy. This starts working once it is installed."
+      saved: "Saved as the preset “{name}”. Use it with {command}."
+      asks: "It asks for: {list}."
+      asksNothing: "It only asks for a name."
+      isPreset: "{file} is a preset. Keep it, then use it by its id."
+      keep: "Keep as a preset"
+      keepHover: "Copy it into your presets"
     import:
       usageTitle: "Import (reads files from {folder}):"
       usageFile: "read a .yml/.yaml/.zip file into a plan"
@@ -1133,6 +1156,8 @@ chat:
     enable: "apply immediately with backup, validation and reload"
     export: "export definitions, files, chains or a bundle into the exports folder"
     import: "import YAML from the imports folder through a reviewed plan"
+    presets: "list the presets, or make a plan from one"
+    presetSave: "keep a definition as a preset"
     flow: "show the stages and chain links of a definition"
     form: "the type-specific field form"
     new: "create a disabled placeholder"
@@ -1233,12 +1258,65 @@ diag:
     unavailable: "player variables are not available here"
     badCondition: "'var: {value}' should be a variable name, or a name, a comparison (= != > >= < <=) and a value"
     compareNeedsNumber: "'var: {value}' compares with > >= < or <=, which needs a number"
+  preset:
+    tooLarge: "A preset file can be at most {limit} KB."
+    noHeader: "This file has no preset: header."
+    badFormat: "The preset: header needs format: 1."
+    newerFormat: "This preset was made by a newer version of the plugin."
+    unknownKey: "A preset holds preset:, commands: and triggers: only, not {key}:."
+    noName: "A preset needs a name."
+    nameNeedsLetter: "Use at least one letter or digit in the name."
+    headerNotText: "{field} in the preset: header must be one line of text."
+    headerTooLong: "{field} can be at most {limit} characters long."
+    markInHeader: "{field} in the preset: header cannot hold a ${…} mark."
+    markInKey: "A ${…} mark cannot be part of a key: {key}."
+    markInType: "A ${…} mark cannot choose a type."
+    unknownMark: "{mark} is not one of the preset's questions."
+    badNeed: "'{need}' under needs: is not the id of an integration."
+    badInputs: "inputs: must list the questions by id."
+    tooManyInputs: "A preset can ask at most {limit} questions."
+    badInputId: "'{id}' cannot be the id of a question: use small letters, digits and _, and neither name nor enabled."
+    badInput: "The question '{id}' needs its settings below it."
+    badInputType: "The question '{id}' has an unknown type: {type}."
+    badOptions: "The question '{id}' needs 1 to {limit} options."
+    badDefault: "The default of the question '{id}' is not a valid answer to it."
+    notDefinitions: "{kind}: must list definitions by name."
+    notADefinition: "'{name}' is not a definition."
+    answer:
+      required: "Fill this in."
+      tooLong: "Write one line of at most {limit} characters."
+      number: "Write a whole number, 1 or more."
+      duration: "Write a time such as 30s, 10m or 2h."
+      time: "Write a time of day such as 03:55."
+      server: "Write one server name, without spaces."
+      permission: "Write one permission, without spaces."
+      choice: "Choose one of the options."
+    badName: "Use letters, digits, - and _ only."
+    nameTooLong: "{name} is longer than {limit} characters."
+    clash:
+      definition: "“{name}” is already defined in {file}."
+      alias: "/{name} is already another name for “{owner}”."
+      word: "/{name} is already what players type for “{owner}”."
+      file: "{file} already exists."
+      reserved: "/{name} belongs to VelocityConduit."
+    planIsWhole: "What a preset makes is saved as a whole. Use the preset again to change the name or an answer."
+    notAnImport: "This file is a preset, not a file of definitions."
+    unknown: "There is no preset '{id}'."
+    ownTaken: "You already have a preset called “{name}”."
+    bundledTaken: "“{name}” is a built-in preset."
+    tooMany: "You can keep {limit} presets of your own. Delete one first."
+    cannotWrite: "{file} could not be changed: {error}"
+    emptyFile: "{file} has no definitions."
+    nothingKept: "Choose at least one definition."
+    hasMark: "“{name}” holds a text such as ${word}, which a preset would read as a question."
+    badRequest: "The request is not complete."
   import:
     empty: "There is nothing to import: the upload is empty."
     tooLarge: "The upload is larger than {limit} bytes."
     notUtf8: "{file} is not valid UTF-8 text."
     controlCharacter: "{file} contains a control character, so it is not text YAML."
     tooDeep: "{file} is nested too deeply to be read safely."
+    repeats: "{file} repeats its own parts too many times to be read safely."
     tooManyEntries: "The archive has more than {limit} entries."
     entryTooLarge: "The archive entry {name} is larger than {limit} bytes."
     archiveTooLarge: "The archive expands to more than {limit} bytes."
@@ -3021,6 +3099,93 @@ ui:
     untickedHint: "A trigger you leave out is still referenced by the ones that are included."
     downloaded: "Downloaded {file}."
     failed: "Export failed: {message}"
+  presets:
+    add: "Add"
+    find: "Search"
+    title: "Add something new"
+    hint: "Start from a preset and answer a few questions, or start blank."
+    search: "Search presets"
+    back: "Presets"
+    all: "All"
+    own: "Your presets"
+    blankCommand: "Blank command"
+    blankTrigger: "Blank trigger"
+    blankText: "Choose a name and a file, then build it step by step."
+    none: "No preset matches “{query}”."
+    clear: "Clear the search"
+    ownNone: "Nothing here yet. Open a command or a trigger, press ⋯ and choose Save as preset."
+    broken: "This file cannot be used: {reason}"
+    console: "Uses the console"
+    needs: "Needs {plugin}"
+    close: "Close"
+    cancel: "Cancel"
+    commands: "{count} {count:command|commands}"
+    triggers: "{count} {count:trigger|triggers}"
+    types: "What players type"
+    name: "Name"
+    groupName: "Name for the group"
+    nameHint: "Letters, digits, - and _."
+    groupHint: "They are called {names}."
+    enable: "Switch on as soon as it is saved"
+    addedOff: "It is added switched off."
+    preview: "Preview"
+    yaml: "YAML"
+    view: "What it makes"
+    gets: "What gets saved"
+    save: "Save"
+    getCode: "Get the console code"
+    missing: "{plugin} is not on this proxy. You can add this now; it starts working once {plugin} is installed."
+    consoleNote: "This runs a console command, so the console confirms it with a one-time code."
+    noPrivilege: "This runs a console command, which needs the {permission} permission."
+    useFree: "Use {name}"
+    saved: "Saved. {name} is on."
+    savedOff: "Saved. {name} is switched off."
+    savedMany: "Saved. All {count} are on."
+    savedManyOff: "Saved. All {count} are switched off."
+    confirmTitle: "Confirm in the console"
+    confirmText: "Run this in the proxy console, or in chat with the privileged permission. The code works once, for 5 minutes."
+    when: "{events} · {details}"
+    menu: "Actions for {name}"
+    download: "Download"
+    delete: "Delete"
+    deleteTitle: "Delete the preset “{name}”?"
+    deleteText: "What was made from it stays. A backup of the file is kept."
+    deleted: "Deleted."
+    saveAs: "Save as preset"
+    saveAsName: "Save as preset: {name}"
+    saveAsTitle: "Save “{name}” as a preset"
+    saveAsHint: "Use it again under another name, or hand it to someone as one file."
+    presetName: "Preset name"
+    presetDescription: "What is it for? (optional)"
+    replace: "Replace it"
+    replaceTitle: "Replace the preset “{name}”?"
+    replaceText: "What was made from it stays. A backup of the old preset is kept."
+    include: "What goes in"
+    startsAlso: "It starts these too:"
+    inFile: "From {file}, with the triggers they start:"
+    nothing: "Tick at least one."
+    aliasesOut: "Other names are left out, as two commands cannot share one: {list}."
+    asks: "What to ask each time"
+    asksHint: "Tick what should change from one use to the next. The rest stays as it is now."
+    asksMost: "At most {limit} questions."
+    asksNone: "Nothing here looks like an answer. The preset will only ask for a name."
+    question: "Question"
+    step: "action {number}"
+    whenRuns: "when it runs"
+    itself: "the command itself"
+    times: "{place} · ×{count}"
+    keep: "Save preset"
+    kept: "“{name}” is in Your presets."
+    ask:
+      server: "Which server?"
+      duration: "How long?"
+      permission: "Which permission?"
+      text: "Text"
+      time: "What time?"
+    upload:
+      intro: "This file is a preset: “{name}”. Keep it for later, or use it now."
+      keep: "Keep as a preset"
+      use: "Use it now"
   import:
     open: "Import YAML"
     title: "Import YAML"
@@ -3291,6 +3456,193 @@ ui:
     step: "step {name}"
     condition: "condition {name}"
     proxyCondition: "proxy condition {name}"
+
+preset:
+  group:
+    commands: "Commands"
+    welcome: "Welcome"
+    daily: "Every day"
+    upkeep: "Upkeep"
+    plugins: "With other plugins"
+  server-shortcut:
+    name: "Server shortcut"
+    description: "A command such as /lobby that sends the player to a server."
+    server:
+      label: "Which server?"
+    message:
+      label: "What to say on the way"
+      default: "<gray>Sending you to the lobby…"
+  link:
+    name: "Link"
+    description: "Answers with a link to click: Discord, store, map, vote page."
+    label:
+      label: "Text to show"
+      default: "Join our Discord"
+    url:
+      label: "Address"
+  rules:
+    name: "Rules with pages"
+    description: "A short menu, with a subcommand for each part."
+    general:
+      label: "General rules"
+      default: "1. Be kind.<br>2. No griefing.<br>3. Have fun."
+    chat:
+      label: "Chat rules"
+      default: "No spam and no advertising."
+  staff-alert:
+    name: "Staff alert"
+    description: "Staff send one message to the whole network."
+    permission:
+      label: "Permission of your staff"
+    tag:
+      label: "Tag before the message"
+      default: "ALERT"
+  staff-chat:
+    name: "Staff chat"
+    description: "A private channel that only staff write to and see."
+    permission:
+      label: "Permission of your staff"
+  private-message:
+    name: "Private message"
+    description: "One player writes to another, on any server."
+    sound:
+      label: "Sound for the one who gets it"
+  first-join:
+    name: "First-join welcome"
+    description: "A title, a sound and a message, once, the first time a player joins."
+    network:
+      label: "Your network's name"
+    message:
+      label: "Message"
+      default: "Type <aqua>/rules</aqua> to get started."
+    wait:
+      label: "Wait before the message"
+    t1: "<gold>Welcome to ${network}"
+  after-login:
+    name: "Welcome after login"
+    description: "For servers with a login plugin: it waits until the player has logged in."
+    event:
+      label: "How do players log in?"
+      online_mode_auth_success: "Premium accounts only"
+      external_auth_success: "Another plugin"
+    message:
+      label: "Message"
+      default: "Welcome back, %player_name%!"
+  journey:
+    name: "Welcome journey"
+    description: "A chain of five: a title, a starter kit, the rules, a tip and a note to staff."
+    network:
+      label: "Your network's name"
+    kit:
+      label: "Command that gives the kit"
+      help: "Run by the console, without a slash."
+    permission:
+      label: "Permission of your staff"
+    t1: "<gold>Welcome to ${network}"
+    t2: "<gray>Let us show you around"
+    t3: "<white>Here is how the server works."
+    t4: "<white>You received the starter kit."
+    t5: "<red>Your kit could not be given. Please tell a staff member."
+    t6: "<white>Please read <aqua>/rules</aqua>."
+    t7: "<aqua>Tip: type <white>/lobby</white> to come back here"
+    t8: "<gray>%player_name% is new here."
+  join-leave:
+    name: "Join and leave messages"
+    description: "Tells everyone when a player joins or leaves the network."
+    joined:
+      label: "When someone joins"
+    left:
+      label: "When someone leaves"
+  switch-notice:
+    name: "Server-switch notice"
+    description: "Shows where the player is now, above the hotbar."
+    message:
+      label: "Text"
+      default: "Now on %server_name%"
+    cooldown:
+      label: "At most once every"
+  server-reminder:
+    name: "Reminder on one server"
+    description: "Repeats a short text for the players of one server."
+    server:
+      label: "Which server?"
+    message:
+      label: "Text"
+      default: "Type /rules to read the rules"
+    every:
+      label: "How often"
+  announcement:
+    name: "Repeating announcement"
+    description: "One message to everyone every so often, only while enough players are online."
+    message:
+      label: "Message"
+      default: "Vote for us with /vote!"
+    every:
+      label: "How often"
+    min:
+      label: "Players needed"
+  visit-reward:
+    name: "Visit counter with a reward"
+    description: "Counts each player's visits and runs a command on the one you choose."
+    visits:
+      label: "Reward on visit number"
+    command:
+      label: "Command that gives the reward"
+      help: "Run by the console, without a slash."
+    t1: "<gold>Thank you for visit number %var:visits%!"
+  restart:
+    name: "Restart warning"
+    description: "Warns everyone at a set time, then again when it happens."
+    at:
+      label: "First warning at"
+      help: "The proxy's own clock."
+    wait:
+      label: "Restart after"
+    t1: "<red>The network restarts in ${wait}."
+    t2: "<red>Restarting now."
+  kick-note:
+    name: "Tell staff about kicks"
+    description: "Staff see who a server kicked, and why."
+    permission:
+      label: "Permission of your staff"
+    t1: "<gray>%player_name% was kicked from %kicked_from%: %kick_reason%"
+  started:
+    name: "When the proxy has started"
+    description: "Runs one console command each time the proxy starts."
+    command:
+      label: "Console command"
+      help: "Without a slash."
+  vip-thanks:
+    name: "VIP thank-you"
+    description: "Once, as soon as a player has the permission your store gives."
+    permission:
+      label: "Permission of a VIP"
+    message:
+      label: "Message"
+      default: "Thank you for supporting us!"
+  rank-up:
+    name: "Rank-up message"
+    description: "When LuckPerms gives an online player a new group."
+    message:
+      label: "Title"
+      default: "You are now %luckperms_changed_group%"
+  bedrock-tip:
+    name: "Tip for Bedrock players"
+    description: "A message only Bedrock players get when they join."
+    message:
+      label: "Message"
+      default: "Sneak and tap to open menus."
+  maintenance:
+    name: "Maintenance notice"
+    description: "Tells everyone when maintenance starts or ends."
+    message:
+      label: "Message"
+      default: "Maintenance is now %maintenance_state%"
+  punishment:
+    name: "Punishment notice"
+    description: "Staff see each ban, mute, warning and kick."
+    permission:
+      label: "Permission of your staff"
 
 preview:
   whereMessage: "{where}: {message}"

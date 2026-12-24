@@ -1,0 +1,65 @@
+preset:
+  format: 1
+  name: Welcome journey
+  description: "A chain of five: a title, a starter kit, the rules, a tip and a note to staff."
+  base: journey
+  inputs:
+    network:
+      type: text
+      label: Your network's name
+      default: My Network
+    kit:
+      type: text
+      label: Command that gives the kit
+      help: Run by the console, without a slash.
+      default: kit give starter %player_name%
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+
+triggers:
+  start:
+    on: first_join
+    once: true
+    actions:
+      - type: title
+        title: <gold>Welcome to ${network}
+        subtitle: <gray>Let us show you around
+      - type: run_trigger
+        trigger: kit
+      - delay: 3s
+      - type: message
+        message: <white>Here is how the server works.
+    then:
+      - rules
+      - staff-note
+  kit:
+    on: chain
+    actions:
+      - type: console_command
+        command: ${kit}
+      - type: message
+        message: <white>You received the starter kit.
+    on_failure:
+      - type: message
+        message: <red>Your kit could not be given. Please tell a staff member.
+  rules:
+    on: chain
+    actions:
+      - type: message
+        message: <white>Please read <aqua>/rules</aqua>.
+      - delay: 2s
+    then:
+      - tip
+  tip:
+    on: chain
+    actions:
+      - type: actionbar
+        message: "<aqua>Tip: type <white>/lobby</white> to come back here"
+  staff-note:
+    on: chain
+    actions:
+      - type: broadcast
+        message: <gray>%player_name% is new here.
+        view_permission: ${permission}

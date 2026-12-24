@@ -1,7 +1,8 @@
 # M38 — Presets, new default files, more plugins, and Claude's own pick: Scope
 
 **Status:** Drafted 2026-12-24 by Claude. The owner took decisions 1 to 6 of section 10 the same day, all as recommended.
-The preset mockup is ready for the owner's review; nothing else is built. Section 8 was handed to Claude by the owner
+The owner approved the preset mockup the same day, and **M38b is built** (section 5.5), not yet released.
+M38a, M38d and M38c are not started. Section 8 was handed to Claude by the owner
 ("do whatever you think is best for this project") and is decided, though the owner can still strike any of it.
 **Milestone:** M38. The owner asked for it as "M37", but that number shipped the same day as
 [`on: conditions_met`](M37_BLANK_EVENT_SCOPE.md) (`1.9.1`).
@@ -127,6 +128,8 @@ triggers:
   servers. Up to 12 for each preset, each with a label and, if it likes, a default.
 - **`${name}` is filled in the parsed values, never in the text of the file**, so an answer cannot add a key, an action or
   a line of YAML. It is not allowed in a key, in `type`, or in the header. `%placeholders%` are left for run time.
+- `base: welcome` is the name offered for what it makes. Without it that is the definition's own name, or the file's when
+  the preset holds several.
 - `needs: [luckperms]` names the integrations it uses. The preset stays visible without them and says what is missing.
 - Labels and descriptions of the bundled presets are in the language files; your own presets are shown as written.
 
@@ -173,15 +176,36 @@ start the first copy's triggers. For presets, `then`, `run_trigger`, `run_random
 together with the names, through the same reader the chain map uses.
 
 **Chat:** `editor presets` lists them, `editor presets use <id> [input=value …]` makes the plan, and
-`editor presets save <id> from command|trigger <name>` keeps one.
+`editor presets save <id> from command|trigger <name>` keeps one. `editor presets keep <file>` takes a preset file from
+`imports/`.
 
-**Design first.** The *Add* screen, the inputs and *Save as preset* have a clickable mockup in `tools/design/m38/`, on the
-real Weditor page: `node src/main/resources/web/mock-server.js 8080`, then `http://localhost:8080/design/m38/`. Its
-`presets.js` holds the 22 bundled presets in both languages. The owner approves it before code, as in M36a. The finish is
-held to M36's bar, at 150 % scaling, in both themes and languages.
+**Design first.** The *Add* screen, the inputs and *Save as preset* had a clickable mockup on the real Weditor page, which
+the owner approved on 2026-12-24, before code, as in M36a. The page itself has replaced it; the mockup is in git at
+`46b0037`, in `tools/design/m38/`. The finish is held to M36's bar, at 150 % scaling, in both themes and languages.
 
 **Checks:** `M38bPresetCheck` (format, inputs, hostile answers, renamed references, every bundled preset loads with its
-defaults and no warning), a section in `M30ParityCheck` for chat, and one in `web-browser-acceptance.cjs`.
+defaults and no warning), a section in `M30ParityCheck` for chat, and `web-m38-acceptance.cjs` for the page: five screen sizes, both
+languages and themes, with WCAG scans.
+
+### 5.5 As built
+
+Where the build says more than the plan above:
+
+- **`base:`** in the header, the suggested name, was added for presets with several definitions: "journey" is a better
+  start than any one of its five names.
+- **`presets keep <file>`** was added so that chat can take in a shared file, as Weditor's import does. `import <file>` on a
+  preset says what it is and offers it.
+- **An empty folder** keeps its *Create a YAML file* button. **Add**, right above it, offers the presets, and its *Blank*
+  makes the first file when there is none.
+- **A made plan is whole.** `import resolve` is refused for it: leaving out or renaming one definition would break the
+  references that were made together.
+- `name` and `enabled` cannot be the id of an input: one is the mark for the chosen name, the other the chat's switch.
+- A kept or saved preset is written anew from what was read, and read back before it counts as saved. Comments in an
+  uploaded file are therefore lost.
+- Saving refuses a definition whose text already holds `${word}`, which would turn into a question nobody asked for.
+- The Vote thank-you preset waits for NuVotifier (M38c), so 22 presets are bundled.
+- Code: `PresetFile` (the format), `PresetMaker` (definitions to a preset), `PresetService` (lists, names, files), and
+  `PresetRoutes` for the web and for chat. The Wiki has it under *Commands and Triggers* and *Export and import*.
 
 ## 6. M38c — More plugins
 

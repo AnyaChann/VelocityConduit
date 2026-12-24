@@ -1,0 +1,21 @@
+preset:
+  format: 1
+  name: Server-switch notice
+  description: Shows where the player is now, above the hotbar.
+  inputs:
+    message:
+      type: text
+      label: Text
+      default: Now on %server_name%
+    cooldown:
+      type: duration
+      label: At most once every
+      default: 10s
+
+triggers:
+  switch-notice:
+    on: server_switch
+    cooldown: ${cooldown}
+    actions:
+      - type: actionbar
+        message: <aqua>${message}

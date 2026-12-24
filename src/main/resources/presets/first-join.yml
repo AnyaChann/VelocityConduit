@@ -1,0 +1,30 @@
+preset:
+  format: 1
+  name: First-join welcome
+  description: A title, a sound and a message, once, the first time a player joins.
+  inputs:
+    network:
+      type: text
+      label: Your network's name
+      default: My Network
+    message:
+      type: text
+      label: Message
+      default: Type <aqua>/rules</aqua> to get started.
+    wait:
+      type: duration
+      label: Wait before the message
+      default: 3s
+
+triggers:
+  welcome:
+    on: first_join
+    actions:
+      - type: title
+        title: <gold>Welcome to ${network}
+        subtitle: <gray>%player_name%
+      - type: sound
+        sound: ui.toast.in
+      - delay: ${wait}
+      - type: message
+        message: <white>${message}

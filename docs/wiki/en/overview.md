@@ -32,11 +32,12 @@ Weditor follows your system's light or dark setting. The button beside the langu
 
 - **Updating.** Replace the jar and restart the proxy. `config.yaml` gets the settings the new version adds, with their comments, after the old file is copied to `.editor-backups/` (the log names the copy); the values you set are never changed. Your commands and triggers are not touched.
 - **Going back to an older version.** Replace the jar with the older one. Your commands, triggers and `config.yaml` stay as they are; a setting the older version does not know is reported once and ignored. If the older version cannot read `state.json` (the players' counters), it moves the file aside as `state.json.corrupt-<time>` instead of overwriting it and starts with empty counters; move the file back if you return to the newer version.
-- **Removing.** Delete the jar and restart. Everything VelocityConduit made stays in `plugins/velocityconduit/` until you delete that folder: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, and, if you used the editor, `.editor-backups/`, `.editor-drafts/`, `exports/` and `imports/`. The commands it registered are gone with it.
+- **Removing.** Delete the jar and restart. Everything VelocityConduit made stays in `plugins/velocityconduit/` until you delete that folder: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, and, if you used the editor, `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` and `presets/`. The commands it registered are gone with it.
 
 ## Where to go next
 
 - [Commands and Triggers](editor) — a short tour of the editor.
+- [Presets](editor#presets) — start from a ready-made command or trigger, and save your own.
 - [Configs tab](configs) — the supported `config.yaml` settings.
 - [Message formats](text-formats) — Legacy, Raw and MiniMessage.
 - [Export and import](import-export) — move YAML between servers.

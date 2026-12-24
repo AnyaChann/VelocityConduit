@@ -1,0 +1,25 @@
+preset:
+  format: 1
+  name: Restart warning
+  description: Warns everyone at a set time, then again when it happens.
+  inputs:
+    at:
+      type: time
+      label: First warning at
+      help: The proxy's own clock.
+      default: "03:55"
+    wait:
+      type: duration
+      label: Restart after
+      default: 5m
+
+triggers:
+  restart-warning:
+    on: schedule
+    at: ${at}
+    actions:
+      - type: broadcast
+        message: <red>The network restarts in ${wait}.
+      - delay: ${wait}
+      - type: broadcast
+        message: <red>Restarting now.

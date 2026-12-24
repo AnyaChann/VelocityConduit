@@ -100,6 +100,8 @@ public final class WebServer {
    private final ImportRoutes importRoutes = new ImportRoutes(this);
    /** M15a: the read-only export flow; see {@code ExportRoutes}. */
    private final ExportRoutes exportRoutes = new ExportRoutes(this);
+   /** M38b: presets; see the nested {@code PresetRoutes}. */
+   final PresetRoutes presetRoutes = new PresetRoutes(this);
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -201,6 +203,11 @@ public final class WebServer {
    public void setProxyVersion(String name, String version) {
       this.proxyName = name == null ? "" : name;
       this.proxyVersion = version == null ? "" : version;
+   }
+
+   /** The proxy's servers by name, for a question that asks for one. */
+   List<String> liveServers() {
+      return this.live.servers();
    }
 
    /** Facts about the running proxy for suggestions and condition tests; {@link LiveFacts#NONE} when unknown. */
@@ -402,6 +409,7 @@ public final class WebServer {
       this.sessions.clear();
       this.applyCodes.clear();
       this.importRoutes.clear();
+      this.presetRoutes.clear();
       synchronized (this.pendingFileDeletes) { this.pendingFileDeletes.clear(); }
       this.backupRoutes.clear();
    }
@@ -1470,6 +1478,11 @@ public final class WebServer {
 
       if (path.equals("/api/import/plan") || path.startsWith("/api/import/")) {
          this.importRoutes.handleImport(exchange, method, path, session, actor);
+         return;
+      }
+
+      if (path.equals("/api/presets") || path.startsWith("/api/presets/")) {
+         this.presetRoutes.handle(exchange, method, path, actor);
          return;
       }
 

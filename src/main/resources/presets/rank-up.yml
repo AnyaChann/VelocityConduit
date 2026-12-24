@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Rank-up message
+  description: When LuckPerms gives an online player a new group.
+  needs:
+    - luckperms
+  inputs:
+    message:
+      type: text
+      label: Title
+      default: You are now %luckperms_changed_group%
+
+triggers:
+  rank-up:
+    on: luckperms_group_added
+    actions:
+      - type: title
+        title: <gold>${message}
+      - type: sound
+        sound: entity.player.levelup

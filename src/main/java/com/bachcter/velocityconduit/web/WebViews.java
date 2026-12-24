@@ -239,18 +239,21 @@ public final class WebViews {
       }
 
       out.put("schemas", schemas);
-      // M17c: the name and sentence of each type, as the Wiki reference shows them (registry text, translated by key).
+      out.put("typeInfo", typeInfo(list.types(), registry));
+      out.put("items", actionRows(list));
+      return out;
+   }
+
+   /** M17c: the name and sentence of each type, as the Wiki reference shows them (registry text, translated by key). */
+   static Map<String, Object> typeInfo(List<String> types, ActionTypeRegistry registry) {
       Map<String, Object> typeInfo = new LinkedHashMap<>();
-      for (String type : list.types()) {
+      for (String type : types) {
          ActionTypeRegistry.Type registered = registry.find(type);
          if (registered != null && !registered.label().isEmpty()) {
             typeInfo.put(type, Map.of("label", registered.label(), "description", registered.description()));
          }
       }
-
-      out.put("typeInfo", typeInfo);
-      out.put("items", actionRows(list));
-      return out;
+      return typeInfo;
    }
 
    /** M36e: the action a line of a dry run is about, in what the page needs to draw it like a row of the editor. */
@@ -331,7 +334,7 @@ public final class WebViews {
 
    // ---- M15b: import plans --------------------------------------------------------------------------
 
-   private static Map<String, Object> textRow(com.bachcter.velocityconduit.i18n.Text text) {
+   static Map<String, Object> textRow(com.bachcter.velocityconduit.i18n.Text text) {
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("message", text.english());
       out.put("text", text.toJson());
@@ -732,8 +735,12 @@ public final class WebViews {
 
    /** The ordered action rows, each with an explicit inert preview label; commands/console steps are never simulated. */
    public static List<Map<String, Object>> actionRows(EditorBrowser.ActionList list) {
+      return actionRows(list.entries());
+   }
+
+   static List<Map<String, Object>> actionRows(List<EditorBrowser.ActionRow> entries) {
       List<Map<String, Object>> rows = new ArrayList<>();
-      for (EditorBrowser.ActionRow row : list.entries()) {
+      for (EditorBrowser.ActionRow row : entries) {
          rows.add(action(row));
       }
 

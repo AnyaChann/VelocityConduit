@@ -28,6 +28,7 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | apply | áp dụng | writing the reviewed draft (backup, then reload) | |
 | reload | tải lại | `/vc reload`, and what a save does after writing | nạp lại |
 | backup | bản sao lưu | `.editor-backups/`, Weditor's history | |
+| preset | mẫu | a ready-made command, trigger or group that asks questions first: Add in Weditor, `editor presets` in chat. The folder and the YAML key stay `presets/` and `preset:` | khuôn mẫu, bản mẫu, preset (in a Vietnamese sentence) |
 | version, saved version | phiên bản, phiên bản đã lưu | one backup of a file, in the Backups tab (the chat editor still says snapshot, bản chụp) | |
 | integration | tích hợp | VeloAuth, LuckPerms and the others | |
 | placeholder | placeholder | `%name%` values, the Placeholders page | |

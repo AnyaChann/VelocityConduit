@@ -1,0 +1,17 @@
+preset:
+  format: 1
+  name: Tell staff about kicks
+  description: Staff see who a server kicked, and why.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+
+triggers:
+  kick-note:
+    on: kicked
+    actions:
+      - type: broadcast
+        message: "<gray>%player_name% was kicked from %kicked_from%: %kick_reason%"
+        view_permission: ${permission}

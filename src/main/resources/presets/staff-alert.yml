@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Staff alert
+  description: Staff send one message to the whole network.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    tag:
+      type: text
+      label: Tag before the message
+      default: ALERT
+
+commands:
+  alert:
+    type: broadcast
+    command: /alert [message:greedy_string]
+    permission: ${permission}
+    message: <dark_gray>[<aqua>${tag}</aqua>]</dark_gray> <white>%message%

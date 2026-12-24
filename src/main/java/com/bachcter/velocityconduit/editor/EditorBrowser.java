@@ -408,6 +408,17 @@ public final class EditorBrowser {
       return this.imports;
    }
 
+   private PresetService presets;
+
+   /** M38b: the bundled presets and the server's own, shared by Weditor and the Chat/console command. */
+   public synchronized PresetService presets() {
+      if (this.presets == null) {
+         this.presets = new PresetService(this.service.files().dataDirectory(), this.service::context, this.service.writer(), this::imports,
+            id -> this.integrationView.apply(id), this::actionRow);
+      }
+      return this.presets;
+   }
+
    private ExportService exports;
 
    /** M15a: the read-only export of stored definitions, shared by Weditor and the Chat/console command. */
@@ -1580,6 +1591,11 @@ public final class EditorBrowser {
          out.put(id, copy);
       });
       return out;
+   }
+
+   /** What the pages need to put a condition into words: the same as a trigger's settings carry. */
+   public Map<String, Object> conditionSchema() {
+      return this.conditionSchemaWithIntegrations();
    }
 
    @SuppressWarnings("unchecked") // the schema is a tree of String-keyed maps; a Map cast cannot be checked at run time

@@ -38,11 +38,12 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 - **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi file cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
 - **Quay lại bản cũ.** Thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Nếu bản cũ không đọc được `state.json` (bộ đếm của người chơi), nó chuyển file sang một bên thành `state.json.corrupt-<thời gian>` thay vì ghi đè và bắt đầu với bộ đếm trống; hãy chuyển file về chỗ cũ nếu bạn quay lại bản mới.
-- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/` và `imports/`. Các lệnh nó đã đăng ký biến mất cùng nó.
+- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` và `presets/`. Các lệnh nó đã đăng ký biến mất cùng nó.
 
 ## Đọc tiếp
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.
+- [Mẫu](editor#mau): bắt đầu từ một lệnh hoặc trigger dựng sẵn, và lưu mẫu của riêng bạn.
 - [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.

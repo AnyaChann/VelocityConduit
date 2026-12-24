@@ -128,6 +128,9 @@ function bind() {
     });
   }
 
+  var addButton = document.getElementById("preset-add");
+  if (addButton) addButton.addEventListener("click", function () { if (state.canEdit) guardUnsaved(function () { openPresets(null); }); });
+
   var query = document.getElementById("query");
   query.maxLength = SEARCH_MAX_LENGTH;
   if (state.query && state.query.length > SEARCH_MAX_LENGTH) state.query = state.query.slice(0, SEARCH_MAX_LENGTH);

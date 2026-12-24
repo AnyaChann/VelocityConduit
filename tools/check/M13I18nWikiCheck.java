@@ -86,7 +86,9 @@ public final class M13I18nWikiCheck {
                mismatched.add(entry.getKey());
             }
 
-            if (Pattern.compile("<[A-Za-z/!]").matcher(entry.getValue()).find()) {
+            // M38b: what a preset says to players is MiniMessage, as in any definition: its suggested answers and its texts (t1, t2…)
+            boolean forPlayers = entry.getKey().matches("preset\\.[a-z0-9-]+\\.([a-z0-9_]+\\.default|t\\d+)");
+            if (!forPlayers && Pattern.compile("<[A-Za-z/!]").matcher(entry.getValue()).find()) {
                markup.add(entry.getKey());
             }
 
@@ -358,6 +360,17 @@ public final class M13I18nWikiCheck {
          }
       }
 
+      // M38b: the preset command names its texts through its own tr(source, "<rest>"), "chat.editor.presets." + the rest
+      String presetCommand = read(Path.of("src/main/java/com/bachcter/velocityconduit/commands/PresetRoutes.java"));
+      Matcher presetText = Pattern.compile("(?<![.\\w])tr\\(source, \"([A-Za-z0-9]+)\"").matcher(presetCommand);
+      while (presetText.find()) {
+         used.add("chat.editor.presets." + presetText.group(1));
+      }
+      // ... and asks for a value as the save dialog does, "ui.presets.ask." + the kind of value that can become a question
+      for (String type : List.of("server", "duration", "permission", "text", "time")) {
+         used.add("ui.presets.ask." + type);
+      }
+
       check(javaKeys > 250, "the chat and console code names its text by key (" + javaKeys + " references)");
       for (String key : used) {
          if (!en.containsKey(key)) {
@@ -416,11 +429,73 @@ public final class M13I18nWikiCheck {
       used.addAll(parameterTypes);
       parameterTypes.removeAll(en.keySet());
       check(parameterTypes.isEmpty(), "every parameter type of a command is said in words" + (parameterTypes.isEmpty() ? "" : " " + parameterTypes));
+      // M38b: a bundled preset's words are "preset.<id>." + where they stand; each must be the English of its file, so a text that
+      // the file no longer holds is found here
+      used.addAll(presetTexts(en));
       Set<String> unused = new TreeSet<>(en.keySet());
       unused.removeAll(used);
       check(used.size() > 50, "the Weditor uses translation keys (" + used.size() + ")");
       check(missing.isEmpty(), "every used key exists in English" + (missing.isEmpty() ? "" : " " + missing));
       check(unused.isEmpty(), "no English key is unused" + (unused.isEmpty() ? "" : " " + unused));
+   }
+
+   /** The {@code preset.} keys whose English is what the bundled preset files say in that place. */
+   private static Set<String> presetTexts(Map<String, String> en) throws Exception {
+      Path folder = Path.of("src/main/resources/presets");
+      Set<String> keys = new TreeSet<>();
+      Map<String, Object> groups = yaml(folder.resolve("index.yml"));
+      for (Map.Entry<String, Object> group : groups.entrySet()) {
+         keys.add("preset.group." + group.getKey());
+         for (Object id : (List<?>) group.getValue()) {
+            Map<String, Object> file = yaml(folder.resolve(id + ".yml"));
+            Map<?, ?> header = (Map<?, ?>) file.get("preset");
+            Map<String, Object> said = new java.util.HashMap<>();
+            said.put("name", header.get("name"));
+            said.put("description", header.get("description"));
+            if (header.get("inputs") instanceof Map<?, ?> inputs) {
+               inputs.forEach((input, raw) -> {
+                  Map<?, ?> row = (Map<?, ?>) raw;
+                  for (String key : List.of("label", "help", "default")) {
+                     said.put(input + "." + key, row.get(key));
+                  }
+                  if (row.get("options") instanceof Map<?, ?> options) {
+                     options.forEach((value, words) -> said.put(input + "." + value, words));
+                  }
+               });
+            }
+            String start = "preset." + id + ".";
+            said.forEach((key, words) -> {
+               if (words != null && String.valueOf(words).equals(en.get(start + key))) {
+                  keys.add(start + key);
+               }
+            });
+            Set<String> texts = new java.util.HashSet<>();
+            texts(file.get("commands"), texts);
+            texts(file.get("triggers"), texts);
+            for (int n = 1; en.containsKey(start + "t" + n); n++) {
+               if (texts.contains(en.get(start + "t" + n))) {
+                  keys.add(start + "t" + n);
+               }
+            }
+         }
+      }
+      return keys;
+   }
+
+   @SuppressWarnings("unchecked") // the root of these files is a mapping
+   private static Map<String, Object> yaml(Path file) throws Exception {
+      var settings = dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.LoadSettings.builder().build();
+      return (Map<String, Object>) new dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.Load(settings).loadFromString(read(file));
+   }
+
+   private static void texts(Object value, Set<String> out) {
+      if (value instanceof Map<?, ?> nested) {
+         nested.values().forEach(item -> texts(item, out));
+      } else if (value instanceof List<?> list) {
+         list.forEach(item -> texts(item, out));
+      } else if (value instanceof String text) {
+         out.add(text);
+      }
    }
 
    /** Step 6: what step 4 left in English renders in another language and keeps its English exactly. */

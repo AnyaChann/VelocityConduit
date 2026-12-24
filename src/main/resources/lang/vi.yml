@@ -654,6 +654,29 @@ chat:
     disabled: "Đã tắt debug."
     alreadyDisabled: "Debug đã tắt từ trước."
   editor:
+    presets:
+      title: "Mẫu: {count}"
+      own: "Mẫu của bạn"
+      needs: "cần {plugin}"
+      console: "dùng console"
+      use: "Dùng"
+      useHover: "Xem các câu hỏi và những gì mẫu tạo ra"
+      hint: "Dùng một mẫu: {command}"
+      with: "“{name}” với các câu trả lời này:"
+      change: "Sửa"
+      changeHover: "Điền sẵn các câu trả lời vào ô chat để sửa"
+      nameLabel: "Tên"
+      wrongName: "{problem} Hãy thử name={free}."
+      wrongAnswer: "{input}: {problem}"
+      badPair: "'{text}' không có dạng input=value. Hãy đặt giá trị có dấu cách trong ngoặc kép."
+      unknownInput: "'{input}' không phải câu hỏi của mẫu này. Mẫu hỏi: {list}."
+      missing: "Proxy này chưa có {plugin}. Mẫu sẽ chạy khi nó được cài."
+      saved: "Đã lưu thành mẫu “{name}”. Dùng bằng {command}."
+      asks: "Mẫu sẽ hỏi: {list}."
+      asksNothing: "Mẫu chỉ hỏi tên."
+      isPreset: "{file} là một mẫu. Hãy giữ lại rồi dùng theo id."
+      keep: "Giữ làm mẫu"
+      keepHover: "Chép vào mẫu của bạn"
     import:
       usageTitle: "Nhập (đọc file từ {folder}):"
       usageFile: "đọc file .yml/.yaml/.zip thành một kế hoạch"
@@ -1131,6 +1154,8 @@ chat:
     enable: "áp dụng ngay với sao lưu, kiểm tra và tải lại"
     export: "xuất định nghĩa, file, chuỗi hoặc cả gói vào thư mục exports"
     import: "nhập YAML từ thư mục imports qua một kế hoạch đã xem lại"
+    presets: "liệt kê các mẫu, hoặc tạo kế hoạch từ một mẫu"
+    presetSave: "giữ một định nghĩa làm mẫu"
     flow: "xem các bước và liên kết chuỗi của một định nghĩa"
     form: "biểu mẫu trường theo loại lệnh"
     new: "tạo một định nghĩa giữ chỗ đang tắt"
@@ -1231,12 +1256,65 @@ diag:
     unavailable: "không dùng được biến người chơi ở đây"
     badCondition: "'var: {value}' phải là tên biến, hoặc tên, một phép so sánh (= != > >= < <=) và một giá trị"
     compareNeedsNumber: "'var: {value}' so sánh bằng > >= < hoặc <=, nên cần một con số"
+  preset:
+    tooLarge: "Một file mẫu lớn nhất là {limit} KB."
+    noHeader: "File này không có phần đầu preset:."
+    badFormat: "Phần đầu preset: cần có format: 1."
+    newerFormat: "Mẫu này do phiên bản plugin mới hơn tạo ra."
+    unknownKey: "Một mẫu chỉ gồm preset:, commands: và triggers:, không có {key}:."
+    noName: "Mẫu cần có tên."
+    nameNeedsLetter: "Tên cần ít nhất một chữ cái hoặc chữ số."
+    headerNotText: "{field} trong phần đầu preset: phải là một dòng chữ."
+    headerTooLong: "{field} dài nhất là {limit} ký tự."
+    markInHeader: "{field} trong phần đầu preset: không được chứa dấu ${…}."
+    markInKey: "Dấu ${…} không được nằm trong khoá: {key}."
+    markInType: "Dấu ${…} không được dùng để chọn type."
+    unknownMark: "{mark} không phải là câu hỏi nào của mẫu."
+    badNeed: "'{need}' trong needs: không phải id của tích hợp nào."
+    badInputs: "inputs: phải liệt kê các câu hỏi theo id."
+    tooManyInputs: "Một mẫu hỏi được nhiều nhất {limit} câu."
+    badInputId: "'{id}' không dùng làm id câu hỏi được: chỉ dùng chữ thường, chữ số và _, và không phải name hay enabled."
+    badInput: "Câu hỏi '{id}' cần có các thiết lập bên dưới."
+    badInputType: "Câu hỏi '{id}' có type không rõ: {type}."
+    badOptions: "Câu hỏi '{id}' cần từ 1 đến {limit} lựa chọn."
+    badDefault: "Giá trị mặc định của câu hỏi '{id}' không phải câu trả lời hợp lệ."
+    notDefinitions: "{kind}: phải liệt kê các định nghĩa theo tên."
+    notADefinition: "'{name}' không phải là định nghĩa."
+    answer:
+      required: "Hãy điền ô này."
+      tooLong: "Viết một dòng, nhiều nhất {limit} ký tự."
+      number: "Viết một số nguyên từ 1 trở lên."
+      duration: "Viết thời lượng như 30s, 10m hoặc 2h."
+      time: "Viết giờ trong ngày như 03:55."
+      server: "Viết tên một server, không có dấu cách."
+      permission: "Viết một quyền, không có dấu cách."
+      choice: "Hãy chọn một trong các lựa chọn."
+    badName: "Chỉ dùng chữ cái không dấu, chữ số, - và _."
+    nameTooLong: "{name} dài hơn {limit} ký tự."
+    clash:
+      definition: "“{name}” đã có trong {file}."
+      alias: "/{name} đã là bí danh của “{owner}”."
+      word: "/{name} đã là lệnh người chơi gõ cho “{owner}”."
+      file: "Đã có file {file}."
+      reserved: "/{name} là của VelocityConduit."
+    planIsWhole: "Những gì mẫu tạo ra được lưu trọn vẹn. Hãy dùng lại mẫu để đổi tên hoặc câu trả lời."
+    notAnImport: "File này là một mẫu, không phải file định nghĩa."
+    unknown: "Không có mẫu '{id}'."
+    ownTaken: "Bạn đã có mẫu tên “{name}”."
+    bundledTaken: "“{name}” là mẫu có sẵn."
+    tooMany: "Bạn giữ được {limit} mẫu của mình. Hãy xoá bớt một mẫu trước."
+    cannotWrite: "Không thay đổi được {file}: {error}"
+    emptyFile: "{file} không có định nghĩa nào."
+    nothingKept: "Hãy chọn ít nhất một định nghĩa."
+    hasMark: "“{name}” có đoạn chữ dạng ${word}, mà mẫu sẽ hiểu là một câu hỏi."
+    badRequest: "Yêu cầu chưa đầy đủ."
   import:
     empty: "Không có gì để nhập: file tải lên trống."
     tooLarge: "File tải lên lớn hơn {limit} byte."
     notUtf8: "{file} không phải văn bản UTF-8 hợp lệ."
     controlCharacter: "{file} chứa ký tự điều khiển nên không phải YAML dạng văn bản."
     tooDeep: "{file} lồng quá sâu nên không thể đọc an toàn."
+    repeats: "{file} lặp lại các phần của chính nó quá nhiều lần nên không thể đọc an toàn."
     tooManyEntries: "Gói có hơn {limit} mục."
     entryTooLarge: "Mục {name} trong gói lớn hơn {limit} byte."
     archiveTooLarge: "Gói giải nén ra lớn hơn {limit} byte."
@@ -3019,6 +3097,93 @@ ui:
     untickedHint: "Trigger bạn bỏ ra vẫn được các trigger còn lại tham chiếu."
     downloaded: "Đã tải {file}."
     failed: "Xuất thất bại: {message}"
+  presets:
+    add: "Thêm"
+    find: "Tìm kiếm"
+    title: "Thêm mới"
+    hint: "Bắt đầu từ một mẫu và trả lời vài câu, hoặc bắt đầu trống."
+    search: "Tìm mẫu"
+    back: "Các mẫu"
+    all: "Tất cả"
+    own: "Mẫu của bạn"
+    blankCommand: "Lệnh trống"
+    blankTrigger: "Trigger trống"
+    blankText: "Chọn tên và file, rồi tự dựng từng bước."
+    none: "Không có mẫu nào khớp “{query}”."
+    clear: "Xoá ô tìm"
+    ownNone: "Chưa có gì. Mở một lệnh hoặc trigger, bấm ⋯ rồi chọn Lưu thành mẫu."
+    broken: "Không dùng được file này: {reason}"
+    console: "Dùng console"
+    needs: "Cần {plugin}"
+    close: "Đóng"
+    cancel: "Huỷ"
+    commands: "{count} lệnh"
+    triggers: "{count} trigger"
+    types: "Người chơi gõ gì"
+    name: "Tên"
+    groupName: "Tên chung"
+    nameHint: "Chữ cái, chữ số, - và _."
+    groupHint: "Sẽ có tên {names}."
+    enable: "Bật ngay khi lưu xong"
+    addedOff: "Được thêm ở trạng thái tắt."
+    preview: "Xem trước"
+    yaml: "YAML"
+    view: "Những gì mẫu tạo ra"
+    gets: "Những gì sẽ được lưu"
+    save: "Lưu"
+    getCode: "Lấy mã cho console"
+    missing: "Proxy này chưa có {plugin}. Bạn vẫn thêm được; nó sẽ chạy khi {plugin} được cài."
+    consoleNote: "Mẫu này chạy một lệnh console, nên cần xác nhận ở console bằng mã dùng một lần."
+    noPrivilege: "Mẫu này chạy một lệnh console, việc đó cần quyền {permission}."
+    useFree: "Dùng {name}"
+    saved: "Đã lưu. {name} đang bật."
+    savedOff: "Đã lưu. {name} đang tắt."
+    savedMany: "Đã lưu. Cả {count} đang bật."
+    savedManyOff: "Đã lưu. Cả {count} đang tắt."
+    confirmTitle: "Xác nhận ở console"
+    confirmText: "Chạy lệnh này ở console của proxy, hoặc trong chat nếu có quyền đặc quyền. Mã chỉ dùng được một lần, trong 5 phút."
+    when: "{events} · {details}"
+    menu: "Thao tác với {name}"
+    download: "Tải xuống"
+    delete: "Xoá"
+    deleteTitle: "Xoá mẫu “{name}”?"
+    deleteText: "Những gì đã tạo từ mẫu vẫn còn. File được giữ một bản sao lưu."
+    deleted: "Đã xoá."
+    saveAs: "Lưu thành mẫu"
+    saveAsName: "Lưu thành mẫu: {name}"
+    saveAsTitle: "Lưu “{name}” thành mẫu"
+    saveAsHint: "Dùng lại dưới tên khác, hoặc đưa cho người khác bằng một file."
+    presetName: "Tên mẫu"
+    presetDescription: "Dùng để làm gì? (không bắt buộc)"
+    replace: "Thay mẫu cũ"
+    replaceTitle: "Thay mẫu “{name}”?"
+    replaceText: "Những gì đã tạo từ mẫu vẫn còn. Mẫu cũ được giữ một bản sao lưu."
+    include: "Gồm những gì"
+    startsAlso: "Nó còn khởi động:"
+    inFile: "Lấy từ {file}, cùng các trigger được khởi động:"
+    nothing: "Hãy chọn ít nhất một."
+    aliasesOut: "Không gồm bí danh, vì hai lệnh không thể dùng chung: {list}."
+    asks: "Mỗi lần dùng sẽ hỏi gì"
+    asksHint: "Đánh dấu những gì thay đổi giữa các lần dùng. Phần còn lại giữ như hiện tại."
+    asksMost: "Tối đa {limit} câu hỏi."
+    asksNone: "Không có gì ở đây giống một câu trả lời. Mẫu sẽ chỉ hỏi tên."
+    question: "Câu hỏi"
+    step: "hành động {number}"
+    whenRuns: "khi nào chạy"
+    itself: "chính lệnh này"
+    times: "{place} · ×{count}"
+    keep: "Lưu mẫu"
+    kept: "“{name}” đã có trong Mẫu của bạn."
+    ask:
+      server: "Server nào?"
+      duration: "Bao lâu?"
+      permission: "Quyền nào?"
+      text: "Nội dung"
+      time: "Lúc mấy giờ?"
+    upload:
+      intro: "File này là một mẫu: “{name}”. Giữ lại để dùng sau, hoặc dùng ngay."
+      keep: "Giữ làm mẫu"
+      use: "Dùng ngay"
   import:
     open: "Nhập YAML"
     title: "Nhập YAML"
@@ -3927,6 +4092,193 @@ registry:
       description: "hình phạt kéo dài bao lâu (7d, 2h 30m) hoặc permanent (libertybans_punished, libertybans_pardoned)"
     punished_name:
       description: "tên người chơi bị phạt (libertybans_punished, libertybans_pardoned)"
+preset:
+  group:
+    commands: "Lệnh"
+    welcome: "Chào mừng"
+    daily: "Hằng ngày"
+    upkeep: "Vận hành"
+    plugins: "Cùng plugin khác"
+  server-shortcut:
+    name: "Lối tắt tới server"
+    description: "Một lệnh như /lobby đưa người chơi tới một server."
+    server:
+      label: "Server nào?"
+    message:
+      label: "Nói gì khi chuyển"
+      default: "<gray>Đang đưa bạn về sảnh…"
+  link:
+    name: "Đường dẫn"
+    description: "Trả lời bằng một đường dẫn bấm được: Discord, cửa hàng, bản đồ, trang vote."
+    label:
+      label: "Chữ hiển thị"
+      default: "Vào Discord của chúng tôi"
+    url:
+      label: "Địa chỉ"
+  rules:
+    name: "Nội quy có nhiều trang"
+    description: "Một menu ngắn, mỗi phần là một lệnh con."
+    general:
+      label: "Nội quy chung"
+      default: "1. Tôn trọng nhau.<br>2. Không phá hoại.<br>3. Chơi vui."
+    chat:
+      label: "Nội quy chat"
+      default: "Không spam, không quảng cáo."
+  staff-alert:
+    name: "Thông báo của nhân viên"
+    description: "Nhân viên gửi một tin tới toàn mạng."
+    permission:
+      label: "Quyền của nhân viên"
+    tag:
+      label: "Nhãn trước tin nhắn"
+      default: "THÔNG BÁO"
+  staff-chat:
+    name: "Chat riêng cho nhân viên"
+    description: "Kênh riêng, chỉ nhân viên viết và đọc được."
+    permission:
+      label: "Quyền của nhân viên"
+  private-message:
+    name: "Tin nhắn riêng"
+    description: "Người chơi nhắn cho nhau, ở bất kỳ server nào."
+    sound:
+      label: "Âm thanh cho người nhận"
+  first-join:
+    name: "Chào người chơi mới"
+    description: "Tiêu đề, âm thanh và tin nhắn, một lần duy nhất khi người chơi vào lần đầu."
+    network:
+      label: "Tên mạng của bạn"
+    message:
+      label: "Tin nhắn"
+      default: "Gõ <aqua>/rules</aqua> để bắt đầu."
+    wait:
+      label: "Chờ trước khi nhắn"
+    t1: "<gold>Chào mừng tới ${network}"
+  after-login:
+    name: "Chào sau khi đăng nhập"
+    description: "Cho server có plugin đăng nhập: chờ tới khi người chơi đăng nhập xong."
+    event:
+      label: "Người chơi đăng nhập bằng gì?"
+      online_mode_auth_success: "Chỉ tài khoản bản quyền"
+      external_auth_success: "Plugin khác"
+    message:
+      label: "Tin nhắn"
+      default: "Chào mừng trở lại, %player_name%!"
+  journey:
+    name: "Hành trình chào mừng"
+    description: "Chuỗi năm trigger: tiêu đề, bộ đồ khởi đầu, nội quy, mẹo và lời nhắn cho nhân viên."
+    network:
+      label: "Tên mạng của bạn"
+    kit:
+      label: "Lệnh phát bộ đồ"
+      help: "Console chạy lệnh này, không có dấu gạch chéo."
+    permission:
+      label: "Quyền của nhân viên"
+    t1: "<gold>Chào mừng tới ${network}"
+    t2: "<gray>Để chúng tôi dẫn bạn đi một vòng"
+    t3: "<white>Server hoạt động như sau."
+    t4: "<white>Bạn đã nhận bộ đồ khởi đầu."
+    t5: "<red>Không phát được bộ đồ. Hãy báo cho nhân viên."
+    t6: "<white>Hãy đọc <aqua>/rules</aqua>."
+    t7: "<aqua>Mẹo: gõ <white>/lobby</white> để quay lại đây"
+    t8: "<gray>%player_name% là người mới."
+  join-leave:
+    name: "Tin nhắn vào và rời"
+    description: "Báo cho mọi người khi có người vào hoặc rời mạng."
+    joined:
+      label: "Khi có người vào"
+    left:
+      label: "Khi có người rời"
+  switch-notice:
+    name: "Báo khi đổi server"
+    description: "Hiện nơi người chơi đang đứng, phía trên thanh đồ."
+    message:
+      label: "Nội dung"
+      default: "Đang ở %server_name%"
+    cooldown:
+      label: "Tối đa một lần mỗi"
+  server-reminder:
+    name: "Lời nhắc ở một server"
+    description: "Lặp lại một dòng chữ cho người chơi ở một server."
+    server:
+      label: "Server nào?"
+    message:
+      label: "Nội dung"
+      default: "Gõ /rules để đọc nội quy"
+    every:
+      label: "Bao lâu một lần"
+  announcement:
+    name: "Thông báo định kỳ"
+    description: "Một tin cho mọi người theo chu kỳ, chỉ khi có đủ người chơi."
+    message:
+      label: "Tin nhắn"
+      default: "Vote cho server bằng /vote!"
+    every:
+      label: "Bao lâu một lần"
+    min:
+      label: "Số người cần có"
+  visit-reward:
+    name: "Đếm lượt vào và tặng quà"
+    description: "Đếm số lần mỗi người vào và chạy một lệnh ở lần bạn chọn."
+    visits:
+      label: "Tặng ở lần vào thứ"
+    command:
+      label: "Lệnh tặng quà"
+      help: "Console chạy lệnh này, không có dấu gạch chéo."
+    t1: "<gold>Cảm ơn bạn đã vào lần thứ %var:visits%!"
+  restart:
+    name: "Báo trước khi khởi động lại"
+    description: "Báo cho mọi người vào giờ đã định, rồi báo lại khi tới lúc."
+    at:
+      label: "Báo lần đầu lúc"
+      help: "Theo đồng hồ của proxy."
+    wait:
+      label: "Khởi động lại sau"
+    t1: "<red>Mạng sẽ khởi động lại sau ${wait}."
+    t2: "<red>Đang khởi động lại."
+  kick-note:
+    name: "Báo nhân viên khi có người bị đẩy ra"
+    description: "Nhân viên thấy ai bị server đẩy ra và vì sao."
+    permission:
+      label: "Quyền của nhân viên"
+    t1: "<gray>%player_name% bị đẩy khỏi %kicked_from%: %kick_reason%"
+  started:
+    name: "Khi proxy đã khởi động"
+    description: "Chạy một lệnh console mỗi khi proxy khởi động."
+    command:
+      label: "Lệnh console"
+      help: "Không có dấu gạch chéo."
+  vip-thanks:
+    name: "Cảm ơn VIP"
+    description: "Một lần, ngay khi người chơi có quyền mà cửa hàng cấp."
+    permission:
+      label: "Quyền của VIP"
+    message:
+      label: "Tin nhắn"
+      default: "Cảm ơn bạn đã ủng hộ!"
+  rank-up:
+    name: "Chúc mừng lên hạng"
+    description: "Khi LuckPerms cấp nhóm mới cho người đang chơi."
+    message:
+      label: "Tiêu đề"
+      default: "Bạn đã lên %luckperms_changed_group%"
+  bedrock-tip:
+    name: "Mẹo cho người chơi Bedrock"
+    description: "Tin nhắn chỉ người chơi Bedrock nhận được khi vào."
+    message:
+      label: "Tin nhắn"
+      default: "Ngồi xuống rồi chạm để mở menu."
+  maintenance:
+    name: "Báo bảo trì"
+    description: "Báo cho mọi người khi bảo trì bắt đầu hoặc kết thúc."
+    message:
+      label: "Tin nhắn"
+      default: "Bảo trì: %maintenance_state%"
+  punishment:
+    name: "Báo hình phạt"
+    description: "Nhân viên thấy mỗi lần cấm, khoá chat, cảnh cáo và đuổi."
+    permission:
+      label: "Quyền của nhân viên"
+
 preview:
   whereMessage: "{where}: {message}"
   state:
