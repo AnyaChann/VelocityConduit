@@ -250,6 +250,8 @@ public final class TriggerFactory {
       TriggerSchedule schedule = readSchedule(section, on, events, where, problems);
       if (proxyWide) {
          checkProxyWide(section, on, rawConditions, where, problems);
+      } else if (on != null) {
+         checkConditionsMet(on, events, rawConditions, where, problems);
       }
 
       List<RunTriggerAction> thenCalls = readThen(section, where, problems);
@@ -632,6 +634,28 @@ public final class TriggerFactory {
 
       if (section.get("then") != null) {
          problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.thenStartsOtherTriggersWhich"), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_THEN_REQUIRES_PLAYER, "then"));
+      }
+   }
+
+   /**
+    * M37: what an event that stands alone ('conditions_met') asks for: no other event beside it, and at least one
+    * condition, since nothing else says when the trigger runs.
+    */
+   private static void checkConditionsMet(Set<TriggerType> on, TriggerEventRegistry events, Object rawConditions, String where, Problems problems) {
+      List<String> alone = events.withCapabilityOf(on, TriggerEventRegistry.Capability.STANDALONE);
+      if (!alone.isEmpty() && on.size() > 1) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEvents.standaloneEvent", "event", alone.get(0)), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_STANDALONE_EVENT, "on"));
+      }
+
+      List<String> needing = events.withCapabilityOf(on, TriggerEventRegistry.Capability.NEEDS_CONDITIONS);
+      if (needing.isEmpty()) {
+         return;
+      }
+
+      if (rawConditions == null || rawConditions instanceof List<?> list && list.isEmpty()) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.eventNeedsConditions", "event", needing.get(0)), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_MISSING_CONDITIONS, "conditions"));
+      } else if (mentions(rawConditions, "chance")) {
+         problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.chanceDrawnEverySecond", "event", needing.get(0)));
       }
    }
 

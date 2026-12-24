@@ -1614,6 +1614,8 @@ diag:
     invalidDayDaysValidMon: "ngày không hợp lệ '{item}' trong 'days' (hợp lệ: mon, tue, wed, thu, fri, sat, sun, tên tiếng Anh đầy đủ, weekdays, weekend)"
     timezoneTimeZoneIdSuch: "'timezone' phải là id múi giờ như Asia/Ho_Chi_Minh hoặc UTC"
     unknownTimeZoneUseId: "múi giờ không xác định '{text}' (dùng id như Asia/Ho_Chi_Minh, Europe/Berlin hoặc UTC)"
+    eventNeedsConditions: "trigger '{event}' cần 'conditions', ít nhất một điều kiện: nó chạy khi các điều kiện trở thành đúng (ví dụ conditions: [{server: lobby}])"
+    chanceDrawnEverySecond: "'chance' được rút lại mỗi giây trong trigger '{event}', nên sớm muộn gì cũng đúng; hãy bỏ nó, hoặc dùng nó trong trigger có sự kiện khác"
     everyOnlyAppliesIntervalTriggers: "'every' chỉ áp dụng cho trigger interval; nó bị bỏ qua ở trigger này"
     intervalTriggerNeedsEveryHow: "trigger 'interval' cần 'every', tần suất chạy (ví dụ every: 10m)"
     invalidEveryWriteNumberUnit: "'every' không hợp lệ '{raw}' (viết một số kèm đơn vị: {examples})"
@@ -2012,6 +2014,7 @@ diag:
   triggerEvents:
     proxyOneEvent: "trigger chạy cho proxy chỉ nghe đúng một sự kiện, không phải {events}"
     alwaysProxy: "trigger này luôn chạy cho proxy; hãy bỏ 'scope: player'"
+    standaloneEvent: "'{event}' phải đứng một mình: không khai báo cùng sự kiện nào khác được; hãy dùng thêm một trigger cho các sự kiện kia"
   triggerSchema:
     noEvent: "trigger cần ít nhất một sự kiện"
     conditionsNeedPlayer: "'conditions' cần một người chơi, mà trigger chạy cho proxy thì không có; hãy dùng 'proxy_conditions'"
@@ -2260,6 +2263,7 @@ ui:
     proxy_shutdown: "Proxy sắp tắt"
     interval: "Lặp lại"
     schedule: "Giờ đã định"
+    conditions_met: "Đủ điều kiện"
     chain: "Theo chuỗi"
     luckperms_group_added: "Thêm nhóm"
     luckperms_group_removed: "Mất nhóm"
@@ -2709,6 +2713,7 @@ ui:
     atLeast: "ít nhất {value}"
     atMost: "tối đa {value}"
     noConditionsActionsRun: "Không có điều kiện: hành động luôn chạy."
+    needsConditions: "Chưa có điều kiện. Trigger này cần ít nhất một điều kiện: nó chạy khi các điều kiện trở thành đúng."
     runsOnlyIf: "Chỉ chạy nếu {conditions}."
     removeGroup: "Xoá nhóm"
     removeCondition: "Xoá điều kiện"
@@ -3257,7 +3262,9 @@ ui:
     done: "Xong"
     find: "Tìm sự kiện"
     noMatch: "Không có sự kiện nào khớp."
-    lockedNote: "{count} sự kiện chạy một lần cho cả proxy, hoặc cần người chơi, nên không dùng chung được với {events}."
+    lockedNote: "{count} sự kiện không dùng chung được với {events}."
+    standalone: "Sự kiện này đứng một mình, không dùng chung được với sự kiện khác."
+    blankNote: "Chạy cho người chơi đang online mỗi khi các điều kiện ở mục \"Chỉ khi\" trở thành đúng. Điều kiện được kiểm tra khoảng mỗi giây một lần."
     showLocked: "Hiện ra ({count})"
     hideLocked: "Ẩn đi"
     remove: "Bỏ {event}"
@@ -3337,6 +3344,9 @@ registry:
     schedule:
       label: "Vào giờ đã định"
       description: "Vào các giờ đã chọn trong ngày, có thể chỉ vào một số ngày. Chạy một lần cho cả proxy."
+    conditions_met:
+      label: "Điều kiện trở thành đúng"
+      description: "Mỗi khi mọi điều kiện của trigger trở thành đúng với một người chơi đang online, hoặc khi họ vào mạng mà điều kiện đã đúng sẵn. Đây là sự kiện trống (blank event): không có gì khác khởi động trigger, nên nó cần 'conditions' và không khai báo cùng sự kiện nào khác được. Điều kiện được kiểm tra khoảng mỗi giây một lần; trigger chỉ chạy lại sau khi có lúc điều kiện không còn đúng."
     chain:
       label: "Chỉ khi trigger khác khởi động nó"
       description: "Không tự chạy; một trigger khác khởi động nó bằng 'Sau khi chạy' hoặc hành động run_trigger."
@@ -3384,6 +3394,7 @@ registry:
     libertybans: "LibertyBans"
   eventGroup:
     on-a-timer: "Theo thời gian"
+    no-event-of-its-own: "Không có sự kiện riêng"
     started-by-another-trigger: "Do trigger khác khởi động"
     the-network: "Mạng"
     joining-and-leaving: "Vào và rời mạng"
@@ -4283,6 +4294,7 @@ log:
     handlerFailed: "Phần xử lý failure/error của trigger '{trigger}' ({file}) bị lỗi"
     intervalFailed: "Trigger định kỳ cho {username} bị lỗi"
     intervalClockFailed: "Đồng hồ trigger định kỳ bị lỗi"
+    conditionsClockFailed: "Lỗi khi kiểm tra điều kiện của các trigger conditions_met"
     proxyClockFailed: "Đồng hồ trigger toàn proxy bị lỗi"
     chainCallFailed: "Gọi chuỗi tới trigger '{targetName}' bị lỗi"
     chainRetryFailed: "Thử lại chuỗi cho trigger '{targetName}' bị lỗi"

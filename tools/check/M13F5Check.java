@@ -29,13 +29,17 @@ public class M13F5Check {
    private static int passed;
    private static int failed;
 
-   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "chain",
+   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
       // M33b: LuckPerms' events, after the core ones
       "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
       "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned");
 
-   /** The core events (up to chain): every combination of them is swept, as before M33. */
-   private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1);
+   /**
+    * The core events (up to chain): every combination of them is swept, as before M33. M37: conditions_met stands alone,
+    * so it is swept alone and in pairs, like a plugin's event; another core event would double the sweep for nothing.
+    */
+   private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1).stream()
+      .filter(id -> !id.equals("conditions_met")).toList();
 
    /**
     * The event combinations the sweeps cover: every combination of the core events and, M33, each plugin integration's
@@ -53,7 +57,7 @@ public class M13F5Check {
          all.add(events);
       }
 
-      List<String> plugins = EVENT_IDS.subList(CORE_EVENT_IDS.size(), EVENT_IDS.size());
+      List<String> plugins = EVENT_IDS.stream().filter(id -> !CORE_EVENT_IDS.contains(id)).toList();
       for (int i = 0; i < plugins.size(); i++) {
          all.add(new LinkedHashSet<>(List.of(plugins.get(i))));
          for (String other : EVENT_IDS) {
@@ -316,6 +320,10 @@ public class M13F5Check {
          fields.put("at", "[\"09:00\"]");
       }
 
+      if (registry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS)) {
+         fields.put("conditions", "[{permission: vc.x}]");
+      }
+
       StringBuilder yaml = new StringBuilder("t:\n  on: [" + String.join(", ", events) + "]\n");
       fields.forEach((key, value) -> yaml.append("  ").append(key).append(": ").append(value).append('\n'));
       yaml.append("  actions:\n    - type: broadcast\n      message: hi\n");
@@ -432,6 +440,10 @@ public class M13F5Check {
 
       if (registry.hasCapability(events, TriggerEventRegistry.Capability.SCHEDULE)) {
          fields.put("at", "[\"09:00\"]");
+      }
+
+      if (registry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS)) {
+         fields.put("conditions", "[{permission: vc.x}]");
       }
 
       fields.putAll(extra);

@@ -58,6 +58,11 @@ public enum TriggerType {
     * weekdays. Checked about once a second; a run happens when the clock enters a matching minute while the proxy runs.
     */
    SCHEDULE("schedule"),
+   /**
+    * Not an event: runs for a player who is online each time the trigger's conditions become true for them (or are
+    * already true when they join). Looked at about once a second. It needs conditions and is listed alone in 'on'.
+    */
+   CONDITIONS_MET("conditions_met"),
    /** Not an event: the trigger is started by another trigger ('then' or 'run_trigger'). */
    CHAIN("chain"),
    /** M33b: LuckPerms added a group to an online player (directly; %luckperms_changed_group% is the group). Needs LuckPerms. */

@@ -53,7 +53,11 @@ public final class TriggerEventRegistry {
       /** M17F.2: a player's answer to a resource pack; 'pack_status' applies. */
       RESOURCE_PACK,
       /** M17i: the event can be stopped by a trigger with 'cancel: true'. */
-      CANCELLABLE
+      CANCELLABLE,
+      /** M37: no other event can be listed with it. */
+      STANDALONE,
+      /** M37: the trigger needs at least one entry in 'conditions'. */
+      NEEDS_CONDITIONS
    }
 
    /**
@@ -353,6 +357,9 @@ public final class TriggerEventRegistry {
          this.add(Event.of("schedule", TriggerType.SCHEDULE, ExecutionContext.PROXY, Capability.SCHEDULE, Capability.EVENT_SOURCE)
             .shown("At set times", "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", timer)
             .withExample("restart-warning:\n  on: schedule\n  at: \"03:55\"\n  days: [mon, thu]\n  actions:\n    - type: broadcast\n      message: \"<red>The network restarts in 5 minutes.\""));
+         this.add(Event.of("conditions_met", TriggerType.CONDITIONS_MET, player, Capability.STANDALONE, Capability.NEEDS_CONDITIONS, Capability.EVENT_SOURCE)
+            .shown("Its conditions become true", "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.", "No event of its own")
+            .withExample("arena-rules:\n  on: conditions_met\n  cooldown: 10m\n  conditions:\n    - server: arena\n    - not:\n        - permission: network.rules.read\n  actions:\n    - type: actionbar\n      message: \"<aqua>Type /rules to read the arena rules\""));
          this.add(Event.of("chain", TriggerType.CHAIN, player, Capability.CHAIN_TARGET, Capability.AUTH_METHOD_VALUE)
             .shown("Only when another trigger starts it", "Never fires by itself; another trigger starts it with 'After it runs' or a run_trigger action.", called)
             .withExample("welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome\"\n  then: [show-rules]\nshow-rules:\n  on: chain\n  actions:\n    - type: message\n      message: \"<white>Please read the rules with /rules.\""));
@@ -493,13 +500,21 @@ public final class TriggerEventRegistry {
 
    /**
     * Resolves a selected event set into one explicit context, or names what contradicts: a proxy-wide trigger listens
-    * to exactly one event, and an event with a fixed proxy context cannot be forced to {@code scope: player}.
+    * to exactly one event, a standalone event has no other beside it, and an event with a fixed proxy context cannot be
+    * forced to {@code scope: player}.
     */
    public Resolution resolve(Set<String> ids, String scope) {
       List<Conflict> conflicts = new ArrayList<>();
       boolean proxyWide = this.isProxyWide(ids, scope);
       if (proxyWide && ids.size() > 1) {
          conflicts.add(new Conflict("on", com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEvents.proxyOneEvent", "events", String.join(", ", new LinkedHashSet<>(ids)))));
+      }
+
+      if (!proxyWide && ids.size() > 1) {
+         List<String> alone = this.withCapability(ids, Capability.STANDALONE);
+         if (!alone.isEmpty()) {
+            conflicts.add(new Conflict("on", com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEvents.standaloneEvent", "event", alone.get(0))));
+         }
       }
 
       if (this.hasFixedProxyContext(ids) && "player".equalsIgnoreCase(String.valueOf(scope).trim())) {

@@ -99,6 +99,7 @@ triggers:
 | `external_auth_success` | Another login plugin reported a login through `/velocityconduit auth` (see below) |
 | `interval` | Repeats according to `every`: per player by default, or once for the whole proxy with `scope: proxy` (see below) |
 | `schedule` | Runs at fixed times of day (`at`, `days`, `timezone`), once for the whole proxy (see below) |
+| `conditions_met` | No event of its own: each time the trigger's `conditions` become true for an online player (see below) |
 | `chain` | Runs only when called by another trigger (see below) |
 
 Additional trigger placeholders: `%previous_server%` (empty when the player just joined the proxy), `%trigger%` (the event that activated it, e.g. `join`, `interval`, `schedule`), `%first_join%` (`true`/`false`), `%auth_method%` (only for the login events; empty for other events).
@@ -236,6 +237,33 @@ triggers:
 - Reloads that change `every` or remove a trigger take effect within one second; newly added triggers start counting from the reload.
 - This trigger runs **once per player**, so a `broadcast` inside it sends N times to N players. For one server-wide message, use `scope: proxy` below; for a personalized message per player, use `message` or `actionbar`.
 - With login plugins that hold players in a waiting server (limbo), the trigger also runs for players who have not logged in yet; add a `server` condition to restrict it.
+
+### `on: conditions_met`, the blank event
+
+Nothing happens to start this trigger: its own `conditions` decide when it runs. (From 1.9.1.)
+
+```yaml
+triggers:
+  arena-rules:
+    on: conditions_met             # always alone, never in a list with another event
+    conditions:                    # required, at least one
+      - server: arena
+      - not:
+          - permission: network.rules.read
+    cooldown: 10m                  # optional, like once and max_times
+    actions:
+      - type: actionbar
+        message: "<aqua>Type /rules to read the arena rules"
+```
+
+- It runs **once each time all the conditions become true** for a player, and again only after at least one of them was false in between. Conditions that are already true when the player joins count as having become true.
+- The conditions are looked at about once a second, for players who are online and on a server. A change that comes and goes within a second can be missed.
+- `once`, `max_times` and `cooldown` apply to each run. A run they refuse is not made up for later: the conditions have to become false and true again.
+- What was true is remembered in memory, per player and trigger. A `reload` keeps it, so it does not run anything again; a trigger that was added, renamed or switched on by the reload is looked at for the first time, and runs for each online player whose conditions are true. Leaving the network or restarting the proxy forgets it.
+- `first_join: true` holds during the whole first visit. `auth_method` has no value here and never matches. `chance` is drawn again on every look, so it comes true sooner or later; loading warns about it.
+- Without `conditions`, or together with another event, the trigger is an error and is not loaded. `%trigger%` is `conditions_met`; `then` and `run_trigger` work as usual.
+- With login plugins that hold players in a waiting server (limbo), players who have not logged in yet are looked at too; add a `server` condition to leave them out.
+- `on: interval` with conditions is the other choice: it runs again and again for as long as they are true.
 
 ### Proxy-wide triggers: `scope: proxy` and `on: schedule`
 

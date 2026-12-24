@@ -227,13 +227,5 @@ plan names each definition's type and problems in the reader's language, and the
 - Drag to reorder actions (today: the arrows).
 - A side-by-side YAML view of the definition being edited.
 - The same redesign for Backups.
-- **A blank event** (asked for by the owner on 2026-12-23, out of scope for M36). A trigger without an event of its own:
-  only its *Per-player limits* (`once`, `max_times`, `cooldown`) and *Only when* (`conditions`) decide whether it runs
-  for a player.
-  - It stands alone: it cannot be listed together with another event, in YAML, in Weditor or in the chat editor. It has
-    no event details and no timing.
-  - Why not here: today `on` must name at least one event, so this is new vocabulary for the parser, the runtime, both
-    editors, the dry run and the documents.
-  - To decide first: what makes the plugin look at the conditions (a fixed pace, or a change in what they ask about),
-    whether the trigger runs again while they stay true, and whether it may have no condition at all.
-  - The nearest thing today is `on: interval`, which looks at the same limits and conditions each time `every` has passed.
+- **A blank event** (asked for by the owner on 2026-12-23, out of scope for M36): planned for 1.9.1 as `on: conditions_met`,
+  see [M37](M37_BLANK_EVENT_SCOPE.md).

@@ -54,6 +54,12 @@ import java.util.function.LongSupplier;
  * and does not make up for the missed runs, and a reload that changes or removes a trigger needs no rescheduling,
  * because the live set is read on every tick. Every run is the root of its own chain, like an event.
  *
+ * <p><b>conditions_met.</b> A trigger with 'on: conditions_met' has no event: {@link #tick} looks at its conditions for
+ * each player who is online and on a server, and runs it when they became true since the last look. What was true is
+ * remembered per player and trigger, in memory, from the moment they join: conditions that are true at the first look
+ * count as having become true. A reload keeps what is remembered, so it does not run a trigger again; a trigger the
+ * reload added is looked at for the first time. A run that the limits refuse is not made up for later.
+ *
  * <p><b>Triggers without a player.</b> A trigger with 'on: schedule', or 'on: interval' with 'scope: proxy', runs for
  * the proxy: it has no player, so no conditions, no per-player limits and no chain, and only actions that need nothing
  * from a player (broadcast, console_command, delay). {@link #tick} also drives them. An interval of this kind runs once
@@ -112,6 +118,13 @@ public final class TriggerManager {
    private final RunHistory history;
    /** Interval timers per player: trigger key to {next run, every}. */
    private final Map<UUID, Map<String, long[]>> intervals = new ConcurrentHashMap<>();
+   /**
+    * M37: for each player on the proxy, whether the conditions of each conditions_met trigger held at the last look. The
+    * player's entry is made once their join has been handled, so first_join and last_seen already have their answer.
+    */
+   private final Map<UUID, Map<String, Boolean>> conditionsHeld = new ConcurrentHashMap<>();
+   /** M37: the conditions_met triggers whose conditions threw at the last look; said once, not every second. */
+   private final Set<String> conditionsBroken = ConcurrentHashMap.newKeySet();
    /** Timers of the interval triggers that run for the proxy: trigger key to {next run, every}. */
    private final Map<String, long[]> proxyTimers = new ConcurrentHashMap<>();
    /** The last minute (epoch minutes) each schedule trigger has looked at; a run needs the minute to change. */
@@ -323,6 +336,7 @@ public final class TriggerManager {
 
             this.fire(TriggerType.JOIN, player, null, first);
             this.startIntervals(player);
+            this.conditionsHeld.put(player.getUniqueId(), new ConcurrentHashMap<>());
             // M17i: on an online-mode proxy Mojang has already checked the account; the option makes that the login
             if (this.onlineModeAuth.getAsBoolean() && onlineMode(player)) {
                this.authenticated(player, TriggerType.ONLINE_MODE_AUTH_SUCCESS, "premium", null);
@@ -345,6 +359,7 @@ public final class TriggerManager {
          this.pendingAuth.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
          this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
          this.intervals.remove(player.getUniqueId());
+         this.conditionsHeld.remove(player.getUniqueId());
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
@@ -738,6 +753,11 @@ public final class TriggerManager {
          return new Decision(Refusal.CONDITIONS, Text.of("runtime.history.skipped.conditions", "condition", failed));
       }
 
+      return this.limits(trigger, player);
+   }
+
+   /** The second half of {@link #evaluate}: claims a run under the trigger's limits. @return null when it may start */
+   private Decision limits(Trigger trigger, Player player) {
       if (trigger.limited() && !this.store.tryClaim(player.getUniqueId(), trigger.stateKey(), trigger.cooldownMillis(), trigger.maxTimes())) {
          int runs = this.store.runCount(player.getUniqueId(), trigger.stateKey());
          if (trigger.maxTimes() > 0 && runs >= trigger.maxTimes()) {
@@ -871,14 +891,15 @@ public final class TriggerManager {
    }
 
    /**
-    * One tick of the interval clock: runs every interval trigger that is due for a player who is online and on a
-    * server. A player or trigger the timers do not know yet (a reload added the trigger) starts counting from now.
+    * One tick of the interval clock: runs every schedule, every conditions_met trigger whose conditions became true, and
+    * every interval trigger that is due for a player who is online and on a server. A player or trigger the timers do not know yet (a reload added the trigger) starts counting from now.
     * Never throws.
     */
    public void tick(Collection<? extends Player> players, long now) {
       Live current = this.live;
       List<Player> online = new ArrayList<>(players);
       this.tickProxyWide(current, now, online.size());
+      this.tickConditions(current, online);
 
       try {
          List<Trigger> list = current.set().playerIntervals();
@@ -942,7 +963,7 @@ public final class TriggerManager {
       try {
          Map<String, String> variables = Map.of("trigger", TriggerType.INTERVAL.id, "first_join", "false", "previous_server", "", "auth_method", "");
          ExecutionContext context = new ExecutionContext(player, variables::get);
-         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(server), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
+         ConditionContext conditions = this.onlineContext(player, server, false);
          if (!this.admitted(trigger, player, conditions, TriggerType.INTERVAL.id)) {
             return;
          }
@@ -962,6 +983,93 @@ public final class TriggerManager {
    }
 
    // ---------------------------------------------------------------- triggers without a player
+
+   /** What a player's conditions can look at between two events. */
+   private ConditionContext onlineContext(Player player, String server, boolean firstJoin) {
+      return new ConditionContext(player.getUsername(), lower(server), null, firstJoin, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
+   }
+
+   // ---------------------------------------------------------------- conditions_met
+
+   /** Looks at the conditions of every conditions_met trigger for every player who has joined. Never throws. */
+   private void tickConditions(Live current, List<Player> online) {
+      try {
+         List<Trigger> list = current.set().get(TriggerType.CONDITIONS_MET);
+         Set<String> keys = new java.util.HashSet<>();
+         for (Trigger trigger : list) {
+            keys.add(trigger.stateKey());
+         }
+
+         // a trigger that is gone, disabled or no longer waits for its conditions is forgotten, so it starts anew later
+         this.conditionsBroken.retainAll(keys);
+         this.conditionsHeld.values().forEach(held -> held.keySet().retainAll(keys));
+         if (list.isEmpty()) {
+            return;
+         }
+
+         for (Player player : online) {
+            Map<String, Boolean> held = this.conditionsHeld.get(player.getUniqueId());
+            String server = held == null || !player.isActive() ? null
+               : player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+            if (server == null) {
+               continue;
+            }
+
+            for (Trigger trigger : list) {
+               this.lookAtConditions(current, trigger, player, server, held);
+            }
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.conditionsClockFailed"), e);
+      }
+   }
+
+   private void lookAtConditions(Live current, Trigger trigger, Player player, String server, Map<String, Boolean> held) {
+      boolean first = this.firstJoinConnections.contains(player.getUniqueId());
+      ConditionContext conditions = this.onlineContext(player, server, first);
+      boolean met;
+      try {
+         met = trigger.condition().test(conditions);
+         this.conditionsBroken.remove(trigger.stateKey());
+      } catch (Exception e) {
+         if (this.conditionsBroken.add(trigger.stateKey())) {
+            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         }
+         return;
+      }
+
+      Boolean before = held.put(trigger.stateKey(), met);
+      if (met && !Boolean.TRUE.equals(before)) {
+         this.runConditionsMet(current, trigger, player, conditions, first);
+      }
+   }
+
+   private void runConditionsMet(Live current, Trigger trigger, Player player, ConditionContext conditions, boolean first) {
+      String event = TriggerType.CONDITIONS_MET.id;
+      ChainRun run = null;
+      try {
+         // the conditions were just looked at (a chance would be drawn again), so only the limits are left to ask
+         Decision refused = this.limits(trigger, player);
+         if (refused != null) {
+            this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, refused.detail());
+            return;
+         }
+
+         Map<String, String> variables = Map.of("trigger", event, "first_join", String.valueOf(first), "previous_server", "", "auth_method", "");
+         ExecutionContext context = new ExecutionContext(player, variables::get);
+         run = new ChainRun(current.chain(), trigger, conditions);
+         run.takeRun();
+         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
+         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+      } catch (StackOverflowError overflow) {
+         if (run != null) {
+            this.outOfStack(run, trigger);
+         }
+      } catch (Exception e) {
+         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
+         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+      }
+   }
 
    /** Runs the schedule triggers and the proxy-wide interval triggers that are due. Never throws. */
    private void tickProxyWide(Live current, long now, int onlinePlayers) {

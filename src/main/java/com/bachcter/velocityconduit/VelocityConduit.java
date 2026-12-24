@@ -340,7 +340,7 @@ public class VelocityConduit {
          (message, error) -> this.logger.warn(message, error)
       );
       this.proxy.getScheduler().buildTask(this, pruneTask).delay(1, TimeUnit.MINUTES).repeat(6, TimeUnit.HOURS).schedule();
-      // Drives the interval and schedule triggers: one tick a second. The live trigger set is read on every tick, so a
+      // Drives the interval, schedule and conditions_met triggers: one tick a second. The live trigger set is read on every tick, so a
       // reload needs no rescheduling; with no such trigger a tick does nothing.
       this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.tick(this.proxy.getAllPlayers())).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
       // M17i: proxy_start, now that the triggers are loaded (the plugin starts inside the proxy's own start event)

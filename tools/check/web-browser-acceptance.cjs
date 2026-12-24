@@ -179,8 +179,10 @@ waitForServer(function () { (async () => {
   check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true', 'and switches the editor to that action list');
   check(/failure|fails/i.test(await page.locator('#action-slot-help').innerText()), 'the selected action list says when it runs');
   await page.locator('#action-slot-tab-actions').click();
+  // This click was lost once on a busy computer (2026-12-24), and could not be made to fail again: say where it went.
+  await page.evaluate(() => { window.vcClicks = []; ['mousedown', 'mouseup', 'click'].forEach(type => addEventListener(type, e => window.vcClicks.push(type + ' ' + (e.target.className || e.target.id || e.target.tagName) + ' @' + Math.round(scrollY)), { capture: true })); });
   await page.locator('#stage-when .stage-head').click();
-  check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too');
+  check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too', await page.evaluate(() => window.vcClicks.slice(0, 3).join(' | ')));
   await page.locator('#stage-when .stage-head').click();
   // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs and Links, and the first is shown
   check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allTextContents()) === '["What it does","Try it","Recent runs","Links"]'
@@ -2288,6 +2290,30 @@ waitForServer(function () { (async () => {
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
 
+    // M37: the blank event stands alone and needs a condition; swapped in and out again through its chip
+    await gp.locator('#trigger-event-chips .event-chip[data-event="join"] .event-chip-pick').click();
+    await gp.fill('#trigger-event-search', 'blank');
+    const blankRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
+    check(blankRows.join() === 'conditions_met', 'M37: searching "blank" finds the blank event', blankRows.join(','));
+    await gp.click('label[for="trigger-event-conditions_met"]');
+    await gp.waitForTimeout(1500);
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="conditions_met"]');
+    const blank = await gp.evaluate(() => {
+      const only = Array.from(document.querySelectorAll('#detail details.trigger-settings-advanced')).find(d => d.getAttribute('data-flow-group') === 'Only when');
+      const boxes = Array.from(document.querySelectorAll('#trigger-events input[type=checkbox]'));
+      return { note: document.getElementById('trigger-events-any').innerText, open: only.open, title: only.querySelector('summary').innerText, says: only.querySelector('.trigger-condition-summary').innerText,
+        free: boxes.filter(b => !b.disabled).map(b => b.value), groups: Array.from(document.querySelectorAll('#detail [data-flow-group]')).filter(g => g.offsetParent).map(g => g.getAttribute('data-flow-group')) };
+    });
+    check(/become true/.test(blank.note) && blank.open && !/optional/i.test(blank.title), 'M37: with the blank event a note says when it runs, and Only when is open and not optional', JSON.stringify(blank));
+    // on-join got its condition from the condition editor's checks above; after-welcome has none
+    check(/^Runs only if /.test(blank.says), 'M37: the condition it already had stays and is summed up as before', blank.says);
+    check(blank.free.join() === 'conditions_met' && await gp.locator('#trigger-events-toggle').isHidden(), 'M37: every other event is locked beside it, and "Add event" is not offered', blank.free.join(','));
+    check(blank.groups.indexOf('Timing') < 0 && blank.groups.indexOf('Event details') < 0 && blank.groups.indexOf('Per-player limits') >= 0, 'M37: it has the per-player limits, no event details and no timing', blank.groups.join(','));
+    await gp.locator('#trigger-event-chips .event-chip[data-event="conditions_met"] .event-chip-pick').click();
+    await gp.click('label[for="trigger-event-join"]');
+    await gp.waitForTimeout(1500);
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
+
     await gp.click('#trigger-events-toggle');
     check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search',
       'M17g B: "Add event" opens the list and puts the cursor in the search box');
@@ -2306,7 +2332,7 @@ waitForServer(function () { (async () => {
     check(await gp.locator('.event-row[data-event="schedule"]').isHidden() && await gp.locator('#trigger-event-schedule').isDisabled(),
       'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
     const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
-    check(/^3 events run once for the whole proxy/.test(lockedNote) && /A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and why', lockedNote);
+    check(/^4 events cannot be combined with A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and beside what', lockedNote);
     // The bar sits under the search, outside (above) the scrolling list, with a real button that says how many: as a
     // small "Show" link after the note at the end of the list it was easy to miss.
     const lockedBar = () => gp.evaluate(() => {
@@ -2318,7 +2344,7 @@ waitForServer(function () { (async () => {
         bordered: !!button && getComputedStyle(button).borderTopStyle === 'solid' && getComputedStyle(button).textDecorationLine === 'none' };
     });
     const barShut = await lockedBar();
-    check(barShut.outside && barShut.above && barShut.label === 'Show them (3)' && barShut.expanded === 'false' && barShut.bordered,
+    check(barShut.outside && barShut.above && barShut.label === 'Show them (4)' && barShut.expanded === 'false' && barShut.bordered,
       'the hidden events sit behind a bar above the list, with a button that says how many', JSON.stringify(barShut));
     await gp.click('.event-show-locked');
     const barOpen = await lockedBar();
@@ -2439,6 +2465,25 @@ waitForServer(function () { (async () => {
     const overflow = await gp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const searchBox = await gp.locator('#trigger-event-search').boundingBox();
     check(overflow <= 0 && searchBox && searchBox.x >= 0 && searchBox.x + searchBox.width <= 390, 'M17g: on a phone the open list and its search box fit the screen', 'overflow ' + overflow);
+    // M37: a trigger without any condition, whose Only when was folded away by hand before the blank event was picked
+    await gp.setViewportSize({ width: 1280, height: 900 });
+    await toList(gp);
+    await gp.locator('#list').getByText('after-welcome', { exact: true }).first().click();
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="chain"]');
+    const onlyWhen = gp.locator('details[data-flow-group="Only when"]');
+    await onlyWhen.locator('> summary').click();
+    await onlyWhen.locator('> summary').click();
+    await gp.locator('#trigger-event-chips .event-chip[data-event="chain"] .event-chip-pick').click();
+    await gp.click('label[for="trigger-event-conditions_met"]');
+    // the changes to on-join are still a draft: this definition asks for it first
+    await gp.locator('.draft-switch-dialog button', { hasText: 'Discard and continue' }).click({ timeout: 8000 });
+    await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="conditions_met"]');
+    await gp.waitForTimeout(1500);
+    const needed = await gp.locator('#trigger-field-conditions .trigger-condition-summary').textContent();
+    check(await onlyWhen.evaluate(d => d.open) && /needs at least one/.test(needed), 'M37: without a condition, Only when opens even if it was folded, and says one is needed', needed);
+    await gp.locator('#trigger-event-chips .event-chip[data-event="conditions_met"] .event-chip-pick').click();
+    await gp.click('label[for="trigger-event-chain"]');
+    await gp.waitForTimeout(1500);
     await gctx.close();
   }
 

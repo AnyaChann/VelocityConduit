@@ -2559,6 +2559,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .event-card[data-event="auth_success"] .event-card-icon::before { --ic: var(--ic-shield); }
 .event-card[data-event="interval"] .event-card-icon::before { --ic: var(--ic-repeat); }
 .event-card[data-event="schedule"] .event-card-icon::before { --ic: var(--ic-calendar); }
+.event-card[data-event="conditions_met"] .event-card-icon::before { --ic: var(--ic-filter); }
 .event-card[data-event="chain"] .event-card-icon::before { --ic: var(--ic-link); }
 /* The command type picker (editors.js commandTypePicker): the event picker's chip, floating list and cards. A card holds
    a button (the choice) and the Wiki link beside it, since a link cannot sit inside a button; the current type is
@@ -2633,6 +2634,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .flow-icon[data-event="disconnect"]::before { --ic: var(--ic-logout); }
 .flow-icon[data-event="auth_success"]::before { --ic: var(--ic-shield); }
 .flow-icon[data-event="interval"]::before { --ic: var(--ic-repeat); }
+.flow-icon[data-event="conditions_met"]::before { --ic: var(--ic-filter); }
 .flow-icon[data-event="schedule"]::before { --ic: var(--ic-calendar); }
 .flow-icon[data-event="chain"]::before { --ic: var(--ic-link); }
 .stages { display: grid; margin: 18px 0 0; }
@@ -3251,6 +3253,7 @@ html, body { overflow-x: clip; }
 .event-chip[data-event="disconnect"] .event-card-icon::before { --ic: var(--ic-logout); }
 .event-chip[data-event="auth_success"] .event-card-icon::before { --ic: var(--ic-shield); }
 .event-chip[data-event="interval"] .event-card-icon::before { --ic: var(--ic-repeat); }
+.event-chip[data-event="conditions_met"] .event-card-icon::before { --ic: var(--ic-filter); }
 .event-chip[data-event="schedule"] .event-card-icon::before { --ic: var(--ic-calendar); }
 .event-chip[data-event="chain"] .event-card-icon::before { --ic: var(--ic-link); }
 .event-card[data-event="kicked"] .event-card-icon::before, .event-chip[data-event="kicked"] .event-card-icon::before { --ic: var(--ic-alert); }

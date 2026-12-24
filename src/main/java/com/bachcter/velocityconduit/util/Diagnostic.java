@@ -162,6 +162,8 @@ public record Diagnostic(
       public static final String TRIGGER_PER_PLAYER_FIELD = "trigger.per_player_field";
       public static final String TRIGGER_THEN_REQUIRES_PLAYER = "trigger.then_requires_player";
       public static final String TRIGGER_PROXY_SINGLE_EVENT = "trigger.proxy_single_event";
+      public static final String TRIGGER_STANDALONE_EVENT = "trigger.standalone_event";
+      public static final String TRIGGER_MISSING_CONDITIONS = "trigger.missing_conditions";
 
       // Schedule fields
       public static final String SCHEDULE_MISSING_AT = "schedule.missing_at";
