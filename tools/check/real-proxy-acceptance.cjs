@@ -26,6 +26,8 @@
 //   vanish    M38c: SayanVanish from Modrinth: hidden and shown by its proxy command, one event per change, and a
 //             "left the network" message that keeps quiet about a hidden player
 //   tab       M38c: TAB from Modrinth: this plugin's placeholders in TAB's header, also after /tab reload
+//   state     M40f: the players' state through an upgrade and back: 1.10.1 as released, this build, killed in between,
+//             1.10.1 again, this build again; nobody gets a once-only trigger twice or is new a second time
 //   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
 //             the next new player is greeted; also needs playwright, with its Chromium
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
@@ -41,7 +43,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|presets]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -64,7 +66,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'presets', 'pictures', 'cost'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'pictures', 'cost'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -90,6 +92,9 @@ const LIMBO_SHA256 = '5d821d704271022dff02db6480be35852b071454677c5002a6bc2f022c
 // NuVotifier is not on Modrinth: the 2.7.3 release asset, its checksum taken on 2026-12-24 (none is published)
 const NUVOTIFIER_URL = 'https://github.com/NuVotifier/NuVotifier/releases/download/v2.7.3/nuvotifier.jar';
 const NUVOTIFIER_SHA256 = '5fe5457e9ba7989dc9446f522a690e4e877236ba2fc5e90ed66fad33d3c69f39';
+// the last release that keeps its players in state.json alone; the checksum is the one GitHub lists for the asset
+const JSON_RELEASE_URL = 'https://github.com/AnyaChann/VelocityConduit/releases/download/v1.10.1/velocity-conduit-1.10.1.jar';
+const JSON_RELEASE_SHA256 = 'f6c2063472b5dde4f5e778ea2de0b9ddfa22782a3e294188a710405e3d60e045';
 const EXAMPLE_JAR = path.join(PROJECT, 'tools', 'example-addon', 'target', 'conduit-example-1.0.0.jar');
 const BOT = 'CB' + String(Date.now()).slice(-8);
 
@@ -227,9 +232,13 @@ function start(name, cwd, args, logFile, stopCommand = 'end') {
     proc.send(cmd);
     const end = Date.now() + 30000;
     while (!proc.exited && Date.now() < end) await sleep(200);
-    if (proc.exited) return;
+    if (!proc.exited) await proc.kill();
+  };
+  /** Ends it without a word, as a crash or a power cut does. */
+  proc.kill = async () => {
     if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
     else child.kill('SIGKILL');
+    for (const end = Date.now() + 10000; !proc.exited && Date.now() < end;) await sleep(100);
   };
   console.log(`-- started ${name}`);
   return proc;
@@ -1217,6 +1226,85 @@ async function tabScenario(plugin, procs) {
   check(!/TAB: a call failed|Integration TAB/.test(proxy.text), 'no error while working with TAB');
 }
 
+// ---- scenario: the players' state through an upgrade and back (M40f) ------------------------------------------------------
+
+const STATE_TRIGGERS = 'triggers:\n' + [['first', 'on: first_join'], ['once', 'on: join\n    once: true'], ['cooldown', 'on: join\n    cooldown: 1h'], ['every', 'on: join']]
+  .map(([name, when]) => `  st-${name}:\n    ${when}\n    actions:\n      - type: message\n        message: "st ${name}"\n`).join('');
+
+async function stateScenario(plugin, procs) {
+  fs.mkdirSync(CACHE, { recursive: true });
+  const released = await download(JSON_RELEASE_URL, path.join(CACHE, 'velocity-conduit-1.10.1-released.jar'), JSON_RELEASE_SHA256);
+  await prepareProxy([released]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'state.yml'), STATE_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const internal = path.join(DATA, '.internal');
+  const files = () => fs.readdirSync(internal).filter((name) => name.startsWith('state') || name === 'native').sort().join(' ');
+  const copy = () => JSON.parse(fs.readFileSync(path.join(internal, 'state.json'), 'utf8'));
+  const names = () => Object.values(copy().players).map((player) => player.name).sort().join(' ');
+  const [anna, ben, cleo] = ['A', 'B', 'C'].map((letter) => letter + BOT);
+
+  const run = async (label, jar, log) => {
+    for (const name of fs.readdirSync(path.join(PROXY, 'plugins'))) if (name.endsWith('.jar')) fs.rmSync(path.join(PROXY, 'plugins', name));
+    fs.copyFileSync(jar, path.join(PROXY, 'plugins', path.basename(jar)));
+    const proxy = startProxy(log);
+    procs.push(proxy);
+    check(!!(await proxy.waitFor(DONE, 120000)), `${label}: Velocity starts`);
+    console.log('   about the state:\n' + linesAbout(proxy.text, /state\.(?:json|db)|restricted|native access/i));
+    return proxy;
+  };
+  const joins = async (label, username, expected) => {
+    const seen = await visit(label, { username, script: () => sleep(3000) });
+    const told = starting(seen.chat, 'st ').map((m) => m.slice(3)).sort().join(' ');
+    check(seen.joined && told === expected, `${label}: ${expected === 'every' ? 'nothing a second time' : 'everything a new player gets'}`, seen.problem || told);
+  };
+  const isNew = 'cooldown every first once';
+  const quiet = (proxy, label) => check(!/Exception|ERROR|\bat com\.bachcter/.test(proxy.text), `${label}: no error in the log`);
+
+  let proxy = await run('1.10.1', released, 'state-1-released.log');
+  await joins('1.10.1, first visit', anna, isNew);
+  await joins('1.10.1, second visit', anna, 'every');
+  await proxy.stop();
+  check(files() === 'state.json' && names() === anna, '1.10.1 leaves the player in state.json', files());
+
+  proxy = await run('this build', plugin.jar, 'state-2-taken-over.log');
+  check(/1 player moved from state\.json into state\.db/.test(proxy.text), 'this build moves the player into the database and says so');
+  const warned = /WARNING: .*SqliteLibrary/.test(proxy.text);
+  console.log(`   Java ${warned ? 'warns' : 'does not warn'} about the native library on Velocity ${VELOCITY_VERSION}`);
+  check(!warned || VELOCITY_VERSION.startsWith('3.'), 'Velocity 4 lets the native library run without a warning from Java');
+  await joins('after the upgrade', anna, 'every');
+  await joins('after the upgrade, a new player', ben, isNew);
+  await sleep(3000); // changes are saved two seconds later
+  quiet(proxy, 'this build');
+  await proxy.kill();
+  check(/state\.db-wal/.test(files()), 'the proxy is killed, with saved changes still in the log beside the database', files());
+
+  proxy = await run('after the kill', plugin.jar, 'state-3-after-kill.log');
+  await joins('after the kill, the old player', anna, 'every');
+  await joins('after the kill, the new player', ben, 'every');
+  const forgot = await consoleCommand(proxy, `velocityconduit state forget ${ben}`);
+  check(forgot.includes(`Forgot ${ben}`), 'state forget finds an offline player by name');
+  await joins('forgotten', ben, isNew);
+  quiet(proxy, 'after the kill');
+  await proxy.stop();
+  check(files() === 'native state.db state.json' && copy().copy_of === 'state.db' && names() === `${anna} ${ben}`, 'a normal stop leaves the database and a full copy in state.json', files());
+
+  proxy = await run('back to 1.10.1', released, 'state-4-released-again.log');
+  await joins('back to 1.10.1, the first player', anna, 'every');
+  await joins('back to 1.10.1, the second', ben, 'every');
+  await joins('back to 1.10.1, a new one', cleo, isNew);
+  quiet(proxy, 'back to 1.10.1');
+  await proxy.stop();
+
+  proxy = await run('this build again', plugin.jar, 'state-5-taken-over-again.log');
+  check(/state\.json was changed while state\.db was not in use: 3 players taken over/.test(proxy.text), 'what 1.10.1 wrote meanwhile is taken over');
+  for (const player of [anna, ben, cleo]) await joins(`this build again, ${player[0]}`, player, 'every');
+  quiet(proxy, 'this build again');
+  await proxy.stop();
+  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}`, 'one database, one copy, nothing left over', files());
+  check(fs.readdirSync(path.join(internal, 'native')).length === 1, 'the native library was unpacked once', fs.readdirSync(path.join(internal, 'native')).join(' '));
+}
+
 // ---- scenario: from an empty proxy to a greeting in game, with a preset (M38) -------------------------------------------
 
 /** One preset added in Weditor by a person who only fills in its three answers. Resolves with what went wrong, or ''. */
@@ -1644,6 +1732,8 @@ function quietVisit(username) {
       await vanishScenario(plugin, procs);
     } else if (SCENARIO === 'tab') {
       await tabScenario(plugin, procs);
+    } else if (SCENARIO === 'state') {
+      await stateScenario(plugin, procs);
     } else if (SCENARIO === 'presets') {
       await presetsScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {

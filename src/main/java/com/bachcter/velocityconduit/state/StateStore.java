@@ -76,7 +76,6 @@ public interface StateStore {
     */
    int prune(long cutoffMillis, Predicate<UUID> online);
 
-   /** Writes pending changes to disk now (blocking). A no-op when nothing changed. */
    /** M17F: a player's variable, or null when it is not set (or the store keeps none). */
    default String var(UUID id, String name) {
       return null;
@@ -92,6 +91,15 @@ public interface StateStore {
       return new PlayerVars.Change(false, null, java.util.Map.of(), com.bachcter.velocityconduit.i18n.Text.of("diag.playerVars.unavailable"));
    }
 
+   /**
+    * False while the stored state cannot be read. Until it can, nobody counts as new, a trigger with a limit does not
+    * run and a variable cannot be changed.
+    */
+   default boolean available() {
+      return true;
+   }
+
+   /** Writes pending changes to disk now (blocking). A no-op when nothing changed. */
    void flush();
 
    /** Final flush; no further background writes are scheduled afterwards. */

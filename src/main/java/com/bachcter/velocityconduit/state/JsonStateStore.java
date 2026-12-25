@@ -1,85 +1,48 @@
 package com.bachcter.velocityconduit.state;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.i18n.Messages;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
- * {@link StateStore} kept in memory and mirrored to one JSON file:
- * <pre>
- * { "version": 2,
- *   "players": { "&lt;uuid&gt;": { "first": &lt;epoch millis&gt;, "last": &lt;epoch millis&gt;, "name": "&lt;last known name, optional&gt;",
- *                              "triggers": { "&lt;name&gt;": { "count": 2, "last": &lt;epoch millis&gt; } },
- *                              "vars": { "&lt;name&gt;": "&lt;text&gt;" } } } }
- * </pre>
- * Version 1 files ({@code "seen": { "<uuid>": <first seen> }}) are still read; the old file is copied to
- * {@code state.json.v1-backup} once, because older plugin versions cannot read version 2.
+ * A {@link StateStore} with every player in memory and one JSON file ({@link StateJson}). It was the only one up to 1.10
+ * and is what the plugin falls back on where the database cannot be used ({@link StateFiles}).
  *
  * <ul>
- *   <li>Reads never touch the disk; every change is a single atomic map operation on one player.
- *   <li>Writes are debounced and run on the scheduler (the proxy's async pool), not on an event thread.
- *   <li>Each write goes to a temporary file that then replaces the real one, so a crash cannot leave half a file.
- *   <li>An unreadable file is moved aside (never deleted) and the store starts empty, with a loud error.
+ *   <li>Reads never touch the disk. Every save writes the whole file, so the larger it is, the less often that happens.
+ *   <li>A damaged file is moved aside (never deleted), with a loud error; what could still be read from it is kept.
+ *   <li>A file that cannot be read right now (in use, no access, not enough memory) is <em>not</em> damaged: it is left
+ *       alone, nothing is saved over it, and until the next start the state counts as unreadable.
  * </ul>
  */
-public final class JsonStateStore implements StateStore {
-   /** After the first change, wait this long so a burst of joins results in one write. */
-   static final long FLUSH_DELAY_MILLIS = 2000L;
-   private static final int VERSION = 2;
+public final class JsonStateStore extends AbstractStateStore {
    private static final String WARNING =
       "WARNING: This file is managed automatically by VelocityConduit. Do not edit, rename, or delete it manually " +
       "unless you understand the format and consequences. Use /velocityconduit state reset or /velocityconduit " +
       "state forget to manage trigger/player state.";
-   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-   /** How often a trigger ran for one player, and when it last did. */
-   private record Run(int count, long last) {
-   }
-
-   /** Immutable, so a write can read a snapshot while a change replaces the entry. The name may be null. */
-   /** @param vars M17F: the player's variables (an optional key in the file: older versions ignore it) */
-   private record PlayerState(long first, long last, String name, Map<String, Run> runs, Map<String, String> vars) {
-      PlayerState(long first, long last, String name, Map<String, Run> runs) {
-         this(first, last, name, runs, Map.of());
-      }
-
-   }
+   /** Saving takes at most this share of the time: a file that needs one second is written every 20 seconds. */
+   private static final int REST_PER_SAVE = 20;
 
    private final Path file;
-   private final ActionSequence.Scheduler scheduler;
-   private final BiConsumer<String, Throwable> onError;
-   private final LongSupplier clock;
    private final Map<UUID, PlayerState> players = new ConcurrentHashMap<>();
-   private final AtomicBoolean dirty = new AtomicBoolean();
-   private final AtomicBoolean flushScheduled = new AtomicBoolean();
-   private final Object writeLock = new Object();
-   private volatile boolean closed;
+   private volatile boolean unreadable;
+   private volatile long lastSaveMillis;
 
    private JsonStateStore(Path file, ActionSequence.Scheduler scheduler, BiConsumer<String, Throwable> onError, LongSupplier clock) {
+      super(String.valueOf(file.getFileName()), scheduler, onError, clock);
       this.file = file;
-      this.scheduler = scheduler;
-      this.onError = onError;
-      this.clock = clock;
    }
 
    /** Opens the store and reads the file if there is one. Never throws; problems go to onError. */
@@ -100,167 +63,87 @@ public final class JsonStateStore implements StateStore {
       }
 
       try {
-         String text = Files.readString(this.file, StandardCharsets.UTF_8);
-         JsonObject root = JsonParser.parseString(text).getAsJsonObject();
-         if (root.has("players")) {
-            this.loadPlayers(root.getAsJsonObject("players"));
-         } else if (root.has("seen")) {
-            this.loadVersion1(root.getAsJsonObject("seen"));
-         } else {
-            throw new IllegalStateException("missing 'players' object");
+         StateJson.Found found = StateJson.read(this.file, true, this.players::put,
+            (key, e) -> this.onError.accept(Messages.server("log.state.invalidEntry", "fileName", this.file.getFileName(), "key", key), e));
+         if (found.damage() != null) {
+            moveAside(this.file, found, this.onError);
+         } else if (found.version() == 1) {
+            keepVersion1(this.file, this.onError);
          }
-         // Upgrade existing state files with the embedded warning without changing their player data.
-         if (!root.has("_warning")) {
-            this.markDirty();
+
+         // an older file gains the warning, or its new form, without any other change
+         if (found.damage() != null && found.players() > 0 || found.damage() == null && (found.version() == 1 || !found.warned())) {
+            this.changed();
          }
-      } catch (Exception e) {
+      } catch (IOException | OutOfMemoryError e) {
          this.players.clear();
-         this.moveAside(e);
+         this.unreadable = true;
+         this.onError.accept(Messages.server("log.state.unreadable", "fileName", this.file.getFileName(), "error", String.valueOf(e)), e);
       }
    }
 
-   private void loadPlayers(JsonObject entries) {
-      for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
-         try {
-            UUID id = UUID.fromString(entry.getKey());
-            JsonObject object = entry.getValue().getAsJsonObject();
-            long first = object.get("first").getAsLong();
-            long last = object.has("last") ? object.get("last").getAsLong() : first;
-            Map<String, Run> runs = new HashMap<>();
-            if (object.has("triggers")) {
-               for (Map.Entry<String, JsonElement> run : object.getAsJsonObject("triggers").entrySet()) {
-                  JsonObject details = run.getValue().getAsJsonObject();
-                  runs.put(run.getKey(), new Run(details.get("count").getAsInt(), details.get("last").getAsLong()));
-               }
-            }
-
-            this.players.put(id, new PlayerState(first, last, readName(object), Map.copyOf(runs), readVars(object)));
-         } catch (RuntimeException e) {
-            this.onError.accept(Messages.server("log.state.invalidEntry", "fileName", this.file.getFileName(), "key", entry.getKey()), e);
-         }
-      }
-   }
-
-   /** M17F: the optional "vars" of an entry; a bad name or value is skipped, never the whole entry. */
-   private static Map<String, String> readVars(JsonObject object) {
-      if (!object.has("vars") || !object.get("vars").isJsonObject()) {
-         return Map.of();
-      }
-
-      Map<String, String> vars = new HashMap<>();
-      for (Map.Entry<String, JsonElement> var : object.getAsJsonObject("vars").entrySet()) {
-         if (vars.size() >= PlayerVars.MAX_PER_PLAYER) {
-            break;
-         }
-
-         JsonElement value = var.getValue();
-         if (PlayerVars.validName(var.getKey()) && value.isJsonPrimitive()) {
-            String text = value.getAsString();
-            vars.put(var.getKey(), text.length() > PlayerVars.MAX_VALUE ? text.substring(0, PlayerVars.MAX_VALUE) : text);
-         }
-      }
-
-      return Map.copyOf(vars);
-   }
-
-   /** The optional "name" of an entry; a missing or odd value must not cost the whole entry. */
-   private static String readName(JsonObject object) {
-      try {
-         JsonElement element = object.get("name");
-         return element == null || element.isJsonNull() ? null : element.getAsString();
-      } catch (RuntimeException e) {
-         return null;
-      }
-   }
-
-   /** Version 1 only knew when a player was first seen; that time is also used as "last seen". */
-   private void loadVersion1(JsonObject entries) {
-      for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
-         try {
-            long first = entry.getValue().getAsLong();
-            this.players.put(UUID.fromString(entry.getKey()), new PlayerState(first, first, null, Map.of()));
-         } catch (RuntimeException e) {
-            this.onError.accept(Messages.server("log.state.invalidEntry", "fileName", this.file.getFileName(), "key", entry.getKey()), e);
-         }
-      }
-
-      Path backup = this.file.resolveSibling(this.file.getFileName() + ".v1-backup");
+   /** Older plugin versions cannot read version 2, so the file as they knew it is kept once. */
+   static void keepVersion1(Path file, BiConsumer<String, Throwable> onError) {
+      Path backup = file.resolveSibling(file.getFileName() + ".v1-backup");
       try {
          if (!Files.exists(backup)) {
-            Files.copy(this.file, backup);
+            Files.copy(file, backup);
          }
       } catch (Exception e) {
-         this.onError.accept(Messages.server("log.state.backupFailed", "fileName", backup.getFileName()), e);
+         onError.accept(Messages.server("log.state.backupFailed", "fileName", backup.getFileName()), e);
       }
-
-      this.markDirty();
    }
 
-   /** Keeps the unreadable file for inspection instead of overwriting it on the next write. */
-   private void moveAside(Exception cause) {
-      Path backup = this.file.resolveSibling(this.file.getFileName() + ".corrupt-" + System.currentTimeMillis());
+   /** Keeps a damaged file for inspection instead of overwriting it on the next save. */
+   static void moveAside(Path file, StateJson.Found found, BiConsumer<String, Throwable> onError) {
+      Path backup = file.resolveSibling(file.getFileName() + ".corrupt-" + System.currentTimeMillis());
       try {
-         Files.move(this.file, backup);
-         this.onError.accept(
-            Messages.server("log.state.movedAside", "fileName", this.file.getFileName(), "backup", backup.getFileName()),
-            cause
+         Files.move(file, backup);
+         onError.accept(
+            found.players() == 0
+               ? Messages.server("log.state.movedAside", "fileName", file.getFileName(), "backup", backup.getFileName())
+               : Messages.server("log.state.movedAsidePartly", "fileName", file.getFileName(), "backup", backup.getFileName(), "count", found.players()),
+            found.damage()
          );
       } catch (Exception moveError) {
-         this.onError.accept(Messages.server("log.state.overwrite", "fileName", this.file.getFileName()), moveError);
+         onError.accept(Messages.server("log.state.overwrite", "fileName", file.getFileName()), moveError);
       }
    }
 
-   private void markDirty() {
-      this.dirty.set(true);
-      this.scheduleFlush();
+   @Override
+   public boolean available() {
+      return !this.unreadable;
    }
 
    @Override
-   public boolean markSeen(UUID id) {
-      long now = this.clock.getAsLong();
-      boolean added = this.players.putIfAbsent(id, new PlayerState(now, now, null, Map.of())) == null;
-      if (added) {
-         this.markDirty();
+   protected PlayerState get(UUID id) {
+      this.checkReadable();
+      return this.players.get(id);
+   }
+
+   @Override
+   protected void change(UUID id, UnaryOperator<PlayerState> change) {
+      this.checkReadable();
+      boolean[] changed = {false};
+      this.players.compute(id, (key, before) -> {
+         PlayerState after = change.apply(before);
+         changed[0] = after != before;
+         return after;
+      });
+      if (changed[0]) {
+         this.changed();
       }
-
-      return added;
    }
 
-   @Override
-   public boolean hasSeen(UUID id) {
-      return this.players.containsKey(id);
+   private void checkReadable() {
+      if (this.unreadable) {
+         throw new StateException(null);
+      }
    }
 
    @Override
    public int seenCount() {
       return this.players.size();
-   }
-
-   @Override
-   public void touch(UUID id) {
-      long now = this.clock.getAsLong();
-      this.players.compute(id, (key, state) -> state == null ? new PlayerState(now, now, null, Map.of()) : new PlayerState(state.first(), now, state.name(), state.runs(), state.vars()));
-      this.markDirty();
-   }
-
-   @Override
-   public void rememberName(UUID id, String name) {
-      if (name == null || name.isBlank()) {
-         return;
-      }
-
-      boolean[] changed = {false};
-      this.players.computeIfPresent(id, (key, state) -> {
-         if (name.equals(state.name())) {
-            return state;
-         }
-
-         changed[0] = true;
-         return new PlayerState(state.first(), state.last(), name, state.runs(), state.vars());
-      });
-      if (changed[0]) {
-         this.markDirty();
-      }
    }
 
    @Override
@@ -271,8 +154,7 @@ public final class JsonStateStore implements StateStore {
 
       List<Map.Entry<UUID, PlayerState>> matches = new ArrayList<>();
       for (Map.Entry<UUID, PlayerState> entry : this.players.entrySet()) {
-         String stored = entry.getValue().name();
-         if (stored != null && stored.equalsIgnoreCase(name)) {
+         if (name.equalsIgnoreCase(entry.getValue().name())) {
             matches.add(entry);
          }
       }
@@ -282,221 +164,41 @@ public final class JsonStateStore implements StateStore {
    }
 
    @Override
-   public long lastSeen(UUID id) {
-      PlayerState state = this.players.get(id);
-      return state == null ? -1L : state.last();
-   }
-
-   @Override
-   public String var(UUID id, String name) {
-      PlayerState state = this.players.get(id);
-      return state == null ? null : state.vars().get(name);
-   }
-
-   @Override
-   public Map<String, String> vars(UUID id) {
-      PlayerState state = this.players.get(id);
-      return state == null ? Map.of() : state.vars();
-   }
-
-   @Override
-   public PlayerVars.Change changeVar(UUID id, String name, PlayerVars.Op op, String value) {
-      long now = this.clock.getAsLong();
-      PlayerVars.Change[] result = new PlayerVars.Change[1];
-      this.players.compute(id, (key, state) -> {
-         PlayerState current = state == null ? new PlayerState(now, now, null, Map.of()) : state;
-         PlayerVars.Change change = PlayerVars.apply(current.vars(), name, op, value);
-         result[0] = change;
-         if (!change.ok() || change.vars().equals(current.vars())) {
-            return state == null && !change.ok() ? null : current;
-         }
-
-         return new PlayerState(current.first(), current.last(), current.name(), current.runs(), change.vars());
-      });
-      if (result[0].ok()) {
-         this.markDirty();
-      }
-
-      return result[0];
-   }
-
-   @Override
-   public boolean tryClaim(UUID id, String trigger, long cooldownMillis, int maxTimes) {
-      long now = this.clock.getAsLong();
-      boolean[] allowed = {false};
-      this.players.compute(id, (key, state) -> {
-         PlayerState current = state == null ? new PlayerState(now, now, null, Map.of()) : state;
-         Run previous = current.runs().get(trigger);
-         int count = previous == null ? 0 : previous.count();
-         if (maxTimes > 0 && count >= maxTimes) {
-            return current;
-         }
-
-         if (cooldownMillis > 0 && previous != null && now - previous.last() < cooldownMillis) {
-            return current;
-         }
-
-         Map<String, Run> runs = new HashMap<>(current.runs());
-         runs.put(trigger, new Run(count + 1, now));
-         allowed[0] = true;
-         return new PlayerState(current.first(), current.last(), current.name(), Map.copyOf(runs), current.vars());
-      });
-      if (allowed[0]) {
-         this.markDirty();
-      }
-
-      return allowed[0];
-   }
-
-   @Override
-   public int runCount(UUID id, String trigger) {
-      PlayerState state = this.players.get(id);
-      Run run = state == null ? null : state.runs().get(trigger);
-      return run == null ? 0 : run.count();
-   }
-
-   @Override
-   public boolean resetTriggers(UUID id, String trigger) {
-      boolean[] changed = {false};
-      this.players.computeIfPresent(id, (key, state) -> {
-         if (trigger == null) {
-            if (state.runs().isEmpty()) {
-               return state;
-            }
-
-            changed[0] = true;
-            return new PlayerState(state.first(), state.last(), state.name(), Map.of(), state.vars());
-         }
-
-         if (!state.runs().containsKey(trigger)) {
-            return state;
-         }
-
-         Map<String, Run> runs = new HashMap<>(state.runs());
-         runs.remove(trigger);
-         changed[0] = true;
-         return new PlayerState(state.first(), state.last(), state.name(), Map.copyOf(runs), state.vars());
-      });
-      if (changed[0]) {
-         this.markDirty();
-      }
-
-      return changed[0];
-   }
-
-   @Override
-   public boolean forget(UUID id) {
-      boolean removed = this.players.remove(id) != null;
-      if (removed) {
-         this.markDirty();
-      }
-
-      return removed;
-   }
-
-   @Override
    public int prune(long cutoffMillis, Predicate<UUID> online) {
       int[] removed = {0};
-
       for (UUID id : this.players.keySet()) {
-         if (online.test(id)) {
-            continue;
+         if (!online.test(id)) {
+            this.players.computeIfPresent(id, (key, state) -> {
+               if (state.last() < cutoffMillis) {
+                  removed[0]++;
+                  return null;
+               }
+
+               return state;
+            });
          }
-
-         this.players.computeIfPresent(id, (key, state) -> {
-            if (state.last() < cutoffMillis) {
-               removed[0]++;
-               return null;
-            }
-
-            return state;
-         });
       }
 
       if (removed[0] > 0) {
-         this.markDirty();
+         this.changed();
       }
 
       return removed[0];
    }
 
-   private void scheduleFlush() {
-      if (!this.closed && this.flushScheduled.compareAndSet(false, true)) {
-         this.scheduler.schedule(FLUSH_DELAY_MILLIS, () -> {
-            this.flushScheduled.set(false);
-            this.flush();
-         });
-      }
+   @Override
+   protected long saveDelay() {
+      return Math.max(SAVE_DELAY_MILLIS, this.lastSaveMillis * REST_PER_SAVE);
    }
 
    @Override
-   public void flush() {
-      synchronized (this.writeLock) {
-         if (!this.dirty.compareAndSet(true, false)) {
-            return;
+   protected void save() throws Exception {
+      long start = System.nanoTime();
+      StateJson.write(this.file, null, WARNING, out -> {
+         for (Map.Entry<UUID, PlayerState> player : new TreeMap<>(this.players).entrySet()) {
+            out.accept(player.getKey(), player.getValue());
          }
-
-         try {
-            this.write(new TreeMap<>(this.players));
-         } catch (Exception e) {
-            this.dirty.set(true);
-            this.onError.accept(Messages.server("log.state.saveFailed", "fileName", this.file.getFileName()), e);
-            this.scheduleFlush();
-         }
-      }
-   }
-
-   private void write(Map<UUID, PlayerState> snapshot) throws Exception {
-      JsonObject entries = new JsonObject();
-      snapshot.forEach((id, state) -> {
-         JsonObject object = new JsonObject();
-         object.addProperty("first", state.first());
-         object.addProperty("last", state.last());
-         if (state.name() != null) {
-            object.addProperty("name", state.name());
-         }
-
-         if (!state.runs().isEmpty()) {
-            JsonObject triggers = new JsonObject();
-            new TreeMap<>(state.runs()).forEach((name, run) -> {
-               JsonObject details = new JsonObject();
-               details.addProperty("count", run.count());
-               details.addProperty("last", run.last());
-               triggers.add(name, details);
-            });
-            object.add("triggers", triggers);
-         }
-
-         if (!state.vars().isEmpty()) {
-            JsonObject vars = new JsonObject();
-            new TreeMap<>(state.vars()).forEach(vars::addProperty);
-            object.add("vars", vars);
-         }
-
-         entries.add(id.toString(), object);
       });
-      JsonObject root = new JsonObject();
-      root.addProperty("version", VERSION);
-      root.addProperty("_warning", WARNING);
-      root.add("players", entries);
-
-      Path parent = this.file.toAbsolutePath().getParent();
-      if (parent != null) {
-         Files.createDirectories(parent);
-      }
-
-      Path temporary = this.file.resolveSibling(this.file.getFileName() + ".tmp");
-      Files.writeString(temporary, GSON.toJson(root), StandardCharsets.UTF_8);
-      try {
-         Files.move(temporary, this.file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-      } catch (AtomicMoveNotSupportedException e) {
-         Files.move(temporary, this.file, StandardCopyOption.REPLACE_EXISTING);
-      }
-   }
-
-   @Override
-   public void close() {
-      this.closed = true;
-      this.flush();
+      this.lastSaveMillis = (System.nanoTime() - start) / 1_000_000;
    }
 }

@@ -230,8 +230,8 @@ public class M35aReferencesCheck {
       Matcher m = setting.matcher(text);
       while (m.find()) {
          String name = m.group(1).replaceAll("[.-]+$", "");
-         if (name.matches(".*\\.(json|ya?ml|corrupt)$") || name.startsWith("state.json")) {
-            continue; // a file name (state.json), not a setting
+         if (name.matches(".*\\.(json|ya?ml|corrupt|db)$") || name.startsWith("state.json") || name.startsWith("state.db")) {
+            continue; // a file name (state.json, state.db.corrupt-...), not a setting
          }
          if (name.equals("integrations.quests_plus")) {
             continue; // the documented example of another plugin's integration (docs/API.md's quests-plus), not a bundled setting

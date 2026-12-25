@@ -91,6 +91,9 @@ server, and `veloauth_auth_success` must run once per visit:
 NODE_PATH=/tmp/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs veloauth
 ```
 
+Before a release that touches how the players are kept, run `state`: a released 1.10.1, the new build, a kill, 1.10.1
+again and the new build again, with players who must not get anything twice.
+
 Each built-in plugin integration (M33) has a scenario of its own, run the same way with its name (`luckperms` …); see
 the top of the script for the list.
 

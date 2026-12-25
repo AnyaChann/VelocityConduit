@@ -1,7 +1,8 @@
 # What VelocityConduit costs the proxy
 
-Measured on 2026-12-24 with VelocityConduit 1.10.0 on Velocity 3.5.1 (build 615), Java 25.0.4, Windows 11, an Intel Core
-Ultra 5 135H laptop with 16 GB of memory and `-Xmx768M`. Nothing else was on the proxy except the plugin that measures.
+Measured on 2026-12-25 with the version after 1.10.1, the first that keeps its players in a database, on Velocity 3.5.1
+(build 615), Java 25.0.4, Windows 11, an Intel Core Ultra 5 135H laptop with 16 GB of memory and `-Xmx768M`. Nothing else
+was on the proxy except the plugin that measures.
 Your numbers will differ with your machine; the differences between the columns are what matters.
 
 ## Starting and waiting
@@ -10,10 +11,13 @@ Five starts of each kind, in turn. Each cell is the middle value, with the lowes
 
 | | Without | With | Difference |
 |---|---|---|---|
-| Start-up, until the proxy listens | 1.23 s (1.16 to 1.26) | 1.96 s (1.93 to 2.07) | 0.7 s |
-| Memory for data, after a full collection | 13.4 MB (13.3 to 13.4) | 16.2 MB (16.2 to 16.2) | 2.8 MB |
-| Memory for classes and compiled code | 34.2 MB (34.2 to 34.3) | 41.6 MB (41.2 to 42.3) | 7.4 MB |
-| CPU time in 10 seconds with nobody on | 46 ms (15 to 78) | 62 ms (16 to 94) | too small to tell apart |
+| Start-up, until the proxy listens | 1.45 s (1.41 to 1.59) | 2.37 s (2.21 to 2.49) | 0.9 s |
+| Memory for data, after a full collection | 13.4 MB (13.3 to 13.4) | 16.4 MB (16.4 to 16.4) | 3.0 MB |
+| Memory for classes and compiled code | 34.8 MB (34.3 to 34.8) | 42.8 MB (42.8 to 43.3) | 8.0 MB |
+| CPU time in 10 seconds with nobody on | 32 ms (16 to 62) | 16 ms (15 to 62) | too small to tell apart |
+
+Opening the database is about 0.14 s of the start-up. Version 1.10.0, measured the day before, needed 0.7 s and 10 MB more
+than a proxy without it.
 
 ## One join
 
@@ -23,12 +27,25 @@ joins for each row, five players at a time, after 100 joins to warm up.
 
 | Triggers that run on the join | Middle | 95 % are under | Longest |
 |---|---|---|---|
-| 0 | 0.05 ms | 0.12 ms | 0.5 ms |
-| 10 | 0.5 ms | 1.1 ms | 1.3 ms |
-| 100 | 3.0 ms | 4.6 ms | 7.0 ms |
+| 0 | 0.1 ms | 0.25 ms | 1.1 ms |
+| 10 | 0.5 ms | 0.9 ms | 1.1 ms |
+| 100 | 2.9 ms | 5.1 ms | 6.5 ms |
 
-Right after a start, before Java has compiled the code, joins are slower: with 10 triggers the very first took 23 ms, and
-the middle of the first 20 was 9 ms.
+Every one of these players was new to the proxy, so the database was asked about each of them.
+
+Right after a start, before Java has compiled the code, joins are slower: with 10 triggers the very first took 52 ms, and
+the middle of the first 20 was 8 ms.
+
+## Many players who have ever joined
+
+Only those who are needed are in memory. Measured without a proxy, in a process with 64 MB:
+
+| Players who have ever joined | 100,000 | 500,000 |
+|---|---|---|
+| Opening the database at the start | 0.05 s | 0.2 s |
+| Memory for the players | 5 to 7 MB | 5 to 8 MB |
+| What a join asks and changes | under 0.1 ms; 99 % under 0.3 ms | the same |
+| Saving 100 changed players, for which nobody waits | 3 to 4 ms; 99 % under 60 ms | the same |
 
 ## From an empty proxy to the first welcome
 

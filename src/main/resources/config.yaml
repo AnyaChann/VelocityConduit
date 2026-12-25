@@ -16,7 +16,7 @@ language:
   follow-client: true
 
 state:
-  # Triggers remember each player in state.json (first join, once / cooldown / max_times counters).
+  # Triggers remember each player (first join, once / cooldown / max_times counters, variables) in .internal/state.db.
   # Set prune-after to a duration (at least 1d, for example 365d) to delete players who have not been on the
   # proxy for that long. Players who are online are never deleted. Off by default.
   # Trade-off: a deleted player who comes back counts as new, so first_join fires again and their once /

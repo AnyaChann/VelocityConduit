@@ -181,7 +181,7 @@ triggers:
 
 ## Counting a player's visits
 
-A [variable](action-types#set-var) per player, added to on every join and shown with `%var:visits%`; a second trigger reads it with the [var](conditions#var) condition. Variables are kept in `state.json` across restarts.
+A [variable](action-types#set-var) per player, added to on every join and shown with `%var:visits%`; a second trigger reads it with the [var](conditions#var) condition. Variables are kept across restarts.
 
 ```yaml
 triggers:

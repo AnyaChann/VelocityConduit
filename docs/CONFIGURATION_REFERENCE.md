@@ -13,7 +13,7 @@ The data directory `plugins/velocityconduit/` contains:
 | `config.yaml` | Plugin settings for player-state retention, trigger-chain limits, editor backup retention, and web-editor connection/security. Existing `settings.useLegacyColours` values are tolerated but deprecated and ignored; message format is selected per template. |
 | `commands/*.yml` / `*.yaml` | Commands entered by players. Each file is loaded separately; command names must be unique across files |
 | `triggers/*.yml` / `*.yaml` | Triggers: run automatically when an event occurs, without anyone entering a command. Same rules as `commands/` |
-| `.internal/` | Plugin-owned bookkeeping: `state.json` (trigger memory) and `.editor-owned-sources` (editor provenance). Moved here automatically from older installs; do not edit while the proxy is running. `state.json` holds players seen and `once` / `cooldown` / `max_times` counters |
+| `.internal/` | Plugin-owned bookkeeping; do not edit it. `state.db` holds the players: who was seen, their `once` / `cooldown` / `max_times` counters and their variables; `state.json` is its copy ([Where players are kept](#where-players-are-kept-m40f)). `native/` holds the database's library for your system, `.editor-owned-sources` which files the editor made |
 
 **After an upgrade** (M27a) the plugin brings `config.yaml` up to date when it starts and on `/velocityconduit reload`: every setting the new version adds is written into your file with its comment, after the setting that comes before it in the bundled file, in your file's indentation and line endings; a renamed setting gets its new name, and one the plugin no longer reads gets a `# Not used since config-version <n>` line. Your values, your comments and keys you added are never changed. The old file is kept in `.editor-backups/` first (restorable from Weditor's Backups tab), the console lists what was added, and `config-version` at the top records the version. If the result would not parse, or would change a value, nothing is written and the console says why.
 
@@ -357,7 +357,7 @@ conditions:
   - var: "visits >= 3"    # a name alone means "is set"; = != > >= < <= compare
 ```
 
-- Kept per player in `state.json` (an optional `vars` object), across restarts; removed with the player when pruned or forgotten.
+- Kept with the player ([Where players are kept](#where-players-are-kept-m40f)), across restarts; removed with them when pruned or forgotten.
 - Up to 32 variables per player and 256 characters per value. A change that breaks a limit, or `add` on a text, is a *failure* outcome (`on_failure`).
 - `%var:<name>%` is empty while the variable is unset. Available in commands and player triggers; not in proxy-wide triggers.
 
@@ -820,6 +820,18 @@ M10-specific proxy scenarios and current real-browser acceptance are not documen
 `config.yaml`.
 
 `state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
+
+### Where players are kept (M40f)
+
+- **`.internal/state.db`** is a SQLite database with one row per player. Only the players who are needed are in memory, so neither the start nor the memory grows with the number of players who have ever joined. Changes are saved about two seconds after they happen. If the proxy is killed, those two seconds are what can be lost.
+- **`.internal/state.json`** is a copy that versions up to 1.10 read. It is written once a day, when the proxy stops, and a minute after a player was forgotten or pruned. Changing it changes nothing; use `/velocityconduit state`.
+- **The first start** after an upgrade moves the players from `state.json` into the database. For 100,000 players that takes about two seconds.
+- **Going back** to 1.10 or older: stop the proxy normally, then replace the jar; the older version goes on from the copy. After a crash the copy can be a day old, so start and stop the newer version once first. When the newer version returns, it takes over what the older one changed. A `once` trigger that ran in either of them does not run again.
+- **A damaged database** is moved aside as `state.db.corrupt-<time>`, never deleted, and the copy is used. The console says so, and from when the copy is.
+- **Where the database cannot be used** the players stay in `state.json`, as before, and the console says why. That happens when another process has the file open, when the host lets no native library run, and on a system the jar has no library for (it has Linux and Windows on x86-64, Linux on ARM64, and macOS). `-Dvelocityconduit.state=json` before `-jar` asks for it.
+- **While neither file can be read** (locked, no access, a failing disk), nobody counts as new, and triggers with `once`, `cooldown` or `max_times` do not run for the players concerned. The history gives the reason.
+- **Backups:** copy the whole `.internal/` folder, best while the proxy is stopped. Never let two proxies share one data folder.
+- **Java 24 and newer on Velocity 3.x** print a warning at the start: *A restricted method in java.lang.System has been called*. That is the database's library being loaded, and it is harmless. `--enable-native-access=ALL-UNNAMED` before `-jar` hides it. Velocity 4 has this built in.
 
 Every editor save first copies the target file into a `.editor-backups/` folder next to it, so a rejected reload can be rolled back. The **Enabled** switch is the exception: when the file differs from its newest backup only in `enabled:` lines, no new backup is taken (that one already holds the state before the switches), and a rejected reload restores the previous bytes from memory. `editor.backups.max-per-file` in `config.yaml` sets how many backups are kept per target file (default `20`, allowed `1`–`100`; pinned ones count); above that, the oldest backups of that file without a pin are deleted, and other files are never touched. An invalid value is ignored with a startup warning and the default is used; zero is not allowed because the backup just taken may be needed for an immediate rollback.
 

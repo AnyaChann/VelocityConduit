@@ -1,7 +1,7 @@
 # M40 — Easy to start, deep to explore: Scope
 
-**Status:** Drafted 2026-12-25. The direction is the owner's, who took decisions 1 to 5 of section 10 the same day, all as
-recommended, and asked for M40f. The mockup is built and waits for approval; no plugin code is.
+**Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
+M40f and approved the mockup, with one addition: an *Overview* page. M40f is being built first, beginning with `state.json`.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -68,6 +68,8 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
   presets, start blank, and import a file.
 - It stays the page shown when nothing is open. Once the server has definitions of its own, it is shorter, with what
   needs attention from the check-up.
+- **An *Overview* page**, added by the owner when approving the mockup on 2026-12-25: the state of the whole server at a
+  glance, with a place of its own in the menu. What it shows is worked out in the mockup before its code is written.
 - **The console** ends the first start with one sentence: run `/vc weditor`, open the link, choose what you want to do.
   Later starts keep the short form.
 - **A preset never points at something missing.** *First-join welcome* no longer mentions `/rules` unless that command is
@@ -130,16 +132,48 @@ many players. This holds for every stage above, and part of it is work of its ow
 
 **What the plugin does**
 
-- **State:** only the players who changed are written, as lines added to a small file. The whole file is written rarely,
-  and both written and read piece by piece. Running out of memory is never taken for a damaged file. `state.json` keeps
-  its format, so an older version still reads it after a normal stop. Tried out: adding 100 changed players takes about
-  2 ms however many are known, and a full write piece by piece makes a tenth of the garbage.
+- **State (built 2026-12-25):** the players are in a SQLite database, `state.db`, and `state.json` stays beside it as a
+  copy for older versions. See [below](#the-players-state).
 - **The look every second** never starts while the one before still runs. A late one runs once.
 - **Recent runs:** each trigger keeps its own latest lines, so a busy one cannot push out a quiet one.
 - **Names while typing:** only those that begin with what was typed, at most 50.
 - **Sending players on (M40e):** when a server with 300 players stops, each target is asked once whether it answers, not
   once for every player. Players on their way count, so they spread over the lobbies instead of all choosing the same one.
 - **Show me (M40b)** reaches one person, however many are online.
+
+### The players' state
+
+The first plan was to add the changed players as lines to a small file beside `state.json`. The owner asked for a database
+instead, for servers that run for hundreds of hours with many players. That is the better answer, because the memory no
+longer grows either. Three were tried, each by killing the process in the middle of saving:
+
+| | What was saved is still there after a kill | Opens after a kill | 100,000 players on disk |
+|---|---|---|---|
+| **SQLite 3.55** | **always (7 of 7 on Java 17, 21 and 25)** | **at once** | **22 MB** |
+| HSQLDB | the last save was lost each time | after about 10 s | not measured further |
+| H2 MVStore | not tried further | | 311 MB |
+
+Measured again with the finished code and only 64 MB of memory (Windows 11, Java 25):
+
+| Known players | 100,000 | 500,000 |
+|---|---|---|
+| The first start, which moves them out of `state.json` | 1.8 s | 6 s |
+| Every later start | 0.05 s | 0.2 s |
+| Memory for them | 5 to 7 MB | 5 to 8 MB |
+| What a join asks and changes | under 0.1 ms; 99 % under 0.3 ms | the same |
+| Saving 100 changed players | 3 to 4 ms; 99 % under 60 ms | the same |
+| Writing the copy, once a day and at the stop | 0.6 s | 2 s |
+
+- **What it costs:** the jar grows from 2.7 to 7.4 MB, because SQLite is native code: one library each for Linux on
+  x86-64 and ARM64 (Alpine included), Windows on x86-64, and macOS. Other systems keep `state.json`.
+- **Nobody becomes new by accident.** A file that is locked, or too large for the memory, is no longer taken for a damaged
+  one. While the players cannot be read, nobody counts as new and nothing with a limit runs.
+- **Going back works both ways.** On real proxies (Velocity 3.5.1 and 4.3.1), three players went from 1.10.1 to this
+  build, through a kill, back to 1.10.1 and here again. Each got the once-only message once.
+- **Found on the way, in 1.10.1:** a player with more than 32 variables, which plugins using the API can bring about, kept
+  only 32 of them after a restart. Fixed.
+- **Proof:** `M40StateCheck`, part of the suite, and `real-proxy-acceptance.cjs state`. Not tried on a computer here: the
+  Linux and macOS libraries. CI runs the check on Linux.
 
 **What Weditor shows**
 
@@ -155,7 +189,7 @@ measured; and the browser checks with 1,240 players and 40 servers.
 
 ## 10. Decisions
 
-Decisions 1 to 5 were taken by the owner on 2026-12-25, each as recommended. 6 and 7 are open.
+All were taken by the owner on 2026-12-25, each as recommended.
 
 1. **One page that unfolds, or a switch between a simple and a full view?** Recommended: one page that unfolds. With a
    switch, people on the simple side do not find what they need, and every guide has to say which side it means.
@@ -166,12 +200,12 @@ Decisions 1 to 5 were taken by the owner on 2026-12-25, each as recommended. 6 a
 5. **Mockup first?** Recommended: yes, one clickable mockup for the start page, the text bar and *More options*, on a
    laptop and a phone, approved before the code, as in M36 and M38.
 6. **M40f first?** Recommended: yes. It does not wait for the mockup, the other stages are then measured against it, and
-   the state file concerns servers that run 1.10.1 today. Whether that part goes out early, as 1.10.2, is the owner's call.
+   the state file concerns servers that run 1.10.1 today. Still open: whether that part goes out early, as 1.10.2.
 7. **The switched-off examples of a new server.** They hold the names `/lobby`, `/discord` and `/rules`, so a preset has to
    offer others. Recommended: a new server starts with `/showcase` only, since the start page and the presets do what the
    other examples were for. Existing servers keep theirs.
 
-**Order:** f, a, b, c, d, e if decision 6 is taken as recommended, and one release at the end.
+**Order:** f, a, b, c, d, e, and one release at the end.
 
 ### What the mockup taught
 
@@ -204,7 +238,8 @@ button in the top bar changes who is signed in and how many people are online.
 | Folding hides what an experienced person uses daily | what is in use is always shown, and the open state is remembered |
 | *Show me* looks different from the real run | it uses the same code to send, and says what was left out |
 | The text bar damages text written by hand | it only inserts and wraps; Legacy and Raw texts are left alone, and the bar says why |
-| The new way to keep the state loses or doubles something | the old file is read as it is and kept until the first full write; checks stop the proxy in the middle of a write, and go back to 1.10 |
+| The database loses or doubles something | moving the players over is one step that happens completely or not at all; checks kill the process in the middle of saving, damage the file, fill the disk, and go back to 1.10 |
+| The database cannot run on somebody's server | the players stay in `state.json`, as in 1.10, and the console says why |
 | Players sent away from a stopped server arrive at a full one | the choice skips servers that do not answer, and a failure falls back to what Velocity does today |
 
 ## 13. Backlog (candidates, not commitments)

@@ -20,7 +20,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
  * {@code /velocityconduit state reset|forget}: lets an admin clear trigger counters, or make a player count as new,
- * without editing state.json by hand (which a running proxy would overwrite anyway).
+ * without editing the plugin's own files by hand (which a running proxy would overwrite anyway).
  *
  * <p>The player can be given as a UUID, as the name of an online player, or as the last known name of a player the
  * triggers have seen before, so it also works from the console and for players who have already left.
@@ -127,6 +127,11 @@ public final class StateCommand {
       }
 
       List<UUID> known = this.store.findByName(text);
+      if (known.isEmpty() && !this.store.available()) {
+         this.unavailable(source);
+         return null;
+      }
+
       if (known.isEmpty()) {
          source.sendMessage(
             Usefuls.PREFIX.append(
@@ -147,6 +152,12 @@ public final class StateCommand {
       return new Target(known.get(0), text);
    }
 
+   /** The stored players cannot be read: neither "unknown" nor "nothing to reset" would be true. */
+   private int unavailable(CommandSource source) {
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.state.unavailable"), NamedTextColor.RED)));
+      return 1;
+   }
+
    private int reset(CommandSource source, String player, String trigger) {
       Target target = this.resolve(source, player);
       if (target == null) {
@@ -155,6 +166,10 @@ public final class StateCommand {
 
       String key = trigger == null ? null : trigger.toLowerCase(Locale.ROOT);
       boolean changed = this.store.resetTriggers(target.id(), key);
+      if (!changed && !this.store.available()) {
+         return this.unavailable(source);
+      }
+
       String what = key == null ? Messages.tr(source, "chat.state.anyTrigger") : Messages.tr(source, "chat.state.oneTrigger", "trigger", key);
       source.sendMessage(
          Usefuls.PREFIX.append(
@@ -174,6 +189,9 @@ public final class StateCommand {
       }
 
       boolean removed = this.store.forget(target.id());
+      if (!removed && !this.store.available()) {
+         return this.unavailable(source);
+      }
 
       source.sendMessage(
          Usefuls.PREFIX.append(

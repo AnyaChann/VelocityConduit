@@ -761,6 +761,10 @@ public final class TriggerManager {
    /** The second half of {@link #evaluate}: claims a run under the trigger's limits. @return null when it may start */
    private Decision limits(Trigger trigger, Player player) {
       if (trigger.limited() && !this.store.tryClaim(player.getUniqueId(), trigger.stateKey(), trigger.cooldownMillis(), trigger.maxTimes())) {
+         if (!this.store.available()) {
+            return new Decision(Refusal.COOLDOWN, Text.of("runtime.history.skipped.stateUnavailable"));
+         }
+
          int runs = this.store.runCount(player.getUniqueId(), trigger.stateKey());
          if (trigger.maxTimes() > 0 && runs >= trigger.maxTimes()) {
             return new Decision(Refusal.MAX_TIMES, Text.of("runtime.history.skipped.maxTimes", "count", runs, "max", trigger.maxTimes()));

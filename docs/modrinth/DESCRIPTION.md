@@ -59,10 +59,10 @@ Other login plugins can report a login with a console command.
 
 ## What it costs your proxy
 
-Measured on a laptop with version 1.10.0, with and without the plugin:
+Measured on a laptop, with and without the plugin:
 
-- **Start-up:** 0.7 seconds more. **Memory:** about 10 MB more.
-- **A join:** 0.05 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
+- **Start-up:** 0.9 seconds more. **Memory:** about 11 MB more, however many players have ever joined.
+- **A join:** 0.1 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
 - **With nobody online:** no difference we could measure.
 
 [How this was measured, and what was not](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/M39_COST.md)

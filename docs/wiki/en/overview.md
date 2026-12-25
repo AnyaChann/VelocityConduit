@@ -42,8 +42,8 @@ Weditor follows your system's light or dark setting. The button beside the langu
 ## Updating, going back, removing
 
 - **Updating.** Replace the jar and restart the proxy. `config.yaml` gets the settings the new version adds, with their comments, after the old file is copied to `.editor-backups/` (the log names the copy); the values you set are never changed. Your commands and triggers are not touched.
-- **Going back to an older version.** Replace the jar with the older one. Your commands, triggers and `config.yaml` stay as they are; a setting the older version does not know is reported once and ignored. If the older version cannot read `state.json` (the players' counters), it moves the file aside as `state.json.corrupt-<time>` instead of overwriting it and starts with empty counters; move the file back if you return to the newer version.
-- **Removing.** Delete the jar and restart. Everything VelocityConduit made stays in `plugins/velocityconduit/` until you delete that folder: `config.yaml`, `commands/`, `triggers/`, `lang/`, `state.json`, and, if you used the editor, `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` and `presets/`. The commands it registered are gone with it.
+- **Going back to an older version.** Stop the proxy normally and replace the jar with the older one. Your commands, triggers and `config.yaml` stay as they are; a setting the older version does not know is reported once and ignored. The players (who has been here, their counters and variables) are in `.internal/state.db`, with a copy in `.internal/state.json` that older versions read. They go on from the copy, and when you return to the newer version it takes over what they changed.
+- **Removing.** Delete the jar and restart. Everything VelocityConduit made stays in `plugins/velocityconduit/` until you delete that folder: `config.yaml`, `commands/`, `triggers/`, `lang/`, `.internal/` (the players), and, if you used the editor, `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` and `presets/`. The commands it registered are gone with it.
 
 ## Where to go next
 

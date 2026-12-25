@@ -185,7 +185,7 @@ triggers:
 
 Ví dụ này dùng một [biến](action-types#set-var) riêng cho từng người chơi. Mỗi lần người chơi vào mạng, giá trị biến tăng thêm 1 và có thể hiển thị bằng `%var:visits%`. Trigger thứ hai sử dụng điều kiện [var](conditions#var) để kiểm tra giá trị đó.
 
-Các biến được lưu trong `state.json`, vì vậy dữ liệu vẫn được giữ sau khi proxy khởi động lại.
+Các biến vẫn được giữ sau khi proxy khởi động lại.
 
 ```yaml
 triggers:

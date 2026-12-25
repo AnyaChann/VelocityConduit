@@ -30,8 +30,8 @@ import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.editor.EditorService;
 import com.bachcter.velocityconduit.integration.Integration;
 import com.bachcter.velocityconduit.integration.IntegrationManager;
-import com.bachcter.velocityconduit.state.JsonStateStore;
 import com.bachcter.velocityconduit.state.PruneTask;
+import com.bachcter.velocityconduit.state.StateFiles;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.Trigger;
 import com.bachcter.velocityconduit.triggers.TriggerListener;
@@ -155,7 +155,22 @@ public class VelocityConduit {
       this.configManager = new ConfigManager(this);
       com.bachcter.velocityconduit.i18n.Messages.install(this.configManager::getLanguages, this.configManager::getLanguageSettings);
       // The trigger manager must exist before the commands manager: loading validates both kinds together.
-      this.stateStore = JsonStateStore.open(InternalFiles.resolve(this.dataDirectory, "state.json"), ActionSequence.proxyScheduler(), (message, error) -> this.logger.error(message, error));
+      this.stateStore = StateFiles.open(InternalFiles.resolve(this.dataDirectory, "state.json"), ActionSequence.proxyScheduler(), new StateFiles.Report() {
+         @Override
+         public void info(String message) {
+            StartupConsole.info(Messages.server("log.label.players"), message);
+         }
+
+         @Override
+         public void warning(String message) {
+            StartupConsole.warning(Messages.server("log.label.players"), message);
+         }
+
+         @Override
+         public void error(String message, Throwable cause) {
+            VelocityConduit.this.logger.error(message, cause);
+         }
+      });
       com.bachcter.velocityconduit.state.PlayerVars.install(this.stateStore);
       // Gate A: one immutable RegistrySet, built here and handed to everything that needs a domain vocabulary.
       // M16a: integrations are discovered before the registries are built (so later parts can contribute vocabulary) and

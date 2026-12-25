@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * M17F: per-player variables, kept beside the other per-player facts in the state file (see {@link JsonStateStore}).
+ * M17F: per-player variables, kept beside the other per-player facts (see {@link StateStore}).
  *
  * <p>A variable is a short text under a short name, set by the {@code set_var} action, read by the {@code var}
  * condition and the {@code %var:<name>%} placeholder. Values are plain text and never parsed as formatting when they
@@ -24,6 +24,8 @@ public final class PlayerVars {
    public static final int MAX_PER_PLAYER = 32;
    /** M32b: how many variables one player may have in one plugin's pool, on top of the shared ones. */
    public static final int MAX_PER_PLUGIN = 16;
+   /** The most variables read back for one player: far more than all pools together, a guard against a file made by hand. */
+   static final int MAX_KEPT = 1000;
    /**
     * M32b: the namespaces plugins claimed through the API this run. A variable whose name starts with one of them and an
     * underscore belongs to that plugin's pool (the longest when two match); every other one to the shared pool.
