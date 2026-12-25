@@ -14,6 +14,7 @@ import com.bachcter.velocityconduit.editor.PresetMaker;
 import com.bachcter.velocityconduit.editor.PresetService;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,22 +41,13 @@ final class PresetRoutes {
    }
 
    LiteralArgumentBuilder<CommandSource> presets() {
-      SuggestionProvider<CommandSource> ids = (context, builder) -> {
-         String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
-         for (PresetService.Preset preset : this.service().list(Messages.language(context.getSource()))) {
-            if (preset.broken() == null && preset.id().toLowerCase(Locale.ROOT).startsWith(typed)) builder.suggest(preset.id());
-         }
-         return builder.buildFuture();
-      };
+      SuggestionProvider<CommandSource> ids = (context, builder) -> Suggest.names(builder,
+         this.service().list(Messages.language(context.getSource())).stream().filter(preset -> preset.broken() == null).map(PresetService.Preset::id));
       LiteralArgumentBuilder<CommandSource> from = LiteralArgumentBuilder.literal("from");
       for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
          from.then(LiteralArgumentBuilder.<CommandSource>literal(EditorCommand.singular(kind))
             .then(RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
-               .suggests((context, builder) -> {
-                  String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
-                  this.owner.browser.catalog().all(kind).stream().map(entry -> entry.name()).filter(name -> name.toLowerCase(Locale.ROOT).startsWith(typed)).limit(100).forEach(builder::suggest);
-                  return builder.buildFuture();
-               })
+               .suggests((context, builder) -> Suggest.names(builder, this.owner.browser.catalog().all(kind).stream().map(entry -> entry.name())))
                .executes(context -> this.run(context.getSource(), () -> this.save(context.getSource(), StringArgumentType.getString(context, "id"), kind, StringArgumentType.getString(context, "name"))))));
       }
       return LiteralArgumentBuilder.<CommandSource>literal("presets")

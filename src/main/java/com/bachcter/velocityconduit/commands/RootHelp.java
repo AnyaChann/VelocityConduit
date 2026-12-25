@@ -2,6 +2,7 @@ package com.bachcter.velocityconduit.commands;
 
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.util.DidYouMean;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -49,12 +50,7 @@ public final class RootHelp {
       return LiteralArgumentBuilder.<CommandSource>literal("help")
          .executes(context -> this.list(context.getSource()))
          .then(RequiredArgumentBuilder.<CommandSource, String>argument("subcommand", StringArgumentType.word())
-            .suggests((context, builder) -> {
-               this.usable(context.getSource()).stream()
-                  .filter(name -> name.startsWith(builder.getRemaining().toLowerCase(Locale.ROOT)))
-                  .forEach(builder::suggest);
-               return builder.buildFuture();
-            })
+            .suggests((context, builder) -> Suggest.names(builder, this.usable(context.getSource()).stream()))
             .executes(context -> this.detail(context.getSource(), StringArgumentType.getString(context, "subcommand"))));
    }
 

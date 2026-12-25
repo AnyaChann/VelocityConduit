@@ -572,11 +572,7 @@ public class VelocityConduit {
    private LiteralArgumentBuilder<CommandSource> debugTarget(String literal, DebugMonitor.Scope scope, java.util.function.Supplier<List<String>> names) {
       return LiteralArgumentBuilder.<CommandSource>literal(literal)
          .then(com.mojang.brigadier.builder.RequiredArgumentBuilder.<CommandSource, String>argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
-            .suggests((context, builder) -> {
-               String typed = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
-               names.get().stream().filter(name -> name.toLowerCase(java.util.Locale.ROOT).startsWith(typed)).sorted().forEach(builder::suggest);
-               return builder.buildFuture();
-            })
+            .suggests((context, builder) -> com.bachcter.velocityconduit.util.Suggest.names(builder, names.get().stream()))
             .executes(context -> this.enableDebug(context.getSource(), scope, com.mojang.brigadier.arguments.StringArgumentType.getString(context, "name"))));
    }
 

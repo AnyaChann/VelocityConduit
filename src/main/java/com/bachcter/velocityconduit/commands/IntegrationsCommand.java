@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.integration.IntegrationReport;
 import com.bachcter.velocityconduit.integration.IntegrationState;
 import com.bachcter.velocityconduit.integration.IntegrationView;
 import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.List;
 import java.util.Locale;
@@ -46,10 +47,7 @@ public final class IntegrationsCommand {
                .executes(context -> this.usage(context.getSource()))
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        this.manager.reports().forEach(report -> builder.suggest(report.id()));
-                        return builder.buildFuture();
-                     })
+                     .suggests((context, builder) -> Suggest.names(builder, this.manager.reports().stream().map(report -> report.id())))
                      .executes(context -> this.info(context.getSource(), StringArgumentType.getString(context, "id")))
                )
          );

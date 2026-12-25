@@ -13,6 +13,7 @@ import com.bachcter.velocityconduit.editor.EditorService;
 import com.bachcter.velocityconduit.editor.ImportService;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.List;
 import java.util.Locale;
@@ -64,7 +65,7 @@ final class ImportRoutes {
             .suggests((context, builder) -> {
                java.nio.file.Path folder = this.owner.browser.service().files().dataDirectory().resolve(IMPORT_FOLDER);
                try (java.util.stream.Stream<java.nio.file.Path> listing = java.nio.file.Files.isDirectory(folder) ? java.nio.file.Files.list(folder) : java.util.stream.Stream.<java.nio.file.Path>empty()) {
-                  listing.map(path -> path.getFileName().toString()).filter(name -> name.matches("[A-Za-z0-9._-]{1,100}\\.(?i:yml|yaml|zip)")).sorted().limit(100).forEach(builder::suggest);
+                  return Suggest.names(builder, listing.map(path -> path.getFileName().toString()).filter(name -> name.matches("[A-Za-z0-9._-]{1,100}\\.(?i:yml|yaml|zip)")));
                } catch (java.io.IOException ignored) {
                   // no suggestions without a readable folder
                }

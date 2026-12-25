@@ -369,14 +369,37 @@ public final class M20HistoryCheck {
          small.record("t" + index, null, null, "interval", RunHistory.Outcome.RAN, null);
       }
       check(small.count(RunHistory.all()) == RunHistory.CAPACITY, "at most " + RunHistory.CAPACITY + " entries are kept");
-      check(small.count(RunHistory.forTrigger("t0")) == 0 && small.count(RunHistory.forTrigger("t599")) == 1, "the oldest go first");
+      check(small.count(RunHistory.forTrigger("t0")) == 0 && small.count(RunHistory.forTrigger("t99")) == 0
+            && small.count(RunHistory.forTrigger("t100")) == 1 && small.count(RunHistory.forTrigger("t" + (RunHistory.CAPACITY + 99))) == 1, "the oldest go first");
       small.record("t100", null, null, "interval", RunHistory.Outcome.RAN, null);
       check(small.newest(RunHistory.all(), 1).get(0).trigger().equals("t100") && small.newest(RunHistory.all(), 1).get(0).count() == 2,
          "a repeated decision moves to the newest position");
-      small.record("T100", null, null, "interval", RunHistory.Outcome.RAN, Text.of("runtime.history.ran.chain", "caller", "x"));
-      check(small.count(RunHistory.forTrigger("t100")) == 2, "a different detail is a different entry; trigger names ignore case");
-      check(small.count(RunHistory.all()) == RunHistory.CAPACITY, "a new entry past the limit still drops the oldest");
+      small.record("another", null, null, "interval", RunHistory.Outcome.RAN, null);
+      check(small.count(RunHistory.all()) == RunHistory.CAPACITY && small.count(RunHistory.forTrigger("t101")) == 0, "a new entry past the limit still drops the oldest");
+      RunHistory few = new RunHistory(now::get);
+      few.record("t100", null, null, "interval", RunHistory.Outcome.RAN, null);
+      few.record("T100", null, null, "interval", RunHistory.Outcome.RAN, Text.of("runtime.history.ran.chain", "caller", "x"));
+      check(few.count(RunHistory.forTrigger("t100")) == 2, "a different detail is a different entry; trigger names ignore case");
       check(small.clear() == RunHistory.CAPACITY && small.count(RunHistory.all()) == 0, "clear empties it and says how many there were");
+
+      section("a busy trigger shortens its own past, not that of the others (M40f)");
+      small.record("restart-warning", null, null, "schedule", RunHistory.Outcome.FAILED, null);
+      for (int number = 0; number < 10; number++) small.record("welcome", new UUID(1L, number), "P" + number, "join", RunHistory.Outcome.RAN, null);
+      for (int number = 0; number < 3 * RunHistory.CAPACITY; number++) small.record("tip", new UUID(2L, number), "P" + number, "interval", RunHistory.Outcome.RAN, null);
+      check(small.count(RunHistory.forTrigger("restart-warning")) == 1 && small.count(RunHistory.forTrigger("welcome")) == 10,
+         "one reminder for " + 3 * RunHistory.CAPACITY + " players leaves every line of the quiet triggers");
+      check(small.count(RunHistory.all()) == RunHistory.CAPACITY && small.count(RunHistory.forTrigger("tip")) == RunHistory.CAPACITY - 11,
+         "it fills what the others leave, and the whole stays within " + RunHistory.CAPACITY);
+      List<RunHistory.Entry> newestTips = small.newest(RunHistory.forTrigger("tip"), 2);
+      check(newestTips.get(0).player().equals("P" + (3 * RunHistory.CAPACITY - 1)) && newestTips.get(1).player().equals("P" + (3 * RunHistory.CAPACITY - 2)), "and it keeps its newest");
+      for (int number = 0; number < RunHistory.CAPACITY; number++) small.record("vote", new UUID(3L, number), "P" + number, "interval", RunHistory.Outcome.RAN, null);
+      check(Math.abs(small.count(RunHistory.forTrigger("tip")) - small.count(RunHistory.forTrigger("vote"))) <= 1 && small.count(RunHistory.forTrigger("welcome")) == 10,
+         "two busy ones share the room: " + small.count(RunHistory.forTrigger("tip")) + " and " + small.count(RunHistory.forTrigger("vote")));
+      small.record("welcome", new UUID(1L, 3), "P3", "join", RunHistory.Outcome.RAN, null);
+      List<RunHistory.Entry> mixed = small.newest(RunHistory.all(), 3);
+      check(mixed.get(0).trigger().equals("welcome") && mixed.get(0).count() == 2 && mixed.get(1).trigger().equals("vote") && mixed.get(2).trigger().equals("vote"),
+         "newest first goes across all triggers");
+      small.clear();
 
       section("/velocityconduit history");
       List<String> said = new CopyOnWriteArrayList<>();

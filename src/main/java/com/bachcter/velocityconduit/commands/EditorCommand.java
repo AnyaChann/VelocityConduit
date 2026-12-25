@@ -24,6 +24,7 @@ import com.bachcter.velocityconduit.editor.OperationRegistry;
 import com.bachcter.velocityconduit.editor.Page;
 import com.bachcter.velocityconduit.editor.TargetPolicy;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.ArrayList;
 import java.util.List;
@@ -236,7 +237,7 @@ public final class EditorCommand {
          try {
             DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
             if (kind != null) {
-               this.browser.service().files().list(kind, List.of()).forEach(file -> builder.suggest(file.name()));
+               return Suggest.names(builder, this.browser.service().files().list(kind, List.of()).stream().map(file -> file.name()));
             }
          } catch (Exception ignored) {
             // no suggestions
@@ -264,10 +265,7 @@ public final class EditorCommand {
    private LiteralArgumentBuilder<CommandSource> trigger() {
       RequiredArgumentBuilder<CommandSource, String> name = RequiredArgumentBuilder
          .<CommandSource, String>argument("name", StringArgumentType.word())
-         .suggests((context, builder) -> {
-            this.browser.catalog().all(DraftTarget.Kind.TRIGGER).forEach(entry -> builder.suggest(entry.name()));
-            return builder.buildFuture();
-         })
+         .suggests((context, builder) -> Suggest.names(builder, this.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(entry -> entry.name())))
          .executes(context -> this.triggerRoutes.triggerForm(context.getSource(), StringArgumentType.getString(context, "name")));
 
       name.then(
@@ -306,10 +304,7 @@ public final class EditorCommand {
          .executes(context -> this.triggerRoutes.conditionTest(context.getSource(), StringArgumentType.getString(context, "name"), proxy, null));
       if (!proxy) {
          test.then(RequiredArgumentBuilder.<CommandSource, String>argument("player", StringArgumentType.word())
-            .suggests((context, builder) -> {
-               this.liveFacts().players().forEach(builder::suggest);
-               return builder.buildFuture();
-            })
+            .suggests((context, builder) -> Suggest.names(builder, this.liveFacts().players().stream()))
             .executes(context -> this.triggerRoutes.conditionTest(context.getSource(), StringArgumentType.getString(context, "name"), false,
                StringArgumentType.getString(context, "player"))));
       }
@@ -498,11 +493,7 @@ public final class EditorCommand {
             RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
                .suggests((context, builder) -> {
                   DraftTarget.Kind kind = EditorBrowser.parseKind(context.getInput().split(" ").length > 3 ? context.getInput().split(" ")[3] : "");
-                  if (kind != null) {
-                     this.browser.catalog().all(kind).forEach(entry -> builder.suggest(entry.name()));
-                  }
-
-                  return builder.buildFuture();
+                  return kind == null ? builder.buildFuture() : Suggest.names(builder, this.browser.catalog().all(kind).stream().map(entry -> entry.name()));
                })
                .executes(context -> {
                   DraftTarget.Kind kind = parseKind(context.getSource(), StringArgumentType.getString(context, "kind"));

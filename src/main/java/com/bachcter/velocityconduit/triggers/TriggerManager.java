@@ -17,12 +17,15 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 
@@ -52,7 +55,8 @@ import java.util.function.LongSupplier;
  * {@link #tick} is called about once a second by a repeating task; it keeps one timer per player and trigger, in
  * memory only. A timer starts when the player joins (and is dropped when they leave), a late tick runs a trigger once
  * and does not make up for the missed runs, and a reload that changes or removes a trigger needs no rescheduling,
- * because the live set is read on every tick. Every run is the root of its own chain, like an event.
+ * because the live set is read on every tick. Every run is the root of its own chain, like an event. Two ticks never
+ * run at the same time (M40f, {@link Look}): one that comes while another is still busy leaves everything to the next.
  *
  * <p><b>conditions_met.</b> A trigger with 'on: conditions_met' has no event: {@link #tick} looks at its conditions for
  * each player who is online and on a server, and runs it when they became true since the last look. What was true is
@@ -65,7 +69,8 @@ import java.util.function.LongSupplier;
  * from a player (broadcast, console_command, delay). {@link #tick} also drives them. An interval of this kind runs once
  * every 'every' counted from when the trigger was loaded. A schedule runs when the clock enters a minute that its 'at',
  * 'days' and 'timezone' name, while the proxy is running and the trigger is loaded: a minute during which the proxy was
- * off, or the one in which the trigger was loaded, is not made up for. Like an interval, a late tick runs once.
+ * off, or the one in which the trigger was loaded, is not made up for. Like an interval, a late tick runs once, also for
+ * a minute that passed while the tick before was busy ({@link #LATE_MINUTES} at most).
  *
  * <p><b>Login events.</b> Each source of a login has an event of its own ({@code veloauth_auth_success},
  * {@code online_mode_auth_success}, {@code external_auth_success}). A source reports that a player is authenticated
@@ -131,6 +136,47 @@ public final class TriggerManager {
    private final Map<String, Long> scheduleMinutes = new ConcurrentHashMap<>();
    /** The local minute each schedule trigger last ran in, so the repeated hour when daylight saving time ends runs it once. */
    private final Map<String, LocalDateTime> scheduleFired = new ConcurrentHashMap<>();
+   /** M40f: how many minutes late a schedule trigger still runs, when the ticks before were busy during its minute. */
+   private static final long LATE_MINUTES = 5L;
+   /** M40f: a trigger that has not come back for this long is left to itself, and the ticks go on without it. */
+   static final long STUCK_AFTER_MILLIS = 10_000L;
+   /** M40f: the tick under way, or null. */
+   private final AtomicReference<Look> look = new AtomicReference<>();
+   /** M40f: the triggers that hold up a tick which was given up; left out until they come back, or a reload replaces them. */
+   private final Set<Trigger> stuck = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+
+   /**
+    * M40f: one tick, and what it is busy with. While it runs, the ticks after it stand back, so nobody gets a message
+    * twice; each of them also sees whether this one gets on. Without that, a single trigger that never returns (a
+    * placeholder of another plugin, waiting for its database) would hold up all the others for good.
+    */
+   private static final class Look {
+      final Thread thread = Thread.currentThread();
+      /** Written by the tick before every step; {@code step} last, so whoever reads it first sees the other two. */
+      private Trigger trigger;
+      private String player;
+      private volatile int step;
+      /** What the ticks that stood back saw last, and since when. */
+      private int seen = -1;
+      private long seenSince;
+
+      void on(Trigger trigger, Player player) {
+         this.trigger = trigger;
+         this.player = player == null ? null : player.getUsername();
+         this.step++;
+      }
+
+      /** Whether it has been at the same step for {@link #STUCK_AFTER_MILLIS}, as seen by a tick at {@code now}. */
+      synchronized boolean isStuck(long now) {
+         int step = this.step;
+         if (step != this.seen) {
+            this.seen = step;
+            this.seenSince = now;
+         }
+
+         return step > 0 && now - this.seenSince >= STUCK_AFTER_MILLIS;
+      }
+   }
    /** How long an authentication report waits for the player to arrive on the server it names. */
    private static final long PENDING_AUTH_MILLIS = 30_000L;
 
@@ -899,14 +945,64 @@ public final class TriggerManager {
    /**
     * One tick of the interval clock: runs every schedule, every conditions_met trigger whose conditions became true, and
     * every interval trigger that is due for a player who is online and on a server. A player or trigger the timers do not know yet (a reload added the trigger) starts counting from now.
-    * Never throws.
+    * Does nothing while an earlier tick is still under way; what is due then is still due at the next one. Never throws.
     */
    public void tick(Collection<? extends Player> players, long now) {
-      Live current = this.live;
-      List<Player> online = new ArrayList<>(players);
-      this.tickProxyWide(current, now, online.size());
-      this.tickConditions(current, online);
+      Look mine = new Look();
+      Look busy = this.look.compareAndExchange(null, mine);
+      if (busy != null && !this.goOnWithout(busy, mine, now)) {
+         return;
+      }
 
+      try {
+         Live current = this.live;
+         List<Player> online = new ArrayList<>(players);
+         this.tickProxyWide(mine, current, now, online.size());
+         this.tickConditions(mine, current, online);
+         this.tickIntervals(mine, current, online, now);
+      } finally {
+         if (!this.look.compareAndSet(mine, null)) {
+            // it was given up, and what held it up has come back after all: that trigger may run again
+            this.stuck.remove(mine.trigger);
+         }
+      }
+   }
+
+   /** Whether this tick takes the place of the one under way, because that one is stuck in a trigger. */
+   private boolean goOnWithout(Look busy, Look mine, long now) {
+      if (!busy.isStuck(now)) {
+         return false;
+      }
+
+      Trigger trigger = busy.trigger;
+      this.stuck.add(trigger);
+      if (!this.look.compareAndSet(busy, mine)) {
+         this.stuck.remove(trigger);
+         return false;
+      }
+
+      Throwable where = new Throwable(trigger.name());
+      where.setStackTrace(busy.thread.getStackTrace());
+      this.onError.accept(Messages.server("log.trigger.stuck", "trigger", trigger.name(), "file", trigger.file(),
+         "player", busy.player == null ? Text.of("log.debug.proxy") : busy.player, "seconds", STUCK_AFTER_MILLIS / 1000L), where);
+      return true;
+   }
+
+   /** Whether the tick may take its next step: false once another has taken its place. */
+   private boolean goesOn(Look mine, Trigger trigger, Player player) {
+      if (this.look.get() != mine) {
+         return false;
+      }
+
+      mine.on(trigger, player);
+      return true;
+   }
+
+   private List<Trigger> notStuck(List<Trigger> list) {
+      return this.stuck.isEmpty() ? list : list.stream().filter(trigger -> !this.stuck.contains(trigger)).toList();
+   }
+
+   private void tickIntervals(Look mine, Live current, List<Player> online, long now) {
       try {
          List<Trigger> list = current.set().playerIntervals();
          if (list.isEmpty()) {
@@ -920,10 +1016,11 @@ public final class TriggerManager {
             keys.add(trigger.stateKey());
          }
 
+         List<Trigger> running = this.notStuck(list);
          for (Player player : online) {
             ids.add(player.getUniqueId());
             try {
-               this.tickPlayer(current, list, keys, player, now);
+               this.tickPlayer(mine, current, running, keys, player, now);
             } catch (Exception e) {
                this.onError.accept(Messages.server("log.trigger.intervalFailed", "username", player.getUsername()), e);
             }
@@ -935,7 +1032,7 @@ public final class TriggerManager {
       }
    }
 
-   private void tickPlayer(Live current, List<Trigger> list, Set<String> keys, Player player, long now) {
+   private void tickPlayer(Look mine, Live current, List<Trigger> list, Set<String> keys, Player player, long now) {
       if (!player.isActive()) {
          return;
       }
@@ -959,8 +1056,14 @@ public final class TriggerManager {
             continue;
          }
 
-         timer[0] = now + trigger.everyMillis();
-         this.runInterval(current, trigger, player, server);
+         if (!this.goesOn(mine, trigger, player)) {
+            return;
+         }
+
+         // replaced only while it is still the same timer, so a tick that took over cannot run it a second time
+         if (timers.replace(trigger.stateKey(), timer, new long[]{now + trigger.everyMillis(), trigger.everyMillis()})) {
+            this.runInterval(current, trigger, player, server);
+         }
       }
    }
 
@@ -998,7 +1101,7 @@ public final class TriggerManager {
    // ---------------------------------------------------------------- conditions_met
 
    /** Looks at the conditions of every conditions_met trigger for every player who has joined. Never throws. */
-   private void tickConditions(Live current, List<Player> online) {
+   private void tickConditions(Look mine, Live current, List<Player> online) {
       try {
          List<Trigger> list = current.set().get(TriggerType.CONDITIONS_MET);
          Set<String> keys = new java.util.HashSet<>();
@@ -1009,7 +1112,8 @@ public final class TriggerManager {
          // a trigger that is gone, disabled or no longer waits for its conditions is forgotten, so it starts anew later
          this.conditionsBroken.retainAll(keys);
          this.conditionsHeld.values().forEach(held -> held.keySet().retainAll(keys));
-         if (list.isEmpty()) {
+         List<Trigger> running = this.notStuck(list);
+         if (running.isEmpty()) {
             return;
          }
 
@@ -1021,7 +1125,11 @@ public final class TriggerManager {
                continue;
             }
 
-            for (Trigger trigger : list) {
+            for (Trigger trigger : running) {
+               if (!this.goesOn(mine, trigger, player)) {
+                  return;
+               }
+
                this.lookAtConditions(current, trigger, player, server, held);
             }
          }
@@ -1078,7 +1186,7 @@ public final class TriggerManager {
    }
 
    /** Runs the schedule triggers and the proxy-wide interval triggers that are due. Never throws. */
-   private void tickProxyWide(Live current, long now, int onlinePlayers) {
+   private void tickProxyWide(Look mine, Live current, long now, int onlinePlayers) {
       try {
          List<Trigger> list = current.set().proxyWide();
          Set<String> scheduleKeys = new java.util.HashSet<>();
@@ -1097,10 +1205,14 @@ public final class TriggerManager {
          this.proxyTimers.keySet().removeIf(key -> !intervalKeys.contains(key));
 
          long minute = Math.floorDiv(now, 60_000L);
-         for (Trigger trigger : list) {
+         for (Trigger trigger : this.notStuck(list)) {
+            if (!this.goesOn(mine, trigger, null)) {
+               return;
+            }
+
             try {
                if (trigger.schedule() != null) {
-                  this.tickSchedule(trigger, now, minute, onlinePlayers);
+                  this.tickSchedule(trigger, minute, onlinePlayers);
                } else if (trigger.listensToInterval()) {
                   // M17F.2: proxy-wide event triggers (server_registered …) have no clock; their event runs them
                   this.tickProxyInterval(trigger, now, onlinePlayers);
@@ -1114,22 +1226,27 @@ public final class TriggerManager {
       }
    }
 
-   private void tickSchedule(Trigger trigger, long now, long minute, int onlinePlayers) {
+   private void tickSchedule(Trigger trigger, long minute, int onlinePlayers) {
       Long last = this.scheduleMinutes.put(trigger.stateKey(), minute);
       // the first look only notes the minute: a trigger loaded during 21:30 does not run for that minute
       if (last == null || last == minute) {
          return;
       }
 
-      ZonedDateTime moment = Instant.ofEpochMilli(now).atZone(trigger.schedule().zone());
-      if (!trigger.schedule().matches(moment)) {
-         return;
-      }
+      // usually only this minute; when the ticks before were busy for longer, also the ones nobody looked at (M40f)
+      long first = last < minute ? Math.max(last + 1L, minute - LATE_MINUTES) : minute;
+      for (long at = minute; at >= first; at--) {
+         ZonedDateTime moment = Instant.ofEpochMilli(at * 60_000L).atZone(trigger.schedule().zone());
+         if (!trigger.schedule().matches(moment)) {
+            continue;
+         }
 
-      // when daylight saving time ends, the same local minute comes twice; the second one does not run it again
-      LocalDateTime local = moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES);
-      if (!local.equals(this.scheduleFired.put(trigger.stateKey(), local))) {
-         this.runProxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers);
+         // when daylight saving time ends, the same local minute comes twice; the second one does not run it again
+         LocalDateTime local = moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES);
+         if (!local.equals(this.scheduleFired.put(trigger.stateKey(), local))) {
+            this.runProxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers);
+         }
+         return;
       }
    }
 
@@ -1140,12 +1257,9 @@ public final class TriggerManager {
          return;
       }
 
-      if (now < timer[0]) {
-         return;
+      if (now >= timer[0] && this.proxyTimers.replace(trigger.stateKey(), timer, new long[]{now + trigger.everyMillis(), trigger.everyMillis()})) {
+         this.runProxyWide(trigger, TriggerType.INTERVAL, onlinePlayers);
       }
-
-      timer[0] = now + trigger.everyMillis();
-      this.runProxyWide(trigger, TriggerType.INTERVAL, onlinePlayers);
    }
 
    private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers) {

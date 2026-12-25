@@ -1,11 +1,13 @@
 package com.bachcter.velocityconduit.triggers;
 
 import com.bachcter.velocityconduit.i18n.Text;
-import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.LongSupplier;
@@ -15,14 +17,18 @@ import java.util.function.Predicate;
  * M20: what the trigger runtime decided, recently. Each entry says that a trigger ran, was skipped (and why), had an
  * action fail, or had its chain stopped, for which player (or for the proxy) and on which event.
  *
- * <p>Memory only and bounded: at most {@link #CAPACITY} entries, the oldest dropped first. A decision identical to one
- * already kept (same trigger, player, event, outcome and detail) is merged into it: its count goes up, its time becomes
- * now and it moves to the newest position. So a trigger skipped for the same player and the same reason every minute
- * takes one entry, not hundreds, and cannot push everything else out. Thread-safe; recording is a map update.
+ * <p>Memory only and bounded: at most {@link #CAPACITY} entries. A decision identical to one already kept (same trigger,
+ * player, event, outcome and detail) is merged into it: its count goes up, its time becomes now and it moves to the
+ * newest position. So a trigger skipped for the same player and the same reason every minute takes one entry, not
+ * hundreds.
+ *
+ * <p>M40f: when there is no room left, the trigger with the most entries gives up its oldest. So a reminder that runs for
+ * a thousand players shortens its own past, and the restart warning that failed this morning is still there. Thread-safe;
+ * recording is a map update.
  */
 public final class RunHistory {
-   /** The most entries kept. */
-   public static final int CAPACITY = 500;
+   /** The most entries kept, for all triggers together: 1.5 to 3 MB when it is full. */
+   public static final int CAPACITY = 5000;
 
    /** What happened to a trigger. */
    public enum Outcome {
@@ -56,7 +62,12 @@ public final class RunHistory {
    public record Entry(long first, long last, int count, String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail) {
    }
 
-   private record Key(String trigger, UUID playerId, String event, Outcome outcome, Text detail) {
+   /** What makes two decisions of one trigger the same. */
+   private record Key(UUID playerId, String event, Outcome outcome, Text detail) {
+   }
+
+   /** An entry and its place among those of all triggers: the higher, the newer. */
+   private record Kept(long place, Entry entry) {
    }
 
    private final LongSupplier clock;
@@ -72,7 +83,11 @@ public final class RunHistory {
    public void setListener(Listener listener) {
       this.listener = listener;
    }
-   private final LinkedHashMap<Key, Entry> entries = new LinkedHashMap<>();
+
+   /** The entries of each trigger (by its name in lower case), the oldest first. */
+   private final Map<String, LinkedHashMap<Key, Kept>> entries = new HashMap<>();
+   private int size;
+   private long places;
    private long since;
 
    public RunHistory(LongSupplier clock) {
@@ -103,53 +118,61 @@ public final class RunHistory {
 
       long now = this.clock.getAsLong();
       String on = event == null ? "" : event;
-      Key key = new Key(trigger.toLowerCase(Locale.ROOT), playerId, on, outcome, detail);
+      Key key = new Key(playerId, on, outcome, detail);
       synchronized (this) {
-         Entry before = this.entries.remove(key);
+         LinkedHashMap<Key, Kept> own = this.entries.computeIfAbsent(trigger.toLowerCase(Locale.ROOT), name -> new LinkedHashMap<>());
+         Kept kept = own.remove(key);
+         Entry before = kept == null ? null : kept.entry();
          Entry entry = before == null
             ? new Entry(now, now, 1, trigger, playerId, player, on, outcome, detail)
             : new Entry(before.first(), now, before.count() + 1, trigger, playerId, player == null ? before.player() : player, on, outcome, detail);
-         this.entries.put(key, entry);
-         if (this.entries.size() > CAPACITY) {
-            Iterator<Key> oldest = this.entries.keySet().iterator();
-            oldest.next();
-            oldest.remove();
+         own.put(key, new Kept(++this.places, entry));
+         if (before == null && ++this.size > CAPACITY) {
+            this.dropOne();
          }
       }
+   }
+
+   /** The trigger with the most entries gives up its oldest; between two with equally many, the one that is older. */
+   private void dropOne() {
+      LinkedHashMap<Key, Kept> most = null;
+      for (LinkedHashMap<Key, Kept> own : this.entries.values()) {
+         if (most == null || own.size() > most.size() || own.size() == most.size() && oldest(own) < oldest(most)) {
+            most = own;
+         }
+      }
+
+      Iterator<Kept> first = most.values().iterator();
+      first.next();
+      first.remove();
+      this.size--;
+      if (most.isEmpty()) {
+         this.entries.values().removeIf(Map::isEmpty);
+      }
+   }
+
+   private static long oldest(LinkedHashMap<Key, Kept> own) {
+      return own.values().iterator().next().place();
    }
 
    /** The newest entries that match, newest first, at most {@code limit}. */
    public synchronized List<Entry> newest(Predicate<Entry> filter, int limit) {
-      List<Entry> all = new ArrayList<>(this.entries.values());
-      List<Entry> out = new ArrayList<>();
-      for (int index = all.size() - 1; index >= 0 && out.size() < limit; index--) {
-         Entry entry = all.get(index);
-         if (filter.test(entry)) {
-            out.add(entry);
-         }
-      }
-
-      return out;
+      return this.entries.values().stream().flatMap(own -> own.values().stream()).filter(kept -> filter.test(kept.entry()))
+         .sorted(Comparator.comparingLong(Kept::place).reversed()).limit(limit).map(Kept::entry).toList();
    }
 
    /** How many entries match. */
    public synchronized int count(Predicate<Entry> filter) {
-      int matching = 0;
-      for (Entry entry : this.entries.values()) {
-         if (filter.test(entry)) {
-            matching++;
-         }
-      }
-
-      return matching;
+      return (int) this.entries.values().stream().flatMap(own -> own.values().stream()).filter(kept -> filter.test(kept.entry())).count();
    }
 
    /** Empties the history. @return how many entries there were */
    public synchronized int clear() {
-      int size = this.entries.size();
+      int before = this.size;
       this.entries.clear();
+      this.size = 0;
       this.since = this.clock.getAsLong();
-      return size;
+      return before;
    }
 
    /** When recording started: the proxy start, or the last {@link #clear}. */

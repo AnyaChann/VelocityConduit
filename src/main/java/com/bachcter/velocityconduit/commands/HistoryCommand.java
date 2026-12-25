@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -80,10 +81,7 @@ public final class HistoryCommand {
                .executes(context -> this.usage(context.getSource()))
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        this.triggers.get().forEach(trigger -> builder.suggest(trigger.name()));
-                        return builder.buildFuture();
-                     })
+                     .suggests((context, builder) -> Suggest.names(builder, this.triggers.get().stream().map(Trigger::name)))
                      .executes(context -> this.show(context.getSource(), StringArgumentType.getString(context, "name"), null))
                      .then(this.extra())
                )
@@ -93,10 +91,7 @@ public final class HistoryCommand {
                .executes(context -> this.usage(context.getSource()))
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        this.proxy.getAllPlayers().forEach(player -> builder.suggest(player.getUsername()));
-                        return builder.buildFuture();
-                     })
+                     .suggests((context, builder) -> Suggest.players(builder, this.proxy))
                      .executes(context -> this.show(context.getSource(), null, StringArgumentType.getString(context, "name")))
                      .then(this.extra())
                )

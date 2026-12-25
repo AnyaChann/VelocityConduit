@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandSource;
 import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.util.Suggest;
 import java.util.List;
 
 public class CommandParameter {
@@ -76,10 +77,7 @@ public class CommandParameter {
       return switch (base) {
          case "greedy_string" -> BrigadierCommand.requiredArgumentBuilder(this.name, StringArgumentType.greedyString());
          case "word" -> BrigadierCommand.requiredArgumentBuilder(this.name, StringArgumentType.word());
-         case "player" -> BrigadierCommand.requiredArgumentBuilder(this.name, StringArgumentType.word()).suggests((context, builder) -> {
-            VelocityConduit.instance.getProxy().getAllPlayers().forEach(player -> builder.suggest(player.getUsername()));
-            return builder.buildFuture();
-         });
+         case "player" -> BrigadierCommand.requiredArgumentBuilder(this.name, StringArgumentType.word()).suggests((context, builder) -> Suggest.players(builder, VelocityConduit.instance.getProxy()));
          default -> BrigadierCommand.requiredArgumentBuilder(this.name, StringArgumentType.string());
       };
    }

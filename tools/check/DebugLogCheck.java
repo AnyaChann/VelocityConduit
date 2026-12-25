@@ -105,6 +105,28 @@ public final class DebugLogCheck {
       history.record("on-join", steveId, "Steve", "join", RunHistory.Outcome.RAN, null);
       check(console.size() == afterOff, "off again, nothing is written");
 
+      // M40f: a thousand players at once do not flood the console or the admin's chat
+      List<String> busyConsole = new ArrayList<>();
+      List<String> busyChat = new ArrayList<>();
+      List<Runnable> later = new ArrayList<>();
+      CommandSource watcher = new CommandSource() {
+         @Override public Tristate getPermissionValue(String permission) { return Tristate.TRUE; }
+         @Override public void sendMessage(Component message) { busyChat.add(PlainTextComponentSerializer.plainText().serialize(message)); }
+      };
+      DebugMonitor busy = new DebugMonitor(busyConsole::add, id -> Optional.of(watcher),
+         (delay, task) -> { if (delay == 1000L) later.add(task); return () -> { }; }, () -> now[0]);
+      busy.enable(DebugMonitor.Scope.ALL, null, adminId, "Admin");
+      busyConsole.clear();
+      for (int number = 0; number < 1000; number++) busy.trigger("tip", new UUID(1L, number), "Player" + number, "interval", RunHistory.Outcome.RAN, null);
+      check(busyConsole.size() == DebugMonitor.LINES_A_SECOND && busyChat.size() == DebugMonitor.LINES_A_SECOND && later.size() == 1,
+         "a thousand decisions in one second write " + busyConsole.size() + " lines");
+      now[0] += 1000L;
+      later.get(0).run();
+      check(last(busyConsole).contains("Not shown: " + (1000 - DebugMonitor.LINES_A_SECOND) + " more in that second") && last(busyChat).contains("Not shown: "),
+         "then it says how many were left out, and how to see them all: " + last(busyConsole));
+      busy.commandRan("welcome", steveId, "Steve", "");
+      check(last(busyConsole).contains("Steve ran /welcome") && busyConsole.size() == DebugMonitor.LINES_A_SECOND + 2, "the next second has room again");
+
       System.out.println(passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }

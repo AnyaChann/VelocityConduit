@@ -151,7 +151,7 @@ Thẻ **Lần chạy gần đây** của một trigger cho biết những gì v�
 
 Nhấn vào tên một người chơi để xem các lần chạy **của họ** ở mọi trigger, mỗi dòng ghi rõ trigger nào; **Quay lại** để trở về trigger. Nếu có quyền chỉnh sửa, màn hình này còn cho phép xoá bộ đếm của người chơi đó cho trigger này (`once`, `max_times` và thời gian chờ (`cooldown`) được đặt lại cho người chơi đó, giống lệnh `/velocityconduit state reset`); trình chỉnh sửa hỏi lại trước, và bản thân trigger không thay đổi.
 
-Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin chỉ giữ các kết quả gần nhất của mọi trigger trong bộ nhớ, nên khởi động lại proxy sẽ xoá chúng. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
+Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin giữ tối đa 5.000 dòng cho tất cả trigger. Khi đã đầy, trigger có nhiều dòng nhất bỏ dòng cũ của chính nó, nên một lời nhắc chạy cho mọi người không đẩy mất trigger bị lỗi sáng nay. Các dòng này chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ xoá hết. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 
 ## Kiểm tra
 

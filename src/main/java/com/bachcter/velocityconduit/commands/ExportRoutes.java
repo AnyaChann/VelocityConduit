@@ -12,6 +12,7 @@ import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.editor.ExportService;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -70,25 +71,19 @@ final class ExportRoutes {
    private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportNames() {
       return (context, builder) -> {
          DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-         if (kind != null) this.owner.browser.catalog().all(kind).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-         return builder.buildFuture();
+         return kind == null ? builder.buildFuture() : Suggest.names(builder, this.owner.browser.catalog().all(kind).stream().map(DefinitionEntry::name));
       };
    }
 
    private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportTriggerNames() {
-      return (context, builder) -> {
-         this.owner.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(DefinitionEntry::name).distinct().limit(100).forEach(builder::suggest);
-         return builder.buildFuture();
-      };
+      return (context, builder) -> Suggest.names(builder, this.owner.browser.catalog().all(DraftTarget.Kind.TRIGGER).stream().map(DefinitionEntry::name));
    }
 
    private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> exportFiles() {
       return (context, builder) -> {
          DraftTarget.Kind kind = EditorBrowser.parseKind(StringArgumentType.getString(context, "kind"));
-         if (kind != null) {
-            this.owner.browser.catalog().all(kind).stream().map(entry -> entry.file().substring(entry.file().lastIndexOf('/') + 1)).distinct().limit(100).forEach(builder::suggest);
-         }
-         return builder.buildFuture();
+         return kind == null ? builder.buildFuture()
+            : Suggest.names(builder, this.owner.browser.catalog().all(kind).stream().map(entry -> entry.file().substring(entry.file().lastIndexOf('/') + 1)));
       };
    }
 

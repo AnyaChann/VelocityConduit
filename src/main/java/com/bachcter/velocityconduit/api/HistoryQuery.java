@@ -14,7 +14,7 @@ import java.util.UUID;
  * @since 1.7.0
  */
 public final class HistoryQuery {
-   /** The most lines one query returns, which is also how many the history keeps. */
+   /** The most lines one query returns. The history keeps more than that: name a trigger or a player to see further back. */
    public static final int MAX_LIMIT = 500;
    /** How many lines a query returns unless {@link #limit(int)} says otherwise. */
    public static final int DEFAULT_LIMIT = 50;

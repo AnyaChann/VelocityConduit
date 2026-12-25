@@ -841,7 +841,7 @@ function mockPlayerHistory(res, player) {
       text: { key: "runtime.history.skipped.conditions", params: { condition: "server: [survival]" } } }
   ];
   var entries = all.filter(function (row) { return String(row.player).toLowerCase() === lower; });
-  return send(res, 200, { player: player, available: true, capacity: 500, since: MOCK_STARTED, total: entries.length, entries: entries });
+  return send(res, 200, { player: player, available: true, capacity: 5000, since: MOCK_STARTED, total: entries.length, entries: entries });
 }
 
 // M20b: a stand-in for WebServer.handleHistory. on-join has one entry of every outcome; a disabled trigger is not loaded;
@@ -865,7 +865,7 @@ function mockHistory(res, name, player) {
     row(300000, 1, "stopped", "Alex", "chain", "runtime.history.stopped.limit", { limit: { key: "log.trigger.limitRuns", params: { count: "32" } }, caller: "on-join" }, "chain.max-runs (32) reached (called by 'on-join'); the rest of this branch did not run"),
     row(600000, 1, "ran", "Bea", "join", null, null, null)
   ];
-  return send(res, 200, { trigger: name, available: true, loaded: loaded, events: loaded ? (entry.on || []).slice().sort() : [], capacity: 500,
+  return send(res, 200, { trigger: name, available: true, loaded: loaded, events: loaded ? (entry.on || []).slice().sort() : [], capacity: 5000,
     since: MOCK_STARTED, total: entries.length, entries: entries });
 }
 

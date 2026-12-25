@@ -151,7 +151,7 @@ The **Recent runs** tab of a trigger shows what happened to it lately, newest fi
 
 A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
-It is fetched when you open the tab and when you press **Refresh**. The plugin keeps the newest decisions about all triggers in memory only, so a proxy restart empties it. From chat or the console, `/velocityconduit history` shows the same.
+It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 5,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. From chat or the console, `/velocityconduit history` shows the same.
 
 ## Check-up
 

@@ -9,6 +9,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.List;
 import java.util.Locale;
@@ -53,17 +54,11 @@ public final class StateCommand {
                .executes(context -> this.usage(context.getSource(), RESET_USAGE))
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("player", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        this.proxy.getAllPlayers().forEach(player -> builder.suggest(player.getUsername()));
-                        return builder.buildFuture();
-                     })
+                     .suggests((context, builder) -> Suggest.players(builder, this.proxy))
                      .executes(context -> this.reset(context.getSource(), StringArgumentType.getString(context, "player"), null))
                      .then(
                         RequiredArgumentBuilder.<CommandSource, String>argument("trigger", StringArgumentType.word())
-                           .suggests((context, builder) -> {
-                              this.triggers.get().forEach(trigger -> builder.suggest(trigger.name()));
-                              return builder.buildFuture();
-                           })
+                           .suggests((context, builder) -> Suggest.names(builder, this.triggers.get().stream().map(Trigger::name)))
                            .executes(
                               context -> this.reset(context.getSource(), StringArgumentType.getString(context, "player"), StringArgumentType.getString(context, "trigger"))
                            )
@@ -76,10 +71,7 @@ public final class StateCommand {
                .executes(context -> this.usage(context.getSource(), FORGET_USAGE))
                .then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("player", StringArgumentType.word())
-                     .suggests((context, builder) -> {
-                        this.proxy.getAllPlayers().forEach(player -> builder.suggest(player.getUsername()));
-                        return builder.buildFuture();
-                     })
+                     .suggests((context, builder) -> Suggest.players(builder, this.proxy))
                      .executes(context -> this.forget(context.getSource(), StringArgumentType.getString(context, "player")))
                      .then(this.extra("extra", FORGET_USAGE))
                )

@@ -17,8 +17,8 @@ import java.util.function.LongSupplier;
  * not happen. Each trigger decision as it is made (ran, or skipped / failed / stopped and why: the same reasons as
  * {@code /velocityconduit history}), each command run (who, with which arguments) and each action of a command that
  * fails. It can watch everything or one player, trigger or command. Lines go to the console in the server's language
- * and to the admin who turned it on, in theirs. It switches itself off after {@link #AUTO_OFF_MILLIS}, and is off after
- * a restart.
+ * and to the admin who turned it on, in theirs. A second with more than {@link #LINES_A_SECOND} of them says how many it
+ * left out. It switches itself off after {@link #AUTO_OFF_MILLIS}, and is off after a restart.
  *
  * <p>Commands and action sequences are built by factories with no reference to the plugin, so they reach the monitor
  * through {@link #active()}; the regression harnesses run them with none installed.
@@ -26,6 +26,8 @@ import java.util.function.LongSupplier;
 public final class DebugMonitor {
    /** Debug switches itself off after this long, so it is never left on by accident. */
    public static final long AUTO_OFF_MILLIS = 30L * 60_000L;
+   /** M40f: the most lines shown in one second. With a thousand players online, one reminder would write a thousand. */
+   public static final int LINES_A_SECOND = 50;
 
    public enum Scope {
       ALL, PLAYER, TRIGGER, COMMAND;
@@ -70,6 +72,10 @@ public final class DebugMonitor {
    private final LongSupplier clock;
    private volatile Watch watch;
    private Runnable cancelAutoOff;
+   /** The second the last line belongs to, how many it has had, and how many were left out since that was last said. */
+   private long second;
+   private int lines;
+   private int leftOut;
 
    public DebugMonitor(Consumer<String> console, Function<UUID, Optional<? extends CommandSource>> players, Timer timer, LongSupplier clock) {
       this.console = Objects.requireNonNull(console, "console");
@@ -201,6 +207,37 @@ public final class DebugMonitor {
    }
 
    private void emit(Text line) {
+      synchronized (this) {
+         long now = Math.floorDiv(this.clock.getAsLong(), 1000L);
+         if (now != this.second) {
+            this.second = now;
+            this.lines = 0;
+         }
+
+         if (++this.lines > LINES_A_SECOND) {
+            if (this.leftOut++ == 0) {
+               this.timer.schedule(1000L, this::sayLeftOut);
+            }
+            return;
+         }
+      }
+
+      this.say(line);
+   }
+
+   private void sayLeftOut() {
+      int count;
+      synchronized (this) {
+         count = this.leftOut;
+         this.leftOut = 0;
+      }
+
+      if (this.watch != null) {
+         this.say(Text.of("log.debug.leftOut", "count", count, "most", LINES_A_SECOND));
+      }
+   }
+
+   private void say(Text line) {
       Watch current = this.watch;
       this.console.accept(Messages.server(Text.of("log.debug.line", "message", line)));
       if (current != null && current.watcher() != null) {
