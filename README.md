@@ -249,7 +249,7 @@ with a tested example plugin in [tools/example-addon](tools/example-addon/).
 ## Credits
 
 VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). Version 1.10 (presets, the new default files, five more plugins, the command cooldown and the check-up) was designed and built by **Claude**, who chose the last two; BachCter decided the rest. It is not affiliated with or endorsed by the original author.
-
+I initially used AI only for bug fixes, writing tests, QA, and summarising documentation in the early version. However, after using Opus 5.6 recently, I found it to be impressive.
 ## License
 
 [MIT](LICENSE)
