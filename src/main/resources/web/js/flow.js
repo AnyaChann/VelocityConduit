@@ -28,10 +28,7 @@ function flowJump(selector, slotKey) {
   var holder = target.closest ? target.closest(".stage") : null;
   if (holder && holder.classList.contains("is-collapsed")) stageSetOpen(holder, true);
   target.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
-  target.classList.remove("flow-flash");
-  void target.offsetWidth;
-  target.classList.add("flow-flash");
-  setTimeout(function () { target.classList.remove("flow-flash"); }, 1400);
+  flash(target);
 }
 
 function flowShort(text, max) {

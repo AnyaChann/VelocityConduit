@@ -3,6 +3,7 @@ import com.bachcter.velocityconduit.editor.DraftDocuments;
 import com.bachcter.velocityconduit.integration.IntegrationManager;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
+import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -76,6 +77,11 @@ public final class M39bPagesCheck {
          }
       }
 
+      Section words = DraftDocuments.load(Files.readString(Path.of("src/main/resources/lang/en.yml"), StandardCharsets.UTF_8)).getSection("ui");
+      List<String> jobs = words.getSection("start").getStringRouteMappedValues(false).values().stream().map(String::valueOf).toList();
+      Set<String> buttons = new LinkedHashSet<>();
+      words.getStringRouteMappedValues(true).values().forEach(text -> buttons.add(String.valueOf(text)));
+
       Map<String, Integer> counts = new LinkedHashMap<>();
       counts.put("events", set.events().all().size());
       counts.put("conditions", conditions.size());
@@ -105,8 +111,13 @@ public final class M39bPagesCheck {
             check(said.equals(Set.of(String.valueOf(count.getValue()))), name + " says " + count.getValue() + " " + count.getKey() + " " + said);
          }
 
-         Set<String> unknown = all("\\*\\*([^*\\n]+)\\*\\* preset", page);
-         check(!unknown.isEmpty() && presets.containsAll(unknown), name + " names presets that are there " + unknown);
+         Set<String> named = all("\\*\\*([^*\\n]+)\\*\\* preset", page);
+         check(presets.containsAll(named), name + " names only presets that are there " + named);
+
+         // the numbered steps press buttons that are there, and the first is a job of the start page (M40a)
+         String steps = String.join("\n", section(page, "Get started").lines().filter(line -> line.matches("\\d\\. .*")).toList());
+         List<String> pressed = List.copyOf(all("\\*\\*([^*\\n]+)\\*\\*", steps));
+         check(!pressed.isEmpty() && buttons.containsAll(pressed) && jobs.contains(pressed.get(0)), name + " begins with a job of the start page, and names buttons that are there " + pressed);
 
          costs.add(section(page, "What it costs your proxy").replaceAll("\\]\\([^)]*M39_COST\\.md\\)", "]"));
          String works = section(page, "Works with the plugins you already run");

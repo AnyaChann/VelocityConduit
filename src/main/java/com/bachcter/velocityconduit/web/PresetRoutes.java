@@ -164,8 +164,8 @@ final class PresetRoutes {
       if (body.get("answers") instanceof Map<?, ?> given) {
          given.forEach((id, value) -> answers.put(String.valueOf(id), value == null ? "" : String.valueOf(value)));
       }
-      // Without a name yet, the page asks for one that is free.
-      String name = body.get("name") instanceof String given ? given.trim() : this.service().freeName(preset.file(), preset.base());
+      // Without a name yet, the page asks for one that is free and goes with the answers.
+      String name = body.get("name") instanceof String given ? given.trim() : this.service().freeName(preset, answers);
       return new PresetService.Use(preset, name == null ? "" : name, answers, !Boolean.FALSE.equals(body.get("enabled")));
    }
 
@@ -247,6 +247,7 @@ final class PresetRoutes {
          item.put("kind", definition.kind().directory());
          item.put("name", definition.name());
          item.put("command", definition.kind() == DraftTarget.Kind.COMMAND ? definition.body().getOrDefault("command", "/" + definition.name()) : null);
+         item.put("permission", definition.body().get("permission"));
          item.put("events", definition.kind() == DraftTarget.Kind.TRIGGER ? list(definition.body().get("on")) : List.of());
          item.put("details", PresetService.details(definition));
          item.put("conditions", rawList(definition.body().get("conditions")));

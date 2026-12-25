@@ -7,7 +7,7 @@ Weditor is the built-in web editor of VelocityConduit. It lets an administrator 
 ## Sign in
 
 1. In the proxy console or in chat, run `/velocityconduit weditor` (or the shorter `/vc weditor`). It opens through the relay, with no port to open; `/vc weditor mode local` uses a port on this machine instead.
-2. Open the one-time link it prints. A link works once and expires quickly. The first page is the [Overview](editor#overview): what needs attention, how many players are online, and what ran.
+2. Open the one-time link it prints. A link works once and expires quickly. The first page is the [Overview](editor#overview): what needs attention, how many players are online, and what ran. On a new server it asks what you want to do.
 3. The browser session is short-lived. A clock next to the language picker shows the time left (press **+** beside it to add 15 minutes); when it has ended, paste the new link into the box on the page to continue where you left off.
 
 If the page cannot be opened or keeps refusing you, run `/velocityconduit weditor check`. [Connecting](connecting) explains expiry, reconnecting, start errors and that check.
@@ -28,12 +28,11 @@ Two exceptions are immediate: the **Enabled** switch of a definition, and creati
 
 ## What a new installation has
 
-A few short examples, all switched off except `/showcase`, which answers only the player who types it:
+One command: `/showcase` shows what a message can do, and only the player who types it sees it. There is no trigger yet.
 
-- **Commands:** `/lobby` (also `/hub`), `/discord`, `/rules`, and `/alert` for staff.
-- **Triggers:** a welcome on the first join, a notice after changing server, a reminder of the rules and a restart warning.
+Weditor asks **What do you want to do?** Choose one of the six jobs, or **All presets**. Answer two or three questions and press **Save**. A panel then says what happens from now on, for example who gets the welcome. **Change more** opens what you made.
 
-Open one, change the server, the address or the text to yours, and turn on **Enabled**. For anything else, press **Add** and choose a [preset](editor#presets), or copy one of the [worked examples](examples).
+If you prefer files, `commands/default.yaml` and `triggers/default.yaml` each show an example in a comment, and the [worked examples](examples) are complete files to copy.
 
 ## Light and dark
 

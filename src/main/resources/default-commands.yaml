@@ -1,16 +1,21 @@
 # VelocityConduit: the commands players type on the proxy.
 #
-# The easy way: run /velocityconduit weditor start and edit in the browser, or /velocityconduit editor for the chat.
-# "Add" in Weditor (or /velocityconduit editor presets) has ready-made commands: staff chat, private messages, links...
+# The easy way: run /velocityconduit weditor, open the link it prints, and choose what you want to do. In chat or in the
+# console, /velocityconduit editor presets lists ready-made commands: a server shortcut, a link, staff chat...
 #
 # By hand: every .yml and .yaml file in this folder is read; put the commands under 'commands:' and run
-# /velocityconduit reload. A name is used only once across all files.
+# /velocityconduit reload. A name is used only once across all files. One more, to copy below 'showcase':
 #
-# Everything here is switched off except 'showcase'. Change what you like, then set 'enabled: true'.
+#   # Sends the player to a server. 'server' is its name in velocity.toml.
+#   lobby:
+#     type: server
+#     command: /lobby
+#     server: lobby
+#
 # All types, fields and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md
 commands:
-  # Shows what a message can do. Only the player who types it sees it.
+  # Shows what a message can do. Only the player who types it sees it. 'enabled: false' switches it off.
   showcase:
     type: message_self
     command: /showcase
@@ -20,36 +25,3 @@ commands:
       <gray>Your ping is <green>%player_ping% ms</green>.
       <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
     enabled: true
-  
-  # Sends the player to a server. 'server' is the name in velocity.toml; 'aliases' are other names for the command.
-  lobby:
-    type: server
-    aliases:
-    - hub
-    command: /lobby
-    server: lobby
-    message: <gray>Sending you to the lobby…
-    enabled: false
-  
-  # A link players can click. Put your own address in both places.
-  discord:
-    type: message_self
-    command: /discord
-    message: '<aqua>Join our Discord: <click:open_url:"https://discord.gg/example"><white><underlined>discord.gg/example</underlined></white></click>'
-    enabled: false
-  
-  # <br> starts a new line. The trigger 'rules-reminder' in triggers/default.yaml points players here.
-  rules:
-    type: message_self
-    command: /rules
-    message: <gold>Our rules</gold><br><white>1. Be kind.<br>2. No griefing or cheating.<br>3. Have fun.
-    enabled: false
-  
-  # For staff: a message to the whole network. Only players with the permission can use it, and what they type
-  # takes the place of %message%.
-  alert:
-    type: broadcast
-    command: /alert [message:greedy_string]
-    message: <dark_gray>[<aqua>ALERT</aqua>]</dark_gray> <white>%message%
-    permission: velocityconduit.alert
-    enabled: false

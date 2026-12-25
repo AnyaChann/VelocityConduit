@@ -115,16 +115,20 @@ public final class EditorSourceRegistry {
    /**
     * Register the current file as editor-created, or refresh an existing record after an explicitly confirmed save.
     * The file must already exist; this captures its post-commit bytes and filesystem identity.
+    *
+    * @return false when files have no identity here (Java on Windows gives none): nothing is recorded and the file counts as
+    *    written by hand. That is how such a server is meant to work, and no reason for a warning
+    * @throws IOException when the record could not be written
     */
-   public synchronized void markEditor(DraftTarget.Kind kind, String name) throws IOException {
-      this.markEditor(kind, name, false);
+   public synchronized boolean markEditor(DraftTarget.Kind kind, String name) throws IOException {
+      return this.markEditor(kind, name, false);
    }
 
    /**
     * Register the committed file. Existing source IDs are preserved only when the caller verified the source
     * immediately before an authorized editor save; stale/manual same-path records start a new source identity.
     */
-   public synchronized void markEditor(DraftTarget.Kind kind, String name, boolean preserveExistingSourceId) throws IOException {
+   public synchronized boolean markEditor(DraftTarget.Kind kind, String name, boolean preserveExistingSourceId) throws IOException {
       if (!validName(name) || isDefaultName(name)) {
          throw new IOException("invalid or reserved editor-owned YAML filename");
       }
@@ -134,10 +138,16 @@ public final class EditorSourceRegistry {
          throw new IOException("cannot register editor ownership for a missing or non-regular YAML file");
       }
 
+      String fileKey = encodedFileKey(file);
+      if (fileKey == null) {
+         return false;
+      }
+
       Entry previous = this.entry(key(kind, name));
       String sourceId = preserveExistingSourceId && previous != null
          ? previous.sourceId() : UUID.randomUUID().toString();
-      this.write(key(kind, name), entry(sourceId, file));
+      this.write(key(kind, name), new Entry(sourceId, ManagedFileWriter.sha256(Files.readAllBytes(file)), fileKey));
+      return true;
    }
 
    public synchronized void unmark(DraftTarget.Kind kind, String name) throws IOException {
@@ -203,15 +213,6 @@ public final class EditorSourceRegistry {
       this.notes.write(NOTES + key, entry == null ? null : entry.toString());
    }
 
-   private static Entry entry(String sourceId, Path file) throws IOException {
-      byte[] bytes = Files.readAllBytes(file);
-      String fileKey = encodedFileKey(file);
-      if (fileKey == null) {
-         throw new IOException("the filesystem does not expose a stable file identity; this source will remain manual");
-      }
-      return new Entry(sourceId, ManagedFileWriter.sha256(bytes), fileKey);
-   }
-
    private static boolean matches(Entry entry, Path file) throws IOException {
       if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
          return false;
@@ -229,6 +230,7 @@ public final class EditorSourceRegistry {
       return currentFileKey != null && entry.fileKey().equals(currentFileKey);
    }
 
+   /** What tells the file from another one put in its place under the same name; null where the system does not say. */
    private static String encodedFileKey(Path file) throws IOException {
       Object key = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).fileKey();
       if (key == null) {

@@ -1,4 +1,6 @@
+import com.bachcter.velocityconduit.CommandsManager;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.editor.DraftDocuments;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.PresetFile;
@@ -6,6 +8,8 @@ import com.bachcter.velocityconduit.integration.Integration;
 import com.bachcter.velocityconduit.integration.IntegrationManager;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
+import com.bachcter.velocityconduit.triggers.TriggerFactory;
+import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.io.InputStream;
@@ -25,9 +29,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * M38a checks: what a fresh install gets. Nothing that ships switched on can reach another player; every command type,
- * action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is listed here with
- * the reason why not; no preset suggests a name the default files already use; config.yaml has the switch of every integration.
+ * M38a checks: what a fresh install gets. M40a: /showcase and nothing else, so that a new server's lists are its own; the
+ * example written in the comments of each default file works when it is copied. Nothing that ships switched on can reach another player;
+ * every command type, action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is
+ * listed here with the reason why not; no preset suggests a name the default files already use; config.yaml has the switch
+ * of every integration.
  */
 public final class M38aDefaultsCheck {
    private static int passed;
@@ -57,10 +63,8 @@ public final class M38aDefaultsCheck {
       Set<String> triggerNames = names(triggers);
 
       System.out.println("-- the default files");
-      check(commandNames.equals(Set.of("showcase", "lobby", "discord", "rules", "alert")), "commands/default.yaml: showcase, lobby, discord, rules and alert " + commandNames);
-      check(triggerNames.equals(Set.of("welcome", "switch-notice", "rules-reminder", "restart-warning")), "triggers/default.yaml: welcome, switch-notice, rules-reminder and restart-warning " + triggerNames);
+      check(commandNames.equals(Set.of("showcase")) && triggerNames.isEmpty(), "a new server has /showcase, and no trigger " + commandNames + " " + triggerNames);
       check(enabled(commands).equals(List.of("showcase")), "only /showcase is switched on " + enabled(commands));
-      check(enabled(triggers).isEmpty(), "no trigger is switched on " + enabled(triggers));
       List<String> reaching = new ArrayList<>();
       for (String name : enabled(commands)) {
          Map<String, Object> body = plain(commands.getSection(name));
@@ -70,8 +74,8 @@ public final class M38aDefaultsCheck {
          if (!inside.isEmpty()) reaching.add(name + " " + inside);
       }
       check(reaching.isEmpty(), "nothing that is switched on can reach another player, run a command or change anything " + reaching);
-      check(!triggers.getSection("restart-warning").contains("timezone"), "restart-warning follows the proxy's own clock");
-      check(String.valueOf(triggers.get("rules-reminder.actions")).contains("/rules") && commandNames.contains("rules"), "rules-reminder points to a command that is there");
+      example("commands", "lobby");
+      example("triggers", "welcome");
 
       System.out.println("-- everything is shown somewhere");
       RegistrySet registries = RegistrySet.builtIns().build();
@@ -86,7 +90,7 @@ public final class M38aDefaultsCheck {
             for (PresetFile.Input input : file.inputs()) {
                if (input.type() == PresetFile.InputType.CHOICE) input.options().forEach(option -> USED.add("event " + option.value()));
             }
-            String base = !file.base().isEmpty() ? file.base() : file.parts().size() == 1 ? file.parts().get(0).part() : String.valueOf(id);
+            String named = file.base(file.answers(Map.of())), base = !named.isEmpty() ? named : file.parts().size() == 1 ? file.parts().get(0).part() : String.valueOf(id);
             for (PresetFile.Filled filled : file.fill(Map.of(), base)) {
                gather(filled.kind(), Map.of(filled.name(), filled.body()));
                if ((filled.kind() == DraftTarget.Kind.COMMAND ? commandNames : triggerNames).contains(filled.name().toLowerCase(Locale.ROOT))) clashes.add(id + " makes " + filled.name());
@@ -124,6 +128,20 @@ public final class M38aDefaultsCheck {
 
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
+   }
+
+   /** The example in the comments of a default file, put where the comment says: it loads, switched on and without a warning. */
+   private static void example(String kind, String name) throws Exception {
+      String file = new String(bytes("/default-" + kind + ".yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+      Matcher shown = Pattern.compile("(?m)(?:^#  .*\\n)+").matcher(file); // the lines that are set in
+      boolean found = shown.find();
+      String text = found ? shown.group() : "";
+      String done = kind.equals("commands") ? file + text.replaceAll("(?m)^# ", "") : file.replace("triggers: {}\n", text.replaceAll("(?m)^#   ", ""));
+      Section definitions = DraftDocuments.load(done).getSection(kind);
+      Problems problems = new Problems();
+      List<ConfigManager.Source> sources = List.of(new ConfigManager.Source(kind + "/default.yaml", definitions));
+      int loaded = kind.equals("commands") ? CommandsManager.parseCommands(sources, problems).commands().size() : TriggerFactory.parse(sources, problems).all().size();
+      check(found && names(definitions).contains(name) && loaded == names(definitions).size() && problems.size() == 0, "the example in " + kind + "/default.yaml works when it is copied: " + names(definitions) + " " + problems.entries());
    }
 
    private static void gather(DraftTarget.Kind kind, Map<String, ?> definitions) {

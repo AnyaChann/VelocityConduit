@@ -1,7 +1,7 @@
 "use strict";
 
-// M40a: the Overview page, the first one after signing in: whether anything needs attention, the numbers of the moment, who
-// is on which server, what the clock starts next, and what ran lately.
+// M40a: the Overview page, the first one after signing in: what a new server wants to do, whether anything needs attention,
+// the numbers of the moment, who is on which server, what the clock starts next, and what ran lately.
 //
 // GET /api/overview is the whole page, the check-up included (its chat twin is /velocityconduit check). It is asked for when
 // the page opens and by Check again. As long as the page is open and seen, GET /api/overview/live then brings the numbers up
@@ -74,6 +74,7 @@ function overviewWhole(facts) {
   overview.facts = facts;
   overview.at = nowMs();
   overview.lost = 0;
+  state.fresh = facts.fresh;
   renderOverview();
 }
 
@@ -154,11 +155,13 @@ function overviewAway(ms) {
   var minutes = Math.max(1, Math.round(ms / 60000));
   return overviewSpan(minutes < 60 ? minutes * 60000 : minutes < 1440 ? Math.round(minutes / 60) * 3600000 : Math.round(minutes / 1440) * 86400000);
 }
-function overviewNextWords(one) {
-  if (!one.at) return t("ui.overview.every", { every: overviewSpan(one.every) });
+// When the clock starts a trigger next: the time, with its day when that is not today, and how far away it is.
+function overviewNextTime(one, now) {
   var today = new Date(one.at).toDateString() === new Date().toDateString();
-  var time = (today ? "" : new Date(one.at).toLocaleDateString(dateLocale(), { weekday: "short" }) + " ") + overviewClock(one.at);
-  return t("ui.overview.at", { time: time, left: overviewAway(one.at - overview.facts.now - (nowMs() - overview.at)) });
+  return { time: (today ? "" : new Date(one.at).toLocaleDateString(dateLocale(), { weekday: "short" }) + " ") + overviewClock(one.at), left: overviewAway(one.at - now) };
+}
+function overviewNextWords(one) {
+  return one.at ? t("ui.overview.at", overviewNextTime(one, overview.facts.now + nowMs() - overview.at)) : t("ui.overview.every", { every: overviewSpan(one.every) });
 }
 // A schedule may be written in another time zone than the reader's: its own time, when it reads differently.
 function overviewOwnTime(one) {
@@ -269,10 +272,7 @@ function overviewShow(id) {
   var part = document.getElementById("ov-" + id);
   part.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   part.focus({ preventScroll: true });
-  part.classList.remove("flow-flash");
-  void part.offsetWidth;
-  part.classList.add("flow-flash");
-  setTimeout(function () { part.classList.remove("flow-flash"); }, 1400);
+  flash(part);
 }
 
 function overviewPanel(id, title, content) {
@@ -338,6 +338,8 @@ function renderOverview(failure) {
   host.appendChild(overviewHead(facts));
   if (failure) { host.appendChild(errorBox(failure, function () { loadOverview(true); })); return; }
   if (!facts) { host.appendChild(el("p", { class: "muted", role: "status", text: t("ui.overview.loading") })); return; }
+  // a server with nothing of its own is asked first what it wants to do (start.js)
+  if (facts.fresh && state.canEdit) host.appendChild(startPage("overview"));
   host.appendChild(overviewStatus(facts));
   host.appendChild(overviewTiles(facts));
   // until a trigger has run, the two parts on the left stand beside each other
@@ -368,7 +370,7 @@ function overviewNumbers() {
   overviewPut(nodes.where, facts.players ? t("ui.overview.onServers", { count: busy, all: facts.servers.length }) : t("ui.overview.onNone"));
   ["commands", "triggers"].forEach(function (kind) {
     overviewPut(nodes[kind], formatNumber(facts[kind].on));
-    overviewPut(nodes[kind + "Off"], facts[kind].off ? t("ui.overview.off", { count: facts[kind].off }) : t("ui.overview.noneOff"));
+    overviewPut(nodes[kind + "Off"], facts[kind].off ? t("ui.overview.off", { count: facts[kind].off }) : t(facts[kind].on ? "ui.overview.noneOff" : "ui.overview.noneYet"));
   });
   overviewPut(nodes.runs, formatNumber(runs.total));
   overviewPut(nodes.since, t("ui.overview.since", { time: overviewWhen(runs.since) }) + (runs.failed ? ", " : ""));

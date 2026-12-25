@@ -209,7 +209,7 @@ public class M2Check {
       try (InputStream stream = M2Check.class.getResourceAsStream("/default-triggers.yaml")) {
          check(stream != null, "default-triggers.yaml is on the classpath");
          if (stream != null) {
-            everyTriggerLoads("default-triggers.yaml", stream.readAllBytes(), 4);
+            everyTriggerLoads("default-triggers.yaml", stream.readAllBytes(), 0); // M40a: it holds none
          }
       }
 

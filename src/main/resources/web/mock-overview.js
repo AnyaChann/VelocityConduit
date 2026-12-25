@@ -114,7 +114,7 @@ module.exports = function (mock) {
   }
 
   function page(now) {
-    return Object.assign(numbers(now, 0), { started: started, version: mock.version(), proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, next: upcoming(now), findings: findings() });
+    return Object.assign(numbers(now, 0), { started: started, version: mock.version(), proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, fresh: mock.isFresh(), next: upcoming(now), findings: findings() });
   }
 
   return {

@@ -2,6 +2,7 @@ preset:
   format: 1
   name: Server shortcut
   description: A command such as /survival that sends the player to a server.
+  base: ${server}
   inputs:
     server:
       type: server

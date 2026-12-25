@@ -63,6 +63,7 @@ final class OverviewRoutes {
       out.put("started", this.facts.started());
       out.put("version", VelocityConduit.VERSION);
       out.put("proxy", this.owner.proxy());
+      out.put("fresh", this.owner.browser.fresh());
       out.put("next", this.facts.upcoming(now).stream().map(OverviewRoutes::next).toList());
       CheckUp.Result result = this.owner.browser.checkUp(this.owner.liveServers(), tallies, now);
       List<Map<String, Object>> findings = new ArrayList<>();

@@ -44,8 +44,8 @@
 
 1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases) into the proxy's `plugins/` folder, and restart the proxy. A `.sha256` file next to it lets you check the download.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Press **Add** and choose a preset, for example the **First-join welcome** preset. There are 23 ready-made presets.
-4. Answer its two or three questions and press **Save**. It is on at once, and the next new player is greeted.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 23 ready-made presets.
+4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because Velocity does not say whether the command is signed.
 
@@ -159,7 +159,7 @@ The plugin creates `plugins/velocityconduit/`:
 | `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
 | `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
 
-The two `default.yaml` files hold a few short examples: `/lobby`, `/discord`, `/rules`, a staff `/alert`, a first-join welcome, a restart warning. All are switched off (`enabled: false`) except `/showcase`, which only answers the player who types it. Change what you like and switch it on.
+Both `default.yaml` files show in a comment how to write your own. The one for commands also holds `/showcase`, which shows the player who types it what a message can do.
 
 ## Edit in the browser: Weditor
 

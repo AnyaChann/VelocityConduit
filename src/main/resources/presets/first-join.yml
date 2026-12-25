@@ -10,7 +10,7 @@ preset:
     message:
       type: text
       label: Message
-      default: Type <aqua>/rules</aqua> to get started.
+      default: Have fun! Questions? Ask our staff.
     wait:
       type: duration
       label: Wait before the message

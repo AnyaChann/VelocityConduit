@@ -402,7 +402,7 @@ public class M38bPresetCheck {
       env.presets.list("vi").forEach(preset -> vietnamese.put(preset.id(), preset));
       for (PresetService.Preset preset : english) if (preset.name().equals(vietnamese.get(preset.id()).name())) same++;
       check(same == 0, "each has a Vietnamese name");
-      check(vietnamese.get("journey").file().parts().toString().contains("Chào mừng tới ${network}") && vietnamese.get("first-join").file().input("message").fallback().startsWith("Gõ"), "the texts that players read are translated too");
+      check(vietnamese.get("journey").file().parts().toString().contains("Chào mừng tới ${network}") && vietnamese.get("first-join").file().input("message").fallback().startsWith("Chúc"), "the texts that players read are translated too");
       check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("journey", "visit-reward", "started")), "the ones that use the console are marked");
       PresetService.Preset rank = env.presets.find("rank-up", false, "en");
       check(rank.needs().size() == 1 && rank.needs().get(0).id().equals("luckperms") && !rank.needs().get(0).present(), "a preset for a plugin that is not here is listed and says so");
@@ -433,7 +433,7 @@ public class M38bPresetCheck {
       check(env.presets.check(use(link, "discord", Map.of())).none(), "a free name is accepted");
       PresetService.Preset journey = env.presets.find("journey", false, "en");
       check(env.presets.check(use(journey, "tour", Map.of())).name().english().contains("“tour-start”"), "with several definitions each of their names is checked");
-      check(env.presets.freeName(journey.file(), "tour").equals("tour-2"), "and one name is offered for all of them");
+      check(env.presets.check(use(journey, "tour", Map.of())).free().equals("tour-2"), "and one name is offered for all of them");
       check(env.presets.check(use(env.presets.find("announcement", false, "en"), "news", Map.of("every", "soon", "min", "0"))).answers().keySet().equals(Set.of("every", "min")), "wrong answers are named by question");
    }
 
@@ -447,7 +447,7 @@ public class M38bPresetCheck {
       check(looked.plan().files().equals(List.of(new ImportService.FileChange("triggers/news.yml", true, 1))), "it writes one file under the chosen name");
       PresetService.Result planned = env.presets.plan(EDITOR, use(announcement, "news", Map.of("message", "Vote: now!")));
       ImportService.ApplyResult applied = env.apply(EDITOR, planned.plan(), true);
-      check(applied.applied() && applied.created().equals(List.of("triggers/news.yml")), "it is applied like an import");
+      check(applied.applied() && applied.created().equals(List.of("triggers/news.yml")) && applied.warning() == null, "it is applied like an import, and nothing is wrong " + applied.warning());
       String text = env.read("triggers/news.yml");
       check(text.startsWith("# Made on ") && text.contains("from the preset Repeating announcement") && text.contains("Vote: now!") && text.contains("min: 5"), "the file says where it came from and holds the answers");
       // As in M15bCheck: where files have no stable identity (Java on Windows) ownership cannot be proved, and every new file stays manual.
@@ -538,7 +538,7 @@ public class M38bPresetCheck {
       Env env = new Env(STORED, CHAIN);
       save(env, "Đi chơi", null);
       for (String same : List.of("đi chơi", "DI  CHOI", "di-choi", "Đi, chơi!")) check(refusal(() -> save(env, same, null)).contains("already have a preset called “Đi chơi”"), "the same name again: " + same);
-      for (String same : List.of("Link", "server SHORTCUT", "Đường dẫn")) check(refusal(() -> save(env, same, null)).contains("built-in"), "a built-in preset's name, in either language: " + same);
+      for (String same : List.of("Link", "server SHORTCUT", "Liên kết")) check(refusal(() -> save(env, same, null)).contains("built-in"), "a built-in preset's name, in either language: " + same);
       check(refusal(() -> save(env, "…", null)).contains("letter or digit"), "a name of signs only is refused");
       check(refusal(() -> save(env, "  ", null)).contains("needs a name"), "so is an empty one");
       String foreign = save(env, "歓迎", null).id();

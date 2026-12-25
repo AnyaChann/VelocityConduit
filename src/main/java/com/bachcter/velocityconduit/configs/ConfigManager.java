@@ -58,6 +58,7 @@ public class ConfigManager {
    private int sourceFileCount;
    private List<Source> triggerSources = List.of();
    private int triggerFileCount;
+   private List<Problems.Entry> unread = List.of();
    private Duration pruneAfter;
    private ChainSettings chainSettings = ChainSettings.DEFAULTS;
    private int backupRetention = ManagedFileWriter.DEFAULT_KEEP_BACKUPS;
@@ -302,9 +303,11 @@ public class ConfigManager {
       com.bachcter.velocityconduit.i18n.Messages.Settings newLanguageSettings = newConfig == null
          ? com.bachcter.velocityconduit.i18n.Messages.Settings.DEFAULTS : parseLanguageSettings(newConfig, newLanguages, problems);
       List<Source> newSources = new ArrayList<>();
+      int problemsBefore = problems.size();
       int files = readSources(commandsDirectory, COMMANDS_DIRECTORY, "commands", newSources, problems);
       List<Source> newTriggerSources = new ArrayList<>();
       int triggerFiles = readSources(triggersDirectory, TRIGGERS_DIRECTORY, "triggers", newTriggerSources, problems);
+      List<Problems.Entry> newUnread = List.copyOf(problems.entries().subList(problemsBefore, problems.size()));
 
       if (!initial && problems.errors() > errorsBefore) {
          return false;
@@ -324,6 +327,7 @@ public class ConfigManager {
       this.sourceFileCount = files;
       this.triggerSources = List.copyOf(newTriggerSources);
       this.triggerFileCount = triggerFiles;
+      this.unread = newUnread;
       return true;
    }
 
@@ -413,6 +417,11 @@ public class ConfigManager {
    /** Number of trigger files that were read successfully by the last load. */
    public int getTriggerFileCount() {
       return this.triggerFileCount;
+   }
+
+   /** M40a: why the last load could not read a file of definitions. Nothing in such a file runs, so the check-up says so. */
+   public List<Problems.Entry> getUnread() {
+      return this.unread;
    }
 
    /** Number of command files that were read successfully by the last load. */

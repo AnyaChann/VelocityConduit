@@ -1,61 +1,19 @@
 # VelocityConduit: triggers do something by themselves when something happens; nobody types a command.
 #
-# The easy way: run /velocityconduit weditor start and edit in the browser, or /velocityconduit editor for the chat.
-# "Add" in Weditor (or /velocityconduit editor presets) has ready-made triggers: join and leave messages,
-# announcements, rewards, a welcome tour...
+# The easy way: run /velocityconduit weditor, open the link it prints, and choose what you want to do. In chat or in the
+# console, /velocityconduit editor presets lists ready-made triggers: a welcome, announcements, a restart warning...
 #
-# By hand: every .yml and .yaml file in this folder is read; put the triggers under 'triggers:' and run
-# /velocityconduit reload. A name is used only once across all files.
+# By hand: every .yml and .yaml file in this folder is read; put the triggers under 'triggers:', take its {} away, and run
+# /velocityconduit reload. A name is used only once across all files. For example:
 #
-# Everything here is switched off. Change what you like, then set 'enabled: true'.
+#   triggers:
+#     # Once for each player, the first time they join.
+#     welcome:
+#       on: first_join
+#       actions:
+#       - type: message
+#         message: <gold>Welcome, %player_name%!
+#
 # All events, actions, conditions and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md
-triggers:
-  # Once for each player, the first time they join. With a login plugin, use its event instead of 'first_join' (for
-  # example veloauth_auth_success): 'first_join' comes before the player has logged in.
-  welcome:
-    on: first_join
-    actions:
-    - type: title
-      title: <gold>Welcome, %player_name%!
-      subtitle: <gray>Good to have you here
-    - type: sound
-      sound: ui.toast.in
-    - delay: 3s
-    - type: message
-      message: <white>Enjoy your stay. Questions? Ask our staff.
-    enabled: false
-  
-  # Shows above the hotbar where the player is now, at most once every 10 seconds for each player.
-  # Add 'from: lobby' or 'to: survival' to show it for some moves only.
-  switch-notice:
-    on: server_switch
-    cooldown: 10s
-    actions:
-    - type: actionbar
-      message: <aqua>Now on <white>%server_name%
-    enabled: false
-  
-  # Every 15 minutes, for each player who is on the server 'lobby'. Switch on the command 'rules' as well.
-  rules-reminder:
-    on: interval
-    every: 15m
-    conditions:
-    - server: lobby
-    actions:
-    - type: actionbar
-      message: <aqua>Type <white>/rules</white> to read our rules
-    enabled: false
-  
-  # Every day at 03:55, by the clock of the machine the proxy runs on. This only tells players; it restarts nothing.
-  # For some days only, add for example 'days: weekdays'; for another clock, 'timezone: Europe/Paris'.
-  restart-warning:
-    on: schedule
-    at: 03:55
-    actions:
-    - type: broadcast
-      message: <red>The network restarts in 5 minutes.
-    - delay: 5m
-    - type: broadcast
-      message: <red>Restarting now.
-    enabled: false
+triggers: {}

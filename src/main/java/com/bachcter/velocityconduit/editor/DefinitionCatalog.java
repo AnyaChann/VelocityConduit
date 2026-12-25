@@ -139,6 +139,12 @@ public final class DefinitionCatalog {
       return this.byKind.getOrDefault(kind, List.of());
    }
 
+   /** Whether there is nothing here but what a new server has; see {@link EditorBrowser#fresh}. */
+   boolean fresh() {
+      return this.byKind.values().stream().flatMap(List::stream).allMatch(entry -> entry.source() == TargetPolicy.Source.DEFAULT
+         && (!entry.enabled() || entry.kind() == DraftTarget.Kind.COMMAND && entry.name().equalsIgnoreCase("showcase")));
+   }
+
    /** Every definition of the kind whose name, type, summary or file contains the query (blank matches everything). */
    public List<DefinitionEntry> search(DraftTarget.Kind kind, String query) {
       return this.search(kind, query, List.of());

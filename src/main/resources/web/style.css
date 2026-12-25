@@ -2543,6 +2543,41 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .slot-tabs .slot-tab + .slot-tab { border-left: 1px solid var(--line-strong); }
 .slot-tabs .slot-tab.active { background: var(--accent-soft); color: var(--text); font-weight: 600; text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
 .slot-tab-note { white-space: pre; }
+/* M40a: the start page (start.js), beside the list while nothing is open and on the Overview of a new server */
+.start { container: start / inline-size; max-width: 760px; margin: 0 auto; padding: clamp(8px, 7vh, 72px) 0 24px; }
+.start > :is(h2, h3) { margin: 0; font-size: 24px; font-weight: 650; line-height: 32px; letter-spacing: -.01em; }
+.start-hint { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+.start-jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); grid-auto-rows: 1fr; gap: 12px; margin: 24px 0 0; padding: 0; list-style: none; }
+.start-job { display: flex; align-items: flex-start; gap: 14px; width: 100%; height: 100%; min-height: 84px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .14s ease, background-color .14s ease; }
+.start-job:hover { border-color: var(--accent); background: var(--accent-soft); }
+.start-icon { flex: none; width: var(--icon-lg); height: var(--icon-lg); background: var(--accent-fg); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.start-icon.is-userplus { --ic: var(--ic-userplus); }
+.start-icon.is-terminal { --ic: var(--ic-terminal); }
+.start-icon.is-link { --ic: var(--ic-link); }
+.start-icon.is-megaphone { --ic: var(--ic-megaphone); }
+.start-icon.is-calendar { --ic: var(--ic-calendar); }
+.start-icon.is-chat { --ic: var(--ic-chat); }
+.start-job-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.start-job-name { font-size: 14px; font-weight: 600; line-height: 20px; }
+.start-job-desc { color: var(--muted); font-size: 13px; line-height: 19px; text-wrap: pretty; }
+.start-other { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.overview > .start { max-width: 1080px; margin: 0 0 20px; padding: 0; }
+.overview > .start > h3 { font-size: 20px; line-height: 28px; }
+.overview > .start > .start-jobs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); margin-top: 16px; }
+/* one column: each job as tall as its own words */
+@container start (max-width: 511px) {
+  .start-jobs { grid-auto-rows: auto; gap: 8px; }
+  .start-job { min-height: 0; padding: 12px 14px; }
+}
+@media (max-width: 640px) {
+  /* a phone: a line for each, so the state of the server is not far below */
+  .overview > .start > .start-jobs { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+  .start-job { align-items: center; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; }
+  .start-jobs > li + li { border-top: 1px solid var(--line); }
+  .start-job-desc { display: none; }
+  .start-other { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* The placeholder before anything is selected is centred and quiet. */
 .detail > p.muted:only-child { margin: 0; padding: 48px 12px; text-align: center; }
 /* Nothing open yet: the notice sits in the middle of the pane on a wide screen; on a phone the pane stacks under the
@@ -3778,6 +3813,17 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   .explorer-definition:has(> .row-preset):hover .row-type-tag { visibility: visible; }
 }
 
+/* M40a: what was made is on, and what happens next (start.js). It stays a small panel on a phone too. */
+#saved-overlay .ps-dialog { width: min(100% - 24px, 520px); height: auto; max-height: calc(100dvh - 40px); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); }
+#saved-overlay .ps-head { padding-bottom: 4px; border-bottom: 0; }
+#saved-overlay .ps-title { align-items: center; gap: 12px; }
+#saved-overlay .ps-foot { padding-top: 8px; border-top: 0; }
+.saved-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(var(--ok-rgb), .16); color: var(--ok-fg); }
+.saved-mark.is-off { background: var(--panel-3); color: var(--muted); }
+.saved-body { display: grid; gap: 8px; padding: 0 24px 12px 68px; overflow-y: auto; }
+.saved-body p { display: grid; gap: 2px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; text-wrap: pretty; }
+.saved-body strong { color: var(--text); font-size: 13px; }
+
 .explorer-pane > .searchbar { flex-wrap: nowrap; gap: 8px; }
 .explorer-pane > .searchbar .search-field { flex: 1 1 0; }
 .explorer-pane > .searchbar #preset-add { flex: none; min-height: var(--control-h); }
@@ -3797,6 +3843,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   .ps-result { padding: 16px; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .ps-save, .ps-code { padding: 16px; }
   .ps-foot { padding: 12px 16px; }
+  .saved-body { padding: 0 16px 8px 60px; }
   .ps-foot > * { flex: 1 1 0; min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
   .ps-asks li { flex-wrap: wrap; padding: 10px 12px; }
   .ps-asks label { flex: 1 1 calc(100% - 40px); }

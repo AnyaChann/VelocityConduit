@@ -11,7 +11,7 @@ Các trang Wiki được đóng gói bên trong plugin, vì vậy bạn vẫn c�
 ## Đăng nhập
 
 1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc gọn hơn: `/vc weditor`). Mặc định, Weditor được mở qua relay nên không cần mở cổng; nếu muốn dùng một cổng trên chính máy này, hãy chạy `/vc weditor mode local`.
-2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn. Trang đầu tiên là [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, có bao nhiêu người online và trigger nào vừa chạy.
+2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn. Trang đầu tiên là [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, có bao nhiêu người online và trigger nào vừa chạy. Trên một server mới, trang này hỏi bạn muốn làm gì.
 3. Phiên đăng nhập trên trình duyệt có giới hạn thời gian. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết phiên còn bao lâu; nhấn nút **+** để gia hạn thêm 15 phút.
 
 Khi phiên hết hạn, hãy chạy lại lệnh để lấy liên kết mới rồi dán liên kết đó vào ô đăng nhập trên trang. Bạn có thể tiếp tục công việc đang làm mà không cần mở lại từ đầu.
@@ -34,12 +34,11 @@ Có hai loại thao tác được áp dụng ngay, không cần qua quy trình b
 
 ## Bản cài mới có sẵn gì
 
-Vài ví dụ ngắn, tất cả đang tắt, trừ `/showcase` chỉ trả lời chính người gõ lệnh:
+Một lệnh: `/showcase` cho thấy một tin nhắn làm được những gì, và chỉ người gõ lệnh nhìn thấy. Chưa có trigger nào.
 
-- **Lệnh:** `/lobby` (hoặc `/hub`), `/discord`, `/rules`, và `/alert` cho nhân viên.
-- **Trigger:** lời chào lần đầu vào, thông báo khi đổi server, lời nhắc đọc nội quy và cảnh báo khởi động lại.
+Weditor hỏi **Bạn muốn làm gì?** Hãy chọn một trong sáu việc, hoặc **Tất cả các mẫu**. Trả lời hai, ba câu hỏi rồi nhấn **Lưu**. Sau đó một khung nhỏ cho biết điều gì sẽ xảy ra, ví dụ ai sẽ nhận được lời chào. **Chỉnh thêm** mở mục bạn vừa tạo.
 
-Mở một ví dụ, đổi server, địa chỉ hoặc nội dung cho đúng với mạng của bạn, rồi bật công tắc **Bật**. Cần thứ khác thì nhấn **Thêm** và chọn một [mẫu](editor#mau), hoặc chép một trong các [ví dụ hoàn chỉnh](examples).
+Nếu bạn thích làm việc với file, `commands/default.yaml` và `triggers/default.yaml` đều có một ví dụ trong phần chú thích, còn trang [ví dụ chi tiết](examples) có các file hoàn chỉnh để sao chép.
 
 ## Giao diện sáng và tối
 

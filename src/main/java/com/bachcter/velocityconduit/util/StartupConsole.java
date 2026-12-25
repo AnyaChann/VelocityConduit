@@ -113,6 +113,11 @@ public final class StartupConsole {
       }
    }
 
+   /** A sentence to the person at the console, after everything else. */
+   public static void hint(String message) {
+      log("  " + paint(message, ACCENT_BOLD));
+   }
+
    public static void finish() {
       success(Messages.server("log.startup.ready"));
    }

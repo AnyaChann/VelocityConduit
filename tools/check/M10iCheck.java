@@ -79,6 +79,7 @@ public class M10iCheck {
          check(expectedSharedOrigin.equals(created.origin()) && files.list(DraftTarget.Kind.COMMAND, definitions).stream()
                .anyMatch(file -> file.name().equals("shared.yml") && file.origin().equals(expectedSharedOrigin)),
             "a created YAML source is editor-owned only when its stable identity and fingerprint can be recorded");
+         check(created.message().equals("Created YAML file."), "a file system without identities is no reason for a warning: " + created.message());
          check(!TargetPolicy.requiresConfirmation(new DraftTarget(DraftTarget.Kind.COMMAND, "draft", commands.resolve("shared.yml"))),
             "source identity does not force console confirmation when editing YAML");
          Files.writeString(commands.resolve("placed-by-admin.yml"), "commands: {}\n", StandardCharsets.UTF_8);

@@ -6,7 +6,7 @@ preset:
     message:
       type: text
       label: Message
-      default: Vote for us with /vote!
+      default: Having fun? Tell a friend about us!
     every:
       type: duration
       label: How often

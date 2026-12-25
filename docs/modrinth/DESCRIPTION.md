@@ -29,12 +29,12 @@
 
 1. Drop the jar into your proxy's `plugins/` folder and restart the proxy.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Press **Add** and choose a preset, for example the **First-join welcome** preset. There are 23 ready-made presets.
-4. Answer its two or three questions and press **Save**. It is on at once, and the next new player is greeted.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 23 ready-made presets.
+4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 <img src="https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png" width="300" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages">
 
-Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML, with a few short examples to start from and many more on the [examples page](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/wiki/en/examples.md).
+Prefer files? `plugins/velocityconduit/commands/` and `triggers/` are plain YAML. Each starts with an example, and many more are on the [examples page](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/wiki/en/examples.md).
 
 ## Works with the plugins you already run
 

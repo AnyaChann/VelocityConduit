@@ -2,24 +2,7 @@
 // M40 mockup: its words. In the real thing they go to lang/en.yml and lang/vi.yml.
 window.M40_WORDS = {
   en: {
-    start: "What do you want to do?", startHint: "Choose one and answer two or three questions. You can change everything later.",
-    next: "What do you want to do next?",
-    jobs: {
-      "first-join": ["Welcome new players", "A title, a sound and a message the first time they join"],
-      "server-shortcut": ["Send players to a server", "A command such as /survival or /hub"],
-      "link": ["Share a link", "Discord, store, map or vote page, ready to click"],
-      "announcement": ["Announce something regularly", "For example every 30 minutes, when enough people are online"],
-      "restart": ["Warn before a restart", "Every day at a time you choose"],
-      "staff-chat": ["Give staff a private chat", "Only people with the permission write and read it"]
-    },
-    all: "All {n} presets", blank: "Start blank", import: "Import a file",
-    checkFine: "The check-up found nothing that needs attention.", checkBad: ["1 thing needs attention", "{n} things need attention"], checkOpen: "Open the overview",
-    saved: "{name} is on", savedOff: "{name} is saved, and switched off",
-    whenFirst: "The next player who joins for the first time will see it.", whenCommand: "Players can type {command} now.",
-    whenEvery: "It runs for the first time in {every}, then again every {every}.", whenAt: "It runs next at {at}, by the proxy's clock.",
-    whenOther: "It runs the next time this happens: {event}.", whenOff: "Turn on Enabled when you are ready.",
     seeNow: "Want to see it before they do? Show me plays it for you alone, in game.",
-    more: "Change more", done: "Done",
     show: "Show me", showTitle: "Play it for yourself, in game. Nobody else sees it.", stop: "Stop",
     who: "Who should see it?", whoHint: "You signed in from the console, so choose someone who is online.", on: "on {server}",
     units: { s: ["second", "seconds"], m: ["minute", "minutes"], h: ["hour", "hours"], d: ["day", "days"] },
@@ -60,24 +43,7 @@ window.M40_WORDS = {
     mockWindow: "Mockup: this stands for your Minecraft window"
   },
   vi: {
-    start: "Bạn muốn làm gì?", startHint: "Chọn một việc và trả lời hai, ba câu hỏi. Sau này vẫn đổi được mọi thứ.",
-    next: "Bạn muốn làm gì tiếp?",
-    jobs: {
-      "first-join": ["Chào người chơi mới", "Tiêu đề, âm thanh và tin nhắn khi họ vào lần đầu"],
-      "server-shortcut": ["Đưa người chơi tới một server", "Một lệnh như /survival hoặc /hub"],
-      "link": ["Chia sẻ một liên kết", "Discord, cửa hàng, bản đồ hoặc trang vote, bấm là mở"],
-      "announcement": ["Thông báo định kỳ", "Ví dụ mỗi 30 phút, khi có đủ người online"],
-      "restart": ["Báo trước khi khởi động lại", "Hằng ngày, vào giờ bạn chọn"],
-      "staff-chat": ["Kênh chat riêng cho staff", "Chỉ người có quyền mới viết và đọc được"]
-    },
-    all: "Xem cả {n} mẫu", blank: "Tự làm từ đầu", import: "Nhập file",
-    checkFine: "Kiểm tra không thấy gì cần xử lý.", checkBad: ["Có 1 chỗ cần xử lý", "Có {n} chỗ cần xử lý"], checkOpen: "Mở trang Tổng quan",
-    saved: "{name} đang bật", savedOff: "{name} đã lưu, đang tắt",
-    whenFirst: "Người tiếp theo vào lần đầu sẽ thấy.", whenCommand: "Người chơi gõ {command} được ngay.",
-    whenEvery: "Lần đầu chạy sau {every}, rồi lặp lại mỗi {every}.", whenAt: "Lần tới chạy lúc {at}, theo giờ của proxy.",
-    whenOther: "Sẽ chạy vào lần tới khi: {event}.", whenOff: "Khi nào sẵn sàng thì bật lên.",
     seeNow: "Muốn xem trước? Bấm Xem trong game, chỉ mình bạn thấy.",
-    more: "Chỉnh thêm", done: "Xong",
     show: "Xem trong game", showTitle: "Phát cho riêng bạn. Người khác không thấy.", stop: "Dừng",
     who: "Ai sẽ xem?", whoHint: "Bạn đăng nhập từ console, nên hãy chọn một người đang online.", on: "ở {server}",
     units: { s: ["giây", "giây"], m: ["phút", "phút"], h: ["giờ", "giờ"], d: ["ngày", "ngày"] },

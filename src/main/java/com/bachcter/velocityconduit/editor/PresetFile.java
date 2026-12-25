@@ -88,9 +88,21 @@ public final class PresetFile {
       return this.description;
    }
 
-   /** The name suggested for what it makes; empty when the file leaves it to its own name. */
-   public String base() {
+   /** {@code base} as the file writes it; empty when it has none. */
+   String rawBase() {
       return this.base;
+   }
+
+   /**
+    * The name suggested for what these answers make; empty when the file leaves it to its own name. With {@code base:
+    * ${server}} it is the server someone chose, written as a name: the command that leads to {@code Sky Block} is
+    * {@code sky-block}.
+    */
+   public String base(Map<String, String> answers) {
+      Matcher mark = MARK.matcher(this.base);
+      if (!mark.matches()) return this.base;
+      String made = String.valueOf(answers.getOrDefault(mark.group(1), "")).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]+", "-").replaceAll("^-+|-+$", "");
+      return made.substring(0, Math.min(made.length(), EditorBrowser.MAX_NAME_LENGTH));
    }
 
    public List<Input> inputs() {
@@ -170,9 +182,6 @@ public final class PresetFile {
       String name = line(header.get("name"), "name", MAX_NAME_CHARS);
       if (name.isEmpty()) throw refusal("diag.preset.noName");
       String description = line(header.get("description"), "description", MAX_DESCRIPTION_CHARS);
-      String base = line(header.get("base"), "base", EditorBrowser.MAX_NAME_LENGTH);
-      if (!base.isEmpty() && !CommandValidator.isValidName(base)) throw refusal("diag.import.badName", "name", base);
-
       List<String> needs = new ArrayList<>();
       Object rawNeeds = header.get("needs");
       for (Object need : rawNeeds instanceof List<?> list ? list : rawNeeds == null ? List.of() : List.of(rawNeeds)) {
@@ -189,6 +198,7 @@ public final class PresetFile {
          if (all.size() > MAX_INPUTS) throw refusal("diag.preset.tooManyInputs", "limit", MAX_INPUTS);
          for (Map.Entry<String, Object> entry : all.entrySet()) inputs.add(input(entry.getKey(), entry.getValue()));
       }
+      String base = base(header.get("base"), inputs);
 
       List<Part> parts = new ArrayList<>();
       for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
@@ -211,6 +221,16 @@ public final class PresetFile {
       for (Input input : inputs) known.add(input.id());
       for (Part part : parts) checkMarks(part.body(), "", known);
       return new PresetFile(name, description, base, inputs, needs, parts);
+   }
+
+   /** A name, or the mark of a question that asks for a server: the only mark that means something in the header. */
+   private static String base(Object raw, List<Input> inputs) {
+      for (Input input : inputs) {
+         if (input.type() == InputType.SERVER && ("${" + input.id() + "}").equals(String.valueOf(raw).trim())) return "${" + input.id() + "}";
+      }
+      String base = line(raw, "base", EditorBrowser.MAX_NAME_LENGTH);
+      if (!base.isEmpty() && !CommandValidator.isValidName(base)) throw refusal("diag.import.badName", "name", base);
+      return base;
    }
 
    private static Input input(String id, Object raw) {

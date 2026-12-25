@@ -1328,33 +1328,48 @@ async function stateScenario(plugin, procs) {
 
 // ---- scenario: from an empty proxy to a greeting in game, with a preset (M38) -------------------------------------------
 
-/** One preset added in Weditor by a person who only fills in its three answers. Resolves with what went wrong, or ''. */
+/**
+ * One preset added in Weditor by a person who only fills in its three answers: on a new server from the start page, later
+ * with Add. Resolves with what went wrong ('' for nothing), how often they pressed, and what Weditor said in the end.
+ */
 async function welcomeInWeditor(browser, link, how, name, message) {
   const context = await browser.newContext({ viewport: { width: how.width, height: how.height }, hasTouch: !!how.touch, isMobile: !!how.touch, locale: 'en' });
   const page = await context.newPage();
   const faults = [];
+  let presses = 0, said = '';
   page.on('pageerror', (e) => faults.push(String(e)));
-  const press = (selector) => (how.touch ? page.tap(selector) : page.click(selector));
+  const press = (selector) => { presses++; return how.touch ? page.tap(selector) : page.click(selector); };
   try {
     await page.goto(link);
     await page.waitForSelector('#overview-add', { timeout: 15000 });
-    await press('#overview-add');
-    await press('#preset-first-join');
+    if (how.start) await press('.overview > .start [data-start="first-join"]');
+    else {
+      if (await page.locator('.overview > .start').count()) faults.push('the server is asked where to begin although it has begun');
+      await press('#overview-add');
+      await press('#preset-first-join');
+    }
     await page.waitForSelector('.ps-result .import-files');
     await page.fill('#preset-in-name', name);
     await page.fill('#preset-in-network', name);
     await page.fill('#preset-in-message', message);
     await page.waitForTimeout(800);
     await press('#preset-save');
-    await page.waitForSelector('#preset-overlay', { state: 'detached', timeout: 10000 });
-    await page.waitForFunction((wanted) => document.getElementById('detail').textContent.includes(wanted), name, { timeout: 10000 });
+    await page.waitForSelector('#saved-overlay', { timeout: 10000 });
+    said = (await page.locator('#saved-overlay h2').innerText()) + ': ' + (await page.locator('#saved-overlay .saved-body').innerText());
+    const warned = await page.locator('.toast.warn, .toast.error').allInnerTexts();
+    if (warned.length) faults.push('warned although all is well: ' + warned.join(' / '));
+    if (how.start) await press('#saved-done');
+    else {
+      await press('#saved-more');
+      await page.waitForFunction((wanted) => document.getElementById('detail').textContent.includes(wanted), name, { timeout: 10000 });
+    }
   } catch (e) {
     faults.push(String(e && e.message || e).split('\n')[0]);
   }
   await page.waitForTimeout(1500); // the page has faded in
   await page.screenshot({ path: path.join(RUN, `weditor-${name}.png`) }).catch(() => {});
   await context.close();
-  return faults.join('; ');
+  return { fault: faults.join('; '), presses, said };
 }
 
 async function presetsScenario(plugin, procs) {
@@ -1375,6 +1390,9 @@ async function presetsScenario(plugin, procs) {
   const proxy = startProxy('proxy-presets.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'a fresh Velocity starts with VelocityConduit');
+  check(/New here\? Type \/vc weditor, open the link it prints/.test(proxy.text), 'the console says how to begin', linesAbout(proxy.text, /\/vc weditor/));
+  const slash = await consoleCommand(proxy, '/vc check', 1500), other = await consoleCommand(proxy, '/nosuchcommand', 1000);
+  check(/Nothing|check/i.test(slash) && !/does not exist/.test(slash) && /does not exist/.test(other), 'and takes the command as players type it, with a slash');
   const triggers = path.join(DATA, 'triggers');
   const before = fs.readdirSync(triggers).join();
   const shipped = fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8');
@@ -1406,13 +1424,15 @@ async function presetsScenario(plugin, procs) {
           await waitUntil(() => answer.test(raw.slice(from).join('\n')), 10000);
           return (raw.slice(from).join('\n').match(answer) || [])[1] || '';
         };
-        for (const [name, how] of [['laptop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844, touch: true }]]) {
+        for (const [name, how] of [['laptop', { width: 1280, height: 720, start: true }], ['phone', { width: 390, height: 844, touch: true }]]) {
           opened = opened || Date.now();
           const link = await ask('/velocityconduit weditor', /(https?:\/\/[^"\s]+#pair=[A-Za-z0-9_-]+)/);
           check(!!link, `${name}: /velocityconduit weditor in chat gives a link`);
-          const fault = await welcomeInWeditor(browser, link, how, name, `hello from ${name}`);
-          check(!fault, `${name}, ${how.width} px: Add, the preset, three answers, Save`, fault);
-          if (name === 'laptop') console.log(`   a script needs ${((Date.now() - opened) / 1000).toFixed(1)} s from the command to the saved welcome (and the proxy started ${((opened - began) / 1000).toFixed(1)} s before)`);
+          const made = await welcomeInWeditor(browser, link, how, name, `hello from ${name}`);
+          check(!made.fault, `${name}, ${how.width} px: ${how.start ? 'the start page' : 'Add, the preset'}, three answers, Save`, made.fault);
+          check(made.said === `${name} is on: The next player who joins for the first time gets it. Someone who has been here before does not.`, `${name}: Weditor says who gets it`, made.said);
+          console.log(`   ${made.presses} presses and three answers; a script needs ${((Date.now() - opened) / 1000).toFixed(1)} s from the command to the saved welcome${how.start ? ` (and the proxy started ${((opened - began) / 1000).toFixed(1)} s before)` : ''}`);
+          opened = 0;
           const greeted = await newcomer(`a new player after ${name}`, BOT + name[0]);
           const want = name === 'laptop' ? 'hello from laptop' : 'hello from laptop,hello from phone';
           check(greeted.chat === want && greeted.titles.includes(`Welcome to ${name}`), `${name}: the next new player is greeted, with the title and the message`, JSON.stringify(greeted));
@@ -1490,6 +1510,7 @@ async function overviewScenario(plugin, procs) {
   const proxy = startProxy('proxy-overview.log');
   procs.push(proxy);
   check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  check(!/New here\?/.test(proxy.text), 'a server in use is not told how to begin');
 
   const from = proxy.mark();
   proxy.send('velocityconduit weditor');

@@ -1,11 +1,11 @@
 "use strict";
 
-// M40 mockup, on top of the real Weditor page: the start page, Show me, the text tools, More options and the YAML tab. It
+// M40 mockup, on top of the real Weditor page: Show me, the text tools, More options and the YAML tab. (The start page and
+// the panel after Save were part of it until they were built: js/start.js.) It
 // wraps the page's own functions and uses its controls, colours and previews. Show me plays into a stand-in for the game.
 (function () {
   var narrow = window.matchMedia("(max-width: 820px)");
-  var JOBS = [["first-join", "userplus"], ["server-shortcut", "terminal"], ["link", "link"], ["announcement", "megaphone"], ["restart", "calendar"], ["staff-chat", "chat"]];
-  var mock = { who: "game", busy: false, presets: 23, used: false };
+  var mock = { who: "game", busy: false };
 
   function words() { return window.M40_WORDS[I18N.locale === "vi" ? "vi" : "en"]; }
   function fill(text, params) { return String(text).replace(/\{(\w+)\}/g, function (all, key) { return params && params[key] !== undefined ? params[key] : all; }); }
@@ -102,117 +102,6 @@
     return { parts: long ? [find, list, rest] : [list], open: function () { (long && !narrow.matches ? find : list.children[0] || find).focus({ preventScroll: true }); } };
   }
 
-  // ---- M40a: the start page ------------------------------------------------------------------------------------------------
-  // the server has something of its own: a definition someone made, or an example that was switched on
-  function learnUsed() {
-    return Promise.all([api("/api/commands"), api("/api/triggers")]).then(function (both) {
-      var used = both.some(function (body) { return (body.items || []).some(function (item) { return item.origin !== "default" || (item.enabled && item.name !== "showcase"); }); });
-      if (used !== mock.used) { mock.used = used; placeStart(); renderOverview(); }
-    }, function () { /* the page says so itself */ });
-  }
-  function openJob(id) {
-    document.body.classList.add("m40-jump"); // the list of all presets is passed over without being seen
-    openPresets();
-    var tries = 0;
-    (function look() {
-      var row = document.getElementById("preset-" + id);
-      if (row) row.click();
-      if (row || ++tries > 80) { document.body.classList.remove("m40-jump"); return; }
-      setTimeout(look, 25);
-    })();
-  }
-  // place: where it stands, when that is not the empty area beside the list
-  function startPage(place) {
-    var used = mock.used;
-    var title = "m40-start-title" + (place ? "-" + place : "");
-    var jobs = el("div", { class: "m40-jobs" }, JOBS.map(function (job) {
-      return el("button", { type: "button", class: "m40-job", "data-job": job[0], onclick: function () { openJob(job[0]); } }, [
-        glyph(job[1]),
-        el("span", { class: "m40-job-text" }, [el("span", { class: "m40-job-name", text: w("jobs." + job[0] + ".0") }), el("span", { class: "m40-job-desc", text: w("jobs." + job[0] + ".1") })])
-      ]);
-    }));
-    var other = el("div", { class: "m40-other" }, [
-      el("button", { type: "button", class: "link btn-sm", text: w("all", { n: mock.presets }), onclick: function () { openPresets(); } }),
-      el("button", { type: "button", class: "link btn-sm", text: w("blank"), onclick: function () { openAddDialog(); } }),
-      el("button", { type: "button", class: "link btn-sm", text: w("import"), onclick: function () { openImportDialog(); } })
-    ]);
-    var check = used ? el("div", { class: "m40-check" }) : null;
-    if (check) api("/api/overview").then(function (got) {
-      var n = (got.findings || []).length;
-      check.classList.toggle("is-bad", n > 0);
-      check.appendChild(glyph(n ? "alert" : "check"));
-      check.appendChild(el("span", { text: n ? many(words().checkBad, n) : w("checkFine") }));
-      if (n) check.appendChild(el("button", { type: "button", class: "link btn-sm", text: w("checkOpen"), onclick: function () { document.getElementById("overview-tab").click(); } }));
-    }, function () { check.remove(); });
-    return el("section", { class: "m40-start", "aria-labelledby": title }, [
-      el("h2", { id: title, text: w(used ? "next" : "start") }), used ? null : el("p", { class: "m40-lead", text: w("startHint") }), jobs, other, check
-    ]);
-  }
-  // in the empty area beside the list. A phone has no such area: there the list comes first, and the Overview asks.
-  function placeStart() {
-    if (state.session && !mock.asked) { mock.asked = true; learnUsed(); }
-    var detail = document.getElementById("detail"), alone = detail.children.length === 1 ? detail.firstElementChild : null;
-    var signature = I18N.locale + mock.used;
-    if (state.session && state.canEdit && alone && ((alone.matches("p.muted") && alone.textContent === t(PLACEHOLDER)) || (alone.matches(".m40-start") && alone.m40 !== signature))) {
-      var page = startPage();
-      page.m40 = signature;
-      detail.textContent = "";
-      detail.appendChild(page);
-    }
-  }
-
-  // ---- after Save: what happens next, and a way to see it now ---------------------------------------------------------------
-  var savedFromPreset = false;
-  document.addEventListener("click", function (event) {
-    var save = event.target.closest && event.target.closest("#preset-save");
-    if (save) savedFromPreset = true; else if (event.target.closest && event.target.closest("#preset-overlay")) savedFromPreset = false;
-  }, true);
-  var plainToast = window.toast;
-  window.toast = function (message, level) {
-    if (savedFromPreset && level === "success") return undefined; // the panel below says it
-    return plainToast.apply(this, arguments);
-  };
-  after("navShowDefinitions", function (kind, name) {
-    if (!savedFromPreset || !name) return;
-    savedFromPreset = false;
-    learnUsed();
-    api("/api/" + kind + "/" + encodeURIComponent(name)).then(function (d) { savedPanel(kind, d); });
-  });
-  function nextWords(kind, d) {
-    if (d.enabled === false) return w("whenOff");
-    if (kind === "commands") {
-      var typed = ((d.form && d.form.fields) || []).filter(function (f) { return f.key === "command"; })[0];
-      return w("whenCommand", { command: String((typed && typed.value) || "/" + d.name).split(" ")[0] });
-    }
-    var events = (d.trigger && d.trigger.events) || [d.type];
-    if (events[0] === "first_join") return w("whenFirst");
-    if (events[0] === "interval") return w("whenEvery", { every: spoken(triggerFieldValue(d.trigger, "every")) });
-    if (events[0] === "schedule") return w("whenAt", { at: triggerFieldValue(d.trigger, "at") });
-    return w("whenOther", { event: typeNames(events) });
-  }
-  function savedPanel(kind, d) {
-    var ui = presetFrame("m40-saved");
-    var on = d.enabled !== false;
-    ui.setTitle(w(on ? "saved" : "savedOff", { name: d.name }), nextWords(kind, d));
-    ui.dialog.querySelector(".ps-title").insertBefore(el("span", { class: "m40-tick", "aria-hidden": "true" }, [explorerActionIcon("check")]), ui.dialog.querySelector(".ps-title").firstChild);
-    ui.setBody("m40-saved-body", [el("p", { text: w("seeNow") })]);
-    var show = withIcon(el("button", { type: "button", class: "primary", text: w("show"), onclick: function () {
-      ui.close();
-      showMe(kind, d, document.getElementById("m40-show"));
-    } }), "play");
-    ui.setFoot([
-      el("button", { type: "button", class: "link", text: w("done"), onclick: function () { ui.close(); document.getElementById("detail-back").click(); clearSelection(); } }),
-      el("button", { type: "button", class: "link", text: w("more"), onclick: ui.close }), show
-    ]);
-    show.focus();
-  }
-  function clearSelection() {
-    state.selected = null;
-    state.detail = null;
-    renderDetailMessage(PLACEHOLDER);
-    markSelected();
-  }
-
   // ---- M40b: Show me -----------------------------------------------------------------------------------------------------
   var PEOPLE = [["Alex", "lobby"], ["Steve", "survival"], ["Mai", "lobby"]];
   var SERVERS = [["lobby", 5], ["survival", 10], ["skyblock", 10], ["bedwars", 15]].reduce(function (all, one) { for (var i = 1; i <= one[1]; i++) all.push(one[0] + "-" + i); return all; }, []);
@@ -265,8 +154,22 @@
     }
     return api("/api/" + kind + "/" + encodeURIComponent(d.name) + "/actions").then(function (body) { return (body.actions && body.actions.items) || []; });
   }
+  // the panel after Save (js/start.js) offers it too, before anything is opened
+  after("openSaved", function (made) {
+    var done = document.getElementById("saved-done"), first = made[0];
+    api("/api/" + first.kind + "/" + encodeURIComponent(first.name)).then(function (d) {
+      if (!done.isConnected) return;
+      done.className = "link";
+      document.querySelector("#saved-overlay .saved-body").appendChild(el("p", { text: w("seeNow") }));
+      var show = withIcon(el("button", { type: "button", class: "primary m40-saved-show", text: w("show"), onclick: function (event) { showMe(first.kind, d, event.currentTarget); } }), "play");
+      done.parentNode.appendChild(show);
+      show.focus();
+    });
+  });
   function play(kind, d, person) {
     if (playing) playing.end();
+    var saved = document.getElementById("saved-done");
+    if (saved) saved.click(); // the game is what counts now
     stepsOf(kind, d).then(function (items) {
       var shown = items.filter(function (item) { return VISIBLE[item.type]; });
       var left = items.filter(function (item) { return !VISIBLE[item.type]; });
@@ -622,15 +525,10 @@
   // another definition: what was only looked at is folded away again
   after("select", function () { opened = {}; if (playing) playing.end(); });
 
-  // First-join welcome no longer sends people to /rules, which a new server has switched off
   var plainPresets = window.loadPresets;
   window.loadPresets = function () {
     return plainPresets().then(function (got) {
       if (got.servers) { got.few = got.few || got.servers; got.servers = mock.busy ? SERVERS : got.few; }
-      (got.presets || got.groups || []).forEach(function each(item) {
-        if (Array.isArray(item.presets)) { item.presets.forEach(each); return; }
-        if (item.id === "first-join" && !item.own) item.inputs.forEach(function (input) { if (input.id === "message") input.default = I18N.locale === "vi" ? "Chúc bạn chơi vui! Cần gì cứ hỏi staff." : "Have fun! Questions? Ask our staff."; });
-      });
       return got;
     });
   };
@@ -668,15 +566,9 @@
     if (waiting) return;
     waiting = true;
     // before the next paint, so nothing is seen moving into place
-    Promise.resolve().then(function () { waiting = false; mockChip(); placeStart(); placeTextBars(); arrange(); });
+    Promise.resolve().then(function () { waiting = false; mockChip(); placeTextBars(); arrange(); });
   }
   new MutationObserver(settle).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(settle).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   narrow.addEventListener("change", settle);
-
-  // on the Overview (js/overview.js) a new server is asked first
-  after("renderOverview", function () {
-    var status = document.querySelector("#overview-host .ov-status");
-    if (status && !mock.used && state.canEdit) status.parentNode.insertBefore(startPage("overview"), status);
-  });
 })();

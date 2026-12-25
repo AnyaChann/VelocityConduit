@@ -433,6 +433,16 @@ public final class EditorBrowser {
       return this.catalog.get();
    }
 
+   /**
+    * M40a: whether the server has nothing of its own yet, going by what is loaded: every definition is in a default file, and
+    * none is switched on but {@code showcase}. Weditor asks such a server what it wants to do, and the console says where to
+    * start.
+    */
+   public boolean fresh() {
+      DraftValidator.Context loaded = this.service.context();
+      return loaded.unread().isEmpty() && new DefinitionCatalog(loaded.commandSources(), loaded.triggerSources()).fresh();
+   }
+
    public static DraftTarget.Kind parseKind(String text) {
       if (text == null) {
          return null;

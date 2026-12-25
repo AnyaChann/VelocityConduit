@@ -135,8 +135,8 @@ final class PresetRoutes {
          if (!known.contains(key) && !key.equals(PresetFile.ENABLED)) return this.owner.error(source, tr(source, "unknownInput", "input", key, "list", String.join(", ", known)));
       }
 
-      String free = this.service().freeName(preset.file(), preset.base());
-      String name = given.getOrDefault(PresetFile.NAME_MARK, free == null ? preset.base() : free);
+      String free = this.service().freeName(preset, given);
+      String name = given.getOrDefault(PresetFile.NAME_MARK, free == null ? preset.base(given) : free);
       boolean enabled = !given.getOrDefault(PresetFile.ENABLED, "yes").matches("(?i)no|false|off");
       Map<String, String> answers = preset.file().answers(given);
 

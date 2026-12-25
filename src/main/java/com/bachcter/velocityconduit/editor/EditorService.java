@@ -629,8 +629,8 @@ public final class EditorService {
             try {
                this.sources.markEditor(target.kind(), targetName, sourceWasVerifiedBeforeSave);
             } catch (Exception provenanceError) {
-               // The file is already committed. If provenance cannot be refreshed, policy fails closed and the
-               // next edit will require confirmation rather than trusting a stale manifest record.
+               // The file is already committed. If provenance cannot be refreshed, policy fails closed: the file
+               // counts as written by hand, and renaming or deleting it asks, rather than trusting a stale record.
                com.bachcter.velocityconduit.i18n.Text warning = com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.ownershipUnverified",
                   "error", provenanceError.getMessage() == null ? provenanceError.getClass().getSimpleName() : provenanceError.getMessage());
                outcome = new ManagedFileWriter.Outcome(
@@ -728,7 +728,7 @@ public final class EditorService {
             try {
                this.sources.markEditor(target.kind(), filename, sourceWasVerifiedBeforeSave);
             } catch (Exception provenanceError) {
-               com.bachcter.velocityconduit.i18n.Text warning = com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.ownershipNotRefreshed",
+               com.bachcter.velocityconduit.i18n.Text warning = com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.ownershipUnverified",
                   "error", provenanceError.getMessage() == null ? provenanceError.getClass().getSimpleName() : provenanceError.getMessage());
                outcome = new ManagedFileWriter.Outcome(
                   true, outcome.backup(), outcome.problems(), outcome.report(), outcome.error(), warning.english(), outcome.errorText(), warning

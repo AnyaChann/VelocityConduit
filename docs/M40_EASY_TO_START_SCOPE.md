@@ -2,8 +2,8 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). The *Overview* page is built and waits for the release at the end. Next comes the rest of M40a, then the
-other stages in the order of section 10.
+(2026-12-25). M40a is built and waits for the release at the end. Next comes M40b, then the other stages in the order of
+section 10.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -80,6 +80,29 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
   on, and a check looks for the same mistake in the other presets.
 - **After Save** the page says what happens next, for example "The next new player will see this", with **Show me**
   (M40b) and **Change more**.
+
+**Built on 2026-12-25.** What was decided on the way, and what was found:
+
+- **The start page is in two places:** on the Overview of a server with nothing of its own, and beside the list of
+  *Commands* and *Triggers* on every server while nothing is open. It does not repeat what needs attention, because the
+  Overview has that now.
+- **A server is new** until it has a command or a trigger of its own, or one of the examples of earlier versions is
+  switched on. The sentence in the console stays until then too.
+- **A job opens the questions of its preset at once.** *All presets*, *Blank command*, *Blank trigger* and *Import YAML* keep
+  the names they have elsewhere.
+- **After Save there is a panel** instead of the definition's page. It says who gets it, when it runs next, or which
+  permission a player needs. *Show me* joins it with M40b.
+- **A server shortcut is called like the server it leads to**, until somebody types another name.
+- **A new server gets one command, `/showcase`, and no trigger.** The examples that were there before, switched off, had to be
+  found, understood and changed first; now the start page asks. Each file keeps one example in a comment.
+- **Found and fixed:**
+  - A file that could not be read was named in the console only. It is on the Overview and in `/vc check` now.
+  - The console did not know `/vc weditor` with its slash, although every guide writes it that way.
+  - On Windows, every new file came with the warning that editing it would need a confirmation. It does not.
+- **Measured** by a script on a real proxy: three presses and three answers from the link to a saved welcome, about four
+  seconds after the command, and the next new player got it. On a phone, through **Add**: four presses.
+- **Proof:** `M40StartCheck`, part of the suite; `web-start-acceptance.cjs`, from a small phone to a wide screen; and
+  `real-proxy-acceptance.cjs presets`.
 
 ### The Overview page
 
@@ -300,7 +323,7 @@ layer, as the *Overview* has.
 ## 11. Acceptance
 
 - A script on a real proxy goes from a fresh jar to a welcome that a player has received, using only the start page, and
-  records the clicks and the time.
+  records the clicks and the time. *Done: [section 5](#5-m40a--the-first-five-minutes).*
 - One person who has never seen VelocityConduit does the same without help and without the Wiki, in five minutes. The
   owner finds this person; without one, this line stays open and the record says so.
 - Every field that 1.10.1 offers can still be reached, and a definition opened and saved without a change leaves its

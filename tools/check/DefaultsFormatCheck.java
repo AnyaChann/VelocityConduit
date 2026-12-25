@@ -22,7 +22,8 @@ import java.util.Map;
  * triggers/default.yaml on a first start) are written in the editor's own format: exactly what the editor writes when it
  * serialises a document, {@code DraftDocuments.load(text).dump()}. Written by hand, the first change made in Weditor or
  * the chat editor rewrote the whole file (flow lists became block lists, quotes and list indentation changed), so Review
- * & apply and the backups showed a diff of every line. Now an edit changes only its own lines.
+ * & apply and the backups showed a diff of every line. Now an edit changes only its own lines, and so does the first
+ * definition of a file that has none ({@code triggers: {}}).
  *
  * <p>The hand-written copies kept in tools/check/fixtures (flow lists, double quotes, number keys) still load with no
  * errors or warnings and hold the same data as the longer example files that shipped up to 1.9.1, so YAML written by hand in that style keeps working. Needs no proxy.
@@ -39,7 +40,7 @@ public final class DefaultsFormatCheck {
          editorFormat(kind);
       }
 
-      editOnlyChangesItsLines("default-triggers.yaml", shipped("triggers"), "triggers.switch-notice.actions");
+      firstDefinition("default-triggers.yaml", shipped("triggers"), "triggers");
       editOnlyChangesItsLines("example-commands.yaml", examples("commands"), "commands.welcomedemo.actions");
       editOnlyChangesItsLines("example-triggers.yaml", examples("triggers"), "triggers.leave-broadcast.actions");
       handWrittenCommands();
@@ -74,6 +75,15 @@ public final class DefaultsFormatCheck {
       int[] changed = lineDiff(lines(shipped), lines(document.dump()));
       check(changed[0] == 0 && changed[1] == 2,
          file + ": adding an action in the editor changes only its own 2 lines (removed " + changed[0] + ", added " + changed[1] + ")");
+   }
+
+   // The first definition of a file that holds none: "triggers: {}" becomes "triggers:" with it below, and the comments stay.
+   private static void firstDefinition(String file, String shipped, String kind) throws Exception {
+      YamlDocument document = DraftDocuments.load(shipped);
+      document.set(kind + ".first.on", "join");
+      document.set(kind + ".first.actions", new ArrayList<>(List.of(new LinkedHashMap<>(Map.of("type", "message")))));
+      String after = document.dump(), empty = kind + ": {}\n", comments = shipped.substring(0, shipped.length() - empty.length());
+      check(shipped.endsWith(empty) && after.equals(comments + kind + ":\n  first:\n    on: join\n    actions:\n    - type: message\n"), file + ": the first definition goes where the empty list was, and no comment moves");
    }
 
    private static void handWrittenCommands() throws Exception {

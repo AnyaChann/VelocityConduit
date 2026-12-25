@@ -60,7 +60,7 @@ function bind() {
         state.detailSeq++;
         state.items = [];
         state.files = [];
-        renderDetailMessage(PLACEHOLDER);
+        renderDetailMessage();
         saveWorkspace();
         loadList();
       });

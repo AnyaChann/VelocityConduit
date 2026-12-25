@@ -680,6 +680,7 @@ function loadList() {
     state.items = raw.filter(function (i) { return i && typeof i.name === "string" && i.name !== ""; });
     state.files = Array.isArray(body.files) ? body.files.filter(function (file) { return file && typeof file.name === "string" && typeof file.path === "string"; }) : [];
     state.skipped = raw.length - state.items.length;
+    state.fresh = body.fresh === true;
     renderList(body);
     if (typeof state.restoreListScrollTop === "number") {
       list.scrollTop = state.restoreListScrollTop;
@@ -703,6 +704,7 @@ function loadList() {
       }
     }
     if (state.revealSelection) { state.revealSelection = false; revealSelectedInList(); }
+    if (state.revealName) { revealInList(state.revealName); state.revealName = null; }
     if (!restoringSelection || !state.selected) restorePageScroll();
     if (state.restoringWorkspace) {
       state.restoringWorkspace = false;

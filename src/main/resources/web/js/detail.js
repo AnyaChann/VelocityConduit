@@ -114,7 +114,7 @@ function loadDetail(item) {
     if (error.status === 404) {
       recoveryDefinitionGone(state.kind, item.name);
       state.selected = null;
-      renderDetailMessage(PLACEHOLDER);
+      renderDetailMessage();
       toast(t("ui.loadDetail.definitionNoLongerExists"), "error");
       loadList();
       return;
@@ -123,10 +123,11 @@ function loadDetail(item) {
   }).then(function () { if (state.detailLoading === seq) state.detailLoading = 0; });
 }
 
+// message: why nothing can be shown. Without one nothing is open, and the start page takes the place (start.js).
 function renderDetailMessage(message) {
   var detail = document.getElementById("detail");
   detail.textContent = "";
-  detail.appendChild(el("p", { class: "muted", text: message === PLACEHOLDER ? t(PLACEHOLDER) : message }));
+  if (message) detail.appendChild(el("p", { class: "muted", text: message })); else startSync();
   state.pendingDetailScroll = false;
   syncDetailScreen();
   restorePageScroll();

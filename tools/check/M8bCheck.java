@@ -200,13 +200,8 @@ public class M8bCheck {
       EditorService service = service(dir);
       // An underscore filename is not proof of editor ownership. Register this fixture explicitly so the
       // managed-source assertion tests verified provenance instead of the old filename convention.
-      boolean addedOwnershipVerified = false;
-      try {
-         service.sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
-         addedOwnershipVerified = true;
-      } catch (java.io.IOException unavailableIdentity) {
-         // Some filesystems do not expose a stable file key; the registry must fail closed in that case.
-      }
+      // Some filesystems do not expose a stable file key; the registry must fail closed in that case.
+      boolean addedOwnershipVerified = service.sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
       EditorBrowser browser = browser(dir, service);
       Actor read = actor(EditorPermission.BROWSE);
 

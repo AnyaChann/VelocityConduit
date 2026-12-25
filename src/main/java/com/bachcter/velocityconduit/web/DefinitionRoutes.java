@@ -44,6 +44,7 @@ final class DefinitionRoutes {
       }
 
       Map<String, Object> out = WebViews.listing(listing);
+      out.put("fresh", this.owner.browser.fresh());
       try {
          out.put("files", this.fileRows(kind));
       } catch (IOException e) {

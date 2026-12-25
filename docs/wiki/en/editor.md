@@ -20,10 +20,10 @@ A preset is a ready-made command, trigger or group of them that asks a few quest
 
 ### Add from a preset
 
-1. Press **Add** and choose a preset. Search by name, or pick a group. **Blank command** and **Blank trigger** start from nothing instead.
-2. Give it a **name** and answer the questions. For a single command the name is what players type. When a preset makes several definitions, the name goes in front of each one: `tour` gives `tour-start`, `tour-rules` and so on.
+1. Choose a preset. **What do you want to do?** has the six that most people begin with: it is on the [Overview](#overview) of a new server and, on a wide screen, beside the list while nothing is open. **Add** has all of them: search by name, or pick a group. **Blank command** and **Blank trigger** start from nothing instead.
+2. Give it a **name** and answer the questions. For a single command the name is what players type; a server shortcut is called like the server you choose, until you type another name. When a preset makes several definitions, the name goes in front of each one: `tour` gives `tour-start`, `tour-rules` and so on.
 3. Look at the result beside the form: a **Preview**, the **YAML**, and the files that will be written.
-4. Press **Save**.
+4. Press **Save**. A panel says what happens from now on: who can type the command, or when the trigger runs next. **Change more** opens what you made.
 
 - A name that is in use is refused, in any letter case: a definition, another command's name or alias, or a file. **Use …** fills in a free one.
 - What you add is switched on. Turn off **Switch on as soon as it is saved** to add it switched off.
@@ -157,10 +157,10 @@ It is fetched when you open the tab and when you press **Refresh**. The plugin k
 
 ## Overview
 
-**Overview** is the first page after signing in, and the first entry of the menu. It says whether everything is all right, and what is running.
+**Overview** is the first page after signing in, and the first entry of the menu. It says whether everything is all right, and what is running. On a server that has no command or trigger of its own yet, it asks **What do you want to do?** first.
 
 - **What needs attention** is at the top. Each entry gives its reason, and **Open** goes to the definition.
-  - **Problems:** a trigger whose runs failed; a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
+  - **Problems:** a file that could not be read; a trigger whose runs failed; a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
   - **Suggestions** (marked with a question mark): two triggers that both greet a new player, and the other warnings from the last load.
 - **The numbers:** players online, commands and triggers that are switched on, and how often triggers have run since the proxy started. Each leads to what is behind it.
 - **Players by server:** the servers with the most players first.

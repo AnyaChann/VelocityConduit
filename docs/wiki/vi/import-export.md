@@ -87,7 +87,7 @@ Khi dùng với tên `event`, mẫu tạo ra lệnh `/event-join` và trigger `e
 | `format` | `1`. Bắt buộc. |
 | `name` | tên mẫu, tối đa 60 ký tự. Bắt buộc. |
 | `description` | một dòng nói mẫu làm gì, tối đa 200 ký tự |
-| `base` | tên được gợi ý cho những gì mẫu tạo ra. Nếu không có: tên của chính định nghĩa đó, hoặc tên file khi có nhiều định nghĩa |
+| `base` | tên được gợi ý cho những gì mẫu tạo ra. `${server}`, id của một câu hỏi loại `server`, thì lấy tên server được chọn. Nếu không có `base`: tên của chính định nghĩa đó, hoặc tên file khi có nhiều định nghĩa |
 | `needs` | id của các [tích hợp](integrations) mà mẫu sử dụng, ví dụ `[luckperms]` |
 | `inputs` | các câu hỏi, theo id: chữ thường không dấu, chữ số và `_`. Tối đa 12; không dùng được `name` và `enabled` |
 
@@ -104,7 +104,7 @@ Mỗi câu hỏi có một `type`, và có thể có `label` (chính câu hỏi)
 | `choice` | một trong các `options`: một danh sách, hoặc các cặp `giá trị: nhãn` |
 
 - Một dấu như `${server}` được thay bằng câu trả lời cho câu hỏi đó. `${name}` là tên được chọn cho những gì mẫu tạo ra. Placeholder như `%player_name%` được giữ nguyên và chỉ được điền khi định nghĩa chạy.
-- Dấu có thể nằm trong mọi giá trị của một định nghĩa, trừ `type`. Dấu không được nằm trong tên khoá, và phần đầu không nhận dấu nào. Câu trả lời chỉ điền vào một giá trị: nó không bao giờ thêm được một dòng, một hành động hay một thiết lập.
+- Dấu có thể nằm trong mọi giá trị của một định nghĩa, trừ `type`. Dấu không được nằm trong tên khoá. Ở phần đầu, chỉ `base` nhận một dấu, đứng một mình và của một câu hỏi loại `server`. Câu trả lời chỉ điền vào một giá trị: nó không bao giờ thêm được một dòng, một hành động hay một thiết lập.
 - Tên mà các định nghĩa dùng để gọi nhau (`then`, `run_trigger`, `run_random`) đổi theo tên mới, nên có thể thêm một chuỗi hai lần mà hai bản không đụng nhau.
 - Đừng ghi `enabled`: người dùng mẫu sẽ quyết định.
 - Giới hạn: 256 KB và 50 định nghĩa trong một mẫu.

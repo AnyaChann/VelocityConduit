@@ -112,8 +112,6 @@ module.exports = function (mock) {
     var file = { name: headerLine(header.name, "name", MAX.name) };
     if (!file.name) throw refuse("diag.preset.noName");
     file.description = headerLine(header.description, "description", MAX.description);
-    file.base = headerLine(header.base, "base", MAX.definitionName);
-    if (file.base && !NAME.test(file.base)) throw refuse("diag.import.badName", { name: file.base });
     file.needs = asList(header.needs).map(function (need) {
       var id = String(need).trim().toLowerCase();
       if (!/^[a-z0-9_-]{1,40}$/.test(id)) throw refuse("diag.preset.badNeed", { need: id });
@@ -123,6 +121,10 @@ module.exports = function (mock) {
     var ids = Object.keys(header.inputs || {});
     if (ids.length > MAX.inputs) throw refuse("diag.preset.tooManyInputs", { limit: MAX.inputs });
     file.inputs = ids.map(function (id) { return readInput(id, header.inputs[id]); });
+    // the mark of a question that asks for a server is the only one that means something in the header
+    var follows = file.inputs.some(function (input) { return input.type === "server" && header.base === "${" + input.id + "}"; });
+    file.base = follows ? header.base : headerLine(header.base, "base", MAX.definitionName);
+    if (file.base && !follows && !NAME.test(file.base)) throw refuse("diag.import.badName", { name: file.base });
     file.parts = [];
     KINDS.forEach(function (kind) {
       if (root[kind] == null) return;
@@ -288,8 +290,14 @@ module.exports = function (mock) {
     if (type === "player_command" && (value["runs-on"] == null || String(value["runs-on"]).trim().toLowerCase() === "backend")) return true;
     return Object.keys(value).some(function (key) { return isPrivileged(value[key]); });
   }
+  // the name offered for what these answers make (PresetFile.base)
+  function baseOf(id, file, given) {
+    var mark = WHOLE_MARK.exec(file.base), base = file.base;
+    if (mark) base = String(answersOf(file, given)[mark[1]]).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX.definitionName);
+    return base || (file.parts.length === 1 ? file.parts[0].part : id);
+  }
   function preset(id, isOwn, group, file) {
-    var base = file.base || (file.parts.length === 1 ? file.parts[0].part : id);
+    var base = baseOf(id, file, {});
     return { id: id, own: isOwn, group: group, file: file, name: file.name, base: base, broken: null,
       needs: file.needs.map(function (need) { return { id: need, label: (INTEGRATIONS[need] || { label: need }).label, present: (INTEGRATIONS[need] || {}).present === true }; }),
       privileged: isPrivileged(fill(file, answersOf(file, {}), base).map(function (definition) { return definition.body; })) };
@@ -483,10 +491,10 @@ module.exports = function (mock) {
     if (!chosen.file) throw chosen.broken;
     var given = {};
     if (isMap(body.answers)) Object.keys(body.answers).forEach(function (id) { given[id] = body.answers[id] === null ? "" : String(body.answers[id]); });
-    var used = usedNames(), name = typeof body.name === "string" ? body.name.trim() : freeName(chosen.file, chosen.base, used) || "";
+    var used = usedNames(), base = baseOf(chosen.id, chosen.file, given), name = typeof body.name === "string" ? body.name.trim() : freeName(chosen.file, base, used) || "";
     var nameProblem = clash(chosen.file, name, used), answers = answersOf(chosen.file, given), wrong = {};
     chosen.file.inputs.forEach(function (input) { var bad = problem(input, answers[input.id]); if (bad) wrong[input.id] = row(bad); });
-    var enabled = body.enabled !== false, fileName = NAME.test(name) ? name : chosen.base, filled = fill(chosen.file, answers, fileName);
+    var enabled = body.enabled !== false, fileName = NAME.test(name) ? name : base, filled = fill(chosen.file, answers, fileName);
     var plan = null;
     if (!nameProblem && !Object.keys(wrong).length) {
       if (held) {
@@ -501,7 +509,7 @@ module.exports = function (mock) {
     return { name: name, nameProblem: row(nameProblem), free: nameProblem ? freeName(chosen.file, name, used) : null, answers: wrong, definitions: filled.map(function (definition) {
       var items = rows(definition.body), info = {};
       items.forEach(function (item) { if (mock.typeInfo[item.type]) info[item.type] = mock.typeInfo[item.type]; });
-      return { kind: definition.kind, name: definition.name, command: definition.kind === "commands" ? definition.body.command || "/" + definition.name : null,
+      return { kind: definition.kind, name: definition.name, command: definition.kind === "commands" ? definition.body.command || "/" + definition.name : null, permission: definition.body.permission || null,
         events: definition.kind === "triggers" ? asList(definition.body.on).map(String) : [], details: details(definition.body), conditions: asList(definition.body.conditions), proxyConditions: asList(definition.body.proxy_conditions), items: items, typeInfo: info };
     }), yaml: KINDS.map(function (kind) { return yamlOf(kind, filled, enabled); }).filter(Boolean).join("\n"), files: KINDS.filter(function (kind) { return count(chosen.file, kind); }).map(function (kind) {
       return { path: kind + "/" + fileName + ".yml", created: true, definitions: count(chosen.file, kind) };

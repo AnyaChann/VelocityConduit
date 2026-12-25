@@ -726,29 +726,38 @@ function explorerKeysFor(item) {
 
 // After jumping to a definition (dependency link, newly created item) make sure its row is visible in the Explorer:
 // expand any collapsed parent and scroll only the list pane, never the page.
-function revealSelectedInList() {
-  if (!state.selected) return;
+function revealSelectedInList() { if (state.selected) revealInList(state.selected); }
+// Returns the row, or null when the list does not have it.
+function revealInList(name) {
   var item = null;
   for (var i = 0; i < state.items.length; i++) {
-    if (state.items[i].name === state.selected) { item = state.items[i]; break; }
+    if (state.items[i].name === name) { item = state.items[i]; break; }
   }
-  if (!item && state.draft && state.draft.name === state.selected && state.draft.file) {
+  if (!item && state.draft && state.draft.name === name && state.draft.file) {
     var expectedKind = state.kind === "triggers" ? "trigger" : "command";
     if (state.draft.kind === expectedKind) item = { name: state.draft.name, file: state.draft.file };
   }
-  if (!item) return;
+  if (!item) return null;
   var changed = false;
   explorerKeysFor(item).forEach(function (key) {
     if (state.collapsedFiles[key]) { state.collapsedFiles[key] = false; changed = true; }
   });
   if (changed) renderList(state.listBody);
   var list = document.getElementById("list");
-  var row = list && list.querySelector(".row.selected");
-  if (!row) return;
+  var row = Array.prototype.filter.call(list.querySelectorAll(".row"), function (one) { return one.dataset.name === name; })[0];
+  if (!row) return null;
   var header = list.querySelector(".explorer-header");
   var headerHeight = header ? header.offsetHeight : 0;
   var listRect = list.getBoundingClientRect();
   var rowRect = row.getBoundingClientRect();
   if (rowRect.top < listRect.top + headerHeight) list.scrollTop -= (listRect.top + headerHeight - rowRect.top) + 8;
   else if (rowRect.bottom > listRect.bottom) list.scrollTop += (rowRect.bottom - listRect.bottom) + 8;
+  return row;
+}
+
+// M40a: what was just made, with the page's own short ring around its row.
+function flashInList(name) {
+  var row = revealInList(name);
+  if (row) flash(row);
+  return row;
 }

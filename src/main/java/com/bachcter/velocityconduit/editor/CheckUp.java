@@ -28,8 +28,9 @@ import java.util.TreeSet;
 /**
  * M38d: the check-up. It lists what is switched on but cannot work as written, or deserves a second look: a server the
  * proxy does not know, an event or placeholder of a plugin that is not there, a chain whose next trigger is off, two
- * triggers that both greet a new player, and every warning loading gave. It is asked for and never runs by itself, as
- * servers can be registered later. Read-only: it parses what is loaded once more and changes nothing.
+ * triggers that both greet a new player, a file that could not be read, and every warning loading gave. It is asked for
+ * and never runs by itself, as servers can be registered later. Read-only: it parses what is loaded once more and changes
+ * nothing.
  *
  * <p>M40a: it also names the triggers whose runs failed lately, with the reason, until they are changed.
  */
@@ -89,6 +90,7 @@ public final class CheckUp {
       CheckUp check = new CheckUp(servers, context.registries());
       DraftValidator.Parsed parsed = DraftValidator.parseLoaded(context);
       check.runs(parsed.triggers().all(), runs, now); // first: this did go wrong, the rest might
+      context.unread().forEach(check::loading);
       for (Problems.Entry entry : parsed.problems().entries()) {
          check.loading(entry);
       }

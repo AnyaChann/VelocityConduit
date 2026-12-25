@@ -10,7 +10,7 @@ preset:
     message:
       type: text
       label: Text
-      default: Type /rules to read the rules
+      default: Be kind, and have fun!
     every:
       type: duration
       label: How often

@@ -66,10 +66,10 @@ music off, no other mods or names on the screen that should not be public.
 
 | Seconds | On screen |
 |---|---|
-| 0 to 5 | Weditor: **Add**, **First-join welcome**, the network's name typed in, **Save** |
+| 0 to 5 | Weditor: **Welcome new players**, the network's name typed in, **Save**, and the panel that says who gets it |
 | 5 to 8 | Minecraft: a player who has never been there presses **Join Server** |
 | 8 to 12 | the title *Welcome to …* appears, with its sound |
-| 12 to 15 | the message *Type /rules to get started.* arrives in chat |
+| 12 to 15 | the message *Have fun! Questions? Ask our staff.* arrives in chat |
 
 To record it again with the same player, run `/vc state forget <player>` first: they then count as new. Keep the clip
 under 10 MB as a GIF or MP4. It goes at the top of the README and the page, above the first picture.

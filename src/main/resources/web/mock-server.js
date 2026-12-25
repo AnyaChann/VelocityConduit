@@ -186,6 +186,7 @@ Object.keys(store).forEach(function (kind) {
     fileRegistry[kind][filename] = { origin: entry.origin };
   });
 });
+if (FRESH) fileRegistry.triggers["default.yaml"] = { origin: "default" }; // it is there, and holds none yet
 var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "conditions_met", "chain", "quests_plus_quest_done"];
 // M32c: one plugin built on the API (QuestsPlus), switched off by the admin (integrations.quests_plus: off): its
 // vocabulary stays declared, so the editors list it under its own name with a "Needs QuestsPlus" badge.
@@ -376,7 +377,16 @@ function listFor(kind, query, types) {
     return !q || [n, e.type, e.file].join(" ").toLowerCase().indexOf(q) >= 0
       || String(e.type).split(",").some(function (id) { return typeIds.indexOf(id.trim()) >= 0; });
   }).map(function (n) { return item(n, store[kind][n]); });
-  return { total: items.length, items: items, files: fileRows(kind) };
+  return { total: items.length, items: items, files: fileRows(kind), fresh: isFresh() };
+}
+// EditorBrowser.fresh: every definition is in a default file, and none is switched on but the command /showcase.
+function isFresh() {
+  return Object.keys(store).every(function (kind) {
+    return Object.keys(store[kind]).every(function (name) {
+      var e = store[kind][name];
+      return e.origin === "default" && (e.enabled === false || (kind === "commands" && name.toLowerCase() === "showcase"));
+    });
+  });
 }
 
 function sourceForName(name) {
@@ -510,7 +520,7 @@ function triggerForm(name, e) {
         { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" },
         { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" },
         mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
-      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "" }] }
+      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }] }
     },
     eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
     eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
@@ -872,7 +882,7 @@ function mockPlayerHistory(res, player) {
 // every other loaded trigger has nothing yet. Texts come as English plus { key, params }, as the plugin sends them.
 var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
 var overview = require(path.join(__dirname, "mock-overview.js"))({
-  store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
+  store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, isFresh: isFresh, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
 });
 function mockHistory(res, name, player) {
   if (player) return mockPlayerHistory(res, player);

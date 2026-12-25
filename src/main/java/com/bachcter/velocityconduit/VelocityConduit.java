@@ -277,7 +277,8 @@ public class VelocityConduit {
       this.editorService = new EditorService(
          this.dataDirectory,
          () -> new DraftValidator.Context(
-            this.configManager.getSources(), this.configManager.getTriggerSources(), this.configManager.getChainSettings(), this.registries, this.integrations::report
+            this.configManager.getSources(), this.configManager.getTriggerSources(), this.configManager.getChainSettings(), this.registries, this.integrations::report,
+            this.configManager.getUnread()
          ),
          this.commandsManager::reloadForEditor,
          this.configManager::getBackupRetention
@@ -505,12 +506,15 @@ public class VelocityConduit {
       BrigadierCommand rootCommand = new BrigadierCommand(baseCommands);
       this.rootNode = rootCommand.getNode();
       CommandManager commandManager = this.proxy.getCommandManager();
-      if (commandManager.hasCommand(SHORT_ALIAS)) {
+      boolean aliasFree = !commandManager.hasCommand(SHORT_ALIAS);
+      if (!aliasFree) {
          StartupConsole.warning(Messages.server("log.label.commands"), Messages.server("log.startup.aliasTaken", "alias", SHORT_ALIAS));
          commandManager.register(commandManager.metaBuilder(rootCommand).build(), rootCommand);
       } else {
          commandManager.register(commandManager.metaBuilder(rootCommand).aliases(SHORT_ALIAS).build(), rootCommand);
       }
+      this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.commands.ConsoleSlash(
+         aliasFree ? List.of("velocityconduit", SHORT_ALIAS) : List.of("velocityconduit")));
       StartupConsole.section(Messages.server("log.startup.webEditor"));
       if (this.configManager.getWebConfig().enabled()) {
          StartupConsole.success(Messages.server("log.startup.webEnabled"));
@@ -521,6 +525,10 @@ public class VelocityConduit {
             Messages.server(this.configManager.isConfigUnreadable() ? "log.startup.webConfigUnreadable" : "log.startup.webDisabled"));
       }
       StartupConsole.finish();
+      // M40a: on a server that has nothing of its own yet, the last line says where to start
+      if (this.configManager.getWebConfig().enabled() && this.editorBrowser.fresh()) {
+         StartupConsole.hint(Messages.server("log.startup.newHere", "command", "/" + (aliasFree ? SHORT_ALIAS : "velocityconduit") + " weditor"));
+      }
       // M32a: the definitions are loaded; the API answers from the live objects and posts ConduitReadyEvent
       this.api.ready(new com.bachcter.velocityconduit.addon.ApiService.Live(
          () -> this.commandsManager.getCommands(),

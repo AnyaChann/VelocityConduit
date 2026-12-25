@@ -20,10 +20,10 @@ Mẫu là một lệnh, một trigger hoặc cả một nhóm đã dựng sẵn,
 
 ### Thêm từ một mẫu
 
-1. Nhấn **Thêm** rồi chọn một mẫu. Bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
-2. Đặt **tên** và trả lời các câu hỏi. Với một lệnh đơn lẻ, tên chính là những gì người chơi gõ. Khi mẫu tạo ra nhiều định nghĩa, tên được đặt trước từng cái: `tour` cho ra `tour-start`, `tour-rules`, v.v.
+1. Chọn một mẫu. Trang **Bạn muốn làm gì?** có sáu mẫu mà phần lớn mọi người bắt đầu: trang này nằm ở [Tổng quan](#tong-quan) của một server mới và, trên màn hình rộng, cạnh danh sách khi chưa mở mục nào. Nút **Thêm** có tất cả các mẫu: bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
+2. Đặt **tên** và trả lời các câu hỏi. Với một lệnh đơn lẻ, tên chính là những gì người chơi gõ; lệnh đưa tới một server thì lấy tên server bạn chọn, cho tới khi bạn gõ tên khác. Khi mẫu tạo ra nhiều định nghĩa, tên được đặt trước từng cái: `tour` cho ra `tour-start`, `tour-rules`, v.v.
 3. Xem kết quả bên cạnh các câu hỏi: phần **Xem trước**, phần **YAML** và những file sẽ được ghi.
-4. Nhấn **Lưu**.
+4. Nhấn **Lưu**. Một khung nhỏ cho biết điều gì sẽ xảy ra: ai gõ được lệnh, hoặc lần tới trigger chạy lúc nào. **Chỉnh thêm** mở mục bạn vừa tạo.
 
 - Tên đã được dùng sẽ bị từ chối, không phân biệt chữ hoa chữ thường: tên của một định nghĩa, tên hoặc bí danh của một lệnh khác, hoặc tên một file. Nút **Dùng …** điền sẵn một tên còn trống.
 - Những gì bạn thêm sẽ được bật. Hãy tắt **Bật ngay khi lưu xong** nếu muốn thêm ở trạng thái tắt.
@@ -157,10 +157,10 @@ Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm
 
 ## Tổng quan
 
-**Tổng quan** là trang đầu tiên sau khi đăng nhập và là mục đầu tiên của menu. Trang này cho biết mọi thứ có ổn không và những gì đang chạy.
+**Tổng quan** là trang đầu tiên sau khi đăng nhập và là mục đầu tiên của menu. Trang này cho biết mọi thứ có ổn không và những gì đang chạy. Trên một server chưa có lệnh hay trigger nào của riêng mình, trang hỏi **Bạn muốn làm gì?** trước.
 
 - **Những chỗ cần xử lý** nằm trên cùng. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó.
-  - **Vấn đề:** trigger có lần chạy bị lỗi; tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
+  - **Vấn đề:** file không đọc được; trigger có lần chạy bị lỗi; tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
   - **Gợi ý** (đánh dấu hỏi): hai trigger cùng chào người chơi mới, và các cảnh báo khác của lần tải gần nhất.
 - **Các con số:** người chơi đang online, số lệnh và trigger đang bật, và số lần trigger đã chạy từ khi proxy khởi động. Nhấn vào mỗi số để tới phần tương ứng.
 - **Người chơi theo server:** server đông nhất đứng đầu.

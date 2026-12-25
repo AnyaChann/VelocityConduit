@@ -274,13 +274,7 @@ public class M8hCheck {
 
       // A filename is not provenance. Register the fixture explicitly, and allow a fail-closed manual origin
       // on filesystems that do not expose a stable file identity.
-      boolean editorOriginVerified = false;
-      try {
-         env.service().sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
-         editorOriginVerified = true;
-      } catch (java.io.IOException unavailableIdentity) {
-         // The production policy deliberately requires confirmation when file identity cannot be verified.
-      }
+      boolean editorOriginVerified = env.service().sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
 
       // The route is real: the editor literal has "show" and "search" literals, not two sibling "kind" args.
       CommandNode<CommandSource> editor = editorNode(env);

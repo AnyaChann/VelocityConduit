@@ -110,18 +110,20 @@ public final class DefinitionFileManager {
       }
 
       EmptiedFolders.remove(directory);
+      String origin = TargetPolicy.Source.MANUAL.label();
+      boolean lost; // the file should be known as Weditor's own and is not; a system that cannot tell files apart is no such case
       try {
          // Record ownership only after the writer has created the file and the reload accepted it, so the manifest
          // captures the actual committed hash and filesystem identity (not an assumed path).
-         this.sources.markEditor(kind, name);
+         boolean noted = this.sources.markEditor(kind, name);
+         origin = this.sources.classify(kind, name).label();
+         lost = noted && !"editor".equals(origin);
       } catch (Exception e) {
-         return new Mutation(201, true, false, false, relativePath(kind, name), TargetPolicy.Source.MANUAL.label(),
-            outcome.backup(), com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.createdYamlFileButEditor"));
+         lost = true;
       }
-      String origin = this.sources.classify(kind, name).label();
-      com.bachcter.velocityconduit.i18n.Text message = com.bachcter.velocityconduit.i18n.Text.of("editor".equals(origin)
-         ? "diag.fileManager.created"
-         : "diag.fileManager.createdUnverified");
+      com.bachcter.velocityconduit.i18n.Text message = com.bachcter.velocityconduit.i18n.Text.of(lost
+         ? "diag.fileManager.createdYamlFileButEditor"
+         : "diag.fileManager.created");
       return new Mutation(201, true, false, false, relativePath(kind, name), origin, outcome.backup(), message);
    }
 

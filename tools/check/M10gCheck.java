@@ -530,16 +530,12 @@ public class M10gCheck {
 
       // These fixtures model sources created by the editor; the "_editor.yml" name is not ownership proof.
       // Register provenance explicitly where the filesystem exposes a stable identity. If it does not, the
-      // registry must fail closed and the managed-direct-apply test below verifies the confirmation fallback.
+      // registry answers false and the managed-direct-apply test below verifies the confirmation fallback.
       try {
          service.sources().markEditor(com.bachcter.velocityconduit.editor.DraftTarget.Kind.COMMAND, "_editor.yml");
          service.sources().markEditor(com.bachcter.velocityconduit.editor.DraftTarget.Kind.TRIGGER, "_editor.yml");
-      } catch (java.io.IOException unavailableIdentity) {
-         if (unavailableIdentity.getMessage() == null
-            || !unavailableIdentity.getMessage().contains("does not expose a stable file identity")) {
-            throw new IllegalStateException("Could not register M10g's managed-source fixtures", unavailableIdentity);
-         }
-         // Intentionally continue only for the documented fail-closed case: this filesystem cannot prove ownership.
+      } catch (java.io.IOException unwritable) {
+         throw new IllegalStateException("Could not register M10g's managed-source fixtures", unwritable);
       }
 
       Supplier<DefinitionCatalog> catalog = () -> {

@@ -285,7 +285,7 @@ function refreshAfterFileMutation(path, deleted) {
     state.detail = null;
     state.detailSeq++;
     state.restoreSelection = null;
-    renderDetailMessage(PLACEHOLDER);
+    renderDetailMessage();
     saveWorkspace();
   } else if (state.selected) {
     state.restoreSelection = state.selected;

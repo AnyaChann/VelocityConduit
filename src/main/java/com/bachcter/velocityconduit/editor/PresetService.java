@@ -55,6 +55,11 @@ public final class PresetService {
       public String name() {
          return this.file == null ? this.id : this.file.name();
       }
+
+      /** The name offered for what these answers make; {@code base} is the one for its own answers. */
+      public String base(Map<String, String> answers) {
+         return PresetService.base(this.id, this.file, answers);
+      }
    }
 
    /** What a person chose: a preset, a name for what it makes, the answers and whether it starts switched on. */
@@ -188,8 +193,13 @@ public final class PresetService {
    }
 
    private Preset preset(String id, boolean own, String group, PresetFile file) {
-      String base = !file.base().isEmpty() ? file.base() : file.parts().size() == 1 ? file.parts().get(0).part() : id;
+      String base = base(id, file, Map.of());
       return new Preset(id, own, group, file, base, this.needs(file), privileged(file, base), null);
+   }
+
+   private static String base(String id, PresetFile file, Map<String, String> answers) {
+      String base = file.base(file.answers(answers));
+      return !base.isEmpty() ? base : file.parts().size() == 1 ? file.parts().get(0).part() : id;
    }
 
    private List<Need> needs(PresetFile file) {
@@ -240,7 +250,7 @@ public final class PresetService {
       }
       List<PresetFile.Part> parts = new ArrayList<>();
       for (PresetFile.Part part : file.parts()) parts.add(new PresetFile.Part(part.kind(), part.part(), PresetFile.map((Map<?, ?>) speak(part.body(), texts))));
-      PresetFile spoken = new PresetFile(word(language, key + "name", file.name()), word(language, key + "description", file.description()), file.base(), inputs, file.needs(), parts);
+      PresetFile spoken = new PresetFile(word(language, key + "name", file.name()), word(language, key + "description", file.description()), file.rawBase(), inputs, file.needs(), parts);
       return new Preset(preset.id(), false, preset.group(), spoken, preset.base(), preset.needs(), preset.privileged(), null);
    }
 
@@ -335,11 +345,12 @@ public final class PresetService {
       return null;
    }
 
-   /** {@code name} when nothing uses it, else the first of {@code name-2}, {@code name-3}… that is free; null when none is. */
-   public String freeName(PresetFile file, String name) {
-      return this.freeName(file, name, this.used());
+   /** The name to offer for what these answers make, a free one; null when there is none. */
+   public String freeName(Preset preset, Map<String, String> answers) {
+      return this.freeName(preset.file(), preset.base(answers), this.used());
    }
 
+   /** {@code name} when nothing uses it, else the first of {@code name-2}, {@code name-3}… that is free; null when none is. */
    private String freeName(PresetFile file, String name, Used used) {
       if (!CommandValidator.isValidName(name)) return null;
       if (this.clash(file, name, used) == null) return name;
@@ -377,7 +388,7 @@ public final class PresetService {
       requireEdit(actor);
       PresetFile file = readable(use.preset());
       Problems problems = this.check(use);
-      String name = CommandValidator.isValidName(use.name()) ? use.name() : use.preset().base();
+      String name = CommandValidator.isValidName(use.name()) ? use.name() : use.preset().base(use.answers());
       List<PresetFile.Filled> filled = file.fill(file.answers(use.answers()), name);
       Map<DraftTarget.Kind, String> yaml = new EnumMap<>(DraftTarget.Kind.class);
       for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {

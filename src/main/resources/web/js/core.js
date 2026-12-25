@@ -90,6 +90,14 @@ function withIcon(node, name) {
   return node;
 }
 
+// A short ring around what the page just led to, or what was just made.
+function flash(node) {
+  node.classList.remove("flow-flash");
+  void node.offsetWidth;
+  node.classList.add("flow-flash");
+  setTimeout(function () { node.classList.remove("flow-flash"); }, 1400);
+}
+
 // The text of a button that may carry an icon (withIcon): only its label changes.
 function setButtonLabel(node, text) {
   if (!node) return;
@@ -278,6 +286,8 @@ function humanizeI18nKey(key) {
 
 // The same words with a capital first letter, for a text that stands as a line of its own.
 function capitalFirst(words) { return words ? words.charAt(0).toUpperCase() + words.slice(1) : ""; }
+// The same words inside a sentence: "A player joins" is "a player joins". A first word such as LuckPerms stays as it is.
+function inSentence(words) { return words && !/^\S+\p{Lu}/u.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words || ""; }
 
 // Capitals and accents make no difference to a search.
 function foldText(text) {
@@ -1396,9 +1406,6 @@ function noteDraftConflict(error) {
     setTimeout(renderDraftPanel, 0);
   }
 }
-
-// A message key (index.html shows the same text before the script runs); renderDetailMessage translates it.
-var PLACEHOLDER = "detail.empty";
 
 function str(v, fallback) { return v === null || v === undefined || v === "" ? (fallback === undefined ? "" : fallback) : String(v); }
 function cls(v) { return String(v || "unknown").replace(/[^a-z0-9-]/gi, "") || "unknown"; }

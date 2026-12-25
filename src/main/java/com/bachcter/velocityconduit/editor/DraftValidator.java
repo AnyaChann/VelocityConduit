@@ -33,11 +33,20 @@ public final class DraftValidator {
     * @param commandSources the live command sources (per file)
     * @param triggerSources the live trigger sources (per file)
     * @param chain          the chain limits of the current load
+    * @param unread         why the current load could not read a file (its definitions are in neither list)
     */
    public record Context(
       List<ConfigManager.Source> commandSources, List<ConfigManager.Source> triggerSources, ChainSettings chain, RegistrySet registries,
-      java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrations
+      java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrations,
+      List<Problems.Entry> unread
    ) {
+      public Context(
+         List<ConfigManager.Source> commandSources, List<ConfigManager.Source> triggerSources, ChainSettings chain, RegistrySet registries,
+         java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrations
+      ) {
+         this(commandSources, triggerSources, chain, registries, integrations, List.of());
+      }
+
       /** Without an integration view no integration warnings are added (tools and tests that do not care). */
       public Context(List<ConfigManager.Source> commandSources, List<ConfigManager.Source> triggerSources, ChainSettings chain, RegistrySet registries) {
          this(commandSources, triggerSources, chain, registries, null);

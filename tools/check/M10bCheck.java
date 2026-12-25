@@ -603,13 +603,7 @@ public class M10bCheck {
       EditorService service = service(dir);
       // The source fixture's underscore filename alone does not establish provenance. Register it explicitly,
       // and keep the fail-closed manual expectation if this filesystem has no stable file identity.
-      boolean editorOriginVerified = false;
-      try {
-         service.sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
-         editorOriginVerified = true;
-      } catch (java.io.IOException unavailableIdentity) {
-         // Production policy intentionally leaves unprovable source identities on the manual-confirmation path.
-      }
+      boolean editorOriginVerified = service.sources().markEditor(DraftTarget.Kind.COMMAND, "_editor.yml");
       EditorBrowser browser = browser(dir, service);
       long[] clock = {System.currentTimeMillis()};
       WebSessions sessions = new WebSessions(600_000L, 300_000L, new Clock(clock));

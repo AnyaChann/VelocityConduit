@@ -48,7 +48,7 @@ triggers:
     on: chain
     actions:
       - type: message
-        message: <white>Please read <aqua>/rules</aqua>.
+        message: "<white>Our rules: be kind, do not grief, do not cheat."
       - delay: 2s
     then:
       - tip
@@ -56,7 +56,7 @@ triggers:
     on: chain
     actions:
       - type: actionbar
-        message: "<aqua>Tip: type <white>/lobby</white> to come back here"
+        message: "<aqua>Tip: if you are lost, ask in chat"
   staff-note:
     on: chain
     actions:

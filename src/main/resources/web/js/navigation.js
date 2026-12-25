@@ -237,7 +237,7 @@ function navShowDefinitions(kind, name) {
     state.selected = null;
     state.detail = null;
     state.detailSeq++;
-    renderDetailMessage(PLACEHOLDER);
+    renderDetailMessage();
     saveWorkspace();
     if (kindChanged) loadList(); else markSelected();
   }

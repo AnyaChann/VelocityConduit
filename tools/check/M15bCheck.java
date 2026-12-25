@@ -550,7 +550,7 @@ public class M15bCheck {
       ImportService.Plan plan = plan(env, editor, upload);
       String before = treeHash(env.dir);
       ImportService.ApplyResult result = applyAll(env, editor, plan, true);
-      check(result != null && result.applied() && result.created().size() == 1, "a new definition is applied");
+      check(result != null && result.applied() && result.created().size() == 1 && result.warning() == null, "a new definition is applied, without a warning");
       List<String> created = files(env.dir, "commands");
       check(created.size() == 1 && created.get(0).startsWith("_imported-") && created.get(0).endsWith(".yml"), "one _imported file was created");
       String written = Files.readString(env.dir.resolve("commands").resolve(created.get(0)), StandardCharsets.UTF_8);

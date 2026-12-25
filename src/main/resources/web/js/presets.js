@@ -99,7 +99,8 @@ function presetCancel(ui) { return el("button", { type: "button", class: "link",
 
 // ---- Add: choose, answer, save -----------------------------------------------------------------------------------------
 // upload: a preset that was just uploaded in the import dialog, to be used at once instead of being kept.
-function openPresets(upload) {
+// job: one of the start page (start.js): its preset's questions come at once, under the words that were pressed.
+function openPresets(upload, job) {
   if (document.getElementById("preset-overlay")) return;
   var held = false; // a plan waits on the server for its console code: leaving the dialog gives it up
   var codeTimer = null;
@@ -112,13 +113,14 @@ function openPresets(upload) {
 
   ui.setFoot([]);
   if (!upload) {
-    ui.setTitle(t("ui.presets.title"), t("ui.presets.hint"));
+    if (job) ui.setTitle(t(job.name), t(job.text)); else ui.setTitle(t("ui.presets.title"), t("ui.presets.hint"));
     ui.dialog.querySelector(".ps-close").focus();
   }
   loadPresets().then(function (result) {
     if (!ui.isOpen()) return;
     all = result;
-    if (upload) answer(upload); else choose();
+    var asked = job && all.presets.filter(function (preset) { return !preset.own && preset.id === job.preset; })[0];
+    if (upload || asked) answer(upload || asked, asked ? job : null); else choose();
   }, ui.say);
 
   function reload() {
@@ -251,14 +253,15 @@ function openPresets(upload) {
   }
 
   // ---- the questions, with what they make beside them --------------------------------------------------------------------
-  function answer(preset) {
+  function answer(preset, job) {
     var many = preset.commands + preset.triggers > 1;
     var isCommand = preset.commands > 0;
     var missing = preset.needs.filter(function (need) { return !need.present; });
     var answers = {}, fields = {}, enabled = true, view = "preview";
-    var name = null;       // until the server has offered one that is free
+    var name = null;       // what the person typed; until then the server offers one that is free and goes with the answers
     var result = null;     // the server's last answer
     var typed = 0;         // counts the changes, so a late answer to an old question is dropped
+    var answered = 0;      // the change that the last answer was about
     var timer = null;
     var refused = preset.privileged && !all.canPrivileged;
     preset.inputs.forEach(function (input) { answers[input.id] = input.default; });
@@ -289,7 +292,7 @@ function openPresets(upload) {
     // also the way back from the console code: the answers are still there, only the frame is filled again
     function show() {
       ui.say(null);
-      ui.setTitle(preset.name, preset.description, back);
+      if (job) ui.setTitle(t(job.name), t(job.text), back); else ui.setTitle(preset.name, preset.description, back);
       ui.setBody("ps-answer", [form, made]);
       ui.setFoot([presetCancel(ui), save]);
     }
@@ -327,7 +330,7 @@ function openPresets(upload) {
 
     function request(path) {
       var body = { id: preset.id, own: preset.own, upload: !!upload, lang: I18N.locale, answers: answers, enabled: enabled };
-      if (name !== null) body.name = name;
+      if (name !== null) body.name = name; else if (path === "plan") body.name = fields.name.input.value.trim();
       return api("/api/presets/" + path, { method: "POST", body: body });
     }
     // Asks the server what the answers make, a moment after the last key.
@@ -337,7 +340,7 @@ function openPresets(upload) {
       return new Promise(function (resolve) {
         timer = setTimeout(function () {
           request("preview").then(function (got) {
-            if (mine === typed && ui.isOpen()) take(got);
+            if (mine === typed && ui.isOpen()) { answered = mine; take(got); }
             resolve();
           }, function (error) {
             if (mine === typed && ui.isOpen()) ui.say(error);
@@ -349,7 +352,7 @@ function openPresets(upload) {
     function take(got) {
       result = got;
       ui.say(null);
-      if (name === null) fields.name.input.value = name = got.name;
+      if (name === null) fields.name.input.value = got.name;
       if (many) fields.name.hint.textContent = t("ui.presets.groupHint", { names: got.definitions.map(function (d) { return d.name; }).join(", ") });
       Object.keys(fields).forEach(mark);
       draw();
@@ -407,13 +410,17 @@ function openPresets(upload) {
     }
 
     function busy(on) { save.disabled = on || refused; }
-    // The server checks everything again: someone may have taken the name since this screen opened.
+    // What is saved is what the screen shows, so an answer given a moment ago comes first. The server then checks everything
+    // again: someone may have taken the name since this screen opened.
     function submit() {
-      typed++;
-      clearTimeout(timer);
       busy(true);
-      request("plan").then(function (got) {
+      (answered === typed ? Promise.resolve() : ask(0)).then(function () {
+        typed++;
+        clearTimeout(timer);
+        return request("plan");
+      }).then(function (got) {
         if (!ui.isOpen()) return null;
+        answered = typed;
         Object.keys(fields).forEach(function (id) { fields[id].left = true; });
         take(got);
         var bad = Object.keys(fields).filter(wrong)[0];
@@ -460,16 +467,9 @@ function openPresets(upload) {
     }
 
     function finish(applied, got) {
-      var first = got.definitions[0];
       held = false;
-      ui.close();
-      toast(got.definitions.length > 1 ? t(enabled ? "ui.presets.savedMany" : "ui.presets.savedManyOff", { count: got.definitions.length })
-        : t(enabled ? "ui.presets.saved" : "ui.presets.savedOff", { name: first.name }), "success");
       if (applied.warning) toast(diagText(applied.warningText, applied.warning), "warn");
-      navOpenedForUser();
-      navShowDefinitions(first.kind, first.name);
-      state.revealSelection = true;
-      loadList();
+      presetSaved(got, enabled, all, ui.close);
     }
   }
 }
@@ -655,4 +655,5 @@ function placePresetAdd() {
   button.classList.toggle("hidden", !state.canEdit);
   // the button takes the room of the longer hint
   document.getElementById("query").placeholder = t(state.canEdit ? "ui.presets.find" : "search.placeholder");
+  startSync();
 }

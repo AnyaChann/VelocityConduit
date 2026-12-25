@@ -4,8 +4,8 @@
 // in a real Chromium against the dev mock server. Covers Add from a preset, every built-in preset, name clashes, the
 // console code, Save as preset for a definition and a file, presets of your own, and an uploaded preset, at a laptop's
 // 150% scale, on a phone and on a wide screen, in both languages and themes. The run "fresh" shows a new server, with
-// nothing but the default files the plugin ships (M38a). The runs "check", "checkphone" and "checkdark" drive the
-// Check-up page and a command's cooldown (M38d).
+// nothing but the default files the plugin ships (M38a). The runs "cooldown" and "cooldownen" drive a command's cooldown
+// (M38d). What the start page does with these presets, and what comes after Save, is web-start-acceptance.cjs.
 //
 // It is NOT a substitute for a run against the real plugin on a real Velocity proxy.
 //
@@ -187,8 +187,12 @@ async function run(id, port) {
     await page.waitForTimeout(300);
     await page.click("#preset-save");
     await gone("#preset-overlay");
+    await page.waitForSelector("#saved-overlay");
+    faults = await look("saved", true);
+    say(!faults.length && (await page.locator("#saved-overlay h2").innerText()).indexOf("news-" + id) === 0, "after Save a panel says that it is on", [faults, await page.locator("#saved-overlay").innerText()]);
+    await page.click("#saved-more");
     await page.waitForFunction(function (name) { return state.kind === "triggers" && state.detail && state.detail.name === name; }, "news-" + id, { timeout: 5000 });
-    say(await page.evaluate(function () { return !!state.detail.enabled && !document.getElementById("detail").textContent.match(/undefined|NaN/); }), "after Save the new trigger is open and on");
+    say(await page.evaluate(function () { return !!state.detail.enabled && !document.getElementById("detail").textContent.match(/undefined|NaN/); }), "the way on from there opens the new trigger, and it is on");
     if (pictures) await page.screenshot({ path: path.join(pictures, id + "-saved.png") });
 
     // a preset with a console command: the console confirms it
@@ -355,7 +359,7 @@ async function run(id, port) {
   server.kill();
 }
 
-// M38a: a new server. Every default opens and reads well, and no preset has to look for another name.
+// M38a: a new server. It holds one command and no trigger (M40a), and no preset has to look for another name.
 async function runFresh(id, port) {
   var how = RUNS[id], base = "http://localhost:" + port, errors = [];
   var server = await startServer(port, { VC_MOCK_FRESH: "1" });
@@ -369,10 +373,12 @@ async function runFresh(id, port) {
   try {
     await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
-    var expected = { commands: ["showcase", "lobby", "discord", "rules", "alert"], triggers: ["welcome", "switch-notice", "rules-reminder", "restart-warning"] };
-    for (var kind of ["commands", "triggers"]) {
+    var expected = { commands: ["showcase"], triggers: [] };
+    for (var kind of ["triggers", "commands"]) {
       await page.click('.tab[data-kind="' + kind + '"]');
-      await page.waitForFunction(function (name) { return Array.from(document.querySelectorAll("#list .row-name")).some(function (n) { return n.textContent.trim() === name; }); }, expected[kind][0], { timeout: 5000 });
+      await page.waitForFunction(function (want) { return state.kind === want.kind && document.getElementById("count").textContent.replace(/\D/g, "") === String(want.names.length); }, { kind: kind, names: expected[kind] }, { timeout: 5000 });
+      var there = await page.evaluate(function () { return Array.from(document.querySelectorAll("#list .row-name")).map(function (n) { return n.textContent.trim(); }); });
+      say(there.join() === expected[kind].join(), "the " + kind + " of a new server", there);
       for (var name of expected[kind]) {
         await page.locator("#list").getByText(name, { exact: true }).first().click();
         await page.waitForSelector('#detail h2:has-text("' + name + '")', { timeout: 5000 });
