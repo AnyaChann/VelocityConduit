@@ -113,6 +113,7 @@ public class M15bCheck {
       section("plan: privileged items", M15bCheck::privileged);
       section("plan: invalid content is attributed to its item and blocks apply", M15bCheck::invalidContent);
       section("tokens: stage, actor, replay, expiry and tampering", M15bCheck::tokens);
+      section("apply: time that passes while an admin reads changes nothing", M15bCheck::timePasses);
       section("apply: files that change after review refuse the apply", M15bCheck::staleFiles);
       section("apply: an open draft blocks the plan; nothing is written before confirm", M15bCheck::draftsAndReadOnly);
       section("writer: applyBatch is all or nothing", M15bCheck::writerBatch);
@@ -650,6 +651,34 @@ public class M15bCheck {
       env.imports.resolve(editor, swap.id(), Map.of(1, new ImportService.Choice(ImportService.Action.SKIP, null)));
       check(env.imports.advance(editor, swap.id(), r2.ticket().token()) instanceof ImportService.Refused, "changing a choice invalidates the review token");
       check(env.imports.review(editor, "not-the-plan") instanceof ImportService.Refused, "an unknown plan id is refused");
+   }
+
+   // ---- time passes while an admin reads the plan ----------------------------------------------------
+
+   /**
+    * 1.10.2: the name of a new file holds the minute and its first line holds the day. Both came from the clock each time the
+    * plan was put together, so a plan read in one minute and applied in the next was refused as "changed".
+    */
+   private static void timePasses() throws Exception {
+      Env env = new Env(emptyDir());
+      env.clock.set(java.time.OffsetDateTime.parse("2026-12-24T23:57:59.900Z").toInstant().toEpochMilli());
+      Actor editor = editor();
+      ImportService.Plan plan = plan(env, editor, "t1:\n  type: sequence\n  command: t1\n  actions:\n    - type: message\n      message: x\n");
+      String named = plan.files().get(0).path();
+      check(named.equals("commands/_imported-20261224-2357.yml"), "the plan names the file it will make, with the time it was read");
+      var review = (ImportService.Issued) env.imports.review(editor, plan.id());
+      env.clock.addAndGet(200);
+      var confirm = (ImportService.Issued) env.imports.advance(editor, plan.id(), review.ticket().token());
+      env.clock.addAndGet(60_000);
+      ImportService.ApplyResult applied = env.imports.apply(editor, plan.id(), confirm.ticket().token(), true);
+      check(applied.applied(), "a plan read in one minute can be applied in the next");
+      check(applied.created().equals(List.of(named)), "and it writes the file it named");
+
+      Actor admin = privilegedEditor();
+      ImportService.Plan shown = plan(env, admin, "danger:\n  on: join\n  actions:\n    - type: console_command\n      command: say hi\n");
+      env.clock.addAndGet(5 * 60_000);
+      check(env.imports.applyReviewed(admin, shown.id(), shown.hash()).applied(), "and the console may confirm one minutes later, on the next day");
+      check(Files.readString(env.dir.resolve(shown.files().get(0).path())).startsWith("# Imported on 2026-12-24 "), "its first line keeps the day it was read");
    }
 
    // ---- stale files and drafts ---------------------------------------------------------------------

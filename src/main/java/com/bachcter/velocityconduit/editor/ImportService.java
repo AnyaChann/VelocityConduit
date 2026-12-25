@@ -13,6 +13,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -124,6 +125,8 @@ public final class ImportService {
       final List<Text> fileNotes;
       final String label;
       final Map<Integer, Choice> choices = new HashMap<>();
+      /** When it was read. A new file is named after this, not after the moment it is written: the review binds the name. */
+      final long created;
       Made made;
       long touched;
       Ticket ticket;
@@ -133,6 +136,7 @@ public final class ImportService {
          this.incoming = incoming;
          this.fileNotes = fileNotes;
          this.label = label;
+         this.created = now;
          this.touched = now;
       }
    }
@@ -476,8 +480,8 @@ public final class ImportService {
          if (fresh.isEmpty()) continue;
 
          StringBuilder text = new StringBuilder();
-         ZonedDateTime now = ZonedDateTime.now(this.clock.withZone(ZoneId.systemDefault()));
-         text.append(p.made == null ? "# Imported on " : "# Made on ").append(now.format(DateTimeFormatter.ISO_LOCAL_DATE))
+         ZonedDateTime read = Instant.ofEpochMilli(p.created).atZone(this.clock.withZone(ZoneId.systemDefault()).getZone());
+         text.append(p.made == null ? "# Imported on " : "# Made on ").append(read.format(DateTimeFormatter.ISO_LOCAL_DATE))
             .append(p.made == null ? " from " : " from the preset ").append(p.label.replaceAll("[\\p{Cntrl}]", " ")).append('\n');
          text.append(kind.directory()).append(":\n");
          int written = 0;
@@ -497,7 +501,7 @@ public final class ImportService {
          }
          if (written == 0) continue;
 
-         Path path = p.made == null ? this.freshFile(kind, now, changes) : this.dataDirectory.resolve(kind.directory()).resolve(p.made.fileName() + ".yml");
+         Path path = p.made == null ? this.freshFile(kind, read, changes) : this.dataDirectory.resolve(kind.directory()).resolve(p.made.fileName() + ".yml");
          if (p.made != null && fileTaken(path)) {
             for (MutableItem item : fresh) item.errors.add(Text.of("diag.preset.clash.file", "file", kind.directory() + "/" + path.getFileName()));
          }
@@ -685,9 +689,9 @@ public final class ImportService {
       }
    }
 
-   private Path freshFile(DraftTarget.Kind kind, ZonedDateTime now, List<ManagedFileWriter.Change> planned) {
+   private Path freshFile(DraftTarget.Kind kind, ZonedDateTime read, List<ManagedFileWriter.Change> planned) {
       Path directory = this.dataDirectory.resolve(kind.directory());
-      String stamp = now.format(FILE_STAMP);
+      String stamp = read.format(FILE_STAMP);
       for (int n = 1; n < 1000; n++) {
          String name = "_imported-" + stamp + (n == 1 ? "" : "-" + n) + ".yml";
          Path candidate = directory.resolve(name);
