@@ -29,6 +29,11 @@ public final class ServerShortcutAction implements OutcomeAction {
       this.parameters = List.copyOf(parameters);
    }
 
+   /** M40b: what it does as separate actions: the move, then the message, when there is one. */
+   public List<Action> parts() {
+      return this.message == null ? List.of(this.connect) : List.of(this.connect, new MessageSelfAction(this.message, this.parameters));
+   }
+
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
       Player player = context.player();

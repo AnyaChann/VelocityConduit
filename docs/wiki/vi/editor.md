@@ -97,6 +97,21 @@ Phía dưới, dòng **Có chạy cho** kiểm tra các điều kiện với m�
 
 **Xem trước**, nằm dưới các hành động, vẽ những gì người chơi nhận được: tin nhắn, tiêu đề, thanh hành động, thanh boss và âm thanh. Công tắc của nó chọn **Đã hiển thị** (gần giống trong game) hoặc **Nguyên văn** (đúng văn bản trong file). Bước có tác động lên máy chủ chỉ được mô tả: phần xem trước không bao giờ gửi tin nhắn, phát âm thanh hay chạy lệnh. Mỗi trường tin nhắn cũng cho biết định dạng mà máy chủ nhận diện được. Xem [Định dạng tin nhắn](text-formats).
 
+## Xem trong game
+
+Nút **Xem trong game**, cạnh tên của lệnh hoặc trigger, phát nó ngay trong game cho riêng bạn: tin nhắn, tiêu đề, thanh hành động, thanh boss, âm thanh và các khoảng chờ ở giữa, với tên của chính bạn trong các placeholder. Những thay đổi chưa lưu cũng được tính. Sau khi bạn bấm **Lưu**, Weditor cũng đưa ra nút này.
+
+- **Ngoài ra không có gì xảy ra.** Lệnh, việc chuyển server, biến và các trigger mà nó sẽ khởi động đều được bỏ qua và liệt kê ra. Không có gì bị tính: thời gian chờ, giới hạn hay lần chạy gần đây đều giữ nguyên.
+- Nó vẫn phát khi định nghĩa đang tắt, hoặc khi các điều kiện không cho chạy. Muốn biết nó có chạy hay không, hãy dùng [Chạy thử](#chay-thu).
+- Tin nhắn gửi cho mọi người chỉ hiện cho bạn.
+- Mỗi khoảng chờ được rút còn tối đa 5 giây; thanh boss hoặc tiêu đề ở lại lâu hơn sẽ biến mất sau 10 giây. Thời gian thật được ghi bên cạnh.
+- Giá trị chỉ có khi chạy thật, chẳng hạn nội dung ai đó gõ, được hiện dưới dạng `<message>`.
+- **Phát lại** phát thêm một lần, **Dừng** kết thúc ngay. Với lệnh có lệnh con, hãy chọn lệnh con muốn xem.
+
+Bạn phải đang ở trong network của mình. Nếu mở Weditor từ console, hãy chọn một người chơi đang online để xem; người đó được báo rằng đây là bản xem trước. Xem trong game cần quyền chỉnh sửa.
+
+Trong chat: `/velocityconduit editor play trigger welcome`, hoặc nút **[Xem trong game]** của định nghĩa. Lệnh con viết sau tên. Trong console thì tên người chơi viết trước: `/velocityconduit editor play command rules Steve building`.
+
 ## Kiểm tra tính hợp lệ
 
 Các vấn đề máy chủ tìm thấy được liệt kê trong **Xem thay đổi** và đánh dấu ngay tại trường của chúng. Nhấn vào một vấn đề để tới đúng trường. Không thể lưu một bản nháp còn lỗi.

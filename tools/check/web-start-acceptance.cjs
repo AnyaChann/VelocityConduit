@@ -132,7 +132,7 @@ async function run(id, port) {
   function saved() {
     return page.evaluate(function () {
       function text(e) { return e.textContent.replace(/\s+/g, " ").trim(); }
-      return { title: text(document.querySelector("#saved-overlay h2")), lines: Array.from(document.querySelectorAll("#saved-overlay .saved-body p")).map(function (p) { return p.children.length ? Array.from(p.children).map(text) : [text(p)]; }), off: !!document.querySelector("#saved-overlay .saved-mark.is-off"),
+      return { title: text(document.querySelector("#saved-overlay h2")), lines: Array.from(document.querySelectorAll("#saved-overlay .saved-body p:not(.saved-see)")).map(function (p) { return p.children.length ? Array.from(p.children).map(text) : [text(p)]; }), see: !!document.querySelector("#saved-overlay .saved-see"), off: !!document.querySelector("#saved-overlay .saved-mark.is-off"),
         focus: document.activeElement.id, asks: !!document.getElementById("preset-overlay"), boxes: document.querySelectorAll(".confirm-overlay").length };
     });
   }
@@ -183,7 +183,7 @@ async function run(id, port) {
       await picture("answers");
       made = await save();
       say(made.title === (vi ? "first-welcome đang bật" : "first-welcome is on") && made.lines.length === 1 && made.lines[0].join() === await words("ui.saved.firstJoin") && !made.off, "after Save it says who gets it, and who does not", made);
-      say(made.focus === "saved-done" && !made.asks && made.boxes === 1, "the questions are gone, and Done has the focus", made);
+      say(made.focus === "saved-show" && made.see && !made.asks && made.boxes === 1, "the questions are gone, and Show me is offered first", made);
       bad = await faults("#saved-overlay .ps-dialog", true);
       await picture("saved");
       say(!bad.length, "the panel fits, without a WCAG violation", bad);

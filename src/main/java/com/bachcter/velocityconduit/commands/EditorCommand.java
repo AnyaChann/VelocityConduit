@@ -80,6 +80,8 @@ public final class EditorCommand {
    private final DraftReviewRoutes draftReviewRoutes = new DraftReviewRoutes(this);
    /** M30: the YAML files themselves (create, rename, delete), the twin of Weditor's file actions. */
    private final FileRoutes fileRoutes = new FileRoutes(this);
+   /** M40b: Show me. */
+   private final ShowChatRoutes showRoutes = new ShowChatRoutes(this);
    static final String EXPORT_FOLDER = "plugins/velocityconduit/";
 
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
@@ -128,6 +130,7 @@ public final class EditorCommand {
          )
          .then(LiteralArgumentBuilder.<CommandSource>literal("search").then(this.search()))
          .then(LiteralArgumentBuilder.<CommandSource>literal("show").then(this.show()))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("play").then(this.showRoutes.play()))
          .then(this.simple("new", "name", this::create))
          .then(this.newInFile())
          .then(this.files())
@@ -252,6 +255,18 @@ public final class EditorCommand {
    public EditorCommand withLiveFacts(com.bachcter.velocityconduit.web.LiveFacts facts) {
       this.liveFacts = facts;
       return this;
+   }
+
+   /** M40b: plays a definition for one player; null without a proxy (some checks). */
+   private com.bachcter.velocityconduit.editor.ShowMe showMe;
+
+   public EditorCommand withShowMe(com.bachcter.velocityconduit.editor.ShowMe showMe) {
+      this.showMe = showMe;
+      return this;
+   }
+
+   com.bachcter.velocityconduit.editor.ShowMe showMe() {
+      return this.showMe;
    }
 
    com.bachcter.velocityconduit.web.LiveFacts liveFacts() {
@@ -697,6 +712,7 @@ public final class EditorCommand {
 
       controls.add(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
       if (full) {
+         controls.add(promptControl(source, "[" + tr(source, "chat.button.play") + "]", ROOT + " play " + kind + " " + entry.name(), tr(source, "chat.show.consoleHover")));
          controls.add(this.flowButton(source, entry));
       }
 
@@ -737,12 +753,18 @@ public final class EditorCommand {
     * A player's controls. The list row stays short: [Edit] and the ON/OFF switch. The detail screen adds Rename, Copy
     * and Delete, so the destructive buttons are not repeated on every row.
     */
+   /** M40b: shows the definition, or its open draft, to the player who presses it. */
+   Component playButton(CommandSource source, DraftTarget.Kind kind, String name) {
+      return control(source, "[" + tr(source, "chat.button.play") + "]", ROOT + " play " + singular(kind) + " " + name, tr(source, "chat.show.hover"));
+   }
+
    private Component playerControls(CommandSource source, DefinitionEntry entry, String edit, boolean full) {
       String kind = singular(entry.kind());
       List<Component> controls = new ArrayList<>();
       controls.add(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
       boolean writable = TargetPolicy.writable(entry);
       if (full) {
+         controls.add(this.playButton(source, entry.kind(), entry.name()));
          controls.add(this.flowButton(source, entry));
          if (writable) {
             controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
@@ -1189,6 +1211,7 @@ public final class EditorCommand {
          root + " review  - " + tr(source, "chat.usage.review"),
          root + " diff  - " + tr(source, "chat.usage.diff"),
          root + " preview  - " + tr(source, "chat.usage.preview"),
+         root + " play <command|trigger> <name>  - " + tr(source, "chat.usage.play"),
          root + " dryrun [event <e>] [player <name>] [server <s>] [permission <node>] [auth <method>] [online <n>] [firstjoin <t|f>] [line </command ...>]",
          "  - " + tr(source, "chat.usage.dryrun"),
          root + " backups  - " + tr(source, "chat.usage.backups") + "; " + root + " backups pin|unpin <id>",

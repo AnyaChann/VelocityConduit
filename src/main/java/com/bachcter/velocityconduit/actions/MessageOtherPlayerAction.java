@@ -10,7 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 /** Sends a message to the player named by the "otherPlayer" argument. */
-public final class MessageOtherPlayerAction implements Action {
+public final class MessageOtherPlayerAction implements VisibleAction {
    private final String message;
    private final List<CommandParameter> parameters;
 
@@ -29,5 +29,12 @@ public final class MessageOtherPlayerAction implements Action {
       }
 
       target.sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+   }
+
+   /** The viewer reads what the other player would get. */
+   @Override
+   public Runnable show(ExecutionContext context) {
+      context.player().sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+      return null;
    }
 }

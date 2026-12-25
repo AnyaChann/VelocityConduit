@@ -7,7 +7,7 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 
 /** Sends a message to every online player, optionally only to those with a permission. */
-public final class BroadcastAction implements Action {
+public final class BroadcastAction implements VisibleAction {
    private final String message;
    private final String viewPermission;
    private final List<CommandParameter> parameters;
@@ -28,5 +28,12 @@ public final class BroadcastAction implements Action {
             recipient.sendMessage(component);
          }
       });
+   }
+
+   /** The viewer alone reads it, whether or not they have the permission to see the real one. */
+   @Override
+   public Runnable show(ExecutionContext context) {
+      context.player().sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+      return null;
    }
 }

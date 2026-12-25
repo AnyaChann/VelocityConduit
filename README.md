@@ -17,7 +17,7 @@
   <img src="docs/images/weditor-trigger.png" alt="Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message">
 </picture>
 
-**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The *Overview* names what failed and what cannot work, such as a server name with a typo.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds in game, for you alone. The *Overview* names what failed and what cannot work, such as a server name with a typo.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-runs-light.png">

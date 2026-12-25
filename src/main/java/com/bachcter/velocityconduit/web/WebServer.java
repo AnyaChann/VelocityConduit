@@ -103,6 +103,7 @@ public final class WebServer {
    /** M38b: presets; see the nested {@code PresetRoutes}. */
    final PresetRoutes presetRoutes = new PresetRoutes(this);
    private final OverviewRoutes overviewRoutes = new OverviewRoutes(this);
+   private final ShowRoutes showRoutes = new ShowRoutes(this);
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -245,6 +246,15 @@ public final class WebServer {
    /** Facts about the running proxy for suggestions and condition tests; {@link LiveFacts#NONE} when unknown. */
    public void setLiveFacts(LiveFacts facts) {
       this.live = facts == null ? LiveFacts.NONE : facts;
+   }
+
+   /** M40b: plays a definition for one player; without it nobody can be shown anything. */
+   public void setShowMe(com.bachcter.velocityconduit.editor.ShowMe showMe) {
+      this.showRoutes.use(showMe);
+   }
+
+   ShowRoutes showRoutes() {
+      return this.showRoutes;
    }
 
    /** The interface languages served to the page; defaults to the bundled ones (regression harnesses). */
@@ -1484,6 +1494,18 @@ public final class WebServer {
       if (path.equals("/api/live")) {
          this.requireMethod(exchange, method, "GET");
          this.handleLive(exchange, actor);
+         return;
+      }
+
+      if (path.equals(ShowRoutes.WHO)) {
+         this.requireMethod(exchange, method, "GET");
+         this.showRoutes.who(exchange, actor);
+         return;
+      }
+
+      if (path.equals(ShowRoutes.STOP)) {
+         this.requireMethod(exchange, method, "POST");
+         this.showRoutes.stop(exchange, actor);
          return;
       }
 

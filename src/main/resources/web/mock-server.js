@@ -8,6 +8,7 @@
 //   Read-only  : http://localhost:8080/dev-login?role=viewer
 //   Fault mode : http://localhost:8080/__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|noprivilege>
 //   Presets    : http://localhost:8080/__mock/presets/<own|broken|reset>   (see mock-presets.js)
+//   Show me    : http://localhost:8080/__mock/show/<game|console|away>   (see mock-show.js)
 //   Overview   : http://localhost:8080/__mock/overview/<run|fail|join|load|...>   (see mock-overview.js)
 
 var http = require("http");
@@ -884,6 +885,7 @@ var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
 var overview = require(path.join(__dirname, "mock-overview.js"))({
   store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, isFresh: isFresh, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
 });
+var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line });
 function mockHistory(res, name, player) {
   if (player) return mockPlayerHistory(res, player);
   if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
@@ -1059,6 +1061,13 @@ function api(req, res, url, session, body) {
   var e = store[kind][name];
   if (!e) return send(res, 404, { message: "Definition '" + name + "' not found." });
   if (parts.length === 2) return send(res, 200, detail(kind, name, session.role));
+
+  // M40b: play it for one player
+  if (parts[2] === "show") {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    if (session.role !== "editor") return send(res, 403, { message: "Read-only session." });
+    return show.show(res, kind, name, e, body, !!(draft && draft.kind === kind && draft.name === name));
+  }
 
   // M30: a dry run (any signed-in session, nothing changes) and clearing one player's counters (the edit permission)
   if (parts[2] === "dryrun" && kind === "triggers") {
@@ -1381,6 +1390,7 @@ http.createServer(function (req, res) {
     var hook = p.slice("/__mock/presets/".length);
     return presets.hook(hook) ? send(res, 200, "mock presets: " + hook + "\n") : send(res, 404, "use own, broken or reset\n");
   }
+  if (p.indexOf("/__mock/show/") === 0) return send(res, 200, show.hook(p.slice("/__mock/show/".length).split("/")));
   if (p.indexOf("/__mock/overview/") === 0) {
     var happened = p.slice("/__mock/overview/".length);
     return overview.hook(happened) ? send(res, 200, "mock overview: " + happened + "\n") : send(res, 404, "see mock-overview.js\n");
@@ -1559,6 +1569,8 @@ http.createServer(function (req, res) {
           ] });
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
+      if (p === "/api/show" && req.method === "GET") return session.role === "editor" ? show.who(res) : send(res, 403, { message: "Read-only session." });
+      if (p === "/api/show/stop" && req.method === "POST") return show.stop(res, body);
       if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
       if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);

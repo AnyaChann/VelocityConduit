@@ -504,6 +504,15 @@ configs:
   reviewReadOnly: "Only the listed config fields will change. The web editor's connection and security settings are read-only."
 
 chat:
+  show:
+    hover: "See it in game yourself. Nobody else sees it, and nothing else happens."
+    consoleHover: "Plays it for one player: type their name"
+    namePlayer: "Name the player who should see it: {command}"
+    you: "{name}, shown to you alone:"
+    other: "Showing {name} to {player} alone."
+    nothing: "There is nothing to see in {name}."
+    leftOut: "Left out, because it would really happen:"
+    forYou: "An admin is showing you a preview. Only you can see it."
   files:
     heading: "{kind}: {count} YAML files"
     row: "{origin}, {count} definitions"
@@ -625,6 +634,7 @@ chat:
     diff: "Diff"
     discard: "Discard"
     dryRun: "Dry run"
+    play: "Show me"
     edit: "Edit"
     flow: "Flow"
     inspect: "Inspect"
@@ -1170,6 +1180,7 @@ chat:
     delete: "delete a definition from its source YAML"
     diff: "show the configuration diff of the open draft"
     dryrun: "trace the open draft for those hypothetical facts; nothing is executed"
+    play: "see it in game yourself; nothing else happens"
     enable: "apply immediately with backup, validation and reload"
     export: "export definitions, files, chains or a bundle into the exports folder"
     import: "import YAML from the imports folder through a reviewed plan"
@@ -1918,6 +1929,11 @@ diag:
     privilegedConfirm: "this draft contains a privileged console/backend action; confirm it in the console or chat: {command}"
     restoreConfirm: "Restoring {path} from the selected backup requires confirmation in the proxy console. Review it and run the provided one-time command within five minutes."
     deleteConfirm: "Deleting this {origin} YAML file requires confirmation in the proxy console. Run the provided one-time command within five minutes."
+  show:
+    missing: "It is not there any more. Refresh, then try again."
+    faulty: "It has a mistake that must be corrected first."
+    nobody: "Nobody with that name is online. Join your network first, then try again."
+    soon: "Wait a moment, then press it again."
   web:
     dryRunLine: "the typed line is at most 256 characters"
     historyPlayer: "name one player: ?player= followed by a name or a UUID (at most 64 characters)"
@@ -3247,6 +3263,33 @@ ui:
     whenManyOff: "They do nothing until you switch them on."
     more: "Change more"
     done: "Done"
+  show:
+    button: "Show me"
+    title: "Play it for yourself, in game. Nobody else sees it."
+    seeNow: "Want to see it before they do? Show me plays it for you alone, in game."
+    who: "Who should see it?"
+    whoHint: "You signed in from the console, so choose someone who is online."
+    find: "Type a name"
+    more: "{count} more"
+    noneFound: "Nobody with that name."
+    nobody: "Join your network first, then press Show me again."
+    playing: "Playing for {name}"
+    playingYou: "Playing for you"
+    played: "Shown to {name}"
+    playedYou: "Shown to you"
+    stopped: "Stopped"
+    nothing: "There is nothing to see in this one."
+    leftOut: "Left out, because it would really happen:"
+    drafted: "Your unsaved changes are included."
+    examples: "{list} stands for what only a real run knows."
+    stop: "Stop"
+    again: "Again"
+    close: "Close"
+    part: "Which one?"
+    really: "(really {time})"
+    broadcast: "Message to everyone, shown only to you"
+    broadcastOther: "Message to everyone, shown only to {name}"
+    wait: "Wait {time}"
   import:
     open: "Import YAML"
     title: "Import YAML"
@@ -3994,6 +4037,8 @@ runtime:
     playerOffline: "{player} is not online"
     rateLimit: "the plugin {plugin} started more than {max} triggers in one second"
 log:
+  show:
+    failed: "A step of a preview could not be shown"
   addon:
     slow: "{name} took {millis} ms to answer {what}; a plugin must answer from its own data at once"
     callFailed: "{name} failed while answering {what}"

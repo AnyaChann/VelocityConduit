@@ -502,6 +502,15 @@ configs:
   reviewReadOnly: "Chỉ các trường cấu hình được liệt kê mới thay đổi. Các thiết lập Kết nối và bảo mật của Web Editor chỉ có thể xem."
 
 chat:
+  show:
+    hover: "Tự xem trong game. Người khác không thấy, và không có gì khác xảy ra."
+    consoleHover: "Phát cho một người chơi: gõ tên người đó"
+    namePlayer: "Hãy ghi tên người sẽ xem: {command}"
+    you: "{name}, chỉ mình bạn thấy:"
+    other: "Đang phát {name} cho riêng {player}."
+    nothing: "{name} không có gì để xem."
+    leftOut: "Bỏ qua, vì sẽ xảy ra thật:"
+    forYou: "Một admin đang cho bạn xem thử. Chỉ mình bạn thấy."
   files:
     heading: "{kind}: {count} file YAML"
     row: "{origin}, {count} định nghĩa"
@@ -623,6 +632,7 @@ chat:
     diff: "Khác biệt"
     discard: "Bỏ"
     dryRun: "Chạy thử"
+    play: "Xem trong game"
     edit: "Sửa"
     flow: "Luồng"
     inspect: "Xem"
@@ -1168,6 +1178,7 @@ chat:
     delete: "xoá một định nghĩa khỏi file YAML nguồn"
     diff: "hiện khác biệt cấu hình của bản nháp đang mở"
     dryrun: "chạy thử bản nháp đang mở với các dữ kiện giả định đó; không chạy gì thật"
+    play: "tự xem trong game; ngoài ra không có gì xảy ra"
     enable: "áp dụng ngay với sao lưu, kiểm tra và tải lại"
     export: "xuất định nghĩa, file, chuỗi hoặc cả gói vào thư mục exports"
     import: "nhập YAML từ thư mục imports qua một kế hoạch đã xem lại"
@@ -1916,6 +1927,11 @@ diag:
     privilegedConfirm: "bản nháp này có hành động console/backend đặc quyền; hãy xác nhận ở console hoặc chat: {command}"
     restoreConfirm: "Khôi phục {path} từ bản sao lưu đã chọn cần xác nhận ở console của proxy. Hãy xem lại và chạy lệnh dùng một lần được cung cấp trong vòng năm phút."
     deleteConfirm: "Xoá file YAML {origin} này cần xác nhận ở console của proxy. Hãy chạy lệnh dùng một lần được cung cấp trong vòng năm phút."
+  show:
+    missing: "Nó không còn ở đó nữa. Hãy làm mới trang rồi thử lại."
+    faulty: "Nó đang có lỗi, cần sửa lỗi đó trước."
+    nobody: "Không có ai tên như vậy đang online. Hãy vào network của bạn trước, rồi thử lại."
+    soon: "Chờ một chút rồi bấm lại."
   web:
     dryRunLine: "dòng lệnh gõ vào tối đa 256 ký tự"
     historyPlayer: "hãy nêu một người chơi: ?player= theo sau là tên hoặc UUID (tối đa 64 ký tự)"
@@ -3245,6 +3261,33 @@ ui:
     whenManyOff: "Chưa có gì xảy ra cho tới khi bạn bật chúng lên."
     more: "Chỉnh thêm"
     done: "Xong"
+  show:
+    button: "Xem trong game"
+    title: "Phát cho riêng bạn. Người khác không thấy."
+    seeNow: "Muốn xem trước? Bấm Xem trong game, chỉ mình bạn thấy."
+    who: "Ai sẽ xem?"
+    whoHint: "Bạn đăng nhập từ console, nên hãy chọn một người đang online."
+    find: "Gõ tên để tìm"
+    more: "Còn {count} người nữa"
+    noneFound: "Không có ai tên như vậy."
+    nobody: "Hãy vào network của bạn trước, rồi bấm lại."
+    playing: "Đang phát cho {name}"
+    playingYou: "Đang phát cho bạn"
+    played: "Đã phát cho {name}"
+    playedYou: "Đã phát cho bạn"
+    stopped: "Đã dừng"
+    nothing: "Cái này không có gì để xem."
+    leftOut: "Bỏ qua, vì sẽ xảy ra thật:"
+    drafted: "Gồm cả những thay đổi chưa lưu."
+    examples: "{list} thay cho giá trị chỉ có khi chạy thật."
+    stop: "Dừng"
+    again: "Phát lại"
+    close: "Đóng"
+    part: "Xem cái nào?"
+    really: "(thật ra là {time})"
+    broadcast: "Tin cho mọi người, lần này chỉ bạn thấy"
+    broadcastOther: "Tin cho mọi người, lần này chỉ {name} thấy"
+    wait: "Chờ {time}"
   import:
     open: "Nhập YAML"
     title: "Nhập YAML"
@@ -4666,6 +4709,8 @@ runtime:
     playerOffline: "{player} không online"
     rateLimit: "plugin {plugin} đã khởi động hơn {max} trigger trong một giây"
 log:
+  show:
+    failed: "Không phát được một bước của bản xem thử"
   addon:
     slow: "{name} mất {millis} ms để trả lời {what}; plugin phải trả lời ngay từ dữ liệu của chính nó"
     callFailed: "{name} bị lỗi khi trả lời {what}"

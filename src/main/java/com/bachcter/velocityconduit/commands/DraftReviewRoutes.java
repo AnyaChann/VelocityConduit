@@ -94,6 +94,11 @@ final class DraftReviewRoutes {
          row = row.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, view[1]) + "]", EditorCommand.ROOT + " " + view[0], EditorCommand.tr(source, view[2]))).append(Component.text(" "));
       }
 
+      DraftSession open = this.owner.browser.service().sessions().find(this.owner.actor(source).id()).orElse(null);
+      if (open != null && !(source instanceof ConsoleCommandSource)) {
+         row = row.append(this.owner.playButton(source, open.target().kind(), open.target().name())).append(Component.text(" "));
+      }
+
       return row;
    }
 

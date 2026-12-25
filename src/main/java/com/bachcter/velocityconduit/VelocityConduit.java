@@ -86,6 +86,7 @@ public class VelocityConduit {
    EditorService editorService;
    private com.bachcter.velocityconduit.editor.DraftJournal draftJournal;
    EditorBrowser editorBrowser;
+   private com.bachcter.velocityconduit.editor.ShowMe showMe;
    WebServer webServer;
    private EditorCommand editorCommand;
    /** M34a: the built /velocityconduit node, for /vc help and for the answer to an unknown subcommand. */
@@ -322,6 +323,11 @@ public class VelocityConduit {
          this.logger::warn
       );
       this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
+      // M40b: Show me, from Weditor and from chat
+      this.showMe = new com.bachcter.velocityconduit.editor.ShowMe(
+         this.proxy::getPlayer, this.proxy::getPlayer, com.bachcter.velocityconduit.actions.ActionSequence.proxyScheduler(),
+         error -> this.logger.warn(Messages.server("log.show.failed"), error), System::currentTimeMillis);
+      this.webServer.setShowMe(this.showMe);
       // the About tab names the proxy it runs on
       this.webServer.setProxyVersion(this.proxy.getVersion().getName(), this.proxy.getVersion().getVersion());
       // M40a: what the Overview page says about the plugin itself
@@ -495,7 +501,7 @@ public class VelocityConduit {
          .then(new com.bachcter.velocityconduit.commands.CheckCommand(
             this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers(), this.triggerManager.history()).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
-         .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
+         .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy).withShowMe(this.showMe)).build())
          .then(new WebCommand(this.webServer).build())
          .then(new WebCommand(this.webServer).buildLegacy())
          .then(rootHelp.help())
@@ -730,6 +736,9 @@ public class VelocityConduit {
       this.editorService.sessions().disconnectAll(id);
       if (this.editorCommand != null) {
          this.editorCommand.clearOperation(id);
+      }
+      if (this.showMe != null) {
+         this.showMe.stop(id);
       }
    }
 

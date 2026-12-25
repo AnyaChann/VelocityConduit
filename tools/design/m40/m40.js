@@ -1,11 +1,10 @@
 "use strict";
 
-// M40 mockup, on top of the real Weditor page: Show me, the text tools, More options and the YAML tab. (The start page and
-// the panel after Save were part of it until they were built: js/start.js.) It
-// wraps the page's own functions and uses its controls, colours and previews. Show me plays into a stand-in for the game.
+// M40 mockup, on top of the real Weditor page: the text tools, More options and the YAML tab. (The start page, the panel
+// after Save and Show me were part of it until they were built: js/start.js and js/show.js.) It wraps the page's own
+// functions and uses its controls, colours and previews.
 (function () {
   var narrow = window.matchMedia("(max-width: 820px)");
-  var mock = { who: "game", busy: false };
 
   function words() { return window.M40_WORDS[I18N.locale === "vi" ? "vi" : "en"]; }
   function fill(text, params) { return String(text).replace(/\{(\w+)\}/g, function (all, key) { return params && params[key] !== undefined ? params[key] : all; }); }
@@ -57,180 +56,6 @@
     place();
     if (onOpen) onOpen(panel); else { var first = panel.querySelector("button, input"); if (first) first.focus({ preventScroll: true }); }
     return me;
-  }
-
-  // ---- one list for few and for thousands: the first ones, how many more, and a field to type in. It draws a handful of
-  // rows whatever the number, and keeps its height, so nothing moves under the pointer while someone types. ------------------
-  // rows: [[name, what stands beside it]]; above: the height of what the panel shows before the list
-  function longList(anchor, above, rows, chosen, then) {
-    // as many rows as fit beside the control, so the panel never lies over it
-    var box = anchor.getBoundingClientRect(), room = Math.max(window.innerHeight - box.bottom, box.top) - 16 - 116 - above;
-    var few = Math.max(3, Math.min(narrow.matches ? 5 : 8, Math.floor(room / (narrow.matches ? 42 : 34)))), long = rows.length > few;
-    var find = el("input", { type: "search", placeholder: w("find"), "aria-label": w("find"), autocomplete: "off", maxlength: "40" });
-    var list = el("div", { class: "m40-list m40-names" }), rest = el("p", { class: "m40-pop-text m40-rest", role: "status" });
-    function draw() {
-      var typed = foldText(find.value.trim());
-      var starts = [], holds = [];
-      rows.forEach(function (row) {
-        var at = foldText(row[0]).indexOf(typed);
-        if (at === 0 && !(typed === "" && row === chosen)) starts.push(row); else if (at > 0) holds.push(row);
-      });
-      var found = (typed === "" && chosen ? [chosen] : []).concat(starts, holds);
-      list.textContent = "";
-      found.slice(0, long ? few : found.length).forEach(function (row) {
-        list.appendChild(el("button", { type: "button", class: "m40-row" + (row === chosen ? " is-on" : ""), title: row[0], onclick: function () { openPop.close(true); then(row); } },
-          [el("span", { text: row[0] }), row[1] ? el("span", { class: "m40-row-side", text: row[1] }) : null]));
-      });
-      var more = found.length - few;
-      rest.textContent = !long ? "" : !found.length ? w("noneFound") : more > 0 ? w("moreFound", { n: more.toLocaleString(I18N.locale === "vi" ? "vi-VN" : "en-US") }) : "";
-    }
-    function step(event) {
-      var stops = Array.prototype.slice.call(list.children), at = stops.indexOf(document.activeElement);
-      if (event.key === "Enter" && event.target === find) { event.preventDefault(); if (stops[0]) stops[0].click(); return; }
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      var to = at + (event.key === "ArrowDown" ? 1 : -1);
-      (to < 0 ? (long ? find : stops[0]) : stops[Math.min(to, stops.length - 1)] || find).focus({ preventScroll: true });
-    }
-    find.addEventListener("input", draw);
-    find.addEventListener("keydown", step);
-    list.addEventListener("keydown", step);
-    if (long) list.style.setProperty("--m40-few", few);
-    list.classList.toggle("is-long", long);
-    draw();
-    // on a phone the keyboard would cover the list: it opens when the field is touched
-    return { parts: long ? [find, list, rest] : [list], open: function () { (long && !narrow.matches ? find : list.children[0] || find).focus({ preventScroll: true }); } };
-  }
-
-  // ---- M40b: Show me -----------------------------------------------------------------------------------------------------
-  var PEOPLE = [["Alex", "lobby"], ["Steve", "survival"], ["Mai", "lobby"]];
-  var SERVERS = [["lobby", 5], ["survival", 10], ["skyblock", 10], ["bedwars", 15]].reduce(function (all, one) { for (var i = 1; i <= one[1]; i++) all.push(one[0] + "-" + i); return all; }, []);
-  var CROWD = "Alex An Bao Creeper Dragon Ender Fox Golem Huy Iron Jade Khang Linh Mai Minh Nova Owl Pixel Quan Raven Steve Thao Umbra Vy Wolf Xeno Yuki Zed".split(" ").reduce(function (all, first) {
-    "|Craft|Pro|_2009|MC|Gamer|_vn|123|TheFox|Builder|VN|Miner|King|99|_Dev|Plays|HD|2k8|Ninja|_PvP|Boss|Cat|Red|Sky|_01|_02|_03|TV|YT|Zone|Storm|Moon|Sun|Ice|Lava|_77|_88|Duck|Panda|Tiger|Queen|Lord|Gold|Stone|Wood".split("|").forEach(function (last) { all.push([first + last, SERVERS[(all.length * 7) % SERVERS.length]]); });
-    return all;
-  }, []).slice(0, 1239).concat([[".TheVeryLongName_2009", "skyblock-10"]]).sort(function (a, b) { return a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1; });
-  var VISIBLE = { title: true, message: true, broadcast: true, actionbar: true, bossbar: true, sound: true, delay: true };
-  var chosenPerson = null, playing = null;
-
-  function duration(text) {
-    var total = 0;
-    String(text || "").replace(/([\d.]+)\s*(ms|s|m|h|d)/g, function (all, n, unit) { total += Number(n) * { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 }[unit]; return all; });
-    return total;
-  }
-  // 1h30m the way people say it
-  function spoken(text) {
-    return String(text || "").replace(/(\d+)\s*(s|m|h|d)(?![a-z])/g, function (all, n, unit) { return n + " " + words().units[unit][n === "1" ? 0 : 1] + " "; }).trim();
-  }
-  function filled(text, person) {
-    return String(text === undefined ? "" : text).replace(/%([a-z_]+)(?::[^%]*)?%/g, function (all, key) {
-      if (key === "player_name") return person[0];
-      if (key === "server_name") return person[1];
-      return words().values[key] ? words().values[key][1] : all;
-    });
-  }
-  function showButton() {
-    return withIcon(el("button", { type: "button", id: "m40-show", class: "link btn-sm", title: w("showTitle"), text: w("show"), onclick: function (event) {
-      if (state.detail) showMe(state.kind, state.detail, event.currentTarget);
-    } }), "play");
-  }
-  function showMe(kind, d, anchor) {
-    if (openPop && openPop.anchor === anchor) { openPop.close(true); return; }
-    if (mock.who === "away") {
-      pop(anchor, w("show"), [el("p", { class: "m40-pop-text", text: w("notInGame") })], function () { anchor.focus(); });
-      return;
-    }
-    if (mock.who === "game") { play(kind, d, PEOPLE[0]); return; }
-    var rows = (mock.busy ? CROWD : PEOPLE).map(function (person) { return [person[0], w("on", { server: person[1] }), person]; });
-    var list = longList(anchor, 76, rows, rows.filter(function (row) { return chosenPerson && row[0] === chosenPerson[0]; })[0], function (row) { chosenPerson = row[2]; play(kind, d, row[2]); });
-    pop(anchor, w("who"), [el("strong", { class: "m40-pop-title", text: w("who") }), el("p", { class: "m40-pop-text", text: w("whoHint") })].concat(list.parts), list.open);
-  }
-  function stepsOf(kind, d) {
-    var field = function (key) { return (((d.form && d.form.fields) || []).filter(function (f) { return f.key === key; })[0] || {}).value; };
-    var plain = kind === "commands" && field("message") ? [{ type: d.type === "broadcast" ? "broadcast" : "message", fields: { message: field("message") } }] : [];
-    if (kind === "commands" && !commandHas(d, "action_list")) {
-      if (d.type === "server") plain.unshift({ type: "connect", line: field("server") });
-      if (d.type === "console_command") plain.unshift({ type: "console_command", line: "" });
-      return Promise.resolve(plain);
-    }
-    return api("/api/" + kind + "/" + encodeURIComponent(d.name) + "/actions").then(function (body) { return (body.actions && body.actions.items) || []; });
-  }
-  // the panel after Save (js/start.js) offers it too, before anything is opened
-  after("openSaved", function (made) {
-    var done = document.getElementById("saved-done"), first = made[0];
-    api("/api/" + first.kind + "/" + encodeURIComponent(first.name)).then(function (d) {
-      if (!done.isConnected) return;
-      done.className = "link";
-      document.querySelector("#saved-overlay .saved-body").appendChild(el("p", { text: w("seeNow") }));
-      var show = withIcon(el("button", { type: "button", class: "primary m40-saved-show", text: w("show"), onclick: function (event) { showMe(first.kind, d, event.currentTarget); } }), "play");
-      done.parentNode.appendChild(show);
-      show.focus();
-    });
-  });
-  function play(kind, d, person) {
-    if (playing) playing.end();
-    var saved = document.getElementById("saved-done");
-    if (saved) saved.click(); // the game is what counts now
-    stepsOf(kind, d).then(function (items) {
-      var shown = items.filter(function (item) { return VISIBLE[item.type]; });
-      var left = items.filter(function (item) { return !VISIBLE[item.type]; });
-      if (kind === "triggers" && d.trigger && (triggerFieldValue(d.trigger, "then") || []).length) left.push({ type: "run_trigger", line: [].concat(triggerFieldValue(d.trigger, "then")).join(", ") });
-      var game = gameWindow(person);
-      var status = el("strong", { role: "status" });
-      var rows = shown.map(function (item) {
-        return el("li", { class: "m40-step" }, [el("span", { class: "m40-step-dot", "aria-hidden": "true" }), el("span", { text: w("step." + item.type, { time: spoken(item.fields && item.fields.delay || item.line) }) })]);
-      });
-      var stop = el("button", { type: "button", class: "link btn-sm", onclick: function () { if (running) finish("stopped"); else play(kind, d, person); } });
-      var shut = el("button", { type: "button", class: "link icon-btn", "aria-label": w("close"), title: w("close"), onclick: function () { end(); } }, [explorerActionIcon("close")]);
-      var raw = JSON.stringify(shown);
-      var panel = el("section", { class: "m40-play", "aria-label": w("show") }, [
-        el("div", { class: "m40-play-head" }, [status, stop, shut]),
-        shown.length ? el("ol", { class: "m40-steps" }, rows) : el("p", { class: "m40-pop-text", text: w("nothing") }),
-        left.length ? el("div", { class: "m40-left" }, [el("p", { text: w("leftOut") }), el("ul", null, left.map(function (item) {
-          return el("li", null, [el("span", { text: actionTypeWords(item.type) }), item.line ? el("code", { text: item.line }) : null]);
-        }))]) : null,
-        /%(message|kicked_from|kick_reason)%/.test(raw) ? el("p", { class: "m40-note", text: w("sampled") }) : null,
-        state.draft ? el("p", { class: "m40-note", text: w("drafted") }) : null
-      ]);
-      var host = el("div", { class: "m40-player" }, [game.root, panel]);
-      document.body.appendChild(host);
-      var running = true, timer = null, at = 0;
-      function say(key) { status.textContent = w(mock.who === "game" && key !== "stopped" ? key + "You" : key, { name: person[0] }); setButtonLabel(stop, w(running ? "stop" : "again")); stop.hidden = !shown.length; }
-      function finish(key) { running = false; clearTimeout(timer); rows.forEach(function (row) { row.classList.remove("is-now"); }); say(key); }
-      function end() { running = false; clearTimeout(timer); host.remove(); playing = null; }
-      playing = { end: end };
-      say(shown.length ? "playing" : "played");
-      if (!shown.length) { running = false; status.textContent = d.name; return; }
-      (function next() {
-        if (at > 0) { rows[at - 1].classList.remove("is-now"); rows[at - 1].classList.add("is-done"); }
-        if (at >= shown.length) { finish("played"); return; }
-        var item = shown[at], row = rows[at++];
-        row.classList.add("is-now");
-        var wait = item.type === "delay" ? Math.min(duration((item.fields && item.fields.delay) || item.line), 5000) : 450;
-        if (item.type !== "delay") game.show(item);
-        timer = setTimeout(next, wait);
-      })();
-    });
-  }
-  function rich(text) { var node = el("span"); node.appendChild(renderMinecraftText(text)); return node; }
-  function gameWindow(person) {
-    var title = el("div", { class: "m40-g-title" }), chat = el("div", { class: "m40-g-chat" }), bar = el("div", { class: "m40-g-bar" }), boss = el("div", { class: "m40-g-boss" }), sound = el("div", { class: "m40-g-sound" });
-    var root = el("figure", { class: "m40-game" }, [
-      el("figcaption", { text: w("mockWindow") }),
-      el("div", { class: "m40-g-view" }, [boss, title, sound, chat, bar, el("div", { class: "m40-g-hotbar", "aria-hidden": "true" }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return el("i", { class: n === 1 ? "is-on" : null }); }))])
-    ]);
-    return { root: root, show: function (item) {
-      var f = item.fields || {};
-      if (item.type === "title") {
-        title.textContent = "";
-        title.appendChild(el("div", { class: "m40-g-big" }, [rich(filled(f.title, person))]));
-        if (f.subtitle) title.appendChild(el("div", { class: "m40-g-small" }, [rich(filled(f.subtitle, person))]));
-        title.classList.remove("is-in"); void title.offsetWidth; title.classList.add("is-in");
-      } else if (item.type === "message" || item.type === "broadcast") {
-        String(filled(f.message, person)).split(/\n|<br>|<newline>/).forEach(function (line) { chat.appendChild(el("div", null, [rich(line)])); });
-      } else if (item.type === "actionbar") { bar.textContent = ""; bar.appendChild(rich(filled(f.message, person))); }
-      else if (item.type === "bossbar") { boss.textContent = ""; boss.appendChild(rich(filled(f.message || f.title || f.text, person))); boss.classList.add("is-in"); }
-      else if (item.type === "sound") { sound.textContent = "♪ " + (f.sound || item.line); sound.classList.remove("is-in"); void sound.offsetWidth; sound.classList.add("is-in"); }
-    } };
   }
 
   // ---- M40c: the text tools ------------------------------------------------------------------------------------------------
@@ -515,31 +340,15 @@
     });
   }
   after("renderDetail", function (d) {
-    var side = document.querySelector("#detail .detail-head-side");
-    if (side && d.canEditHere) side.insertBefore(showButton(), side.firstChild);
     // a narrow page leaves the second half of a long tab name out of sight, so five tabs keep one line; read aloud it is whole
     var runs = document.getElementById("detail-tab-runs"), cut = runs ? runs.textContent.indexOf(" gần đây") : -1;
     if (cut > 0) { var rest = runs.textContent.slice(cut); runs.textContent = runs.textContent.slice(0, cut); runs.appendChild(el("span", { class: "m40-tab-rest", text: rest })); }
     drawYaml();
   });
   // another definition: what was only looked at is folded away again
-  after("select", function () { opened = {}; if (playing) playing.end(); });
+  after("select", function () { opened = {}; });
 
-  var plainPresets = window.loadPresets;
-  window.loadPresets = function () {
-    return plainPresets().then(function (got) {
-      if (got.servers) { got.few = got.few || got.servers; got.servers = mock.busy ? SERVERS : got.few; }
-      return got;
-    });
-  };
-
-  var plainApi = window.api;
-  window.api = function (path) {
-    if (mock.busy && path === "/api/live") return Promise.resolve({ available: true, servers: SERVERS, players: CROWD.map(function (person) { return person[0]; }), onlinePlayers: CROWD.length });
-    return plainApi.apply(this, arguments);
-  };
-
-  // ---- the mockup's own switches ----------------------------------------------------------------------------------------------
+  // ---- what the mockup says about itself ----------------------------------------------------------------------------------------------
   function mockChip() {
     var old = document.getElementById("m40-chip");
     if (old && old.lang === I18N.locale) return;
@@ -547,15 +356,7 @@
     var chip = el("button", { type: "button", id: "m40-chip", "aria-haspopup": "dialog", "aria-expanded": "false", lang: I18N.locale, text: w("mock"), onclick: function () {
       pop(chip, w("mockTitle"), [
         el("strong", { class: "m40-pop-title", text: w("mockTitle") }), el("p", { class: "m40-pop-text", text: w("mockText") }),
-        el("strong", { class: "m40-pop-title", text: w("mockTry") }), el("ol", { class: "m40-try" }, words().mockSteps.map(function (step) { return el("li", { text: step }); })),
-        el("strong", { class: "m40-pop-title", text: w("mockYou") }),
-        el("div", { class: "m40-list" }, Object.keys(words().mockStates).map(function (key) {
-          return el("button", { type: "button", class: "m40-row" + (mock.who === key ? " is-on" : ""), "aria-pressed": String(mock.who === key), text: w("mockStates." + key), onclick: function () { mock.who = key; openPop.close(true); } });
-        })),
-        el("strong", { class: "m40-pop-title", text: w("mockCrowd") }),
-        el("div", { class: "m40-list" }, words().mockCrowds.map(function (text, busy) {
-          return el("button", { type: "button", class: "m40-row" + (+mock.busy === busy ? " is-on" : ""), "aria-pressed": String(+mock.busy === busy), text: text, onclick: function () { mock.busy = !!busy; liveFactsCache = null; openPop.close(true); } });
-        }))
+        el("strong", { class: "m40-pop-title", text: w("mockTry") }), el("ol", { class: "m40-try" }, words().mockSteps.map(function (step) { return el("li", { text: step }); }))
       ]);
     } });
     document.querySelector(".brand").appendChild(chip);

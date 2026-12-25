@@ -40,6 +40,18 @@ public interface LiveFacts {
    /** M40a: every registered server and how many players are on it, in the order of {@link #servers}. */
    List<ServerPlayers> playersByServer();
 
+   /** M40b: a player who is online, and the server they are on ("" while they are between two). */
+   record PlayerPlace(String name, String server) {
+   }
+
+   /** M40b: everyone online with their server, in the order of {@link #players}. */
+   default List<PlayerPlace> playersWithServers() {
+      return this.players().stream().map(name -> {
+         String server = this.player(name).map(OnlinePlayer::server).orElse(null);
+         return new PlayerPlace(name, server == null ? "" : server);
+      }).toList();
+   }
+
    LiveFacts NONE = new LiveFacts() {
       @Override
       public List<String> servers() {

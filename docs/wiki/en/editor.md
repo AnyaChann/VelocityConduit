@@ -97,6 +97,21 @@ Under them, **Would it run for** checks the conditions for a player who is onlin
 
 **Preview**, below the actions, draws what the player gets: the messages, titles, action bars, boss bars and sounds. Its switch chooses **Rendered** (roughly as in the game) or **Raw** (exactly the text in the file). A step that acts on the server is only described: the preview never sends a message, plays a sound or runs a command. A message field also names the format the server detected. See [Message formats](text-formats).
 
+## Show me
+
+**Show me**, beside the name of a command or trigger, plays it in the game for you alone: messages, titles, action bars, boss bars, sounds and the waits between them, with your own name in the placeholders. Your unsaved changes are part of it. Weditor offers it after **Save** too.
+
+- **Nothing else happens.** Commands, moves to another server, variables and the triggers it would start are left out and listed. Nothing is counted: no cooldown, no limit, no recent run.
+- It plays also when the definition is off, or its conditions would not let it run. To find out whether it would run, use [Try it](#dry-run).
+- A message to everyone is shown only to you.
+- A wait is cut to 5 seconds, and a boss bar or a title that stays longer goes away after 10. The real time is shown beside it.
+- A value that only a real run knows, such as what somebody typed, stands as `<message>`.
+- **Again** plays it once more, and **Stop** ends it. For a command with subcommands, choose which one to see.
+
+You have to be on your network. If you opened Weditor from the console, choose which online player sees it; they are told that it is a preview. Show me needs the edit permission.
+
+In chat: `/velocityconduit editor play trigger welcome`, or the **[Show me]** button of a definition. A subcommand comes after the name. In the console the player comes first: `/velocityconduit editor play command rules Steve building`.
+
 ## Validation
 
 The problems the server finds are listed under **Review changes** and marked on their fields. Select a problem to go to its field. A draft with errors cannot be saved.

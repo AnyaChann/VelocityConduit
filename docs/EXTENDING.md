@@ -139,6 +139,9 @@ What to write:
    - **Preview:** `.withPreview(effect, renderable)`. `effect` is the kind of card (`message`, `title`, `sound`,
      `command`, `trigger`, …). `renderable` is true when the preview can show the result statically and false for
      anything that runs something (it is then shown as NOT_SIMULATED).
+   - **Show me:** an action that only shows something implements `VisibleAction` instead of `Action`: `show(context)` sends it
+     to `context.player()` and nobody else, changes nothing, and returns what takes it away again, or null. *Show me* leaves
+     out every action that does not, so do this only for what a player sees or hears. `M40ShowCheck` tries each of them.
    - **Handler:** turns the YAML fields into an `Action`, or reports problems and returns null. Put the parsing next to
      the others in `ActionParser`, using `requiredText`, `optionalText` and `duration`, and pass `at` so diagnostics
      land on the field.

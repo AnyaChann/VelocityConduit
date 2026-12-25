@@ -627,7 +627,8 @@ public final class DryRun {
       }
    }
 
-   private static String resolveName(YamlDocument document, String baseText, DraftTarget target) {
+   /** The definition a document is about: the target's own, or the one that is new in it (a draft that renames). */
+   static String resolveName(YamlDocument document, String baseText, DraftTarget target) {
       String targetName = target.name();
       Section definitions = DraftRoutes.definitions(document, target.kind());
       if (targetName != null && definitions.isSection(targetName)) {

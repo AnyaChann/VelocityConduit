@@ -443,6 +443,13 @@ final class DefinitionRoutes {
          return;
       }
 
+      // M40b: play what can be seen of it for one player
+      if (action.equals("show")) {
+         this.owner.requireMethod(exchange, method, "POST");
+         this.owner.showRoutes().show(exchange, actor, kind, name);
+         return;
+      }
+
       if (action.equals("enabled")) {
          this.owner.requireMethod(exchange, method, "POST");
          Map<String, Object> body = this.owner.objectBody(exchange);

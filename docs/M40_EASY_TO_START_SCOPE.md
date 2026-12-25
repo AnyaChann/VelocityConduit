@@ -2,8 +2,8 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). M40a is built and waits for the release at the end. Next comes M40b, then the other stages in the order of
-section 10.
+(2026-12-25). M40a and M40b are built and wait for the release at the end. Next comes M40c, then the other stages in the
+order of section 10.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -91,7 +91,7 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - **A job opens the questions of its preset at once.** *All presets*, *Blank command*, *Blank trigger* and *Import YAML* keep
   the names they have elsewhere.
 - **After Save there is a panel** instead of the definition's page. It says who gets it, when it runs next, or which
-  permission a player needs. *Show me* joins it with M40b.
+  permission a player needs. *Show me* joined it with M40b.
 - **A server shortcut is called like the server it leads to**, until somebody types another name.
 - **A new server gets one command, `/showcase`, and no trigger.** The examples that were there before, switched off, had to be
   found, understood and changed first; now the start page asks. Each file keeps one example in a comment.
@@ -147,6 +147,31 @@ after signing in.
 - It is sent only to the player who opened Weditor. From a console link the person picks one online player, because the
   console may do anything already.
 - The edit permission is required, with a short wait between two uses. In chat: `editor show <command|trigger> <name>`.
+
+**Built on 2026-12-25:**
+
+- **In chat it is `editor play`**, not `editor show`: that name was taken, it prints a definition. The buttons say
+  *[Show me]*.
+- **It is the plugin's own code that sends**, so a preview looks like a real run. An action says itself how it is shown to one
+  player (`VisibleAction`); every other action, those of add-ons too, is left out. An action added later is left out as well
+  until it says so.
+- **What it does not ask:** whether the definition is switched on, its conditions, its permission, its cooldown and its
+  limits. The point is to see it, and *Try it* answers the other question.
+- **A broadcast** is shown to that one player, and the page says so.
+- **Waits are played**, but at most 5 seconds of each, and a boss bar or title goes away after 10. The page gives the real
+  length beside it.
+- **What only a real run knows**, such as what somebody typed, stands as `<message>`, and the page says that too.
+- **A command with subcommands** has a choice of which one to see.
+- **Whoever is signed in from the game sees it themselves**, whatever the request says. Someone the console chose is told first
+  that an admin is showing them a preview.
+- **After Save**, the panel offers *Show me* first.
+- **A second one** takes the place of the first. The wait between two is one second, and the page waits by itself.
+- **With 1,000 players online** the list to choose from is 39 KB and takes the proxy 4 ms. The page draws eight rows of it, and
+  a field finds the others.
+- **Proof:** `M40ShowCheck`, part of the suite: every action and command type goes to a player who fails the check at anything
+  but showing. `web-show-acceptance.cjs`, from a small phone to a wide screen, with 2 and with 1,240 players. And
+  `real-proxy-acceptance.cjs show`, with two players: only the chosen one sees it, nobody is moved, no command runs, no run
+  is counted, and a once-only trigger still runs for them afterwards.
 
 ## 7. M40c and M40d — The page itself
 

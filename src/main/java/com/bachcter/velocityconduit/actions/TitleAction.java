@@ -7,7 +7,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 
 /** Shows a title and/or subtitle. Fade times are in ticks (20 per second). */
-public final class TitleAction implements Action {
+public final class TitleAction implements VisibleAction {
    private final String title;
    private final String subtitle;
    private final int fadeInTicks;
@@ -31,6 +31,17 @@ public final class TitleAction implements Action {
       Component subtitleText = this.subtitle == null ? Component.empty() : context.format(this.subtitle, this.parameters);
       Title.Times times = Title.Times.times(ticks(this.fadeInTicks), ticks(this.stayTicks), ticks(this.fadeOutTicks));
       context.player().showTitle(Title.title(titleText, subtitleText, times));
+   }
+
+   @Override
+   public Runnable show(ExecutionContext context) {
+      this.run(context);
+      return context.player()::clearTitle;
+   }
+
+   @Override
+   public long shownMillis() {
+      return (this.fadeInTicks + (long)this.stayTicks + this.fadeOutTicks) * 50L;
    }
 
    private static Duration ticks(int ticks) {

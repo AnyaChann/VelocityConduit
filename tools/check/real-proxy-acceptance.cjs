@@ -34,6 +34,9 @@
 //   overview  M40a: Weditor's first page on a proxy in use: a player comes, one trigger runs and one fails, and the open
 //             page follows by itself; the failed one is named with its reason, here and by /vc check, until the file is
 //             changed; also needs playwright
+//   show      M40b: Show me with two players online: one looks at a trigger in chat and the console shows it to the other in
+//             Weditor; only that one sees it, nobody is moved, no command runs and a once-only trigger is not used up;
+//             also needs playwright
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
 //             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
 //             (default: run/pictures); look at them before they replace the ones in docs/images
@@ -51,7 +54,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|pictures|cost|crowd]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|show|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -74,7 +77,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1355,7 +1358,7 @@ async function welcomeInWeditor(browser, link, how, name, message) {
     await page.waitForTimeout(800);
     await press('#preset-save');
     await page.waitForSelector('#saved-overlay', { timeout: 10000 });
-    said = (await page.locator('#saved-overlay h2').innerText()) + ': ' + (await page.locator('#saved-overlay .saved-body').innerText());
+    said = (await page.locator('#saved-overlay h2').innerText()) + ': ' + (await page.locator('#saved-overlay .saved-body p:not(.saved-see)').first().innerText());
     const warned = await page.locator('.toast.warn, .toast.error').allInnerTexts();
     if (warned.length) faults.push('warned although all is well: ' + warned.join(' / '));
     if (how.start) await press('#saved-done');
@@ -1577,6 +1580,140 @@ async function overviewScenario(plugin, procs) {
   }
   const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\](?!.*ov-send)/);
   check(!warned, 'the log is quiet otherwise', warned);
+}
+
+// ---- scenario: Show me on a real proxy (M40b) --------------------------------------------------------------------------
+
+// Everything a preview must not do stands between the things it shows.
+const SHOW_TRIGGERS = `triggers:
+  sm-hello:
+    on: join
+    once: true
+    conditions:
+      - permission: nobody.has.this
+    actions:
+      - type: console_command
+        command: velocity plugins
+      - type: title
+        title: "sm title"
+        subtitle: "for %player_name%"
+      - type: message
+        message: "sm hello %player_name%"
+      - delay: 1s
+      - type: broadcast
+        message: "sm everyone, %player_name%"
+      - type: set_var
+        name: sm_seen
+        value: "yes"
+      - type: connect
+        server: arena
+      - type: run_trigger
+        trigger: sm-next
+  sm-next:
+    on: chain
+    actions:
+      - type: message
+        message: "sm next"
+`;
+
+async function showScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  const luckPerms = await luckPermsJar();
+  await prepareProxy([plugin.jar, luckPerms.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7 });
+  const config = path.join(DATA, 'config.yaml'), file = path.join(DATA, 'triggers', 'show.yml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  fs.writeFileSync(file, SHOW_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(path.join(RUN, 'limbo-arena'), BACKEND_PORT + 7, 'arena'));
+  const proxy = startProxy('proxy-show.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const owner = BOT + 'o', guest = BOT + 'g';
+  await visit('the owner, once, so that LuckPerms knows them', { username: owner, script: () => sleep(2000) });
+  await consoleCommand(proxy, `lpv user ${owner} permission set velocityconduit.* true`, 3000);
+
+  // what one of them saw since the last question: the chat lines of this file and the titles
+  const watch = (bot) => {
+    const seen = [];
+    bot.on('messagestr', (text) => { if (/sm (hello|everyone|next)/.test(text)) seen.push(text.trim()); });
+    bot.on('title', (text, type) => { const said = JSON.stringify(text); if (/sm title|for /.test(said)) seen.push(`${type}: ${said.includes(bot.username) ? 'for ' + bot.username : (said.match(/sm title|for /) || [])[0]}`); });
+    return () => seen.splice(0).sort().join(' | ');
+  };
+  const whole = (name) => [`sm everyone, ${name}`, `sm hello ${name}`, `subtitle: for ${name}`, 'title: sm title'].sort().join(' | ');
+  const began = proxy.mark();
+  const browser = await chromium.launch();
+  let there;
+  try {
+    const seen = await visit('the owner', { username: owner, script: async (bot, chat) => {
+      const own = watch(bot);
+      there = await visit('a player beside them', { username: guest, script: async (other) => {
+        const others = watch(other);
+        await sleep(2500);
+        check(!own() && !others(), 'joining runs nothing: the condition is one that nobody meets');
+
+        // in chat, for oneself
+        bot.chat('/velocityconduit editor play trigger sm-hello');
+        await sleep(3500);
+        const mine = own(), not = others();
+        check(mine === whole(owner), '/velocityconduit editor play shows the whole of it, whatever its condition says', mine);
+        check(!not, 'the player beside them sees nothing, not even the broadcast', not);
+        const told = chat.join('\n');
+        check(/Console command/.test(told) && /Send to a server|server/i.test(told) && !/console_command|run_trigger/.test(told), 'the chat names what was left out, in words', told.slice(-600));
+
+        // in Weditor, opened from the console, for the other one, with a change that is not saved
+        const from = proxy.mark();
+        proxy.send('velocityconduit weditor');
+        const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+        if (!link) throw new Error('the console gave no link to Weditor');
+        const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en' })).newPage();
+        const faults = [];
+        page.on('pageerror', (e) => faults.push(String(e)));
+        page.setDefaultTimeout(15000);
+        await page.goto(link[1]);
+        await page.waitForSelector('#overview-host .ov-tiles');
+        await page.evaluate(() => { navShowDefinitions('triggers', 'sm-hello'); loadList(); });
+        await page.waitForSelector('#definition-show');
+        await page.click('#definition-show');
+        await page.waitForSelector('.show-person');
+        const people = await page.locator('.show-person').allInnerTexts();
+        check(people.length === 2 && people.every((one) => /lobby/.test(one)), 'the console is asked who sees it: both players, with their server', JSON.stringify(people));
+        await page.click(`.show-person[title="${guest}"]`);
+        await page.waitForFunction((name) => { const said = document.querySelector('#show-panel .show-title strong'); return said && said.textContent === `Shown to ${name}`; }, guest);
+        await sleep(700);
+        const chosen = others(), quiet = own();
+        await page.screenshot({ path: path.join(RUN, 'weditor-show.png') });
+        check(chosen === whole(guest) && !quiet, 'the chosen one sees it, with their own name in it, and the owner does not', JSON.stringify([chosen, quiet]));
+        const left = await page.locator('.show-left li').allInnerTexts();
+        check(left.length === 4 && /velocity plugins/.test(left[0]) && /arena/.test(left.join()) && /sm-next/.test(left.join()), 'the page names the four things left out', JSON.stringify(left));
+        check(!faults.length, 'no script errors', faults.join('; '));
+      } });
+    } });
+    check(seen.joined && !seen.problem && there.joined && !there.problem, 'nobody was moved or lost the connection', seen.problem || (there && there.problem));
+  } finally {
+    await browser.close();
+  }
+  const log = proxy.text.slice(began);
+  check(!/-> arena|connected.*arena/i.test(log), 'nobody was sent to the other server', linesAbout(log, /arena/));
+  const history = await consoleCommand(proxy, 'velocityconduit history');
+  check(!/ran sm-/.test(history) && !/Loaded plugins|Plugins \(/i.test(log), 'no run is in the history, and the console command did not run', history);
+  check(fs.readFileSync(file, 'utf8') === SHOW_TRIGGERS, 'the file is as it was');
+
+  // "once" is not used up: with the condition away, the next join is the first
+  fs.writeFileSync(file, SHOW_TRIGGERS.replace(/ {4}conditions:\n.*\n/, '').replace(/ {6}- type: connect\n.*\n/, ''));
+  await consoleCommand(proxy, 'velocityconduit reload');
+  const real = await visit('the player comes back', { username: guest, script: () => sleep(4000) });
+  check(real.chat.includes(`sm hello ${guest}`) && real.chat.includes('sm next'), 'a once-only trigger still runs for them afterwards: nothing was counted', JSON.stringify(real.chat));
+  const again = await visit('and once more', { username: guest, script: () => sleep(3000) });
+  check(!again.chat.some((line) => /^sm /.test(line)), 'and then no more', JSON.stringify(again.chat));
+  const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\]/);
+  check(!warned, 'the log is quiet', warned);
 }
 
 // ---- scenario: the pictures of the README and the Modrinth page (M39) ----------------------------------------------------
@@ -2122,6 +2259,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
       await presetsScenario(plugin, procs);
     } else if (SCENARIO === 'overview') {
       await overviewScenario(plugin, procs);
+    } else if (SCENARIO === 'show') {
+      await showScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
       await picturesScenario(plugin, procs);
     } else if (SCENARIO === 'cost') {

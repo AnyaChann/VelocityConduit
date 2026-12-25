@@ -2,15 +2,6 @@
 // M40 mockup: its words. In the real thing they go to lang/en.yml and lang/vi.yml.
 window.M40_WORDS = {
   en: {
-    seeNow: "Want to see it before they do? Show me plays it for you alone, in game.",
-    show: "Show me", showTitle: "Play it for yourself, in game. Nobody else sees it.", stop: "Stop",
-    who: "Who should see it?", whoHint: "You signed in from the console, so choose someone who is online.", on: "on {server}",
-    units: { s: ["second", "seconds"], m: ["minute", "minutes"], h: ["hour", "hours"], d: ["day", "days"] },
-    find: "Type a name", moreFound: "{n} more", noneFound: "Nothing with that name.",
-    playing: "Playing for {name}", played: "Shown to {name}", playingYou: "Playing for you", playedYou: "Shown to you", stopped: "Stopped", nothing: "There is nothing to see in this one.",
-    leftOut: "Left out, because it would really happen:", notInGame: "Join your network first, then press Show me again.",
-    drafted: "Your unsaved changes are included.", sampled: "%message% and the like are filled with examples.", again: "Again", close: "Close",
-    step: { title: "Title", message: "Chat message", broadcast: "Message to everyone, shown only to you", actionbar: "Action bar", bossbar: "Boss bar", sound: "Sound", delay: "Wait {time}" },
     bar: "Text tools", colour: "Colour", bold: "Bold", italic: "Italic", underline: "Underline", strike: "Strikethrough", style: "Style", link: "Link", insert: "Insert",
     wholeOrPart: "For the words you selected, or for the whole text.", ready: "Blends", own: "Your own", use: "Use", clear: "No colour",
     linkKinds: { open_url: "Open a web page", run_command: "Run a command", suggest_command: "Put a command in their chat box", hover: "Show a text on hover" },
@@ -37,21 +28,10 @@ window.M40_WORDS = {
     },
     yaml: "YAML", yamlHint: "What is saved in {file}. To edit it there, change the file and run /vc reload.", copy: "Copy", copied: "Copied.",
     mock: "Mockup", mockTitle: "Mockup M40", mockText: "Nothing here reaches a server. Saving changes only this page's test data.",
-    mockYou: "Show me: you are", mockStates: { game: "signed in from the game", console: "signed in from the console", away: "not in the game" }, mockTry: "Try",
-    mockCrowd: "The network has", mockCrowds: ["3 people online", "1,240 people online, on 40 servers"],
-    mockSteps: ["Look at the overview: a new server is asked what to do first.", "Choose a job on the start page and save it.", "Press Show me.", "Open the message, select a word and press Colour.", "Open More options, then the YAML tab."],
-    mockWindow: "Mockup: this stands for your Minecraft window"
+    mockTry: "Try",
+    mockSteps: ["Look at the overview: a new server is asked what to do first.", "Choose a job on the start page and save it.", "Open the message, select a word and press Colour.", "Open More options, then the YAML tab."]
   },
   vi: {
-    seeNow: "Muốn xem trước? Bấm Xem trong game, chỉ mình bạn thấy.",
-    show: "Xem trong game", showTitle: "Phát cho riêng bạn. Người khác không thấy.", stop: "Dừng",
-    who: "Ai sẽ xem?", whoHint: "Bạn đăng nhập từ console, nên hãy chọn một người đang online.", on: "ở {server}",
-    units: { s: ["giây", "giây"], m: ["phút", "phút"], h: ["giờ", "giờ"], d: ["ngày", "ngày"] },
-    find: "Gõ tên để tìm", moreFound: "Còn {n} nữa", noneFound: "Không có tên nào như vậy.",
-    playing: "Đang phát cho {name}", played: "Đã phát cho {name}", playingYou: "Đang phát cho bạn", playedYou: "Đã phát cho bạn", stopped: "Đã dừng", nothing: "Cái này không có gì để xem.",
-    leftOut: "Bỏ qua, vì sẽ xảy ra thật:", notInGame: "Hãy vào network của bạn trước, rồi bấm lại.",
-    drafted: "Gồm cả những thay đổi chưa lưu.", sampled: "%message% và những giá trị tương tự được điền ví dụ.", again: "Phát lại", close: "Đóng",
-    step: { title: "Tiêu đề", message: "Tin nhắn chat", broadcast: "Tin cho mọi người, lần này chỉ bạn thấy", actionbar: "Action bar", bossbar: "Boss bar", sound: "Âm thanh", delay: "Chờ {time}" },
     bar: "Công cụ viết chữ", colour: "Màu", bold: "Đậm", italic: "Nghiêng", underline: "Gạch chân", strike: "Gạch ngang", style: "Kiểu", link: "Liên kết", insert: "Chèn",
     wholeOrPart: "Áp dụng cho phần bạn bôi đen, hoặc cả đoạn chữ.", ready: "Chuyển màu", own: "Màu riêng", use: "Dùng", clear: "Bỏ màu",
     linkKinds: { open_url: "Mở một trang web", run_command: "Chạy một lệnh", suggest_command: "Điền lệnh vào ô chat của họ", hover: "Hiện chữ khi rê chuột" },
@@ -78,9 +58,7 @@ window.M40_WORDS = {
     },
     yaml: "YAML", yamlHint: "Nội dung lưu trong {file}. Muốn sửa ở đó thì sửa file rồi chạy /vc reload.", copy: "Sao chép", copied: "Đã sao chép.",
     mock: "Mockup", mockTitle: "Mockup M40", mockText: "Không có gì ở đây chạm tới server thật. Lưu chỉ đổi dữ liệu thử của trang này.",
-    mockYou: "Khi xem trong game, bạn đang", mockStates: { game: "đăng nhập từ game", console: "đăng nhập từ console", away: "không ở trong game" }, mockTry: "Thử xem",
-    mockCrowd: "Network đang có", mockCrowds: ["3 người online", "1.240 người online, 40 server"],
-    mockSteps: ["Xem trang Tổng quan: server mới được hỏi muốn làm gì trước.", "Chọn một việc ở trang bắt đầu rồi lưu.", "Bấm Xem trong game.", "Mở tin nhắn, bôi đen một chữ rồi bấm Màu.", "Mở Tuỳ chọn khác, rồi tab YAML."],
-    mockWindow: "Mockup: đây thay cho cửa sổ Minecraft của bạn"
+    mockTry: "Thử xem",
+    mockSteps: ["Xem trang Tổng quan: server mới được hỏi muốn làm gì trước.", "Chọn một việc ở trang bắt đầu rồi lưu.", "Mở tin nhắn, bôi đen một chữ rồi bấm Màu.", "Mở Tuỳ chọn khác, rồi tab YAML."]
   }
 };

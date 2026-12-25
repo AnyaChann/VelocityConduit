@@ -600,6 +600,37 @@ public final class EditorBrowser {
       return new DryRunView(kind, entry.name(), entry.file(), 0, facts, trace);
    }
 
+   /** M40b: what <i>Show me</i> plays of a definition, and whether that came from the person's own open draft. */
+   public record Showing(ShowPlan plan, boolean fromDraft) {
+   }
+
+   /**
+    * M40b: from the person's open draft of the definition when there is one, else as saved. Nothing is opened, played or
+    * written here; {@link ShowMe} plays it.
+    *
+    * @param part the subcommand to show, or "" for the definition itself
+    */
+   public Showing showing(EditorActor actor, DraftTarget.Kind kind, String name, String part) throws Exception {
+      if (!EditorPermission.canEdit(actor)) {
+         throw new EditorService.EditorPermissionException(com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+      }
+
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      java.util.function.Function<Map<String, Object>, String> line = item -> this.actionRow(0, item).line();
+      DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
+      if (session != null && session.target().name().equalsIgnoreCase(entry.name()) && session.target().sourceName().equalsIgnoreCase(entry.file())) {
+         return new Showing(ShowPlan.of(this.service.context(), session.target(), session.document(), session.baseText(), part, line), true);
+      }
+
+      EditorService.SavedSource saved = this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file())));
+      return new Showing(ShowPlan.of(this.service.context(), saved.target(), saved.document(), saved.text(), part, line), false);
+   }
+
    /**
     * M30: a trigger's player or proxy conditions as stored (the raw list a condition test reads): from the person's open
     * draft of that trigger when there is one, else as saved. Nothing is opened. Null when the trigger has none.

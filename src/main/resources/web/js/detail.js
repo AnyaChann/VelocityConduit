@@ -237,6 +237,8 @@ function renderDetail(d) {
     sub.appendChild(el("span", { class: "detail-format warn", title: diagText(info.text, info.message) || t("ui.preview.mixed"), text: t("ui.renderDetail.mixedFormats", { field: fieldLabel(key) }) }));
   });
   var headSide = el("div", { class: "detail-head-side" });
+  if (showPanel && (showPanel.kind !== state.kind || showPanel.name !== d.name)) closeShow(); // it belongs to the one before
+  if (state.canEdit) headSide.appendChild(showButton("definition-show", "link btn-sm", function (event) { showMe(state.kind, d.name, event.currentTarget); }));
   if (d.canEditHere) {
     headSide.appendChild(el("button", {
       id: "enabled-toggle", type: "button", role: "switch",
