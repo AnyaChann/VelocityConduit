@@ -69,6 +69,8 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
   presets, start blank, and import a file.
 - It stays the page shown when nothing is open. Once the server has definitions of its own, it is shorter, with what
   needs attention from the check-up.
+- **On a phone** there is no empty area, and *Commands* and *Triggers* open with their list. The question is asked on the
+  Overview page only, and never stands in the way of the list.
 - **An *Overview* page**, added by the owner when approving the mockup on 2026-12-25: the state of the whole server at a
   glance, with a place of its own in the menu. It is described [below](#the-overview-page).
 - **The console** ends the first start with one sentence: run `/vc weditor`, open the link, choose what you want to do.

@@ -23,7 +23,6 @@
 .m40-check .m40-glyph { width: var(--icon); height: var(--icon); color: var(--ok-fg); }
 .m40-check.is-bad { color: var(--text); } .m40-check.is-bad .m40-glyph { color: var(--warn-fg); }
 .m40-check .link { margin-left: auto; }
-.m40-start.is-phone { display: none; }
 
 /* after Save */
 #m40-saved .ps-dialog { width: min(100%, 520px); height: auto; }
@@ -141,13 +140,6 @@
 #m40-chip { height: 24px; margin-left: 8px; padding: 0 8px; border: 1px dashed var(--warn); border-radius: var(--radius-sm); background: transparent; color: var(--warn-fg); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 
 @media (max-width: 820px) {
-  .m40-start.is-phone { display: block; padding: 8px 12px 20px; }
-  .m40-start.is-phone h2 { font-size: 19px; line-height: 26px; }
-  .m40-start.is-phone .m40-lead { font-size: 13px; }
-  .m40-start.is-phone .m40-jobs { gap: 0; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); grid-template-columns: 1fr; }
-  .m40-start.is-phone .m40-job { align-items: center; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; }
-  .m40-start.is-phone .m40-job + .m40-job { border-top: 1px solid var(--line); }
-  .m40-start.is-phone .m40-job-desc { display: none; }
   .m40-other .link { flex: 1 1 auto; }
   .m40-pop { --m40-row-h: 40px; } .m40-row { min-height: 40px; }
   .m40-player { right: 8px; bottom: calc(var(--nav-bar-h, 56px) + 8px); }

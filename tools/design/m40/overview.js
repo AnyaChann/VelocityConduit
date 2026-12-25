@@ -249,7 +249,7 @@
     if (failure) { host.appendChild(errorBox(failure, function () { loadCheckup(true); })); return; }
     if (!facts) return;
     live = {};
-    var before = facts.isNew ? [M.startPage(false)] : [], side = [serversPanel(), nextPanel()];
+    var before = facts.isNew ? [M.startPage("overview")] : [], side = [serversPanel(), nextPanel()];
     // until a trigger has run, the two parts on the left stand beside each other
     [head()].concat(before, [status(), tiles(), el("div", { class: "ov-columns" + (all.servers ? " is-long" : "") }, facts.ran.length ? [el("div", { class: "ov-side" }, side), ranPanel()] : side)])
       .forEach(function (part) { host.appendChild(part); });

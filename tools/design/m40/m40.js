@@ -121,9 +121,10 @@
       setTimeout(look, 25);
     })();
   }
-  function startPage(phone) {
+  // place: where it stands, when that is not the empty area beside the list
+  function startPage(place) {
     var used = mock.used;
-    var title = "m40-start-title" + (phone ? "-phone" : "");
+    var title = "m40-start-title" + (place ? "-" + place : "");
     var jobs = el("div", { class: "m40-jobs" }, JOBS.map(function (job) {
       return el("button", { type: "button", class: "m40-job", "data-job": job[0], onclick: function () { openJob(job[0]); } }, [
         glyph(job[1]),
@@ -135,7 +136,7 @@
       el("button", { type: "button", class: "link btn-sm", text: w("blank"), onclick: function () { openAddDialog(); } }),
       el("button", { type: "button", class: "link btn-sm", text: w("import"), onclick: function () { openImportDialog(); } })
     ]);
-    var check = used && !phone ? el("div", { class: "m40-check" }) : null;
+    var check = used ? el("div", { class: "m40-check" }) : null;
     if (check) api("/api/checkup").then(function (got) {
       var n = (got.findings || []).length;
       check.classList.toggle("is-bad", n > 0);
@@ -143,28 +144,20 @@
       check.appendChild(el("span", { text: n ? many(words().checkBad, n) : w("checkFine") }));
       if (n) check.appendChild(el("button", { type: "button", class: "link btn-sm", text: w("checkOpen"), onclick: function () { document.getElementById("checkup-tab").click(); } }));
     }, function () { check.remove(); });
-    return el("section", { class: "m40-start" + (phone ? " is-phone" : ""), "aria-labelledby": title }, [
-      el("h2", { id: title, text: w(used ? "next" : "start") }), used && !phone ? null : el("p", { class: "m40-lead", text: w("startHint") }), jobs, other, check
+    return el("section", { class: "m40-start", "aria-labelledby": title }, [
+      el("h2", { id: title, text: w(used ? "next" : "start") }), used ? null : el("p", { class: "m40-lead", text: w("startHint") }), jobs, other, check
     ]);
   }
+  // in the empty area beside the list. A phone has no such area: there the list comes first, and the Overview asks.
   function placeStart() {
     if (state.session && !mock.asked) { mock.asked = true; learnUsed(); }
     var detail = document.getElementById("detail"), alone = detail.children.length === 1 ? detail.firstElementChild : null;
     var signature = I18N.locale + mock.used;
     if (state.session && state.canEdit && alone && ((alone.matches("p.muted") && alone.textContent === t(PLACEHOLDER)) || (alone.matches(".m40-start") && alone.m40 !== signature))) {
-      var page = startPage(false);
+      var page = startPage();
       page.m40 = signature;
       detail.textContent = "";
       detail.appendChild(page);
-    }
-    // a phone shows the list first, so the question stands above it until the server has something of its own
-    var pane = document.querySelector(".explorer-pane"), old = pane.querySelector(".m40-start");
-    var wanted = state.session && state.canEdit && narrow.matches && !mock.used && !state.query;
-    if (old && (!wanted || old.m40 !== signature)) { old.remove(); old = null; }
-    if (wanted && !old) {
-      var small = startPage(true);
-      small.m40 = signature;
-      pane.insertBefore(small, document.getElementById("list"));
     }
   }
 
