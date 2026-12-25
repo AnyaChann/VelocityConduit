@@ -1,7 +1,7 @@
 # M40 — Easy to start, deep to explore: Scope
 
-**Status:** Drafted 2026-12-25. The direction is the owner's, who took decisions 1 to 5 of section 9 the same day, all as
-recommended. The mockup comes first; nothing else is built.
+**Status:** Drafted 2026-12-25. The direction is the owner's, who took decisions 1 to 5 of section 10 the same day, all as
+recommended, and asked for M40f. The mockup is built and waits for approval; no plugin code is.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -14,6 +14,7 @@ game, within five minutes of installing. Someone who likes to dig finds everythi
 | **M40c Text without codes** | How do I make a word gold, or a link clickable? |
 | **M40d Simple first, all of it one step away** | Which of these fields matter to me? |
 | **M40e Everyday jobs** | How do I send players to one of my lobbies? |
+| **M40f Many players** | Does it stay steady with a thousand people online? |
 
 ## 1. The rule
 
@@ -51,6 +52,7 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 3. Nobody has to know a colour code, a placeholder or a YAML key to make a good-looking message.
 4. A page shows what the definition uses. The rest is folded, named and easy to find.
 5. Weditor and chat can both do it, in English and Vietnamese, on a laptop and a phone.
+6. A busy network gets the same steady page and the same light plugin as a small one (section 9 says how busy).
 
 ## 4. Non-goals
 
@@ -105,9 +107,55 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - **A Wiki page "How do I…?"** in both languages: a question, the preset that does it, and one sentence on how to take it
   further. Weditor's search finds these too.
 
-## 9. Decisions
+## 9. M40f — Many players
 
-Taken by the owner on 2026-12-25, each as recommended.
+Asked for by the owner on 2026-12-25: what Weditor shows and what the plugin does must both stay steady on a server with
+many players. This holds for every stage above, and part of it is work of its own.
+
+**How busy:** 1,000 players online on 40 servers, 100,000 players who have ever joined, 100 triggers, and a proxy with
+512 MB of memory. Each new part says what it costs at that size.
+
+**Measured on 2026-12-25**, with simulated players on the code of 1.10.1, Java 25 and `-Xmx512M`, on the laptop of
+[what VelocityConduit costs](M39_COST.md):
+
+| What | Today |
+|---|---|
+| The look at the triggers every second (10 `conditions_met`, 10 `interval`) | 0.9 ms with 1,000 players, 3.4 ms with 2,000. Good |
+| All 10 `interval` triggers due for everyone in the same second | 0.2 s with 1,000 players, 0.5 s with 2,000. Nothing keeps the next look from starting while one still runs. When two overlap, some players get the message twice |
+| Writing `state.json` | The whole file, about every two seconds while people join and leave. With 50,000 known players: 21 MB, 0.5 s and 210 MB of garbage each time. With 100,000: 41 MB, 1 s and 430 MB |
+| Reading `state.json` at the start | Good up to 150,000 known players, with nothing else in memory; a real proxy has less room. With 200,000 the memory runs out, **the file is taken for a damaged one and put aside, and every player counts as new** |
+| Recent runs | 500 lines for all triggers together. One reminder sent to 600 players pushes every other trigger out |
+| Choosing a player in Weditor, to test a condition | 1,240 rows in one list, and no way to search |
+| Names offered while typing a command | Every online player, whatever was typed |
+
+**What the plugin does**
+
+- **State:** only the players who changed are written, as lines added to a small file. The whole file is written rarely,
+  and both written and read piece by piece. Running out of memory is never taken for a damaged file. `state.json` keeps
+  its format, so an older version still reads it after a normal stop. Tried out: adding 100 changed players takes about
+  2 ms however many are known, and a full write piece by piece makes a tenth of the garbage.
+- **The look every second** never starts while the one before still runs. A late one runs once.
+- **Recent runs:** each trigger keeps its own latest lines, so a busy one cannot push out a quiet one.
+- **Names while typing:** only those that begin with what was typed, at most 50.
+- **Sending players on (M40e):** when a server with 300 players stops, each target is asked once whether it answers, not
+  once for every player. Players on their way count, so they spread over the lobbies instead of all choosing the same one.
+- **Show me (M40b)** reaches one person, however many are online.
+
+**What Weditor shows**
+
+- **One control for every list that can be long**, players and servers alike: a field to type in, the first few rows, and
+  how many more there are. It draws a handful of rows whatever the number.
+- **Nothing moves by itself.** A panel keeps its place and height while someone types, and never lies over its own button.
+  A page that is drawn again after saving to the draft keeps its scroll position, its focus and the open panel.
+- A long name is cut with "…" and never pushes anything aside.
+
+**Proof:** a check with 1,000 simulated players in the regular suite, with a limit for every line of the table; a run with
+300 connections at once on a real proxy, published in [what VelocityConduit costs](M39_COST.md), which lists it as not
+measured; and the browser checks with 1,240 players and 40 servers.
+
+## 10. Decisions
+
+Decisions 1 to 5 were taken by the owner on 2026-12-25, each as recommended. 6 and 7 are open.
 
 1. **One page that unfolds, or a switch between a simple and a full view?** Recommended: one page that unfolds. With a
    switch, people on the simple side do not find what they need, and every guide has to say which side it means.
@@ -117,10 +165,27 @@ Taken by the owner on 2026-12-25, each as recommended.
 4. **M40e in this milestone?** Recommended: yes, last. If the first four take long, it can become M41.
 5. **Mockup first?** Recommended: yes, one clickable mockup for the start page, the text bar and *More options*, on a
    laptop and a phone, approved before the code, as in M36 and M38.
+6. **M40f first?** Recommended: yes. It does not wait for the mockup, the other stages are then measured against it, and
+   the state file concerns servers that run 1.10.1 today. Whether that part goes out early, as 1.10.2, is the owner's call.
+7. **The switched-off examples of a new server.** They hold the names `/lobby`, `/discord` and `/rules`, so a preset has to
+   offer others. Recommended: a new server starts with `/showcase` only, since the start page and the presets do what the
+   other examples were for. Existing servers keep theirs.
 
-**Order:** a, b, c, d, e, and one release at the end.
+**Order:** f, a, b, c, d, e if decision 6 is taken as recommended, and one release at the end.
 
-## 10. Acceptance
+### What the mockup taught
+
+It is the real page with a layer on top, in `tools/design/m40/`. The mock server shows it at `/design/m40/`; the *Mockup*
+button in the top bar changes who is signed in and how many people are online.
+
+- Opening a small panel takes the focus from the message field, so the page saves to the draft and draws the form again.
+  A panel that still holds the old field then changes nothing. The real one has to look the field up again.
+- *More options* uses the page's own names for its parts, so one thing keeps one name.
+- On a phone, bold, italic, underline and strikethrough share one *Style* menu, so the text tools stay on one row, and the
+  tab *Recent runs* has a short name in Vietnamese, so five tabs do.
+- A message with `&` codes gets no buttons but a sentence that says why, and *Change to tags*.
+
+## 11. Acceptance
 
 - A script on a real proxy goes from a fresh jar to a welcome that a player has received, using only the start page, and
   records the clicks and the time.
@@ -130,17 +195,19 @@ Taken by the owner on 2026-12-25, each as recommended.
   file as it was. A check proves both.
 - **Show me** cannot run a command, move a player or change a counter, whatever the definition holds.
 - Everything holds in both languages and themes, by keyboard, at 150 % scaling and at a phone's width.
+- Everything holds at the size named in section 9, and the check with 1,000 simulated players is part of the suite.
 
-## 11. Risks
+## 12. Risks
 
 | Risk | Mitigation |
 |---|---|
 | Folding hides what an experienced person uses daily | what is in use is always shown, and the open state is remembered |
 | *Show me* looks different from the real run | it uses the same code to send, and says what was left out |
 | The text bar damages text written by hand | it only inserts and wraps; Legacy and Raw texts are left alone, and the bar says why |
+| The new way to keep the state loses or doubles something | the old file is read as it is and kept until the first full write; checks stop the proxy in the middle of a write, and go back to 1.10 |
 | Players sent away from a stopped server arrive at a full one | the choice skips servers that do not answer, and a failure falls back to what Velocity does today |
 
-## 12. Backlog (candidates, not commitments)
+## 13. Backlog (candidates, not commitments)
 
 - VelocityConduit on a single Paper server, without a proxy: **postponed by the owner on 2026-12-25.**
 - A demo of Weditor on the web that needs no proxy.
