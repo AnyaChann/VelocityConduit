@@ -108,6 +108,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M40ShowCheck.java` | M40b: Show me. Whatever a definition holds, the one who looks at it is sent texts, titles, bars and sounds and nothing else: no command, no move, no counter, nobody else. | Java only |
 | `M40StartCheck.java` | M40a: the way into the plugin. Which server has nothing of its own yet, so that Weditor asks what it wants to do; that a file nobody could read is named in the check-up; that the console takes the plugin's command with its slash; that a... | Java only |
 | `M40StateCheck.java` | M40f: how the players' state is kept. The database (SqliteStateStore) answers exactly like the JSON file it replaces, whatever is asked in whatever order and however few players fit into memory; it takes state.json over, leaves a copy an... | Java only |
+| `M40TextCheck.java` | M40c: text without codes. What Weditor's text tools write is read here by the server's own parser, letter by letter: only the chosen words change, in the way that was asked, and a text whose & codes became tags looks as it did. | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
 | `M6bCheck.java` | Pure-logic checks for M6b: the 'schedule' trigger type, TriggerSchedule (times, weekdays, time zones, daylight saving time), the 'at' / 'days' / 'timezone' / 'scope' fields, what a trigger that runs for the proxy cannot have (it has no... | Java only |
@@ -165,6 +166,7 @@ Node. They drive the real Weditor page, or the public Wiki, in a real Chromium a
 | `web-relay-acceptance.cjs` | M26c relay acceptance (optional tool, like web-m16-acceptance.cjs): the real Weditor page in a real Chromium, opened through the local copy of the relay (relay/test/local-relay.mjs), against a real plugin web server with no listener... | Node, playwright with Chromium, the compiled checks |
 | `web-show-acceptance.cjs` | Show me browser acceptance (optional tool, like web-start-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-start-acceptance.cjs` | Start page browser acceptance (optional tool, like web-overview-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
+| `web-text-acceptance.cjs` | Text tools browser acceptance (optional tool, like web-show-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-validation-runtime.cjs` | M11-F1 runtime check (not a static string scan): loads the real page script (src/main/resources/web/js/*.js, in index.html order) into a jsdom document and drives the editor's validation and confirmation UI as a browser would. | Node, jsdom |
 | `wiki-site-acceptance.cjs` | M28 public Wiki acceptance (optional tool, like web-relay-acceptance.cjs). | Node, playwright with Chromium |
 
@@ -179,6 +181,7 @@ Not checks: measurements, shared helpers and readers the checks use.
 | `lang-yaml.cjs` | Development-only reader for the plugin's language files (src/main/resources/lang/ .yml and the server's lang/ .yml overrides), used by the dev mock server and the Node check harnesses. | Node |
 | `M34bReloadSize.java` | M34b, section 5.3: how long it takes, and how much memory it needs, to read and validate a large configuration. | Java only |
 | `real-proxy-acceptance.cjs` | Real-proxy acceptance: the plugin as built on a real Velocity, with real backends (NanoLimbo) and a bot player (mineflayer). | a real Velocity proxy and the plugin jar (not run by the suite) |
+| `text-tools-runtime.cjs` | The text tools without a browser (optional tool, like web-validation-runtime.cjs): runs js/text-format.js in Node. | Node |
 | `web-layout-snapshot.cjs` | M17a: layout snapshots of Weditor, to prove that a stylesheet change moves nothing it did not mean to move. | Node, playwright with Chromium (not run by the suite) |
 | `WebSources.java` | M22: Weditor's page script is split into src/main/resources/web/js/*.js, loaded by index.html in a fixed order. | Java only |
 

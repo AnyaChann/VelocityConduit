@@ -2,8 +2,7 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). M40a and M40b are built and wait for the release at the end. Next comes M40c, then the other stages in the
-order of section 10.
+(2026-12-25). M40a, M40b and M40c are built and wait for the release at the end. Next comes M40d, then M40e.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -181,6 +180,24 @@ after signing in.
 - It writes the same MiniMessage text as today. The text stays visible and editable, so people learn the codes by
   using it, and files stay as they are.
 - The questions of a preset use the same field.
+
+**Built on 2026-12-25:**
+
+- **Every field that holds a text players see has the tools**: a command's message, a subcommand's, those of every action, and
+  the questions of a preset whose answer becomes one. The server says which fields those are, for add-ons too.
+- **For the words that are selected, or for the whole text.** The panel says which. After a change the words stay selected, and
+  the browser's own Undo takes it back. Ctrl+B, Ctrl+I and Ctrl+U work as everywhere.
+- **Only the chosen words change.** The page reads a text as the server does, so a new colour takes the place of the old one, no
+  tag is cut in two, and nothing outside changes its look.
+- **A link is changed as a whole**, wherever in it one clicks. A placeholder in an address or a command is refused with a
+  reason, because the server does not fill it in there.
+- **Insert** lists what makes sense in that place: first what only this event or this command brings, then the player, the
+  network and the time, each with an example. Nothing about a player where there is none.
+- **A text with & codes** keeps them. *Change to tags* rewrites it with the same look, and the tools need that.
+- **Faults of the server found on the way, and fixed:** a placeholder inside a gradient or rainbow was shown as `%player_name%`;
+  a link whose address holds `&b` was refused; a text whose only tag was one such as `<!bold>` was shown as written.
+- **Proof:** `M40TextCheck` reads what the tools write with the server's own parser, letter by letter, once also for 20,000
+  made-up cases. `web-text-acceptance.cjs` uses them from a small phone to a wide screen.
 
 **M40d Simple first**
 - A definition shows what it uses. *On failure*, *On error*, limits, conditions and following triggers that are empty move

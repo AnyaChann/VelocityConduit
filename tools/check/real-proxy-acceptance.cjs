@@ -1692,6 +1692,36 @@ async function showScenario(plugin, procs) {
         check(chosen === whole(guest) && !quiet, 'the chosen one sees it, with their own name in it, and the owner does not', JSON.stringify([chosen, quiet]));
         const left = await page.locator('.show-left li').allInnerTexts();
         check(left.length === 4 && /velocity plugins/.test(left[0]) && /arena/.test(left.join()) && /sm-next/.test(left.join()), 'the page names the four things left out', JSON.stringify(left));
+
+        // M40c: the message written with the text tools: a blend over all of it, the name in it too, and a link on one word
+        await page.click('#show-close');
+        await page.locator('#action-editor li.block', { hasText: 'sm hello' }).locator('.block-open').click();
+        const text = page.locator('#action-field-message');
+        await text.waitFor();
+        const press = async (tool, words) => {
+          await text.evaluate((node, part) => { node.focus(); const at = node.value.indexOf(part); node.setSelectionRange(at, at + part.length); }, words);
+          await page.locator('#action-editor .text-tool[data-tool="' + tool + '"]').click();
+          await page.waitForSelector('.popover');
+        };
+        await press('colour', '');
+        await page.click('.text-blends button');
+        await press('link', 'hello');
+        await page.fill('#text-link-value', 'example.com/?a=1&b=2');
+        await page.click('#text-link-add');
+        const written = await text.inputValue();
+        await page.click('#action-editor .action-submit');
+        await page.waitForSelector('.draft-actions');
+        await sleep(1200);
+        others();
+        const raw = [];
+        other.on('message', (message) => raw.push(JSON.stringify(message)));
+        await page.click('#definition-show');
+        await page.click(`.show-person[title="${guest}"]`);
+        await sleep(3000);
+        const hello = raw.filter((one) => /example\.com/.test(one)).join();
+        check(others() === whole(guest), 'a message with a blend is read in the game with the name filled in', written);
+        check(/example\.com\/\?a=1&b=2/.test(hello) && new Set(hello.match(/#[0-9a-f]{6}/gi)).size > 8, 'in its colours, and the address of its link is whole', hello.slice(0, 1200));
+        await page.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }));
         check(!faults.length, 'no script errors', faults.join('; '));
       } });
     } });

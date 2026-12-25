@@ -173,6 +173,7 @@ public final class WebViews {
          item.put("required", spec.required());
          item.put("help", spec.help());
          item.put("kind", spec.kind().name());
+         if (spec.formatted()) item.put("formatted", true);
          item.put("value", spec.value());
          fields.add(item);
       }
@@ -232,6 +233,7 @@ public final class WebViews {
             field.put("required", spec.required());
             field.put("help", spec.help());
             field.put("kind", spec.kind().name());
+            if (spec.formatted()) field.put("formatted", true);
             specs.add(field);
          }
 
@@ -310,6 +312,7 @@ public final class WebViews {
             field.put("help", spec.help());
             field.put("kind", spec.kind().name());
             field.put("structured", !spec.kind().textEditable());
+            if (spec.formatted()) field.put("formatted", true);
             specs.add(field);
          }
 

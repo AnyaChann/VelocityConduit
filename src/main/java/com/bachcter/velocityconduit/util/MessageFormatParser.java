@@ -1,10 +1,13 @@
 package com.bachcter.velocityconduit.util;
 
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import net.kyori.adventure.pointer.Pointered;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
@@ -40,14 +43,23 @@ public final class MessageFormatParser {
    private static final Pattern LEGACY_CODE =
       Pattern.compile("(?i)(?<!\\\\)[&§][0-9a-fk-or]");
    private static final Pattern MINI_MESSAGE_TAG = Pattern.compile(
-      "(?i)(?<!\\\\)<\\s*/?\\s*(?:"
-         + "color|colour|c|gradient|transition|rainbow|shadow|bold|b|italic|i|underlined|underline|u|"
+      "(?i)(?<!\\\\)<\\s*/?\\s*(?:!(?:bold|b|italic|i|em|underlined|u|strikethrough|st|obfuscated|obf)|"
+         + "color|colour|c|gradient|transition|rainbow|shadow|bold|b|italic|i|em|underlined|underline|u|"
          + "strikethrough|st|obfuscated|obf|reset|newline|br|font|keybind|lang|translate|tr|insertion|"
          + "click|hover|selector|score|nbt|red|dark_red|gold|yellow|green|dark_green|blue|dark_blue|"
          + "aqua|dark_aqua|light_purple|dark_purple|white|gray|grey|dark_gray|dark_grey|black"
          + ")(?=\\s|:|=|>)[^>]*>"
    );
    private static final Pattern MINI_HEX_COLOR = Pattern.compile("(?i)(?<!\\\\)<#[0-9a-f]{6}>");
+   /**
+    * M40c: a tag whose value is not text but an address, a command or something to put in the chat. {@code &b} in
+    * {@code <click:open_url:'https://example.com/?a=1&b=2'>} is part of the address, not a colour.
+    */
+   private static final Pattern VALUE_TAG = Pattern.compile("(?i)(?<!\\\\)<(?:click|insertion):(?:[^<>'\"]++|'(?:[^'\\\\]++|\\\\.)*+'|\"(?:[^\"\\\\]++|\\\\.)*+\"|['\"])*+>");
+
+   /** M40c: the tags that give every letter a component of its own, so that a placeholder's name is no longer found in it. */
+   private static final Pattern SPREADING_TAG = Pattern.compile("(?i)(?<!\\\\)<(?:gradient|rainbow|transition)(?=[:>])");
+
    private static final Pattern AMPERSAND_LEGACY_CODE = Pattern.compile("(?i)&[0-9a-fk-or]");
    private static final Pattern SECTION_LEGACY_CODE = Pattern.compile("(?i)§[0-9a-fk-or]");
 
@@ -77,7 +89,7 @@ public final class MessageFormatParser {
    private static Detection detect(String source, TagResolver extra) {
       String input = source == null ? "" : source;
       ProtectedText protectedText = protectEscapes(input);
-      boolean legacyCandidate = LEGACY_CODE.matcher(protectedText.value()).find();
+      boolean legacyCandidate = LEGACY_CODE.matcher(VALUE_TAG.matcher(protectedText.value()).replaceAll("")).find();
       // another plugin's tag makes a text MiniMessage only when it has no legacy codes: a legacy text that happens to
       // hold <something> stays what it was
       boolean miniCandidate = MINI_MESSAGE_TAG.matcher(protectedText.value()).find()
@@ -124,7 +136,12 @@ public final class MessageFormatParser {
 
    /** Converts a template to a Component; mixed syntax is rejected with an actionable diagnostic. */
    public static Component deserialize(String source) {
-      return deserialize(source, null, null);
+      return deserialize(source, null, null, Map.of());
+   }
+
+   /** M40c: whether the text has a gradient or the like, whose placeholders need {@link #deserialize(String, Pointered, Map)}. */
+   public static boolean spreadsLetters(String source) {
+      return source != null && SPREADING_TAG.matcher(source).find();
    }
 
    /**
@@ -132,23 +149,33 @@ public final class MessageFormatParser {
     * are resolved too, for that player, in a MiniMessage text (a text whose only tags are theirs counts as one).
     * Placeholder values are still inserted afterwards, as literal text, so a value can never become a tag.
     */
-   public static Component deserialize(String source, net.kyori.adventure.pointer.Pointered receiver) {
+   public static Component deserialize(String source, Pointered receiver) {
+      return deserialize(source, receiver, Map.of());
+   }
+
+   /**
+    * As {@link #deserialize(String, Pointered)}. {@code values} (the token as it is written, such as {@code
+    * %player_name%}, and what stands for it) are used where the letters of a text get colours of their own: there a value
+    * has to be in the text before it is coloured. It goes in as literal text here too. Everywhere else the tokens stay,
+    * for the caller to fill in.
+    */
+   public static Component deserialize(String source, Pointered receiver, Map<String, String> values) {
       TagResolver extra = receiver == null ? null : extraTags.get();
       if (extra == null) {
-         return deserialize(source, null, null);
+         return deserialize(source, null, null, values);
       }
 
       try {
-         return deserialize(source, receiver, extra);
+         return deserialize(source, receiver, extra, values);
       } catch (com.bachcter.velocityconduit.i18n.Text.Refusal refusal) {
          throw refusal;
       } catch (RuntimeException e) {
          // the other plugin's tag failed: the text as if it were not there, never a failed message
-         return deserialize(source, null, null);
+         return deserialize(source, null, null, values);
       }
    }
 
-   private static Component deserialize(String source, net.kyori.adventure.pointer.Pointered receiver, TagResolver extra) {
+   private static Component deserialize(String source, Pointered receiver, TagResolver extra, Map<String, String> values) {
       String input = source == null ? "" : source;
       ProtectedText protectedText = protectEscapes(input);
       Detection detection = detect(input, extra);
@@ -158,9 +185,12 @@ public final class MessageFormatParser {
 
       Component component;
       switch (detection.format()) {
-         case MINIMESSAGE -> component = extra == null
-            ? MiniMessage.miniMessage().deserialize(protectedText.value())
-            : MiniMessage.miniMessage().deserialize(protectedText.value(), receiver, extra);
+         case MINIMESSAGE -> {
+            Spread spread = spreadsLetters(protectedText.value()) ? spread(protectedText, values) : new Spread(protectedText.value(), TagResolver.empty());
+            component = extra == null
+               ? MiniMessage.miniMessage().deserialize(spread.text(), spread.tags())
+               : MiniMessage.miniMessage().deserialize(spread.text(), receiver, extra, spread.tags());
+         }
          case LEGACY -> {
             String legacyText = protectedText.value();
             boolean hasAmpersand = AMPERSAND_LEGACY_CODE.matcher(legacyText).find();
@@ -181,7 +211,38 @@ public final class MessageFormatParser {
       return unprotect(component, protectedText);
    }
 
-   private static ProtectedText protectEscapes(String text) {
+   private record Spread(String text, TagResolver tags) {
+   }
+
+   /**
+    * M40c: the values and the escaped signs as tags that put a literal text in, so that a gradient runs over them. Where a
+    * value stands inside another tag without quotes, or in an address, it stays a token.
+    */
+   private static Spread spread(ProtectedText source, Map<String, String> values) {
+      Map<String, String> all = new java.util.LinkedHashMap<>(values);
+      source.escapes().forEach(escape -> all.put(escape.token(), escape.literal()));
+      StringBuilder tokens = new StringBuilder();
+      all.keySet().stream().filter(token -> !token.isEmpty()).sorted((a, b) -> b.length() - a.length())
+         .forEach(token -> tokens.append(tokens.isEmpty() ? "" : "|").append(Pattern.quote(token)));
+      // a quoted value of a tag is read as a text of its own (hover), so only what stands bare in a tag is left alone
+      java.util.regex.Matcher parts = Pattern.compile(VALUE_TAG.pattern() + "|(?<quoted><hover(?::(?:'(?:[^'\\\\]++|\\\\.)*+'|\"(?:[^\"\\\\]++|\\\\.)*+\"|[a-z_]++))++>)|<[/a-z#!][^<>]*+>|(?<token>" + tokens + ")").matcher(source.value());
+      java.util.regex.Matcher inside = Pattern.compile(tokens.toString()).matcher("");
+      TagResolver.Builder tags = TagResolver.builder();
+      Map<String, String> names = new java.util.HashMap<>();
+      java.util.function.Function<String, String> tag = token -> names.computeIfAbsent(token, one -> {
+         String name = "vc_value_" + names.size();
+         tags.resolver(TagResolver.resolver(name, Tag.selfClosingInserting(Component.text(all.get(one)))));
+         return "<" + name + ">";
+      });
+      String text = parts.replaceAll(part -> java.util.regex.Matcher.quoteReplacement(parts.group("token") != null ? tag.apply(part.group())
+         : parts.group("quoted") != null ? inside.reset(part.group()).replaceAll(one -> java.util.regex.Matcher.quoteReplacement(tag.apply(one.group()))) : part.group()));
+      return new Spread(text, tags.build());
+   }
+
+   private static ProtectedText protectEscapes(String source) {
+      // in the value of such a tag nothing needs an escape, and one that is there anyway must not reach the address
+      String text = VALUE_TAG.matcher(source).replaceAll(tag -> java.util.regex.Matcher.quoteReplacement(
+         tag.group().replace("\\&", "&").replace("\\§", "§").replace("\\<", "<")));
       String amp = token(text, "AMP");
       String section = token(text + amp, "SECTION");
       String less = token(text + amp + section, "LESS");

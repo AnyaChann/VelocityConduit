@@ -274,7 +274,14 @@ function openPresets(upload, job) {
     missing.forEach(function (need) { form.appendChild(note("warn", t("ui.presets.missing", { plugin: need.label }))); });
     if (refused) form.appendChild(note("warn", t("ui.presets.noPrivilege", { permission: all.privilegedPermission })));
     field("name", t(many ? "ui.presets.groupName" : isCommand ? "ui.presets.types" : "ui.presets.name"), nameControl(), many || isCommand ? "" : t("ui.presets.nameHint"));
-    preset.inputs.forEach(function (input) { field(input.id, input.label, control(input), input.help); });
+    preset.inputs.forEach(function (input) { 
+      // an answer players will read is written with the same tools as any message
+      field(input.id, input.label, control(input), input.help, !input.formatted ? null : function (node) {
+        return textTools(node, function () {
+          return { player: input.player, own: input.values.map(function (id) { return { id: id, typed: preset.commands > 0 && !((wiki.reference || {}).values || []).some(function (value) { return value.id === id; }) }; }) };
+        });
+      });
+    });
     var track = el("button", { type: "button", role: "switch", id: "preset-enabled", class: "switch on", "aria-checked": "true", onclick: function () {
       enabled = !enabled;
       track.classList.toggle("on", enabled);
@@ -317,7 +324,7 @@ function openPresets(upload, job) {
       node.addEventListener("blur", function () { fields[input.id].left = true; mark(input.id); });
       return node;
     }
-    function field(id, label, node, hint) {
+    function field(id, label, node, hint, tools) {
       var input = node.matches("input, select") ? node : node.querySelector("input");
       input.id = "preset-in-" + id;
       var hintNode = el("p", { class: "ps-hint", id: input.id + "-hint", text: hint || "" });
@@ -325,7 +332,7 @@ function openPresets(upload, job) {
       input.setAttribute("aria-describedby", hintNode.id + " " + error.id);
       // left: a wrong answer is only called wrong once the person has gone on from it
       fields[id] = { input: input, hint: hintNode, error: error, left: id === "name" };
-      form.appendChild(el("div", { class: "ps-field" }, [el("label", { for: input.id, text: label }), node, hintNode, error]));
+      form.appendChild(el("div", { class: "ps-field" }, [el("label", { for: input.id, text: label }), tools ? tools(input) : null, node, hintNode, error]));
     }
 
     function request(path) {

@@ -3288,6 +3288,65 @@ ui:
     broadcast: "Tin cho mọi người, lần này chỉ bạn thấy"
     broadcastOther: "Tin cho mọi người, lần này chỉ {name} thấy"
     wait: "Chờ {time}"
+  text:
+    bar: "Công cụ viết chữ"
+    colour: "Màu"
+    style: "Kiểu"
+    bold: "Đậm"
+    italic: "Nghiêng"
+    underline: "Gạch chân"
+    strike: "Gạch ngang"
+    link: "Liên kết"
+    insert: "Chèn"
+    forPart: "Cho phần \"{text}\"."
+    forWhole: "Cho cả đoạn chữ. Bôi đen vài chữ để chỉ đổi phần đó."
+    colours:
+      white: "Trắng"
+      gray: "Xám"
+      dark_gray: "Xám đậm"
+      black: "Đen"
+      red: "Đỏ"
+      dark_red: "Đỏ đậm"
+      gold: "Vàng kim"
+      yellow: "Vàng"
+      green: "Xanh lá"
+      dark_green: "Xanh lá đậm"
+      aqua: "Xanh ngọc"
+      dark_aqua: "Xanh ngọc đậm"
+      blue: "Xanh dương"
+      dark_blue: "Xanh dương đậm"
+      light_purple: "Hồng tím"
+      dark_purple: "Tím đậm"
+    blends: "Chuyển màu"
+    blend: "Chuyển màu {number}"
+    own: "Màu riêng"
+    use: "Dùng"
+    noColour: "Bỏ màu"
+    linkWhat: "Đoạn chữ này làm gì"
+    openUrl: "Mở một trang web"
+    runCommand: "Chạy một lệnh"
+    runCommandHint: "Người bấm là người chạy lệnh, bằng quyền của chính họ."
+    suggestCommand: "Điền lệnh vào ô chat của họ"
+    suggestCommandHint: "Họ có thể sửa trước khi gửi."
+    showText: "Hiện chữ khi rê chuột"
+    showTextExample: "Bấm để tham gia"
+    showTextHint: "Một đoạn chữ có thể vừa có cái này vừa có liên kết."
+    addLink: "Thêm"
+    changeLink: "Đổi"
+    removeLink: "Gỡ"
+    badUrl: "Hãy nhập địa chỉ đầy đủ, ví dụ https://example.com"
+    noValues: "{value} không được điền ở đây. Địa chỉ hoặc lệnh giống nhau với mọi người."
+    find: "Tìm, ví dụ ping"
+    none: "Không có gì khớp."
+    groupOwn: "Chỉ có ở đây"
+    groupPlayer: "Người chơi"
+    groupNetwork: "Network"
+    groupMore: "Thời gian và khác"
+    groupRun: "Bắt đầu từ đâu"
+    typed: "Nội dung họ gõ cho {name}"
+    codes: "Đoạn này dùng mã &. Các nút này cần thẻ thay cho mã."
+    convert: "Đổi sang thẻ"
+    tooLong: "Như vậy đoạn chữ sẽ dài hơn {max} ký tự."
   import:
     open: "Nhập YAML"
     title: "Nhập YAML"
@@ -4139,143 +4198,212 @@ registry:
       description: "Một tên khác cho một lệnh: nó chạy lệnh bạn ghi với tư cách người chơi, bằng quyền của chính họ, và chuyển tiếp đối số."
   placeholder:
     player_name:
+      label: "Tên người chơi"
       description: "tên của người chơi"
     player_id:
+      label: "UUID của người chơi"
       description: "UUID của người chơi"
     player_ping:
+      label: "Ping của họ"
       description: "ping của người chơi, tính bằng mili giây"
     proxy_total_players:
+      label: "Số người trên network"
       description: "số người chơi online trên toàn proxy"
     server_name:
+      label: "Server họ đang ở"
       description: "server mà người chơi đang ở"
     server_online_players:
+      label: "Số người trên server của họ"
       description: "số người chơi online trên server của người chơi"
     proxy_server_count:
+      label: "Số server"
       description: "số server backend mà proxy đã đăng ký"
     bedrock_device:
+      label: "Thiết bị Bedrock của họ"
       description: "thiết bị của người chơi Bedrock (Android, iOS, Windows …), theo cách Floodgate hoặc Geyser gọi; rỗng với người chơi Java"
     bedrock_input:
+      label: "Cách họ điều khiển trên Bedrock"
       description: "cách người chơi Bedrock điều khiển: keyboard_mouse, touch, controller hoặc vr; rỗng với người chơi Java"
     bedrock_username:
+      label: "Tên Xbox của họ"
       description: "tên riêng (Xbox) của người chơi Bedrock, không có tiền tố mà Floodgate thêm vào; rỗng với người chơi Java"
     ajqueue_position:
+      label: "Vị trí của họ trong hàng đợi"
       description: "vị trí của người chơi trong hàng họ đang đợi (ajQueue), 1 là người kế tiếp; rỗng khi không ở hàng nào"
     ajqueue_server:
+      label: "Server họ đang đợi"
       description: "server hoặc nhóm server người chơi đang đợi (ajQueue); rỗng khi không ở hàng nào"
     maintenance_enabled:
+      label: "Network có đang bảo trì không"
       description: "true khi cả mạng đang bảo trì (Maintenance), ngược lại là false"
     maintenance_servers:
+      label: "Các server đang bảo trì"
       description: "các server backend đang bảo trì (Maintenance), cách nhau bằng dấu phẩy"
     luckperms_group:
+      label: "Nhóm của họ"
       description: "nhóm chính của người chơi trong LuckPerms"
     luckperms_prefix:
+      label: "Prefix của họ"
       description: "prefix của người chơi trong LuckPerms, dạng chữ thường (đã bỏ mã định dạng)"
     luckperms_suffix:
+      label: "Suffix của họ"
       description: "suffix của người chơi trong LuckPerms, dạng chữ thường (đã bỏ mã định dạng)"
     luckperms_meta:
+      label: "Một giá trị meta của họ"
       description: "một giá trị meta của người chơi trong LuckPerms, khoá meta viết sau dấu hai chấm (%luckperms_meta:rank-color%), dạng chữ thường"
     proxy_server_online:
+      label: "Số người trên một server"
       description: "số người chơi trên server backend được nêu tên, viết %proxy_server_online:lobby%"
     proxy_client_brand:
+      label: "Client của họ"
       description: "loại client của người chơi, ví dụ vanilla hoặc fabric"
     proxy_client_version:
+      label: "Phiên bản Minecraft của họ"
       description: "phiên bản Minecraft mới nhất mà giao thức của người chơi hỗ trợ"
     proxy_protocol:
+      label: "Số protocol của họ"
       description: "số giao thức của người chơi"
     proxy_virtual_host:
+      label: "Địa chỉ họ dùng để vào"
       description: "tên server mà người chơi đã gõ để kết nối"
     var:
+      label: "Một biến của họ"
       description: "một biến của người chơi, viết %var:visits%"
     proxy_server_status:
+      label: "Một server đang bật hay tắt"
       description: "online, offline hoặc unknown: câu trả lời của server backend được nêu tên trong lần ping trạng thái gần nhất, viết %proxy_server_status:survival%"
     proxy_server_players:
+      label: "Số người một server báo về"
       description: "số người chơi mà server backend được nêu tên báo trong lần ping trạng thái gần nhất"
     proxy_server_max:
+      label: "Số người tối đa của một server"
       description: "giới hạn người chơi mà server backend được nêu tên báo trong lần ping trạng thái gần nhất"
     time:
+      label: "Giờ"
       description: "giờ hiện tại của proxy, 21:05"
     date:
+      label: "Ngày"
       description: "ngày hiện tại của proxy, 2026-11-10"
     datetime:
+      label: "Ngày hoặc giờ, theo kiểu bạn chọn"
       description: "ngày hoặc giờ của proxy theo một kiểu: time, seconds, 12h, date, dmy, mdy hoặc full"
     random:
+      label: "Một số ngẫu nhiên"
       description: "một số nguyên trong khoảng giữa hai số, tính cả hai đầu, viết %random:1-100%"
     player_locale:
+      label: "Ngôn ngữ của họ"
       description: "ngôn ngữ client của người chơi, vi_vn"
     run_count:
+      label: "Số lần họ chạy một trigger"
       description: "số lần người chơi đã chạy một trigger có max_times hoặc cooldown, viết %run_count:daily-reward%"
     proxy_uptime:
+      label: "Network đã chạy bao lâu"
       description: "proxy đã chạy được bao lâu, 3h 12m"
     proxy_servers:
+      label: "Tên các server"
       description: "tên các server backend đã đăng ký, cách nhau bằng dấu phẩy"
     proxy_max_players:
+      label: "Số người tối đa của network"
       description: "giới hạn người chơi proxy hiện trong danh sách server (show-max-players)"
     proxy_version:
+      label: "Phiên bản proxy"
       description: "phần mềm proxy và phiên bản, ví dụ Velocity 3.4.0"
     proxy_default_server:
+      label: "Server người chơi vào đầu tiên"
       description: "server đầu tiên trong danh sách try của proxy, nơi người chơi mới vào được đưa tới"
     proxy_online_mode:
+      label: "Tài khoản của họ có phải premium"
       description: "true khi người chơi đăng nhập bằng tài khoản Mojang/Microsoft, false với người chơi offline-mode"
     proxy_view_distance:
+      label: "Tầm nhìn của họ"
       description: "tầm nhìn đặt trong client của người chơi, tính bằng chunk"
     proxy_main_hand:
+      label: "Tay thuận của họ"
       description: "tay thuận của người chơi: left hoặc right"
     proxy_chat_mode:
+      label: "Cài đặt chat của họ"
       description: "cài đặt chat của người chơi: shown, commands_only hoặc hidden"
     proxy_mods:
+      label: "Mod của họ (Forge)"
       description: "id các mod mà client Forge báo về, cách nhau bằng dấu phẩy; rỗng với client khác"
   value:
     trigger:
+      label: "Sự kiện đã khởi động lần chạy"
       description: "sự kiện đã khởi động lần chạy, ví dụ join hoặc server_switch; trong một chain là sự kiện đã khởi động chain"
     first_join:
+      label: "Có phải lần đầu họ ghé không"
       description: "true trong lần ghé đầu tiên của người chơi (first_join, và join trong lần đó), false trong các trường hợp khác"
     previous_server:
+      label: "Server họ vừa rời"
       description: "server người chơi vừa rời khi đổi server; rỗng với các sự kiện khác"
     auth_method:
+      label: "Cách họ đăng nhập"
       description: "cách người chơi đăng nhập (login, register, totp, premium, session, offline, bedrock, hoặc tên mà lệnh auth đưa vào; mặc định external) với các event đăng nhập (veloauth_auth_success, online_mode_auth_success, external_auth_success) và các chain chúng khởi động; rỗng trong trường hợp khác"
     command:
+      label: "Lệnh họ vừa chạy"
       description: "tên lệnh người chơi đã gõ, không có / và không có đối số"
     command_args:
+      label: "Phần họ gõ sau lệnh"
       description: "đối số của lệnh dưới dạng chữ thường, chỉ với trigger lệnh có arguments: true"
     kicked_from:
+      label: "Server đã đẩy họ ra"
       description: "server backend đã kick hoặc từ chối người chơi"
     kick_reason:
+      label: "Lý do server đưa ra"
       description: "lời nhắn kick của server, dạng chữ thường trên một dòng"
     pack_status:
+      label: "Họ trả lời gói tài nguyên thế nào"
       description: "phản hồi của người chơi về gói tài nguyên: loaded, declined, failed hoặc discarded"
     previous_locale:
+      label: "Ngôn ngữ trước đó của họ"
       description: "ngôn ngữ client của người chơi trước khi đổi, ví dụ en_us"
     server:
+      label: "Server vừa được thêm hoặc gỡ"
       description: "server backend vừa được thêm vào hoặc gỡ khỏi proxy"
     failed_action:
+      label: "Hành động không thực hiện được"
       description: "hành động đã thất bại hoặc gặp lỗi, ví dụ connect hoặc console_command"
     failed_command:
+      label: "Lệnh không chạy được"
       description: "nội dung lệnh của hành động thất bại nếu nó là một lệnh; rỗng trong trường hợp khác"
     failure_reason:
+      label: "Vì sao không thực hiện được"
       description: "lý do hành động thất bại, bằng ngôn ngữ của người đọc"
     error:
+      label: "Lỗi gặp phải"
       description: "lỗi mà hành động gặp phải (on_error); rỗng với một thất bại bình thường"
     target_server:
+      label: "Server họ sắp vào"
       description: "server người chơi sắp chuyển tới (server_connect)"
     luckperms_changed_group:
+      label: "Nhóm vừa thay đổi"
       description: "nhóm LuckPerms vừa được thêm hoặc gỡ (luckperms_group_added, luckperms_group_removed)"
     maintenance_state:
+      label: "Bảo trì bật hay tắt"
       description: "on khi chế độ bảo trì vừa được bật, off khi vừa tắt (maintenance_changed, maintenance_server_changed)"
     maintenance_server:
+      label: "Server có thay đổi bảo trì"
       description: "server backend vừa đổi trạng thái bảo trì (maintenance_server_changed)"
     punish_type:
+      label: "Loại hình phạt"
       description: "ban, mute, warn hoặc kick (libertybans_punished, libertybans_pardoned)"
     punish_reason:
+      label: "Lý do nhân viên đưa ra"
       description: "lý do staff đưa ra, dạng chữ thường (libertybans_punished, libertybans_pardoned)"
     punish_operator:
+      label: "Ai đã phạt"
       description: "người đưa ra hình phạt, hoặc người gỡ nó (libertybans_pardoned); console nếu là console"
     punish_duration:
+      label: "Phạt trong bao lâu"
       description: "hình phạt kéo dài bao lâu (7d, 2h 30m) hoặc permanent (libertybans_punished, libertybans_pardoned)"
     punished_name:
+      label: "Người bị phạt"
       description: "tên người chơi bị phạt (libertybans_punished, libertybans_pardoned)"
     vote_player:
+      label: "Người đã vote"
       description: "tên người bình chọn gõ trên trang bình chọn (nuvotifier_vote)"
     vote_site:
+      label: "Trang vote"
       description: "trang bình chọn, theo tên nó tự gọi (nuvotifier_vote)"
 preset:
   group:

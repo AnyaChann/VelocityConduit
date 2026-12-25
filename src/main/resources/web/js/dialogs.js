@@ -526,3 +526,58 @@ function actionMenu(id, label, items, floating) {
   if (floating) menu.classList.add("floating"); else wrap.appendChild(menu);
   return wrap;
 }
+
+// A small panel under the button that opened it: closed by Escape, a press elsewhere or a second press on the button.
+// closed(): called once it is gone. beside: what it is about, below the button; it opens above both where there is room, or else below both.
+var popover = null; // the one that is open
+function openPopover(anchor, label, content, closed, beside) {
+  var panel = el("div", { class: "popover", role: "dialog", "aria-label": label }, content);
+  (anchor.closest(".confirm-overlay") || document.body).appendChild(panel); // what lies behind a dialog takes no focus
+  var me = { anchor: anchor, close: close, place: place };
+  function place() {
+    if (!anchor.isConnected) { close(); return; }
+    var box = anchor.getBoundingClientRect(), height = panel.offsetHeight, below = window.innerHeight - box.bottom - 12;
+    var up = beside && box.top > height + 14 || below < height && box.top > below, from = box.bottom;
+    // where there is no room above, it stands below what it is about, not over it
+    if (!up && beside && window.innerHeight - beside.getBoundingClientRect().bottom - 14 > height) from = beside.getBoundingClientRect().bottom;
+    panel.style.top = Math.max(8, up ? box.top - height - 6 : Math.min(from + 6, window.innerHeight - height - 8)) + "px";
+    panel.style.left = Math.max(8, Math.min(box.left, document.body.clientWidth - panel.offsetWidth - 8)) + "px";
+  }
+  function outside(event) { if (!panel.contains(event.target) && !anchor.contains(event.target)) close(); }
+  function key(event) {
+    if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); close(true); return; }
+    if (event.key === "Tab" && panel.contains(document.activeElement)) { event.stopImmediatePropagation(); keepTabInside(panel, event); }
+  }
+  function close(back) {
+    if (popover !== me) return;
+    popover = null;
+    document.removeEventListener("mousedown", outside, true);
+    document.removeEventListener("keydown", key, true);
+    window.removeEventListener("resize", place);
+    window.removeEventListener("scroll", place, true);
+    anchor.setAttribute("aria-expanded", "false");
+    panel.remove();
+    if (back && anchor.isConnected) anchor.focus({ preventScroll: true });
+    if (closed) closed();
+    drawWaiting();
+  }
+  if (popover) popover.close();
+  popover = me;
+  anchor.setAttribute("aria-expanded", "true");
+  document.addEventListener("mousedown", outside, true);
+  document.addEventListener("keydown", key, true);
+  window.addEventListener("resize", place);
+  window.addEventListener("scroll", place, true);
+  place();
+  if (beside) {
+    // on a small screen there is room for both once the page is scrolled a little
+    var over = panel.getBoundingClientRect(), under = beside.getBoundingClientRect(), by = under.bottom + over.height + 15 - window.innerHeight;
+    if (over.top < under.bottom && over.bottom > anchor.getBoundingClientRect().top && by > 0) {
+      var part = beside.parentElement;
+      while (part && !(part.scrollHeight > part.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(part).overflowY))) part = part.parentElement;
+      (part || window).scrollBy({ top: by, behavior: "instant" });
+      place();
+    }
+  }
+  return me;
+}

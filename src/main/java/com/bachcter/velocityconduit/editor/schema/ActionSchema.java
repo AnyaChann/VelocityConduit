@@ -53,7 +53,7 @@ public final class ActionSchema {
 
       List<FieldSpec> fields = new ArrayList<>();
       for (ActionTypeRegistry.Field field : registry.fieldsOf(normalised)) {
-         fields.add(new FieldSpec(field.key(), field.required(), field.help(), field.kind()));
+         fields.add(new FieldSpec(field.key(), field.required(), field.help(), field.kind(), field.formatted()));
       }
 
       return List.copyOf(fields);

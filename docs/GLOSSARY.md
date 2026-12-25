@@ -34,6 +34,7 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | placeholder | placeholder | `%name%` values, the Placeholders page | |
 | cooldown | thời gian chờ | the time between two runs of a command or a trigger | thời gian hồi |
 | dry run | chạy thử | the trigger, command and chat dry runs | |
+| tag; & code | thẻ; mã & | the two ways to write a colour in a text: `<gold>`, `&6`. The text tools write tags | MiniMessage tag, legacy code (only in *Message formats*) |
 | Show me | Xem trong game | plays what can be seen of a definition for one player; `editor play` in chat. It is not a dry run, which only tells | |
 | Overview | Tổng quan | Weditor's first page. The Wiki's first page is *First steps* (*Những bước đầu tiên*) | dashboard, bảng điều khiển |
 | start page | trang bắt đầu | *What do you want to do?*, on the Overview of a new server and beside the list while nothing is open. A word for the documents; the page itself only asks | welcome page |

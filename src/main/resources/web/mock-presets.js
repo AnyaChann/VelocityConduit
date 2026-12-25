@@ -418,14 +418,79 @@ module.exports = function (mock) {
   function said(value) { return Array.isArray(value) ? "[" + value.map(said).join(", ") + "]" : String(value); }
   function view(one) {
     var file = one.file, search = [one.base];
+    var read = file ? texts(file) : {};
     if (file) file.parts.forEach(function (part) {
       search.push(part.part);
       ["command", "on", "type"].forEach(function (key) { if (part.body[key] != null) search.push(said(part.body[key])); });
     });
     return { id: one.id, own: one.own, group: one.group, name: one.name, description: file ? file.description : "", broken: row(one.broken), commands: count(file, "commands"), triggers: count(file, "triggers"),
       privileged: one.privileged, needs: one.needs, inputs: file ? file.inputs.map(function (input) {
-        return { id: input.id, type: input.type, label: input.label, help: input.help, default: input.fallback, options: input.options };
+        var item = { id: input.id, type: input.type, label: input.label, help: input.help, default: input.fallback, options: input.options };
+        return read[input.id] ? Object.assign(item, { formatted: true }, read[input.id]) : item;
       }) : [], words: search.join(" ") };
+  }
+  // PresetTexts: the questions whose answer players read, and what such a text can say about the run
+  function insideTag(text, at) {
+    var inside = false, quote = "";
+    for (var i = 0; i < at; i++) {
+      var c = text.charAt(i);
+      if (c === "\\") i++;
+      else if (!inside) inside = c === "<" && /[a-z\/#!?]/i.test(text.charAt(i + 1));
+      else if (quote) { if (c === quote) quote = ""; }
+      else if (c === "'" || c === "\"") quote = c;
+      else if (c === ">") inside = false;
+    }
+    return inside;
+  }
+  function texts(file) {
+    var places = {}, refused = {};
+    function use(value, isText, place) {
+      if (Array.isArray(value)) { value.forEach(function (one) { use(one, isText, place); }); return; }
+      if (isMap(value)) { Object.keys(value).forEach(function (key) { use(value[key], false, place); }); return; }
+      if (typeof value !== "string") return;
+      value.replace(MARK, function (mark, id, at) {
+        if (!isText || insideTag(value, at)) refused[id] = true;
+        else if (!places[id]) places[id] = place;
+        else places[id] = { player: places[id].player && place.player, values: places[id].values.filter(function (one) { return place.values.indexOf(one) >= 0; }) };
+        return mark;
+      });
+    }
+    function formatted(types, id) {
+      var type = types.filter(function (one) { return one.id === String(id || ""); })[0];
+      return (type ? type.fields : []).filter(function (field) { return field.formatted; }).map(function (field) { return field.key; });
+    }
+    function actions(list, place) {
+      (Array.isArray(list) ? list : list == null ? [] : [list]).forEach(function (action) {
+        if (!isMap(action)) { use(action, false, place); return; }
+        var keys = formatted(mock.catalogue.actionTypes, action.type);
+        Object.keys(action).forEach(function (key) { use(action[key], keys.indexOf(key) >= 0, place); });
+      });
+    }
+    function command(body) {
+      var keys = formatted(mock.catalogue.commandTypes, body.type), values = [];
+      String(body.command || "").replace(/\[([A-Za-z0-9_]+):[^\]]*\]/g, function (all, name) { values.push(name); return all; });
+      var place = { player: true, values: values };
+      Object.keys(body).forEach(function (key) {
+        if (key === "subcommands" && isMap(body[key])) Object.keys(body[key]).forEach(function (child) { if (isMap(body[key][child])) command(body[key][child]); });
+        else if (key === "actions") actions(body[key], place);
+        else use(body[key], keys.indexOf(key) >= 0, place);
+      });
+    }
+    function trigger(body) {
+      var events = (Array.isArray(body.on) ? body.on : [body.on]).map(function (id) { return mock.catalogue.events.filter(function (one) { return one.id === id; })[0]; }).filter(Boolean);
+      var player = !events.some(function (event) { return event.context === "proxy" || (event.context === "scope" && body.scope === "proxy"); });
+      var own = events.length ? events[0].provides.filter(function (id) { return events.every(function (event) { return event.provides.indexOf(id) >= 0; }); }) : [];
+      var failure = mock.catalogue.values.filter(function (one) { return one.group === "failure"; }).map(function (one) { return one.id; });
+      Object.keys(body).forEach(function (key) {
+        if (key === "actions") actions(body[key], { player: player, values: own });
+        else if (key === "on_failure" || key === "on_error") actions(body[key], { player: player, values: own.concat(failure) });
+        else use(body[key], false, null);
+      });
+    }
+    file.parts.forEach(function (part) { if (part.kind === "commands") command(part.body); else trigger(part.body); });
+    file.inputs.forEach(function (input) { if (input.type !== "text") refused[input.id] = true; });
+    Object.keys(refused).forEach(function (id) { delete places[id]; });
+    return places;
   }
   function details(body) {
     return ["every", "at"].filter(function (key) { return body[key] != null; }).map(function (key) { return said(body[key]); });

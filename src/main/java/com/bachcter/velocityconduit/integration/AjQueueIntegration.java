@@ -123,7 +123,7 @@ public final class AjQueueIntegration extends PluginApiIntegration {
                   return entry == null ? "" : String.valueOf(found.position().invoke(entry));
                }, "");
             })
-            .withExample("message: \"You are number %ajqueue_position% in line\""),
+            .withExample("message: \"You are number %ajqueue_position% in line\"").called("Their place in the queue", "4"),
          new PlaceholderRegistry.Entry("ajqueue_server", PlaceholderRegistry.Scope.PLAYER, "the server or group the player waits for (ajQueue); empty when they are in no queue",
             player -> {
                Queues found = this.queues;
@@ -133,7 +133,7 @@ public final class AjQueueIntegration extends PluginApiIntegration {
                   return server == null ? "" : String.valueOf(found.name().invoke(server));
                }, "");
             })
-            .withExample("message: \"Waiting for %ajqueue_server%\""));
+            .withExample("message: \"Waiting for %ajqueue_server%\"").called("The server they queue for", "survival"));
    }
 
    @Override

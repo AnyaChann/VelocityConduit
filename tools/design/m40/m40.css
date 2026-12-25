@@ -1,8 +1,6 @@
 /* M40 mockup. Every colour, size and corner is one of Weditor's own tokens, so both themes follow by themselves. */
 .m40-away { display: none !important; }
 
-.m40-glyph { flex: none; width: var(--icon-lg); height: var(--icon-lg); background: currentColor; -webkit-mask: var(--m40-i) center / contain no-repeat; mask: var(--m40-i) center / contain no-repeat; }
-.m40-i-link { --m40-i: var(--ic-link); }
 
 /* small panels */
 .m40-pop { position: fixed; z-index: 4000; display: flex; flex-direction: column; gap: 10px; width: 300px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 14px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--panel); color: var(--text); box-shadow: 0 12px 32px rgba(var(--shadow-rgb), .32); font-size: 13px; }
@@ -16,36 +14,6 @@
 .m40-row:hover { background: var(--panel-3); }
 .m40-row.is-on { background: var(--accent-soft); font-weight: 600; }
 .m40-try { margin: 0; padding-left: 18px; color: var(--muted); line-height: 20px; }
-
-/* the text tools */
-.m40-textbar { margin-bottom: 6px; }
-.m40-tools { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -6px; }
-.m40-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
-.m40-tool:hover, .m40-tool[aria-expanded="true"] { background: var(--panel-3); }
-.m40-tool svg, .m40-tool .m40-glyph { width: var(--icon); height: var(--icon); }
-.m40-letter { font-size: 14px; line-height: 16px; } .m40-letter.is-bold { font-weight: 800; } .m40-letter.is-italic { font-family: Georgia, serif; font-style: italic; font-weight: 600; } .m40-letter.is-underline { text-decoration: underline; text-underline-offset: 2px; } .m40-letter.is-strike { text-decoration: line-through; }
-.m40-tool[data-tool="style"] { display: none; }
-.m40-row.is-start { justify-content: flex-start; } .m40-row .m40-letter { width: 20px; text-align: center; }
-.m40-drop { width: var(--icon); height: var(--icon); border-radius: var(--radius-sm); background: conic-gradient(from 200deg, #55ffff, #5555ff, #ff55ff, #ff5555, #ffaa00, #55ff55, #55ffff); }
-.m40-legacy { display: none; align-items: center; gap: 12px; color: var(--muted); font-size: 12.5px; line-height: 18px; }
-.m40-legacy .link { flex: none; margin-left: auto; }
-.m40-textbar.is-legacy .m40-tools { display: none; } .m40-textbar.is-legacy .m40-legacy { display: flex; }
-.m40-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; padding: 8px; border-radius: var(--radius-md); background: var(--game-bg); }
-.m40-swatch { height: 24px; padding: 0; border: 1px solid rgba(255, 255, 255, .38); border-radius: var(--radius-sm); cursor: pointer; }
-.m40-swatch:hover { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
-.m40-swatches .m40-swatch:focus-visible { outline-color: #fff; }
-.m40-blends { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.m40-blends .m40-swatch { border-color: var(--line-strong); }
-.m40-own { display: flex; align-items: center; gap: 8px; }
-.m40-own label { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.m40-own input[type="color"] { width: 40px; height: 28px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); cursor: pointer; }
-.m40-own .btn-sm { flex: none; }
-.m40-problem { margin: 0; color: var(--danger-text); } .m40-problem:empty { display: none; }
-.m40-values { display: flex; flex-direction: column; gap: 2px; max-height: 264px; margin: 0 -6px; overflow-y: auto; }
-.m40-values > * { flex: none; }
-.m40-values > .m40-pop-title { padding: 8px 8px 2px; color: var(--muted); } .m40-values > .m40-pop-title:first-child { padding-top: 0; }
-.m40-values .m40-row > span:first-child { display: flex; flex-direction: column; min-width: 0; }
-.m40-values code { padding: 0; border: 0; background: none; color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
 
 /* More options */
 .stages { grid-template-columns: minmax(0, 1fr); }

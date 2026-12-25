@@ -1,5 +1,7 @@
 # Message formats: Legacy, Raw, MiniMessage
 
+In Weditor you need none of this to begin: the [text tools](editor#text-tools) write the tags for you.
+
 VelocityConduit detects the format of every message template on its own. There is no global switch.
 
 ## The three formats
@@ -16,6 +18,8 @@ Detection looks for real syntax only. Text such as `<3` or an unknown `<word>` s
 
 - Detection runs on the template **before** placeholders are filled in. Player names and command arguments are inserted as plain text, so they cannot inject colours or tags.
 - One template must not mix Legacy codes and MiniMessage tags. Validation reports this before a draft can be applied.
+- A placeholder inside `<gradient>` or `<rainbow>` is filled in, and the colours run over its value.
+- An `&` in the address of a link is part of the address: `<click:open_url:'https://example.com/?a=1&b=2'>`. A placeholder in there is not filled in.
 - The detected format is shown beside message fields in the editor and preview.
 
 ## Showing a marker literally

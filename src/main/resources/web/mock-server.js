@@ -34,7 +34,7 @@ var mockShortFailures = 0;
 // server sends (WebViews, ActionSchema, CommandSchema), so a form that looks right here looks right there.
 var CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json"), "utf8"));
 var GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "help.json"), "utf8"));
-function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase() }; }
+function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined }; }
 function isStructured(field) { return field.kind === "ordered_list" || field.kind === "keyed_step_map"; }
 var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast",
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };

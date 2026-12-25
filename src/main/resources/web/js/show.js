@@ -3,46 +3,7 @@
 // ---- M40b: Show me ------------------------------------------------------------------------------------------------------
 // Plays the part of a definition that can be seen, in the game, for one player (POST /api/<kind>/<name>/show). The server
 // decides what is played and what is left out; the page asks who sees it when that is not clear, and follows the steps.
-var showPop = null, showPanel = null, showAsked = null, showDrawn = null, showReady = 0; // showReady: when the server takes the next one (ShowMe.PAUSE)
-
-// A small panel under the button that opened it: closed by Escape, a press elsewhere or a second press on the button.
-function openShowPop(anchor, label, content) {
-  var panel = el("div", { class: "show-pop", role: "dialog", "aria-label": label }, content);
-  (anchor.closest(".confirm-overlay") || document.body).appendChild(panel); // what lies behind a dialog takes no focus
-  var me = { anchor: anchor, close: close, place: place };
-  function place() {
-    if (!anchor.isConnected) { close(); return; }
-    var box = anchor.getBoundingClientRect(), height = panel.offsetHeight, below = window.innerHeight - box.bottom - 12;
-    var up = below < height && box.top > below;
-    panel.style.top = Math.max(8, up ? box.top - height - 6 : Math.min(box.bottom + 6, window.innerHeight - height - 8)) + "px";
-    panel.style.left = Math.max(8, Math.min(box.left, document.body.clientWidth - panel.offsetWidth - 8)) + "px";
-  }
-  function outside(event) { if (!panel.contains(event.target) && !anchor.contains(event.target)) close(); }
-  function key(event) {
-    if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); close(true); return; }
-    if (event.key === "Tab" && panel.contains(document.activeElement)) { event.stopImmediatePropagation(); keepTabInside(panel, event); }
-  }
-  function close(back) {
-    if (showPop !== me) return;
-    showPop = null;
-    document.removeEventListener("mousedown", outside, true);
-    document.removeEventListener("keydown", key, true);
-    window.removeEventListener("resize", place);
-    window.removeEventListener("scroll", place, true);
-    anchor.setAttribute("aria-expanded", "false");
-    panel.remove();
-    if (back && anchor.isConnected) anchor.focus({ preventScroll: true });
-  }
-  if (showPop) showPop.close();
-  showPop = me;
-  anchor.setAttribute("aria-expanded", "true");
-  document.addEventListener("mousedown", outside, true);
-  document.addEventListener("keydown", key, true);
-  window.addEventListener("resize", place);
-  window.addEventListener("scroll", place, true);
-  place();
-  return me;
-}
+var showPanel = null, showAsked = null, showDrawn = null, showReady = 0; // showReady: when the server takes the next one (ShowMe.PAUSE)
 
 // One list for a few people and for thousands: the first ones, how many more there are, and a field to type in. It draws a
 // handful of rows whatever the number and keeps its height, so nothing moves under the pointer while someone types.
@@ -64,7 +25,7 @@ function showPeople(anchor, people, then) {
     var found = first.concat(starts, holds);
     list.textContent = "";
     found.slice(0, few).forEach(function (one) {
-      list.appendChild(el("button", { type: "button", class: "show-person" + (one.name === last ? " is-on" : ""), title: one.name, onclick: function () { showPop.close(true); then(one.name); } },
+      list.appendChild(el("button", { type: "button", class: "show-person" + (one.name === last ? " is-on" : ""), title: one.name, onclick: function () { popover.close(true); then(one.name); } },
         [el("span", { text: one.name }), one.server ? el("span", { class: "show-side", text: one.server }) : null]));
     });
     rest.textContent = !found.length ? t("ui.show.noneFound") : found.length > few ? t("ui.show.more", { count: formatNumber(found.length - few) }) : "";
@@ -82,14 +43,14 @@ function showPeople(anchor, people, then) {
   list.addEventListener("keydown", step);
   list.style.setProperty("--show-few", few);
   draw();
-  openShowPop(anchor, t("ui.show.who"), [el("strong", { text: t("ui.show.who") }), el("p", { text: t("ui.show.whoHint") }), long ? find : null, list, long ? rest : null]);
+  openPopover(anchor, t("ui.show.who"), [el("strong", { text: t("ui.show.who") }), el("p", { text: t("ui.show.whoHint") }), long ? find : null, list, long ? rest : null]);
   // on a phone the keyboard would cover the list: it opens when the field is touched
   (long && !narrow ? find : list.children[0]).focus({ preventScroll: true });
 }
 
 // kind, name: the definition; begun: called once it is clear who sees it, before it is played.
 function showMe(kind, name, anchor, begun) {
-  if (showPop && showPop.anchor === anchor) { showPop.close(true); return; }
+  if (popover && popover.anchor === anchor) { popover.close(true); return; }
   function go(player) {
     state.showTo = player;
     if (begun) begun();
@@ -101,7 +62,7 @@ function showMe(kind, name, anchor, begun) {
     if (who.you) go(who.you);
     else if (who.players.length) showPeople(anchor, who.players, go);
     else {
-      openShowPop(anchor, t("ui.show.button"), [el("p", { role: "status", tabindex: "-1", text: t("ui.show.nobody") })]);
+      openPopover(anchor, t("ui.show.button"), [el("p", { role: "status", tabindex: "-1", text: t("ui.show.nobody") })]);
     }
   }).catch(fail);
 }

@@ -197,7 +197,7 @@ function nestedSelect(id, options, value, words) {
 // M36: the label is the key in words ("runs-on" reads "Runs on"); the stored key stays in the tooltip, and a required
 // field is marked by the label's class, not by a star in the text.
 function nestedField(field, forId, control, required) {
-  return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [control, fieldHint(field)])];
+  return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [field.formatted ? textTools(control, function () { return { player: true, own: textTyped("sub-field-command") }; }) : null, control, fieldHint(field)])];
 }
 
 function stepEditor(data, name) {
@@ -650,7 +650,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
     fieldHost.appendChild(el("label", {
       text: fieldLabel(spec), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
     }));
-    fieldHost.appendChild(el("div", { class: "field-control" }, [input, spec.key === "command" ? parameterList(form.parameters) : null]));
+    fieldHost.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, textPlaceHere) : null, input, spec.key === "command" ? parameterList(form.parameters) : null]));
   });
   wrap.appendChild(fieldHost);
 
@@ -968,7 +968,7 @@ function renderFieldInputs(specs, stored) {
       updateActionFormValidity(formState.currentSpecs);
     });
     host.appendChild(el("label", { text: fieldLabel(spec), for: actionFieldId(spec.key), title: spec.key, class: spec.required ? "required" : null }));
-    host.appendChild(el("div", { class: "field-control" }, [input, fieldHint(spec)]));
+    host.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, function () { return textPlaceHere(currentActionSlot()); }) : null, input, fieldHint(spec)]));
     scheduleAutoGrow(input);
   });
   updateActionFormValidity(formState.currentSpecs);

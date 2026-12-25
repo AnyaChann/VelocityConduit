@@ -65,13 +65,13 @@ public final class BedrockIntegration extends PluginApiIntegration {
       return List.of(
          new PlaceholderRegistry.Entry("bedrock_device", PlaceholderRegistry.Scope.PLAYER, "the device of a Bedrock player (Android, iOS, Windows …), as Floodgate or Geyser names it; empty for a Java player",
             player -> this.text(player, BedrockAccess::device))
-            .withExample("message: \"Playing on %bedrock_device%\"").fromOutside(),
+            .withExample("message: \"Playing on %bedrock_device%\"").called("Their Bedrock device", "Android").fromOutside(),
          new PlaceholderRegistry.Entry("bedrock_input", PlaceholderRegistry.Scope.PLAYER, "how a Bedrock player plays: keyboard_mouse, touch, controller or vr; empty for a Java player",
             player -> this.text(player, BedrockAccess::input))
-            .withExample("message: \"Controls: %bedrock_input%\"").fromOutside(),
+            .withExample("message: \"Controls: %bedrock_input%\"").called("How they play on Bedrock", "touch").fromOutside(),
          new PlaceholderRegistry.Entry("bedrock_username", PlaceholderRegistry.Scope.PLAYER, "a Bedrock player's own (Xbox) name, without the prefix Floodgate adds; empty for a Java player",
             player -> this.text(player, BedrockAccess::username))
-            .withExample("message: \"Welcome, %bedrock_username%\"").fromOutside());
+            .withExample("message: \"Welcome, %bedrock_username%\"").called("Their Xbox name", "Alex").fromOutside());
    }
 
    /** A yes/no condition on the player (true or false as its value); not met for a player that is not known. */

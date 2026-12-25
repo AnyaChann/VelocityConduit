@@ -1,5 +1,7 @@
 # Định dạng tin nhắn: Legacy, Raw, MiniMessage
 
+Trong Weditor, bạn chưa cần biết những điều này: [công cụ viết chữ](editor#cong-cu-viet-chu) viết thẻ thay bạn.
+
 VelocityConduit tự xác định cách hiển thị cho từng mẫu tin nhắn. Bạn không cần và cũng không có một tuỳ chọn chung để ép toàn bộ tin nhắn dùng cùng một định dạng.
 
 ## Ba định dạng
@@ -16,6 +18,8 @@ Plugin chỉ nhận diện định dạng khi tìm thấy cú pháp hợp lệ, 
 
 - Việc nhận diện diễn ra trên mẫu **trước khi** điền placeholder. Tên người chơi và đối số lệnh được thay vào sau bước nhận diện định dạng, dưới dạng văn bản thuần. Vì vậy, người chơi không thể lợi dụng placeholder để chèn mã màu hoặc thẻ MiniMessage vào mẫu tin nhắn.
 - Một mẫu không được trộn lẫn mã Legacy và thẻ MiniMessage. Bước kiểm tra sẽ báo lỗi này trước khi bản nháp được áp dụng.
+- Placeholder nằm trong `<gradient>` hoặc `<rainbow>` vẫn được điền, và màu chuyển dần trên giá trị của nó.
+- Dấu `&` trong địa chỉ của liên kết là một phần của địa chỉ: `<click:open_url:'https://example.com/?a=1&b=2'>`. Placeholder ở trong đó không được điền.
 - Định dạng được nhận diện hiển thị cạnh các trường tin nhắn trong trình chỉnh sửa và trong bản xem trước.
 
 ## Hiển thị ký hiệu nguyên văn

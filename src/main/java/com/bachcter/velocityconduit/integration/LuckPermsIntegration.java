@@ -75,16 +75,16 @@ public final class LuckPermsIntegration extends PluginApiIntegration {
       return List.of(
          new PlaceholderRegistry.Entry("luckperms_group", PlaceholderRegistry.Scope.PLAYER, "the player's primary group in LuckPerms",
             player -> this.ask(player, LuckPermsAccess::group))
-            .withExample("message: \"You are in %luckperms_group%\"").fromOutside(),
+            .withExample("message: \"You are in %luckperms_group%\"").called("Their group", "vip").fromOutside(),
          new PlaceholderRegistry.Entry("luckperms_prefix", PlaceholderRegistry.Scope.PLAYER, "the player's prefix in LuckPerms, as plain text (its formatting codes removed)",
             player -> plain(this.ask(player, LuckPermsAccess::prefix)))
-            .withExample("message: \"%luckperms_prefix% %player_name% joined\"").fromOutside(),
+            .withExample("message: \"%luckperms_prefix% %player_name% joined\"").called("Their prefix", "[VIP]").fromOutside(),
          new PlaceholderRegistry.Entry("luckperms_suffix", PlaceholderRegistry.Scope.PLAYER, "the player's suffix in LuckPerms, as plain text (its formatting codes removed)",
             player -> plain(this.ask(player, LuckPermsAccess::suffix)))
-            .withExample("message: \"%player_name% %luckperms_suffix%\"").fromOutside(),
+            .withExample("message: \"%player_name% %luckperms_suffix%\"").called("Their suffix", "★").fromOutside(),
          PlaceholderRegistry.Entry.parameterised("luckperms_meta", PlaceholderRegistry.Scope.PLAYER, "a meta value of the player in LuckPerms, with the meta key after the colon (%luckperms_meta:rank-color%), as plain text",
                (player, key) -> plain(this.ask(player, (lp, id) -> lp.meta(id, key))))
-            .withExample("message: \"Your rank colour is %luckperms_meta:rank-color%\"").fromOutside());
+            .withExample("message: \"Your rank colour is %luckperms_meta:rank-color%\"").called("One of their meta values", "gold").fromOutside());
    }
 
    @Override

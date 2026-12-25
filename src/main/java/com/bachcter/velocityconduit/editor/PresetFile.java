@@ -294,6 +294,17 @@ public final class PresetFile {
       }
    }
 
+   /** Where a text uses the answer to a question. */
+   record Mark(String id, int at) {
+   }
+
+   static List<Mark> marks(String text) {
+      List<Mark> found = new ArrayList<>();
+      Matcher marks = MARK.matcher(text);
+      while (marks.find()) found.add(new Mark(marks.group(1), marks.start()));
+      return found;
+   }
+
    /** Whether a text of an ordinary definition would be read as a question mark if it became a preset. */
    static boolean hasMark(String text) {
       return MARK.matcher(text).find();

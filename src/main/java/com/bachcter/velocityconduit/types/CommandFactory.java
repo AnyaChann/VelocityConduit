@@ -66,7 +66,7 @@ public final class CommandFactory {
    static void registerBuiltIns(CommandTypeRegistry.Builder builder) {
       builder.add(new CommandTypeRegistry.Type("broadcast", CommandType.BROADCAST,
          List.of(
-            FieldSpec.required("message", "text shown to everyone, MiniMessage accepted").of(FieldKind.MULTILINE_TEXT),
+            FieldSpec.required("message", "text shown to everyone, MiniMessage accepted").of(FieldKind.MULTILINE_TEXT).playerText(),
             FieldSpec.optional("view_permission", "only players with this permission see the broadcast")
          ),
          (name, section, base, actionTypes, where, problems) -> {
@@ -82,7 +82,7 @@ public final class CommandFactory {
          .shown("Broadcast", "Sends one message to every player online, or only to players with a permission.")
          .withExample("alert:\n  type: broadcast\n  command: /alert [message:greedy_string]\n  message: \"<red>[Alert]</red> %message%\"\n  permission: network.alert"));
       builder.add(new CommandTypeRegistry.Type("message_self", CommandType.MESSAGE_SELF,
-         List.of(FieldSpec.required("message", "text sent to the player").of(FieldKind.MULTILINE_TEXT)),
+         List.of(FieldSpec.required("message", "text sent to the player").of(FieldKind.MULTILINE_TEXT).playerText()),
          (name, section, base, actionTypes, where, problems) -> {
             String message = CommandValidator.text(section, "message", true, where, problems);
             if (message != null && validateMessageFormat(message, "message", where, problems)) {
@@ -97,7 +97,7 @@ public final class CommandFactory {
       builder.add(new CommandTypeRegistry.Type("message_other_player", CommandType.MESSAGE_OTHER_PLAYER,
          List.of(
             FieldSpec.required("message", "text sent to the target player; needs a parameter named 'otherPlayer'")
-               .of(FieldKind.MULTILINE_TEXT)
+               .of(FieldKind.MULTILINE_TEXT).playerText()
          ),
          (name, section, base, actionTypes, where, problems) -> {
             String message = CommandValidator.text(section, "message", true, where, problems);
@@ -166,7 +166,7 @@ public final class CommandFactory {
       builder.add(new CommandTypeRegistry.Type("server", CommandType.SERVER,
          List.of(
             FieldSpec.required("server", "the backend server to send the player to"),
-            FieldSpec.optional("message", "text shown after the player arrives").of(FieldKind.MULTILINE_TEXT)
+            FieldSpec.optional("message", "text shown after the player arrives").of(FieldKind.MULTILINE_TEXT).playerText()
          ),
          (name, section, base, registries, where, problems) -> {
             String server = CommandValidator.text(section, "server", false, where, problems);

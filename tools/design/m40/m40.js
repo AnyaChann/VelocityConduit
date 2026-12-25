@@ -1,7 +1,7 @@
 "use strict";
 
-// M40 mockup, on top of the real Weditor page: the text tools, More options and the YAML tab. (The start page, the panel
-// after Save and Show me were part of it until they were built: js/start.js and js/show.js.) It wraps the page's own
+// M40 mockup, on top of the real Weditor page: More options and the YAML tab. (The start page, the panel
+// after Save, Show me and the text tools were part of it until they were built: js/start.js, js/show.js and js/text-tools.js.) It wraps the page's own
 // functions and uses its controls, colours and previews.
 (function () {
   var narrow = window.matchMedia("(max-width: 820px)");
@@ -9,8 +9,6 @@
   function words() { return window.M40_WORDS[I18N.locale === "vi" ? "vi" : "en"]; }
   function fill(text, params) { return String(text).replace(/\{(\w+)\}/g, function (all, key) { return params && params[key] !== undefined ? params[key] : all; }); }
   function w(path, params) { return fill(path.split(".").reduce(function (at, key) { return at[key]; }, words()), params); }
-  function many(pair, n) { return fill(pair[n === 1 ? 0 : 1], { n: n }); }
-  function glyph(name) { return el("span", { class: "m40-glyph m40-i-" + name, "aria-hidden": "true" }); }
   function stored(key) { try { return localStorage.getItem(key); } catch (ignored) { return null; } }
   function store(key, value) { try { localStorage.setItem(key, value); } catch (ignored) { /* private window */ } }
   function after(name, then) {
@@ -56,176 +54,6 @@
     place();
     if (onOpen) onOpen(panel); else { var first = panel.querySelector("button, input"); if (first) first.focus({ preventScroll: true }); }
     return me;
-  }
-
-  // ---- M40c: the text tools ------------------------------------------------------------------------------------------------
-  var COLOURS = ["white", "gray", "dark_gray", "black", "red", "dark_red", "gold", "yellow", "green", "dark_green", "aqua", "dark_aqua", "blue", "dark_blue", "light_purple", "dark_purple"];
-  var COLOUR_VI = ["Trắng", "Xám", "Xám đậm", "Đen", "Đỏ", "Đỏ đậm", "Vàng kim", "Vàng", "Xanh lá", "Xanh lá đậm", "Xanh ngọc", "Xanh ngọc đậm", "Xanh dương", "Xanh dương đậm", "Hồng tím", "Tím đậm"];
-  var STYLES = [["bold", "B", "bold"], ["italic", "I", "italic"], ["underline", "U", "underlined"], ["strike", "S", "strikethrough"]];
-  var BLENDS = ["#ffd54a:#ff7a18", "#55ffff:#0088ff", "#7ee787:#1ee07e", "#ff6ec7:#8a5bff"];
-  var COLOUR_TAG = "(?:" + COLOURS.join("|") + "|grey|dark_grey|#[0-9a-fA-F]{6}|gradient(?::[^>]*)?|rainbow(?::[^>]*)?)";
-  var LEGACY = /[&§](?:[0-9a-fk-orA-FK-OR]|#[0-9a-fA-F]{6})/;
-  var LEGACY_TAGS = { 0: "black", 1: "dark_blue", 2: "dark_green", 3: "dark_aqua", 4: "dark_red", 5: "dark_purple", 6: "gold", 7: "gray", 8: "dark_gray", 9: "blue", a: "green", b: "aqua", c: "red", d: "light_purple", e: "yellow", f: "white", l: "bold", o: "italic", n: "underlined", m: "strikethrough", k: "obfuscated", r: "reset" };
-
-  function colourName(id) { return I18N.locale === "vi" ? COLOUR_VI[COLOURS.indexOf(id)] : capitalFirst(id.replace("_", " ")); }
-  function put(field, start, end, text, from, to) {
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(start, end);
-    // as typing, so the browser's own Undo takes it back
-    if (!document.execCommand || !document.execCommand("insertText", false, text)) field.setRangeText(text, start, end, "end");
-    field.setSelectionRange(start + from, start + to);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  function textBar(field) {
-    var range = [0, 0];
-    function remember() { range = [field.selectionStart, field.selectionEnd]; }
-    // the words that were selected, or all of the text
-    function part() {
-      // opening a panel takes the focus from the field, so the page saves it and may draw it anew: the edit goes to the new one
-      if (!field.isConnected) field = document.getElementById(field.id) || field;
-      return range[0] === range[1] ? [0, field.value.length] : range;
-    }
-    function wrap(open, close) {
-      var at = part(), inner = field.value.slice(at[0], at[1]);
-      if (inner.indexOf(open) === 0 && inner.slice(-close.length) === close) { inner = inner.slice(open.length, -close.length); put(field, at[0], at[1], inner, 0, inner.length); }
-      else put(field, at[0], at[1], open + inner + close, 0, open.length + inner.length + close.length);
-      remember();
-    }
-    function colour(tag) {
-      var at = part(), inner = field.value.slice(at[0], at[1]);
-      var first = new RegExp("^<(" + COLOUR_TAG + ")>"), found = first.exec(inner), open = found && inner.slice(-("</" + found[1].split(":")[0] + ">").length) !== "</" + found[1].split(":")[0] + ">";
-      if (found) {
-        inner = inner.slice(found[0].length);
-        if (!open) inner = inner.slice(0, -("</" + found[1].split(":")[0] + ">").length);
-      }
-      var name = tag && tag.split(":")[0], out = tag ? "<" + tag + ">" + inner + (open ? "" : "</" + name + ">") : inner;
-      put(field, at[0], at[1], out, 0, out.length);
-      remember();
-    }
-    function insert(text) { part(); put(field, range[1], range[1], text, text.length, text.length); remember(); } // after what is selected, never over it
-
-    function tool(id, label, icon, run, menu) {
-      var button = el("button", { type: "button", class: "m40-tool" + (menu ? " has-menu" : ""), "data-tool": id, title: menu ? null : label, "aria-label": label, "aria-haspopup": menu ? "dialog" : null, "aria-expanded": menu ? "false" : null },
-        [icon, menu ? el("span", { text: label }) : null]);
-      button.addEventListener("mousedown", function (event) { event.preventDefault(); }); // the selection in the field stays
-      button.addEventListener("click", function () { remember(); run(button); });
-      return button;
-    }
-    function letter(text, name) { return el("span", { class: "m40-letter is-" + name, "aria-hidden": "true", text: text }); }
-    function colourMenu(button) {
-      var one = el("input", { type: "color", value: "#2ccaf2", "aria-label": w("own") });
-      pop(button, w("colour"), [
-        el("p", { class: "m40-pop-text", text: w("wholeOrPart") }),
-        el("div", { class: "m40-swatches" }, COLOURS.map(function (id) {
-          var swatch = el("button", { type: "button", class: "m40-swatch", title: colourName(id), "aria-label": colourName(id), onclick: function () { openPop.close(); colour(id); } });
-          swatch.style.background = mcColourOf(id);
-          return swatch;
-        })),
-        el("strong", { class: "m40-pop-title", text: w("ready") }),
-        el("div", { class: "m40-blends" }, BLENDS.map(function (blend, i) {
-          var swatch = el("button", { type: "button", class: "m40-swatch is-wide", "aria-label": w("ready") + " " + (i + 1), title: blend.replace(":", " → "), onclick: function () { openPop.close(); colour("gradient:" + blend); } });
-          swatch.style.background = "linear-gradient(90deg, " + blend.replace(":", ", ") + ")";
-          return swatch;
-        })),
-        el("div", { class: "m40-own" }, [el("label", null, [el("span", { text: w("own") }), one]),
-          el("button", { type: "button", class: "link btn-sm", text: w("use"), onclick: function () { openPop.close(); colour(one.value); } }),
-          el("button", { type: "button", class: "link btn-sm", text: w("clear"), onclick: function () { openPop.close(); colour(null); } })])
-      ]);
-    }
-    function styleMenu(button) {
-      pop(button, w("style"), [el("p", { class: "m40-pop-text", text: w("wholeOrPart") }), el("div", { class: "m40-list" }, STYLES.map(function (style) {
-        return el("button", { type: "button", class: "m40-row is-start", onclick: function () { openPop.close(); wrap("<" + style[2] + ">", "</" + style[2] + ">"); } }, [letter(style[1], style[0]), el("span", { text: w(style[0]) })]);
-      }))]);
-    }
-    function linkMenu(button) {
-      var kind = "open_url", id = "m40-link-" + Math.random().toString(36).slice(2, 8);
-      var value = el("input", { type: "text", id: id, placeholder: w("linkValue.open_url"), autocomplete: "off", spellcheck: "false" });
-      var problem = el("p", { class: "m40-problem", role: "alert" });
-      function add() {
-        var text = value.value.trim();
-        if (!text) { value.focus(); return; }
-        if (kind === "open_url" && !/^https?:\/\//.test(text)) { problem.textContent = w("badUrl"); value.focus(); openPop.place(); return; }
-        text = "'" + text.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
-        openPop.close();
-        if (kind === "hover") wrap("<hover:show_text:" + text + ">", "</hover>"); else wrap("<click:" + kind + ":" + text + ">", "</click>");
-      }
-      value.addEventListener("keydown", function (event) { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); add(); } });
-      pop(button, w("link"), [
-        el("p", { class: "m40-pop-text", text: w("wholeOrPart") }),
-        el("div", { class: "m40-list", role: "radiogroup", "aria-label": w("linkWhat") }, Object.keys(words().linkKinds).map(function (key) {
-          return el("button", { type: "button", role: "radio", class: "m40-row" + (key === kind ? " is-on" : ""), "aria-checked": String(key === kind), text: w("linkKinds." + key), onclick: function (event) {
-            kind = key;
-            Array.prototype.forEach.call(event.currentTarget.parentNode.children, function (other) { other.classList.toggle("is-on", other === event.currentTarget); other.setAttribute("aria-checked", String(other === event.currentTarget)); });
-            value.placeholder = w("linkValue." + key);
-            problem.textContent = "";
-            value.focus();
-          } });
-        })),
-        el("div", { class: "m40-own" }, [value, el("button", { type: "button", class: "primary btn-sm", text: w("addLink"), onclick: add })]), problem
-      ], function () { value.setAttribute("aria-label", w("linkWhat")); value.focus({ preventScroll: true }); });
-    }
-    function insertMenu(button) {
-      var own = ownValues();
-      var groups = [["own", own], ["player", ["player_name", "server_name", "player_ping", "player_locale"]], ["network", ["proxy_total_players", "server_online_players"]], ["time", ["time", "date"]]];
-      var find = el("input", { type: "search", placeholder: w("insertFind"), "aria-label": w("insertFind"), autocomplete: "off" });
-      var list = el("div", { class: "m40-values" });
-      function draw() {
-        list.textContent = "";
-        groups.forEach(function (group) {
-          var rows = group[1].filter(function (key) { return foldText(key + " " + (words().values[key] || [""])[0]).indexOf(foldText(find.value.trim())) >= 0; });
-          if (!rows.length) return;
-          list.appendChild(el("strong", { class: "m40-pop-title", text: w("groups." + group[0]) }));
-          rows.forEach(function (key) {
-            var about = words().values[key] || [fieldWords(key), ""];
-            list.appendChild(el("button", { type: "button", class: "m40-row", "data-value": key, onclick: function () { openPop.close(); insert("%" + key + "%"); } },
-              [el("span", null, [el("span", { text: about[0] }), el("code", { text: "%" + key + "%" })]), el("span", { class: "m40-row-side", text: about[1] })]));
-          });
-        });
-        if (!list.children.length) list.appendChild(el("p", { class: "m40-pop-text", text: w("insertNone") }));
-      }
-      find.addEventListener("input", draw);
-      draw();
-      pop(button, w("insert"), [find, list], function () { find.focus({ preventScroll: true }); });
-    }
-    var tools = el("div", { class: "m40-tools", role: "group", "aria-label": w("bar") }, [
-      tool("colour", w("colour"), el("span", { class: "m40-drop", "aria-hidden": "true" }), colourMenu, true),
-      tool("style", w("style"), letter("B", "bold"), styleMenu, true) // a phone has the four of them in one menu
-    ].concat(STYLES.map(function (style) {
-      return tool(style[0], w(style[0]), letter(style[1], style[0]), function () { wrap("<" + style[2] + ">", "</" + style[2] + ">"); });
-    }), [
-      tool("link", w("link"), glyph("link"), linkMenu, true),
-      tool("insert", w("insert"), explorerActionIcon("plus"), insertMenu, true)
-    ]));
-    var note = el("div", { class: "m40-legacy" }, [el("span", { text: w("legacy") }), el("button", { type: "button", class: "link btn-sm", text: w("convert"), onclick: function () {
-      var text = field.value.replace(/[&§]#([0-9a-fA-F]{6})/g, "<#$1>").replace(/[&§]([0-9a-fk-orA-FK-OR])/g, function (all, code) { return "<" + LEGACY_TAGS[code.toLowerCase()] + ">"; });
-      put(field, 0, field.value.length, text, text.length, text.length);
-    } })]);
-    var root = el("div", { class: "m40-textbar" }, [tools, note]);
-    function format() { root.classList.toggle("is-legacy", LEGACY.test(field.value) && !/<[a-z#/][^>]*>/i.test(field.value)); }
-    field.addEventListener("input", format);
-    format();
-    return root;
-  }
-  // what the person typed after the command, or what the event brings along
-  function ownValues() {
-    var d = document.getElementById("preset-overlay") ? null : state.detail;
-    if (!d) return [];
-    if (state.kind === "commands") {
-      var typed = ((d.form && d.form.fields) || []).filter(function (f) { return f.key === "command"; })[0], found = [];
-      String((typed && typed.value) || "").replace(/\[([a-z_]+):/g, function (all, name) { found.push(name); return all; });
-      return found;
-    }
-    return ((d.trigger && d.trigger.events) || []).indexOf("kicked") >= 0 ? ["kicked_from", "kick_reason"] : [];
-  }
-  function placeTextBars() {
-    Array.prototype.forEach.call(document.querySelectorAll("textarea.field-textarea, #preset-overlay #preset-in-message"), function (field) {
-      if (field.m40bar && field.m40bar.isConnected && field.m40lang === I18N.locale) return;
-      if (field.disabled || field.readOnly) return;
-      if (field.m40bar) field.m40bar.remove();
-      field.m40bar = textBar(field);
-      field.m40lang = I18N.locale;
-      field.parentNode.insertBefore(field.m40bar, field);
-    });
   }
 
   // ---- M40d: More options, and the definition as YAML ------------------------------------------------------------------------
@@ -367,7 +195,7 @@
     if (waiting) return;
     waiting = true;
     // before the next paint, so nothing is seen moving into place
-    Promise.resolve().then(function () { waiting = false; mockChip(); placeTextBars(); arrange(); });
+    Promise.resolve().then(function () { waiting = false; mockChip(); arrange(); });
   }
   new MutationObserver(settle).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(settle).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });

@@ -451,18 +451,8 @@ var MC_COLOURS = {
   dark_gray: "#555555", blue: "#5555FF", green: "#55FF55", aqua: "#55FFFF",
   red: "#FF5555", light_purple: "#FF55FF", yellow: "#FFFF55", white: "#FFFFFF"
 };
-var MC_LEGACY = {
-  "0": "#000000", "1": "#0000AA", "2": "#00AA00", "3": "#00AAAA", "4": "#AA0000", "5": "#AA00AA",
-  "6": "#FFAA00", "7": "#AAAAAA", "8": "#555555", "9": "#5555FF", "a": "#55FF55", "b": "#55FFFF",
-  "c": "#FF5555", "d": "#FF55FF", "e": "#FFFF55", "f": "#FFFFFF"
-};
 
 var MC_NAME_ALIAS = { dark_grey: "dark_gray", grey: "gray" };
-var MC_DECORATIONS = {
-  bold: "bold", b: "bold", italic: "italic", i: "italic", em: "italic",
-  underlined: "underline", u: "underline", strikethrough: "strike", st: "strike"
-};
-
 function mcColourOf(name) {
   name = String(name || "").trim().toLowerCase();
   if (MC_NAME_ALIAS[name]) name = MC_NAME_ALIAS[name];
@@ -500,110 +490,49 @@ function mcRainbowAt(h) {
 
 // Split a message into display lines the way the server shows it. Real line breaks and <newline>/<br> start a new line;
 // each line is a list of segments {t, color, bold, italic, underline, strike}. Supports named/hex colours, <color:..>,
-// <gradient:..>, <rainbow>, decorations, <reset> and legacy &/§ codes. Click/hover/font and other non-visual tags are
-// dropped; placeholders such as %player_name% stay literal. It is presentation only and approximates the client.
+// <gradient:..>, <rainbow>, decorations, <reset> and legacy &/§ codes. Click, hover, font and other tags that are not seen
+// are left out; placeholders such as %player_name% and tags the server does not know stay as they are written. It is
+// presentation only and approximates the client. The tokens are the text tools' own (readText).
 function mcParseLines(raw) {
-  var text = String(raw == null ? "" : raw).replace(/\r\n?/g, "\n");
-  var tokens = [];
-  var re = /(<\/?[a-zA-Z#!?_][^<>\n]*>)|((?:&|\u00a7)[0-9a-fk-orA-FK-OR])|(\n)/g;
-  var last = 0;
-  var m;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) tokens.push({ k: "text", v: text.slice(last, m.index) });
-    last = re.lastIndex;
-    if (m[1]) {
-      var body = m[1].slice(1, -1).trim();
-      var closing = body.charAt(0) === "/";
-      if (closing) body = body.slice(1).trim();
-      var selfClose = !closing && /\/$/.test(body);
-      if (selfClose) body = body.slice(0, -1).trim();
-      var parts = body.split(":");
-      tokens.push({ k: "tag", name: parts[0].toLowerCase(), args: parts.slice(1), closing: closing });
-    } else if (m[2]) tokens.push({ k: "legacy", v: m[2] });
-    else tokens.push({ k: "nl" });
+  var text = String(raw == null ? "" : raw).replace(/\r\n?/g, "\n"), tokens = readText(text).tokens;
+  var lines = [[]], legacy = { color: null }, letters = Object.create(null), passed = Object.create(null);
+  function moves(token) { return token.name === "gradient" || token.name === "rainbow" || token.name === "transition"; }
+  // How many letters each gradient and rainbow is spread over.
+  tokens.forEach(function (token) {
+    if (token.k === "text") token.inside.forEach(function (at) { if (moves(tokens[at])) letters[at] = (letters[at] || 0) + token.v.length; });
+  });
+  function colourOf(at) {
+    var token = tokens[at], done = passed[at] || 0, all = letters[at] || 0;
+    if (token.name === "rainbow") return mcRainbowAt((all > 0 ? done / all : 0) * (token.args.indexOf("!") >= 0 ? -1 : 1));
+    if (!moves(token)) return mcColourOf(/^(?:c|colou?r)$/.test(token.name) ? token.args[0] : token.name);
+    var stops = token.args.map(mcColourOf).filter(Boolean);
+    return mcGradientAt(stops.length ? stops : ["#ffffff", "#000000"], token.name === "gradient" && all > 1 ? done / (all - 1) : 0);
   }
-  if (last < text.length) tokens.push({ k: "text", v: text.slice(last) });
-
-  // Visible characters covered by the tag opened at tokens[from] (up to its matching close, or the end).
-  function spanLength(from, name) {
-    var depth = 1;
-    var n = 0;
-    for (var j = from + 1; j < tokens.length; j++) {
-      var tk = tokens[j];
-      if (tk.k === "text") n += tk.v.length;
-      else if (tk.k === "tag" && tk.name === name) {
-        depth += tk.closing ? -1 : 1;
-        if (depth === 0) break;
-      }
-    }
-    return n;
-  }
-
-  var lines = [[]];
-  var stack = [];
-  var legacy = null;
-  var dec = { bold: false, italic: false, underline: false, strike: false };
-
-  function resetAll() {
-    stack = [];
-    legacy = null;
-    dec.bold = dec.italic = dec.underline = dec.strike = false;
-  }
-  function colourNow() {
-    var top = stack[stack.length - 1];
-    if (!top) return legacy;
-    if (top.kind === "grad") return mcGradientAt(top.stops, top.total > 1 ? top.idx / (top.total - 1) : 0);
-    if (top.kind === "rainbow") return mcRainbowAt((top.total > 0 ? top.idx / top.total : 0) * (top.reverse ? -1 : 1));
-    return top.color;
-  }
-  function emit(str) {
-    if (!str) return;
-    var top = stack[stack.length - 1];
-    var chunks = top && top.kind !== "solid" ? str.split("") : [str];
-    chunks.forEach(function (chunk) {
+  function emit(string, inside) {
+    var look = { color: legacy.color, bold: legacy.bold, italic: legacy.italic, underlined: legacy.underlined, strikethrough: legacy.strikethrough };
+    var colour = null, spread = inside.filter(function (at) { return moves(tokens[at]); });
+    inside.forEach(function (at) { // the innermost one counts
+      if (tokens[at].family === "colour") colour = at;
+      else if (TEXT_STYLES[tokens[at].family]) look[tokens[at].family] = !tokens[at].not;
+    });
+    (colour !== null && moves(tokens[colour]) ? string.split("") : [string]).forEach(function (part) {
       lines[lines.length - 1].push({
-        t: chunk, color: colourNow(), bold: dec.bold, italic: dec.italic, underline: dec.underline, strike: dec.strike
+        t: part, color: colour === null ? look.color : colourOf(colour), bold: !!look.bold, italic: !!look.italic, underline: !!look.underlined, strike: !!look.strikethrough
       });
-      stack.forEach(function (entry) { if (entry.kind !== "solid") entry.idx += chunk.length; });
+      spread.forEach(function (at) { passed[at] = (passed[at] || 0) + part.length; });
     });
   }
-
-  tokens.forEach(function (tok, index) {
-    if (tok.k === "text") { emit(tok.v); return; }
-    if (tok.k === "nl") { lines.push([]); return; }
-    if (tok.k === "legacy") {
-      var c = tok.v.slice(1).toLowerCase();
-      if (MC_LEGACY[c]) { stack = []; legacy = MC_LEGACY[c]; dec.bold = dec.italic = dec.underline = dec.strike = false; }
-      else if (c === "l") dec.bold = true;
-      else if (c === "o") dec.italic = true;
-      else if (c === "n") dec.underline = true;
-      else if (c === "m") dec.strike = true;
-      else if (c === "r") resetAll();
-      return;
+  tokens.forEach(function (token) {
+    if (token.k === "text") emit(token.v, token.inside);
+    else if (token.k === "nl" || token.name === "newline" || token.name === "br") lines.push([]);
+    else if (token.name === "reset") legacy = { color: null };
+    else if (token.k === "legacy") {
+      // &#rrggbb and &x&r&r… are no codes to the server: they stand in the text
+      if (!token.code) { emit(text.slice(token.from, token.to), token.inside); return; }
+      var name = TEXT_LEGACY[token.code];
+      if (TEXT_STYLES[name]) legacy[name] = true;
+      else legacy = { color: mcColourOf(name) }; // a colour ends the styles before it, and &r is no colour
     }
-    var name = tok.name;
-    if (name === "newline" || name === "br") { if (!tok.closing) lines.push([]); return; }
-    if (name === "reset") { if (!tok.closing) resetAll(); return; }
-    if (name.charAt(0) === "!" && MC_DECORATIONS[name.slice(1)]) { dec[MC_DECORATIONS[name.slice(1)]] = false; return; }
-    if (MC_DECORATIONS[name]) { dec[MC_DECORATIONS[name]] = !tok.closing; return; }
-    if (tok.closing) {
-      for (var i = stack.length - 1; i >= 0; i--) {
-        if (stack[i].tag === name) { stack.splice(i, 1); break; }
-      }
-      return;
-    }
-    if (name === "gradient") {
-      var stops = tok.args.map(mcColourOf).filter(Boolean);
-      if (!stops.length) stops = ["#ffffff", "#000000"];
-      stack.push({ kind: "grad", tag: name, stops: stops, total: spanLength(index, name), idx: 0 });
-      return;
-    }
-    if (name === "rainbow") {
-      stack.push({ kind: "rainbow", tag: name, reverse: tok.args.indexOf("!") >= 0, total: spanLength(index, name), idx: 0 });
-      return;
-    }
-    var colour = (name === "color" || name === "colour" || name === "c") ? mcColourOf(tok.args[0]) : mcColourOf(name);
-    if (colour) stack.push({ kind: "solid", tag: name, color: colour });
   });
   return lines;
 }

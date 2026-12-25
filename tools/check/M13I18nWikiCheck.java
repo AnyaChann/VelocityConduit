@@ -441,6 +441,11 @@ public final class M13I18nWikiCheck {
       used.addAll(parameterTypes);
       parameterTypes.removeAll(en.keySet());
       check(parameterTypes.isEmpty(), "every parameter type of a command is said in words" + (parameterTypes.isEmpty() ? "" : " " + parameterTypes));
+      // M40c: ... and names a colour by "ui.text.colours." + its tag
+      Set<String> colours = net.kyori.adventure.text.format.NamedTextColor.NAMES.keys().stream().map(id -> "ui.text.colours." + id).collect(Collectors.toCollection(TreeSet::new));
+      used.addAll(colours);
+      colours.removeAll(en.keySet());
+      check(colours.isEmpty(), "every colour of the text tools has a name in words" + (colours.isEmpty() ? "" : " " + colours));
       // M38b: a bundled preset's words are "preset.<id>." + where they stand; each must be the English of its file, so a text that
       // the file no longer holds is found here
       used.addAll(presetTexts(en));

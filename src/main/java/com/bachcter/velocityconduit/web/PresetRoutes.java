@@ -9,6 +9,7 @@ import com.bachcter.velocityconduit.editor.ImportService;
 import com.bachcter.velocityconduit.editor.PresetFile;
 import com.bachcter.velocityconduit.editor.PresetMaker;
 import com.bachcter.velocityconduit.editor.PresetService;
+import com.bachcter.velocityconduit.editor.PresetTexts;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
@@ -49,7 +50,7 @@ final class PresetRoutes {
          this.uploads.values().removeIf(upload -> upload.expiresAt() <= now);
          this.uploads.put(actor.id(), new Upload(bytes.clone(), now + UPLOAD_TTL_MILLIS));
       }
-      return view(preset);
+      return this.view(preset);
    }
 
    void clear() {
@@ -77,7 +78,7 @@ final class PresetRoutes {
          this.owner.requireMethod(exchange, method, "GET");
          String language = language(WebServer.parseQuery(exchange.getRequestURI().getRawQuery()).get("lang"));
          Map<String, Object> out = new LinkedHashMap<>();
-         out.put("presets", service.list(language).stream().map(PresetRoutes::view).toList());
+         out.put("presets", service.list(language).stream().map(this::view).toList());
          out.put("servers", this.owner.liveServers());
          out.put("canPrivileged", EditorPermission.canUsePrivileged(actor));
          out.put("privilegedPermission", EditorPermission.PRIVILEGED);
@@ -193,7 +194,7 @@ final class PresetRoutes {
       return text == null ? null : WebViews.textRow(text);
    }
 
-   static Map<String, Object> view(PresetService.Preset preset) {
+   private Map<String, Object> view(PresetService.Preset preset) {
       PresetFile file = preset.file();
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("id", preset.id());
@@ -211,6 +212,7 @@ final class PresetRoutes {
       List<Map<String, Object>> inputs = new ArrayList<>();
       StringBuilder words = new StringBuilder(preset.base());
       if (file != null) {
+         Map<String, PresetTexts.Place> texts = PresetTexts.of(file, this.owner.browser.registries());
          for (PresetFile.Input input : file.inputs()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", input.id());
@@ -219,6 +221,13 @@ final class PresetRoutes {
             item.put("help", input.help());
             item.put("default", input.fallback());
             item.put("options", input.options().stream().map(option -> Map.of("value", option.value(), "label", option.label())).toList());
+            // M40c: an answer players will read gets the text tools, with what they can put into it
+            PresetTexts.Place place = texts.get(input.id());
+            if (place != null) {
+               item.put("formatted", true);
+               item.put("player", place.player());
+               item.put("values", place.values());
+            }
             inputs.add(item);
          }
          for (PresetFile.Part part : file.parts()) {

@@ -93,6 +93,19 @@ Phía dưới, dòng **Có chạy cho** kiểm tra các điều kiện với m�
 
 > Điều kiện quyết định trigger có được chạy hay không. Khi các điều kiện không thoả mãn thì không có gì chạy, kể cả danh sách **Khi thất bại**.
 
+## Công cụ viết chữ
+
+Trên mỗi trường chứa nội dung người chơi sẽ thấy có một hàng công cụ. Bôi đen vài chữ, hoặc không bôi đen gì để áp dụng cho cả đoạn, rồi bấm:
+
+- **Màu**: 16 màu của game, bốn kiểu chuyển từ màu này sang màu khác, hoặc màu của riêng bạn.
+- **B**, *I*, U và S: đậm, nghiêng, gạch chân, gạch ngang. Trên điện thoại, chúng nằm trong **Kiểu**.
+- **Liên kết**: mở một trang web, chạy một lệnh, điền lệnh vào ô chat, hoặc hiện chữ khi rê chuột. Bấm vào một liên kết để đổi hoặc gỡ nó.
+- **Chèn**: những gì đoạn chữ có thể nói về lần chạy này, chẳng hạn tên người chơi hay server họ đang ở, liệt kê theo ý nghĩa và kèm ví dụ.
+
+Các công cụ viết ra thẻ như `<gold>`, và bạn vẫn sửa bằng tay được. **Ctrl+Z** lấy lại thay đổi vừa rồi. Đoạn dùng mã `&` thì hiện nút **Đổi sang thẻ**: nút này viết lại các mã thành thẻ, còn hình thức của đoạn chữ giữ nguyên.
+
+Placeholder nằm trong địa chỉ hoặc lệnh của liên kết không được điền, nên Weditor không nhận nó ở đó.
+
 ## Xem trước
 
 **Xem trước**, nằm dưới các hành động, vẽ những gì người chơi nhận được: tin nhắn, tiêu đề, thanh hành động, thanh boss và âm thanh. Công tắc của nó chọn **Đã hiển thị** (gần giống trong game) hoặc **Nguyên văn** (đúng văn bản trong file). Bước có tác động lên máy chủ chỉ được mô tả: phần xem trước không bao giờ gửi tin nhắn, phát âm thanh hay chạy lệnh. Mỗi trường tin nhắn cũng cho biết định dạng mà máy chủ nhận diện được. Xem [Định dạng tin nhắn](text-formats).

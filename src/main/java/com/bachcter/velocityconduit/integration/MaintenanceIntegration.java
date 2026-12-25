@@ -89,13 +89,13 @@ public final class MaintenanceIntegration extends PluginApiIntegration {
                Boolean on = this.enabled();
                return on == null ? "" : String.valueOf(on);
             })
-            .withExample("message: \"Maintenance: %maintenance_enabled%\""),
+            .withExample("message: \"Maintenance: %maintenance_enabled%\"").called("Whether the network is in maintenance", "false"),
          new PlaceholderRegistry.Entry("maintenance_servers", PlaceholderRegistry.Scope.PROXY, "the backend servers in maintenance (Maintenance), separated by commas",
             player -> {
                MaintenanceAccess maintenance = this.access;
                return maintenance == null ? "" : this.guarded(() -> String.join(", ", new TreeSet<>(maintenance.maintenanceServers())), "");
             })
-            .withExample("message: \"Closed for maintenance: %maintenance_servers%\""));
+            .withExample("message: \"Closed for maintenance: %maintenance_servers%\"").called("Servers in maintenance", "survival"));
    }
 
    @Override

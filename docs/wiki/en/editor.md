@@ -93,6 +93,19 @@ Under them, **Would it run for** checks the conditions for a player who is onlin
 
 > Conditions are a gate. While they do not hold nothing runs, not even **On failure**.
 
+## Text tools
+
+Every field that holds a text players see has a row of tools above it. Select some words, or none for the whole text, then press:
+
+- **Colour**: the 16 colours of the game, four blends from one colour to another, or your own.
+- **B**, *I*, U and S: bold, italic, underlined, strikethrough. On a phone they are under **Style**.
+- **Link**: open a web page, run a command, put a command in the chat box, or show a text on hover. Click into a link to change or remove it.
+- **Insert**: what the text can say about this run, such as the player's name or their server, by what it means and with an example.
+
+The tools write tags such as `<gold>`, which you can edit by hand as well. **Ctrl+Z** takes a change back. A text that uses `&` codes shows **Change to tags** instead: it rewrites the codes, and the text looks the same.
+
+A placeholder in the address or the command of a link is not filled in, so Weditor refuses it there.
+
 ## Preview
 
 **Preview**, below the actions, draws what the player gets: the messages, titles, action bars, boss bars and sounds. Its switch chooses **Rendered** (roughly as in the game) or **Raw** (exactly the text in the file). A step that acts on the server is only described: the preview never sends a message, plays a sound or runs a command. A message field also names the format the server detected. See [Message formats](text-formats).

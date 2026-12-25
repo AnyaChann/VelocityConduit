@@ -54,15 +54,17 @@ public final class PlaceholderRegistry {
     *                      while that integration is not active
     * @param parameterised true when it is written {@code %name:argument%}; a plain {@code %name%} (or an argument on a
     *                      plain placeholder) is then left as written
+    * @param label         M40c: what it is, in a few words, translated as {@code registry.placeholder.<name>.label}
+    * @param sample        M40c: what the value can look like (not translated)
     */
    public record Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised, String example,
-                       boolean outside) {
+                       boolean outside, String label, String sample) {
       public Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised) {
-         this(name, scope, description, requires, resolver, parameterised, "", false);
+         this(name, scope, description, requires, resolver, parameterised, "", false, "", "");
       }
 
       public Entry(String name, Scope scope, String description, String requires, ArgResolver resolver, boolean parameterised, String example) {
-         this(name, scope, description, requires, resolver, parameterised, example, false);
+         this(name, scope, description, requires, resolver, parameterised, example, false, "", "");
       }
 
       public Entry {
@@ -77,6 +79,8 @@ public final class PlaceholderRegistry {
          description = description == null ? "" : description;
          requires = requires == null ? "" : requires.trim().toLowerCase(java.util.Locale.ROOT);
          example = example == null ? "" : example.strip();
+         label = label == null ? "" : label.strip();
+         sample = sample == null ? "" : sample.strip();
       }
 
       public Entry(String name, Scope scope, String description, Resolver resolver) {
@@ -89,17 +93,25 @@ public final class PlaceholderRegistry {
       }
 
       public Entry requiring(String integrationId) {
-         return new Entry(this.name, this.scope, this.description, integrationId, this.resolver, this.parameterised, this.example, this.outside);
+         return new Entry(this.name, this.scope, this.description, integrationId, this.resolver, this.parameterised, this.example, this.outside, this.label, this.sample);
       }
 
       /** The same placeholder with its resolver wrapped (the manager uses it to guard and gate an integration's value). */
       public Entry around(java.util.function.UnaryOperator<ArgResolver> wrapper) {
-         return new Entry(this.name, this.scope, this.description, this.requires, wrapper.apply(this.resolver), this.parameterised, this.example, this.outside);
+         return new Entry(this.name, this.scope, this.description, this.requires, wrapper.apply(this.resolver), this.parameterised, this.example, this.outside, this.label, this.sample);
       }
 
       /** M17c: a copy with its documented example (a message line that uses it, not translated). */
       public Entry withExample(String yaml) {
-         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, yaml, this.outside);
+         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, yaml, this.outside, this.label, this.sample);
+      }
+
+      /**
+       * M40c: a copy with what the message tools' Insert list shows for it: a few words and what the value can look like.
+       * Without them the list shows the description.
+       */
+      public Entry called(String words, String looksLike) {
+         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, this.example, this.outside, words, looksLike);
       }
 
       /**
@@ -107,7 +119,7 @@ public final class PlaceholderRegistry {
        * in it: a console command refuses it when it holds whitespace, as it does a value the player's client sends.
        */
       public Entry fromOutside() {
-         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, this.example, true);
+         return new Entry(this.name, this.scope, this.description, this.requires, this.resolver, this.parameterised, this.example, true, this.label, this.sample);
       }
 
       /** The value as safe plain text: never null, never longer than the limit, empty when the resolver fails. */
@@ -264,42 +276,42 @@ public final class PlaceholderRegistry {
       }
 
       public Builder addBuiltIns() {
-         this.add(new Entry("player_name", Scope.PLAYER, "the player's name", Player::getUsername).withExample("message: \"Hello, %player_name%!\""));
-         this.add(new Entry("player_id", Scope.PLAYER, "the player's UUID", player -> player.getUniqueId().toString()).withExample("message: \"Your id is %player_id%\""));
-         this.add(new Entry("player_ping", Scope.PLAYER, "the player's ping in milliseconds", player -> String.valueOf(player.getPing())).withExample("message: \"Your ping is %player_ping%ms\""));
+         this.add(new Entry("player_name", Scope.PLAYER, "the player's name", Player::getUsername).withExample("message: \"Hello, %player_name%!\"").called("The player's name", "Alex"));
+         this.add(new Entry("player_id", Scope.PLAYER, "the player's UUID", player -> player.getUniqueId().toString()).withExample("message: \"Your id is %player_id%\"").called("The player's UUID", "5ac1a2b3-…"));
+         this.add(new Entry("player_ping", Scope.PLAYER, "the player's ping in milliseconds", player -> String.valueOf(player.getPing())).withExample("message: \"Your ping is %player_ping%ms\"").called("Their ping", "34"));
          this.add(new Entry("proxy_total_players", Scope.PROXY, "players online on the whole proxy",
-            player -> String.valueOf(VelocityConduit.instance.getProxy().getPlayerCount())).withExample("message: \"%proxy_total_players% players online\""));
+            player -> String.valueOf(VelocityConduit.instance.getProxy().getPlayerCount())).withExample("message: \"%proxy_total_players% players online\"").called("Players on the network", "128"));
          this.add(new Entry("server_name", Scope.PLAYER, "the server the player is on",
-            player -> player.getCurrentServer().isPresent() ? ((ServerConnection)player.getCurrentServer().get()).getServerInfo().getName() : "Unknown").withExample("message: \"You are on %server_name%\""));
+            player -> player.getCurrentServer().isPresent() ? ((ServerConnection)player.getCurrentServer().get()).getServerInfo().getName() : "Unknown").withExample("message: \"You are on %server_name%\"").called("Their server", "lobby"));
          this.add(new Entry("server_online_players", Scope.PLAYER, "players online on the player's server",
             player -> player.getCurrentServer().isPresent()
-               ? String.valueOf(((ServerConnection)player.getCurrentServer().get()).getServer().getPlayersConnected().size()) : "0").withExample("message: \"%server_online_players% players on this server\""));
+               ? String.valueOf(((ServerConnection)player.getCurrentServer().get()).getServer().getPlayersConnected().size()) : "0").withExample("message: \"%server_online_players% players on this server\"").called("Players on their server", "42"));
          // M17F: a player's variable; empty when it is not set.
          this.add(Entry.parameterised("var", Scope.PLAYER, "a variable of the player, written %var:visits%",
             (player, name) -> {
                String value = com.bachcter.velocityconduit.state.PlayerVars.get(player.getUniqueId(), name);
                return value == null ? "" : value;
-            }).withExample("message: \"You have been here %var:visits% times\""));
+            }).withExample("message: \"You have been here %var:visits% times\"").called("One of their variables", "3"));
          // M17F: the proxy's clock, a random number and the client's language.
          this.add(new Entry("time", Scope.PROXY, "the proxy's time of day, 21:05",
-            player -> Clocks.format("time")).withExample("message: \"It is %time% on the server\""));
+            player -> Clocks.format("time")).withExample("message: \"It is %time% on the server\"").called("The time", "21:05"));
          this.add(new Entry("date", Scope.PROXY, "the proxy's date, 2026-11-10",
-            player -> Clocks.format("date")).withExample("message: \"Today is %date%\""));
+            player -> Clocks.format("date")).withExample("message: \"Today is %date%\"").called("The date", "2026-12-25"));
          this.add(Entry.parameterised("datetime", Scope.PROXY, "the proxy's date or time in a style: time, seconds, 12h, date, dmy, mdy or full",
-            (player, style) -> Clocks.format(style)).withExample("message: \"Server time: %datetime:12h%\""));
+            (player, style) -> Clocks.format(style)).withExample("message: \"Server time: %datetime:12h%\"").called("The date or time, in a style", "9:05 PM"));
          this.add(Entry.parameterised("random", Scope.PROXY, "a whole number between two numbers, both included, written %random:1-100%",
-            (player, range) -> Clocks.random(range)).withExample("message: \"You rolled %random:1-6%\""));
+            (player, range) -> Clocks.random(range)).withExample("message: \"You rolled %random:1-6%\"").called("A random number", "42"));
          this.add(new Entry("player_locale", Scope.PLAYER, "the language the player's client uses, vi_vn",
             player -> player.getEffectiveLocale() == null ? "" : player.getEffectiveLocale().toString().toLowerCase(java.util.Locale.ROOT))
-            .withExample("message: \"Your client language: %player_locale%\""));
+            .withExample("message: \"Your client language: %player_locale%\"").called("Their language", "en_us"));
          // M17F.2: how often the player ran a trigger, and how long the proxy has run.
          this.add(Entry.parameterised("run_count", Scope.PLAYER, "how often the player ran a trigger with max_times or cooldown, written %run_count:daily-reward%",
             (player, trigger) -> {
                com.bachcter.velocityconduit.state.StateStore store = com.bachcter.velocityconduit.state.PlayerVars.store();
                return store == null ? "0" : String.valueOf(store.runCount(player.getUniqueId(), trigger.toLowerCase(java.util.Locale.ROOT)));
-            }).withExample("message: \"Daily rewards claimed: %run_count:daily-reward%\""));
+            }).withExample("message: \"Daily rewards claimed: %run_count:daily-reward%\"").called("How often they ran a trigger", "3"));
          this.add(new Entry("proxy_uptime", Scope.PROXY, "how long the proxy has run, 3h 12m",
-            player -> Clocks.uptime()).withExample("message: \"The network has been up for %proxy_uptime%\""));
+            player -> Clocks.uptime()).withExample("message: \"The network has been up for %proxy_uptime%\"").called("How long the network has been up", "3h 12m"));
          return this;
       }
 

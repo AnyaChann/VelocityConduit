@@ -92,12 +92,19 @@ public final class ExecutionContext {
     */
    public Component format(String template, List<CommandParameter> parameters) {
       // M33d: for the player, another plugin's tags (MiniPlaceholders) are resolved too; values still go in as literal text
-      Component result = Usefuls.serializeColours(template, this.player);
+      Map<String, String> known = Usefuls.placeholders().valuesIn(template, this.player);
+      Map<String, String> spread = new java.util.LinkedHashMap<>();
+      if (com.bachcter.velocityconduit.util.MessageFormatParser.spreadsLetters(template)) {
+         spread.putAll(known);
+         parameters.forEach(parameter -> spread.put("%" + parameter.name + "%", this.argument(parameter.name)));
+      }
+
+      Component result = Usefuls.serializeColours(template, this.player, spread);
       for (CommandParameter parameter : parameters) {
          result = replaceLiteral(result, "%" + parameter.name + "%", this.argument(parameter.name));
       }
 
-      for (Entry<String, String> entry : Usefuls.placeholders().valuesIn(template, this.player).entrySet()) {
+      for (Entry<String, String> entry : known.entrySet()) {
          result = replaceLiteral(result, entry.getKey(), entry.getValue());
       }
 

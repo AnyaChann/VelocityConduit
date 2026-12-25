@@ -32,6 +32,11 @@ public class Usefuls {
       return MessageFormatParser.deserialize(message, receiver);
    }
 
+   /** M40c: as above, with the values a gradient needs beforehand ({@link MessageFormatParser#deserialize}). */
+   public static Component serializeColours(String message, Player receiver, java.util.Map<String, String> values) {
+      return MessageFormatParser.deserialize(message, receiver, values);
+   }
+
    public static Component linkifyComponent(Component component) {
       Pattern URL_PATTERN = Pattern.compile("(?i)\\b((?:https?://)?(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/\\S*)?)");
       return component.replaceText(

@@ -134,7 +134,7 @@ What to write:
    - **Fields:** `Field.required/optional(key, help)`. The registered fields are the accepted keys; any other key is
      reported as unknown.
      - `.playerText()` marks text a player sees. Its MiniMessage / legacy format is checked when it loads, the editor
-       renders it, and it is part of the summary. A `MULTILINE_TEXT` field also accepts a list of lines.
+       renders it and puts the text tools above it, and it is part of the summary. A `MULTILINE_TEXT` field also accepts a list of lines.
      - `.inSummary()` or `.inSummary("-> ")` puts a field in the one-line summary shown in the editor's block list.
    - **Preview:** `.withPreview(effect, renderable)`. `effect` is the kind of card (`message`, `title`, `sound`,
      `command`, `trigger`, …). `renderable` is true when the preview can show the result statically and false for
@@ -273,7 +273,8 @@ the registries (`editor/ReferenceCatalog`, served by `GET /api/reference`). A ne
 documentation edit, but only if it carries what a reader needs. `M17ReferenceCheck` fails the build otherwise:
 
 - **A name and a sentence.** Events already have them (`shown(label, description, group)`), conditions too (`leafLabel`
-  and the leaf's help), placeholders through their description. A command type and an action type need
+  and the leaf's help), placeholders through their description, and
+  through `.called(label, sample)` (a few words and an example) for the Insert list of Weditor. A command type and an action type need
   `.shown("Label", "One sentence on what it does.")` on their `Type`; the keys are `registry.commandType.<id>.*` and
   `registry.actionType.<id>.*`.
 - **One example**, declared beside the registration with `.withExample(yaml)`: a whole command definition for a command

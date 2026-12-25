@@ -150,7 +150,7 @@ public final class EditorBrowser {
    }
 
    /** One form input: its schema, and the definition's current value as text (empty when unset). */
-   public record FormField(String key, boolean required, String help, String value, FieldKind kind) {
+   public record FormField(String key, boolean required, String help, String value, FieldKind kind, boolean formatted) {
    }
 
    /** The ordered action list of a sequence command (M8c), with the entry types valid for a command sequence. */
@@ -956,7 +956,7 @@ public final class EditorBrowser {
       List<FormField> fields = new ArrayList<>();
       for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
          Object value = section == null ? null : section.get(spec.key());
-         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value), spec.kind()));
+         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value), spec.kind(), spec.formatted()));
       }
 
       List<Field> extra = new ArrayList<>();

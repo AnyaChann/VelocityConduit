@@ -107,10 +107,12 @@ public final class RegistryText {
 
       // M17h: the values a run fills (%trigger%, %kick_reason%, %failure_reason% …)
       for (com.bachcter.velocityconduit.actions.RunValues.Value value : com.bachcter.velocityconduit.actions.RunValues.ALL) {
+         put(out, "registry.value." + value.name() + ".label", value.label());
          put(out, "registry.value." + value.name() + ".description", value.description());
       }
 
       for (PlaceholderRegistry.Entry placeholder : registries.placeholders().all()) {
+         put(out, "registry.placeholder." + placeholder.name() + ".label", placeholder.label());
          put(out, "registry.placeholder." + placeholder.name() + ".description", placeholder.description());
       }
 

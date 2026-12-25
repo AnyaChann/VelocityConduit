@@ -1090,7 +1090,7 @@ function closeOpenList() {
 var waitingRedraws = Object.create(null); // by part of the page; a newer one takes the place of an older one
 var writesUnderway = 0;
 
-function holdsRedraw() { return !!openSelectList || !!document.querySelector("#detail .action-menu.open, #detail .type-chip.is-picking"); }
+function holdsRedraw() { return !!openSelectList || !!popover || !!document.querySelector("#detail .action-menu.open, #detail .type-chip.is-picking"); }
 
 function drawAgain(part, draw) {
   delete waitingRedraws[part];

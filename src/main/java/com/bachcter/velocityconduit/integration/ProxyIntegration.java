@@ -175,51 +175,51 @@ public final class ProxyIntegration implements Integration {
    public List<Entry> placeholders() {
       return List.of(
          new Entry("proxy_server_count", Scope.PROXY, "how many backend servers the proxy has registered",
-            player -> String.valueOf(this.proxy().getAllServers().size())).withExample("message: \"The network has %proxy_server_count% servers\""),
+            player -> String.valueOf(this.proxy().getAllServers().size())).withExample("message: \"The network has %proxy_server_count% servers\"").called("Number of servers", "5"),
          // M17h: the rest of what the proxy knows about itself
          new Entry("proxy_servers", Scope.PROXY, "the names of the registered backend servers, separated by commas",
             player -> String.join(", ", this.proxy().getAllServers().stream().map(server -> server.getServerInfo().getName()).sorted().toList()))
-            .withExample("message: \"Servers: %proxy_servers%\""),
+            .withExample("message: \"Servers: %proxy_servers%\"").called("Names of the servers", "lobby, survival"),
          new Entry("proxy_max_players", Scope.PROXY, "the player limit the proxy shows in the server list (show-max-players)",
             player -> String.valueOf(this.proxy().getConfiguration().getShowMaxPlayers()))
-            .withExample("message: \"%proxy_total_players%/%proxy_max_players% players online\""),
+            .withExample("message: \"%proxy_total_players%/%proxy_max_players% players online\"").called("Player limit of the network", "500"),
          new Entry("proxy_version", Scope.PROXY, "the proxy software and its version, for example Velocity 3.4.0",
             player -> this.proxy().getVersion().getName() + " " + this.proxy().getVersion().getVersion())
-            .withExample("message: \"Running %proxy_version%\""),
+            .withExample("message: \"Running %proxy_version%\"").called("The proxy's version", "Velocity 3.4.0"),
          new Entry("proxy_default_server", Scope.PROXY, "the first server of the proxy's try list, where joining players are sent",
             player -> {
                List<String> order = this.proxy().getConfiguration().getAttemptConnectionOrder();
                return order == null || order.isEmpty() ? UNKNOWN : order.get(0);
-            }).withExample("message: \"New players start on %proxy_default_server%\""),
+            }).withExample("message: \"New players start on %proxy_default_server%\"").called("The server players join first", "lobby"),
          Entry.parameterised("proxy_server_status", Scope.PROXY, "online, offline or unknown: the named backend server's answer to the last status ping, written %proxy_server_status:survival%",
-            (player, name) -> ServerStatus.state(name)).withExample("message: \"Survival is %proxy_server_status:survival%\""),
+            (player, name) -> ServerStatus.state(name)).withExample("message: \"Survival is %proxy_server_status:survival%\"").called("Whether a server is online", "online"),
          Entry.parameterised("proxy_server_players", Scope.PROXY, "players the named backend server reported in the last status ping",
             (player, name) -> { ServerStatus.Status status = ServerStatus.get(name); return status == null ? "" : String.valueOf(status.players()); })
-            .withExample("message: \"Survival: %proxy_server_players:survival%/%proxy_server_max:survival%\""),
+            .withExample("message: \"Survival: %proxy_server_players:survival%/%proxy_server_max:survival%\"").called("Players a server reports", "42"),
          Entry.parameterised("proxy_server_max", Scope.PROXY, "the player limit the named backend server reported in the last status ping",
             (player, name) -> { ServerStatus.Status status = ServerStatus.get(name); return status == null ? "" : String.valueOf(status.max()); })
-            .withExample("message: \"Survival holds %proxy_server_max:survival% players\""),
+            .withExample("message: \"Survival holds %proxy_server_max:survival% players\"").called("Player limit of a server", "100"),
          Entry.parameterised("proxy_server_online", Scope.PROXY, "players on the named backend server, written %proxy_server_online:lobby%",
-            (player, name) -> this.proxy().getServer(name).map(ProxyIntegration::online).orElse(UNKNOWN)).withExample("message: \"Lobby: %proxy_server_online:lobby% players\""),
+            (player, name) -> this.proxy().getServer(name).map(ProxyIntegration::online).orElse(UNKNOWN)).withExample("message: \"Lobby: %proxy_server_online:lobby% players\"").called("Players on one server", "42"),
          new Entry("proxy_client_brand", Scope.PLAYER, "the player's client brand, for example vanilla or fabric",
-            player -> clean(player.getClientBrand())).withExample("message: \"You play with %proxy_client_brand%\""),
+            player -> clean(player.getClientBrand())).withExample("message: \"You play with %proxy_client_brand%\"").called("Their client", "fabric"),
          new Entry("proxy_client_version", Scope.PLAYER, "the newest Minecraft version the player's protocol covers",
-            player -> clean(player.getProtocolVersion().getMostRecentSupportedVersion())).withExample("message: \"Your client speaks %proxy_client_version%\""),
+            player -> clean(player.getProtocolVersion().getMostRecentSupportedVersion())).withExample("message: \"Your client speaks %proxy_client_version%\"").called("Their Minecraft version", "1.21.4"),
          new Entry("proxy_protocol", Scope.PLAYER, "the player's protocol number",
-            player -> String.valueOf(player.getProtocolVersion().getProtocol())).withExample("message: \"Protocol %proxy_protocol%\""),
+            player -> String.valueOf(player.getProtocolVersion().getProtocol())).withExample("message: \"Protocol %proxy_protocol%\"").called("Their protocol number", "769"),
          new Entry("proxy_virtual_host", Scope.PLAYER, "the host name the player typed to connect",
-            player -> virtualHost(player)).withExample("message: \"You joined through %proxy_virtual_host%\""),
+            player -> virtualHost(player)).withExample("message: \"You joined through %proxy_virtual_host%\"").called("The address they joined with", "play.example.com"),
          new Entry("proxy_online_mode", Scope.PLAYER, "true when the player signed in with a Mojang/Microsoft account, false for an offline-mode player",
-            player -> String.valueOf(player.isOnlineMode())).withExample("message: \"Premium account: %proxy_online_mode%\""),
+            player -> String.valueOf(player.isOnlineMode())).withExample("message: \"Premium account: %proxy_online_mode%\"").called("Whether their account is premium", "true"),
          new Entry("proxy_view_distance", Scope.PLAYER, "the view distance set in the player's client, in chunks",
-            player -> String.valueOf(player.getPlayerSettings().getViewDistance())).withExample("message: \"Your view distance is %proxy_view_distance%\""),
+            player -> String.valueOf(player.getPlayerSettings().getViewDistance())).withExample("message: \"Your view distance is %proxy_view_distance%\"").called("Their view distance", "12"),
          new Entry("proxy_main_hand", Scope.PLAYER, "the player's main hand: left or right",
-            player -> player.getPlayerSettings().getMainHand().name().toLowerCase(java.util.Locale.ROOT)).withExample("message: \"Main hand: %proxy_main_hand%\""),
+            player -> player.getPlayerSettings().getMainHand().name().toLowerCase(java.util.Locale.ROOT)).withExample("message: \"Main hand: %proxy_main_hand%\"").called("Their main hand", "right"),
          new Entry("proxy_chat_mode", Scope.PLAYER, "the player's chat setting: shown, commands_only or hidden",
-            player -> player.getPlayerSettings().getChatMode().name().toLowerCase(java.util.Locale.ROOT)).withExample("message: \"Chat: %proxy_chat_mode%\""),
+            player -> player.getPlayerSettings().getChatMode().name().toLowerCase(java.util.Locale.ROOT)).withExample("message: \"Chat: %proxy_chat_mode%\"").called("Their chat setting", "shown"),
          new Entry("proxy_mods", Scope.PLAYER, "the mod ids a Forge client reported, separated by commas; empty for other clients",
             player -> player.getModInfo().map(info -> String.join(", ", info.getMods().stream().map(com.velocitypowered.api.util.ModInfo.Mod::getId).toList())).orElse(""))
-            .withExample("message: \"Mods: %proxy_mods%\"")
+            .withExample("message: \"Mods: %proxy_mods%\"").called("Their mods (Forge)", "jei, journeymap")
       );
    }
 

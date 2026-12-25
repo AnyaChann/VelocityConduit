@@ -71,7 +71,9 @@ public final class ReferenceCatalog {
    private static List<Map<String, Object>> fields(List<FieldSpec> specs) {
       List<Map<String, Object>> list = new ArrayList<>();
       for (FieldSpec field : specs) {
-         list.add(field(field.key(), field.required(), field.kind().name(), field.help()));
+         Map<String, Object> one = field(field.key(), field.required(), field.kind().name(), field.help());
+         one.put("formatted", field.formatted());
+         list.add(one);
       }
 
       return list;
@@ -214,6 +216,10 @@ public final class ReferenceCatalog {
          item.put("id", value.name());
          item.put("token", "%" + value.name() + "%");
          item.put("group", value.group().name().toLowerCase(Locale.ROOT));
+         item.put("label", value.label());
+         item.put("sample", value.sample());
+         item.put("withoutPlayer", com.bachcter.velocityconduit.actions.ActionSlotRegistry.PROXY_TRIGGER_VARIABLES.stream().anyMatch(one -> one.name.equals(value.name()))
+            || value.group() == com.bachcter.velocityconduit.actions.RunValues.Group.FAILURE);
          item.put("description", value.description());
          List<String> events = new ArrayList<>();
          if (value.group() == com.bachcter.velocityconduit.actions.RunValues.Group.EVENT) {
@@ -232,6 +238,12 @@ public final class ReferenceCatalog {
       return list;
    }
 
+   /** M40c: under which heading the Insert list shows a placeholder: the player, the network, or neither (more). */
+   private static String topic(PlaceholderRegistry.Entry entry) {
+      if (Set.of("time", "date", "datetime", "random").contains(entry.name())) return "more";
+      return entry.scope() == PlaceholderRegistry.Scope.PROXY || entry.name().equals("server_online_players") ? "network" : "player";
+   }
+
    private static List<Map<String, Object>> placeholders(RegistrySet set, Function<String, Optional<IntegrationReport>> view) {
       List<Map<String, Object>> list = new ArrayList<>();
       for (PlaceholderRegistry.Entry entry : set.placeholders().all()) {
@@ -239,6 +251,9 @@ public final class ReferenceCatalog {
          item.put("id", entry.name());
          item.put("token", "%" + entry.name() + (entry.parameterised() ? ":<argument>" : "") + "%");
          item.put("scope", entry.scope().name().toLowerCase(Locale.ROOT));
+         item.put("topic", topic(entry));
+         item.put("label", entry.label());
+         item.put("sample", entry.sample());
          item.put("description", entry.description());
          item.put("parameterised", entry.parameterised());
          needs(item, entry.requires(), view);

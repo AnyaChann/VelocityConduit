@@ -202,16 +202,16 @@ async function run(id, port) {
     await hook("console");
     await open("triggers", "on-join");
     await press("#definition-show");
-    await page.waitForSelector(".show-pop .show-person");
+    await page.waitForSelector(".popover .show-person");
     function pop() {
       return page.evaluate(function () {
-        var p = document.querySelector(".show-pop"), r = p.getBoundingClientRect(), rows = Array.from(p.querySelectorAll(".show-person"));
+        var p = document.querySelector(".popover"), r = p.getBoundingClientRect(), rows = Array.from(p.querySelectorAll(".show-person"));
         return { rows: rows.map(function (b) { return b.title; }), servers: rows.every(function (b) { return b.children.length === 2 && b.children[1].textContent; }), find: !!p.querySelector("#show-find"), rest: (p.querySelector(".show-rest") || {}).textContent || "", height: Math.round(r.height * 10) / 10,
           inside: r.left >= 0 && r.top >= 0 && r.right <= document.body.clientWidth + 1 && r.bottom <= innerHeight + 1, tall: rows.length ? rows[0].offsetHeight : 0 };
       });
     }
     var who = await pop();
-    bad = await faults(".show-pop", true);
+    bad = await faults(".popover", true);
     say(!bad.length && who.inside && who.servers && who.tall >= (how.touch ? 40 : 32), "the list of who can see it is whole and in place", [bad, who]);
     await picture("who");
     if (how.env) {
@@ -238,21 +238,21 @@ async function run(id, port) {
     }
     say((await hook("calls")).calls.pop() === "show triggers/on-join to " + alex, "and nobody else");
     await press("#definition-show");
-    await page.waitForSelector(".show-pop");
+    await page.waitForSelector(".popover");
     say((await pop()).rows[0] === alex && await page.locator(".show-person.is-on").count() === 1, "the next time they come first", await pop());
     await page.keyboard.press("Escape");
-    say(await page.locator(".show-pop").count() === 0 && await focus() === "definition-show" && await panel() !== null, "Escape closes the list alone", await focus());
+    say(await page.locator(".popover").count() === 0 && await focus() === "definition-show" && await panel() !== null, "Escape closes the list alone", await focus());
     await press("#definition-show");
-    await page.waitForSelector(".show-pop");
+    await page.waitForSelector(".popover");
     await press("#definition-show");
-    say(await page.locator(".show-pop").count() === 0, "a second press closes it too");
+    say(await page.locator(".popover").count() === 0, "a second press closes it too");
     if (await panel()) await press("#show-close");
 
     // ---- nobody online ----
     await hook("nobody");
     await press("#definition-show");
-    await page.waitForSelector(".show-pop");
-    say((await page.locator(".show-pop").innerText()).trim() === await words("ui.show.nobody"), "with nobody online it says what to do first");
+    await page.waitForSelector(".popover");
+    say((await page.locator(".popover").innerText()).trim() === await words("ui.show.nobody"), "with nobody online it says what to do first");
     await page.keyboard.press("Escape");
 
     // ---- after Save ----
@@ -263,7 +263,7 @@ async function run(id, port) {
     say(!bad.length && await focus() === "saved-show", "the panel after Save offers it first", [bad, await focus()]);
     await picture("saved");
     await press("#saved-show");
-    await page.waitForSelector(".show-pop .show-person");
+    await page.waitForSelector(".popover .show-person");
     var over = await page.evaluate(function () { var b = document.querySelector(".show-person").getBoundingClientRect(); return document.elementFromPoint(b.left + 20, b.top + b.height / 2).closest(".show-person") !== null; });
     say(over && await page.locator("#saved-overlay").count() === 1, "who sees it is asked above that panel");
     await page.waitForTimeout(1500);
