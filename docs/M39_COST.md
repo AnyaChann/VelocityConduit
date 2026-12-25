@@ -47,6 +47,38 @@ Only those who are needed are in memory. Measured without a proxy, in a process 
 | What a join asks and changes | under 0.1 ms; 99 % under 0.3 ms | the same |
 | Saving 100 changed players, for which nobody waits | 3 to 4 ms; 99 % under 60 ms | the same |
 
+## 300 players at once
+
+300 real connections on a proxy with `-Xmx512M`, each a small client that joins, stays and reads its chat. The database
+knows 100,000 players from before, and 100 triggers are on: 10 send a line on every join if a condition holds, 10 wait
+until something is true for a player, 10 send reminders, and 70 wait for something that does not happen here. Three
+rounds of each kind, in turn. Each cell is the middle value, with the lowest and the highest; the differences were taken
+before rounding.
+
+| | Without | With | Difference |
+|---|---|---|---|
+| Memory for data with nobody on | 13.4 MB (13.4 to 13.4) | 16.7 MB (16.7 to 16.8) | 3.4 MB |
+| with all 300 on | 16.8 MB (16.7 to 16.8) | 23.3 MB (23.3 to 23.3) | 6.5 MB |
+| after they have left | 14.2 MB (14.2 to 14.2) | 20.3 MB (20.3 to 21.1) | 6.1 MB |
+| after they came and left once more | 14.4 MB (14.4 to 14.5) | 20.6 MB (20.6 to 21.4) | 6.2 MB |
+| Memory for classes and compiled code | 45.9 MB (45.8 to 46.0) | 56.8 MB (56.7 to 57.4) | 10.9 MB |
+| CPU time in 10 seconds with all 300 on | 375 ms (328 to 422) | 171 ms (109 to 235) | too small to tell apart |
+| CPU time for 300 joins right after a start | 11.1 s (10.5 to 11.5) | 16.2 s (15.8 to 17.1) | 5.2 s |
+| CPU time for 300 joins once Java has warmed up | 6.2 s (5.5 to 6.3) | 8.0 s (7.7 to 9.6) | 1.8 s |
+
+- **Joining:** each join spent 1.6 ms in VelocityConduit right after a start (95 % under 5.5 ms) and 0.7 ms later (95 %
+  under 1.3 ms), with ten triggers that all run. All 300 were on after 12.3 seconds with the plugin and 11.3 without it.
+  Most of that is the pace of the clients, which run on the same laptop and have ten more lines each to read.
+- **Reminders:** ten that are due for everybody in the same second reach the last player within 0.1 s. In 20 seconds,
+  12,000 such lines took 1.5 s of CPU time. The smallest plugin that can send them needs 1.1 s.
+- **Nothing lost, nothing twice:** every player got each line once and with their own name, on every join and in 18,000
+  lines of reminders.
+- **Leaving:** about 3 MB stay in memory once everybody has left, and a second visit of all 300 added 0.3 MB. The list of
+  recent runs, which ends at 5,000 lines, is 2 to 3 MB when it is full.
+- **Weditor**, open on a trigger with all 300 players to choose from: 3 MB more for data, 3 MB for classes, and 0.1 s of CPU
+  time in 10 seconds.
+- **The first start** with this version moved the 100,000 players from `state.json` into the database, with the same 512 MB.
+
 ## From an empty proxy to the first welcome
 
 A person runs one command, opens the link, presses **Add**, chooses *First-join welcome*, answers three questions and
@@ -55,17 +87,19 @@ the next new player is greeted. How long a person needs is not known yet: that i
 
 ## Not measured
 
-- Memory while Weditor is open, and with hundreds of players online at once.
+- More than 300 real connections. With 1,000 simulated players, the look at the triggers every second takes 0.9 ms.
 - Actions that wait for something else, such as moving a player or running another plugin's command.
 - Other Java versions, Linux and Velocity 4.
 
 ## Measuring again
 
-With nothing else busy on the machine (about four minutes):
+With nothing else busy on the machine:
 
 ```bash
 mvn clean package
-NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs cost
+NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs cost     # about four minutes
+NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs crowd    # 300 players, about seven minutes
 ```
 
-`presets` prints the time of the script in the third part. Set `VC_COST_STARTS=1` for a quick look.
+`presets` prints the time of the script that adds the first welcome. Set `VC_COST_STARTS=1` or `VC_CROWD_ROUNDS=1` for a
+quick look. `crowd` needs playwright as well, and a laptop must not go to sleep while it runs.

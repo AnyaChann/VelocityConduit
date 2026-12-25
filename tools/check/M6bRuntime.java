@@ -154,7 +154,15 @@ public class M6bRuntime {
       tick(skipped, utc(5, 21, 29, 0));
       tick(skipped, utc(5, 21, 32, 0));
       tick(skipped, utc(5, 21, 33, 0));
-      M1Runtime.expect("schedule: a minute that no tick saw (proxy stalled) is not made up for");
+      M1Runtime.expect("schedule: a minute that no tick saw (the proxy was busy) is made up for once, a few minutes later", "t=0 console:ran s schedule");
+
+      TriggerManager stalled = newManager(dir, "stalled");
+      apply(stalled, triggers(sched("s", "UTC", "\"21:30\"")));
+      start("lobby");
+      tick(stalled, utc(5, 21, 29, 0));
+      tick(stalled, utc(5, 21, 36, 0));
+      tick(stalled, utc(5, 21, 37, 0));
+      M1Runtime.expect("schedule: and no longer after more than five");
    }
 
    private static void weekdaysInAZone(Path dir) throws Exception {

@@ -64,6 +64,7 @@ Measured on a laptop, with and without the plugin:
 - **Start-up:** 0.9 seconds more. **Memory:** about 11 MB more, however many players have ever joined.
 - **A join:** 0.1 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
 - **With nobody online:** no difference we could measure.
+- **With 300 players online:** about 17 MB more memory, and no difference in CPU time that we could measure while nothing runs.
 
 [How this was measured, and what was not](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/M39_COST.md)
 

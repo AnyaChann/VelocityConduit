@@ -1,7 +1,8 @@
 # M40 — Easy to start, deep to explore: Scope
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
-M40f and approved the mockup, with one addition: an *Overview* page. M40f is being built first, beginning with `state.json`.
+M40f and approved the mockup, with one addition: an *Overview* page. M40f is built (2026-12-25, not released yet). Next comes
+the *Overview* page in the mockup, then the stages in the order of section 10.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -117,25 +118,26 @@ many players. This holds for every stage above, and part of it is work of its ow
 **How busy:** 1,000 players online on 40 servers, 100,000 players who have ever joined, 100 triggers, and a proxy with
 512 MB of memory. Each new part says what it costs at that size.
 
-**Measured on 2026-12-25**, with simulated players on the code of 1.10.1, Java 25 and `-Xmx512M`, on the laptop of
-[what VelocityConduit costs](M39_COST.md):
+**Built on 2026-12-25**, all but the two lines below that belong to M40b and M40e. Measured with simulated players, Java 25
+and `-Xmx512M`, on the laptop of [what VelocityConduit costs](M39_COST.md):
 
-| What | Today |
-|---|---|
-| The look at the triggers every second (10 `conditions_met`, 10 `interval`) | 0.9 ms with 1,000 players, 3.4 ms with 2,000. Good |
-| All 10 `interval` triggers due for everyone in the same second | 0.2 s with 1,000 players, 0.5 s with 2,000. Nothing keeps the next look from starting while one still runs. When two overlap, some players get the message twice |
-| Writing `state.json` | The whole file, about every two seconds while people join and leave. With 50,000 known players: 21 MB, 0.5 s and 210 MB of garbage each time. With 100,000: 41 MB, 1 s and 430 MB |
-| Reading `state.json` at the start | Good up to 150,000 known players, with nothing else in memory; a real proxy has less room. With 200,000 the memory runs out, **the file is taken for a damaged one and put aside, and every player counts as new** |
-| Recent runs | 500 lines for all triggers together. One reminder sent to 600 players pushes every other trigger out |
-| Choosing a player in Weditor, to test a condition | 1,240 rows in one list, and no way to search |
-| Names offered while typing a command | Every online player, whatever was typed |
+| What | 1.10.1 | Now |
+|---|---|---|
+| The look at the triggers every second (10 `conditions_met`, 10 `interval`) | 0.9 ms with 1,000 players, 3.4 ms with 2,000. Good | The same |
+| All 10 `interval` triggers due for everyone in the same second | 0.2 s with 1,000 players, 0.5 s with 2,000. Nothing keeps the next look from starting while one still runs. When two overlap, some players get the message twice | The next look waits, and nobody gets a message twice |
+| Saving the players | The whole of `state.json`, about every two seconds while people join and leave. With 50,000 known players: 21 MB, 0.5 s and 210 MB of garbage each time. With 100,000: 41 MB, 1 s and 430 MB | Only those who changed: 100 of them in 3 to 4 ms, whatever the number of known players |
+| Reading the players at the start | Good up to 150,000 known players, with nothing else in memory; a real proxy has less room. With 200,000 the memory runs out, **the file is taken for a damaged one and put aside, and every player counts as new** | 0.05 s with 100,000 known players, 0.2 s with 500,000, and 5 to 8 MB of memory with either |
+| Recent runs | 500 lines for all triggers together. One reminder sent to 600 players pushes every other trigger out | 5,000 lines, 2 to 3 MB when they are used up. Then the trigger with the most lines gives up its oldest |
+| Choosing a player in Weditor, to test a condition | 1,240 rows in one list, and no way to search | 50 rows, and a field to search all of them |
+| Names offered while typing a command | Every online player, whatever was typed | At most 50, those that begin with what was typed |
 
 **What the plugin does**
 
-- **State (built 2026-12-25):** the players are in a SQLite database, `state.db`, and `state.json` stays beside it as a
-  copy for older versions. See [below](#the-players-state).
-- **The look every second** never starts while the one before still runs. A late one runs once.
-- **Recent runs:** each trigger keeps its own latest lines, so a busy one cannot push out a quiet one.
+- **State:** the players are in a SQLite database, `state.db`, and `state.json` stays beside it as a copy for older
+  versions. See [below](#the-players-state).
+- **The look every second** never starts while the one before still runs. A late one runs once. A trigger that hangs, usually
+  in another plugin's placeholder, is named in the log and left to itself, and the others go on.
+- **Recent runs:** a busy trigger cannot push out a quiet one.
 - **Names while typing:** only those that begin with what was typed, at most 50.
 - **Sending players on (M40e):** when a server with 300 players stops, each target is asked once whether it answers, not
   once for every player. Players on their way count, so they spread over the lobbies instead of all choosing the same one.
@@ -194,17 +196,35 @@ The owner's next step on the same day: what the plugin keeps for itself in hidde
 - Where the database cannot be used, the same notes are in `.internal/notes.json` until it can.
 - **Proof:** `M40NotesCheck`, part of the suite. It fails for each of eight versions with one safeguard taken out.
 
-**What Weditor shows**
+### What Weditor shows
 
-- **One control for every list that can be long**, players and servers alike: a field to type in, the first few rows, and
-  how many more there are. It draws a handful of rows whatever the number.
-- **Nothing moves by itself.** A panel keeps its place and height while someone types, and never lies over its own button.
-  A page that is drawn again after saving to the draft keeps its scroll position, its focus and the open panel.
-- A long name is cut with "…" and never pushes anything aside.
+- **One control for every list that can be long**, players, servers, events and kinds of conditions alike. From 13 entries
+  on, an open list has a field to type in; capitals and accents make no difference. It draws 50 rows whatever the number,
+  and says how many more there are. The mockup drew eight: too few to look through 35 events or 40 servers.
+- **Nothing moves by itself.** A list keeps its place and height while someone types, and never lies over its own button.
+  A long name is cut with "…" and never pushes anything aside.
+- **A page that is drawn again waits for the person using it.** Weditor saves each change to the draft at once and then
+  draws the page again. It now waits while a list is open or a condition is being typed. Everywhere else the text, the
+  caret and the focus stay as they are.
 
-**Proof:** a check with 1,000 simulated players in the regular suite, with a limit for every line of the table; a run with
-300 connections at once on a real proxy, published in [what VelocityConduit costs](M39_COST.md), which lists it as not
-measured; and the browser checks with 1,240 players and 40 servers.
+The third point was not so before M40. These faults of 1.10.1 were seen while the lists were built, and are gone:
+
+| What someone did | What happened |
+|---|---|
+| changed a condition and went straight on to the text of an action | everything typed was lost |
+| typed on in the value of the next condition | it was cut off after about half a second |
+| opened a list straight from a changed text | what was chosen in it was lost |
+| added a condition and changed another setting before filling it in | the new condition was gone |
+| went on with **Tab**, or saved with **Ctrl+S** | the focus was back at the top of the page |
+| typed something and went straight to another definition | the question "Discard unsaved input?", although it was being saved |
+| left within half a second after a save | the saved text was offered again as unsaved |
+| typed a setting of a trigger with a space at its end, as phone keyboards do | "Typed here, not in the draft yet" stayed on the field, although it was saved |
+| cleared a field of a command on a slow connection and opened another command | the first command's form was drawn on the second one's page, and what was typed there went to the first |
+
+**Proof:** `M40PlayersCheck` with 1,000 simulated players and `M20HistoryCheck`, part of the suite; `web-m40-acceptance.cjs`
+with 1,240 players on 40 servers, at four sizes from a small phone to a laptop at 150 %; and a run with 300 real
+connections, 100 triggers and 100,000 known players on a proxy with 512 MB, published in
+[what VelocityConduit costs](M39_COST.md#300-players-at-once).
 
 ## 10. Decisions
 

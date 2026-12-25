@@ -27,7 +27,8 @@
 //             "left the network" message that keeps quiet about a hidden player
 //   tab       M38c: TAB from Modrinth: this plugin's placeholders in TAB's header, also after /tab reload
 //   state     M40f: the players' state through an upgrade and back: 1.10.1 as released, this build, killed in between,
-//             1.10.1 again, this build again; nobody gets a once-only trigger twice or is new a second time
+//             1.10.1 again, this build again; nobody gets a once-only trigger twice or is new a second time. The hidden
+//             files 1.10.1 kept are taken over too: an edited language file and an emptied folder stay as they are
 //   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
 //             the next new player is greeted; also needs playwright, with its Chromium
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
@@ -37,13 +38,17 @@
 //             cost-probe): start-up time and memory with and without it, CPU while nobody is on, and the time a join
 //             takes with 0, 10 and 100 triggers. A measurement: run it with nothing else busy. VC_COST_STARTS says how
 //             many starts of each kind (default 5)
+//   crowd     M40f: 300 players at once, 100 triggers, 100,000 players known from before and 512 MB: memory and CPU with and
+//             without the plugin, reminders for everyone, Weditor open with the list of players, and everybody leaving.
+//             A measurement too, and it needs playwright. VC_CROWD_PLAYERS (default 300), VC_CROWD_ROUNDS of each kind
+//             (default 3)
 //
 // Not part of run.sh / run.ps1 or CI: it downloads Velocity, NanoLimbo and the plugins (checksums verified; LuckPerms
 // downloads its own libraries on its first start) and opens local ports.
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -66,7 +71,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'pictures', 'cost'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -244,7 +249,7 @@ function start(name, cwd, args, logFile, stopCommand = 'end') {
   return proc;
 }
 
-const startProxy = (log) => start('Velocity', PROXY, ['-Xmx768M', '-Dterminal.jline=false', '-Dterminal.ansi=false', '-jar', 'velocity.jar'], log);
+const startProxy = (log, heap = '768M') => start('Velocity', PROXY, [`-Xmx${heap}`, '-Dterminal.jline=false', '-Dterminal.ansi=false', '-jar', 'velocity.jar'], log);
 const DONE = /Done \(/;
 const READY = /VelocityConduit (\S+) is ready with (\d+) triggers/;
 
@@ -288,12 +293,13 @@ function zipEntry(zipFile, name) {
 }
 
 /** A NanoLimbo in `dir` on `port`, with its own defaults otherwise (and without epoll, for Windows). */
-async function limbo(dir, port, label) {
+async function limbo(dir, port, label, players = 100) {
   fs.mkdirSync(dir, { recursive: true });
   const jar = path.join(dir, 'NanoLimbo.jar');
   fs.copyFileSync(await download(LIMBO_URL, path.join(CACHE, 'NanoLimbo-1.14.0.jar'), LIMBO_SHA256), jar);
   const s = zipEntry(jar, 'settings.yml').toString('utf8')
     .replace(/^ {2}port: \d+/m, `  port: ${port}`)
+    .replace(/^maxPlayers: \d+/m, `maxPlayers: ${players}`)
     .replace(/^ {2}transportType: \w+/m, '  transportType: NIO');
   fs.writeFileSync(path.join(dir, 'settings.yml'), s);
   const proc = start(`NanoLimbo (${label})`, dir, ['-jar', 'NanoLimbo.jar'], `limbo-${label}.log`, 'stop');
@@ -1242,6 +1248,8 @@ async function stateScenario(plugin, procs) {
   const files = () => fs.readdirSync(internal).filter((name) => name.startsWith('state') || name === 'native').sort().join(' ');
   const copy = () => JSON.parse(fs.readFileSync(path.join(internal, 'state.json'), 'utf8'));
   const names = () => Object.values(copy().players).map((player) => player.name).sort().join(' ');
+  const hidden = () => fs.readdirSync(DATA, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => /(^|\/)\.[^/]+$/.test(name)).sort().join(' ');
+  const language = (name) => fs.readFileSync(path.join(DATA, 'lang', name), 'utf8').replace(/\r\n/g, '\n');
   const [anna, ben, cleo] = ['A', 'B', 'C'].map((letter) => letter + BOT);
 
   const run = async (label, jar, log) => {
@@ -1266,12 +1274,21 @@ async function stateScenario(plugin, procs) {
   await joins('1.10.1, second visit', anna, 'every');
   await proxy.stop();
   check(files() === 'state.json' && names() === anna, '1.10.1 leaves the player in state.json', files());
+  // what its owner did meanwhile: a language file edited, and the last file of commands/ deleted in Weditor, which leaves a mark
+  const translated = language('vi.yml').replace('language: "Ngôn ngữ"', 'language: "Tiếng của tôi"');
+  fs.writeFileSync(path.join(DATA, 'lang', 'vi.yml'), translated);
+  fs.rmSync(path.join(DATA, 'commands', 'default.yaml'));
+  fs.writeFileSync(path.join(DATA, 'commands', '.editor-no-default-seed'), 'intentional-empty\n');
+  check(hidden() === '.internal .internal/.editor-owned-sources commands/.editor-no-default-seed lang/.bundled-hashes' && translated.includes('Tiếng của tôi'), '1.10.1 keeps its notes in hidden files', hidden());
 
   proxy = await run('this build', plugin.jar, 'state-2-taken-over.log');
   check(/1 player moved from state\.json into state\.db/.test(proxy.text), 'this build moves the player into the database and says so');
   const warned = /WARNING: .*SqliteLibrary/.test(proxy.text);
   console.log(`   Java ${warned ? 'warns' : 'does not warn'} about the native library on Velocity ${VELOCITY_VERSION}`);
   check(!warned || VELOCITY_VERSION.startsWith('3.'), 'Velocity 4 lets the native library run without a warning from Java');
+  check(hidden() === '.internal' && !fs.readdirSync(path.join(DATA, 'commands')).length, 'the hidden files are gone, and the folder that was emptied stays empty', `${hidden()} | ${fs.readdirSync(path.join(DATA, 'commands')).join(' ')}`);
+  const shippedEnglish = fs.readFileSync(path.join(PROJECT, 'src', 'main', 'resources', 'lang', 'en.yml'), 'utf8').replace(/\r\n/g, '\n');
+  check(language('vi.yml') === translated && language('en.yml') === shippedEnglish, 'the edited language file is left alone, the other one is brought up to date');
   await joins('after the upgrade', anna, 'every');
   await joins('after the upgrade, a new player', ben, isNew);
   await sleep(3000); // changes are saved two seconds later
@@ -1301,7 +1318,8 @@ async function stateScenario(plugin, procs) {
   for (const player of [anna, ben, cleo]) await joins(`this build again, ${player[0]}`, player, 'every');
   quiet(proxy, 'this build again');
   await proxy.stop();
-  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}`, 'one database, one copy, nothing left over', files());
+  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}` && hidden() === '.internal', 'one database, one copy, nothing left over', `${files()} | ${hidden()}`);
+  check(language('vi.yml') === translated && language('en.yml') === shippedEnglish, 'and the language files are as they were', fs.readdirSync(path.join(DATA, 'lang')).join(' '));
   check(fs.readdirSync(path.join(internal, 'native')).length === 1, 'the native library was unpacked once', fs.readdirSync(path.join(internal, 'native')).join(' '));
 }
 
@@ -1600,6 +1618,22 @@ function costProbeJar(velocity) {
   return jar;
 }
 
+/** What the measuring plugin answers, as numbers by name. */
+async function askProbe(proxy, what) {
+  const from = proxy.mark();
+  proxy.send(`costprobe ${what}`);
+  const line = await proxy.waitFor(new RegExp(`PROBE ${what} ([^\\r\\n]+)`), 20000, from);
+  if (!line) throw new Error(`the probe did not answer '${what}'`);
+  return Object.fromEntries(line[1].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
+}
+
+/** The CPU time the proxy needs in so many seconds, in ms. */
+async function cpuDuring(proxy, seconds) {
+  const before = await askProbe(proxy, 'cpu');
+  await sleep(seconds * 1000);
+  return (await askProbe(proxy, 'cpu')).ms - before.ms;
+}
+
 const middle = (numbers) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
 const spread = (numbers) => `${middle(numbers)} (${Math.min(...numbers)} to ${Math.max(...numbers)})`;
 
@@ -1611,13 +1645,6 @@ async function costScenario(plugin, procs) {
   const own = path.join(PROXY, 'plugins', path.basename(plugin.jar));
   const aside = path.join(RUN, path.basename(plugin.jar));
   fs.copyFileSync(own, aside);
-  const ask = async (proxy, what) => {
-    const from = proxy.mark();
-    proxy.send(`costprobe ${what}`);
-    const line = await proxy.waitFor(new RegExp(`PROBE ${what} ([^\\r\\n]+)`), 20000, from);
-    if (!line) throw new Error(`the probe did not answer '${what}'`);
-    return Object.fromEntries(line[1].split(' ').map((pair) => pair.split('=')).map(([k, v]) => [k, Number(v)]));
-  };
 
   // start-up, memory and idle CPU: with and without in turn, so that a busy moment does not favour one of them
   const IDLE_SECONDS = 10;
@@ -1632,11 +1659,8 @@ async function costScenario(plugin, procs) {
       const start = await proxy.waitFor(/PROBE start ms=(\d+)/, 60000);
       if (!start || !(await proxy.waitFor(DONE, 60000))) throw new Error(`the proxy ${kind} the plugin did not start`);
       await sleep(3000);
-      const memory = await ask(proxy, 'memory');
-      const before = await ask(proxy, 'cpu');
-      await sleep(IDLE_SECONDS * 1000);
-      const after = await ask(proxy, 'cpu');
-      seen[kind].push({ start: Number(start[1]), heap: memory.heapKb, code: memory.codeKb, idle: after.ms - before.ms });
+      const memory = await askProbe(proxy, 'memory');
+      seen[kind].push({ start: Number(start[1]), heap: memory.heapKb, code: memory.codeKb, idle: await cpuDuring(proxy, IDLE_SECONDS) });
       await proxy.stop();
     }
   }
@@ -1667,7 +1691,7 @@ async function costScenario(plugin, procs) {
     return told;
   };
   await join(20);
-  const cold = await ask(proxy, 'joins');
+  const cold = await askProbe(proxy, 'joins');
   console.log(`COST the first joins after a start, 10 triggers: first ${cold.firstUs} us, middle of ${cold.n} ${cold.medianUs} us`);
   const use = async (count) => {
     fs.writeFileSync(file, triggers(count));
@@ -1676,11 +1700,11 @@ async function costScenario(plugin, procs) {
   };
   await use(100);
   await join(100); // from here on the JVM has compiled what a trigger uses
-  await ask(proxy, 'joins');
+  await askProbe(proxy, 'joins');
   for (const count of [0, 10, 100]) {
     await use(count);
     const told = await join(100);
-    const joins = await ask(proxy, 'joins');
+    const joins = await askProbe(proxy, 'joins');
     console.log(`COST a join with ${count} triggers that all run: middle ${joins.medianUs} us, 95 % under ${joins.p95Us} us, longest ${joins.maxUs} us (${joins.n} joins)`);
     check(joins.n === 100 && told === 100 * count, `${count} triggers: 100 joins measured, and every trigger ran for each`, `${joins.n} joins, ${told} messages`);
   }
@@ -1696,6 +1720,220 @@ function quietVisit(username) {
     bot.once('login', () => setTimeout(() => bot.quit(), 700));
     bot.on('end', () => resolve(told));
   });
+}
+
+// ---- scenario: a crowd (M40f) --------------------------------------------------------------------------------------------
+
+const CROWD = Number(process.env.VC_CROWD_PLAYERS || 300);
+const CROWD_KNOWN = 100000;
+
+/**
+ * 100 triggers: ten that speak at a join, ten that wait until their conditions are true (one of them speaks), ten timers,
+ * and seventy that nothing here sets off.
+ */
+function crowdTriggers(every) {
+  const lines = ['triggers:'];
+  const add = (name, count, when) => {
+    for (let i = 0; i < count; i++) {
+      lines.push(`  crowd-${name}-${i}:`, ...when(i).map((line) => '    ' + line), '    actions:', '      - type: message', `        message: "<gray>crowd ${name} ${i} for %player_name%, one of %proxy_total_players%"`);
+    }
+  };
+  add('join', 10, () => ['on: join', 'conditions:', '  - server: lobby']);
+  add('true', 10, (i) => ['on: conditions_met', 'conditions:', `  - server: ${i ? 'arena' : 'lobby'}`]);
+  add('timer', 10, () => ['on: interval', `every: ${every}`]);
+  add('other', 70, () => ['on: server_switch', 'to: arena']);
+  return lines.join('\n') + '\n';
+}
+
+/** state.json as 1.10.1 leaves it, with players who were here before. */
+function crowdKnown() {
+  const players = {};
+  for (let i = 0; i < CROWD_KNOWN; i++) {
+    const id = digest('md5', `known ${i}`);
+    players[id.replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-3$3-8$4-$5')] = { first: 1700000000000 + i, last: 1790000000000 + i, name: `Known${i}`, triggers: { 'crowd-join-0': { count: 1 + i % 9, last: 1790000000000 + i } } };
+  }
+  return JSON.stringify({ version: 2, players });
+}
+
+/**
+ * A player without a game: joins, answers keep-alives and reads the chat. 300 mineflayer bots would not fit. `heard` has
+ * for each of the triggers' lines when it came; `mistaken` counts the lines that were meant for somebody else.
+ */
+function crowdPlayer(username) {
+  const { createClient } = require('minecraft-protocol');
+  const { simplify } = require('prismarine-nbt');
+  const words = (part) => (typeof part === 'string' ? part : Array.isArray(part) ? part.map(words).join('') : (part.text || part[''] || '') + words(part.extra || ''));
+  const player = { username, joined: false, gone: '', heard: {}, mistaken: 0 };
+  const client = createClient({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version: BOT_VERSION, hideErrors: true });
+  client.on('login', () => { player.joined = true; });
+  client.on('system_chat', (packet) => {
+    const line = /^crowd (\w+ \d+) for (\w+), one of \d+$/.exec(words(simplify(packet.content)));
+    if (!line) return;
+    if (line[2] !== username) player.mistaken++;
+    (player.heard[line[1]] = player.heard[line[1]] || []).push(Date.now());
+  });
+  const gone = (why) => { player.gone = player.gone || why; };
+  for (const packet of ['disconnect', 'kick_disconnect']) client.on(packet, (p) => gone(JSON.stringify(p.reason)));
+  client.on('error', (e) => gone(String(e && e.message || e)));
+  client.on('end', (why) => gone(String(why || 'closed')));
+  player.leave = () => client.end('leaving');
+  return player;
+}
+
+async function crowdScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: SURVIVAL_PORT });
+  const config = path.join(DATA, 'config.yaml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  const probe = costProbeJar(path.join(PROXY, 'velocity.jar'));
+  fs.copyFileSync(probe, path.join(PROXY, 'plugins', path.basename(probe)));
+  const own = path.join(PROXY, 'plugins', path.basename(plugin.jar));
+  const aside = path.join(RUN, path.basename(plugin.jar));
+  fs.copyFileSync(own, aside);
+  fs.rmSync(path.join(DATA, 'triggers', 'default.yaml'));
+  const file = path.join(DATA, 'triggers', 'crowd.yml');
+  fs.writeFileSync(file, crowdTriggers('30m'));
+  // the players of years: as 1.10.1 left them, so the first start moves them into the database
+  for (const name of fs.readdirSync(path.join(DATA, '.internal'))) if (name.startsWith('state')) fs.rmSync(path.join(DATA, '.internal', name));
+  fs.writeFileSync(path.join(DATA, '.internal', 'state.json'), crowdKnown());
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby', -1));
+
+  const QUIET_SECONDS = 10;
+  const rounds = Number(process.env.VC_CROWD_ROUNDS || 3);
+  const names = Array.from({ length: CROWD }, (_, i) => `${BOT.slice(0, 8)}_${i}`);
+  const seen = { without: [], with: [] };
+  const wrong = (players, right) => players.filter((one) => !right(one)).slice(0, 3).map((one) => `${one.username}: ${one.gone || JSON.stringify(one.heard).slice(0, 300)}`).join('; ');
+  for (let round = 0; round < rounds; round++) {
+    for (const kind of round % 2 ? ['with', 'without'] : ['without', 'with']) {
+      const label = `round ${round + 1}, ${kind} the plugin`;
+      fs.rmSync(own, { force: true });
+      if (kind === 'with') fs.copyFileSync(aside, own);
+      const proxy = startProxy(`proxy-crowd-${round + 1}-${kind}.log`, '512M');
+      procs.push(proxy);
+      if (!(await proxy.waitFor(DONE, 120000))) throw new Error(`the proxy ${kind} the plugin did not start`);
+      if (kind === 'with' && !round) check(new RegExp(`${CROWD_KNOWN} players moved from state\\.json into state\\.db`).test(proxy.text.replace(/(\d)[,.](\d)/g, '$1$2')), `the first start moves ${CROWD_KNOWN} players into the database, with 512 MB`);
+      await sleep(2000);
+      const empty = await askProbe(proxy, 'memory');
+
+      const here = (one) => one.joined && !one.gone;
+      const told = (one) => Object.keys(one.heard).sort().join() === [...Array.from({ length: 10 }, (_, i) => `join ${i}`), 'true 0'].join() && Object.values(one.heard).every((at) => at.length === 1) && !one.mistaken;
+      const everybody = async (when) => {
+        const before = await askProbe(proxy, 'cpu');
+        const began = Date.now();
+        const players = [];
+        for (const name of names) {
+          players.push(crowdPlayer(name));
+          if (players.length % 50 === 0) await sleep(50); // Windows refuses more than 200 that knock in the same moment
+        }
+        await waitUntil(() => players.every((one) => one.joined || one.gone), 60000);
+        const took = Date.now() - began;
+        await sleep(4000);
+        const cpu = (await askProbe(proxy, 'cpu')).ms - before.ms;
+        check(players.every(here), `${label}, ${when}: all ${CROWD} are on, ${(took / 1000).toFixed(1)} s after the first one knocked`, wrong(players, here));
+        if (kind === 'with') check(players.every(told), `${label}, ${when}: each of them got the ten lines of a join and the one of a condition, once and with their own name`, wrong(players, told));
+        return { players, took, cpu, joins: await askProbe(proxy, 'joins') };
+      };
+      const leave = async (players) => {
+        check(players.every(here), `${label}: and all of them stayed`, wrong(players, here));
+        players.forEach((player) => player.leave());
+        await sleep(3000);
+        return (await askProbe(proxy, 'memory')).heapKb;
+      };
+
+      // everybody at once, as after a restart of the proxy; later the same again, when Java has compiled what it needs
+      const first = await everybody('just after the start');
+      const memory = await askProbe(proxy, 'memory');
+      await sleep(3000);
+      const quiet = await cpuDuring(proxy, QUIET_SECONDS);
+      if (kind === 'with' && round === rounds - 1) await crowdExtras(proxy, first.players, file, chromium, QUIET_SECONDS);
+      const left = await leave(first.players);
+      const second = await everybody('once more');
+      seen[kind].push({ empty: empty.heapKb, heap: memory.heapKb, code: memory.codeKb, quiet, left, again: await leave(second.players), took: first.took, cold: first.cpu, warm: second.cpu,
+        join: first.joins.medianUs, slow: first.joins.p95Us, join2: second.joins.medianUs, slow2: second.joins.p95Us });
+      const errors = proxy.text.slice(proxy.text.search(DONE)).split('\n').filter((line) => /Exception|\bERROR\b|\bat com\.bachcter|^\[\S+ WARN\]/.test(line));
+      check(!errors.length, `${label}: nothing to complain about in the log`, errors.slice(0, 3).join(' | '));
+      await proxy.stop();
+    }
+  }
+  const column = (kind, what) => seen[kind].map((one) => one[what]);
+  for (const [what, name] of [['empty', 'heap with nobody on, KB'], ['heap', `heap with ${CROWD} on, KB`], ['left', 'heap after they left, KB'], ['again', 'heap after they came and left again, KB'], ['code', 'classes and compiled code, KB'], ['took', `until all ${CROWD} are on, ms`],
+    ['cold', `CPU for ${CROWD} joins just after the start, ms`], ['join', 'a join at that moment, middle, us'], ['slow', 'a join at that moment, 95 % under, us'],
+    ['warm', `CPU when the ${CROWD} come back, ms`], ['join2', 'a join at that moment, middle, us'], ['slow2', 'a join at that moment, 95 % under, us'], ['quiet', `CPU in ${QUIET_SECONDS} seconds with ${CROWD} on, ms`]]) {
+    console.log(`COST ${name}: without ${spread(column('without', what))}, with ${spread(column('with', what))}, difference of the middles ${middle(column('with', what)) - middle(column('without', what))}`);
+  }
+  check(seen.with.length === rounds && seen.without.length === rounds, `measured ${rounds} times with and without the plugin`);
+  const kept = seen.with.map((one) => one.again - one.left);
+  check(kept.every((kb) => kb < 1024), `players who left are forgotten: a second visit of all ${CROWD} leaves no more behind than the first`, `${kept.join(', ')} KB more`);
+}
+
+/** With everybody on: reminders for all of them, and Weditor open. */
+async function crowdExtras(proxy, players, file, chromium, seconds) {
+  const use = async (every) => {
+    fs.writeFileSync(file, crowdTriggers(every));
+    proxy.send('velocityconduit reload');
+    await sleep(2000);
+  };
+  // ten timers, all due for everyone in the same second, every five seconds: the first ten seconds warm up
+  await use('5s');
+  await sleep(10000);
+  const reminders = await cpuDuring(proxy, 20);
+  await use('30m');
+  // the same lines, sent by the smallest plugin there is
+  const tell = setInterval(() => proxy.send('costprobe tell 10'), 5000);
+  const bare = await cpuDuring(proxy, 20);
+  clearInterval(tell);
+  const memory = await askProbe(proxy, 'memory');
+  const timers = Array.from({ length: 10 }, (_, i) => `timer ${i}`);
+  const regular = (one) => timers.every((timer) => {
+    const at = one.heard[timer] || [];
+    return at.length >= 5 && at.length <= 7 && at.slice(1).every((time, i) => time - at[i] > 3500 && time - at[i] < 6500);
+  }) && !one.mistaken;
+  const lines = players.reduce((sum, one) => sum + timers.reduce((all, timer) => all + (one.heard[timer] || []).length, 0), 0);
+  check(players.every(regular), `ten reminders every five seconds reach everybody, none twice (${lines} lines)`, players.filter((one) => !regular(one)).slice(0, 2).map((one) => JSON.stringify(one.heard).slice(0, 300)).join('; '));
+  const took = (timer) => { const at = players.map((one) => (one.heard[timer] || [])[3] || 0); return Math.max(...at) - Math.min(...at); };
+  const probed = players.reduce((sum, one) => sum + Object.entries(one.heard).reduce((all, [name, at]) => all + (name.startsWith('probe') ? at.length : 0), 0), 0);
+  console.log(`COST ten reminders for ${CROWD} players, four times in 20 seconds: ${reminders} ms of CPU; the ten for everyone arrive within ${Math.max(...timers.map(took))} ms; ${probed} such lines from the smallest plugin: ${bare} ms; ${memory.heapKb} KB in use afterwards`);
+
+  const from = proxy.mark();
+  proxy.send('velocityconduit weditor');
+  const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+  if (!link) throw new Error('the console gave no link to Weditor');
+  const browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en' })).newPage();
+    const faults = [];
+    page.on('pageerror', (e) => faults.push(String(e)));
+    page.setDefaultTimeout(15000);
+    await page.goto(link[1]);
+    await page.waitForSelector('#workspace:not(.hidden)');
+    await page.evaluate(() => navShowDefinitions('triggers', 'crowd-true-0'));
+    await page.waitForSelector('#trigger-field-conditions', { state: 'attached' });
+    await page.evaluate(() => { for (let fold = document.getElementById('trigger-field-conditions').closest('details'); fold; fold = fold.parentNode.closest('details')) fold.open = true; });
+    const who = 'select[id^="condition-test-player-"]';
+    await page.waitForFunction(([selector, many]) => { const select = document.querySelector(selector); return select && select.options.length === many; }, [who, CROWD]);
+    await page.click('[id^="condition-test-player-"][id$="-control"]');
+    const drawn = await page.locator('.select-options .select-option').count();
+    const chosen = players[CROWD - 1].username;
+    await page.keyboard.type(chosen);
+    await page.keyboard.press('Enter');
+    await page.locator('.condition-test-run').first().click();
+    await page.waitForFunction((name) => { const said = document.querySelector('.trigger-condition-test-result'); return said && said.textContent.includes(name); }, chosen);
+    check(drawn === Math.min(50, CROWD) && !faults.length, `Weditor offers all ${CROWD} players, draws ${drawn}, and tests a condition for the last one, found by typing`, faults.join('; '));
+    await page.screenshot({ path: path.join(RUN, 'weditor-crowd.png') });
+    await sleep(3000);
+    const open = await askProbe(proxy, 'memory');
+    await sleep(2000);
+    console.log(`COST Weditor open with ${CROWD} on: ${open.heapKb - memory.heapKb} KB more in use, ${open.codeKb - memory.codeKb} KB of classes; CPU in ${seconds} seconds ${await cpuDuring(proxy, seconds)} ms`);
+  } finally {
+    await browser.close();
+  }
 }
 
 // ---- the run ------------------------------------------------------------------------------------------------------------
@@ -1740,6 +1978,8 @@ function quietVisit(username) {
       await picturesScenario(plugin, procs);
     } else if (SCENARIO === 'cost') {
       await costScenario(plugin, procs);
+    } else if (SCENARIO === 'crowd') {
+      await crowdScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

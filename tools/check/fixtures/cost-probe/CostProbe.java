@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 
 /**
  * M39c: a plugin of its own that measures, from inside the proxy, what the others cost. The `cost` scenario of
@@ -22,7 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * event first and last, so the time between the two is what the plugins in between took, without the network.
  *
  * <p>Console: {@code costprobe memory} (after a full collection), {@code costprobe cpu}, {@code costprobe joins} (prints
- * the joins since the last call and forgets them). Each answers with one line that starts with PROBE.
+ * the joins since the last call and forgets them), {@code costprobe tell 10} (ten lines to everybody, as the smallest plugin
+ * would send them). Each answers with one line that starts with PROBE.
  */
 public final class CostProbe {
    private final ProxyServer proxy;
@@ -47,6 +49,7 @@ public final class CostProbe {
             case "memory" -> memory();
             case "cpu" -> say("cpu ms=" + ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime() / 1_000_000L);
             case "joins" -> this.joins();
+            case "tell" -> this.tell(Integer.parseInt(invocation.arguments()[1]));
             default -> say("unknown");
          }
       });
@@ -65,6 +68,16 @@ public final class CostProbe {
       }
 
       say("memory heapKb=" + ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed() / 1024 + " codeKb=" + code / 1024);
+   }
+
+   private void tell(int lines) {
+      for (Player player : this.proxy.getAllPlayers()) {
+         for (int i = 0; i < lines; i++) {
+            player.sendMessage(MiniMessage.miniMessage().deserialize("<gray>crowd probe " + i + " for " + player.getUsername() + ", one of " + this.proxy.getPlayerCount()));
+         }
+      }
+
+      say("tell lines=" + lines * this.proxy.getPlayerCount());
    }
 
    private void joins() {

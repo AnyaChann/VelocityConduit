@@ -77,7 +77,7 @@ public final class ConfigMigrationCheck {
    }
 
    private static void placement() throws Exception {
-      String old = Files.readString(Path.of("tools/check/fixtures/config-history/1.3.1.yaml"), StandardCharsets.UTF_8);
+      String old = Files.readString(Path.of("tools/check/fixtures/config-history/1.3.1.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
       String text = ConfigMigrator.migrate(old, bundled).text();
       int insecure = text.indexOf("allow-insecure-http: false");
       int relay = text.indexOf("    relay:");
