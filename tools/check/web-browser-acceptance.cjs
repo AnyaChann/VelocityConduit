@@ -58,6 +58,8 @@ function waitForServer(done, attempts) {
 }
 
 const results = [];
+// A plain address opens the Overview (web-overview-acceptance.cjs); this one opens the commands.
+const COMMANDS = '#vc-workspace=' + encodeURIComponent('{"kind":"commands"}');
 // M36d: on a phone an open definition covers the list; its bar goes back to it before a row can be clicked
 async function toList(pg) {
   if (await pg.locator('#detail-back').isVisible().catch(() => false)) { await pg.click('#detail-back'); await pg.waitForTimeout(500); }
@@ -79,7 +81,7 @@ waitForServer(function () { (async () => {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
-  await page.goto(base + '/dev-login');
+  await page.goto(base + '/dev-login' + COMMANDS);
   await page.waitForSelector('#list li, #list .item, #list button', { timeout: 8000 }).catch(() => {});
 
   // The mock's commands/default.yaml and triggers/default.yaml are the longer example files of the releases up to 1.9.1,
@@ -392,7 +394,7 @@ waitForServer(function () { (async () => {
   await page.click('#help-tab');
   await page.waitForSelector('#wiki-article h2');
   check(await page.locator('#help-tab').innerText() === 'Wiki' && await page.evaluate(() => document.documentElement.lang) === 'en', 'the shell starts in English and names the Wiki tab');
-  check(await page.locator('#wiki-article h2').first().innerText() === 'Overview and getting started', 'the Wiki opens on its overview page');
+  check(await page.locator('#wiki-article h2').first().innerText() === 'First steps', 'the Wiki opens on its first page');
   check(await page.locator('.wiki-nav-item').count() >= 15 && await page.locator('.wiki-nav .badge:has-text("Coming later")').count() === 0, 'the index lists every page, and none is still coming later (M17c)');
   await page.screenshot({ path: out + '/06-wiki.png' });
   const axeWiki = await violations('wiki');
@@ -532,7 +534,7 @@ waitForServer(function () { (async () => {
     const lctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const lp = await lctx.newPage();
     lp.on('pageerror', e => errors.push(String(e)));
-    await lp.goto(base + '/dev-login');
+    await lp.goto(base + '/dev-login' + COMMANDS);
     await lp.waitForSelector('#workspace:not(.hidden)');
     const tabs = [['commands', '.tab[data-kind="commands"]'], ['triggers', '.tab[data-kind="triggers"]'], ['configs', '#configs-tab'], ['backups', '#backups-tab'], ['wiki', '#help-tab']];
     // Scrolled to the very end, where the open screen ends and where the bars fixed to the bottom of the window (the
@@ -694,7 +696,7 @@ waitForServer(function () { (async () => {
         check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
           'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.tiles));
         check(row.count === 6 && row.even && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row));
-        check(row.order.join() === 'configs-tab,backups-tab,commands,triggers,checkup-tab,help-tab',
+        check(row.order.join() === 'overview-tab,configs-tab,commands,triggers,backups-tab,help-tab',
           'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.order));
       }
       await lp.evaluate(() => document.styleSheets[0].deleteRule(0));
@@ -798,7 +800,7 @@ waitForServer(function () { (async () => {
     const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const tp = await tctx.newPage();
     tp.on('pageerror', e => errors.push(String(e)));
-    await tp.goto(base + '/dev-login');
+    await tp.goto(base + '/dev-login' + COMMANDS);
     await tp.waitForSelector('#workspace:not(.hidden) .explorer-collapse-toggle');
     const tips = () => tp.evaluate(() => ({
       resizer: document.getElementById('explorer-resizer').title,
@@ -847,7 +849,7 @@ waitForServer(function () { (async () => {
     const kctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const kp = await kctx.newPage();
     kp.on('pageerror', e => errors.push(String(e)));
-    await kp.goto(base + '/dev-login');
+    await kp.goto(base + '/dev-login' + COMMANDS);
     await kp.waitForSelector('#workspace:not(.hidden)');
     await kp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
     await kp.evaluate(() => api('/api/commands/broadcast/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }));
@@ -897,7 +899,7 @@ waitForServer(function () { (async () => {
     const sctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const sp = await sctx.newPage();
     sp.on('pageerror', e => errors.push(String(e)));
-    await sp.goto(base + '/dev-login');
+    await sp.goto(base + '/dev-login' + COMMANDS);
     await sp.waitForSelector('#workspace:not(.hidden)');
     await sp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
     await sp.evaluate(() => loadSession());
@@ -1017,7 +1019,7 @@ waitForServer(function () { (async () => {
     const nctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const np = await nctx.newPage();
     np.on('pageerror', e => errors.push(String(e)));
-    await np.goto(base + '/dev-login');
+    await np.goto(base + '/dev-login' + COMMANDS);
     await np.waitForSelector('#workspace:not(.hidden)');
     const tier = await np.evaluate(() => {
       const rail = document.querySelector('.nav-rail');
@@ -1038,7 +1040,7 @@ waitForServer(function () { (async () => {
     await np.click('.tab[data-kind="triggers"]');
     await np.waitForTimeout(150);
     check(await np.evaluate(() => document.querySelector('.tab[data-kind="triggers"]').getAttribute('aria-current')) === 'true', 'clicking an icon-only item still switches aria-current');
-    // Tab order: focus starts before the rail and reaches all seven items (Check-up and About included) before the search field.
+    // Tab order: focus starts before the rail and reaches all seven items (Overview first, About last) before the search field.
     await np.evaluate(() => document.querySelector('.locale-select').focus());
     const order = [];
     // (the top bar holds the theme button too, so a few more presses than there are rail items)
@@ -1049,8 +1051,8 @@ waitForServer(function () { (async () => {
         return a && (a.closest('.nav-rail') ? a.dataset.kind || a.id : a.id || a.tagName);
       }));
     }
-    const railOrder = order.filter(id => ['commands', 'triggers', 'checkup-tab', 'configs-tab', 'backups-tab', 'help-tab', 'about-tab'].includes(id));
-    check(railOrder.length === 7, 'all seven rail items are reachable by keyboard in document order', JSON.stringify(order));
+    const railOrder = order.filter(id => ['overview-tab', 'commands', 'triggers', 'configs-tab', 'backups-tab', 'help-tab', 'about-tab'].includes(id));
+    check(railOrder.join() === 'overview-tab,commands,triggers,configs-tab,backups-tab,help-tab,about-tab', 'all seven rail items are reachable by keyboard in document order', JSON.stringify(order));
     await np.evaluate(axeSource);
     const axeRes = await np.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
     check(axeRes.violations.length === 0, 'axe: no WCAG A/AA violation on the icon-only rail', axeRes.violations.map(v => v.id + ' ' + v.nodes[0].target.join(' ')).join(' ; '));
@@ -1069,7 +1071,7 @@ waitForServer(function () { (async () => {
     dp.on('pageerror', e => errors.push(String(e)));
     let reviewFetches = 0;
     dp.on('request', req => { if (req.url().indexOf('/api/draft/review') >= 0) reviewFetches++; });
-    await dp.goto(base + '/dev-login');
+    await dp.goto(base + '/dev-login' + COMMANDS);
     await dp.waitForSelector('#workspace:not(.hidden)');
     await dp.click('.tab[data-kind="commands"]');
     await dp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
@@ -1156,7 +1158,7 @@ waitForServer(function () { (async () => {
     hp.on('pageerror', e => errors.push(String(e)));
     let historyFetches = 0;
     hp.on('request', req => { if (req.url().indexOf('/api/history') >= 0) historyFetches++; });
-    await hp.goto(base + '/dev-login');
+    await hp.goto(base + '/dev-login' + COMMANDS);
     await hp.waitForSelector('#workspace:not(.hidden)');
     await hp.click('.tab[data-kind="triggers"]');
     const openTrigger = async name => {
@@ -1233,7 +1235,7 @@ waitForServer(function () { (async () => {
       if (/\/api\/triggers\/[^/]+\/dryrun$/.test(req.url())) dryRunBodies.push(req.postDataJSON());
       if (/\/api\/triggers\/[^/]+\/reset$/.test(req.url())) resetBodies.push(req.postDataJSON());
     });
-    await mp.goto(base + '/dev-login');
+    await mp.goto(base + '/dev-login' + COMMANDS);
     await mp.waitForSelector('#workspace:not(.hidden)');
     await mp.click('.tab[data-kind="triggers"]');
     await toList(mp);
@@ -1351,7 +1353,7 @@ waitForServer(function () { (async () => {
     const rctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const rp = await rctx.newPage();
     rp.on('pageerror', e => errors.push(String(e)));
-    await rp.goto(base + '/dev-login?role=viewer');
+    await rp.goto(base + '/dev-login?role=viewer' + COMMANDS);
     await rp.waitForSelector('#workspace:not(.hidden)');
     await rp.click('.tab[data-kind="triggers"]');
     await toList(rp);
@@ -1378,7 +1380,7 @@ waitForServer(function () { (async () => {
     cp.on('pageerror', e => errors.push(String(e)));
     const sent = [];
     cp.on('request', req => { if (/\/api\/commands\/[^/]+\/dryrun$/.test(req.url())) sent.push(req.postDataJSON()); });
-    await cp.goto(base + '/dev-login');
+    await cp.goto(base + '/dev-login' + COMMANDS);
     await cp.waitForSelector('#workspace:not(.hidden)');
     await toList(cp);
     await cp.locator('#list').getByText('welcome', { exact: true }).first().click();
@@ -1438,7 +1440,7 @@ waitForServer(function () { (async () => {
       return ap.evaluate(async sel => await axe.run(document.querySelector(sel), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }), selector);
     };
     const axeText = result => result.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; ');
-    await ap.goto(base + '/dev-login');
+    await ap.goto(base + '/dev-login' + COMMANDS);
     await ap.waitForSelector('#workspace:not(.hidden)');
     await ap.click('.tab[data-kind="triggers"]');
     await toList(ap);
@@ -1501,7 +1503,7 @@ waitForServer(function () { (async () => {
     const bctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: scheme });
     const bp = await bctx.newPage();
     bp.on('pageerror', e => errors.push(String(e)));
-    await bp.goto(base + '/dev-login');
+    await bp.goto(base + '/dev-login' + COMMANDS);
     await bp.waitForSelector('#workspace:not(.hidden)');
     await bp.click('#backups-tab');
     await bp.locator('.backup-file').first().click();
@@ -1549,7 +1551,7 @@ waitForServer(function () { (async () => {
     const nctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', isMobile: width < 500, hasTouch: width < 500 });
     const np = await nctx.newPage();
     np.on('pageerror', e => errors.push(String(e)));
-    await np.goto(base + '/dev-login');
+    await np.goto(base + '/dev-login' + COMMANDS);
     await np.waitForSelector('#workspace:not(.hidden)');
     await np.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
     await np.evaluate(() => loadSession());
@@ -1606,7 +1608,7 @@ waitForServer(function () { (async () => {
       && visited.slice(1).every(v => v.back !== null),
       'at ' + width + 'px each screen opened is a new history entry, and the Back button shows once there is a screen to go back to',
       JSON.stringify(visited.map(v => [v.route, v.depth, v.back])));
-    check(visited[2].back === (width <= 820 ? 'Back to Commands' : 'Back to Commands / welcome') && visited[6].back === 'Back to Wiki / Overview and getting started' && visited[9].back === 'Back to Backups',
+    check(visited[2].back === (width <= 820 ? 'Back to Commands' : 'Back to Commands / welcome') && visited[6].back === 'Back to Wiki / First steps' && visited[9].back === 'Back to Backups',
       'at ' + width + 'px the Back button says where it goes', JSON.stringify([visited[2].back, visited[6].back, visited[9].back]));
     // Back through all of them, then Forward again.
     const backs = [];
@@ -1672,7 +1674,7 @@ waitForServer(function () { (async () => {
     const fctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const fp = await fctx.newPage();
     fp.on('pageerror', e => errors.push(String(e)));
-    await fp.goto(base + '/dev-login');
+    await fp.goto(base + '/dev-login' + COMMANDS);
     await fp.waitForSelector('#workspace:not(.hidden)');
     const formAt = async explorerWidth => {
       if (explorerWidth) await fp.evaluate(w => setExplorerWidth(w, false), explorerWidth);
@@ -1723,7 +1725,7 @@ waitForServer(function () { (async () => {
     pp.on('pageerror', e => errors.push(String(e)));
     const posts = [];
     pp.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/')) posts.push({ url: r.url(), body: r.postData() || '' }); });
-    await pp.goto(base + '/dev-login');
+    await pp.goto(base + '/dev-login' + COMMANDS);
     await pp.waitForSelector('#workspace:not(.hidden)');
     await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
 
@@ -1794,7 +1796,7 @@ waitForServer(function () { (async () => {
     await actx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
     const ap = await actx.newPage();
     ap.on('pageerror', e => errors.push(String(e)));
-    await ap.goto(base + '/dev-login');
+    await ap.goto(base + '/dev-login' + COMMANDS);
     await ap.waitForSelector('#workspace:not(.hidden)');
     const version = (/String VERSION = "([^"]+)"/.exec(fs.readFileSync(path.join(root, 'src/main/java/com/bachcter/velocityconduit/VelocityConduit.java'), 'utf8')) || [])[1];
     await ap.click('#about-tab');
@@ -1854,7 +1856,7 @@ waitForServer(function () { (async () => {
     check(differ.length === 0 && mark === canonical, 'the favicon (Weditor, public Wiki, relay), the relay page logo and the brand mark are docs/images/logo.svg',
       JSON.stringify({ differ, mark: mark === canonical }));
     const lp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await lp.goto(base + '/dev-login');
+    await lp.goto(base + '/dev-login' + COMMANDS);
     await lp.waitForSelector('#workspace:not(.hidden)');
     const shown = await lp.evaluate(() => {
       const icon = document.querySelector('link[rel="icon"]');
@@ -1872,7 +1874,7 @@ waitForServer(function () { (async () => {
     const fctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const fp = await fctx.newPage();
     fp.on('pageerror', e => errors.push(String(e)));
-    await fp.goto(base + '/dev-login');
+    await fp.goto(base + '/dev-login' + COMMANDS);
     await fp.waitForSelector('#workspace:not(.hidden)');
     check(await fp.locator('#wiki-float-toggle').isVisible() && await fp.locator('#wiki-float').count() === 0,
       'M29: the top bar offers the floating Wiki once signed in; the window is not built until it is opened');
@@ -1971,7 +1973,7 @@ waitForServer(function () { (async () => {
     const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce', isMobile: true, hasTouch: true });
     const pp = await pctx.newPage();
     pp.on('pageerror', e => errors.push(String(e)));
-    await pp.goto(base + '/dev-login');
+    await pp.goto(base + '/dev-login' + COMMANDS);
     await pp.waitForSelector('#workspace:not(.hidden)');
     await pp.click('#wiki-float-toggle');
     await pp.waitForSelector('#wiki-float:not(.hidden) #wiki-article h2', { timeout: 8000 });
@@ -1990,7 +1992,7 @@ waitForServer(function () { (async () => {
     const nctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const np = await nctx.newPage();
     np.on('pageerror', e => errors.push(String(e)));
-    await np.goto(base + '/dev-login');
+    await np.goto(base + '/dev-login' + COMMANDS);
     await np.waitForSelector('#workspace:not(.hidden)');
     const decided = await np.evaluate(() => [
       ['http:', '203.0.113.5'], ['http:', '192.168.1.10'], ['http:', 'mypc.local'], ['https:', 'editor.example.test'],
@@ -2020,7 +2022,7 @@ waitForServer(function () { (async () => {
     const bg = () => lp.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
     const themeState = () => lp.evaluate(() => ({ attr: document.documentElement.getAttribute('data-theme'), stored: localStorage.getItem('vc-weditor-theme'),
       choice: document.getElementById('theme-toggle').getAttribute('data-theme-choice'), label: document.getElementById('theme-toggle').getAttribute('aria-label') }));
-    await lp.goto(base + '/dev-login');
+    await lp.goto(base + '/dev-login' + COMMANDS);
     await lp.waitForSelector('#workspace:not(.hidden)');
     const autoLight = await bg();
     let s = await themeState();
@@ -2088,7 +2090,7 @@ waitForServer(function () { (async () => {
     const wctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const wp = await wctx.newPage();
     wp.on('pageerror', e => errors.push(String(e)));
-    await wp.goto(base + '/dev-login');
+    await wp.goto(base + '/dev-login' + COMMANDS);
     await wp.waitForSelector('#workspace:not(.hidden)');
     await wp.click('#help-tab');
     // The words in a cell wrap, so on a wide screen no column is pushed out of view; on a phone two columns always fit, and
@@ -2130,7 +2132,7 @@ waitForServer(function () { (async () => {
     const ectx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const ep = await ectx.newPage();
     ep.on('pageerror', e => errors.push(String(e)));
-    await ep.goto(base + '/dev-login');
+    await ep.goto(base + '/dev-login' + COMMANDS);
     await ep.waitForSelector('#workspace:not(.hidden)');
     await ep.waitForSelector('#list .explorer-file-toggle');
     const openFiles = () => ep.locator('#list .explorer-file-toggle[aria-expanded="true"]').count();
@@ -2260,7 +2262,7 @@ waitForServer(function () { (async () => {
     const gctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const gp = await gctx.newPage();
     gp.on('pageerror', e => errors.push(String(e)));
-    await gp.goto(base + '/dev-login');
+    await gp.goto(base + '/dev-login' + COMMANDS);
     await gp.waitForSelector('#workspace:not(.hidden)');
     await gp.click('.tab[data-kind="triggers"]');
     await toList(gp);
@@ -2521,7 +2523,7 @@ waitForServer(function () { (async () => {
     const mctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const mp = await mctx.newPage();
     mp.on('pageerror', e => errors.push(String(e)));
-    await mp.goto(base + '/dev-login');
+    await mp.goto(base + '/dev-login' + COMMANDS);
     await mp.waitForSelector('#workspace:not(.hidden)');
     await mp.click('.tab[data-kind="commands"]');
     const stage = async (def, path, body) => {
@@ -2654,7 +2656,7 @@ waitForServer(function () { (async () => {
     const pctx = await browser.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 1, reducedMotion: 'reduce', hasTouch: true, isMobile: true });
     const pp = await pctx.newPage();
     pp.on('pageerror', e => errors.push(String(e)));
-    await pp.goto(base + '/dev-login');
+    await pp.goto(base + '/dev-login' + COMMANDS);
     await pp.waitForSelector('#workspace:not(.hidden)');
     await pp.evaluate(async () => {
       const shown = state.kind;
@@ -2716,7 +2718,7 @@ waitForServer(function () { (async () => {
     const ep = await ectx.newPage();
     ep.setDefaultTimeout(8000);
     ep.on('pageerror', e => errors.push(String(e)));
-    await ep.goto(base + '/dev-login');
+    await ep.goto(base + '/dev-login' + COMMANDS);
     await ep.waitForSelector('#workspace:not(.hidden)');
     await ep.waitForSelector('#list .row-name');
     const clean = pg => pg.evaluate(async () => {
@@ -2915,7 +2917,7 @@ waitForServer(function () { (async () => {
     const vp = await vctx.newPage();
     vp.setDefaultTimeout(8000);
     vp.on('pageerror', e => errors.push(String(e)));
-    await vp.goto(base + '/dev-login?role=viewer');
+    await vp.goto(base + '/dev-login?role=viewer' + COMMANDS);
     await vp.waitForSelector('#workspace:not(.hidden)');
     await vp.waitForSelector('#list .row-name');
     const plain = [];
@@ -2934,7 +2936,7 @@ waitForServer(function () { (async () => {
     const tp = await tctx.newPage();
     tp.setDefaultTimeout(8000);
     tp.on('pageerror', e => errors.push(String(e)));
-    await tp.goto(base + '/dev-login');
+    await tp.goto(base + '/dev-login' + COMMANDS);
     await tp.waitForSelector('#workspace:not(.hidden)');
     await clean(tp);
     await openIt(tp, 'commands', 'reload_all');
@@ -2990,7 +2992,7 @@ waitForServer(function () { (async () => {
     const gp = await gctx.newPage();
     gp.setDefaultTimeout(8000);
     gp.on('pageerror', e => errors.push(String(e)));
-    await gp.goto(base + '/dev-login');
+    await gp.goto(base + '/dev-login' + COMMANDS);
     await gp.waitForSelector('#workspace:not(.hidden)');
     const clock = await gp.evaluate(() => {
       const time = document.getElementById('session-clock-time'), picker = document.querySelector('.locale-picker'), shown = time.textContent;
@@ -3027,7 +3029,7 @@ waitForServer(function () { (async () => {
     await sp.waitForSelector('#gate:not(.hidden), #workspace:not(.hidden)');
     const signIn = await sp.evaluate(() => ({ gutter: getComputedStyle(document.documentElement).scrollbarGutter, bar: Math.round(document.querySelector('.topbar').getBoundingClientRect().right), wide: innerWidth }));
     check(signIn.gutter === 'auto' && signIn.bar === signIn.wide, 'M36: the sign-in page keeps no empty lane for a scrollbar', JSON.stringify(signIn));
-    await sp.goto(base + '/dev-login');
+    await sp.goto(base + '/dev-login' + COMMANDS);
     await sp.waitForSelector('#workspace:not(.hidden)');
     await sp.waitForSelector('#list .row-name');
     await sp.evaluate(async () => {

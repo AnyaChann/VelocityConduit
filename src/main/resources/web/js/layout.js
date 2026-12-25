@@ -32,7 +32,7 @@ function syncDetailScreen() {
   var columns = document.querySelector(".columns");
   if (columns) columns.classList.toggle("has-open", !!state.selected);
   // the top bar's own Back arrow would be a second way back on the same screen; the bar says where it goes
-  document.documentElement.classList.toggle("vc-definition-open", !!state.selected && !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen && !state.checkupOpen);
+  document.documentElement.classList.toggle("vc-definition-open", !!state.selected && !state.helpOpen && !state.backupsOpen && !state.configsOpen && !state.aboutOpen && !state.overviewOpen);
   var back = document.getElementById("detail-back");
   if (!back) return;
   var list = t(state.kind === "triggers" ? "nav.triggers" : "nav.commands");

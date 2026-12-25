@@ -35,6 +35,8 @@ var RUNS = {
 };
 var wanted = (process.env.VC_M40_RUNS || Object.keys(RUNS).join(",")).split(",");
 var results = [];
+// A plain address opens the Overview (web-overview-acceptance.cjs); this one opens the commands.
+var COMMANDS = "#vc-workspace=" + encodeURIComponent('{"kind":"commands"}');
 
 function check(ok, name, extra) {
   results.push(!!ok);
@@ -137,7 +139,7 @@ async function run(id, port) {
   function saved(field) { return page.evaluate(function (f) { return api("/api/triggers/on-interval").then(function (d) { return triggerFieldValue(d.trigger, f); }); }, field); }
 
   try {
-    await page.goto(base + "/dev-login");
+    await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#workspace:not(.hidden)", { timeout: 10000 });
     // the page allows no inline style, so the rule goes into its own stylesheet
     if (how.font) await page.evaluate(function (font) { document.styleSheets[0].insertRule("* { font-family: " + font + " !important; }", 0); }, how.font);

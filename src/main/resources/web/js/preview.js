@@ -247,7 +247,7 @@ function navigateToDefinition(kind, name) {
   if (kind !== "commands" && kind !== "triggers") return;
   guardUnsaved(function () {
     if (state.helpOpen) hideHelp();
-    if (state.checkupOpen) hideCheckup();
+    if (state.overviewOpen) hideOverview();
     hideReview();
     changeOpenKind(kind);
     state.query = "";

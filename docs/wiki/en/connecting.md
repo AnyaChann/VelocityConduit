@@ -10,7 +10,7 @@
 
 A session ends after 30 idle minutes, or at the 8-hour sign-in limit; the listener closes after 30 minutes without browser activity. A small clock next to the language picker always shows how long is left if you do nothing: it turns amber in the last two minutes and red in the last half minute, and the **+** button beside it adds 15 minutes to the session and to the time before the web editor closes itself (press again to add more, up to one hour ahead). At the 8-hour limit it cannot be extended, so there is no **+** and a banner offers **Sign in again** instead. Any use of the page renews the time. A tab that is hidden does not keep the listener alive; the clock catches up when you return.
 
-When it has ended, the page shows the command to run with a **Copy** button and a box that takes the printed link (or just the token). Paste it and you are signed in again in the same tab, back where you were. Opening the link in a new tab starts at the Commands list instead.
+When it has ended, the page shows the command to run with a **Copy** button and a box that takes the printed link (or just the token). Paste it and you are signed in again in the same tab, back where you were. Opening the link in a new tab starts at the [Overview](editor#overview) instead.
 
 ## Your session
 
@@ -98,5 +98,5 @@ Run `/velocityconduit weditor check` (players also get a **Check** button on `st
 
 ## Related
 
-- [Overview and getting started](overview)
+- [First steps](overview)
 - [Backups and recovery](backups)

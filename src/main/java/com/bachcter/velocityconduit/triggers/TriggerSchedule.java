@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.triggers;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -22,13 +23,39 @@ public record TriggerSchedule(List<LocalTime> times, Set<DayOfWeek> days, ZoneId
       days = Set.copyOf(days);
    }
 
-   /** Whether the minute that contains the given moment is one the schedule names. */
+   /**
+    * Whether the minute that contains the given moment is one the schedule names. When daylight saving time ends, the
+    * minutes of one hour come twice: only the first ones count.
+    */
    public boolean matches(ZonedDateTime moment) {
       ZonedDateTime local = moment.withZoneSameInstant(this.zone);
       if (!this.days.isEmpty() && !this.days.contains(local.getDayOfWeek())) {
          return false;
       }
 
-      return this.times.contains(local.toLocalTime().truncatedTo(ChronoUnit.MINUTES));
+      return this.times.contains(local.toLocalTime().truncatedTo(ChronoUnit.MINUTES)) && local.equals(local.withEarlierOffsetAtOverlap());
+   }
+
+   /**
+    * M40a: when it runs next, after the minute that contains the given moment; null when that is more than two weeks away.
+    * A time that daylight saving time skips does not come on that day.
+    */
+   public ZonedDateTime next(ZonedDateTime moment) {
+      ZonedDateTime now = moment.withZoneSameInstant(this.zone).truncatedTo(ChronoUnit.MINUTES);
+      for (int day = 0; day <= 14; day++) {
+         LocalDate date = now.toLocalDate().plusDays(day);
+         if (!this.days.isEmpty() && !this.days.contains(date.getDayOfWeek())) {
+            continue;
+         }
+
+         for (LocalTime time : this.times) {
+            ZonedDateTime at = ZonedDateTime.of(date, time, this.zone);
+            if (at.toLocalTime().equals(time) && at.isAfter(now)) {
+               return at;
+            }
+         }
+      }
+
+      return null;
    }
 }

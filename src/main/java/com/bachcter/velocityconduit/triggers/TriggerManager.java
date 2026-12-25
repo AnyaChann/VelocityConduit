@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
@@ -342,6 +343,35 @@ public final class TriggerManager {
 
    public TriggerSet current() {
       return this.live.set();
+   }
+
+   /**
+    * M40a: a trigger that the clock starts.
+    *
+    * @param at    when a schedule runs next (epoch milliseconds); 0 for an interval
+    * @param zone  the time zone a schedule is written in; empty for an interval
+    * @param every how often an interval runs; 0 for a schedule
+    */
+   public record Upcoming(String trigger, long at, String zone, long every) {
+   }
+
+   /** The triggers that the clock starts, as seen at a moment: the schedules by when they run next, then the intervals, the shortest first. */
+   public List<Upcoming> upcoming(long now) {
+      ZonedDateTime moment = Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC);
+      List<Upcoming> out = new ArrayList<>();
+      for (Trigger trigger : this.live.set().all()) {
+         if (trigger.schedule() != null) {
+            ZonedDateTime next = trigger.schedule().next(moment);
+            if (next != null) {
+               out.add(new Upcoming(trigger.name(), next.toInstant().toEpochMilli(), trigger.schedule().zone().getId(), 0L));
+            }
+         } else if (trigger.listensToInterval()) {
+            out.add(new Upcoming(trigger.name(), 0L, "", trigger.everyMillis()));
+         }
+      }
+
+      out.sort(java.util.Comparator.<Upcoming>comparingLong(next -> next.at() == 0L ? Long.MAX_VALUE : next.at()).thenComparingLong(Upcoming::every));
+      return out;
    }
 
    /** The chain limits that apply to events arriving now. */
@@ -838,20 +868,22 @@ public final class TriggerManager {
    private void runActions(Trigger trigger, ExecutionContext context) {
       int[] nesting = NESTING.get();
       nesting[0]++;
+      AtomicBoolean failed = new AtomicBoolean();
       try {
          trigger.actions().runWithHandlers(
             context,
-            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onFailure()),
-            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onError())
+            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onFailure(), failed),
+            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onError(), failed)
          );
       } finally {
          nesting[0]--;
       }
    }
 
-   private boolean handleIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue, ActionSequence handler) {
+   /** @param failed whether something failed in this run before */
+   private boolean handleIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue, ActionSequence handler, AtomicBoolean failed) {
       // M20: recorded whether or not the trigger has a handler for it
-      this.recordIssue(trigger, context, issue);
+      this.recordIssue(trigger, context, issue, failed.getAndSet(true));
       if (handler == null) {
          // Keep the legacy ActionSequence fallback logging path when no trigger-local handler exists.
          return false;
@@ -875,7 +907,7 @@ public final class TriggerManager {
    }
 
    /** M20: an action of a running trigger failed or threw. */
-   private void recordIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue) {
+   private void recordIssue(Trigger trigger, ExecutionContext context, ActionSequence.Issue issue, boolean again) {
       try {
          Player player = context == null ? null : context.player();
          // a trigger another trigger started ran on 'chain', even though its context carries the first event's values
@@ -886,7 +918,8 @@ public final class TriggerManager {
             ? Text.of("runtime.history.failed.error", "action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()), "error", errorText(outcome.error()))
             : Text.of("runtime.history.failed.action", "action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()),
                "reason", outcome.text() != null ? outcome.text() : Text.raw(outcome.message() == null ? "" : outcome.message()));
-         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, detail);
+         this.history.record(trigger.name(), player == null ? null : player.getUniqueId(), player == null ? null : player.getUsername(), event,
+            RunHistory.Outcome.FAILED, detail, again);
       } catch (RuntimeException ignored) {
          // never let the history stop the failure handlers
       }
@@ -1241,7 +1274,7 @@ public final class TriggerManager {
             continue;
          }
 
-         // when daylight saving time ends, the same local minute comes twice; the second one does not run it again
+         // a system clock that is set back brings the same minute again; it does not run twice
          LocalDateTime local = moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES);
          if (!local.equals(this.scheduleFired.put(trigger.stateKey(), local))) {
             this.runProxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers);

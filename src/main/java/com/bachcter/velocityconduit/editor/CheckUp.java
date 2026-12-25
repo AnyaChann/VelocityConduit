@@ -4,12 +4,17 @@ import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.triggers.Trigger;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.bachcter.velocityconduit.util.DidYouMean;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -25,6 +30,8 @@ import java.util.TreeSet;
  * proxy does not know, an event or placeholder of a plugin that is not there, a chain whose next trigger is off, two
  * triggers that both greet a new player, and every warning loading gave. It is asked for and never runs by itself, as
  * servers can be registered later. Read-only: it parses what is loaded once more and changes nothing.
+ *
+ * <p>M40a: it also names the triggers whose runs failed lately, with the reason, until they are changed.
  */
 public final class CheckUp {
    /** FAULT: it cannot work as written. HINT: it works, but perhaps not as meant. */
@@ -39,8 +46,12 @@ public final class CheckUp {
     * @param kind the kind of definition, null when it is about no definition
     * @param name the definition, or an empty text
     * @param file the file it is in, such as {@code triggers/default.yaml}
+    * @param at   when it happened (epoch milliseconds), also in the text as {@code time}; 0 for something that is so now
     */
-   public record Finding(Level level, DraftTarget.Kind kind, String name, String file, Text text) {
+   public record Finding(Level level, DraftTarget.Kind kind, String name, String file, Text text, long at) {
+      public Finding(Level level, DraftTarget.Kind kind, String name, String file, Text text) {
+         this(level, kind, name, file, text, 0L);
+      }
    }
 
    /** What was found, faults first, and how many definitions that are switched on were looked at. */
@@ -69,10 +80,15 @@ public final class CheckUp {
       this.registries = registries;
    }
 
-   /** @param servers the names of the servers the proxy knows now */
-   public static Result run(DraftValidator.Context context, Collection<String> servers) {
+   /**
+    * @param servers the names of the servers the proxy knows now
+    * @param runs    what the triggers have done since the start ({@link RunHistory#tallies})
+    * @param now     the time (epoch milliseconds)
+    */
+   public static Result run(DraftValidator.Context context, Collection<String> servers, List<RunHistory.Tally> runs, long now) {
       CheckUp check = new CheckUp(servers, context.registries());
       DraftValidator.Parsed parsed = DraftValidator.parseLoaded(context);
+      check.runs(parsed.triggers().all(), runs, now); // first: this did go wrong, the rest might
       for (Problems.Entry entry : parsed.problems().entries()) {
          check.loading(entry);
       }
@@ -84,6 +100,26 @@ public final class CheckUp {
       List<Finding> sorted = new ArrayList<>(check.found);
       sorted.sort(java.util.Comparator.comparing(Finding::level)); // stable: within a level in the order of the files
       return new Result(List.copyOf(sorted), parsed.commands().size(), parsed.triggers().all().size());
+   }
+
+   /** The triggers whose runs failed, the latest failure first. */
+   private void runs(List<Trigger> loaded, List<RunHistory.Tally> runs, long now) {
+      Map<String, Trigger> byName = new java.util.HashMap<>();
+      loaded.forEach(trigger -> byName.put(trigger.stateKey(), trigger));
+      runs.stream().filter(run -> run.needsLook(now)).sorted(java.util.Comparator.comparingLong(RunHistory.Tally::lastFailed).reversed()).forEach(run -> {
+         Trigger trigger = byName.get(run.trigger().toLowerCase(Locale.ROOT));
+         if (trigger != null) {
+            this.found.add(new Finding(Level.FAULT, DraftTarget.Kind.TRIGGER, trigger.name(), trigger.file(), Text.of("diag.checkUp.runsFailed",
+               "failed", run.failed(), "runs", run.runs(), "time", time(run.lastFailed(), now), "why", run.why() == null ? Text.raw("") : run.why()), run.lastFailed()));
+         }
+      });
+   }
+
+   /** The time by the proxy's clock, with the date when that was another day. */
+   private static String time(long millis, long now) {
+      ZonedDateTime at = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault());
+      boolean today = at.toLocalDate().equals(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate());
+      return DateTimeFormatter.ofPattern(today ? "HH:mm" : "MM-dd HH:mm").format(at);
    }
 
    /** What loading said: {@code file > name[ > part]}. */

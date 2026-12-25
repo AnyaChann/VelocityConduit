@@ -107,8 +107,11 @@ function startHost(relayUrl) {
   check(httpToRelay.every(function (p) { return p === "/" || p === "/loader.js" || p.indexOf("/cdn-cgi/") === 0; }),
     "the relay served only the loader: every other request went through the tunnel", httpToRelay.join(", "));
 
+  await page.waitForSelector("#overview-host .ov-tiles", { timeout: 15000 });
+  check(true, "the Overview comes first (an API call with the session cookie, through the tunnel)");
+  await page.click('.tab[data-kind="commands"]');
   await page.waitForSelector('#list :text("builtin")', { timeout: 15000 });
-  check(true, "the commands are listed (an API call with the session cookie, through the tunnel)");
+  check(true, "the commands are listed");
 
   await page.locator('#list :text("builtin")').first().click();
   await page.waitForSelector("#enabled-toggle", { timeout: 15000 });

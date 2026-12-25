@@ -31,6 +31,9 @@
 //             files 1.10.1 kept are taken over too: an edited language file and an emptied folder stay as they are
 //   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
 //             the next new player is greeted; also needs playwright, with its Chromium
+//   overview  M40a: Weditor's first page on a proxy in use: a player comes, one trigger runs and one fails, and the open
+//             page follows by itself; the failed one is named with its reason, here and by /vc check, until the file is
+//             changed; also needs playwright
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
 //             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
 //             (default: run/pictures); look at them before they replace the ones in docs/images
@@ -48,7 +51,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|pictures|cost|crowd]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -71,7 +74,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1334,8 +1337,8 @@ async function welcomeInWeditor(browser, link, how, name, message) {
   const press = (selector) => (how.touch ? page.tap(selector) : page.click(selector));
   try {
     await page.goto(link);
-    await page.waitForSelector('#preset-add', { timeout: 15000 });
-    await press('#preset-add');
+    await page.waitForSelector('#overview-add', { timeout: 15000 });
+    await press('#overview-add');
     await press('#preset-first-join');
     await page.waitForSelector('.ps-result .import-files');
     await page.fill('#preset-in-name', name);
@@ -1432,6 +1435,127 @@ async function presetsScenario(plugin, procs) {
   check(!again.problem && !again.chat, 'and not a second time', JSON.stringify(again));
   check(fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8') === shipped && fs.readdirSync(triggers).sort().join() === [...before.split(','), 'laptop.yml', 'phone.yml', 'chat.yml'].sort().join(),
     'each made one file of its own, and the shipped file is as it was', fs.readdirSync(triggers).join());
+}
+
+// ---- scenario: the Overview of a proxy in use (M40a) --------------------------------------------------------------------
+
+const OVERVIEW_TRIGGERS = `triggers:
+  ov-hello:
+    on: join
+    actions:
+      - type: message
+        message: "ov hello"
+  ov-send:
+    on: join
+    actions:
+      - delay: 1s
+      - type: connect
+        server: arena
+  ov-nobody:
+    on: join
+    conditions:
+      - permission: nobody.has.this
+    actions:
+      - type: message
+        message: "ov never"
+  ov-quiz:
+    on: schedule
+    at: "20:00"
+    timezone: America/New_York
+    actions:
+      - type: broadcast
+        message: "ov quiz"
+  ov-news:
+    on: interval
+    every: 30m
+    actions:
+      - type: message
+        message: "ov news"
+`;
+
+async function overviewScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7 }); // nothing runs as the arena
+  const config = path.join(DATA, 'config.yaml'), file = path.join(DATA, 'triggers', 'overview.yml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  fs.writeFileSync(file, OVERVIEW_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const proxy = startProxy('proxy-overview.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+
+  const from = proxy.mark();
+  proxy.send('velocityconduit weditor');
+  const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+  if (!link) throw new Error('the console gave no link to Weditor');
+  const browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en', timezoneId: 'Asia/Ho_Chi_Minh' })).newPage();
+    const faults = [];
+    page.on('pageerror', (e) => faults.push(String(e)));
+    page.setDefaultTimeout(15000);
+    const seen = () => page.evaluate(() => {
+      const text = (node) => (node ? node.textContent.replace(/\s+/g, ' ').trim() : '');
+      const all = (selector, take) => Array.from(document.querySelectorAll('#overview-host ' + selector), take || text);
+      return {
+        title: text(document.querySelector('.ov-status-text h3')), facts: text(document.querySelector('#overview-host .configs-head p')), needs: all('.ov-need-text'), numbers: all('.ov-tile-value').join(),
+        servers: all('.ov-server').join(), next: all('.ov-next li'), zone: all('.ov-when', (node) => node.title).join(), ran: all('.ov-table tbody tr', (row) => Array.from(row.children, text).slice(0, 2).join(' ')).sort().join(),
+      };
+    });
+    const until = (selector, text) => page.waitForFunction(([where, wanted]) => { const node = document.querySelector(where); return node && node.textContent.trim() === wanted; }, [selector, text]);
+    const at = Date.now();
+    await page.goto(link[1]);
+    await page.waitForSelector('#overview-host .ov-tiles');
+    console.log(`   from the link to the whole page: ${Date.now() - at} ms`);
+    const quiet = await seen();
+    check(quiet.title === 'Nothing needs attention' && quiet.numbers === '0,1,5,0' && quiet.servers === 'arena0,lobby0' && !quiet.ran, 'before anyone comes: nothing to do, nobody on, five triggers, no runs', JSON.stringify(quiet));
+    check(quiet.facts.startsWith(`VelocityConduit ${plugin.version} on Velocity 3.`), 'the version and the proxy', quiet.facts);
+    // eight in the evening in New York is the next morning in Vietnam: 7 AM in summer, 8 AM in winter
+    check(/^ov-quiz ?(\w{3} )?[78]:00 AM, in \d+ (hours?|minutes?)$/.test(quiet.next[0]) && /^ov-news ?every 30 minutes$/.test(quiet.next[1]) && quiet.zone === '8:00 PM America/New_York,', 'what comes next, by the clock of whoever reads it', JSON.stringify([quiet.next, quiet.zone]));
+
+    let during;
+    const guest = await visit('a player, while the page is open', { script: async () => {
+      await until('#ov-tile-players .ov-tile-value', '1');
+      await until('.ov-status-text h3', '1 thing needs attention');
+      during = await seen();
+      await page.click('#overview-again');
+      await page.waitForSelector('.ov-need');
+    } });
+    check(guest.joined && !guest.problem && during && during.numbers === '1,1,5,2' && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello 1,ov-send1 failed 1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
+    const named = await seen();
+    await page.screenshot({ path: path.join(RUN, 'weditor-overview.png'), fullPage: true });
+    check(named.needs.length === 1 && /^ov-send1 of 1 run failed\. The last one \(\d+:\d\d [AP]M\): .*'arena'.*\.$/.test(named.needs[0]), 'the trigger that failed is named, with the reason', named.needs.join(' | '));
+    await until('#ov-tile-players .ov-tile-value', '0');
+    check(true, 'the player leaves, and the page says so');
+    const said = await consoleCommand(proxy, 'velocityconduit check');
+    check(/1 problem/.test(said) && /ov-send/.test(said) && /'arena'/.test(said), '/velocityconduit check says the same');
+
+    // the way out of the page, and back
+    await page.click('.ov-need .link');
+    await page.waitForSelector('.history-list');
+    check(await page.locator('#detail h2').first().innerText() === 'ov-send', 'Open leads to the recent runs of that trigger');
+    await page.goBack();
+    await page.waitForSelector('.ov-need');
+
+    // somebody repairs the file, and the open page hears of it
+    fs.writeFileSync(file, OVERVIEW_TRIGGERS.replace('server: arena', 'server: lobby'));
+    await consoleCommand(proxy, 'velocityconduit reload');
+    await until('.ov-status-text h3', 'Nothing needs attention');
+    const after = await seen();
+    check(!after.needs.length && after.numbers === '0,1,5,2', 'once the file is changed nothing needs attention, and the counts go on', JSON.stringify(after));
+    check(!faults.length, 'no script errors', faults.join('; '));
+  } finally {
+    await browser.close();
+  }
+  const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\](?!.*ov-send)/);
+  check(!warned, 'the log is quiet otherwise', warned);
 }
 
 // ---- scenario: the pictures of the README and the Modrinth page (M39) ----------------------------------------------------
@@ -1555,7 +1679,7 @@ async function picturesScenario(plugin, procs) {
       page.on('pageerror', (e) => faults.push(String(e)));
       try {
         await page.goto(link[1]);
-        await page.waitForSelector('#list .row-name', { timeout: 15000 });
+        await page.waitForSelector('#overview-host .ov-tiles', { timeout: 15000 });
         await steps(page);
         await page.mouse.move(0, 0); // nothing looks hovered
         for (const theme of ['dark', 'light']) {
@@ -1912,7 +2036,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
     page.on('pageerror', (e) => faults.push(String(e)));
     page.setDefaultTimeout(15000);
     await page.goto(link[1]);
-    await page.waitForSelector('#workspace:not(.hidden)');
+    await page.waitForSelector('#overview-host .ov-tiles');
+    check(await page.locator('#ov-tile-players .ov-tile-value').textContent() === String(CROWD), `the Overview counts all ${CROWD} players`);
     await page.evaluate(() => navShowDefinitions('triggers', 'crowd-true-0'));
     await page.waitForSelector('#trigger-field-conditions', { state: 'attached' });
     await page.evaluate(() => { for (let fold = document.getElementById('trigger-field-conditions').closest('details'); fold; fold = fold.parentNode.closest('details')) fold.open = true; });
@@ -1974,6 +2099,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
       await stateScenario(plugin, procs);
     } else if (SCENARIO === 'presets') {
       await presetsScenario(plugin, procs);
+    } else if (SCENARIO === 'overview') {
+      await overviewScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
       await picturesScenario(plugin, procs);
     } else if (SCENARIO === 'cost') {

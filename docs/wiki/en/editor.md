@@ -155,14 +155,23 @@ A player's name opens **their** runs across every trigger, each line naming its 
 
 It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 5,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. From chat or the console, `/velocityconduit history` shows the same.
 
-## Check-up
+## Overview
 
-**Check-up**, in the list on the left (in the bar at the bottom on a phone), looks through the commands and triggers that are switched on and lists what cannot work as written, or deserves a second look. Each finding gives its reason, and **Open** goes to the definition. From chat or the console: `/velocityconduit check`.
+**Overview** is the first page after signing in, and the first entry of the menu. It says whether everything is all right, and what is running.
 
-- **Problems:** a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
-- **Suggestions:** two triggers that both greet a new player, and the other warnings from the last load.
+- **What needs attention** is at the top. Each entry gives its reason, and **Open** goes to the definition.
+  - **Problems:** a trigger whose runs failed; a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
+  - **Suggestions** (marked with a question mark): two triggers that both greet a new player, and the other warnings from the last load.
+- **The numbers:** players online, commands and triggers that are switched on, and how often triggers have run since the proxy started. Each leads to what is behind it.
+- **Players by server:** the servers with the most players first.
+- **Coming up:** what the clock starts next, and how often the others repeat. The times are in your own time zone. When a schedule is written in another one, its own time shows when you point at it.
+- **Ran lately:** each trigger with its runs, its failures and its last run. Its name opens its [recent runs](#recent-runs).
 
-It looks at what is loaded, not at an open draft, and it changes nothing. It never runs by itself: press **Check again** after a change.
+As long as the page is open, the numbers follow by themselves every few seconds, and every row keeps its place. What needs attention is looked for when the page opens, after a change was loaded, and when you press **Check again**. It is about what is loaded, not about an open draft, and it changes nothing.
+
+A trigger that failed stays on the list until it is changed, or until it has run well for a day. The counts are in memory only: a proxy restart begins them again.
+
+From chat or the console, `/velocityconduit check` lists what needs attention.
 
 ## The Wiki beside the editor
 

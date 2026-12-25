@@ -175,6 +175,11 @@ public class M30ParityCheck {
       }
 
       @Override
+      public List<ServerPlayers> playersByServer() {
+         return List.of(new ServerPlayers("lobby", 4), new ServerPlayers("survival", 3));
+      }
+
+      @Override
       public List<String> players() {
          return List.of("Alex", "Bea");
       }

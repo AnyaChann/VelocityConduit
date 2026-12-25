@@ -127,8 +127,8 @@ public final class M13ConfigsCheck {
       check(html.contains("class=\"tab-configs\" id=\"configs-tab\"")
          && html.contains("id=\"configs-host\" class=\"configs hidden\""),
          "Configs uses the same navigation row and a dedicated workspace host");
-      check(css.contains(".tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup {")
-         && css.contains(".tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-checkup.active {")
+      check(css.contains(".tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview {")
+         && css.contains(".tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-overview.active {")
          // M19a: the active cue is an inset box-shadow on the shared .active rule (left rail), no longer an ::after bar
          && css.contains("box-shadow: inset 2px 0 0 var(--accent)"),
          "Configs shares the existing tab colors, active indicator, and spacing rules");

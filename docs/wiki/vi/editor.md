@@ -155,14 +155,23 @@ Nhấn vào tên một người chơi để xem các lần chạy **của họ**
 
 Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin giữ tối đa 5.000 dòng cho tất cả trigger. Khi đã đầy, trigger có nhiều dòng nhất bỏ dòng cũ của chính nó, nên một lời nhắc chạy cho mọi người không đẩy mất trigger bị lỗi sáng nay. Các dòng này chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ xoá hết. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 
-## Kiểm tra
+## Tổng quan
 
-Trang **Kiểm tra**, ở danh sách bên trái (trên điện thoại là thanh dưới cùng), xem lại các lệnh và trigger đang bật rồi liệt kê những chỗ không chạy được như đã viết hoặc nên xem lại. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó. Trong chat hoặc console: `/velocityconduit check`.
+**Tổng quan** là trang đầu tiên sau khi đăng nhập và là mục đầu tiên của menu. Trang này cho biết mọi thứ có ổn không và những gì đang chạy.
 
-- **Vấn đề:** tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
-- **Gợi ý:** hai trigger cùng chào người chơi mới, và các cảnh báo khác của lần tải gần nhất.
+- **Những chỗ cần xử lý** nằm trên cùng. Mỗi mục nêu lý do, và nút **Mở** đưa bạn tới định nghĩa đó.
+  - **Vấn đề:** trigger có lần chạy bị lỗi; tên một server mà proxy này không có, kèm tên gần đúng nhất đang có; sự kiện hoặc điều kiện của một plugin chưa cài hoặc đang tắt; chuỗi có trigger kế tiếp đang tắt.
+  - **Gợi ý** (đánh dấu hỏi): hai trigger cùng chào người chơi mới, và các cảnh báo khác của lần tải gần nhất.
+- **Các con số:** người chơi đang online, số lệnh và trigger đang bật, và số lần trigger đã chạy từ khi proxy khởi động. Nhấn vào mỗi số để tới phần tương ứng.
+- **Người chơi theo server:** server đông nhất đứng đầu.
+- **Sắp chạy:** những gì sẽ chạy theo giờ, và những gì lặp lại sau bao lâu. Giờ hiển thị theo múi giờ của bạn. Khi một lịch được viết theo múi giờ khác, đưa chuột vào để xem giờ gốc của nó.
+- **Vừa chạy:** mỗi trigger kèm số lần chạy, số lần lỗi và lần chạy cuối. Nhấn tên để mở [lần chạy gần đây](#lan-chay-gan-day) của nó.
 
-Trang này xem những gì đang được tải, không xem bản nháp đang mở, và không thay đổi gì. Nó không bao giờ tự chạy: hãy nhấn **Kiểm tra lại** sau khi sửa.
+Khi trang đang mở, các con số tự cập nhật sau mỗi vài giây và mọi hàng giữ nguyên vị trí. Những chỗ cần xử lý được tìm khi mở trang, sau khi một thay đổi được tải, và khi bạn nhấn **Kiểm tra lại**. Trang này nói về những gì đang được tải, không xét bản nháp đang mở, và không thay đổi gì.
+
+Một trigger bị lỗi ở lại trong danh sách cho đến khi được sửa, hoặc đã chạy tốt suốt một ngày. Các số đếm chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ đếm lại từ đầu.
+
+Trong chat hoặc console, `/velocityconduit check` liệt kê những chỗ cần xử lý.
 
 ## Wiki cạnh trình chỉnh sửa
 

@@ -157,7 +157,8 @@ public class M6bCheck {
       check(matchesDuring(schedule("Europe/Berlin", Set.of(), 2, 30), springDay.plusDays(1), 24 * 60) == 1, "and the skipped time is back the next day");
 
       ZonedDateTime autumnDay = ZonedDateTime.of(2026, 10, 25, 0, 0, 0, 0, ZoneId.of("Europe/Berlin"));
-      check(matchesDuring(schedule("Europe/Berlin", Set.of(), 2, 30), autumnDay, 24 * 60) == 2, "a local time that comes twice when the clocks go back matches both times (the manager runs it once)");
+      check(matchesDuring(schedule("Europe/Berlin", Set.of(), 2, 30), autumnDay, 24 * 60) == 1, "a local time that comes twice when the clocks go back matches the first time only");
+      check(matchesDuring(schedule("Europe/Berlin", Set.of(), 2, 10, 2, 30, 2, 50), autumnDay, 24 * 60) == 3, "and so do three times in that hour, each of them once");
       check(matchesDuring(schedule("Europe/Berlin", Set.of(), 4, 30), autumnDay, 24 * 60) == 1, "an ordinary time matches once on that day");
       check(matchesDuring(schedule("UTC", Set.of(), 2, 30), autumnDay, 24 * 60) == 1, "UTC has no daylight saving time");
    }

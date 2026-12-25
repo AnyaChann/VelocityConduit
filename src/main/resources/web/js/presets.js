@@ -170,11 +170,13 @@ function openPresets(upload) {
       var shown = 0;
       results.textContent = "";
       if (!chosen.query && chosen.group === "all") {
-        results.appendChild(el("div", { class: "ps-rows ps-blank" }, [row({
-          icon: "plus", name: t(state.kind === "triggers" ? "ui.presets.blankTrigger" : "ui.presets.blankCommand"), text: t("ui.presets.blankText"), id: "preset-blank",
-          // without a file there is nothing to add a blank definition to yet: the first file comes first
-          open: function () { ui.close(); if (state.files.length) buildAddDialog(); else openCreateFileDialog(); }
-        })]));
+        // the Overview belongs to neither kind, so it offers both
+        results.appendChild(el("div", { class: "ps-rows ps-blank" }, (state.overviewOpen ? ["commands", "triggers"] : [state.kind]).map(function (kind) {
+          return row({
+            icon: "plus", name: t(kind === "triggers" ? "ui.presets.blankTrigger" : "ui.presets.blankCommand"), text: t("ui.presets.blankText"),
+            id: "preset-blank" + (state.overviewOpen ? "-" + kind : ""), open: function () { ui.close(); openBlank(kind); }
+          });
+        })));
       }
       groups().forEach(function (group) {
         if (!chosen.query && chosen.group !== "all" && chosen.group !== group.id) return;

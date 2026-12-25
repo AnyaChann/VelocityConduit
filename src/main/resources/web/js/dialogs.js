@@ -112,14 +112,15 @@ function showFileNameDialog(opts) {
   });
 }
 
-function openCreateFileDialog() {
+function openCreateFileDialog(asked) {
   if (!state.canEdit || state.helpOpen) return;
+  var kind = typeof asked === "string" ? asked : state.kind;
   showFileNameDialog({
     title: t("ui.openCreateFileDialog.createYamlFile"),
-    message: t("ui.openCreateFileDialog.createEmptySourceFile", { folder: state.kind }),
+    message: t("ui.openCreateFileDialog.createEmptySourceFile", { folder: kind }),
     confirmLabel: t("ui.openCreateFileDialog.createFile"),
     onSubmit: function (name) {
-      api("/api/" + state.kind + "/files", { method: "POST", body: { name: name } }).then(function (body) {
+      api("/api/" + kind + "/files", { method: "POST", body: { name: name } }).then(function (body) {
         toast(serverMessage(body, t("ui.files.created")), "success");
         state.query = "";
         var query = document.getElementById("query");
@@ -297,13 +298,21 @@ function refreshAfterFileMutation(path, deleted) {
 // written: the server puts the new definition in the detached draft, which the detail pane then opens in its editor.
 function openAddDialog() {
   if (!state.canEdit) return;
-  guardUnsaved(buildAddDialog);
+  guardUnsaved(function () { buildAddDialog(state.kind, state.files); });
+}
+
+// A blank definition from the presets. Without a file there is nothing to add it to yet: the first file comes first. The
+// Overview may ask for the kind whose list is not loaded.
+function openBlank(kind) {
+  function ask(files) { if (files.length) buildAddDialog(kind, files); else openCreateFileDialog(kind); }
+  if (kind === state.kind && state.files.length) ask(state.files);
+  else api("/api/" + kind + "?pageSize=1").then(function (body) { ask(Array.isArray(body.files) ? body.files : []); }).catch(fail);
 }
 
 // A floating dialog like the others (create a file, confirm, export): it used to replace the open definition in the
 // detail pane. The definition stays where it is until the new one is created; a refused name keeps the dialog open.
-function buildAddDialog() {
-  var kind = state.kind;
+function buildAddDialog(kind, files) {
+  var listed = kind === state.kind; // the list behind it is of that kind, so it knows the file to begin with
   var isTrigger = kind === "triggers";
   var form = el("div", { class: "add-dialog-fields" });
 
@@ -312,30 +321,30 @@ function buildAddDialog() {
   form.appendChild(nameInput);
 
   var targetFileSelect = el("select", { id: "add-target-file", "aria-label": t("ui.buildAddDialog.targetYamlFile") });
-  var preferredFile = state.targetFileName;
-  if (!preferredFile && state.detail && typeof state.detail.file === "string") {
+  var preferredFile = listed ? state.targetFileName : null;
+  if (listed && !preferredFile && state.detail && typeof state.detail.file === "string") {
     var detailParts = state.detail.file.replace(/\\/g, "/").split("/");
     preferredFile = detailParts[detailParts.length - 1];
   }
-  if (!preferredFile && state.items.length) {
+  if (listed && !preferredFile && state.items.length) {
     var selectedItem = state.items.filter(function (item) { return item.name === state.selected; })[0];
     if (selectedItem && selectedItem.file) preferredFile = selectedItem.file.split("/").pop();
   }
   if (!preferredFile) {
-    var managed = state.files.filter(function (file) { return file.origin === "editor"; })[0];
-    var defaultFile = state.files.filter(function (file) { return file.origin === "default"; })[0];
-    preferredFile = managed ? managed.name : (defaultFile ? defaultFile.name : (state.files[0] && state.files[0].name));
+    var managed = files.filter(function (file) { return file.origin === "editor"; })[0];
+    var defaultFile = files.filter(function (file) { return file.origin === "default"; })[0];
+    preferredFile = managed ? managed.name : (defaultFile ? defaultFile.name : (files[0] && files[0].name));
   }
-  (state.files || []).forEach(function (file) {
+  files.forEach(function (file) {
     targetFileSelect.appendChild(el("option", {
       value: file.name,
       text: file.name + " · " + originWords(file.origin).brief
     }));
   });
-  if (state.files.length) {
-    targetFileSelect.value = state.files.some(function (file) { return file.name === preferredFile; })
-      ? preferredFile : state.files[0].name;
-    state.targetFileName = targetFileSelect.value;
+  if (files.length) {
+    targetFileSelect.value = files.some(function (file) { return file.name === preferredFile; })
+      ? preferredFile : files[0].name;
+    if (listed) state.targetFileName = targetFileSelect.value;
   } else {
     targetFileSelect.appendChild(el("option", { value: "", text: t("ui.buildAddDialog.noYamlFilesAvailable") }));
     targetFileSelect.disabled = true;
@@ -343,6 +352,7 @@ function buildAddDialog() {
   form.appendChild(el("label", { text: t("ui.buildAddDialog.yamlFile"), for: "add-target-file" }));
   form.appendChild(targetFileSelect);
   targetFileSelect.addEventListener("change", function () {
+    if (!listed) return;
     state.targetFileName = targetFileSelect.value || null;
     renderList(state.listBody);
   });
@@ -410,6 +420,8 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
   api("/api/" + kind, { method: "POST", body: body }).then(function (resp) {
     if (typeof close === "function") close();
     hideReview();
+    changeOpenKind(kind);
+    if (state.overviewOpen) hideOverview(); // it was asked for there, and is built on the page of its kind
     state.targetFileName = targetFile;
     state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
     renderDraftPanel();

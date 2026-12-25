@@ -186,6 +186,7 @@ function noteSessionRenewed(startedAt) {
 function noteAuthenticatedResponse(path, startedAt, body) {
   var route = String(path).split("?")[0];
   if (route.indexOf("/api/") !== 0 || route === "/api/health" || route === "/api/help" || route === "/api/session/redeem" || route === "/api/session/logout") return;
+  if (route === "/api/overview/live") return; // M40a: the open page asks this by itself, so the server renews nothing for it
   if (route === "/api/session" || route === "/api/session/extend") noteSessionTiming(body && body.timing, startedAt);
   else {
     noteSessionRenewed(startedAt);

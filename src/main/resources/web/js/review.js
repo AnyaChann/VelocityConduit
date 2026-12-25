@@ -181,7 +181,7 @@ function leavePanelsForReview() {
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
   if (state.aboutOpen) hideAbout();
-  if (state.checkupOpen) hideCheckup();
+  if (state.overviewOpen) hideOverview();
 }
 
 function hideReview() {

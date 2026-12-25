@@ -8,7 +8,7 @@
 
 ![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
-**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The check-up finds what is switched on but cannot work, such as a server name with a typo.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The *Overview* names what failed and what cannot work, such as a server name with a typo.
 
 ![The Recent runs of a VIP greeting: it ran for Alex, was skipped for Steve because the permission was missing, and was skipped for Alex again because of the cooldown](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-runs.png)
 

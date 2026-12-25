@@ -102,6 +102,7 @@ public final class WebServer {
    private final ExportRoutes exportRoutes = new ExportRoutes(this);
    /** M38b: presets; see the nested {@code PresetRoutes}. */
    final PresetRoutes presetRoutes = new PresetRoutes(this);
+   private final OverviewRoutes overviewRoutes = new OverviewRoutes(this);
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -203,6 +204,37 @@ public final class WebServer {
    public void setProxyVersion(String name, String version) {
       this.proxyName = name == null ? "" : name;
       this.proxyVersion = version == null ? "" : version;
+   }
+
+   /** M40a: what the plugin says about itself on the Overview page. */
+   public void setOverview(OverviewFacts facts) {
+      this.overviewRoutes.facts(facts);
+   }
+
+   Map<String, Object> proxy() {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("name", this.proxyName);
+      out.put("version", this.proxyVersion);
+      return out;
+   }
+
+   LiveFacts live() {
+      return this.live;
+   }
+
+   List<com.bachcter.velocityconduit.triggers.Trigger> loadedTriggers() {
+      return this.loadedTriggers.get();
+   }
+
+   /** What each trigger has done since {@link #runsSince}; nothing is known without a history. */
+   List<com.bachcter.velocityconduit.triggers.RunHistory.Tally> tallies() {
+      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
+      return history == null ? List.of() : history.tallies();
+   }
+
+   long runsSince() {
+      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
+      return history == null ? 0L : history.since();
    }
 
    /** The proxy's servers by name, for a question that asks for one. */
@@ -744,7 +776,10 @@ public final class WebServer {
             return;
          }
 
-         WebSessions.Session session = this.sessionFromCookie(exchange);
+         // M40a: what an open page asks for by itself does not count as somebody being there: whoever walks away from the
+         // Overview page is signed out, and Weditor closes, as on every other page
+         boolean unattended = path.equals(OverviewRoutes.LIVE);
+         WebSessions.Session session = this.sessionFromCookie(exchange, !unattended);
          if (session == null) {
             this.error(exchange, 401, com.bachcter.velocityconduit.i18n.Text.of("diag.web.signed"));
             return;
@@ -766,7 +801,10 @@ public final class WebServer {
             return;
          }
 
-         this.touchActivity();
+         if (!unattended) {
+            this.touchActivity();
+         }
+
          // M36: an admin has a draft of each kind; the request works on the one its path or the page names
          try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(requestKind(exchange, path))) {
             this.route(exchange, method, path, session, actor);
@@ -836,9 +874,6 @@ public final class WebServer {
       }
 
       String version = com.bachcter.velocityconduit.VelocityConduit.VERSION;
-      Map<String, Object> proxy = new LinkedHashMap<>();
-      proxy.put("name", this.proxyName);
-      proxy.put("version", this.proxyVersion);
       Map<String, Object> java = new LinkedHashMap<>();
       java.put("version", System.getProperty("java.version", ""));
       java.put("vendor", System.getProperty("java.vendor", ""));
@@ -848,34 +883,8 @@ public final class WebServer {
       body.put("prerelease", version.contains("-"));
       body.put("url", com.bachcter.velocityconduit.VelocityConduit.URL);
       body.put("authors", List.of(com.bachcter.velocityconduit.VelocityConduit.AUTHOR));
-      body.put("proxy", proxy);
+      body.put("proxy", this.proxy());
       body.put("java", java);
-      this.send(exchange, 200, body, null);
-   }
-
-   /** M38d: the check-up of what is loaded (the page of that name; the chat twin is /velocityconduit check). */
-   private void handleCheckUp(HttpExchange exchange, EditorActor actor) throws IOException {
-      if (!EditorPermission.canBrowse(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
-         return;
-      }
-
-      com.bachcter.velocityconduit.editor.CheckUp.Result result = this.browser.checkUp(this.live.servers());
-      List<Map<String, Object>> findings = new ArrayList<>();
-      for (com.bachcter.velocityconduit.editor.CheckUp.Finding finding : result.findings()) {
-         Map<String, Object> row = new LinkedHashMap<>();
-         row.put("level", finding.level() == com.bachcter.velocityconduit.editor.CheckUp.Level.FAULT ? "fault" : "hint");
-         row.put("kind", finding.kind() == null ? null : finding.kind() == DraftTarget.Kind.COMMAND ? "commands" : "triggers");
-         row.put("name", finding.name());
-         row.put("file", finding.file());
-         row.putAll(WebViews.textRow(finding.text()));
-         findings.add(row);
-      }
-
-      Map<String, Object> body = new LinkedHashMap<>();
-      body.put("commands", result.commands());
-      body.put("triggers", result.triggers());
-      body.put("findings", findings);
       this.send(exchange, 200, body, null);
    }
 
@@ -1490,9 +1499,9 @@ public final class WebServer {
          return;
       }
 
-      if (path.equals("/api/checkup")) {
+      if (path.equals(OverviewRoutes.PAGE) || path.equals(OverviewRoutes.LIVE)) {
          this.requireMethod(exchange, method, "GET");
-         this.handleCheckUp(exchange, actor);
+         this.overviewRoutes.handle(exchange, path, actor);
          return;
       }
 
@@ -2341,7 +2350,8 @@ public final class WebServer {
       return held;
    }
 
-   private WebSessions.Session sessionFromCookie(HttpExchange exchange) {
+   /** @param renew whether the request keeps the session open, as one that a person made does */
+   private WebSessions.Session sessionFromCookie(HttpExchange exchange, boolean renew) {
       String cookie = firstHeader(exchange.getRequestHeaders(), "Cookie");
       if (cookie == null) {
          return null;
@@ -2351,7 +2361,8 @@ public final class WebServer {
          String trimmed = part.trim();
          int equals = trimmed.indexOf('=');
          if (equals > 0 && trimmed.substring(0, equals).equals(WebSessions.COOKIE)) {
-            return this.sessions.findAndRenew(trimmed.substring(equals + 1)).orElse(null);
+            String id = trimmed.substring(equals + 1);
+            return (renew ? this.sessions.findAndRenew(id) : this.sessions.find(id)).orElse(null);
          }
       }
 

@@ -2,7 +2,8 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). Next come the other stages in the order of section 10, with the *Overview* page first.
+(2026-12-25). The *Overview* page is built and waits for the release at the end. Next comes the rest of M40a, then the
+other stages in the order of section 10.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -72,7 +73,7 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - **On a phone** there is no empty area, and *Commands* and *Triggers* open with their list. The question is asked on the
   Overview page only, and never stands in the way of the list.
 - **An *Overview* page**, added by the owner when approving the mockup on 2026-12-25: the state of the whole server at a
-  glance, with a place of its own in the menu. It is described [below](#the-overview-page).
+  glance, with a place of its own in the menu. Built; it is described [below](#the-overview-page).
 - **The console** ends the first start with one sentence: run `/vc weditor`, open the link, choose what you want to do.
   Later starts keep the short form.
 - **A preset never points at something missing.** *First-join welcome* no longer mentions `/rules` unless that command is
@@ -97,7 +98,23 @@ after signing in.
 - **Nothing moves.** The numbers are brought up to date every few seconds while someone looks at them. The rows keep their
   places until the page is opened again.
 - **It takes the place of *Check-up* in the menu**, because everything the check-up finds is on it, and a phone keeps its six
-  even tabs. `/vc check` stays as it is.
+  even tabs. `/vc check` stays, and names failed triggers too.
+
+**Built on 2026-12-25:**
+
+- **Counts that stay right.** Each trigger has counters of its own, so *Ran lately* does not depend on how many lines *Recent
+  runs* still holds. They survive a reload and end with the proxy.
+- **A failed trigger needs attention** until it is changed, or until it has run well for a day.
+- **While the page is open**, it asks for the numbers alone every 5 seconds, through the relay every 15. After a reload, or
+  when a server is added, the answer is the whole page again. A page nobody sees asks for nothing, and a page left open
+  keeps nobody signed in.
+- **With 1,000 players, 40 servers and 100 triggers** the whole page is 10 KB and takes the proxy 13 ms; the numbers alone
+  are 2.7 KB and take 2 ms.
+- ***Add* on this page** offers a blank command and a blank trigger, because the page belongs to neither kind.
+- **Found on the way, in 1.10.2:** a `schedule` with several times in the hour that comes twice when summer time ends ran
+  twice at each of them. Fixed.
+- **Proof:** `M40OverviewCheck`, part of the suite; `web-overview-acceptance.cjs`, from a small phone to a wide screen, with 2
+  and with 1,240 players; and `real-proxy-acceptance.cjs overview`.
 
 ## 6. M40b — See it at once
 
@@ -270,7 +287,8 @@ All were taken by the owner on 2026-12-25, each as recommended.
 ### What the mockup taught
 
 It is the real page with a layer on top, in `tools/design/m40/`. The mock server shows it at `/design/m40/`; the *Mockup*
-button in the top bar changes who is signed in and how many people are online.
+button in the top bar changes who is signed in and how many people are online. A part that is built for real leaves the
+layer, as the *Overview* has.
 
 - Opening a small panel takes the focus from the message field, so the page saves to the draft and draws the form again.
   A panel that still holds the old field then changes nothing. The real one has to look the field up again.

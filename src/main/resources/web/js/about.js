@@ -11,7 +11,7 @@ function showAbout() {
   if (state.helpOpen) hideHelp();
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
-  if (state.checkupOpen) hideCheckup();
+  if (state.overviewOpen) hideOverview();
   hideReview();
   state.aboutOpen = true;
   syncWorkspaceTabs();

@@ -52,6 +52,11 @@ public final class Clocks {
       started = clock.millis();
    }
 
+   /** M40a: when the plugin started (epoch milliseconds). */
+   public static long startedAt() {
+      return started;
+   }
+
    /** M17F.2: how long the proxy has run, "2d 4h", "3h 12m", "12m" or "40s". */
    public static String uptime() {
       long seconds = Math.max(0, (clock.millis() - started) / 1000);

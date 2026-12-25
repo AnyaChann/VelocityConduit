@@ -323,6 +323,34 @@ public class VelocityConduit {
       this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
       // the About tab names the proxy it runs on
       this.webServer.setProxyVersion(this.proxy.getVersion().getName(), this.proxy.getVersion().getVersion());
+      // M40a: what the Overview page says about the plugin itself
+      this.webServer.setOverview(new com.bachcter.velocityconduit.web.OverviewFacts() {
+         @Override
+         public long started() {
+            return com.bachcter.velocityconduit.registry.Clocks.startedAt();
+         }
+
+         @Override
+         public int loads() {
+            return VelocityConduit.this.commandsManager.getLoads();
+         }
+
+         @Override
+         public Count commands() {
+            return new Count(VelocityConduit.this.commandsManager.getCommands().size(), VelocityConduit.this.commandsManager.getDisabledCommands());
+         }
+
+         @Override
+         public Count triggers() {
+            com.bachcter.velocityconduit.triggers.TriggerSet loaded = VelocityConduit.this.triggerManager.current();
+            return new Count(loaded.all().size(), loaded.disabled());
+         }
+
+         @Override
+         public java.util.List<TriggerManager.Upcoming> upcoming(long moment) {
+            return VelocityConduit.this.triggerManager.upcoming(moment);
+         }
+      });
       // M20b: the "Recent runs" section beside a trigger
       this.webServer.setRunHistory(this.triggerManager.history(), () -> this.triggerManager.current().all());
       // M30: Recent runs can show one player's runs and clear their counters, as /velocityconduit history and state do
@@ -463,7 +491,8 @@ public class VelocityConduit {
          .then(new com.bachcter.velocityconduit.commands.HistoryCommand(
             this.proxy, this.stateStore, this.triggerManager.history(), () -> this.triggerManager.current().all()).build())
          // M38d: what is switched on but cannot work as written
-         .then(new com.bachcter.velocityconduit.commands.CheckCommand(this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers()).build())
+         .then(new com.bachcter.velocityconduit.commands.CheckCommand(
+            this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers(), this.triggerManager.history()).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy)).build())
          .then(new WebCommand(this.webServer).build())

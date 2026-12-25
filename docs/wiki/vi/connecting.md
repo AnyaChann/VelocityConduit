@@ -10,7 +10,7 @@
 
 Phiên đăng nhập sẽ hết hạn nếu bạn không hoạt động trong 30 phút hoặc khi đạt giới hạn tối đa 8 giờ kể từ lúc đăng nhập. Ngoài ra, máy chủ web sẽ tự đóng nếu không nhận được hoạt động nào từ trình duyệt trong 30 phút. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết thời gian còn lại của phiên nếu bạn ngừng thao tác. Đồng hồ chuyển sang màu vàng cam khi còn dưới 2 phút và chuyển đỏ khi còn dưới 30 giây. Nhấn nút **+** để cộng thêm 15 phút cho phiên đăng nhập và thời gian máy chủ web tiếp tục hoạt động. Bạn có thể nhấn nhiều lần, nhưng chỉ gia hạn tối đa thêm 1 giờ so với thời điểm hiện tại. Khi chạm giới hạn 8 giờ thì không thể gia hạn nữa: nút **+** biến mất và một banner đề nghị **Đăng nhập lại**. Mỗi thao tác trên trang đều làm mới bộ đếm thời gian của phiên. Một tab bị ẩn không giữ máy chủ web hoạt động; đồng hồ sẽ cập nhật lại khi bạn quay lại tab.
 
-Khi phiên đã kết thúc, trang hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ danh sách Lệnh.
+Khi phiên đã kết thúc, trang hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ trang [Tổng quan](editor#tong-quan).
 
 ## Phiên của bạn
 
@@ -100,5 +100,5 @@ Hãy chạy `/velocityconduit weditor check` (người chơi có thêm nút **Ki
 
 ## Liên quan
 
-- [Tổng quan và bắt đầu](overview)
+- [Những bước đầu tiên](overview)
 - [Sao lưu và khôi phục](backups)

@@ -1,0 +1,175 @@
+package com.bachcter.velocityconduit.web;
+
+import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.editor.CheckUp;
+import com.bachcter.velocityconduit.editor.DraftTarget;
+import com.bachcter.velocityconduit.editor.EditorActor;
+import com.bachcter.velocityconduit.editor.EditorPermission;
+import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.triggers.RunHistory;
+import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.triggers.TriggerManager;
+import com.sun.net.httpserver.HttpExchange;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * M40a: the Overview page. {@code GET /api/overview} answers with everything on it, the check-up included; the page asks
+ * for it when it opens. While it is open it asks for {@code GET /api/overview/live} every few seconds, with {@code now} (as
+ * {@code since}) and {@code state} of the last answer. It gets the numbers alone, and only those triggers that ran since;
+ * or everything again when the definitions were loaded, the servers changed or the history was emptied. Read-only.
+ */
+final class OverviewRoutes {
+   static final String PAGE = "/api/overview";
+   /** Asked for by the open page itself, so it is no sign that someone is there: it renews nothing (see {@link WebServer}). */
+   static final String LIVE = "/api/overview/live";
+
+   private final WebServer owner;
+   private volatile OverviewFacts facts = OverviewFacts.NONE;
+
+   OverviewRoutes(WebServer owner) {
+      this.owner = owner;
+   }
+
+   void facts(OverviewFacts facts) {
+      this.facts = facts == null ? OverviewFacts.NONE : facts;
+   }
+
+   void handle(HttpExchange exchange, String path, EditorActor actor) throws IOException {
+      if (!EditorPermission.canBrowse(actor)) {
+         this.owner.error(exchange, 403, Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      long now = this.owner.clock.getAsLong();
+      List<RunHistory.Tally> tallies = this.owner.tallies();
+      List<LiveFacts.ServerPlayers> servers = this.owner.live().playersByServer();
+      String state = Integer.toHexString(Objects.hash(this.facts.loads(), this.owner.runsSince(), servers.stream().map(LiveFacts.ServerPlayers::name).toList()));
+      Map<String, String> query = WebServer.parseQuery(exchange.getRequestURI().getRawQuery());
+      Map<String, Object> out = path.equals(LIVE) && state.equals(query.get("state"))
+         ? this.live(now, since(query.get("since"), now), servers, tallies) : this.page(now, servers, tallies);
+      out.put("state", state);
+      this.owner.send(exchange, 200, out, null);
+   }
+
+   private Map<String, Object> page(long now, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
+      Map<String, Object> out = this.numbers(now, 0L, servers, tallies);
+      out.put("started", this.facts.started());
+      out.put("version", VelocityConduit.VERSION);
+      out.put("proxy", this.owner.proxy());
+      out.put("next", this.facts.upcoming(now).stream().map(OverviewRoutes::next).toList());
+      CheckUp.Result result = this.owner.browser.checkUp(this.owner.liveServers(), tallies, now);
+      List<Map<String, Object>> findings = new ArrayList<>();
+      for (CheckUp.Finding finding : result.findings()) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("level", finding.level() == CheckUp.Level.FAULT ? "fault" : "hint");
+         row.put("kind", finding.kind() == null ? null : finding.kind() == DraftTarget.Kind.COMMAND ? "commands" : "triggers");
+         row.put("name", finding.name());
+         row.put("file", finding.file());
+         row.put("at", finding.at());
+         row.putAll(WebViews.textRow(finding.text()));
+         findings.add(row);
+      }
+
+      out.put("findings", findings);
+      return out;
+   }
+
+   private Map<String, Object> live(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
+      Map<String, Object> out = this.numbers(now, since, servers, tallies);
+      // a schedule that ran since then runs at another time next; the others need no new line
+      Map<String, Long> before = new HashMap<>();
+      this.facts.upcoming(since).forEach(next -> before.put(next.trigger(), next.at()));
+      out.put("next", this.facts.upcoming(now).stream().filter(next -> !Long.valueOf(next.at()).equals(before.get(next.trigger()))).map(OverviewRoutes::next).toList());
+      return out;
+   }
+
+   /** What both answers hold. The triggers are those that are loaded and have run or failed since the given moment. */
+   private Map<String, Object> numbers(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("now", now);
+      out.put("players", this.owner.live().onlinePlayers());
+      List<Map<String, Object>> rows = new ArrayList<>();
+      for (LiveFacts.ServerPlayers server : servers) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("name", server.name());
+         row.put("players", server.players());
+         rows.add(row);
+      }
+
+      out.put("servers", rows);
+      out.put("commands", count(this.facts.commands()));
+      out.put("triggers", count(this.facts.triggers()));
+
+      Map<String, String> loaded = new HashMap<>();
+      for (Trigger trigger : this.owner.loadedTriggers()) {
+         loaded.put(trigger.stateKey(), trigger.name());
+      }
+
+      long total = 0L, failed = 0L;
+      List<Map<String, Object>> ran = new ArrayList<>();
+      List<String> needsLook = new ArrayList<>();
+      for (RunHistory.Tally tally : tallies) {
+         total += tally.runs();
+         failed += tally.failed();
+         String name = loaded.get(tally.trigger().toLowerCase(Locale.ROOT));
+         if (name == null) {
+            continue; // renamed, deleted or switched off since: it counts, but there is nothing to show
+         }
+
+         if (tally.needsLook(now)) {
+            needsLook.add(name);
+         }
+
+         if (Math.max(tally.last(), tally.lastFailed()) >= since) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", name);
+            row.put("runs", tally.runs());
+            row.put("failed", tally.failed());
+            row.put("last", tally.last());
+            ran.add(row);
+         }
+      }
+
+      Map<String, Object> runs = new LinkedHashMap<>();
+      runs.put("since", this.owner.runsSince());
+      runs.put("total", total);
+      runs.put("failed", failed);
+      runs.put("triggers", ran);
+      runs.put("needsLook", needsLook);
+      out.put("runs", runs);
+      return out;
+   }
+
+   private static Map<String, Object> count(OverviewFacts.Count count) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("on", count.on());
+      out.put("off", count.off());
+      return out;
+   }
+
+   private static Map<String, Object> next(TriggerManager.Upcoming next) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("name", next.trigger());
+      out.put("at", next.at());
+      out.put("zone", next.zone());
+      out.put("every", next.every());
+      return out;
+   }
+
+   /** The moment the page names; anything else means "since ever", so it gets everything. */
+   private static long since(String text, long now) {
+      if (text == null || !text.matches("\\d{1,15}")) {
+         return 0L;
+      }
+
+      long since = Long.parseLong(text);
+      return since > now ? 0L : since;
+   }
+}

@@ -25,6 +25,8 @@ import java.util.function.Predicate;
  * <p>M40f: when there is no room left, the trigger with the most entries gives up its oldest. So a reminder that runs for
  * a thousand players shortens its own past, and the restart warning that failed this morning is still there. Thread-safe;
  * recording is a map update.
+ *
+ * <p>M40a: beside the entries, each trigger has its {@link Tally}: how often it ran and failed. Nothing is dropped from it.
  */
 public final class RunHistory {
    /** The most entries kept, for all triggers together: 1.5 to 3 MB when it is full. */
@@ -62,6 +64,42 @@ public final class RunHistory {
    public record Entry(long first, long last, int count, String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail) {
    }
 
+   /**
+    * M40a: what one trigger has done since {@link #since}, however many entries it has left.
+    *
+    * @param trigger    the trigger's name
+    * @param runs       how often it ran
+    * @param failed     in how many of those runs something failed
+    * @param last       when it last ran (epoch milliseconds)
+    * @param lastFailed when a run last failed; 0 when none has
+    * @param why        what failed first in that run; null when none has
+    * @param unchanged  whether the trigger is still written as it was when that run failed
+    */
+   public record Tally(String trigger, long runs, long failed, long last, long lastFailed, Text why, boolean unchanged) {
+      /** How long a failure is worth a look, when the trigger has run well since. */
+      static final long RECENT_MILLIS = 24L * 60 * 60 * 1000;
+
+      /** Whether someone should look at it: its last run failed, or one did in the last 24 hours, and nobody has changed it since. */
+      public boolean needsLook(long now) {
+         return this.failed > 0L && this.unchanged && (this.lastFailed >= this.last || now - this.lastFailed < RECENT_MILLIS);
+      }
+   }
+
+   /** The numbers behind a {@link Tally}. */
+   private static final class Counter {
+      private String trigger;
+      private long runs;
+      private long failed;
+      private long last;
+      private long lastFailed;
+      private Text why;
+      private boolean unchanged;
+
+      Tally tally() {
+         return new Tally(this.trigger, this.runs, this.failed, this.last, this.lastFailed, this.why, this.unchanged);
+      }
+   }
+
    /** What makes two decisions of one trigger the same. */
    private record Key(UUID playerId, String event, Outcome outcome, Text detail) {
    }
@@ -89,6 +127,8 @@ public final class RunHistory {
    private int size;
    private long places;
    private long since;
+   /** The numbers of each trigger that has run (by its name in lower case); one that is gone keeps its own, so the sum stays right. */
+   private final Map<String, Counter> counters = new HashMap<>();
 
    public RunHistory(LongSupplier clock) {
       this.clock = Objects.requireNonNull(clock);
@@ -103,6 +143,11 @@ public final class RunHistory {
     * @param detail   null for an ordinary run
     */
    public void record(String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail) {
+      this.record(trigger, playerId, player, event, outcome, detail, false);
+   }
+
+   /** @param again whether something failed in this run before, so that it is counted as one failed run */
+   public void record(String trigger, UUID playerId, String player, String event, Outcome outcome, Text detail, boolean again) {
       if (trigger == null || outcome == null) {
          return;
       }
@@ -130,6 +175,43 @@ public final class RunHistory {
          if (before == null && ++this.size > CAPACITY) {
             this.dropOne();
          }
+
+         if (outcome == Outcome.RAN || outcome == Outcome.FAILED && !again) {
+            this.count(trigger, outcome, detail, now);
+         }
+      }
+   }
+
+   private void count(String trigger, Outcome outcome, Text detail, long now) {
+      Counter counter = this.counters.computeIfAbsent(trigger.toLowerCase(Locale.ROOT), name -> new Counter());
+      counter.trigger = trigger;
+      if (outcome == Outcome.RAN) {
+         counter.runs++;
+         counter.last = now;
+         return;
+      }
+
+      counter.failed++;
+      counter.lastFailed = now;
+      counter.why = detail;
+      counter.unchanged = true;
+      if (counter.failed > counter.runs) {
+         // it broke before it got to its actions: that was a run too
+         counter.runs = counter.failed;
+         counter.last = now;
+      }
+   }
+
+   /** The numbers of every trigger that has run, the one that ran last first. */
+   public synchronized List<Tally> tallies() {
+      return this.counters.values().stream().map(Counter::tally).sorted(Comparator.comparingLong(Tally::last).reversed()).toList();
+   }
+
+   /** The trigger is written differently now, or is new: what failed before says nothing about it any more. */
+   public synchronized void changed(String trigger) {
+      Counter counter = this.counters.get(trigger.toLowerCase(Locale.ROOT));
+      if (counter != null) {
+         counter.unchanged = false;
       }
    }
 
@@ -166,10 +248,11 @@ public final class RunHistory {
       return (int) this.entries.values().stream().flatMap(own -> own.values().stream()).filter(kept -> filter.test(kept.entry())).count();
    }
 
-   /** Empties the history. @return how many entries there were */
+   /** Empties the history and starts counting anew. @return how many entries there were */
    public synchronized int clear() {
       int before = this.size;
       this.entries.clear();
+      this.counters.clear();
       this.size = 0;
       this.since = this.clock.getAsLong();
       return before;

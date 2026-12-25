@@ -410,7 +410,7 @@ main { padding: 0; }
   overscroll-behavior: contain;
 }
 @supports (height: 100dvh) { .nav-rail { height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px)); } }
-.tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup {
+.tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -429,15 +429,15 @@ main { padding: 0; }
 }
 .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-help { margin-top: auto; }
-.tab:hover, .tab-help:hover, .tab-recovery:hover, .tab-configs:hover, .tab-checkup:hover { color: var(--text); background: var(--panel-hover); }
+.tab:hover, .tab-help:hover, .tab-recovery:hover, .tab-configs:hover, .tab-overview:hover { color: var(--text); background: var(--panel-hover); }
 /* The selected item's accent bar on its leading edge — the same inset-box-shadow idiom the Explorer's own
    selected row (.explorer-file-toggle.target-selected) uses, so the two "currently open" cues read as one system. */
-.tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-checkup.active { color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-overview.active { color: var(--text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* 821–1279px: the rail narrows to icons only; the label stays in the DOM (the button's accessible name and its
    tooltip) but is visually hidden, same off-screen technique as elsewhere, not display:none so it still reads out. */
 @media (max-width: 1279px) {
   .nav-rail { width: 56px; padding: 10px 8px; align-items: center; }
-  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup { width: 40px; justify-content: center; padding: 0; }
+  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { width: 40px; justify-content: center; padding: 0; }
   .tab-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
 /* 820px and below: the rail folds into a fixed bottom tab bar (decision 1) instead of staying a vertical rail —
@@ -462,22 +462,22 @@ main { padding: 0; }
     border-top: 1px solid var(--line);
     overflow: visible;
   }
-  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup { flex: 1 1 0; width: auto; height: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); }
+  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { flex: 1 1 0; width: auto; height: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); }
   .tab-help { margin-top: 0; }
   /* Commands and Triggers, the two places most visits are for, sit in the middle of the bar where a thumb lands
-     first, flanked by Configs/Backups and Check-up/Wiki. Only the visual order changes: the desktop rail keeps them
-     on top, and the DOM (so screen-reader and Tab order) stays Commands first. About, the page opened least, has no place
+     first, with the Overview, where one starts, at the edge. Only the visual order changes: the DOM (so screen-reader and
+     Tab order) is that of the desktop rail. About, the page opened least, has no place
      in the bar: it is in the account panel there (shell.js sessionPanel), which leaves six even columns. */
-  .tab-configs { order: 1; }
-  .tab-recovery { order: 2; }
+  .tab-overview { order: 1; }
+  .tab-configs { order: 2; }
   .tab[data-kind="commands"] { order: 3; }
   .tab[data-kind="triggers"] { order: 4; }
-  .tab-checkup { order: 5; }
+  .tab-recovery { order: 5; }
   #help-tab { order: 6; }
   #about-tab { display: none; }
   /* The leading-edge accent bar reads as a vertical rail's "currently open" cue; at this size and orientation the
      icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
-  .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-checkup.active { box-shadow: none; }
+  .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-overview.active { box-shadow: none; }
   .tab-label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 11px; max-width: 100%; text-overflow: ellipsis; }
   /* The room this fixed bar needs at the end of the page is reserved after the base .workspace-main rule below. */
 }
@@ -1908,7 +1908,7 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed va
 .state-box { animation: vc-fade .2s ease both; }
 
 /* Hover / press feedback */
-.primary, .link, .switch, .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup, .backups-kind, .backup-row, .event-choice, .select-option, .dependency-target { transition-property: background-color, border-color, color, box-shadow, transform, opacity; transition-duration: .14s; transition-timing-function: ease; }
+.primary, .link, .switch, .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview, .backups-kind, .backup-row, .event-choice, .select-option, .dependency-target { transition-property: background-color, border-color, color, box-shadow, transform, opacity; transition-duration: .14s; transition-timing-function: ease; }
 .primary:active:not(:disabled), .link:active:not(:disabled) { transform: scale(.97); }
 .backups-kind:active:not(:disabled), .backup-row:active:not(:disabled) { transform: scale(.99); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2130,7 +2130,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
      reduced motion they are simply left out: shortened to .01ms they still drew their first frame (6px low, or
      transparent) whenever a slow machine painted before they finished. */
   .detail.enter > *, .draft-panel, .review, .help, .confirm-overlay, .confirm-dialog, .select-menu, .state-box,
-  .backups, .backup-dialog, .configs, .about, .checkup { animation: none !important; }
+  .backups, .backup-dialog, .configs, .about, .overview { animation: none !important; }
 }
 
 
@@ -2206,32 +2206,93 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .about-links { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .about-links a { color: var(--accent-fg); }
 .about-credits { padding-top: 14px; border-top: 1px solid var(--line); }
-/* M38d: the Check-up page (checkup.js): one card for each definition something was found in */
-.checkup { padding: 20px; animation: vc-rise .24s cubic-bezier(.2, .7, .3, 1) both; }
-.checkup > * { max-width: 920px; }
-.checkup .configs-head .link { flex: none; }
-.checkup-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-.checkup-list, .checkup-findings { display: grid; margin: 0; padding: 0; list-style: none; }
-.checkup-list { gap: 10px; margin-bottom: 14px; }
-.checkup-card { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
-.checkup-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.checkup-card-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
-.checkup-card-head h3 { min-width: 0; margin: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-.checkup-kind { flex: none; width: 16px; height: 16px; background: var(--muted); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-.checkup-kind.is-commands { --ic: var(--ic-terminal); }
-.checkup-kind.is-triggers { --ic: var(--ic-bolt); }
-.checkup-file { min-width: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
-.checkup-open { flex: none; margin-left: auto; }
-.checkup-findings { gap: 8px; margin-top: 10px; }
-.checkup-findings li { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.checkup-findings p { min-width: 0; margin: 0; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; }
-.checkup-findings .dryrun-mark { align-self: flex-start; }
-.checkup-clean > .dryrun-mark { flex: none; justify-self: center; margin: 0 auto 8px; width: 32px; height: 32px; }
-.checkup-clean > .dryrun-mark::before { width: 18px; height: 18px; }
 /* M36e: 6px under the pane's 20px, and the size of a definition's title: the title stays in place from tab to tab */
 .configs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 18px; }
 .configs-head h2 { margin: 0; font-size: 22px; font-weight: 650; line-height: 1.25; }
 .configs-head p { max-width: 62ch; margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+/* M40a: the Overview page (overview.js) */
+.overview { padding: 20px; animation: vc-rise .24s cubic-bezier(.2, .7, .3, 1) both; }
+.overview > * { max-width: 1080px; }
+.overview > .configs-head { margin-bottom: 16px; }
+.overview > .configs-head > .primary { flex: none; }
+.overview h3 { margin: 0; font-size: 14px; font-weight: 650; line-height: 20px; }
+.ov-status, .ov-tile, .ov-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+/* is everything all right, and if not, what is wrong */
+.ov-status-head { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; }
+.ov-status-head > .dryrun-mark { flex: 0 0 32px; width: 32px; height: 32px; }
+.ov-status-head > .dryrun-mark::before { width: 16px; height: 16px; }
+.ov-status-head > .link { flex: none; margin-left: auto; }
+.ov-status-text { min-width: 0; }
+.ov-status-text p { margin: 0; color: var(--muted); font-size: 13px; line-height: 20px; }
+.ov-needs { margin: 0; padding: 0; list-style: none; }
+.ov-need { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.ov-need-text { display: grid; gap: 6px; min-width: 0; }
+.ov-need-text > strong { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 8px; font-size: 13.5px; font-weight: 600; line-height: 20px; }
+.ov-need-text > strong > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ov-need-text > p { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding-left: 6px; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.ov-need-text > p > .dryrun-mark { align-self: flex-start; }
+.ov-need-text > p > span:last-child { min-width: 0; }
+.ov-need > .link { flex: none; }
+.ov-kind, .ov-clock { flex: none; width: 16px; height: 16px; background: var(--muted); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.ov-kind.is-commands { --ic: var(--ic-terminal); }
+.ov-kind.is-triggers { --ic: var(--ic-bolt); }
+.ov-clock.is-time { --ic: var(--ic-calendar); }
+.ov-clock.is-repeat { --ic: var(--ic-repeat); }
+.ov-status > .ov-more { margin: 0 16px 12px; }
+.ov-draft { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 20px; }
+/* four numbers */
+.ov-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0; padding: 0; list-style: none; }
+.ov-tile { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 12px 16px; color: var(--text); font: inherit; text-align: left; transition: border-color .12s ease; }
+button.ov-tile { cursor: pointer; }
+button.ov-tile:hover { border-color: var(--accent); }
+.ov-tile-label { font-size: 13px; line-height: 20px; }
+.ov-tile-value { font-size: 28px; font-weight: 650; line-height: 36px; letter-spacing: -.01em; }
+.ov-tile-side { color: var(--muted); font-size: 12.5px; line-height: 20px; }
+.ov-failed { color: var(--danger-text); }
+/* who is where, what comes next, what ran */
+.ov-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; }
+.ov-columns.is-long { align-items: start; }
+.ov-side { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.ov-panel { min-width: 0; padding: 12px 16px; outline: none; scroll-margin: 72px 0 24px; }
+.ov-panel:focus-visible { outline: 2px solid var(--accent); }
+.ov-none { margin: 6px 0 2px; color: var(--muted); font-size: 13px; line-height: 20px; }
+.ov-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ov-servers, .ov-next { margin: 8px 0 0; padding: 0; list-style: none; }
+/* half a row at the end says that the list goes on */
+.ov-servers.is-all { max-height: 406px; margin-right: -8px; padding-right: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ov-server { display: grid; grid-template-columns: minmax(0, min(46%, var(--ov-name))) minmax(0, 1fr) 44px; align-items: center; gap: 12px; height: 28px; font-size: 13px; }
+.ov-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-track { display: block; height: 8px; }
+.ov-bar { display: block; width: 0; height: 100%; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--accent); }
+.ov-rest { display: flex; align-items: center; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.ov-rest-name { margin-left: auto; }
+.ov-rest > .ov-num { min-width: 44px; }
+.ov-next > li { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; }
+.ov-when { flex: none; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ov-name { min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ov-name:hover { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
+.ov-table { width: 100%; margin-top: 4px; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 20px; }
+.ov-table th { padding: 4px 0; color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: left; }
+.ov-table th.ov-num { width: 92px; text-align: right; }
+.ov-table td { height: 36px; padding: 4px 0; border-top: 1px solid var(--line); }
+/* where a name and its mark do not fit beside each other, the mark goes below */
+.ov-ran { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.ov-ran > .badge { flex: none; }
+:is(.ov-table, .ov-next) + .ov-more { margin-top: 8px; }
+@media (max-width: 940px) { .ov-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) {
+  .overview { padding: 12px; }
+  .overview > .configs-head { flex-direction: row; margin-top: 2px; }
+}
+@media (max-width: 640px) {
+  .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+  .ov-tile { padding: 10px 12px; }
+  .ov-tile-value { font-size: 24px; line-height: 32px; }
+  .ov-columns, .ov-side { gap: 8px; }
+  .ov-status-head > .link { position: relative; width: 36px; min-height: 36px; padding: 0; }
+  .ov-status-head > .link > .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ov-table th.ov-num { width: 72px; }
+}
 .configs-loading .config-skeleton { height: 132px; margin-bottom: 14px; border-radius: var(--radius-lg); }
 
 /* Notices: what explains a locked or unhealthy page, plus server errors */
@@ -2556,25 +2617,25 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
   --ic-user: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%2021v-2a4%204%200%200%200-4-4H8a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='12'%20cy='7'%20r='4'/%3E%3C/svg%3E");
   --ic-layers: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='12%202%202%207%2012%2012%2022%207%2012%202'/%3E%3Cpolyline%20points='2%2017%2012%2022%2022%2017'/%3E%3Cpolyline%20points='2%2012%2012%2017%2022%2012'/%3E%3C/svg%3E");
 }
-.tab::before, .tab-configs::before, .tab-checkup::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 /* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
 .brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; }
 /* The logo (docs/images/logo.svg), on its own navy ground in both themes */
 .brand-mark { --vc-logo: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%201024%201024'%3E%3Cdefs%3E%3ClinearGradient%20id='vcg'%20x1='150'%20y1='260'%20x2='900'%20y2='780'%20gradientUnits='userSpaceOnUse'%3E%3Cstop%20offset='0'%20stop-color='%2300c4fa'/%3E%3Cstop%20offset='0.45'%20stop-color='%230bd2c8'/%3E%3Cstop%20offset='1'%20stop-color='%230fe47d'/%3E%3C/linearGradient%3E%3Cfilter%20id='vcglow'%20x='-10%25'%20y='-10%25'%20width='120%25'%20height='120%25'%3E%3CfeGaussianBlur%20stdDeviation='6'/%3E%3C/filter%3E%3Cg%20id='vcink'%3E%3Cg%20fill='none'%20stroke='url(%23vcg)'%20stroke-linejoin='miter'%3E%3Cpath%20d='M176%20345L301%20680'%20stroke-width='38'/%3E%3Cpath%20d='M344%20690L459%20454L562%20405'%20stroke-width='38'/%3E%3Cpath%20d='M585%20380V325L635%20275H808L860%20327V378'%20stroke-width='37'/%3E%3Cpath%20d='M585%20470V700L635%20750H808L860%20698V648'%20stroke-width='37'/%3E%3Cpath%20d='M792%20335.5H669L645%20359.5V663.5L669%20687.5H792'%20stroke-width='21'/%3E%3C/g%3E%3Cg%20fill='url(%23vcg)'%3E%3Cpath%20d='M435.2%20331.2%20L307.1%20576.1%20L324.9%20623.9%20L468.8%20348.8Z'/%3E%3Cpath%20d='M786.0%20346.0%20L816.5%20346.0%20L795.5%20325.0%20L786.0%20325.0Z'/%3E%3Cpath%20d='M786.0%20698.0%20L795.5%20698.0%20L816.5%20677.0%20L786.0%20677.0Z'/%3E%3C/g%3E%3Cg%20fill='%230c1421'%20stroke='url(%23vcg)'%3E%3Ccircle%20cx='165'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='470'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='318'%20cy='718'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='582'%20cy='402'%20r='27'%20stroke-width='21'/%3E%3Ccircle%20cx='858'%20cy='410'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='858'%20cy='613'%20r='35.5'%20stroke-width='27'/%3E%3C/g%3E%3C/g%3E%3C/defs%3E%3Crect%20width='1024'%20height='1024'%20rx='100'%20fill='%230c1421'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'%20filter='url(%23vcglow)'%20opacity='.3'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'/%3E%3C/svg%3E"); background: var(--vc-logo) center / contain no-repeat; border-radius: 0; }
 .brand-mark::after { display: none; }
-.tab::before, .tab-configs::before, .tab-checkup::before, .tab-recovery::before, .tab-help::before { width: var(--icon); height: var(--icon); opacity: .8; flex: 0 0 var(--icon); }
-.tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before, .tab-checkup.active::before { opacity: 1; color: var(--accent-fg); }
+.tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before { width: var(--icon); height: var(--icon); opacity: .8; flex: 0 0 var(--icon); }
+.tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before, .tab-overview.active::before { opacity: 1; color: var(--accent-fg); }
 .tab[data-kind="commands"]::before { --ic: var(--ic-terminal); }
 .tab[data-kind="triggers"]::before { --ic: var(--ic-bolt); }
 .tab-configs::before { --ic: var(--ic-sliders); }
 .tab-recovery::before { --ic: var(--ic-history); }
-.tab-checkup::before { --ic: var(--ic-checkup); }
+.tab-overview::before { --ic: var(--ic-overview); }
 .tab-help::before { --ic: var(--ic-help); }
 /* About sits under the Wiki at the foot of the rail: it shares the Wiki tab's look, not its push to the bottom */
 :root { --ic-grip: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%204%2016'%3E%3Ccircle%20cx='2'%20cy='2'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='8'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='14'%20r='1.5'/%3E%3C/svg%3E"); }
 :root { --ic-info: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%2016v-5'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E"); }
-:root { --ic-checkup: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='8'%20y='2'%20width='8'%20height='4'%20rx='1'/%3E%3Cpath%20d='M16%204h2a2%202%200%200%201%202%202v14a2%202%200%200%201-2%202H6a2%202%200%200%201-2-2V6a2%202%200%200%201%202-2h2'/%3E%3Cpath%20d='m9%2014%202%202%204-4'/%3E%3C/svg%3E"); }
+:root { --ic-overview: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='3'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='14'%20y='3'%20width='7'%20height='5'%20rx='1'/%3E%3Crect%20x='14'%20y='12'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='3'%20y='16'%20width='7'%20height='5'%20rx='1'/%3E%3C/svg%3E"); }
 .tab-help.tab-about { margin-top: 0; }
 .tab-help.tab-about::before { --ic: var(--ic-info); }
 @media (max-width: 820px) {
@@ -2583,8 +2644,8 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
      with the accent while that list is open. Every item's icon gets the same 30px box (the glyph keeps its size) and the
      items start at the top, so the tile has room without pushing either label out of line. Placed after the icon rules
      above, whose flex-basis would otherwise keep the box at the glyph's size. */
-  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-checkup { justify-content: flex-start; gap: 2px; }
-  .tab::before, .tab-configs::before, .tab-checkup::before, .tab-recovery::before, .tab-help::before { flex-basis: 30px; height: 30px; -webkit-mask-size: var(--icon); mask-size: var(--icon); }
+  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { justify-content: flex-start; gap: 2px; }
+  .tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before { flex-basis: 30px; height: 30px; -webkit-mask-size: var(--icon); mask-size: var(--icon); }
   .tab[data-kind] { position: relative; color: var(--text); font-weight: 600; }
   .tab[data-kind]::before { position: relative; z-index: 1; -webkit-mask-size: var(--icon-lg); mask-size: var(--icon-lg); opacity: 1; }
   .tab[data-kind]::after {
@@ -3393,7 +3454,7 @@ html, body { overflow-x: clip; }
 }
 .back-to-top.is-visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 /* A page long enough to show the button ends with room for it, so its last field is never under it (setupBackToTop). */
-.long-page :is(.detail, .backups, .about, .checkup, .wiki-article) { padding-bottom: 72px; }
+.long-page :is(.detail, .backups, .about, .overview, .wiki-article) { padding-bottom: 72px; }
 .long-page .configs-dock { margin-top: 72px; }
 .back-to-top:hover { color: var(--text); background: var(--panel-3); }
 .back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

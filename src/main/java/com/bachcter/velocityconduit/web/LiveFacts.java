@@ -5,8 +5,8 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * Read-only facts about the running proxy that the editor shows as suggestions and uses to test conditions: the
- * registered servers, who is online and what a given player can see. The plugin supplies a proxy-backed
+ * Read-only facts about the running proxy that the editor shows as suggestions, on the Overview page, and uses to test
+ * conditions: the registered servers, who is online and what a given player can see. The plugin supplies a proxy-backed
  * implementation; without one (tests, a stopped proxy) nothing is known.
  */
 public interface LiveFacts {
@@ -33,6 +33,13 @@ public interface LiveFacts {
 
    int onlinePlayers();
 
+   /** M40a: how many players are on a server. */
+   record ServerPlayers(String name, int players) {
+   }
+
+   /** M40a: every registered server and how many players are on it, in the order of {@link #servers}. */
+   List<ServerPlayers> playersByServer();
+
    LiveFacts NONE = new LiveFacts() {
       @Override
       public List<String> servers() {
@@ -52,6 +59,11 @@ public interface LiveFacts {
       @Override
       public int onlinePlayers() {
          return 0;
+      }
+
+      @Override
+      public List<ServerPlayers> playersByServer() {
+         return List.of();
       }
    };
 }

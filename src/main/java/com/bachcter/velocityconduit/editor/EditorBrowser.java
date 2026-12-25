@@ -1885,9 +1885,9 @@ public final class EditorBrowser {
       return this.service.context().triggerSources();
    }
 
-   /** M38d: what is loaded, looked through for what cannot work as written. */
-   public CheckUp.Result checkUp(java.util.Collection<String> servers) {
-      return CheckUp.run(this.service.context(), servers);
+   /** M38d: what is loaded, looked through for what cannot work as written; M40a: and the runs that failed. */
+   public CheckUp.Result checkUp(java.util.Collection<String> servers, List<com.bachcter.velocityconduit.triggers.RunHistory.Tally> runs, long now) {
+      return CheckUp.run(this.service.context(), servers, runs, now);
    }
 
    /** Converts BoostedYAML sections and nested collections into JSON-safe values for the web form. */

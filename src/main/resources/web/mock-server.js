@@ -8,6 +8,7 @@
 //   Read-only  : http://localhost:8080/dev-login?role=viewer
 //   Fault mode : http://localhost:8080/__mock/mode/<ok|slow|error|empty|bad|html|offline|expire|noauth|noprivilege>
 //   Presets    : http://localhost:8080/__mock/presets/<own|broken|reset>   (see mock-presets.js)
+//   Overview   : http://localhost:8080/__mock/overview/<run|fail|join|load|...>   (see mock-overview.js)
 
 var http = require("http");
 var fs = require("fs");
@@ -552,11 +553,23 @@ if (process.env.VC_MOCK_BUSY === "1") {
   LIVE_SERVERS = ["lobby", "lobby-2", "lobby-3", "lobby-4", "survival", "survival-hardcore-season-12", "minigames", "creative"];
   for (var world = 1; LIVE_SERVERS.length < 40; world++) LIVE_SERVERS.push(["bedwars", "skywars", "duels", "event"][world % 4] + "-" + Math.ceil(world / 4));
   LIVE_SERVERS.sort();
+  // most of them in the lobbies and on survival, nobody on two servers
+  var room = [];
+  LIVE_SERVERS.forEach(function (name, place) {
+    var share = /^lobby/.test(name) ? 14 : /^survival/.test(name) ? 11 : /^(creative|minigames)/.test(name) ? 5 : /^event-[78]$/.test(name) ? 0 : 1 + place % 4;
+    for (var seat = 0; seat < share; seat++) room.push(name);
+  });
   var NAMES = ["Alpha", "Bao", "Creeper", "Diamond", "Ender", "Fox", "Golem", "Hero", "Iron", "Jungle", "Kiwi", "Lava", "Minh", "Nether", "Ocelot", "Phantom", "Quartz", "Raven", "Shadow", "Tuan"];
   for (var number = 0; Object.keys(LIVE_PLAYERS).length < 1240; number++) {
     var made = NAMES[number * 7 % NAMES.length] + "_" + (number * 7919 % 100000);
-    LIVE_PLAYERS[number % 90 === 0 ? ("." + made + "_Bedrock_Long").slice(0, 17) : made] = { server: LIVE_SERVERS[number % LIVE_SERVERS.length], permissions: number % 10 === 0 ? ["vip.join"] : [] };
+    LIVE_PLAYERS[number % 90 === 0 ? ("." + made + "_Bedrock_Long").slice(0, 17) : made] = { server: room[number * 53 % room.length], permissions: number % 10 === 0 ? ["vip.join"] : [] };
   }
+}
+// The version is read from VelocityConduit.VERSION, so the mock never shows a stale one.
+function pluginVersion() {
+  var plugin = "";
+  try { plugin = fs.readFileSync(path.join(__dirname, "..", "..", "java", "com", "bachcter", "velocityconduit", "VelocityConduit.java"), "utf8"); } catch (ignored) { /* no sources */ }
+  return (/String VERSION = "([^"]+)"/.exec(plugin) || [null, "0.0.0-mock"])[1];
 }
 function mockTest(node, facts) {
   var type = Object.keys(node)[0], value = node[type];
@@ -858,6 +871,9 @@ function mockPlayerHistory(res, player) {
 // M20b: a stand-in for WebServer.handleHistory. on-join has one entry of every outcome; a disabled trigger is not loaded;
 // every other loaded trigger has nothing yet. Texts come as English plus { key, params }, as the plugin sends them.
 var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
+var overview = require(path.join(__dirname, "mock-overview.js"))({
+  store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
+});
 function mockHistory(res, name, player) {
   if (player) return mockPlayerHistory(res, player);
   if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
@@ -1355,6 +1371,10 @@ http.createServer(function (req, res) {
     var hook = p.slice("/__mock/presets/".length);
     return presets.hook(hook) ? send(res, 200, "mock presets: " + hook + "\n") : send(res, 404, "use own, broken or reset\n");
   }
+  if (p.indexOf("/__mock/overview/") === 0) {
+    var happened = p.slice("/__mock/overview/".length);
+    return overview.hook(happened) ? send(res, 200, "mock overview: " + happened + "\n") : send(res, 404, "see mock-overview.js\n");
+  }
   if (p.indexOf("/__mock/mode/") === 0) {
     MODE = p.slice("/__mock/mode/".length);
     return send(res, 200, "mock mode: " + MODE + "\n");
@@ -1494,23 +1514,9 @@ http.createServer(function (req, res) {
         ];
         return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
       }
-      if (p === "/api/checkup" && req.method === "GET") {
-        // M38d: one of each kind of finding; a new server (VC_MOCK_FRESH) has none
-        var unknown = { message: "names the server 'loby', which this proxy does not have; did you mean 'lobby'?", text: { key: "diag.checkUp.unknownServerNear", params: { server: "loby", near: "lobby" } } };
-        var absent = { message: "listens to 'libertybans_punished', but LibertyBans is not installed, so it never runs", text: { key: "diag.triggerManager.needsIntegration.absent", params: { event: "libertybans_punished", integration: "LibertyBans", id: "libertybans" } } };
-        var welcomes = { message: "greets a new player, and so does 'welcome': they get both", text: { key: "diag.checkUp.twoWelcomes", params: { other: "welcome" } } };
-        var some = function (list, n) { return Object.keys(list)[n]; };
-        var finding = function (level, on, name, said) { return Object.assign({ level: level, kind: on, name: name, file: (store[on][name] || {}).file || on + "/default.yaml" }, said); };
-        var on = function (list) { return Object.keys(list).filter(function (name) { return list[name].enabled; }).length; };
-        return send(res, 200, { commands: on(store.commands), triggers: on(store.triggers), findings: FRESH ? [] : [
-          finding("fault", "commands", some(store.commands, 0), unknown), finding("fault", "triggers", some(store.triggers, 1), absent),
-          finding("fault", "triggers", some(store.triggers, 1), unknown), finding("hint", "triggers", some(store.triggers, 2), welcomes)] });
-      }
+      if ((p === "/api/overview" || p === "/api/overview/live") && req.method === "GET") return overview.handle(res, p, url.searchParams);
       if (p === "/api/about" && req.method === "GET") {
-        // the About tab: the version is read from VelocityConduit.VERSION, so the mock never shows a stale one
-        var plugin = "";
-        try { plugin = fs.readFileSync(path.join(__dirname, "..", "..", "java", "com", "bachcter", "velocityconduit", "VelocityConduit.java"), "utf8"); } catch (ignored) { /* no sources */ }
-        var version = (/String VERSION = "([^"]+)"/.exec(plugin) || [null, "0.0.0-mock"])[1];
+        var version = pluginVersion();
         return send(res, 200, { name: "VelocityConduit", version: version, prerelease: version.indexOf("-") >= 0, url: "https://github.com/AnyaChann/VelocityConduit",
           authors: ["BachCter"], proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, java: { version: "21.0.5", vendor: "Eclipse Adoptium" } });
       }

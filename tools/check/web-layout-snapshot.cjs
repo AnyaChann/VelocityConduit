@@ -74,7 +74,7 @@ async function capture(out) {
     for (var role of ["editor", "viewer"]) {
       var ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "en-US", bypassCSP: true });
       var page = await ctx.newPage();
-      await page.goto(base + "/dev-login" + (role === "viewer" ? "?role=viewer" : ""));
+      await page.goto(base + "/dev-login" + (role === "viewer" ? "?role=viewer" : "") + "#vc-workspace=" + encodeURIComponent('{"kind":"commands"}'));
       await page.waitForSelector("#workspace:not(.hidden)");
       // The countdown's width changes with its digits; pin it so it cannot shift the rest of the top bar.
       await page.addStyleTag({ content: "*{caret-color:transparent!important} #toasts{display:none!important} .session-clock-host{width:120px!important;flex:none!important}" });

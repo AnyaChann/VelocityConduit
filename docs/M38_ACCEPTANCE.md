@@ -12,7 +12,7 @@ what a person tried, and what is open. Built by Claude, released as `1.10.0` on 
 | An upgrade from `1.9.1` leaves every file in `commands/` and `triggers/` byte for byte as it was | Velocity 3.5.1, started once with the new jar on the files `1.9.1` ships: both folders identical. `config.yaml` gained the integration switches and `config-version: 3`, nothing else |
 | No default that is switched on can reach another player | `M38aDefaultsCheck` |
 | A check and a real-proxy scenario for each new integration | `M38cCheck`, and the scenarios below |
-| The check-up and the cooldown for commands | `M38dCheck`, `web-m38-acceptance.cjs` (the *Check-up* tab) |
+| The check-up and the cooldown for commands | `M38dCheck`, `web-m38-acceptance.cjs`; since M40a the check-up is on the *Overview* page (`web-overview-acceptance.cjs`) |
 
 ### Runs on 2026-12-24, on Windows
 

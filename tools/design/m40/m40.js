@@ -107,7 +107,7 @@
   function learnUsed() {
     return Promise.all([api("/api/commands"), api("/api/triggers")]).then(function (both) {
       var used = both.some(function (body) { return (body.items || []).some(function (item) { return item.origin !== "default" || (item.enabled && item.name !== "showcase"); }); });
-      if (used !== mock.used) { mock.used = used; placeStart(); }
+      if (used !== mock.used) { mock.used = used; placeStart(); renderOverview(); }
     }, function () { /* the page says so itself */ });
   }
   function openJob(id) {
@@ -137,12 +137,12 @@
       el("button", { type: "button", class: "link btn-sm", text: w("import"), onclick: function () { openImportDialog(); } })
     ]);
     var check = used ? el("div", { class: "m40-check" }) : null;
-    if (check) api("/api/checkup").then(function (got) {
+    if (check) api("/api/overview").then(function (got) {
       var n = (got.findings || []).length;
       check.classList.toggle("is-bad", n > 0);
       check.appendChild(glyph(n ? "alert" : "check"));
       check.appendChild(el("span", { text: n ? many(words().checkBad, n) : w("checkFine") }));
-      if (n) check.appendChild(el("button", { type: "button", class: "link btn-sm", text: w("checkOpen"), onclick: function () { document.getElementById("checkup-tab").click(); } }));
+      if (n) check.appendChild(el("button", { type: "button", class: "link btn-sm", text: w("checkOpen"), onclick: function () { document.getElementById("overview-tab").click(); } }));
     }, function () { check.remove(); });
     return el("section", { class: "m40-start", "aria-labelledby": title }, [
       el("h2", { id: title, text: w(used ? "next" : "start") }), used ? null : el("p", { class: "m40-lead", text: w("startHint") }), jobs, other, check
@@ -656,7 +656,7 @@
         })),
         el("strong", { class: "m40-pop-title", text: w("mockCrowd") }),
         el("div", { class: "m40-list" }, words().mockCrowds.map(function (text, busy) {
-          return el("button", { type: "button", class: "m40-row" + (+mock.busy === busy ? " is-on" : ""), "aria-pressed": String(+mock.busy === busy), text: text, onclick: function () { mock.busy = !!busy; liveFactsCache = null; openPop.close(true); if (state.checkupOpen) showCheckup(); } });
+          return el("button", { type: "button", class: "m40-row" + (+mock.busy === busy ? " is-on" : ""), "aria-pressed": String(+mock.busy === busy), text: text, onclick: function () { mock.busy = !!busy; liveFactsCache = null; openPop.close(true); } });
         }))
       ]);
     } });
@@ -674,6 +674,9 @@
   new MutationObserver(settle).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   narrow.addEventListener("change", settle);
 
-  // what the Overview page (overview.js) needs from here
-  window.M40 = { w: w, words: words, many: many, glyph: glyph, spoken: spoken, mock: mock, startPage: startPage, learnUsed: learnUsed, people: PEOPLE, servers: SERVERS };
+  // on the Overview (js/overview.js) a new server is asked first
+  after("renderOverview", function () {
+    var status = document.querySelector("#overview-host .ov-status");
+    if (status && !mock.used && state.canEdit) status.parentNode.insertBefore(startPage("overview"), status);
+  });
 })();

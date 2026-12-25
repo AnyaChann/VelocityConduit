@@ -53,6 +53,12 @@ public record LoadReport(boolean applied, int loaded, int triggers, int disabled
          return new Change(counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]);
       }
 
+      /** M40a: the triggers (lower-case names) that are new or say something else than before. */
+      public static java.util.List<String> triggers(java.util.Map<String, String> before, java.util.Map<String, String> after) {
+         return after.entrySet().stream().filter(entry -> entry.getKey().startsWith("t:") && !entry.getValue().equals(before.get(entry.getKey())))
+            .map(entry -> entry.getKey().substring(2)).toList();
+      }
+
       public boolean isEmpty() {
          return commandsAdded + commandsChanged + commandsRemoved + triggersAdded + triggersChanged + triggersRemoved == 0;
       }

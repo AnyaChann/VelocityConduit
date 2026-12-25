@@ -38,9 +38,9 @@
   <section id="workspace" class="workspace hidden">
     <div class="workspace-body">
       <nav class="nav-rail" aria-label="Definition type" data-i18n-attr="aria-label:nav.definitionType">
+        <button type="button" class="tab-overview" id="overview-tab" aria-controls="overview-host" title="Overview: what is running, and what needs attention" data-i18n-attr="title:nav.overviewTitle"><span class="tab-label" data-i18n="nav.overview">Overview</span></button>
         <button type="button" class="tab active" data-kind="commands" title="Commands" data-i18n-attr="title:nav.commands"><span class="tab-label" data-i18n="nav.commands">Commands</span></button>
         <button type="button" class="tab" data-kind="triggers" title="Triggers" data-i18n-attr="title:nav.triggers"><span class="tab-label" data-i18n="nav.triggers">Triggers</span></button>
-        <button type="button" class="tab-checkup" id="checkup-tab" aria-controls="checkup-host" title="Check-up: what cannot work as written" data-i18n-attr="title:nav.checkupTitle"><span class="tab-label" data-i18n="nav.checkup">Check-up</span></button>
         <button type="button" class="tab-configs" id="configs-tab" aria-controls="configs-host" title="Configs" data-i18n-attr="title:nav.configs"><span class="tab-label" data-i18n="nav.configs">Configs</span></button>
         <button type="button" class="tab-recovery" id="backups-tab" aria-controls="backups-host" title="Backups" data-i18n-attr="title:nav.backups"><span class="tab-label" data-i18n="nav.backups">Backups</span></button>
         <button type="button" class="tab-help" id="help-tab" aria-controls="help-host" title="Help and documentation" data-i18n-attr="title:nav.wikiTitle"><span class="tab-label" data-i18n="nav.wiki">Wiki</span></button>
@@ -57,10 +57,10 @@
             <section id="review-host" class="review hidden"></section>
           </div>
         </aside>
+        <section id="overview-host" class="overview hidden" aria-label="Overview" data-i18n-attr="aria-label:nav.overview"></section>
         <section id="help-host" class="help wiki-host hidden" aria-label="Wiki"></section>
         <section id="backups-host" class="backups hidden"></section>
         <section id="configs-host" class="configs hidden"></section>
-        <section id="checkup-host" class="checkup hidden" aria-label="Check-up" data-i18n-attr="aria-label:nav.checkup"></section>
         <section id="about-host" class="about hidden" aria-label="About" data-i18n-attr="aria-label:nav.about"></section>
         <div class="columns">
           <div class="explorer-pane">
@@ -119,7 +119,7 @@
 <script src="/js/presets.js"></script>
 <script src="/js/trigger-settings.js"></script>
 <script src="/js/about.js"></script>
-<script src="/js/checkup.js"></script>
+<script src="/js/overview.js"></script>
 <script src="/js/navigation.js"></script>
 <script src="/js/main.js"></script>
 </body>

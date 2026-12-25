@@ -5,6 +5,7 @@ import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.DraftValidator;
 import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.util.Usefuls;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.velocitypowered.api.command.CommandSource;
@@ -20,7 +21,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
  * M38d: {@code /velocityconduit check}: what is switched on but cannot work as written, or deserves a second look (see
- * {@link CheckUp}); the twin of Weditor's Check-up page. Read-only. Uses the root command's admin permission; a click on
+ * {@link CheckUp}); the twin of what Weditor's Overview page says needs attention. Read-only. Uses the root command's admin permission; a click on
  * a finding opens the definition for a player who may browse the editor.
  */
 public final class CheckCommand {
@@ -28,10 +29,12 @@ public final class CheckCommand {
 
    private final Supplier<DraftValidator.Context> loaded;
    private final Supplier<Collection<String>> servers;
+   private final RunHistory history;
 
-   public CheckCommand(Supplier<DraftValidator.Context> loaded, Supplier<Collection<String>> servers) {
+   public CheckCommand(Supplier<DraftValidator.Context> loaded, Supplier<Collection<String>> servers, RunHistory history) {
       this.loaded = loaded;
       this.servers = servers;
+      this.history = history;
    }
 
    public LiteralArgumentBuilder<CommandSource> build() {
@@ -39,7 +42,7 @@ public final class CheckCommand {
    }
 
    private int check(CommandSource source) {
-      CheckUp.Result result = CheckUp.run(this.loaded.get(), this.servers.get());
+      CheckUp.Result result = CheckUp.run(this.loaded.get(), this.servers.get(), this.history.tallies(), System.currentTimeMillis());
       if (result.findings().isEmpty()) {
          source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.check.clean",
             "commands", result.commands(), "triggers", result.triggers()), NamedTextColor.GREEN)));

@@ -38,7 +38,7 @@ function openBackups(scope) {
    if (!state.session) return;
    if (state.configsOpen) hideConfigs();
    if (state.aboutOpen) hideAbout();
-   if (state.checkupOpen) hideCheckup();
+   if (state.overviewOpen) hideOverview();
    // Explorer shortcuts can open this view without using the top-level Backups tab.
    // Invalidate any navigation callback left behind by a slower confirmation dialog.
    state.navigationSeq++;

@@ -1,0 +1,146 @@
+"use strict";
+// M40a: GET /api/overview and /api/overview/live of the local mock (mock-server.js), in the shapes of
+// web/OverviewRoutes.java. The numbers stand still until a test hook moves one. Development only: the build leaves this
+// file out of the JAR.
+//
+//   /__mock/overview/run/<trigger>    the trigger runs
+//   /__mock/overview/fail/<trigger>   it runs, and one of its actions fails
+//   /__mock/overview/tick/<trigger>   the clock has started it, so its next time is a later one
+//   /__mock/overview/join/<server>    one more player is on that server   (leave/<server>: one fewer)
+//   /__mock/overview/server/<server>  a server is added to the proxy
+//   /__mock/overview/load             the definitions are loaded again, as after somebody's change
+//   /__mock/overview/clear            somebody empties the run history
+
+var MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+var UNITS = { s: 1000, m: MINUTE, h: HOUR, d: DAY };
+
+// name, runs, failed, seconds since the last run
+var USED = [["on-join", 128, 1, 20], ["after-welcome", 128, 0, 25], ["on-first-join", 9, 0, 600], ["on-command", 31, 0, 1900]];
+var BUSY = [["lobby-hello", 3861, 0, 4], ["afk-warning", 655, 0, 31], ["vote-reward", 412, 3, 95], ["first-steps", 214, 0, 160], ["staff-join", 96, 0, 840],
+  ["news", 9920, 0, 1020], ["rank-up", 37, 0, 1500], ["event-winner", 6, 0, 2900], ["shop-thanks", 4, 0, 5200], ["back-after-a-week", 11, 0, 6100],
+  ["birthday", 2, 0, 9800], ["on-proxy-start", 1, 0, 9900]];
+var BUSY_CLOCK = { "evening-quiz": { at: ["20:00"] }, "daily-restart-warning": { at: ["04:55"], timezone: "Asia/Ho_Chi_Minh" }, "new-york-morning": { at: ["09:00"], timezone: "America/New_York" },
+  "weekend-double-coins": { at: ["10:00", "18:30"] }, news: { every: "30m" }, "vote-reminder": { every: "1h 30m" }, "tab-list-tip": { every: "45s" } };
+
+module.exports = function (mock) {
+  var started = mock.started, since = started, loads = 1, added = {}, extraServers = [];
+  var runs = Object.create(null), ticked = Object.create(null);
+
+  // a busy network has about a hundred triggers, so that a name on the page leads somewhere
+  if (mock.busy) {
+    BUSY.map(function (row) { return row[0]; }).concat(Object.keys(BUSY_CLOCK)).forEach(function (name) { add(name, BUSY_CLOCK[name]); });
+    for (var number = 1; Object.keys(mock.store.triggers).length < 100; number++) add("quest-" + number + "-done", null);
+  }
+  function add(name, clock) {
+    if (mock.store.triggers[name]) return;
+    var on = !clock ? "join" : clock.every ? "interval" : "schedule";
+    mock.store.triggers[name] = Object.assign({ type: on, enabled: true, on: [on], origin: "manual", file: "triggers/network.yml",
+      actions: [{ type: "message", fields: { message: "&a" + name }, foreign: [] }] }, clock || {});
+  }
+
+  (mock.fresh ? [] : mock.busy ? BUSY : USED).forEach(function (row) {
+    var last = Math.max(started, Date.now() - row[3] * 1000);
+    runs[row[0]] = { name: row[0], runs: row[1], failed: row[2], last: last, lastFailed: row[2] ? last : 0, unchanged: true };
+  });
+
+  function loaded(kind) { return Object.keys(mock.store[kind]).filter(function (name) { return mock.store[kind][name].enabled !== false; }); }
+  function count(kind) { var on = loaded(kind).length; return { on: on, off: Object.keys(mock.store[kind]).length - on }; }
+  function needsLook(one) { return one.failed > 0 && one.unchanged; }
+
+  function servers() {
+    var on = Object.create(null);
+    Object.keys(mock.players).forEach(function (name) { on[mock.players[name].server] = (on[mock.players[name].server] || 0) + 1; });
+    return mock.servers.concat(extraServers).sort().map(function (name) { return { name: name, players: Math.max(0, (on[name] || 0) + (added[name] || 0)) }; });
+  }
+
+  // when a time of day comes next, by this machine's clock; the page only shows it, so the zone need not fit
+  function nextAt(time, after) {
+    var parts = time.split(":"), at = new Date(after);
+    at.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    if (at.getTime() <= after) at.setDate(at.getDate() + 1);
+    return at.getTime();
+  }
+  function upcoming(now) {
+    var zone = Intl.DateTimeFormat().resolvedOptions().timeZone, out = [];
+    loaded("triggers").forEach(function (name) {
+      var trigger = mock.store.triggers[name];
+      if (trigger.at) {
+        var after = Math.max(now, ticked[name] || 0);
+        out.push({ name: name, at: Math.min.apply(null, trigger.at.map(function (time) { return nextAt(time, after); })), zone: trigger.timezone || zone, every: 0 });
+      } else if (trigger.every) {
+        var every = 0;
+        String(trigger.every).replace(/(\d+)\s*([smhd])/g, function (all, amount, unit) { every += amount * UNITS[unit]; return all; });
+        out.push({ name: name, at: 0, zone: "", every: every });
+      }
+    });
+    return out.sort(function (a, b) { return (a.at || Infinity) - (b.at || Infinity) || a.every - b.every; });
+  }
+
+  function numbers(now, from) {
+    var known = servers(), all = Object.keys(runs).map(function (name) { return runs[name]; }).sort(function (a, b) { return b.last - a.last; });
+    var shown = all.filter(function (one) { return mock.store.triggers[one.name] && mock.store.triggers[one.name].enabled !== false; });
+    return {
+      now: now, players: known.reduce(function (sum, one) { return sum + one.players; }, 0), servers: known, commands: count("commands"), triggers: count("triggers"),
+      runs: {
+        since: since, total: all.reduce(function (sum, one) { return sum + one.runs; }, 0), failed: all.reduce(function (sum, one) { return sum + one.failed; }, 0),
+        triggers: shown.filter(function (one) { return one.last >= from; }).map(function (one) { return { name: one.name, runs: one.runs, failed: one.failed, last: one.last }; }),
+        needsLook: shown.filter(needsLook).map(function (one) { return one.name; })
+      },
+      state: [loads, since, known.length].join("-")
+    };
+  }
+
+  // what failed lately, then one of each kind of finding of the check-up; a new server has none
+  function findings() {
+    function row(level, kind, name, at, key, params, message) {
+      return { level: level, kind: kind, name: name, file: (mock.store[kind][name] || {}).file || kind + "/default.yaml", at: at, message: message, text: { key: key, params: params } };
+    }
+    var latest = Object.keys(runs).map(function (name) { return runs[name]; }).filter(needsLook).sort(function (a, b) { return b.lastFailed - a.lastFailed; });
+    var failed = latest.map(function (one) {
+      return row("fault", "triggers", one.name, one.lastFailed, "diag.checkUp.runsFailed", { failed: String(one.failed), runs: String(one.runs), time: "00:00",
+        why: { key: "runtime.history.failed.action", params: { action: "connect", reason: { key: "runtime.connect.unreachable", params: { server: "lobby" } } } } },
+        one.failed + " of " + one.runs + " runs failed. The last one (00:00): action connect failed: the server 'lobby' could not be reached");
+    });
+    if (mock.fresh) return failed;
+    var command = Object.keys(mock.store.commands)[0], triggers = Object.keys(mock.store.triggers);
+    var unknown = ["diag.checkUp.unknownServerNear", { server: "loby", near: "lobby" }, "names the server 'loby', which this proxy does not have; did you mean 'lobby'?"];
+    return failed.concat([
+      row.apply(null, ["fault", "commands", command, 0].concat(unknown)),
+      row("fault", "triggers", triggers[1], 0, "diag.triggerManager.needsIntegration.absent", { event: "libertybans_punished", integration: "LibertyBans", id: "libertybans" },
+        "listens to 'libertybans_punished', but LibertyBans is not installed, so it never runs"),
+      row.apply(null, ["fault", "triggers", triggers[1], 0].concat(unknown)),
+      row("hint", "triggers", triggers[2], 0, "diag.checkUp.twoWelcomes", { other: "welcome" }, "greets a new player, and so does 'welcome': they get both")
+    ]);
+  }
+
+  function page(now) {
+    return Object.assign(numbers(now, 0), { started: started, version: mock.version(), proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, next: upcoming(now), findings: findings() });
+  }
+
+  return {
+    handle: function (res, path, query) {
+      var now = Date.now();
+      if (path === "/api/overview") return mock.send(res, 200, page(now));
+      var from = Number(query.get("since")) || 0, live = numbers(now, from), before = Object.create(null);
+      if (live.state !== query.get("state")) return mock.send(res, 200, page(now));
+      upcoming(from).forEach(function (one) { before[one.name] = one.at; });
+      live.next = upcoming(now).filter(function (one) { return one.at !== before[one.name] || ticked[one.name]; });
+      return mock.send(res, 200, live);
+    },
+    hook: function (words) {
+      var at = words.indexOf("/"), what = at < 0 ? words : words.slice(0, at), name = at < 0 ? "" : decodeURIComponent(words.slice(at + 1)), now = Date.now();
+      if (what === "run" || what === "fail") {
+        var one = runs[name] || (runs[name] = { name: name, runs: 0, failed: 0, last: 0, lastFailed: 0, unchanged: true });
+        one.runs++;
+        one.last = now;
+        if (what === "fail") { one.failed++; one.lastFailed = now; one.unchanged = true; }
+      } else if (what === "tick") ticked[name] = upcoming(now).filter(function (one) { return one.name === name; })[0].at;
+      else if (what === "join" || what === "leave") added[name] = (added[name] || 0) + (what === "join" ? 1 : -1);
+      else if (what === "server") extraServers.push(name);
+      else if (what === "load") { loads++; Object.keys(runs).forEach(function (name) { runs[name].unchanged = false; }); }
+      else if (what === "clear") { runs = Object.create(null); since = now; }
+      else return false;
+      return true;
+    }
+  };
+};

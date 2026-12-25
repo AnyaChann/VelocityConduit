@@ -42,6 +42,8 @@ function setMode(mode) {
 }
 
 var results = [];
+// A plain address opens the Overview (web-overview-acceptance.cjs); this one opens the commands.
+var COMMANDS = "#vc-workspace=" + encodeURIComponent('{"kind":"commands"}');
 function check(ok, name, extra) { results.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (extra && !ok ? "  -> " + extra : "")); }
 
 waitForServer(function () { (async function () {
@@ -68,7 +70,7 @@ waitForServer(function () { (async function () {
     if (!(await page.evaluate(function (i) { return !!(document.getElementById(i) || {}).open; }, id))) await page.click("#" + id + " > summary");
   }
   async function signIn() {
-    await page.goto(base + "/dev-login");
+    await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 });
     await page.waitForSelector("#list li", { timeout: 8000 }).catch(function () {});
   }
@@ -897,7 +899,7 @@ waitForServer(function () { (async function () {
   var blockedErrors = [];
   bp.on("pageerror", function (e) { blockedErrors.push(String(e)); });
   bp.on("dialog", function (d) { d.accept().catch(function () {}); });
-  await bp.goto(base + "/dev-login");
+  await bp.goto(base + "/dev-login" + COMMANDS);
   await bp.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 });
   await bp.click('.tab[data-kind="commands"]');
   await bp.locator("#list").getByText("spawn", { exact: true }).first().click();

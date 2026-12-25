@@ -36,12 +36,13 @@ var RUNS = {
   small: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana", all: true },
   wide: { width: 1920, height: 1080, locale: "en", theme: "light" },
   fresh: { width: 1280, height: 720, locale: "vi", theme: "light", fresh: true },
-  check: { width: 1280, height: 720, locale: "vi", theme: "light", checkup: true },
-  checkphone: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana", checkup: true },
-  checkdark: { width: 1920, height: 1080, locale: "en", theme: "dark", checkup: true }
+  cooldown: { width: 1280, height: 720, locale: "vi", theme: "light", cooldown: true },
+  cooldownen: { width: 1920, height: 1080, locale: "en", theme: "dark", cooldown: true }
 };
 var wanted = (process.env.VC_M38_RUNS || Object.keys(RUNS).join(",")).split(",");
 var results = [];
+// A plain address opens the Overview (web-overview-acceptance.cjs); this one opens the commands.
+var COMMANDS = "#vc-workspace=" + encodeURIComponent('{"kind":"commands"}');
 
 function check(ok, name, extra) {
   results.push(!!ok);
@@ -107,7 +108,7 @@ async function run(id, port) {
   async function gone(selector) { await page.waitForSelector(selector, { state: "detached", timeout: 6000 }); }
 
   try {
-    await page.goto(base + "/dev-login");
+    await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     // the page allows no inline style, so the rule goes into its own stylesheet
     if (how.font) await page.evaluate(function (font) { document.styleSheets[0].insertRule("* { font-family: " + font + " !important; }", 0); }, how.font);
@@ -366,7 +367,7 @@ async function runFresh(id, port) {
   page.on("console", function (m) { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) errors.push(m.text()); });
   function say(ok, name, extra) { check(ok, id + ": " + name, extra === undefined ? "" : JSON.stringify(extra).slice(0, 600)); }
   try {
-    await page.goto(base + "/dev-login");
+    await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     var expected = { commands: ["showcase", "lobby", "discord", "rules", "alert"], triggers: ["welcome", "switch-notice", "rules-reminder", "restart-warning"] };
     for (var kind of ["commands", "triggers"]) {
@@ -386,10 +387,10 @@ async function runFresh(id, port) {
         say(!faults.length, kind + "/" + name + " opens", faults);
       }
     }
-    await page.click("#checkup-tab");
-    await page.waitForSelector(".checkup-clean", { timeout: 5000 });
-    if (pictures) await page.screenshot({ path: path.join(pictures, id + "-checkup.png") });
-    say(await page.locator(".checkup-card").count() === 0, "the check-up has nothing to report");
+    await page.click("#overview-tab");
+    await page.waitForSelector(".ov-status", { timeout: 5000 });
+    if (pictures) await page.screenshot({ path: path.join(pictures, id + "-overview.png") });
+    say(await page.locator(".ov-need").count() === 0 && await page.locator(".ov-status-head > .is-pass").count() === 1, "the check-up has nothing to report");
     var offers = await page.evaluate(async function () {
       var list = (await api("/api/presets?lang=en")).presets, out = [];
       for (var preset of list) {
@@ -408,96 +409,20 @@ async function runFresh(id, port) {
   server.kill();
 }
 
-// M38d: the Check-up page, from the rail and back, and the cooldown of a command.
-async function runCheckup(id, port) {
-  var how = RUNS[id], base = "http://localhost:" + port, errors = [], step = 0;
+// M38d: the cooldown of a command. (The check-up is on the Overview now: web-overview-acceptance.cjs.)
+async function runCooldown(id, port) {
+  var how = RUNS[id], base = "http://localhost:" + port, errors = [];
   var server = await startServer(port);
   var browser = await playwright.chromium.launch();
-  var context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: how.width, height: how.height }, deviceScaleFactor: how.width === 1280 ? 1.5 : 1, isMobile: !!how.touch, hasTouch: !!how.touch });
+  var context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: how.width, height: how.height }, deviceScaleFactor: how.width === 1280 ? 1.5 : 1 });
   await context.addInitScript(function (set) { localStorage.setItem("vc-weditor-locale", set[0]); localStorage.setItem("vc-weditor-theme", set[1]); }, [how.locale, how.theme]);
   var page = await context.newPage();
   page.on("pageerror", function (e) { errors.push(String(e)); });
   page.on("console", function (m) { if (m.type() === "error" && !/status of [45]\d\d/.test(m.text())) errors.push(m.text()); });
   function say(ok, name, extra) { check(ok, id + ": " + name, extra === undefined ? "" : JSON.stringify(extra).slice(0, 600)); }
-  async function look(name, scan) {
-    await page.waitForTimeout(80);
-    if (pictures) await page.screenshot({ path: path.join(pictures, id + "-" + String(++step).padStart(2, "0") + "-" + name + ".png") });
-    var faults = await page.evaluate(function () {
-      var out = [], host = document.getElementById("checkup-host"), rail = document.querySelector(".nav-rail");
-      if (document.documentElement.scrollWidth > innerWidth + 1) out.push("the page scrolls sideways");
-      if (/\b(ui|diag|nav)\.[a-z]+\.?[A-Za-z.]+/.test(host.textContent)) out.push("a text key is shown");
-      [host, rail].forEach(function (root) {
-        root.querySelectorAll("*").forEach(function (e) {
-          var r = e.getBoundingClientRect();
-          if (r.width && (r.right > innerWidth + 1 || r.left < -1)) out.push("outside: " + e.className);
-          // the labels of the bottom bar have to be whole
-          if (e.matches(".tab-label") && r.width > 1 && e.scrollWidth > e.clientWidth + 1) out.push("cut: " + e.textContent + " " + e.scrollWidth + ">" + e.clientWidth);
-        });
-      });
-      return out.slice(0, 6);
-    });
-    if (scan && axeSource) {
-      await page.evaluate(function (source) { if (!window.axe) (0, eval)(source); }, axeSource);
-      faults = faults.concat(await page.evaluate(async function () {
-        var found = await axe.run(document.getElementById("checkup-host"), { runOnly: ["wcag2a", "wcag2aa", "wcag21aa"] });
-        return found.violations.map(function (v) { return "axe " + v.id + ": " + v.nodes[0].target.join(" "); });
-      }));
-    }
-    return faults;
-  }
   try {
-    await page.goto(base + "/dev-login");
+    await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
-    if (how.font) await page.evaluate(function (font) { document.styleSheets[0].insertRule("* { font-family: " + font + " !important; }", 0); }, how.font);
-    await page.click("#checkup-tab");
-    await page.waitForSelector(".checkup-card", { timeout: 5000 });
-    var faults = await look("findings", true);
-    say(!faults.length, "the page opens from the rail", faults);
-    var shown = await page.evaluate(function () {
-      return { cards: document.querySelectorAll(".checkup-card").length, faults: document.querySelectorAll(".checkup-findings .is-fail").length, hints: document.querySelectorAll(".checkup-findings .is-unsure").length,
-        counts: Array.from(document.querySelectorAll(".checkup-summary .badge")).map(function (n) { return parseInt(n.textContent, 10); }), said: document.querySelector(".checkup-findings p").textContent,
-        current: document.getElementById("checkup-tab").getAttribute("aria-current") };
-    });
-    say(shown.cards === 3 && shown.faults === 3 && shown.hints === 1 && shown.counts.join() === "3,1" && shown.current === "page", "one card for each definition, with everything found in it", shown);
-    say(/^\S.*lobby.*[.?]$/.test(shown.said) && /server/.test(shown.said) && (how.locale === "en") === /^Names/.test(shown.said), "a finding is a sentence in the page's language", shown.said);
-
-    var calls = 0;
-    page.on("request", function (r) { if (/\/api\/checkup$/.test(r.url())) calls++; });
-    await page.click("#checkup-again");
-    await page.waitForFunction(function () { var b = document.getElementById("checkup-again"); return b && !b.disabled && document.activeElement === b; }, null, { timeout: 4000 });
-    say(calls === 1, "Check again asks once more and keeps the focus", calls);
-    await page.route("**/api/checkup", function (route) { route.fulfill({ status: 500, contentType: "application/json", body: "{\"message\":\"boom\"}" }); });
-    await page.click("#checkup-again");
-    await page.waitForSelector("#checkup-host .state-box.error", { timeout: 4000 });
-    faults = await look("failed");
-    await page.unroute("**/api/checkup");
-    await page.click("#checkup-host .state-box.error button");
-    await page.waitForSelector(".checkup-card", { timeout: 4000 });
-    say(!faults.length, "a failure says so, and Try again brings the list back", faults);
-
-    await page.reload();
-    await page.waitForSelector(".checkup-card", { timeout: 8000 });
-    say(true, "a reload comes back to it");
-    if (how.font) await page.evaluate(function (font) { document.styleSheets[0].insertRule("* { font-family: " + font + " !important; }", 0); }, how.font);
-    var name = await page.locator(".checkup-card h3").nth(1).textContent();
-    await page.locator(".checkup-open").nth(1).click();
-    await page.waitForSelector('#detail h2:has-text("' + name + '")', { timeout: 5000 });
-    say(await page.locator("#checkup-host").isHidden() && await page.evaluate(function () { return state.kind; }) === "triggers", "Open goes to the definition");
-    await page.goBack();
-    await page.waitForSelector(".checkup-card", { timeout: 5000 });
-    say(await page.evaluate(function () { return state.checkupOpen; }), "and Back returns to the check-up");
-    for (var tab of ["about", "configs", "backups", "help"]) {
-      if (tab === "about" && !await page.locator("#about-tab").isVisible()) { await page.click("#session-account"); await page.click("#session-about"); }
-      else await page.click("#" + tab + "-tab");
-      await page.waitForSelector("#" + tab + "-host:not(.hidden)", { timeout: 4000 });
-      var both = await page.locator("#checkup-host").isVisible();
-      await page.click("#checkup-tab");
-      await page.waitForSelector(".checkup-card", { timeout: 4000 });
-      if (both || await page.locator("#" + tab + "-host").isVisible()) { say(false, "it shares the screen with " + tab); break; }
-    }
-    await page.click('.tab[data-kind="commands"]');
-    say(await page.locator("#checkup-host").isHidden() && await page.locator("#list").isVisible(), "each tab replaces the other");
-
     // the cooldown: a field of every command, and a note under a dry run
     await page.evaluate(function () { navShowDefinitions("commands", "spawn"); });
     await page.waitForSelector("#field-cooldown", { timeout: 5000 });
@@ -523,7 +448,7 @@ async function runCheckup(id, port) {
 (async function () {
   try { await (await playwright.chromium.launch()).close(); } catch (e) { skip("no Chromium for playwright (" + String(e.message).split("\n")[0] + ")"); }
   var port = 20400 + Math.floor(Math.random() * 400), queue = wanted.filter(function (id) { return RUNS[id]; });
-  async function worker() { while (queue.length) { var id = queue.shift(); await (RUNS[id].fresh ? runFresh : RUNS[id].checkup ? runCheckup : run)(id, port++); } }
+  async function worker() { while (queue.length) { var id = queue.shift(); await (RUNS[id].fresh ? runFresh : RUNS[id].cooldown ? runCooldown : run)(id, port++); } }
   await Promise.all([worker(), worker(), worker()]);
   var failed = results.filter(function (ok) { return !ok; }).length;
   console.log("\nM38 browser acceptance: " + (results.length - failed) + " passed, " + failed + " failed");

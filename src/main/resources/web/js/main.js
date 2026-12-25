@@ -33,7 +33,7 @@ function bind() {
         if (state.helpOpen) hideHelp();
         if (state.configsOpen) hideConfigs();
         if (state.aboutOpen) hideAbout();
-        if (state.checkupOpen) hideCheckup();
+        if (state.overviewOpen) hideOverview();
         return;
       }
       guardUnsaved(function () {
@@ -42,7 +42,7 @@ function bind() {
         if (state.backupsOpen) hideBackups();
         if (state.configsOpen) hideConfigs();
         if (state.aboutOpen) hideAbout();
-        if (state.checkupOpen) hideCheckup();
+        if (state.overviewOpen) hideOverview();
         hideReview();
         // M36: each kind remembers its own open definition, so Triggers and back returns to the same command
         // (all of the switch is in state before hideHelp(), which saves the workspace snapshot)
@@ -103,12 +103,13 @@ function bind() {
       showAbout();
     });
   }
-  var checkupTab = document.getElementById("checkup-tab");
-  if (checkupTab) {
-    checkupTab.addEventListener("click", function () {
+  var overviewTab = document.getElementById("overview-tab");
+  if (overviewTab) {
+    overviewTab.addEventListener("click", function () {
       ++state.navigationSeq;
-      if (state.checkupOpen) { hideCheckup(); return; }
-      showCheckup();
+      // the first page stays open: a second click goes back to its top
+      if (state.overviewOpen) window.scrollTo({ top: 0, behavior: scrollBehavior() });
+      else showOverview();
     });
   }
   var configsTab = document.getElementById("configs-tab");

@@ -1,4 +1,4 @@
-# Tổng quan và bắt đầu
+# Những bước đầu tiên
 
 VelocityConduit giúp mọi thứ tự diễn ra trên cả mạng của bạn: lời chào, cảnh báo khởi động lại, tin nhắn khi có người bình chọn hoặc lên hạng, và các lệnh của riêng bạn. Bạn thiết lập mà không cần viết plugin, và khi một thứ không chạy, [Lần chạy gần đây](editor#lan-chay-gan-day) cho biết lý do.
 
@@ -11,7 +11,7 @@ Các trang Wiki được đóng gói bên trong plugin, vì vậy bạn vẫn c�
 ## Đăng nhập
 
 1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc gọn hơn: `/vc weditor`). Mặc định, Weditor được mở qua relay nên không cần mở cổng; nếu muốn dùng một cổng trên chính máy này, hãy chạy `/vc weditor mode local`.
-2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn.
+2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn. Trang đầu tiên là [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, có bao nhiêu người online và trigger nào vừa chạy.
 3. Phiên đăng nhập trên trình duyệt có giới hạn thời gian. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết phiên còn bao lâu; nhấn nút **+** để gia hạn thêm 15 phút.
 
 Khi phiên hết hạn, hãy chạy lại lệnh để lấy liên kết mới rồi dán liên kết đó vào ô đăng nhập trên trang. Bạn có thể tiếp tục công việc đang làm mà không cần mở lại từ đầu.
@@ -55,7 +55,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 - [Lệnh và Trigger](editor): giới thiệu ngắn về trình chỉnh sửa.
 - [Mẫu](editor#mau): bắt đầu từ một lệnh hoặc trigger dựng sẵn, và lưu mẫu của riêng bạn.
-- [Kiểm tra](editor#kiem-tra): tìm lý do một thứ không chạy.
+- [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, và những gì đang chạy.
 - [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.

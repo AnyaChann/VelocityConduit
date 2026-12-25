@@ -1,0 +1,394 @@
+"use strict";
+
+// M40a: the Overview page, the first one after signing in: whether anything needs attention, the numbers of the moment, who
+// is on which server, what the clock starts next, and what ran lately.
+//
+// GET /api/overview is the whole page, the check-up included (its chat twin is /velocityconduit check). It is asked for when
+// the page opens and by Check again. As long as the page is open and seen, GET /api/overview/live then brings the numbers up
+// to date in place, so that no row moves while someone reads; when the definitions were loaded anew, it answers with the
+// whole page again. That request keeps nobody signed in.
+
+var OVERVIEW_FEW = 5;             // servers, triggers started by the clock and definitions to look at, before "Show all"
+var OVERVIEW_FEW_RAN = 8;         // triggers that ran, before "Show all"
+var OVERVIEW_EVERY = 5000;        // how often the numbers are asked for
+var OVERVIEW_EVERY_RELAY = 15000; // the same through a relay, which others share
+
+// facts: the last answer, with the numbers of the moment; at: when they came (nowMs); nodes: what changes in place;
+// all: which lists are shown in full; lost: how many answers in a row did not come
+var overview = { facts: null, at: 0, nodes: {}, all: {}, seq: 0, timer: null, lost: 0 };
+
+function showOverview() {
+  if (!state.session) return;
+  state.navigationSeq++;
+  if (state.helpOpen) hideHelp();
+  if (state.backupsOpen) hideBackups();
+  if (state.configsOpen) hideConfigs();
+  if (state.aboutOpen) hideAbout();
+  hideReview();
+  state.overviewOpen = true;
+  syncWorkspaceTabs();
+  updateAddButton();
+  saveWorkspace();
+  var host = document.getElementById("overview-host");
+  if (!host) return;
+  host.classList.remove("hidden");
+  hideColumns(true);
+  renderOverview(); // what it showed last, until the answer is there
+  loadOverview();
+}
+
+function hideOverview() {
+  state.overviewOpen = false;
+  overview.seq++;
+  clearTimeout(overview.timer);
+  syncWorkspaceTabs();
+  updateAddButton();
+  var host = document.getElementById("overview-host");
+  if (host) { host.classList.add("hidden"); host.textContent = ""; }
+  hideColumns(false);
+  saveWorkspace();
+}
+
+// ---- asking -------------------------------------------------------------------------------------------------------------
+function loadOverview(again) {
+  var seq = ++overview.seq;
+  clearTimeout(overview.timer);
+  var button = again && document.getElementById("overview-again");
+  if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
+  api("/api/overview").then(function (facts) {
+    if (seq !== overview.seq || !state.overviewOpen) return;
+    overviewWhole(facts);
+    if (again) { var next = document.getElementById("overview-again"); if (next) next.focus({ preventScroll: true }); }
+    overviewLater();
+  }).catch(function (error) {
+    if (seq !== overview.seq || !state.overviewOpen) return;
+    if (error && error.status === 401) { gateT("gate.expired"); return; }
+    overview.facts = null;
+    renderOverview(t("ui.overview.failed") + (error && error.message ? " " + error.message : ""));
+  });
+}
+
+// The whole page has come: the servers with the most players first.
+function overviewWhole(facts) {
+  facts.servers.sort(function (a, b) { return b.players - a.players || (a.name < b.name ? -1 : 1); });
+  overview.facts = facts;
+  overview.at = nowMs();
+  overview.lost = 0;
+  renderOverview();
+}
+
+function overviewLater() {
+  clearTimeout(overview.timer);
+  var connection = state.session && state.session.connection;
+  overview.timer = setTimeout(overviewPass, connection && connection.via === "relay" ? OVERVIEW_EVERY_RELAY : OVERVIEW_EVERY);
+}
+
+function overviewPass() {
+  // a page nobody sees asks for nothing, until it is seen again
+  if (!state.overviewOpen || !state.session || !overview.facts || document.visibilityState === "hidden") return;
+  clearTimeout(overview.timer);
+  var seq = ++overview.seq;
+  api("/api/overview/live?since=" + overview.facts.now + "&state=" + encodeURIComponent(overview.facts.state)).then(function (live) {
+    if (seq !== overview.seq || !state.overviewOpen) return;
+    if (live.findings) overviewWhole(live); else overviewTake(live);
+    overviewLater();
+  }).catch(function (error) {
+    if (seq !== overview.seq || !state.overviewOpen) return;
+    if (error && error.status === 401) { gateT("gate.expired"); return; }
+    // one answer may get lost; when several in a row do, the page says so as it does for its other requests
+    if (++overview.lost >= 3 && error && error.kind === "network" && navigator.onLine !== false) { gateT("gate.unreachable", loadSession); return; }
+    overviewLater();
+  });
+}
+
+document.addEventListener("visibilitychange", function () {
+  // someone is back: the whole page, everything in its order again
+  if (document.visibilityState !== "hidden" && state.overviewOpen && overview.facts) loadOverview();
+});
+
+// Takes the numbers of the moment: each into its place, and a trigger that runs for the first time to the end of its list.
+function overviewTake(live) {
+  var facts = overview.facts, runs = facts.runs, rows = runs.triggers.length;
+  function update(list, news, add) {
+    var known = Object.create(null);
+    list.forEach(function (one) { known[one.name] = one; });
+    news.forEach(function (one) { if (known[one.name]) Object.assign(known[one.name], one); else if (add) list.push(one); });
+  }
+  update(facts.servers, live.servers);
+  update(facts.next, live.next);
+  update(runs.triggers, live.runs.triggers, true);
+  runs.total = live.runs.total;
+  runs.failed = live.runs.failed;
+  runs.needsLook = live.runs.needsLook;
+  facts.players = live.players;
+  facts.commands = live.commands;
+  facts.triggers = live.triggers;
+  facts.now = live.now;
+  overview.at = nowMs();
+  overview.lost = 0;
+  if (runs.triggers.length > rows) renderOverview(); else overviewNumbers();
+}
+
+// ---- words --------------------------------------------------------------------------------------------------------------
+function overviewClock(ms, zone) {
+  return new Date(ms).toLocaleTimeString(dateLocale(), Object.assign({ hour: "numeric", minute: "2-digit" }, zone ? { timeZone: zone } : {}));
+}
+// the time, or the day when that was not today
+function overviewWhen(ms) {
+  var at = new Date(ms);
+  return at.toDateString() === new Date().toDateString() ? overviewClock(ms) : at.toLocaleDateString(dateLocale(), { day: "numeric", month: "numeric" });
+}
+var OVERVIEW_UNITS = [[86400, "ui.overview.unit.days"], [3600, "ui.overview.unit.hours"], [60, "ui.overview.unit.minutes"], [1, "ui.overview.unit.seconds"]];
+// "1 hour 30 minutes"
+function overviewSpan(ms) {
+  var left = Math.round(ms / 1000), out = [];
+  OVERVIEW_UNITS.forEach(function (unit) {
+    var count = Math.floor(left / unit[0]);
+    left -= count * unit[0];
+    if (count) out.push(t(unit[1], { count: count }));
+  });
+  return out.join(" ");
+}
+// "3 hours": one unit, and never less than a minute
+function overviewAway(ms) {
+  var minutes = Math.max(1, Math.round(ms / 60000));
+  return overviewSpan(minutes < 60 ? minutes * 60000 : minutes < 1440 ? Math.round(minutes / 60) * 3600000 : Math.round(minutes / 1440) * 86400000);
+}
+function overviewNextWords(one) {
+  if (!one.at) return t("ui.overview.every", { every: overviewSpan(one.every) });
+  var today = new Date(one.at).toDateString() === new Date().toDateString();
+  var time = (today ? "" : new Date(one.at).toLocaleDateString(dateLocale(), { weekday: "short" }) + " ") + overviewClock(one.at);
+  return t("ui.overview.at", { time: time, left: overviewAway(one.at - overview.facts.now - (nowMs() - overview.at)) });
+}
+// A schedule may be written in another time zone than the reader's: its own time, when it reads differently.
+function overviewOwnTime(one) {
+  if (!one.zone) return null;
+  try {
+    var own = overviewClock(one.at, one.zone);
+    return own === overviewClock(one.at) ? null : own + " " + one.zone;
+  } catch (unknownZone) { return null; }
+}
+function overviewFindingWords(finding) {
+  if (!finding.at || !finding.text) return dryRunServerWords(finding);
+  // when it happened, by the reader's clock instead of the proxy's
+  var text = { key: finding.text.key, params: Object.assign({}, finding.text.params, { time: overviewWhen(finding.at) }) };
+  return dryRunSentence(renderServerText(text) || finding.message);
+}
+
+// ---- the parts ----------------------------------------------------------------------------------------------------------
+function overviewHead(facts) {
+  var proxy = facts && facts.proxy ? facts.proxy : {};
+  return el("header", { class: "configs-head" }, [
+    el("div", {}, [
+      el("h2", { text: t("nav.overview") }),
+      facts ? el("p", { text: t("ui.overview.facts", { version: facts.version, proxy: (str(proxy.name) + " " + str(proxy.version).split(/[\s-]/)[0]).trim(), time: overviewWhen(facts.started) }) }) : null
+    ]),
+    state.canEdit ? withIcon(el("button", { type: "button", id: "overview-add", class: "primary", text: t("ui.presets.add"),
+      onclick: function () { guardUnsaved(function () { openPresets(null); }); } }), "plus") : null
+  ]);
+}
+
+// One entry for each definition, with everything found in it; the server lists problems first, and so do these.
+function overviewNeeds(findings) {
+  var needs = [], byKey = Object.create(null);
+  findings.forEach(function (finding) {
+    var key = [finding.kind || "", finding.file || "", finding.name || ""].join("\n");
+    if (!byKey[key]) { byKey[key] = { kind: finding.kind, name: str(finding.name), file: str(finding.file), findings: [] }; needs.push(byKey[key]); }
+    byKey[key].findings.push(finding);
+  });
+  return needs;
+}
+
+function overviewOpen(kind, name, runs) {
+  if (runs) state.detailTab = "runs";
+  navigateToDefinition(kind, name);
+}
+
+function overviewNeed(need) {
+  var runs = need.findings.some(function (finding) { return !!finding.at; });
+  var opens = (need.kind === "commands" || need.kind === "triggers") && need.name; // a file that cannot be read has nothing to open
+  return el("li", { class: "ov-need" }, [
+    el("div", { class: "ov-need-text" }, [
+      el("strong", {}, [
+        opens ? el("span", { class: "ov-kind is-" + need.kind, role: "img", "aria-label": t("nav." + need.kind), title: t("nav." + need.kind) }) : null,
+        el("span", { text: need.name || need.file })
+      ])
+    ].concat(need.findings.map(function (finding) {
+      var fault = finding.level === "fault", words = fault ? t("ui.overview.fault") : t("ui.overview.hint");
+      return el("p", {}, [el("span", { class: "dryrun-mark is-" + (fault ? "fail" : "unsure"), role: "img", "aria-label": words, title: words }), el("span", { text: overviewFindingWords(finding) })]);
+    }))),
+    opens ? el("button", { type: "button", class: "link btn-sm", text: t("ui.overview.open"), "aria-label": t("ui.overview.openName", { name: need.name }),
+      onclick: function () { overviewOpen(need.kind, need.name, runs); } }) : null
+  ]);
+}
+
+function overviewStatus(facts) {
+  var nodes = overview.nodes, needs = overviewNeeds(facts.findings);
+  nodes.mark = el("span", { "aria-hidden": "true" });
+  nodes.needs = el("h3", { id: "ov-status-title" });
+  nodes.looked = el("p", {});
+  nodes.again = withIcon(el("button", { type: "button", id: "overview-again", class: "link btn-sm", text: t("ui.overview.again"), onclick: function () { loadOverview(true); } }), "refresh");
+  return el("section", { class: "ov-status", "aria-labelledby": "ov-status-title" }, [
+    el("div", { class: "ov-status-head" }, [nodes.mark, el("div", { class: "ov-status-text", role: "status" }, [nodes.needs, nodes.looked]), nodes.again]),
+    needs.length ? el("ul", { class: "ov-needs" }, (overview.all.needs ? needs : needs.slice(0, OVERVIEW_FEW)).map(overviewNeed)) : null,
+    overviewMore("needs", needs.length, OVERVIEW_FEW),
+    state.draftsByKind.commands || state.draftsByKind.triggers ? el("p", { class: "ov-draft", text: t("ui.overview.draft") }) : null
+  ]);
+}
+
+// "Show all 40", and back; nothing when the list is short.
+function overviewMore(what, count, few) {
+  if (count <= few) return null;
+  var all = !!overview.all[what];
+  return el("button", { type: "button", id: "ov-more-" + what, class: "link btn-sm ov-more", "aria-expanded": String(all),
+    text: all ? t("ui.overview.fewer") : t("ui.overview.all", { count: count }), onclick: function () { overview.all[what] = !all; renderOverview(); } });
+}
+
+// A number, and a way to what is behind it when there is something.
+function overviewTile(id, label, side, onclick) {
+  var value = overview.nodes[id] = el("span", { class: "ov-tile-value" });
+  var words = [el("span", { class: "ov-tile-label", text: label }), value, el("span", { class: "ov-tile-side" }, side)];
+  return el("li", {}, [onclick ? el("button", { type: "button", id: "ov-tile-" + id, class: "ov-tile", onclick: onclick }, words) : el("div", { id: "ov-tile-" + id, class: "ov-tile" }, words)]);
+}
+
+function overviewTiles(facts) {
+  var nodes = overview.nodes;
+  function side(name, className) { nodes[name] = el("span", { class: className }); return nodes[name]; }
+  function kind(name, label) {
+    return overviewTile(name, label, [side(name + "Off")], function () { document.querySelector('.tab[data-kind="' + name + '"]').click(); });
+  }
+  return el("ul", { class: "ov-tiles" }, [
+    overviewTile("players", t("ui.overview.players"), [side("where")], function () { overviewShow("servers"); }),
+    kind("commands", t("ui.overview.commands")), kind("triggers", t("ui.overview.triggers")),
+    overviewTile("runs", t("ui.overview.runs"), [side("since"), side("failed", "ov-failed")], facts.runs.triggers.length ? function () { overviewShow("ran"); } : null)
+  ]);
+}
+
+// Leads to a part of the page, with the page's own short ring for when it was in view already.
+function overviewShow(id) {
+  var part = document.getElementById("ov-" + id);
+  part.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  part.focus({ preventScroll: true });
+  part.classList.remove("flow-flash");
+  void part.offsetWidth;
+  part.classList.add("flow-flash");
+  setTimeout(function () { part.classList.remove("flow-flash"); }, 1400);
+}
+
+function overviewPanel(id, title, content) {
+  return el("section", { id: "ov-" + id, class: "ov-panel", "aria-labelledby": "ov-" + id + "-title", tabindex: "-1" }, [el("h3", { id: "ov-" + id + "-title", text: title })].concat(content));
+}
+
+function overviewName(name, runs) {
+  return el("button", { type: "button", class: "ov-name", title: name, text: name, onclick: function () { overviewOpen("triggers", name, runs); } });
+}
+
+function overviewServers(facts) {
+  var all = !!overview.all.servers, shown = all ? facts.servers : facts.servers.slice(0, OVERVIEW_FEW), rest = facts.servers.length - shown.length;
+  if (!facts.servers.length) return overviewPanel("servers", t("ui.overview.servers"), [el("p", { class: "ov-none", text: t("ui.overview.noServers") })]);
+  var list = el("ul", { class: "ov-servers" + (all ? " is-all" : ""), tabindex: all && facts.servers.length > OVERVIEW_FEW ? "0" : null, "aria-labelledby": "ov-servers-title" }, shown.map(function (one) {
+    var bar = el("span", { class: "ov-bar" }), value = el("span", { class: "ov-num" });
+    overview.nodes.servers[one.name] = { bar: bar, value: value };
+    return el("li", { class: "ov-server" }, [el("span", { class: "ov-server-name", title: one.name, text: one.name }), el("span", { class: "ov-track", "aria-hidden": "true" }, [bar]), value]);
+  }));
+  // as wide as the longest name of them all, so that the bars start at the same place with five rows and with forty
+  list.style.setProperty("--ov-name", facts.servers.reduce(function (most, one) { return Math.max(most, one.name.length); }, 5) + "ch");
+  overview.nodes.rest = rest ? el("span", { class: "ov-num" }) : null;
+  return overviewPanel("servers", t("ui.overview.servers"), [list, facts.servers.length > OVERVIEW_FEW ? el("div", { class: "ov-rest" }, [
+    overviewMore("servers", facts.servers.length, OVERVIEW_FEW), rest ? el("span", { class: "ov-rest-name", text: t("ui.overview.moreServers", { count: rest }) }) : null, overview.nodes.rest
+  ]) : null]);
+}
+
+function overviewComing(facts) {
+  if (!facts.next.length) return overviewPanel("next", t("ui.overview.next"), [el("p", { class: "ov-none", text: t("ui.overview.nextNone") })]);
+  return overviewPanel("next", t("ui.overview.next"), [
+    el("ul", { class: "ov-next" }, (overview.all.next ? facts.next : facts.next.slice(0, OVERVIEW_FEW)).map(function (one) {
+      var when = overview.nodes.next[one.name] = el("span", { class: "ov-when", title: overviewOwnTime(one) });
+      return el("li", {}, [el("span", { class: "ov-clock is-" + (one.at ? "time" : "repeat"), "aria-hidden": "true" }), overviewName(one.name), when]);
+    })),
+    overviewMore("next", facts.next.length, OVERVIEW_FEW)
+  ]);
+}
+
+// One row for each trigger, not for each run: a trigger on every join runs thousands of times an hour.
+function overviewRan(facts) {
+  var list = facts.runs.triggers;
+  return overviewPanel("ran", t("ui.overview.lately"), [
+    el("table", { class: "ov-table" }, [
+      el("thead", {}, [el("tr", {}, [el("th", { scope: "col", text: t("ui.overview.trigger") }), el("th", { scope: "col", class: "ov-num", text: t("ui.overview.count") }), el("th", { scope: "col", class: "ov-num", text: t("ui.overview.last") })])]),
+      el("tbody", {}, (overview.all.ran ? list : list.slice(0, OVERVIEW_FEW_RAN)).map(function (one) {
+        var nodes = overview.nodes.ran[one.name] = { runs: el("td", { class: "ov-num" }), last: el("td", { class: "ov-num" }), failed: el("span", { class: "badge err hidden" }) };
+        return el("tr", {}, [el("td", {}, [el("div", { class: "ov-ran" }, [overviewName(one.name, true), nodes.failed])]), nodes.runs, nodes.last]);
+      }))
+    ]),
+    overviewMore("ran", list.length, OVERVIEW_FEW_RAN)
+  ]);
+}
+
+// ---- drawing ------------------------------------------------------------------------------------------------------------
+function renderOverview(failure) {
+  var host = document.getElementById("overview-host");
+  if (!host || !state.overviewOpen) return;
+  // drawn again, it keeps the focus and the place in the list of servers
+  var focused = host.contains(document.activeElement) ? document.activeElement.id : "";
+  var servers = host.querySelector(".ov-servers.is-all"), place = servers ? servers.scrollTop : 0;
+  var facts = overview.facts;
+  host.textContent = "";
+  overview.nodes = { servers: {}, next: {}, ran: {} };
+  host.appendChild(overviewHead(facts));
+  if (failure) { host.appendChild(errorBox(failure, function () { loadOverview(true); })); return; }
+  if (!facts) { host.appendChild(el("p", { class: "muted", role: "status", text: t("ui.overview.loading") })); return; }
+  host.appendChild(overviewStatus(facts));
+  host.appendChild(overviewTiles(facts));
+  // until a trigger has run, the two parts on the left stand beside each other
+  var side = [overviewServers(facts), overviewComing(facts)];
+  var long = overview.all.servers || overview.all.next || overview.all.ran;
+  host.appendChild(el("div", { class: "ov-columns" + (long ? " is-long" : "") }, facts.runs.triggers.length ? [el("div", { class: "ov-side" }, side), overviewRan(facts)] : side));
+  overviewNumbers();
+  servers = host.querySelector(".ov-servers.is-all");
+  if (servers) servers.scrollTop = place;
+  if (focused && document.getElementById(focused)) document.getElementById(focused).focus({ preventScroll: true });
+}
+
+function overviewPut(node, text) { if (node && node.textContent !== text) node.textContent = text; }
+
+function overviewNumbers() {
+  var facts = overview.facts, nodes = overview.nodes, runs = facts.runs;
+  // a trigger whose runs began to fail while the page is open is counted at once, and shown when somebody asks
+  var known = facts.findings.filter(function (finding) { return finding.at; }).map(function (finding) { return finding.name; });
+  var fresh = runs.needsLook.filter(function (name) { return known.indexOf(name) < 0; }).length, count = facts.findings.length + fresh;
+  var fault = fresh || facts.findings.some(function (finding) { return finding.level === "fault"; });
+  nodes.mark.className = "dryrun-mark is-" + (fault ? "fail" : count ? "unsure" : "pass");
+  overviewPut(nodes.needs, count ? t("ui.overview.needs", { count: count }) : t("ui.overview.fine"));
+  overviewPut(nodes.looked, t("ui.overview.looked", { commands: facts.commands.on, triggers: facts.triggers.on }));
+  overviewPut(nodes.again.querySelector(".btn-label"), fresh ? t("ui.overview.show") : t("ui.overview.again"));
+
+  var busy = facts.servers.filter(function (one) { return one.players; }).length;
+  overviewPut(nodes.players, formatNumber(facts.players));
+  overviewPut(nodes.where, facts.players ? t("ui.overview.onServers", { count: busy, all: facts.servers.length }) : t("ui.overview.onNone"));
+  ["commands", "triggers"].forEach(function (kind) {
+    overviewPut(nodes[kind], formatNumber(facts[kind].on));
+    overviewPut(nodes[kind + "Off"], facts[kind].off ? t("ui.overview.off", { count: facts[kind].off }) : t("ui.overview.noneOff"));
+  });
+  overviewPut(nodes.runs, formatNumber(runs.total));
+  overviewPut(nodes.since, t("ui.overview.since", { time: overviewWhen(runs.since) }) + (runs.failed ? ", " : ""));
+  overviewPut(nodes.failed, runs.failed ? t("ui.overview.failedRuns", { count: runs.failed }) : "");
+
+  var most = facts.servers.reduce(function (sofar, one) { return Math.max(sofar, one.players); }, 1), rest = 0;
+  facts.servers.forEach(function (one) {
+    var row = nodes.servers[one.name];
+    if (!row) { rest += one.players; return; }
+    overviewPut(row.value, formatNumber(one.players));
+    row.bar.style.width = one.players ? Math.max(2, Math.round(one.players / most * 1000) / 10) + "%" : "0";
+  });
+  overviewPut(nodes.rest, formatNumber(rest));
+  facts.next.forEach(function (one) { overviewPut(nodes.next[one.name], overviewNextWords(one)); });
+  runs.triggers.forEach(function (one) {
+    var row = nodes.ran[one.name];
+    if (!row) return;
+    overviewPut(row.runs, formatNumber(one.runs));
+    overviewPut(row.last, overviewWhen(one.last));
+    overviewPut(row.failed, one.failed ? t("ui.overview.failedRuns", { count: one.failed }) : "");
+    row.failed.classList.toggle("hidden", !one.failed);
+  });
+}

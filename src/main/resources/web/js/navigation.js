@@ -40,7 +40,7 @@ function navRoute() {
   }
   if (state.configsOpen) return { section: "configs" };
   if (state.aboutOpen) return { section: "about" };
-  if (state.checkupOpen) return { section: "checkup" };
+  if (state.overviewOpen) return { section: "overview" };
   return { section: state.kind === "triggers" ? "triggers" : "commands", name: navText(state.selected) };
 }
 
@@ -50,7 +50,7 @@ function navSanitizeRoute(raw) {
   if (raw.section === "commands" || raw.section === "triggers") return { section: raw.section, name: navText(raw.name) };
   if (raw.section === "configs") return { section: "configs" };
   if (raw.section === "about") return { section: "about" };
-  if (raw.section === "checkup") return { section: "checkup" };
+  if (raw.section === "overview" || raw.section === "checkup") return { section: "overview" }; // up to 1.10: Check-up
   if (raw.section === "wiki") return { section: "wiki", page: sanitizeWikiPageId(raw.page) || WIKI_DEFAULT_PAGE };
   if (raw.section === "backups") {
     return { section: "backups", kind: raw.kind === "triggers" ? "triggers" : "commands", file: navText(raw.file), path: navText(raw.path) };
@@ -62,7 +62,7 @@ function navSame(a, b) {
   if (!a || !b || a.section !== b.section) return false;
   if (a.section === "wiki") return a.page === b.page;
   if (a.section === "backups") return a.kind === b.kind && a.file === b.file;
-  if (a.section === "configs" || a.section === "about" || a.section === "checkup") return true;
+  if (a.section === "configs" || a.section === "about" || a.section === "overview") return true;
   return a.name === b.name;
 }
 
@@ -80,8 +80,10 @@ function navEntryState(entry) {
   return { vcNav: { route: entry.route, depth: entry.depth, prev: entry.prev, scrollY: entry.scrollY } };
 }
 
-// The URL keeps the Commands / Triggers route a reload reads (readRouteWorkspace).
+// The URL keeps the Commands / Triggers route a reload reads (readRouteWorkspace). The Overview has none: it is what a
+// plain address opens.
 function navUrl() {
+  if (state.overviewOpen) return location.pathname + location.search;
   var route = { kind: state.kind === "triggers" ? "triggers" : "commands" };
   if (typeof state.selected === "string" && state.selected.length <= 256) route.selected = state.selected;
   return location.pathname + location.search + "#vc-workspace=" + encodeURIComponent(JSON.stringify(route));
@@ -145,7 +147,7 @@ function navTrackScroll() {
 // Backups or Configs, as with the tabs. The Wiki lies over the workspace, and coming back to the definition that is
 // still open loses nothing.
 function navLosesInput(route) {
-  if (route.section === "wiki" || route.section === "about" || route.section === "checkup") return false;
+  if (route.section === "wiki" || route.section === "about" || route.section === "overview") return false;
   if ((route.section === "commands" || route.section === "triggers") && route.section === state.kind
       && route.name && route.name === state.selected && state.detail && state.detail.name === route.name) return false;
   return true;
@@ -189,7 +191,7 @@ function navApply(target) {
   if (route.section === "wiki") navShowWiki(route.page);
   else if (route.section === "configs") { if (!state.configsOpen) showConfigs(); }
   else if (route.section === "about") { if (!state.aboutOpen) showAbout(); }
-  else if (route.section === "checkup") { if (!state.checkupOpen) showCheckup(); }
+  else if (route.section === "overview") { if (!state.overviewOpen) showOverview(); }
   else if (route.section === "backups") openBackups({ kind: route.kind, targetName: route.file, targetPath: route.path || route.file });
   else navShowDefinitions(route.section, route.name);
   navRestoreScroll(target.scrollY);
@@ -212,7 +214,7 @@ function navShowDefinitions(kind, name) {
   if (state.backupsOpen) hideBackups();
   if (state.configsOpen) hideConfigs();
   if (state.aboutOpen) hideAbout();
-  if (state.checkupOpen) hideCheckup();
+  if (state.overviewOpen) hideOverview();
   hideReview();
   var kindChanged = changeOpenKind(kind);
   state.restoreSelection = null;
@@ -273,7 +275,7 @@ function navPlaceLabel(route) {
   }
   if (route.section === "configs") return t("nav.configs");
   if (route.section === "about") return t("nav.about");
-  if (route.section === "checkup") return t("nav.checkup");
+  if (route.section === "overview") return t("nav.overview");
   if (route.section === "backups") return t("nav.backups") + (route.file ? " / " + route.file : "");
   return t(route.section === "triggers" ? "nav.triggers" : "nav.commands") + (route.name ? " / " + route.name : "");
 }
@@ -304,14 +306,14 @@ function navAdjustSnapshot(saved) {
   else if (out.backups) shown = { section: "backups", kind: out.backups.kind, file: out.backups.group ? out.backups.group.targetName : null };
   else if (out.configsOpen) shown = { section: "configs" };
   else if (out.aboutOpen) shown = { section: "about" };
-  else if (out.checkupOpen) shown = { section: "checkup" };
+  else if (out.overviewOpen) shown = { section: "overview" };
   else shown = { section: out.kind === "triggers" ? "triggers" : "commands", name: out.selected || null };
   if (navSame(shown, route)) return out;
   out.helpOpen = route.section === "wiki";
   out.wikiPage = route.section === "wiki" ? route.page : null;
   out.configsOpen = route.section === "configs";
   out.aboutOpen = route.section === "about";
-  out.checkupOpen = route.section === "checkup";
+  out.overviewOpen = route.section === "overview";
   out.backups = route.section === "backups"
     ? { open: true, kind: route.kind, group: route.file ? { kind: route.kind, targetName: route.file, targetPath: route.path || route.file } : null, groupsPage: 1, listPage: 1, selected: null }
     : null;

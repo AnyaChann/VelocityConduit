@@ -51,4 +51,12 @@ public final class ProxyLiveFacts implements LiveFacts {
    public int onlinePlayers() {
       return this.proxy.getPlayerCount();
    }
+
+   @Override
+   public List<ServerPlayers> playersByServer() {
+      return this.proxy.getAllServers().stream()
+         .map(server -> new ServerPlayers(server.getServerInfo().getName(), server.getPlayersConnected().size()))
+         .sorted(java.util.Comparator.comparing(ServerPlayers::name, String.CASE_INSENSITIVE_ORDER))
+         .toList();
+   }
 }

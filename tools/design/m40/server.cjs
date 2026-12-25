@@ -52,12 +52,12 @@ module.exports = function (mock) {
   return function (req, res, p, url) {
     if (p === "/design/m40/") {
       var html = fs.readFileSync(path.join(mock.web, "index.html"), "utf8")
-        .replace("<link rel=\"stylesheet\" href=\"/style.css\">", "<link rel=\"stylesheet\" href=\"/style.css\">\n<link rel=\"stylesheet\" href=\"/design/m40/m40.css\">\n<link rel=\"stylesheet\" href=\"/design/m40/overview.css\">")
-        .replace("<script src=\"/js/main.js\"></script>", "<script src=\"/design/m40/words.js\"></script>\n<script src=\"/design/m40/m40.js\"></script>\n<script src=\"/design/m40/overview.js\"></script>\n<script src=\"/js/main.js\"></script>");
+        .replace("<link rel=\"stylesheet\" href=\"/style.css\">", "<link rel=\"stylesheet\" href=\"/style.css\">\n<link rel=\"stylesheet\" href=\"/design/m40/m40.css\">")
+        .replace("<script src=\"/js/main.js\"></script>", "<script src=\"/design/m40/words.js\"></script>\n<script src=\"/design/m40/m40.js\"></script>\n<script src=\"/js/main.js\"></script>");
       res.writeHead(200, Object.assign({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }, mock.signedIn(req) ? {} : mock.newSession().headers));
       return res.end(html);
     }
-    if (/^\/design\/m40\/(m40\.css|m40\.js|words\.js|overview\.css|overview\.js)$/.test(p)) {
+    if (/^\/design\/m40\/(m40\.css|m40\.js|words\.js)$/.test(p)) {
       res.writeHead(200, { "Content-Type": /css$/.test(p) ? "text/css" : "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
       return res.end(fs.readFileSync(path.join(__dirname, path.basename(p))));
     }

@@ -31,6 +31,10 @@ public class CommandsManager {
    volatile List<BaseCommand> commands;
    /** The subcommands of each command, by its name; swapped as a whole with {@link #commands}. */
    private volatile Map<String, List<BaseCommand>> subcommands = Map.of();
+   /** M40a: how many commands are written down but switched off, at the last applied load. */
+   private volatile int disabledCommands;
+   /** M40a: how many loads were applied, so that whoever shows what is loaded can tell that it changed. */
+   private volatile int loads;
 
    private final RegistrySet registries;
    /** M32b: what the first load found, for the API's start-up ConduitDefinitionsLoadEvent. */
@@ -107,10 +111,15 @@ public class CommandsManager {
       if (applied) {
          this.commands = parsed.commands();
          this.subcommands = parsed.subcommands();
+         this.disabledCommands = parsed.disabled();
          triggerManager.apply(triggerSet, chain);
          Map<String, String> now = signatures(configManager.getSources(), configManager.getTriggerSources());
          change = this.lastSignatures == null ? null : LoadReport.Change.between(this.lastSignatures, now);
+         if (this.lastSignatures != null) {
+            LoadReport.Change.triggers(this.lastSignatures, now).forEach(triggerManager.history()::changed);
+         }
          this.lastSignatures = now;
+         this.loads++;
       }
 
       return new LoadReport(
@@ -416,6 +425,16 @@ public class CommandsManager {
       } else {
          Usefuls.log("\u001b[91m--> " + Messages.server("log.load.notAppliedLegacy", "loaded", report.loaded(), "triggers", report.triggers()));
       }
+   }
+
+   /** M40a: how many commands are switched off. */
+   public int getDisabledCommands() {
+      return this.disabledCommands;
+   }
+
+   /** M40a: how many loads were applied since the start. */
+   public int getLoads() {
+      return this.loads;
    }
 
    public List<BaseCommand> getCommands() {

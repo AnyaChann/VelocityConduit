@@ -111,11 +111,12 @@ the privileged-code rule are the same.
 
 Intentional difference: Weditor only reads; there is no toggle and no `check` button, so nothing in the browser can change what the proxy binds.
 
-## Check-up (M38d)
+## Overview (M38d, M40a)
 
 | Operation | Chat / console | Web | Test |
 |---|---|---|---|
-| List what is switched on but cannot work as written, with the reason and a way to the definition | `check` (admin permission); a click opens the definition for a player who may browse the editor | the **Check-up** page; `GET /api/checkup` | M38dCheck, web-m38-acceptance |
+| List the triggers whose runs failed, and what is switched on but cannot work as written, with the reason and a way to the definition | `check` (admin permission); a click opens the definition for a player who may browse the editor | the top of the **Overview** page; `GET /api/overview` | M38dCheck, M40OverviewCheck, web-overview-acceptance |
+| The state at a glance: players by server, what is on and off, what the clock starts next, what ran lately | in parts: `commands`, `triggers`, `history`, and Velocity's own `/glist` | the rest of the **Overview** page, which follows by itself while it is open (`GET /api/overview/live`) | M40OverviewCheck, web-overview-acceptance |
 
 ## Connecting and keeping state (M15c, M15d)
 

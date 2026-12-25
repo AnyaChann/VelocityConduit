@@ -125,10 +125,10 @@ function rawGet(address) {
     }, pattern.source, { timeout: 15000 });
   }
 
-  // English, the overview, the index
+  // English, the first page, the index
   await page.goto(base + "/");
-  await waitHeading(/Overview and getting started/);
-  check(await heading() === "Overview and getting started", "the site opens on the overview page");
+  await waitHeading(/First steps/);
+  check(await heading() === "First steps", "the site opens on its first page");
   check(await page.title() === "Wiki · VelocityConduit", "the page is titled as the Wiki", await page.title());
   check(await page.locator(".wiki-nav-item").count() >= 15, "the page list names every page");
   check(await page.locator("#locale-select option").count() >= 2, "the language picker offers the bundled languages");
@@ -139,7 +139,7 @@ function rawGet(address) {
   check(/#configs$/.test(page.url()), "opening a page puts it in the address", page.url());
   check(await page.locator("#wiki-article table.wiki-table").count() >= 1 && await page.locator("#wiki-article .wiki-page-toc a").count() >= 3, "a page renders its tables and its on-this-page list");
   await page.goBack();
-  await waitHeading(/Overview and getting started/);
+  await waitHeading(/First steps/);
   check(true, "Back returns to the previous page");
 
   // the reference pages come from the real catalogue, and a link to an entry lands on it
@@ -159,7 +159,7 @@ function rawGet(address) {
 
   // search across pages
   await page.goto(base + "/#overview");
-  await waitHeading(/Overview and getting started/);
+  await waitHeading(/First steps/);
   await page.keyboard.press("/");
   check(await page.evaluate(function () { return document.activeElement && document.activeElement.id; }) === "wiki-query", "/ focuses the Wiki search");
   await page.keyboard.type("relay");
@@ -245,7 +245,7 @@ function rawGet(address) {
   check(await stranger.evaluate(function () { var logo = document.getElementById("vc-relay-logo"); return !!logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width === 56; }),
     "the relay's page shows the logo (allowed by its CSP)");
   await stranger.click("#vc-relay-wiki-link");
-  await stranger.waitForFunction(function () { var h = document.querySelector("#wiki-article h2"); return h && /Overview/.test(h.textContent); }, null, { timeout: 15000 });
+  await stranger.waitForFunction(function () { var h = document.querySelector("#wiki-article h2"); return h && /First steps/.test(h.textContent); }, null, { timeout: 15000 });
   check(stranger.url().indexOf(base + "/") === 0, "following it opens the public Wiki", stranger.url());
 
   var failed = results.filter(function (ok) { return !ok; }).length;

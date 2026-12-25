@@ -13,6 +13,7 @@ import com.bachcter.velocityconduit.integration.Integration;
 import com.bachcter.velocityconduit.integration.IntegrationReport;
 import com.bachcter.velocityconduit.integration.IntegrationState;
 import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.types.BaseCommand;
 import com.bachcter.velocityconduit.types.CommandCooldowns;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
@@ -190,14 +191,15 @@ public final class M38dCheck {
       String commands = Files.readString(Path.of("src/main/resources/default-commands.yaml"), StandardCharsets.UTF_8), triggers = Files.readString(Path.of("src/main/resources/default-triggers.yaml"), StandardCharsets.UTF_8);
       DraftValidator.Context fresh = new DraftValidator.Context(List.of(new ConfigManager.Source("commands/default.yaml", DraftDocuments.load(commands).getSection("commands"))),
          List.of(new ConfigManager.Source("triggers/default.yaml", DraftDocuments.load(triggers).getSection("triggers"))), ChainSettings.DEFAULTS, REGISTRIES);
-      check(CheckUp.run(fresh, List.of("survival")).findings().isEmpty(), "a new server has nothing to report");
+      check(CheckUp.run(fresh, List.of("survival"), List.of(), 0L).findings().isEmpty(), "a new server has nothing to report");
    }
 
    private static void chat() throws Exception {
       System.out.println("-- check-up: /velocityconduit check");
       DraftValidator.Context context = context("c:\n  type: server\n  command: /c\n  server: loby\n", "", null);
+      RunHistory runs = new RunHistory(System::currentTimeMillis);
       CommandDispatcher<CommandSource> root = new CommandDispatcher<>();
-      root.register(new CheckCommand(() -> context, () -> List.of("lobby")).build());
+      root.register(new CheckCommand(() -> context, () -> List.of("lobby"), runs).build());
       Heard reader = new Heard("Alex", Set.of()), editor = new Heard("Sam", Set.of(EditorPermission.BROWSE));
       String said = reader.types(root, "check");
       check(said.contains("1 problem.") && said.contains("1 command and 0 triggers") && said.contains(" - c (commands/test.yml): names the server 'loby'"), "it counts, then lists each finding with its file: " + said.replace("\n", " | "));
@@ -208,12 +210,22 @@ public final class M38dCheck {
       for (int i = 0; i < 40; i++) many.append("c").append(i).append(":\n  type: server\n  command: /c").append(i).append("\n  server: loby\n");
       DraftValidator.Context crowded = context(many.toString(), "", null);
       CommandDispatcher<CommandSource> full = new CommandDispatcher<>();
-      full.register(new CheckCommand(() -> crowded, () -> List.of("lobby")).build());
+      full.register(new CheckCommand(() -> crowded, () -> List.of("lobby"), runs).build());
       String long40 = reader.types(full, "check");
       check(long40.split("\n").length == 17 && long40.contains("25 more"), "a long list stops, and says how many are left");
       CommandDispatcher<CommandSource> clean = new CommandDispatcher<>();
-      clean.register(new CheckCommand(() -> context, () -> List.of("loby")).build());
+      clean.register(new CheckCommand(() -> context, () -> List.of("loby"), runs).build());
       check(reader.types(clean, "check").contains("nothing found in 1 command and 0 triggers"), "and it says so when there is nothing");
+
+      // M40a: a run that failed is named as well
+      DraftValidator.Context hello = context("", "hello:\n  on: join\n  actions: [{type: message, message: hi}]\n", null);
+      CommandDispatcher<CommandSource> ran = new CommandDispatcher<>();
+      ran.register(new CheckCommand(() -> hello, () -> List.of("lobby"), runs).build());
+      runs.record("hello", null, null, "join", RunHistory.Outcome.RAN, null);
+      check(reader.types(ran, "check").contains("nothing found in"), "a trigger that runs well is not mentioned");
+      runs.record("hello", null, null, "join", RunHistory.Outcome.FAILED, com.bachcter.velocityconduit.i18n.Text.raw("the server is offline"));
+      String broke = reader.types(ran, "check");
+      check(broke.contains("1 problem.") && broke.contains(" - hello (triggers/test.yml): 1 of 1 run failed. The last one (") && broke.contains("): the server is offline"), "one whose run failed is a problem, with the time and the reason: " + broke.replace("\n", " | "));
    }
 
    private static void wiring() throws Exception {
@@ -232,7 +244,7 @@ public final class M38dCheck {
    // ---- helpers ----------------------------------------------------------------------------------------------
 
    private static CheckUp.Result run(String commands, String triggers, List<String> servers, java.util.function.Function<String, Optional<IntegrationReport>> integrations) throws Exception {
-      return CheckUp.run(context(commands, triggers, integrations), servers);
+      return CheckUp.run(context(commands, triggers, integrations), servers, List.of(), 0L);
    }
 
    private static DraftValidator.Context context(String commands, String triggers, java.util.function.Function<String, Optional<IntegrationReport>> integrations) throws Exception {

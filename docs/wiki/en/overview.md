@@ -1,4 +1,4 @@
-# Overview and getting started
+# First steps
 
 VelocityConduit makes things happen across your whole network: welcomes, restart warnings, vote and rank messages, and your own commands. You set them up without writing a plugin, and when something does not run, [Recent runs](editor#recent-runs) says why.
 
@@ -7,7 +7,7 @@ Weditor is the built-in web editor of VelocityConduit. It lets an administrator 
 ## Sign in
 
 1. In the proxy console or in chat, run `/velocityconduit weditor` (or the shorter `/vc weditor`). It opens through the relay, with no port to open; `/vc weditor mode local` uses a port on this machine instead.
-2. Open the one-time link it prints. A link works once and expires quickly.
+2. Open the one-time link it prints. A link works once and expires quickly. The first page is the [Overview](editor#overview): what needs attention, how many players are online, and what ran.
 3. The browser session is short-lived. A clock next to the language picker shows the time left (press **+** beside it to add 15 minutes); when it has ended, paste the new link into the box on the page to continue where you left off.
 
 If the page cannot be opened or keeps refusing you, run `/velocityconduit weditor check`. [Connecting](connecting) explains expiry, reconnecting, start errors and that check.
@@ -49,7 +49,7 @@ Weditor follows your system's light or dark setting. The button beside the langu
 
 - [Commands and Triggers](editor) — a short tour of the editor.
 - [Presets](editor#presets) — start from a ready-made command or trigger, and save your own.
-- [Check-up](editor#check-up) — find out why something does not run.
+- [Overview](editor#overview) — what needs attention, and what is running.
 - [Configs tab](configs) — the supported `config.yaml` settings.
 - [Message formats](text-formats) — Legacy, Raw and MiniMessage.
 - [Export and import](import-export) — move YAML between servers.
