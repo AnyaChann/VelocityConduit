@@ -93,11 +93,11 @@ editor:
     max-per-file: 20
 
   drafts:
-    # Keep open editor drafts on disk (.editor-drafts/, owner-only, one small file per admin) so they survive a proxy
-    # restart. Off by default: a draft normally lives in memory only and is discarded after 10 idle minutes. When on, a
-    # draft is written within a few seconds of each change and a restored draft is an ordinary pending draft: it must
-    # still be reviewed, validated and confirmed, and it is refused if the file changed meanwhile. Entries older than
-    # 24 hours are deleted; turning this off deletes the folder's files.
+    # Keep open editor drafts on disk as well (in .internal/, with the players) so they survive a proxy restart.
+    # Off by default: a draft normally lives in memory only and is discarded after 10 idle minutes. When on, a draft
+    # is written within a few seconds of each change and a restored draft is an ordinary pending draft: it must still
+    # be reviewed, validated and confirmed, and it is refused if the file changed meanwhile. Entries older than
+    # 24 hours are deleted; turning this off deletes all of them.
     journal: false
 
   web:

@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.i18n;
 
 import com.bachcter.velocityconduit.editor.DraftDocuments;
+import com.bachcter.velocityconduit.state.Notes;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import java.io.InputStream;
@@ -48,7 +49,9 @@ public final class LanguageCatalog {
    public static final String FOLDER = "lang";
    /** Appended to an edited language file's name for the updated bundled text offered beside it; never loaded. */
    public static final String NEW_SUFFIX = ".new";
-   static final String HASH_FILE = ".bundled-hashes";
+   private static final String NOTES = "installed-languages/";
+   /** Up to 1.10 the notes were lines of this file. */
+   private static final String OLD_HASH_FILE = ".bundled-hashes";
    public static final Pattern CODE = Pattern.compile("[a-z]{2,3}(?:-[a-z0-9]{2,8})?");
    public static final Pattern WIKI_PAGE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+){0,7}");
    /** A language file larger than this is skipped. The bundled vi.yml alone is past 256 KiB (diacritics are two bytes). */
@@ -225,7 +228,8 @@ public final class LanguageCatalog {
 
    /**
     * Keeps a real, editable {@code <code>.yml} of every bundled language in {@code folder}, updated without ever
-    * destroying an edit. A sidecar {@code .bundled-hashes} remembers the text this method last installed for each code:
+    * destroying an edit. The {@link Notes} of the data directory, which {@code folder} is in, remember the hash of the
+    * text this method last installed for each code:
     * <ul>
     *   <li>no file yet: the bundled file is installed;</li>
     *   <li>the file is identical to the bundled text: nothing to do;</li>
@@ -238,10 +242,8 @@ public final class LanguageCatalog {
     * Obsolete {@code <code>.yml.example} copies from earlier versions are removed. Never throws: a failure is a warning.
     */
    public static void installBundled(Path folder, Problems problems) {
-      Path hashFile = folder.resolve(HASH_FILE);
-      Map<String, String> recorded = readHashes(hashFile);
-      Map<String, String> updated = new TreeMap<>(recorded);
-      boolean changed = false;
+      Notes notes = Notes.of(folder.toAbsolutePath().getParent());
+      takeHashesOver(folder.resolve(OLD_HASH_FILE), notes);
       for (String code : bundledCodes()) {
          String name = code + ".yml";
          try (InputStream stream = LanguageCatalog.class.getResourceAsStream("/" + FOLDER + "/" + name)) {
@@ -261,7 +263,7 @@ public final class LanguageCatalog {
                String current = sha256(Files.readAllBytes(target));
                if (current.equals(bundledHash)) {
                   Files.deleteIfExists(offer);
-               } else if (current.equals(recorded.get(code))) {
+               } else if (current.equals(installed(notes, code))) {
                   writeAtomically(target, bytes);
                   Files.deleteIfExists(offer);
                } else {
@@ -271,49 +273,46 @@ public final class LanguageCatalog {
                   }
 
                   // The edited file is kept; forget what was installed so a later unedited state is not mistaken for it.
-                  if (updated.remove(code) != null) {
-                     changed = true;
-                  }
-
+                  notes.write(NOTES + code, null);
                   continue;
                }
             }
 
-            if (!bundledHash.equals(updated.put(code, bundledHash))) {
-               changed = true;
+            if (!bundledHash.equals(installed(notes, code))) {
+               notes.write(NOTES + code, bundledHash);
             }
          } catch (Exception e) {
             problems.warn(FOLDER + "/" + name, "could not write the language file: " + e.getClass().getSimpleName(), Text.of("log.lang.templateFailed", "error", e.getClass().getSimpleName()));
          }
       }
+   }
 
-      if (changed) {
-         try {
-            StringBuilder out = new StringBuilder("# Maintained by VelocityConduit: the bundled text last installed for each language. Do not edit.\n");
-            updated.forEach((code, hash) -> out.append(code).append('=').append(hash).append('\n'));
-            writeAtomically(hashFile, out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-         } catch (Exception e) {
-            problems.warn(FOLDER + "/" + HASH_FILE, "could not be written: " + e.getClass().getSimpleName(), Text.of("log.lang.templateFailed", "error", e.getClass().getSimpleName()));
-         }
+   /** The hash of the text last installed, or null when that is not known: then the file counts as edited, and is kept. */
+   private static String installed(Notes notes, String code) {
+      try {
+         return notes.read(NOTES + code);
+      } catch (java.io.IOException e) {
+         return null;
       }
    }
 
-   private static Map<String, String> readHashes(Path file) {
-      Map<String, String> out = new TreeMap<>();
-      try {
-         if (Files.isRegularFile(file) && Files.size(file) < 16 * 1024) {
-            for (String line : Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
-               int eq = line.indexOf('=');
-               if (!line.startsWith("#") && eq > 0) {
-                  out.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
-               }
-            }
-         }
-      } catch (Exception e) {
-         out.clear();
+   private static void takeHashesOver(Path file, Notes notes) {
+      if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+         return;
       }
 
-      return out;
+      try {
+         for (String line : Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+            int eq = line.indexOf('=');
+            if (!line.startsWith("#") && eq > 0) {
+               notes.write(NOTES + line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+            }
+         }
+
+         Files.delete(file);
+      } catch (java.io.IOException e) {
+         // it stays for the next time
+      }
    }
 
    private static void writeAtomically(Path target, byte[] bytes) throws java.io.IOException {

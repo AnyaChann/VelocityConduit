@@ -6,7 +6,6 @@ import com.bachcter.velocityconduit.editor.DraftDocuments;
 import com.bachcter.velocityconduit.editor.DraftJournal;
 import com.bachcter.velocityconduit.editor.DraftSession;
 import com.bachcter.velocityconduit.editor.DraftSessionManager;
-import com.bachcter.velocityconduit.editor.DraftSessionManager;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.DraftValidator;
 import com.bachcter.velocityconduit.editor.EditorActor;
@@ -14,6 +13,7 @@ import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.editor.EditorService;
 import com.bachcter.velocityconduit.editor.ManagedFileWriter;
+import com.bachcter.velocityconduit.state.Notes;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.web.ApplyCodes;
 import com.bachcter.velocityconduit.web.WebConfig;
@@ -134,8 +134,18 @@ public class M15c5Check {
       }
    }
 
-   private static Path journalFile(Path dir, UUID admin) {
-      return dir.resolve(DraftJournal.DIRECTORY).resolve(admin + ".commands.json");
+   /** The entry for an admin's draft of a command, or null. */
+   private static String entry(Path dir, UUID admin) throws Exception {
+      return Notes.of(dir).read(DraftJournal.NOTES + admin + ".commands");
+   }
+
+   private static void put(Path dir, UUID admin, String text) throws Exception {
+      Notes.of(dir).write(DraftJournal.NOTES + admin + ".commands", text);
+   }
+
+   /** Where an older version kept an entry: a file of its own. */
+   private static Path oldFile(Path dir, String name) throws Exception {
+      return Files.createDirectories(dir.resolve(DraftJournal.OLD_DIRECTORY)).resolve(name);
    }
 
    private static DraftSession openManual(DraftSessionManager manager, Path dir, UUID admin, boolean edit) throws Exception {
@@ -158,16 +168,32 @@ public class M15c5Check {
          Journaled j = new Journaled(web.dir, web.browser.service().sessions());
          j.enabled.set(false);
          j.journal.tick();
-         check(!Files.exists(web.dir.resolve(DraftJournal.DIRECTORY)), "with the journal off a changed draft writes nothing and creates no folder");
-         Files.createDirectories(web.dir.resolve(DraftJournal.DIRECTORY));
-         UUID leftover = UUID.randomUUID();
-         Files.writeString(journalFile(web.dir, leftover), "{}", StandardCharsets.UTF_8);
-         Files.writeString(web.dir.resolve(DraftJournal.DIRECTORY).resolve("note.txt"), "keep", StandardCharsets.UTF_8);
-         j.journal.tick();
-         check(!Files.exists(journalFile(web.dir, leftover)), "turning it off deletes leftover entries");
-         check(Files.exists(web.dir.resolve(DraftJournal.DIRECTORY).resolve("note.txt")), "and nothing that is not an entry");
+         check(j.journal.entries().isEmpty(), "with the journal off a changed draft writes nothing");
          check(j.journal.restoreAll() == 0, "restoring with the journal off does nothing");
+         j.enabled.set(true);
+         j.journal.tick();
+         check(j.journal.entries().size() == 1, "(turned on while the proxy runs, it is written)");
+         j.enabled.set(false);
+         j.journal.tick();
+         check(j.journal.entries().isEmpty(), "turning it off deletes what was written");
       }
+
+      Path dir = fixture();
+      put(dir, UUID.randomUUID(), "{}");
+      UUID leftover = UUID.randomUUID();
+      Files.writeString(oldFile(dir, leftover + ".json"), "{}", StandardCharsets.UTF_8);
+      Files.writeString(oldFile(dir, leftover + ".triggers.json"), "{}", StandardCharsets.UTF_8);
+      Files.writeString(oldFile(dir, "note.txt"), "keep", StandardCharsets.UTF_8);
+      Journaled j = new Journaled(dir, new DraftSessionManager());
+      j.enabled.set(false);
+      j.journal.tick();
+      check(j.journal.entries().isEmpty() && names(dir.resolve(DraftJournal.OLD_DIRECTORY)).equals(List.of("note.txt")), "a start with it off deletes leftover entries, also those of an older version, and nothing that is not an entry");
+      Path other = fixture();
+      Files.writeString(oldFile(other, leftover + ".json"), "{}", StandardCharsets.UTF_8);
+      j = new Journaled(other, new DraftSessionManager());
+      j.enabled.set(false);
+      j.journal.tick();
+      check(!Files.exists(other.resolve(DraftJournal.OLD_DIRECTORY)), "and the folder when nothing else is in it");
    }
 
    private static void writes() throws Exception {
@@ -175,36 +201,25 @@ public class M15c5Check {
          web.login();
          Journaled j = new Journaled(web.dir, web.browser.service().sessions());
          j.journal.tick();
-         check(j.journal.entries().isEmpty(), "no draft, no file");
+         check(j.journal.entries().isEmpty(), "no draft, no entry");
          web.mutate(MUTATION);
          j.journal.tick();
-         Path file = journalFile(web.dir, web.editor.id());
-         check(Files.isRegularFile(file) && j.journal.entries().equals(List.of(web.editor.id())), "a changed draft is written to <uuid>.commands.json (M36: one file per kind)");
-         String text = Files.readString(file, StandardCharsets.UTF_8);
+         String text = entry(web.dir, web.editor.id());
+         check(text != null && j.journal.entries().equals(List.of(web.editor.id())) && !Files.exists(web.dir.resolve(DraftJournal.OLD_DIRECTORY)), "a changed draft is noted under <uuid>.commands (M36: one entry per kind), without a hidden folder");
          check(text.contains("\"kind\":\"COMMAND\"") && text.contains("builtin") && text.contains("\"revision\":1") && text.contains("\"fingerprint\""), "it records the target, the revision and the file fingerprint");
          check(!text.toLowerCase().contains("csrf") && !text.toLowerCase().contains("cookie") && !text.toLowerCase().contains("token") && !text.contains(web.sessionId), "it holds no session, cookie, token or confirmation");
-         try (var listing = Files.list(file.getParent())) {
-            check(listing.noneMatch(path -> path.getFileName().toString().endsWith(".tmp")), "no temporary file is left behind");
-         }
-         try {
-            check(java.nio.file.Files.getPosixFilePermissions(file).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")), "the file is owner-only");
-            check(java.nio.file.Files.getPosixFilePermissions(file.getParent()).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")), "and so is the folder");
-         } catch (UnsupportedOperationException e) {
-            check(true, "(not a POSIX file system: permission check skipped)");
-         }
-
          j.clock[0] += 5_000L;
          j.journal.tick();
-         check(Files.readString(file, StandardCharsets.UTF_8).equals(text), "an unchanged draft is not rewritten");
+         check(entry(web.dir, web.editor.id()).equals(text), "an unchanged draft is not rewritten");
          web.mutate(cmd("\"op\":\"add\",\"type\":\"delay\",\"fields\":{\"delay\":\"7s\"}"));
          j.journal.tick();
-         String second = Files.readString(file, StandardCharsets.UTF_8);
+         String second = entry(web.dir, web.editor.id());
          check(!second.equals(text) && second.contains("7s") && second.contains("\"revision\":2"), "the next edit is written");
 
          UUID idle = UUID.randomUUID();
          openManual(web.browser.service().sessions(), web.dir, idle, false);
          j.journal.tick();
-         check(!Files.exists(journalFile(web.dir, idle)), "a draft that changes nothing is not journaled");
+         check(entry(web.dir, idle) == null, "a draft that changes nothing is not journaled");
       }
    }
 
@@ -287,54 +302,54 @@ public class M15c5Check {
 
       DraftSession s = openManual(manager, dir, u, true);
       j.journal.tick();
-      check(Files.exists(journalFile(dir, u)), "(a draft is journaled)");
+      check(entry(dir, u) != null, "(a draft is journaled)");
       manager.discard(u, s);
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "discarding the draft removes its entry");
+      check(entry(dir, u) == null, "discarding the draft removes its entry");
 
       openManual(manager, dir, u, true);
       j.journal.tick();
       manager.disconnect(u);
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "a disconnect removes it");
+      check(entry(dir, u) == null, "a disconnect removes it");
 
       openManual(manager, dir, u, true);
       j.journal.tick();
       clock[0] += 601_000L;
       manager.sweep(clock[0]);
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "idle expiry removes it");
+      check(entry(dir, u) == null, "idle expiry removes it");
 
       DraftSession reverted = openManual(manager, dir, u, true);
       j.journal.tick();
       reverted.set("builtin.command", "builtin", manager.now());
       check(manager.releaseIfUnchanged(u), "(an undone draft is released)");
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "a draft released because it changes nothing removes it");
+      check(entry(dir, u) == null, "a draft released because it changes nothing removes it");
 
       DraftSession saved = openManual(manager, dir, u, true);
       j.journal.tick();
       saved.close();
       manager.closed(saved);
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "a successful save removes it");
+      check(entry(dir, u) == null, "a successful save removes it");
 
       DraftSession undone = openManual(manager, dir, u, true);
       j.journal.tick();
       undone.set("builtin.command", "builtin", manager.now());
       j.journal.tick();
-      check(!Files.exists(journalFile(dir, u)), "a draft edited back to the original removes its entry even if it is still open");
+      check(entry(dir, u) == null, "a draft edited back to the original removes its entry even if it is still open");
 
       openManual(manager, dir, u, true);
       j.journal.tick();
-      String first = Files.readString(journalFile(dir, u), StandardCharsets.UTF_8);
+      String first = entry(dir, u);
       DraftSession replacement = openManual(manager, dir, u, true);
       replacement.set("builtin.command", "other", manager.now());
       j.journal.tick();
-      String second = Files.readString(journalFile(dir, u), StandardCharsets.UTF_8);
+      String second = entry(dir, u);
       check(!first.equals(second) && second.contains("other"), "opening another draft replaces the entry");
 
-      Files.writeString(journalFile(dir, UUID.randomUUID()), "{}", StandardCharsets.UTF_8);
+      put(dir, UUID.randomUUID(), "{}");
       j.journal.tick();
       check(j.journal.entries().equals(List.of(u)), "an entry whose admin has no draft is removed");
    }
@@ -354,7 +369,7 @@ public class M15c5Check {
       DraftSessionManager manager = new DraftSessionManager(600_000L, () -> clock[0]);
       Journaled j = new Journaled(dir, manager);
       UUID u = UUID.randomUUID();
-      Path triggerFile = dir.resolve(DraftJournal.DIRECTORY).resolve(u + ".triggers.json");
+      String triggerNote = DraftJournal.NOTES + u + ".triggers";
 
       DraftSession command = openManual(manager, dir, u, true);
       DraftSession trigger = openTrigger(manager, dir, u);
@@ -373,7 +388,7 @@ public class M15c5Check {
          && manager.find(u, DraftTarget.Kind.TRIGGER).orElse(null) == trigger, "a new command draft replaces only the command draft");
 
       j.journal.tick();
-      check(Files.isRegularFile(journalFile(dir, u)) && Files.isRegularFile(triggerFile) && j.journal.entries().size() == 2, "each kind has its own journal file");
+      check(entry(dir, u) != null && Notes.of(dir).read(triggerNote) != null && j.journal.entries().size() == 2, "each kind has its own entry");
 
       clock[0] += 400_000L;
       manager.touchAll(u);
@@ -386,24 +401,27 @@ public class M15c5Check {
       }
       j.journal.tick();
       check(manager.find(u, DraftTarget.Kind.TRIGGER).isEmpty() && manager.find(u, DraftTarget.Kind.COMMAND).orElse(null) == second
-         && !Files.exists(triggerFile) && Files.isRegularFile(journalFile(dir, u)), "discarding one kind leaves the other and its entry");
+         && Notes.of(dir).read(triggerNote) == null && entry(dir, u) != null, "discarding one kind leaves the other and its entry");
 
       DraftSession again = openTrigger(manager, dir, u);
       check(manager.disconnectAll(u) && manager.size() == 0 && again.state() == DraftSession.State.CLOSED, "leaving the proxy discards both");
       j.journal.tick();
       check(j.journal.entries().isEmpty(), "and both entries");
 
-      // an entry written under the name used before M36 (<uuid>.json) comes back and is moved to its kind's name
+      // the files of an older version: <uuid>.json up to M36, then one per kind
       openManual(manager, dir, u, true);
+      openTrigger(manager, dir, u);
       j.journal.tick();
-      Path legacy = dir.resolve(DraftJournal.DIRECTORY).resolve(u + ".json");
-      Files.move(journalFile(dir, u), legacy);
+      Files.writeString(oldFile(dir, u + ".json"), entry(dir, u), StandardCharsets.UTF_8);
+      Files.writeString(oldFile(dir, u + ".triggers.json"), Notes.of(dir).read(triggerNote), StandardCharsets.UTF_8);
       manager.disconnectAll(u);
+      j.journal.tick();
       DraftSessionManager fresh = new DraftSessionManager();
       Journaled k = new Journaled(dir, fresh);
-      check(k.journal.restoreAll() == 1 && fresh.find(u, DraftTarget.Kind.COMMAND).isPresent(), "an entry under the older <uuid>.json name is still restored");
+      check(j.journal.entries().isEmpty() && k.journal.restoreAll() == 2 && fresh.find(u, DraftTarget.Kind.COMMAND).isPresent() && fresh.find(u, DraftTarget.Kind.TRIGGER).isPresent(), "the entries of an older version, each in a file of its own, are restored");
+      check(!Files.exists(dir.resolve(DraftJournal.OLD_DIRECTORY)), "and their folder is gone");
       k.journal.tick();
-      check(!Files.exists(legacy) && Files.isRegularFile(journalFile(dir, u)), "and written again under <uuid>.commands.json");
+      check(entry(dir, u) != null && Notes.of(dir).names(DraftJournal.NOTES).size() == 2, "the one under the oldest name, without a kind, is written again under its kind");
    }
 
    private static String validEntry(Path dir, UUID admin) throws Exception {
@@ -411,7 +429,7 @@ public class M15c5Check {
       Journaled j = new Journaled(dir, manager);
       openManual(manager, dir, admin, true);
       j.journal.tick();
-      return Files.readString(journalFile(dir, admin), StandardCharsets.UTF_8);
+      return entry(dir, admin);
    }
 
    private static void hostile() throws Exception {
@@ -420,23 +438,31 @@ public class M15c5Check {
       String valid = validEntry(template, admin);
       java.util.function.BiFunction<String, String, Boolean> restores = (name, text) -> {
          try {
-            Path dir = fixture();
-            Files.createDirectories(dir.resolve(DraftJournal.DIRECTORY));
-            Files.writeString(journalFile(dir, admin), text, StandardCharsets.UTF_8);
-            DraftSessionManager manager = new DraftSessionManager();
-            Journaled j = new Journaled(dir, manager);
-            int count = j.journal.restoreAll();
-            boolean deleted = !Files.exists(journalFile(dir, admin));
-            check(count == 0 && deleted && manager.find(admin).isEmpty(), name + " is deleted and not restored");
-            return count == 0;
+            int restored = 0;
+            for (boolean file : new boolean[] {false, true}) {
+               Path dir = fixture();
+               if (file) {
+                  Files.writeString(oldFile(dir, admin + ".commands.json"), text, StandardCharsets.UTF_8);
+               } else {
+                  put(dir, admin, text);
+               }
+
+               DraftSessionManager manager = new DraftSessionManager();
+               Journaled j = new Journaled(dir, manager);
+               int count = j.journal.restoreAll();
+               boolean deleted = j.journal.entries().isEmpty() && !Files.exists(dir.resolve(DraftJournal.OLD_DIRECTORY));
+               check(count == 0 && deleted && manager.find(admin).isEmpty(), name + (file ? ", in a file of an older version," : "") + " is deleted and not restored");
+               restored += count;
+            }
+
+            return restored == 0;
          } catch (Exception e) {
             throw new RuntimeException(e);
          }
       };
 
       Path good = fixture();
-      Files.createDirectories(good.resolve(DraftJournal.DIRECTORY));
-      Files.writeString(journalFile(good, admin), valid, StandardCharsets.UTF_8);
+      put(good, admin, valid);
       DraftSessionManager goodManager = new DraftSessionManager();
       check(new Journaled(good, goodManager).journal.restoreAll() == 1 && goodManager.find(admin).isPresent(), "(the unmodified entry restores)");
 
@@ -451,31 +477,68 @@ public class M15c5Check {
       restores.apply("an entry with unreadable draft text", valid.replaceFirst("\"draft\":\"[^\"]*", "\"draft\":\"a: [unclosed"));
       restores.apply("an entry dated in the far future", valid.replaceFirst("\"savedAt\":\\d+", "\"savedAt\":99999999999999"));
       restores.apply("an entry with a negative revision", valid.replace("\"revision\":1", "\"revision\":-5"));
-      restores.apply("an oversize entry", valid + " ".repeat(DraftJournal.MAX_FILE_BYTES));
+      restores.apply("an oversize entry", valid + " ".repeat(DraftJournal.MAX_CHARS));
 
       Path old = fixture();
-      Files.createDirectories(old.resolve(DraftJournal.DIRECTORY));
-      Files.writeString(journalFile(old, admin), valid, StandardCharsets.UTF_8);
+      put(old, admin, valid);
       Journaled aged = new Journaled(old, new DraftSessionManager());
       aged.clock[0] += DraftJournal.MAX_AGE_MILLIS + 60_000L;
-      check(aged.journal.restoreAll() == 0 && !Files.exists(journalFile(old, admin)), "an entry older than 24 hours is deleted and not restored");
+      check(aged.journal.restoreAll() == 0 && entry(old, admin) == null, "an entry older than 24 hours is deleted and not restored");
 
       Path odd = fixture();
-      Files.createDirectories(odd.resolve(DraftJournal.DIRECTORY));
-      Files.writeString(odd.resolve(DraftJournal.DIRECTORY).resolve("notes.json"), valid, StandardCharsets.UTF_8);
-      Files.writeString(odd.resolve(DraftJournal.DIRECTORY).resolve(admin + ".json.tmp"), "half written", StandardCharsets.UTF_8);
+      Notes.of(odd).write(DraftJournal.NOTES + "../../config", valid);
+      Files.writeString(oldFile(odd, "notes.json"), valid, StandardCharsets.UTF_8);
+      Files.writeString(oldFile(odd, admin + ".json.tmp"), "half written", StandardCharsets.UTF_8);
+      Files.createDirectories(oldFile(odd, admin + ".json"));
       DraftSessionManager oddManager = new DraftSessionManager();
-      check(new Journaled(odd, oddManager).journal.restoreAll() == 0 && oddManager.find(admin).isEmpty(), "a file that is not named <uuid>.json is ignored");
-      check(Files.exists(odd.resolve(DraftJournal.DIRECTORY).resolve("notes.json")) && !Files.exists(odd.resolve(DraftJournal.DIRECTORY).resolve(admin + ".json.tmp")), "(only a leftover temporary file is cleaned up)");
+      check(new Journaled(odd, oddManager).journal.restoreAll() == 0 && oddManager.find(admin).isEmpty() && Notes.of(odd).names(DraftJournal.NOTES).isEmpty(), "an entry without an admin's id is not restored");
+      check(names(odd.resolve(DraftJournal.OLD_DIRECTORY)).equals(List.of(admin + ".json", "notes.json")), "(in the old folder only a leftover temporary file is cleaned up)");
+
+      // one that cannot be read does not cost the others
+      Path mixed = fixture();
+      UUID second = UUID.randomUUID();
+      Files.write(oldFile(mixed, admin + ".commands.json"), new byte[] {(byte)0xC3, (byte)0x28, (byte)0xFF});
+      Files.writeString(oldFile(mixed, second + ".commands.json"), valid.replace(admin.toString(), second.toString()), StandardCharsets.UTF_8);
+      DraftSessionManager mixedManager = new DraftSessionManager();
+      Journaled some = new Journaled(mixed, mixedManager);
+      check(some.journal.restoreAll() == 1 && mixedManager.find(second).isPresent() && some.warnings.size() == 1 && some.warnings.get(0).contains(admin.toString()) && !Files.exists(mixed.resolve(DraftJournal.OLD_DIRECTORY)),
+         "a file of an older version that is no text is said and deleted, the others are restored " + some.warnings);
+
+      // notes that cannot be read or written now
+      Path broken = fixture();
+      Notes.install(broken, new Notes() {
+         @Override
+         public String read(String name) throws java.io.IOException {
+            throw new java.io.IOException("not now");
+         }
+
+         @Override
+         public void write(String name, String text) throws java.io.IOException {
+            throw new java.io.IOException("not now");
+         }
+
+         @Override
+         public List<String> names(String beginning) throws java.io.IOException {
+            throw new java.io.IOException("not now");
+         }
+      });
+      Files.writeString(oldFile(broken, admin + ".commands.json"), valid, StandardCharsets.UTF_8);
+      DraftSessionManager brokenManager = new DraftSessionManager();
+      Journaled without = new Journaled(broken, brokenManager);
+      check(without.journal.restoreAll() == 0 && Files.exists(oldFile(broken, admin + ".commands.json")), "where nothing can be noted an older version's file stays for the next start");
+      openManual(brokenManager, broken, second, true);
+      without.warnings.clear();
+      without.journal.tick();
+      without.journal.flushAndFreeze();
+      check(brokenManager.find(second).isPresent() && !without.warnings.isEmpty() && without.warnings.get(0).contains("not now"), "a draft goes on without the journal, and why is said " + without.warnings);
 
       Path link = fixture();
-      Files.createDirectories(link.resolve(DraftJournal.DIRECTORY));
       Path outside = Files.createTempFile("m15c5-outside", ".json");
       Files.writeString(outside, valid, StandardCharsets.UTF_8);
       try {
-         Files.createSymbolicLink(journalFile(link, admin), outside);
+         Files.createSymbolicLink(oldFile(link, admin + ".commands.json"), outside);
          DraftSessionManager linkManager = new DraftSessionManager();
-         check(new Journaled(link, linkManager).journal.restoreAll() == 0 && linkManager.find(admin).isEmpty(), "a symbolic link is not followed");
+         check(new Journaled(link, linkManager).journal.restoreAll() == 0 && linkManager.find(admin).isEmpty() && Files.readString(outside, StandardCharsets.UTF_8).equals(valid), "a symbolic link is not followed");
       } catch (UnsupportedOperationException | java.io.IOException e) {
          check(true, "(symbolic links unavailable here: skipped)");
       }
@@ -483,8 +546,7 @@ public class M15c5Check {
       Path busy = fixture();
       DraftSessionManager busyManager = new DraftSessionManager();
       DraftSession existing = openManual(busyManager, busy, admin, true);
-      Files.createDirectories(busy.resolve(DraftJournal.DIRECTORY));
-      Files.writeString(journalFile(busy, admin), valid, StandardCharsets.UTF_8);
+      put(busy, admin, valid);
       check(new Journaled(busy, busyManager).journal.restoreAll() == 0 && busyManager.find(admin).orElseThrow() == existing, "an admin's live draft is never replaced by a restored one");
    }
 
@@ -494,12 +556,12 @@ public class M15c5Check {
       DraftSessionManager manager = new DraftSessionManager();
       Journaled j = new Journaled(dir, manager);
       openManual(manager, dir, u, true);
-      check(!Files.exists(journalFile(dir, u)), "(not yet written: no pass has run)");
+      check(entry(dir, u) == null, "(not yet written: no pass has run)");
       j.journal.flushAndFreeze();
-      check(Files.exists(journalFile(dir, u)), "flushing writes the open drafts at once");
+      check(entry(dir, u) != null, "flushing writes the open drafts at once");
       manager.disconnect(u);
       j.journal.tick();
-      check(Files.exists(journalFile(dir, u)), "the disconnects of a shutdown do not erase the journal");
+      check(entry(dir, u) != null, "the disconnects of a shutdown do not erase the journal");
 
       DraftSessionManager next = new DraftSessionManager();
       check(new Journaled(dir, next).journal.restoreAll() == 1 && next.find(u).isPresent(), "and the next run gets the draft back");
@@ -510,7 +572,7 @@ public class M15c5Check {
       disabled.enabled.set(false);
       openManual(offManager, off, u, true);
       disabled.journal.flushAndFreeze();
-      check(!Files.exists(off.resolve(DraftJournal.DIRECTORY)), "with the journal off even the shutdown flush writes nothing");
+      check(disabled.journal.entries().isEmpty(), "with the journal off even the shutdown flush writes nothing");
    }
 
    private static void web() throws Exception {
@@ -549,6 +611,12 @@ public class M15c5Check {
 
       try (Stream<Path> listing = Files.list(backups)) {
          return (int)listing.filter(path -> path.getFileName().toString().startsWith(fileName + ".")).count();
+      }
+   }
+
+   private static List<String> names(Path folder) throws Exception {
+      try (Stream<Path> files = Files.list(folder)) {
+         return files.map(file -> file.getFileName().toString()).sorted().toList();
       }
    }
 

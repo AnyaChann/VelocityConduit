@@ -175,6 +175,25 @@ Measured again with the finished code and only 64 MB of memory (Windows 11, Java
 - **Proof:** `M40StateCheck`, part of the suite, and `real-proxy-acceptance.cjs state`. Not tried on a computer here: the
   Linux and macOS libraries. CI runs the check on Linux.
 
+### What VelocityConduit notes for itself
+
+The owner's next step on the same day: what the plugin keeps for itself in hidden files goes into the database too.
+
+| Up to 1.10 | Now |
+|---|---|
+| `.internal/.editor-owned-sources`: which files Weditor made | in `state.db` |
+| `.editor-no-default-seed` in `commands/` and `triggers/`: this folder was emptied on purpose | in `state.db` |
+| `lang/.bundled-hashes`: which language files were installed, to tell an edited one | in `state.db` |
+| `.editor-drafts/`: the open drafts, when the journal is on | in `state.db` |
+| `.editor-backups/` beside each file | **stays files:** a backup has to open when VelocityConduit does not run |
+| `.internal/native/`, new: the database's own library | **stays a file:** the system can only load it from one |
+
+- The old files are taken over at the start and deleted, also after an older version has run in between.
+- **Notes that cannot be read never cost anybody a file.** A file then counts as the operator's own, an empty folder stays
+  empty, a language file counts as edited, and a draft goes on without the journal.
+- Where the database cannot be used, the same notes are in `.internal/notes.json` until it can.
+- **Proof:** `M40NotesCheck`, part of the suite. It fails for each of eight versions with one safeguard taken out.
+
 **What Weditor shows**
 
 - **One control for every list that can be long**, players and servers alike: a field to type in, the first few rows, and

@@ -82,7 +82,7 @@ public class ConfigManager {
          File configFile = new File(dataDirectory, CONFIG_FILE);
          File legacyFile = new File(dataDirectory, LEGACY_FILE);
          File commandsDirectory = new File(dataDirectory, COMMANDS_DIRECTORY);
-         if (!commandsDirectory.exists() && !commandsDirectory.mkdirs()) {
+         if (!created(commandsDirectory)) {
             throw new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.couldCreateCommandDirectory", "commandsDirectory", commandsDirectory));
          }
 
@@ -99,7 +99,7 @@ public class ConfigManager {
          this.ensureDefaultWhenEmpty(commandsDirectory, DEFAULT_COMMANDS_FILE, "/default-commands.yaml");
 
          File triggersDirectory = new File(dataDirectory, TRIGGERS_DIRECTORY);
-         if (!triggersDirectory.exists() && !triggersDirectory.mkdirs()) {
+         if (!created(triggersDirectory)) {
             throw new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.couldCreateTriggerDirectory", "triggersDirectory", triggersDirectory));
          }
          this.ensureDefaultWhenEmpty(triggersDirectory, DEFAULT_TRIGGERS_FILE, "/default-triggers.yaml");
@@ -190,8 +190,18 @@ public class ConfigManager {
       }
    }
 
+   /** Makes a folder of definitions when it is missing; one that was removed altogether starts over, with the examples. */
+   private static boolean created(File directory) {
+      if (directory.exists()) {
+         return true;
+      }
+
+      EmptiedFolders.remove(directory.toPath());
+      return directory.mkdirs();
+   }
+
    /**
-    * Re-seeds the bundled file only when the directory has no YAML source and no marker that the last file was intentionally deleted.
+    * Re-seeds the bundled file only when the directory has no YAML source and its last file was not deleted on purpose.
     * This lets an administrator remove default.yaml while preserving other files,
     * without reload silently putting defaults back beside those files. Removing the entire folder still permits reseeding.
     */
@@ -205,10 +215,7 @@ public class ConfigManager {
          }
       }
 
-      // An explicit editor deletion can intentionally leave a source directory empty. Persist that choice
-      // across reloads and restarts instead of silently recreating default.yaml.
-      Path noSeedMarker = directory.toPath().resolve(".editor-no-default-seed");
-      if (Files.isRegularFile(noSeedMarker, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+      if (EmptiedFolders.contains(directory.toPath())) {
          return;
       }
 
@@ -262,7 +269,7 @@ public class ConfigManager {
          this.upgradeConfig(configFile, false);
 
          for (File directory : new File[]{commandsDirectory, triggersDirectory}) {
-            if (!directory.exists() && !directory.mkdirs()) {
+            if (!created(directory)) {
                throw new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.couldCreate", "directory", directory));
             }
          }

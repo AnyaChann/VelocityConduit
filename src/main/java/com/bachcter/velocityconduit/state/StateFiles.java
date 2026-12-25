@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.state;
 
+import com.bachcter.velocityconduit.InternalFiles;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.i18n.Messages;
 import java.io.IOException;
@@ -53,7 +54,7 @@ public final class StateFiles {
    /** Like {@link #open(Path, ActionSequence.Scheduler, Report)} with a replaceable clock (for tests). */
    public static StateStore open(Path json, ActionSequence.Scheduler scheduler, Report report, LongSupplier clock) {
       Path database = json.resolveSibling(DATABASE);
-      boolean isCopy = Files.exists(database) && Files.exists(json); // looked at before the attempt, which may create one
+      boolean isCopy = isFilled(database) && Files.exists(json); // looked at before the attempt, which may create one
       String reason;
       if ("json".equalsIgnoreCase(System.getProperty(PROPERTY, ""))) {
          reason = Messages.server("log.state.reason.property", "property", PROPERTY);
@@ -73,6 +74,21 @@ public final class StateFiles {
       report.warning(Messages.server(isCopy ? "log.state.fallbackToCopy" : "log.state.fallback",
          "fileName", json.getFileName(), "database", DATABASE, "reason", reason, "time", time(json)));
       return JsonStateStore.open(json, scheduler, report::error, clock);
+   }
+
+   /** What VelocityConduit notes for itself: in the same database, or in a small file where there is none. */
+   public static Notes notes(StateStore store, Path dataDirectory) {
+      return store instanceof SqliteStateStore database ? database.notes()
+         : new JsonNotes(dataDirectory, isFilled(InternalFiles.directory(dataDirectory).resolve(DATABASE)));
+   }
+
+   /** An attempt that failed at once leaves an empty file. */
+   private static boolean isFilled(Path file) {
+      try {
+         return Files.size(file) > 0;
+      } catch (IOException e) {
+         return false;
+      }
    }
 
    private static boolean isBusy(Throwable e) {

@@ -4660,9 +4660,9 @@ log:
     failed: "Khởi động thất bại; xem chi tiết lỗi ở trên."
   draftJournal:
     notRestored: "Mục nhật ký bản nháp {file} không được khôi phục và đã bị xoá: {error}"
-    readFailed: "Không đọc được thư mục nhật ký bản nháp: {error}"
+    readFailed: "Không đọc được nhật ký bản nháp: {error}"
     writeFailed: "Không ghi được một bản nháp vào nhật ký: {error}"
-    deleteFailed: "Không xoá được một file nhật ký bản nháp: {error}"
+    deleteFailed: "Không xoá được một mục của nhật ký bản nháp: {error}"
     restored: "Đã khôi phục {count} bản nháp đang mở từ nhật ký bản nháp (editor.drafts.journal)."
   integration:
     failed: "Tích hợp {name} bị lỗi khi {phase} nên không được gắn; phần còn lại của plugin không bị ảnh hưởng"
@@ -4729,6 +4729,7 @@ log:
     merged: "{fileName} đã thay đổi trong lúc {database} không được dùng: đã lấy {count} người chơi từ đó"
     recovered: "Không có {database} dùng được: đã lấy {count} người chơi từ bản sao {fileName}, ghi lúc {time}. Những gì xảy ra sau đó không có trong bản sao"
     notTakenOver: "Không đọc được {fileName} ({error}). Nếu một phiên bản cũ đã ghi file này, người chơi trong đó sẽ được lấy sang ở lần khởi động sau"
+    notesNotTakenOver: "Không đưa được {fileName} vào cơ sở dữ liệu: {error}. Nếu file vẫn còn ở lần khởi động sau, VelocityConduit sẽ thử lại"
     fallback: "Người chơi được lưu trong {fileName} thay vì {database}: {reason}. Mọi thứ vẫn hoạt động; chỉ khi đã biết hàng chục nghìn người chơi thì việc lưu mới lâu hơn"
     fallbackToCopy: "Người chơi tạm thời được lưu trong {fileName} thay vì {database}: {reason}. Dùng tiếp từ bản sao ghi lúc {time}; những gì {database} biết thêm sẽ có lại khi dùng được nó"
     copyFailed: "Không ghi được {fileName}, bản sao của {database} cho phiên bản cũ; sẽ thử lại"

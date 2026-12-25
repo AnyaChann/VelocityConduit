@@ -1,4 +1,5 @@
 import com.bachcter.velocityconduit.LoadReport;
+import com.bachcter.velocityconduit.configs.EmptiedFolders;
 import com.bachcter.velocityconduit.editor.DefinitionEntry;
 import com.bachcter.velocityconduit.editor.DefinitionFileManager;
 import com.bachcter.velocityconduit.editor.DraftTarget;
@@ -7,6 +8,7 @@ import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.editor.EditorSourceRegistry;
 import com.bachcter.velocityconduit.editor.ManagedFileWriter;
 import com.bachcter.velocityconduit.editor.TargetPolicy;
+import com.bachcter.velocityconduit.state.Notes;
 import com.bachcter.velocityconduit.util.Problems;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -155,12 +157,12 @@ public class M10iCheck {
                editor, DraftTarget.Kind.COMMAND, "default.yaml", lastFingerprint, true
             );
             check(lastDelete.changed() && !lastDelete.defaultRecreated() && !Files.exists(lastDefault)
-                  && Files.isRegularFile(emptyCommands.resolve(".editor-no-default-seed")),
+                  && EmptiedFolders.contains(emptyCommands),
                "deleting the final default leaves an intentional empty directory instead of reseeding it");
             DefinitionFileManager.Mutation replacement = emptyFiles.create(editor, DraftTarget.Kind.COMMAND, "replacement.yml");
             check(replacement.changed() && Files.exists(emptyCommands.resolve("replacement.yml"))
-                  && !Files.exists(emptyCommands.resolve(".editor-no-default-seed")),
-               "creating a new source clears the intentional-empty marker");
+                  && !EmptiedFolders.contains(emptyCommands),
+               "creating a new source clears the note that the folder is empty on purpose");
          } finally {
             try (Stream<Path> walk = Files.walk(emptyRoot)) {
                walk.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
@@ -200,12 +202,12 @@ public class M10iCheck {
          DefinitionFileManager.Mutation renameSource = files.create(editor, DraftTarget.Kind.COMMAND, "rename-me.yml");
          Path renameSourcePath = commands.resolve("rename-me.yml");
          boolean renameSourceOwned = "editor".equals(renameSource.origin());
-         String sourceIdBeforeRename = manifestSourceId(root, "commands/rename-me.yml");
+         String sourceIdBeforeRename = sourceId(root, "commands/rename-me.yml");
          String managedFingerprint = ManagedFileWriter.fingerprint(renameSourcePath);
          DefinitionFileManager.Mutation renamed = files.rename(
             editor, DraftTarget.Kind.COMMAND, "rename-me.yml", "renamed.yml", managedFingerprint, !renameSourceOwned
          );
-         String sourceIdAfterRename = manifestSourceId(root, "commands/renamed.yml");
+         String sourceIdAfterRename = sourceId(root, "commands/renamed.yml");
          check(renameSource.changed() && renamed.changed() && Files.exists(commands.resolve("renamed.yml"))
                && !Files.exists(renameSourcePath)
                && renamed.origin().equals(renameSourceOwned ? "editor" : "manual")
@@ -278,33 +280,42 @@ public class M10iCheck {
             "# velocityconduit-editor-source-registry-v1\ncommands/_legacy.yml\n", StandardCharsets.UTF_8);
 
          EditorSourceRegistry migrated = new EditorSourceRegistry(root);
-         String manifest = Files.readString(root.resolve(".internal").resolve(".editor-owned-sources"), StandardCharsets.UTF_8);
-         check(manifest.contains("# WARNING: This file is managed automatically by VelocityConduit")
-               && manifest.contains("records verified ownership"),
-            "manifest embeds a safety warning directly in the data file");
-         check(manifest.startsWith("# velocityconduit-editor-source-registry-v2\n")
-               && migrated.classify(DraftTarget.Kind.COMMAND, "_legacy.yml") == TargetPolicy.Source.MANUAL,
+         check(migrated.classify(DraftTarget.Kind.COMMAND, "_legacy.yml") == TargetPolicy.Source.MANUAL
+               && !migrated.hasRecord(DraftTarget.Kind.COMMAND, "_legacy.yml") && noOldList(root),
             "v1 filename-only ownership is discarded and legacy underscore files require confirmation after migration");
       } finally {
          try (Stream<Path> walk = Files.walk(root)) {
             walk.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
          }
       }
-      existingV2ManifestWarning();
+      oldListTakenOver();
    }
 
-   private static void existingV2ManifestWarning() throws Exception {
-      Path root = Files.createTempDirectory("m10i-v2-registry-warning");
+   private static void oldListTakenOver() throws Exception {
+      Path root = Files.createTempDirectory("m10i-v2-registry");
       try {
-         Path internal = Files.createDirectories(root.resolve(".internal"));
-         Path manifest = internal.resolve(".editor-owned-sources");
-         Files.writeString(manifest, "# velocityconduit-editor-source-registry-v2\n" +
-            "commands/example.yml\t00000000-0000-0000-0000-000000000001\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t-\n", StandardCharsets.UTF_8);
+         Path list = Files.createDirectories(root.resolve(".internal")).resolve(".editor-owned-sources");
+         String header = "# velocityconduit-editor-source-registry-v2\n# WARNING: This file is managed automatically by VelocityConduit.\n";
+         String hash = "a".repeat(64);
+         String id = "00000000-0000-0000-0000-000000000001";
+         String other = "00000000-0000-0000-0000-000000000002";
+         Files.writeString(list, header
+            + "commands/example.yml\t" + id + "\t" + hash + "\t-\n"
+            + "triggers/daily.yaml\t" + id + "\t" + hash + "\tKGRldj0xKQ\n"
+            + "commands/../../config.yaml\t" + id + "\t" + hash + "\t-\n"
+            + "commands/no-id.yml\tnobody\t" + hash + "\t-\n"
+            + "commands/no-hash.yml\t" + id + "\tabc\t-\n"
+            + "commands/short.yml\t" + id + "\n"
+            + "half a line", StandardCharsets.UTF_8);
+         EditorSourceRegistry registry = new EditorSourceRegistry(root);
+         check(registry.hasRecord(DraftTarget.Kind.COMMAND, "example.yml") && registry.hasRecord(DraftTarget.Kind.TRIGGER, "daily.yaml")
+               && Notes.of(root).names("editor-files/").equals(List.of("editor-files/commands/example.yml", "editor-files/triggers/daily.yaml")) && noOldList(root),
+            "the list an older version kept in a file is taken over, without the lines that make no sense, and the file is gone");
+
+         Files.writeString(list, header + "commands/example.yml\t" + other + "\t" + hash + "\t-\n", StandardCharsets.UTF_8);
          new EditorSourceRegistry(root);
-         String updated = Files.readString(manifest, StandardCharsets.UTF_8);
-         check(updated.contains("# WARNING: This file is managed automatically by VelocityConduit")
-               && updated.contains("commands/example.yml"),
-            "an existing v2 manifest gains the warning automatically on startup");
+         check(other.equals(sourceId(root, "commands/example.yml")) && id.equals(sourceId(root, "triggers/daily.yaml")) && noOldList(root),
+            "and again after such a version ran in between");
       } finally {
          try (Stream<Path> walk = Files.walk(root)) {
             walk.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
@@ -312,14 +323,20 @@ public class M10iCheck {
       }
    }
 
-   private static String manifestSourceId(Path root, String sourcePath) throws Exception {
-      Path manifest = root.resolve(".internal").resolve(".editor-owned-sources");
-      if (!Files.isRegularFile(manifest)) return null;
-      for (String line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
-         String[] fields = line.split("\\t", -1);
-         if (fields.length == 4 && fields[0].equals(sourcePath)) return fields[1];
+   private static boolean noOldList(Path root) {
+      return !Files.exists(root.resolve(".editor-owned-sources")) && !Files.exists(root.resolve(".internal").resolve(".editor-owned-sources"));
+   }
+
+   /** The backups folder is the only one an operator meets among their files. */
+   private static boolean noHiddenFile(Path folder) throws Exception {
+      try (Stream<Path> files = Files.list(folder)) {
+         return files.map(file -> file.getFileName().toString()).allMatch(name -> !name.startsWith(".") || name.equals(".editor-backups"));
       }
-      return null;
+   }
+
+   private static String sourceId(Path root, String sourcePath) throws Exception {
+      String note = Notes.of(root).read("editor-files/" + sourcePath);
+      return note == null ? null : note.split("\t", -1)[0];
    }
 
    private static void check(boolean ok, String message) {

@@ -2,6 +2,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.bachcter.velocityconduit.i18n.LanguageCatalog;
+import com.bachcter.velocityconduit.state.Notes;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.web.WebServer;
 import java.io.InputStream;
@@ -229,7 +230,8 @@ public final class M13I18nWikiCheck {
       }
 
       // The bundled languages are installed as real <code>.yml files that upgrade safely.
-      Path templates = Files.createTempDirectory("vc-lang-templates");
+      Path data = Files.createTempDirectory("vc-lang-templates");
+      Path templates = Files.createDirectories(data.resolve("lang"));
       try {
          Problems exported = new Problems();
          LanguageCatalog.installBundled(templates, exported);
@@ -259,8 +261,18 @@ public final class M13I18nWikiCheck {
          Files.writeString(templates.resolve(".bundled-hashes"), "en=" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest("stale".getBytes(StandardCharsets.UTF_8))) + "\n", StandardCharsets.UTF_8);
          LanguageCatalog.installBundled(templates, new Problems());
          check(java.util.Arrays.equals(Files.readAllBytes(enFile), bundledEn), "a file an older version installed and nobody edited is refreshed");
+         check(!Files.exists(templates.resolve(".bundled-hashes")), "the hidden file older versions kept the hashes in is gone");
+         Notes notes = Notes.of(data);
+         check(notes.names("installed-languages/").size() == LanguageCatalog.bundled().languages().size(), "what is installed is noted for every language");
+         Files.writeString(enFile, "the text of some version", StandardCharsets.UTF_8);
+         notes.write("installed-languages/en", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(enFile))));
+         LanguageCatalog.installBundled(templates, new Problems());
+         check(java.util.Arrays.equals(Files.readAllBytes(enFile), bundledEn) && !Files.exists(templates.resolve("en.yml.new")), "from the note as well, an unedited file is refreshed");
+         Files.writeString(enFile, "edited since", StandardCharsets.UTF_8);
+         LanguageCatalog.installBundled(templates, new Problems());
+         check("edited since".equals(Files.readString(enFile, StandardCharsets.UTF_8)) && notes.read("installed-languages/en") == null, "an edited one is kept, and no longer noted as installed");
       } finally {
-         try (var walk = Files.walk(templates)) {
+         try (var walk = Files.walk(data)) {
             walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
          }
       }

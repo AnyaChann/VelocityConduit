@@ -1,17 +1,17 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.state.Notes;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.bachcter.velocityconduit.i18n.Text;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,52 +29,52 @@ import java.util.stream.Stream;
  * M15c.5: an optional journal that lets an open draft survive a proxy restart. Off by default
  * ({@code editor.drafts.journal}); with it off nothing is written and anything left over is deleted.
  *
- * <p>What it is: one small JSON file per admin and kind (M36: {@code <id>.commands.json}, {@code <id>.triggers.json}; an older
- * {@code <id>.json} is still read) in {@code .editor-drafts/} (the target, the file fingerprint the draft was
- * opened against, the text of the file as opened, and the edited text), written atomically with owner-only permissions
- * where the platform has them. What it is not: it is never read as configuration, never applied, and a restored draft is an
- * ordinary pending draft that must still be reviewed, validated, permission-checked and confirmed like any other; the save
- * path still refuses it if the file changed meanwhile. Files older than 24 hours, malformed, oversize, or naming anything
- * but a Commands/Triggers YAML file inside the data folder are deleted unread.
+ * <p>What it is: one of the {@link Notes} per admin and kind ({@code drafts/<id>.commands}, {@code drafts/<id>.triggers}),
+ * a small JSON text: the target, the file fingerprint the draft was opened against, the text of the file as opened, and the
+ * edited text. (Up to 1.10 it was a file in {@code .editor-drafts/}, which is taken over.) What it is not: it is never read
+ * as configuration, never applied, and a restored draft is an ordinary pending draft that must still be reviewed,
+ * validated, permission-checked and confirmed like any other; the save path still refuses it if the file changed
+ * meanwhile. Entries older than 24 hours, malformed, oversize, or naming anything but a Commands/Triggers YAML file inside
+ * the data folder are deleted unread.
  *
  * <p>The journal is reconciled on a timer ({@link #tick()}), so a crash can lose the last few seconds of edits; an orderly
  * shutdown calls {@link #flushAndFreeze()}, after which the disconnects that shutdown causes can no longer delete entries.
  */
 public final class DraftJournal implements DraftSessionManager.Journal {
-   public static final String DIRECTORY = ".editor-drafts";
+   public static final String NOTES = "drafts/";
+   /** Where the entries were up to 1.10, each in a file of its own. */
+   public static final String OLD_DIRECTORY = ".editor-drafts";
    public static final int VERSION = 1;
    public static final long MAX_AGE_MILLIS = 24L * 60 * 60 * 1000;
-   public static final int MAX_FILE_BYTES = 4 * 1024 * 1024;
+   public static final int MAX_CHARS = 4 * 1024 * 1024;
    private static final int MAX_TEXT_CHARS = 1024 * 1024;
 
-   private static final Pattern FILE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:commands|triggers))?\\.json");
+   private static final Pattern SLOT = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:commands|triggers))?");
    private static final Pattern SOURCE_FILE = Pattern.compile("[A-Za-z0-9_-]{1,64}\\.(?i:yml|yaml)");
    private static final Pattern NAME = Pattern.compile("[^\\p{Cntrl}/\\\\]{1,64}");
    private static final Gson GSON = new Gson();
 
    private final Path dataDirectory;
-   private final Path directory;
+   private final Notes notes;
    private final DraftSessionManager sessions;
    private final BooleanSupplier enabled;
    private final LongSupplier clock;
    private final Consumer<Text> warn;
-   // M36: keyed by slot, "<admin>.<kind directory>", the name of the draft's file without ".json"
+   // M36: keyed by slot, "<admin>.<kind directory>", which is also the name of the entry
    private final ConcurrentLinkedQueue<String> dropped = new ConcurrentLinkedQueue<>();
    private final Map<String, String> written = new HashMap<>();
+   /** With the journal off: whether everything there was is deleted. */
+   private boolean cleared;
    private boolean frozen;
 
    public DraftJournal(Path dataDirectory, DraftSessionManager sessions, BooleanSupplier enabled, LongSupplier clock, Consumer<Text> warn) {
       this.dataDirectory = dataDirectory;
-      this.directory = dataDirectory.resolve(DIRECTORY);
+      this.notes = Notes.of(dataDirectory);
       this.sessions = sessions;
       this.enabled = enabled;
       this.clock = clock;
       this.warn = warn == null ? message -> { } : warn;
       sessions.setJournal(this);
-   }
-
-   public Path directory() {
-      return this.directory;
    }
 
    @Override
@@ -92,57 +92,49 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       return slot(snapshot.admin(), snapshot.target().kind());
    }
 
-   private static UUID adminOf(String fileName) {
-      return UUID.fromString(fileName.substring(0, 36));
+   private static UUID adminOf(String slot) {
+      return UUID.fromString(slot.substring(0, 36));
    }
 
-   private static String slotOf(String fileName) {
-      return fileName.substring(0, fileName.length() - 5);
+   /** The slots there are entries for. */
+   private List<String> slots() throws IOException {
+      return this.notes.names(NOTES).stream().map(name -> name.substring(NOTES.length())).toList();
    }
 
    /** Reads the journal back into memory. Call once at startup, only when the journal is on. Returns how many drafts came back. */
    public synchronized int restoreAll() {
-      if (!this.enabled.getAsBoolean() || !Files.isDirectory(this.directory)) {
+      if (!this.enabled.getAsBoolean()) {
          return 0;
       }
 
+      this.leaveOldFolder(true);
       int restored = 0;
-      try (Stream<Path> listing = Files.list(this.directory)) {
-         for (Path file : listing.toList()) {
-            String name = file.getFileName().toString();
-            if (name.endsWith(".tmp")) {
-               this.delete(file);
-               continue;
-            }
-
-            if (!FILE.matcher(name).matches() || !Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-               continue;
-            }
-
+      try {
+         for (String slot : this.slots()) {
             try {
-               DraftSession session = this.read(file, adminOf(name));
+               DraftSession session = SLOT.matcher(slot).matches() ? this.read(this.notes.read(NOTES + slot), adminOf(slot)) : null;
                if (session != null && this.sessions.restore(session)) {
-                  // a file under the older name is written again under its slot at the next pass
-                  if (slotOf(name).equals(slot(session.snapshot()))) {
-                     this.written.put(slot(session.snapshot()), key(session.snapshot()));
+                  // an entry under the older name, without the kind, is written again under its slot at the next pass
+                  if (slot.equals(slot(session.snapshot()))) {
+                     this.written.put(slot, key(session.snapshot()));
                   }
                   restored++;
                } else {
-                  this.delete(file);
+                  this.delete(slot);
                }
             } catch (Exception e) {
-               this.warn.accept(Text.of("log.draftJournal.notRestored", "file", name, "error", e.getClass().getSimpleName()));
-               this.delete(file);
+               this.warn.accept(Text.of("log.draftJournal.notRestored", "file", slot, "error", e.getClass().getSimpleName()));
+               this.delete(slot);
             }
          }
       } catch (IOException e) {
-         this.warn.accept(Text.of("log.draftJournal.readFailed", "error", e.getClass().getSimpleName()));
+         this.warn.accept(Text.of("log.draftJournal.readFailed", "error", String.valueOf(e)));
       }
 
       return restored;
    }
 
-   /** One reconcile pass: forget dropped drafts, write changed ones, remove files of admins with no live draft. */
+   /** One reconcile pass: forget dropped drafts, write changed ones, remove entries of admins with no live draft. */
    public synchronized void tick() {
       if (this.frozen) {
          return;
@@ -151,14 +143,20 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       if (!this.enabled.getAsBoolean()) {
          this.dropped.clear();
          this.written.clear();
-         this.purge();
+         if (!this.cleared) {
+            this.leaveOldFolder(false);
+            this.cleared = this.purge(Set.of());
+         }
+
          return;
       }
+
+      this.cleared = false;
 
       String gone;
       while ((gone = this.dropped.poll()) != null) {
          this.written.remove(gone);
-         this.delete(this.fileFor(gone));
+         this.delete(gone);
       }
 
       Set<String> live = new HashSet<>();
@@ -167,7 +165,7 @@ public final class DraftJournal implements DraftSessionManager.Journal {
          live.add(slot);
          if (!snapshot.changed()) {
             if (this.written.remove(slot) != null) {
-               this.delete(this.fileFor(slot));
+               this.delete(slot);
             }
             continue;
          }
@@ -178,24 +176,13 @@ public final class DraftJournal implements DraftSessionManager.Journal {
                this.write(snapshot);
                this.written.put(slot, key);
             } catch (Exception e) {
-               this.warn.accept(Text.of("log.draftJournal.writeFailed", "error", e.getClass().getSimpleName()));
+               this.warn.accept(Text.of("log.draftJournal.writeFailed", "error", String.valueOf(e)));
             }
          }
       }
 
       this.written.keySet().removeIf(id -> !live.contains(id));
-      if (Files.isDirectory(this.directory)) {
-         try (Stream<Path> listing = Files.list(this.directory)) {
-            for (Path file : listing.toList()) {
-               String name = file.getFileName().toString();
-               if (FILE.matcher(name).matches() && !live.contains(slotOf(name))) {
-                  this.delete(file);
-               }
-            }
-         } catch (IOException ignored) {
-            // Next pass.
-         }
-      }
+      this.purge(live);
    }
 
    /** Writes every changed draft now and stops all deletions: the proxy is shutting down and its disconnects must not erase the journal. */
@@ -208,11 +195,7 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       this.frozen = true;
    }
 
-   // ---- files --------------------------------------------------------------------------------------
-
-   private Path fileFor(String slot) {
-      return this.directory.resolve(slot + ".json");
-   }
+   // ---- entries ------------------------------------------------------------------------------------
 
    private static String key(DraftSession.Snapshot snapshot) {
       return snapshot.sessionId() + ":" + snapshot.revision();
@@ -241,43 +224,21 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       json.addProperty("base", snapshot.baseText());
       json.addProperty("original", snapshot.originalSourceText());
       json.addProperty("draft", snapshot.draftText());
-      byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-      if (bytes.length > MAX_FILE_BYTES) {
+      String text = GSON.toJson(json);
+      if (text.length() > MAX_CHARS) {
          throw new IOException("draft too large");
       }
 
-      if (!Files.isDirectory(this.directory)) {
-         Files.createDirectories(this.directory);
-         try {
-            Files.setPosixFilePermissions(this.directory, PosixFilePermissions.fromString("rwx------"));
-         } catch (UnsupportedOperationException | IOException ignored) {
-            // Not a POSIX file system.
-         }
-      }
-
-      Path target = this.fileFor(slot(snapshot));
-      Path temp = this.directory.resolve(slot(snapshot) + ".json.tmp");
-      Files.write(temp, bytes);
-      try {
-         Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
-      } catch (UnsupportedOperationException | IOException ignored) {
-         // Not a POSIX file system.
-      }
-
-      try {
-         Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      } catch (AtomicMoveNotSupportedException e) {
-         Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-      }
+      this.notes.write(NOTES + slot(snapshot), text);
    }
 
-   /** Validates one entry strictly; null means "do not restore" (the caller deletes the file). */
-   private DraftSession read(Path file, UUID admin) throws Exception {
-      if (Files.size(file) > MAX_FILE_BYTES) {
+   /** Validates one entry strictly; null means "do not restore" (the caller deletes it). */
+   private DraftSession read(String text, UUID admin) throws Exception {
+      if (text == null || text.length() > MAX_CHARS) {
          return null;
       }
 
-      JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+      JsonObject json = JsonParser.parseString(text).getAsJsonObject();
       if (json.get("v").getAsInt() != VERSION || !admin.toString().equals(json.get("actor").getAsString())) {
          return null;
       }
@@ -319,36 +280,81 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       return DraftSession.restored(admin, target, document, base, fingerprint, original, revision, this.sessions.now());
    }
 
-   private void purge() {
-      if (!Files.isDirectory(this.directory)) {
+   /** Deletes the entries of all other slots. Returns whether that worked. */
+   private boolean purge(Set<String> live) {
+      try {
+         for (String slot : this.slots()) {
+            if (!live.contains(slot)) {
+               this.notes.write(NOTES + slot, null);
+            }
+         }
+
+         return true;
+      } catch (IOException e) {
+         return false; // the next pass tries again
+      }
+   }
+
+   private void delete(String slot) {
+      try {
+         this.notes.write(NOTES + slot, null);
+      } catch (IOException e) {
+         this.warn.accept(Text.of("log.draftJournal.deleteFailed", "error", String.valueOf(e)));
+      }
+   }
+
+   /** Empties the folder an older version kept its entries in, and removes it unless something else is in there. */
+   private void leaveOldFolder(boolean takeOver) {
+      Path directory = this.dataDirectory.resolve(OLD_DIRECTORY);
+      if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
          return;
       }
 
-      try (Stream<Path> listing = Files.list(this.directory)) {
-         for (Path file : listing.toList()) {
-            String name = file.getFileName().toString();
-            if (FILE.matcher(name).matches() || name.endsWith(".tmp")) {
-               this.delete(file);
-            }
-         }
-      } catch (IOException ignored) {
-         // Next pass.
-      }
-   }
-
-   private void delete(Path file) {
       try {
-         Files.deleteIfExists(file);
+         List<Path> files;
+         try (Stream<Path> listing = Files.list(directory)) {
+            files = listing.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)).toList();
+         }
+
+         for (Path file : files) {
+            this.leaveOldFile(file, takeOver);
+         }
+
+         Files.delete(directory);
+      } catch (DirectoryNotEmptyException e) {
+         // that is not ours
       } catch (IOException e) {
-         this.warn.accept(Text.of("log.draftJournal.deleteFailed", "error", e.getClass().getSimpleName()));
+         this.warn.accept(Text.of("log.draftJournal.readFailed", "error", String.valueOf(e)));
       }
    }
 
-   /** Test and diagnostics helper: the admins that currently have a journal file (one entry per file). */
+   private void leaveOldFile(Path file, boolean takeOver) throws IOException {
+      String name = file.getFileName().toString();
+      String slot = name.endsWith(".json") ? name.substring(0, name.length() - 5) : "";
+      boolean isEntry = SLOT.matcher(slot).matches();
+      if (!isEntry && !name.endsWith(".tmp")) {
+         return;
+      }
+
+      if (isEntry && takeOver && Files.size(file) <= MAX_CHARS) {
+         String text;
+         try {
+            text = Files.readString(file, StandardCharsets.UTF_8);
+         } catch (IOException e) {
+            text = null;
+            this.warn.accept(Text.of("log.draftJournal.notRestored", "file", name, "error", e.getClass().getSimpleName()));
+         }
+
+         this.notes.write(NOTES + slot, text);
+      }
+
+      Files.delete(file);
+   }
+
+   /** Test and diagnostics helper: the admins that currently have a journal entry (one per entry). */
    public List<UUID> entries() {
-      try (Stream<Path> listing = Files.isDirectory(this.directory) ? Files.list(this.directory) : Stream.<Path>empty()) {
-         return listing.map(path -> path.getFileName().toString()).filter(name -> FILE.matcher(name).matches())
-            .map(DraftJournal::adminOf).toList();
+      try {
+         return this.slots().stream().filter(slot -> SLOT.matcher(slot).matches()).map(DraftJournal::adminOf).toList();
       } catch (IOException e) {
          return List.of();
       }

@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -29,7 +30,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * A {@link StateStore} in a SQLite database with one row per player. Made for a proxy that runs for years and knows
- * hundreds of thousands of players (M40f).
+ * hundreds of thousands of players (M40f). The same file holds the {@link Notes}.
  *
  * <ul>
  *   <li>Only players somebody asked about lately are in memory, so neither memory nor the start grows with the number of
@@ -89,6 +90,10 @@ public final class SqliteStateStore extends AbstractStateStore {
    private static final String SELECT_PAGE = "SELECT id, first, last, name, runs, vars FROM players WHERE id >= ? ORDER BY id LIMIT " + PAGE;
    private static final String SELECT_NAME = "SELECT id, last FROM players WHERE name = ?";
    private static final String DELETE = "DELETE FROM players WHERE id = ?";
+   private static final String SELECT_NOTE = "SELECT text FROM notes WHERE name = ?";
+   private static final String SELECT_NOTE_NAMES = "SELECT name FROM notes WHERE substr(name, 1, length(?1)) = ?1 ORDER BY name";
+   private static final String DELETE_NOTE = "DELETE FROM notes WHERE name = ?";
+   private static final String UPSERT_NOTE = "INSERT INTO notes(name, text) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET text = excluded.text";
    private static final String UPSERT = "INSERT INTO players(id, first, last, name, runs, vars) VALUES(?, ?, ?, ?, ?, ?)"
       + " ON CONFLICT(id) DO UPDATE SET first = excluded.first, last = excluded.last, name = excluded.name, runs = excluded.runs, vars = excluded.vars";
 
@@ -151,12 +156,24 @@ public final class SqliteStateStore extends AbstractStateStore {
       }
    }
 
+   /** A new file may only be read by whoever runs the proxy; SQLite gives the files beside it the same rights. */
+   private static void forOwnerOnly(Path file) {
+      try {
+         if (!Files.exists(file)) {
+            Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+         }
+      } catch (UnsupportedOperationException | IOException e) {
+         // no such rights here (Windows), or nothing can be written at all, which opening it will tell
+      }
+   }
+
    private static Path beside(Path file, String suffix) {
       return file.resolveSibling(file.getFileName() + suffix);
    }
 
    /** Opens the file, takes it for this process alone and makes sure that all of it can be read. */
    private static Connection connect(Path file) throws SQLException {
+      forOwnerOnly(file);
       Properties settings = new Properties();
       settings.setProperty("busy_timeout", String.valueOf(BUSY_MILLIS)); // a proxy that is still stopping lets go of it
       Connection db = org.sqlite.JDBC.createConnection("jdbc:sqlite:" + file.toAbsolutePath(), settings);
@@ -216,6 +233,7 @@ public final class SqliteStateStore extends AbstractStateStore {
             this.execute("CREATE TABLE meta(name TEXT PRIMARY KEY, value INTEGER) WITHOUT ROWID");
          }
 
+         this.execute("CREATE TABLE IF NOT EXISTS notes(name TEXT PRIMARY KEY, text TEXT NOT NULL)");
          this.copiedAt = this.number("SELECT max(value) FROM meta WHERE name = 'copied_at'");
          found[0] = this.takeOver(isNew, taken);
          if (isNew) {
@@ -228,6 +246,23 @@ public final class SqliteStateStore extends AbstractStateStore {
       this.copyDue = this.copiedAt + COPY_EVERY;
       if (found[0] != null) {
          this.tookOver(found[0], isNew, taken[0], time);
+      }
+
+      this.takeNotesOver();
+   }
+
+   /** The notes made while the database could not be used. */
+   private void takeNotesOver() {
+      Path file = this.json.resolveSibling(JsonNotes.FILE);
+      try {
+         Map<String, String> notes = JsonNotes.readAll(file);
+         for (Map.Entry<String, String> note : notes.entrySet()) {
+            this.notes.write(note.getKey(), note.getValue());
+         }
+
+         Files.deleteIfExists(file);
+      } catch (IOException e) {
+         this.report.error(Messages.server("log.state.notesNotTakenOver", "fileName", file.getFileName(), "error", String.valueOf(e)), null);
       }
    }
 
@@ -423,6 +458,63 @@ public final class SqliteStateStore extends AbstractStateStore {
       } else {
          statement.setString(column, text);
       }
+   }
+
+   // ---------------------------------------------------------------- notes
+
+   private final Notes notes = new Notes() {
+      @Override
+      public String read(String name) throws IOException {
+         return this.ask(() -> {
+            PreparedStatement select = SqliteStateStore.this.prepared(SELECT_NOTE);
+            select.setString(1, name);
+            try (ResultSet result = select.executeQuery()) {
+               return result.next() ? result.getString(1) : null;
+            }
+         });
+      }
+
+      @Override
+      public void write(String name, String text) throws IOException {
+         this.ask(() -> {
+            PreparedStatement statement = SqliteStateStore.this.prepared(text == null ? DELETE_NOTE : UPSERT_NOTE);
+            statement.setString(1, name);
+            if (text != null) {
+               statement.setString(2, text);
+            }
+
+            return statement.executeUpdate();
+         });
+      }
+
+      @Override
+      public List<String> names(String beginning) throws IOException {
+         return this.ask(() -> {
+            List<String> names = new ArrayList<>();
+            PreparedStatement select = SqliteStateStore.this.prepared(SELECT_NOTE_NAMES);
+            select.setString(1, beginning);
+            try (ResultSet result = select.executeQuery()) {
+               while (result.next()) {
+                  names.add(result.getString(1));
+               }
+            }
+
+            return names;
+         });
+      }
+
+      private <T> T ask(Question<T> question) throws IOException {
+         try {
+            return SqliteStateStore.this.use(question);
+         } catch (SQLException e) {
+            throw new IOException(e);
+         }
+      }
+   };
+
+   /** What VelocityConduit notes for itself, in the same file. */
+   Notes notes() {
+      return this.notes;
    }
 
    // ---------------------------------------------------------------- players

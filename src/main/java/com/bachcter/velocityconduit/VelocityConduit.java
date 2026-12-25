@@ -152,9 +152,7 @@ public class VelocityConduit {
       Messages.preload(this.dataDirectory);
       StartupConsole.begin(VERSION);
       StartupConsole.section(Messages.server("log.startup.configuration"));
-      this.configManager = new ConfigManager(this);
-      com.bachcter.velocityconduit.i18n.Messages.install(this.configManager::getLanguages, this.configManager::getLanguageSettings);
-      // The trigger manager must exist before the commands manager: loading validates both kinds together.
+      // before the configuration, which has notes in the same file: about the languages and the examples it installed
       this.stateStore = StateFiles.open(InternalFiles.resolve(this.dataDirectory, "state.json"), ActionSequence.proxyScheduler(), new StateFiles.Report() {
          @Override
          public void info(String message) {
@@ -172,6 +170,9 @@ public class VelocityConduit {
          }
       });
       com.bachcter.velocityconduit.state.PlayerVars.install(this.stateStore);
+      com.bachcter.velocityconduit.state.Notes.install(this.dataDirectory, StateFiles.notes(this.stateStore, this.dataDirectory));
+      this.configManager = new ConfigManager(this);
+      com.bachcter.velocityconduit.i18n.Messages.install(this.configManager::getLanguages, this.configManager::getLanguageSettings);
       // Gate A: one immutable RegistrySet, built here and handed to everything that needs a domain vocabulary.
       // M16a: integrations are discovered before the registries are built (so later parts can contribute vocabulary) and
       // started once the trigger runtime exists. Discovery never throws; a broken integration is reported and left unbound.

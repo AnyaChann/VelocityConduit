@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.configs.EmptiedFolders;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,7 +48,6 @@ public final class DefinitionFileManager {
    private final Path dataDirectory;
    private final ManagedFileWriter writer;
    private final EditorSourceRegistry sources;
-   private static final String NO_DEFAULT_SEED_MARKER = ".editor-no-default-seed";
 
    public DefinitionFileManager(Path dataDirectory, ManagedFileWriter writer) {
       this(dataDirectory, writer, new EditorSourceRegistry(dataDirectory));
@@ -109,7 +109,7 @@ public final class DefinitionFileManager {
          return Mutation.failure(status, outcome.errorText() == null ? com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.createFailed") : outcome.errorText());
       }
 
-      clearNoDefaultSeedMarker(directory);
+      EmptiedFolders.remove(directory);
       try {
          // Record ownership only after the writer has created the file and the reload accepted it, so the manifest
          // captures the actual committed hash and filesystem identity (not an assumed path).
@@ -167,7 +167,7 @@ public final class DefinitionFileManager {
          return Mutation.failure(statusFor(outcome.error()), outcome.errorText() == null ? com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.renameFailed") : outcome.errorText());
       }
 
-       clearNoDefaultSeedMarker(directory);
+       EmptiedFolders.remove(directory);
       try { if (editorOwned) this.sources.unmark(kind, oldName); } catch (IOException ignored) { }
       com.bachcter.velocityconduit.i18n.Text renameMessage = outcome.warningText() == null
          ? com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.renamed")
@@ -207,12 +207,12 @@ public final class DefinitionFileManager {
          return Mutation.failure(500, com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.couldInspectYamlDirectory", "error", message(e)));
       }
 
-       Path noSeedMarker = directory.resolve(NO_DEFAULT_SEED_MARKER);
-       boolean markerAlreadyExisted = Files.exists(noSeedMarker, LinkOption.NOFOLLOW_LINKS);
-       if (otherYamlFiles == 0 && !markerAlreadyExisted) {
+       // The last file: note that the folder is empty on purpose, so ConfigManager does not restore the template.
+       // The backup retains the deleted bytes and a later create/rename clears the note.
+       boolean last = otherYamlFiles == 0;
+       if (last) {
           try {
-             Files.writeString(noSeedMarker, "intentional-empty\\n", StandardCharsets.UTF_8,
-                java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE);
+             EmptiedFolders.add(directory);
           } catch (IOException e) {
              return Mutation.failure(500, com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.couldPreserveEmptyDirectoryChoice", "error", message(e)));
           }
@@ -224,8 +224,8 @@ public final class DefinitionFileManager {
           // from inheriting a stale editor-owned record.
           this.sources.unmark(kind, name);
        } catch (Exception e) {
-          if (otherYamlFiles == 0 && !markerAlreadyExisted) {
-             try { Files.deleteIfExists(noSeedMarker); } catch (IOException ignored) { }
+          if (last) {
+             EmptiedFolders.remove(directory);
           }
           return Mutation.failure(500, com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.couldRemoveYamlSourceProvenance", "error", message(e)));
        }
@@ -243,31 +243,17 @@ public final class DefinitionFileManager {
                 // Fail closed: the restored file remains manual if its ownership record cannot be restored.
              }
           }
-          if (otherYamlFiles == 0 && !markerAlreadyExisted) {
-             try {
-                Files.deleteIfExists(noSeedMarker);
-             } catch (IOException ignored) {
-                // Preserve the original delete failure; an orphan marker only suppresses future default seeding.
-             }
+          if (last) {
+             EmptiedFolders.remove(directory);
           }
           return Mutation.failure(statusFor(outcome.error()), outcome.errorText() == null ? com.bachcter.velocityconduit.i18n.Text.of("diag.fileManager.deleteFailed") : outcome.errorText());
        }
 
-       // If this was the last YAML source, the marker deliberately prevents ConfigManager from restoring the template.
-       // The backup retains the deleted bytes and a later create/rename clears the marker.
-       com.bachcter.velocityconduit.i18n.Text message = com.bachcter.velocityconduit.i18n.Text.of(otherYamlFiles == 0
+       com.bachcter.velocityconduit.i18n.Text message = com.bachcter.velocityconduit.i18n.Text.of(last
           ? "diag.fileManager.deletedLast"
           : "diag.fileManager.deleted");
        return new Mutation(200, true, false, false, relative, origin, outcome.backup(), message);
     }
-
-   private static void clearNoDefaultSeedMarker(Path directory) {
-      try {
-         Files.deleteIfExists(directory.resolve(NO_DEFAULT_SEED_MARKER));
-      } catch (IOException ignored) {
-         // The YAML source now exists; the marker is ignored while the directory contains a YAML file.
-      }
-   }
 
    public Path dataDirectory() {
       return this.dataDirectory;

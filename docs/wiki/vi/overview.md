@@ -48,8 +48,8 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 ## Cập nhật, quay lại bản cũ, gỡ bỏ
 
 - **Cập nhật.** Thay jar rồi khởi động lại proxy. `config.yaml` được thêm các cài đặt mà bản mới bổ sung, kèm chú thích, sau khi file cũ được sao vào `.editor-backups/` (log nêu tên bản sao); các giá trị bạn đã đặt không bao giờ bị đổi. Lệnh và trigger của bạn không bị động tới.
-- **Quay lại bản cũ.** Dừng proxy như bình thường rồi thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Dữ liệu người chơi (ai từng vào, bộ đếm và biến của họ) nằm trong `.internal/state.db`, kèm một bản sao ở `.internal/state.json` mà bản cũ đọc được. Bản cũ chạy tiếp từ bản sao đó; khi bạn quay lại bản mới, nó nhận về những gì bản cũ đã thay đổi.
-- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `.internal/` (dữ liệu người chơi), và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `.editor-drafts/`, `exports/`, `imports/` và `presets/`. Các lệnh nó đã đăng ký biến mất cùng nó.
+- **Quay lại bản cũ.** Dừng proxy như bình thường rồi thay jar bằng bản cũ hơn. Lệnh, trigger và `config.yaml` giữ nguyên; cài đặt mà bản cũ không biết sẽ được báo một lần rồi bỏ qua. Dữ liệu người chơi (ai từng vào, bộ đếm và biến của họ) nằm trong `.internal/state.db`, kèm một bản sao ở `.internal/state.json` mà bản cũ đọc được. Bản cũ chạy tiếp từ bản sao đó; khi bạn quay lại bản mới, nó nhận về những gì bản cũ đã thay đổi. Nếu bạn từng cố ý xoá hết file trong `commands/` hoặc `triggers/`, bản cũ sẽ đặt lại các ví dụ vào đó.
+- **Gỡ bỏ.** Xoá jar rồi khởi động lại. Mọi thứ VelocityConduit đã tạo vẫn nằm trong `plugins/velocityconduit/` cho đến khi bạn xoá thư mục đó: `config.yaml`, `commands/`, `triggers/`, `lang/`, `.internal/` (dữ liệu người chơi), và nếu bạn đã dùng trình chỉnh sửa thì có cả `.editor-backups/`, `exports/`, `imports/` và `presets/`. Các lệnh nó đã đăng ký biến mất cùng nó.
 
 ## Đọc tiếp
 

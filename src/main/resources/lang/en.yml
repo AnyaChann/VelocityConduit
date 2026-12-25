@@ -3988,9 +3988,9 @@ log:
     failed: "Startup failed; check the error details above."
   draftJournal:
     notRestored: "Draft journal entry {file} was not restored and was deleted: {error}"
-    readFailed: "The draft journal folder could not be read: {error}"
+    readFailed: "The draft journal could not be read: {error}"
     writeFailed: "A draft could not be written to the journal: {error}"
-    deleteFailed: "A draft journal file could not be deleted: {error}"
+    deleteFailed: "An entry of the draft journal could not be deleted: {error}"
     restored: "Restored {count} open {count:draft|drafts} from the draft journal (editor.drafts.journal)."
   integration:
     failed: "Integration {name} failed during {phase} and was left unbound; the rest of the plugin is unaffected"
@@ -4057,6 +4057,7 @@ log:
     merged: "{fileName} was changed while {database} was not in use: {count} {count:player|players} taken over from it"
     recovered: "No usable {database}: {count} {count:player|players} taken from its copy {fileName}, written {time}. What happened after that is not in it"
     notTakenOver: "{fileName} could not be read ({error}). If an older version wrote it, its players are taken over on the next start"
+    notesNotTakenOver: "{fileName} could not be taken into the database: {error}. If the file is still there on the next start, it is tried again"
     fallback: "The players are kept in {fileName} instead of {database}: {reason}. Everything works; only with many thousands of known players does saving take longer"
     fallbackToCopy: "The players are kept in {fileName} instead of {database} for now: {reason}. It goes on from the copy written {time}; whatever {database} knows beyond that comes back once it can be used again"
     copyFailed: "Could not write {fileName}, the copy of {database} for older versions; will retry"

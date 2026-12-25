@@ -1,17 +1,16 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.InternalFiles;
+import com.bachcter.velocityconduit.state.Notes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Base64;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -19,42 +18,61 @@ import java.util.UUID;
  *
  * <p>Ownership is never inferred from the filename. Each entry contains a stable source ID, the last committed
  * content hash, and a stable filesystem file key. A stale hash or changed file key downgrades the source to MANUAL
- * until an authorized, confirmed editor save refreshes the manifest. Filesystems without stable file identity fail
+ * until an authorized, confirmed editor save refreshes the entry. Filesystems without stable file identity fail
  * closed and keep the source on the confirmation path.
  *
- * <p>The v1 registry only stored names, and the earlier underscore migration inferred ownership from names. Those
- * records cannot prove provenance, so upgrading discards them and treats those sources as MANUAL once. This is
- * deliberately fail-closed: the next write requires the normal confirmation flow.
+ * <p>Each entry is one of the {@link Notes}. Up to 1.10 they were lines of the file {@code .editor-owned-sources}, which
+ * is taken over when it is there. Its first form only stored names; those cannot prove provenance, so they are dropped
+ * and such sources are MANUAL once. This is deliberately fail-closed: the next write requires the normal confirmation.
  */
 public final class EditorSourceRegistry {
-   private static final String INDEX = ".editor-owned-sources";
-   private static final String HEADER = "# velocityconduit-editor-source-registry-v2";
-   private static final String WARNING =
-      "# WARNING: This file is managed automatically by VelocityConduit. Do not edit, rename, or delete it manually.\n" +
-      "# It records verified ownership of YAML files; changing it can make editor-managed files appear manual\n" +
-      "# and alter the editor's confirmation flow. Leave this file untouched; use supported command/editor workflows\n" +
-      "# for changes, and back up the data directory before any manual maintenance.\n";
+   private static final String NOTES = "editor-files/";
+   private static final String OLD_FILE = ".editor-owned-sources";
+   private static final String OLD_HEADER = "# velocityconduit-editor-source-registry-v2";
    private static final String FILE_KEY_UNAVAILABLE = "-";
    private static final String SOURCE_PATH = "(commands|triggers)/[a-z0-9_-]{1,64}\\.(yml|yaml)";
 
-   private record Entry(String path, String sourceId, String sha256, String fileKey) {
+   private record Entry(String sourceId, String sha256, String fileKey) {
+      /** The entry a note holds, or null when it makes no sense: missing provenance is safer than a false one. */
+      static Entry parse(String text) {
+         String[] fields = text == null ? new String[0] : text.split("\t", -1);
+         if (fields.length != 3 || !fields[1].matches("[a-f0-9]{64}")) {
+            return null;
+         }
+
+         try {
+            UUID.fromString(fields[0]);
+            if (!FILE_KEY_UNAVAILABLE.equals(fields[2])) {
+               Base64.getUrlDecoder().decode(fields[2]);
+            }
+
+            return new Entry(fields[0], fields[1], fields[2]);
+         } catch (IllegalArgumentException malformed) {
+            return null;
+         }
+      }
+
+      @Override
+      public String toString() {
+         return this.sourceId + "\t" + this.sha256 + "\t" + this.fileKey;
+      }
    }
 
    private final Path root;
-   private final Path indexFile;
+   private final Notes notes;
 
    public EditorSourceRegistry(Path root) {
       this(root, true);
    }
 
    /**
-    * @param initialise whether to initialise or safely upgrade the persistent registry
+    * @param initialise whether to take over what an older version has written
     */
    public EditorSourceRegistry(Path root, boolean initialise) {
       this.root = root.toAbsolutePath().normalize();
-      this.indexFile = com.bachcter.velocityconduit.InternalFiles.resolve(this.root, INDEX);
+      this.notes = Notes.of(this.root);
       if (initialise) {
-         this.initialiseManifest();
+         this.takeOver();
       }
    }
 
@@ -67,7 +85,7 @@ public final class EditorSourceRegistry {
       }
 
       try {
-         Entry entry = this.entries().get(key(kind, name));
+         Entry entry = this.entry(key(kind, name));
          if (entry == null || !matches(entry, path(kind, name))) {
             return TargetPolicy.Source.MANUAL;
          }
@@ -89,13 +107,9 @@ public final class EditorSourceRegistry {
       return this.classify(kind, file.getFileName().toString());
    }
 
-   /** True when any manifest record exists, even if its current fingerprint is stale. */
+   /** True when any record exists, even if its current fingerprint is stale. */
    public synchronized boolean hasRecord(DraftTarget.Kind kind, String name) {
-      try {
-         return this.entries().containsKey(key(kind, name));
-      } catch (RuntimeException unavailable) {
-         return false;
-      }
+      return this.entry(key(kind, name)) != null;
    }
 
    /**
@@ -120,20 +134,14 @@ public final class EditorSourceRegistry {
          throw new IOException("cannot register editor ownership for a missing or non-regular YAML file");
       }
 
-      Map<String, Entry> values = this.entries();
-      String entryKey = key(kind, name);
-      Entry previous = values.get(entryKey);
+      Entry previous = this.entry(key(kind, name));
       String sourceId = preserveExistingSourceId && previous != null
          ? previous.sourceId() : UUID.randomUUID().toString();
-      values.put(entryKey, entry(entryKey, sourceId, file));
-      this.write(values);
+      this.write(key(kind, name), entry(sourceId, file));
    }
 
    public synchronized void unmark(DraftTarget.Kind kind, String name) throws IOException {
-      Map<String, Entry> values = this.entries();
-      if (values.remove(key(kind, name)) != null) {
-         this.write(values);
-      }
+      this.write(key(kind, name), null);
    }
 
    /**
@@ -141,125 +149,67 @@ public final class EditorSourceRegistry {
     * The filesystem move preserves the underlying file key where supported.
     */
    public synchronized boolean move(DraftTarget.Kind kind, String oldName, String newName) throws IOException {
-      Map<String, Entry> values = this.entries();
-      String oldKey = key(kind, oldName);
-      Entry previous = values.get(oldKey);
+      Entry previous = this.entry(key(kind, oldName));
       if (previous == null) {
          return false;
       }
 
       if (!validName(newName) || isDefaultName(newName) || !matches(previous, path(kind, oldName))) {
-         values.remove(oldKey);
-         this.write(values);
+         this.write(key(kind, oldName), null);
          return false;
       }
 
       // Keep the old entry until the filesystem rename succeeds. The caller removes it after success, or
       // removes the new entry on rollback, so a rejected rename never strips provenance from the restored source.
-      String newKey = key(kind, newName);
-      values.put(newKey, new Entry(newKey, previous.sourceId(), previous.sha256(), previous.fileKey()));
-      this.write(values);
+      this.write(key(kind, newName), previous);
       return true;
    }
 
-   private void initialiseManifest() {
-      Path index = this.indexFile;
+   /** Files the editor made up to 1.10, or while such a version ran again. */
+   private void takeOver() {
+      Path file = InternalFiles.resolve(this.root, OLD_FILE);
+      if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+         return;
+      }
+
       try {
-         if (Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS)) {
-            boolean currentVersion;
-            try (var reader = Files.newBufferedReader(index, StandardCharsets.UTF_8)) {
-               currentVersion = HEADER.equals(reader.readLine());
-            }
-            if (currentVersion) {
-               // Upgrade older v2 manifests too; otherwise existing installations would never see the warning
-               // unless a subsequent editor operation happened to rewrite the registry.
-               String existing = Files.readString(index, StandardCharsets.UTF_8);
-               if (!existing.contains("# WARNING: This file is managed automatically by VelocityConduit")) {
-                  this.write(this.entries());
+         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+         if (!lines.isEmpty() && OLD_HEADER.equals(lines.get(0))) {
+            for (String line : lines) {
+               String[] fields = line.trim().split("\t", 2);
+               Entry entry = fields.length < 2 ? null : Entry.parse(fields[1]);
+               if (entry != null && fields[0].matches(SOURCE_PATH)) {
+                  this.write(fields[0], entry);
                }
-               return;
             }
          }
 
-         // A v1 name-only record cannot establish provenance. Replace it with an empty v2 manifest; sources remain
-         // on disk and will be treated as manual until deliberately registered through an editor-owned creation.
-         this.write(Map.of());
+         Files.delete(file);
       } catch (IOException e) {
-         throw new IllegalStateException("Could not initialise the editor-owned YAML source registry.", e);
+         // the file stays for the next start; until then its sources count as manual, which only asks for more confirmation
       }
    }
 
-   private synchronized Map<String, Entry> entries() {
-      Map<String, Entry> values = new LinkedHashMap<>();
-      Path index = this.indexFile;
-      if (!Files.isRegularFile(index, LinkOption.NOFOLLOW_LINKS)) {
-         return values;
-      }
-
-      try (var reader = Files.newBufferedReader(index, StandardCharsets.UTF_8)) {
-         if (!HEADER.equals(reader.readLine())) {
-            return values;
-         }
-
-         String line;
-         while ((line = reader.readLine()) != null) {
-            String[] fields = line.trim().split("\\t", -1);
-            if (fields.length != 4) {
-               continue;
-            }
-            String entryPath = fields[0].toLowerCase(Locale.ROOT);
-            String sourceId = fields[1];
-            String hash = fields[2].toLowerCase(Locale.ROOT);
-            String fileKey = fields[3];
-            if (!entryPath.matches(SOURCE_PATH) || !hash.matches("[a-f0-9]{64}")) {
-               continue;
-            }
-            try {
-               UUID.fromString(sourceId);
-               if (!FILE_KEY_UNAVAILABLE.equals(fileKey)) {
-                  Base64.getUrlDecoder().decode(fileKey);
-               }
-               values.put(entryPath, new Entry(entryPath, sourceId, hash, fileKey));
-            } catch (IllegalArgumentException malformed) {
-               // Ignore malformed entries. Missing provenance is safer than a false editor-owned classification.
-            }
-         }
-      } catch (IOException e) {
-         throw new IllegalStateException("Could not read the editor-owned YAML source registry.", e);
-      }
-      return values;
-   }
-
-   private void write(Map<String, Entry> values) throws IOException {
-      Files.createDirectories(this.indexFile.getParent());
-      Path temp = Files.createTempFile(this.indexFile.getParent(), INDEX + ".", ".tmp");
+   /** The record of a file; null when there is none, or when that cannot be told now, which is as good as none. */
+   private Entry entry(String key) {
       try {
-         StringBuilder body = new StringBuilder(HEADER).append('\n').append(WARNING);
-         values.values().stream()
-            .sorted(java.util.Comparator.comparing(Entry::path))
-            .forEach(entry -> body.append(entry.path()).append('\t')
-               .append(entry.sourceId()).append('\t')
-               .append(entry.sha256()).append('\t')
-               .append(entry.fileKey()).append('\n'));
-         Files.writeString(temp, body, StandardCharsets.UTF_8, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-         try {
-            Files.move(temp, this.indexFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-               java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-         } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temp, this.indexFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-         }
-      } finally {
-         Files.deleteIfExists(temp);
+         return Entry.parse(this.notes.read(NOTES + key));
+      } catch (IOException unreadable) {
+         return null;
       }
    }
 
-   private static Entry entry(String path, String sourceId, Path file) throws IOException {
+   private void write(String key, Entry entry) throws IOException {
+      this.notes.write(NOTES + key, entry == null ? null : entry.toString());
+   }
+
+   private static Entry entry(String sourceId, Path file) throws IOException {
       byte[] bytes = Files.readAllBytes(file);
       String fileKey = encodedFileKey(file);
       if (fileKey == null) {
          throw new IOException("the filesystem does not expose a stable file identity; this source will remain manual");
       }
-      return new Entry(path, sourceId, ManagedFileWriter.sha256(bytes), fileKey);
+      return new Entry(sourceId, ManagedFileWriter.sha256(bytes), fileKey);
    }
 
    private static boolean matches(Entry entry, Path file) throws IOException {

@@ -2,6 +2,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.bachcter.velocityconduit.VelocityConduit;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.configs.ConfigManager;
+import com.bachcter.velocityconduit.configs.EmptiedFolders;
 import com.bachcter.velocityconduit.state.JsonStateStore;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.TriggerFactory;
@@ -339,13 +340,14 @@ public class M2Runtime {
       Path bundledTrigger = triggerDirectory.resolve("default.yaml");
       Files.deleteIfExists(bundledTrigger);
       Path noSeedMarker = triggerDirectory.resolve(".editor-no-default-seed");
-      Files.writeString(noSeedMarker, "intentional-empty\\n", StandardCharsets.UTF_8);
+      Files.writeString(noSeedMarker, "intentional-empty\\n", StandardCharsets.UTF_8); // as an older version left it
 
       Problems explicitEmpty = new Problems();
       boolean remainsEmpty = config.reload(explicitEmpty, false);
       check(remainsEmpty && !Files.exists(bundledTrigger)
             && config.getTriggerFileCount() == 0 && config.getTriggerSources().isEmpty() && explicitEmpty.size() == 0,
          "an explicit last-file deletion stays empty on reload instead of restoring default.yaml");
+      check(!Files.exists(noSeedMarker), "the hidden file that said so in an older version is taken over");
 
       ConfigManager restarted = new ConfigManager(VelocityConduit.instance);
       Problems afterRestart = new Problems();
@@ -354,12 +356,12 @@ public class M2Runtime {
             && restarted.getTriggerFileCount() == 0 && restarted.getTriggerSources().isEmpty() && afterRestart.size() == 0,
          "the intentional empty-folder choice survives ConfigManager reinitialization");
 
-      Files.deleteIfExists(noSeedMarker);
+      EmptiedFolders.remove(triggerDirectory);
       Problems seedAgain = new Problems();
       boolean restored = config.reload(seedAgain, false);
       check(restored && Files.isRegularFile(bundledTrigger) && config.getTriggerFileCount() == 1
             && config.getTriggerSources().size() == 1 && seedAgain.size() == 0,
-         "removing the intentional-empty marker restores normal bundled-default seeding");
+         "without that note a folder without a file gets the bundled default again");
    }
 
    private static void start(String server) {
