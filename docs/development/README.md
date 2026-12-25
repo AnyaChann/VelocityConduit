@@ -48,4 +48,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M37: A blank event](../M37_BLANK_EVENT_SCOPE.md) — `on: conditions_met`, a trigger started by its own conditions. Done (1.9.1).
 - [M38: Presets, new default files, more plugins, and Claude's own pick](../M38_PRESETS_AND_DEFAULTS_SCOPE.md) — short default files, bundled and custom presets, five more integrations, a cooldown for commands and a check-up. Done (1.10.0); the plugins are in the [M38c notes](../M38C_PLUGIN_NOTES.md), the proof in the [acceptance record](../M38_ACCEPTANCE.md).
 - [M39: Why would anyone use VelocityConduit?](../M39_WHY_USE_VC_SCOPE.md) — be found, say why, prove the cost, listen to the first outside users. The pages and the cost are done (1.10.1), the rest is postponed.
-- [M40: Easy to start, deep to explore](../M40_EASY_TO_START_SCOPE.md) — a start page, *Show me* in game, text without codes, simple pages with everything one step away, everyday jobs. Draft.
+- [M40: Easy to start, deep to explore](../M40_EASY_TO_START_SCOPE.md) — a start page, *Show me* in game, text without codes, simple pages with everything one step away, everyday jobs. In progress.

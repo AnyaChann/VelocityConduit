@@ -34,8 +34,7 @@ not write Java.
 
 ## 2. What was found
 
-Collected on 2026-12-24 from GitHub, the public Modrinth and Hangar APIs, and web searches. Other plugins were judged by
-their public pages, not installed.
+Collected on 2026-12-24. This page keeps what concerns VelocityConduit itself.
 
 **Nobody can find it.**
 - The Modrinth page is not public: its address answers 404. The jar and the text are uploaded; the project still has to
@@ -47,28 +46,12 @@ their public pages, not installed.
 **Nobody else has tested it.** There were 28 releases in about five weeks, and every report so far came from the owner.
 In the README's table of 13 integrations, 11 say "Tried by a person: no".
 
-**The need is real, but the audience on proxies is modest.**
-
-| Plugin | Downloads (Modrinth) | What it covers |
-|---|---|---|
-| ConditionalEvents | 80,325 | events, conditions and actions, on backend servers only |
-| VelocityTools | 13,159 | ready-made `/alert`, `/find`, `/send`, `/hub` |
-| Velocity-Skript | 4,060 | scripts on the proxy; no update since 2024-08 |
-| CustomCommands | 2,700 | custom commands |
-| NetworkJoinMessages | 2,452 | join, leave and switch messages |
-| Velocity Commands | 458 | custom commands |
-| AutoStartStop | 299 | triggers, conditions and actions, to start and stop servers |
-
-- Modrinth lists 1,008 Velocity plugins. The 100 newest, all from the last three months, have a median of 73 downloads.
-- ConditionalEvents shows that people want "when this happens, do that". No general version of it for the proxy was found.
-- A search for network-wide scheduled messages found no plugin to recommend.
-
-**What none of the pages we read offers:**
+**What we can lead with:**
 1. General triggers, conditions and chains for the whole network, not one server.
 2. An answer to "why did it not run?": Recent runs, the dry run and the check-up.
 3. Editing a live network in a browser or in chat, with a diff, a backup and a rollback.
 
-Custom commands, which our texts name first, are the part that others already do.
+Custom commands, which our texts name first, are the more ordinary part.
 
 **Our own page is out of date and promises too much.** In [DESCRIPTION.md](modrinth/DESCRIPTION.md):
 - Presets, the check-up and the command cooldown are missing. They are the news of `1.10.0`.
@@ -197,9 +180,9 @@ added and taken later the same day, as recommended.
 - A person who does not know the project reads the first screen for ten seconds and can say what it does.
 - No sentence on the README or the Modrinth page is untrue for the released version, and the new check guards the numbers.
 - The cost is published with the script that measured it.
-- **Three months after the page is public:** at least 73 downloads, the median found above, and at least one report from
-  someone we do not know. If neither happens, the honest conclusion is that VelocityConduit is a good tool for the
-  owner's own network, and M40 is planned for that.
+- **Three months after the page is public:** a modest number of downloads, and at least one report from someone we do not
+  know. If neither happens, the honest conclusion is that VelocityConduit is a good tool for the owner's own network, and
+  the next milestones are planned for that.
 
 **Risks:**
 
@@ -213,7 +196,6 @@ added and taken later the same day, as recommended.
 
 ## 11. Backlog (candidates, not commitments)
 
-- Reading the files of Velocity Commands or CustomCommands, for people who switch.
 - Presets shared between users, once there are users.
 - A public demo of Weditor that needs no proxy.
 
@@ -227,10 +209,8 @@ The owner's point: not everyone needs this on a proxy; sometimes it only has to 
 the page has to send those people away.
 
 **Why it is worth studying:**
-- Modrinth lists 19,509 plugins for Paper and 1,008 for Velocity. Far more people have a server than a network.
-- ConditionalEvents, the closest plugin in idea, has about 80,300 downloads, all on servers.
-- Weditor, Recent runs, the dry run and presets would be as useful there. A search for Paper plugins with a web editor
-  found 13. We read the first eight: each has one purpose (a tab list, a shop, join messages), none is general.
+- Far more people have a server than a network.
+- Weditor, Recent runs, the dry run and presets would be as useful there.
 
 **Why it is not a small step:**
 - Of 264 Java files (58,468 lines), 76 (18,033 lines) import Velocity's classes. The other 70 % of the lines, with the
@@ -239,12 +219,12 @@ the page has to send those people away.
 - Commands, events, players, permissions and scheduling need a second implementation. On a server most of it must run
   on the main thread, which a proxy does not have.
 - Events mean something else there. `server_switch` and `kicked` between servers lose their sense, and people would
-  expect a death, a block, a region or a menu, which is where ConditionalEvents is already strong.
+  expect a death, a block, a region or a menu.
 - Every integration, check and release would exist twice, and so would the support, before the first outside user of
   the proxy version is known. The name says Velocity.
 
 **Recommended:** a study as M40, in this order, each step able to end it:
-1. Write down what a server version would do that ConditionalEvents does not. Without a clear answer, stop.
+1. Write down what a server version would be for. Without a clear answer, stop.
 2. Put an interface between the logic and Velocity in one small area (a player, a message, a join) and see how much of
    the 70 % is really shared. This also makes the proxy version easier to test.
 3. A trial on Paper with `join`, `first_join`, `interval`, `schedule` and commands, with Weditor, for the first users of

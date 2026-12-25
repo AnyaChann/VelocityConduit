@@ -1,6 +1,7 @@
 # M40 — Easy to start, deep to explore: Scope
 
-**Status:** Draft, 2026-12-25. The direction is the owner's. Nothing is built; the decisions in section 9 are open.
+**Status:** Drafted 2026-12-25. The direction is the owner's, who took decisions 1 to 5 of section 9 the same day, all as
+recommended. The mockup comes first; nothing else is built.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -104,7 +105,9 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - **A Wiki page "How do I…?"** in both languages: a question, the preset that does it, and one sentence on how to take it
   further. Weditor's search finds these too.
 
-## 9. Decisions for the owner
+## 9. Decisions
+
+Taken by the owner on 2026-12-25, each as recommended.
 
 1. **One page that unfolds, or a switch between a simple and a full view?** Recommended: one page that unfolds. With a
    switch, people on the simple side do not find what they need, and every guide has to say which side it means.
