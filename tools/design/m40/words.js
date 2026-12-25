@@ -13,7 +13,7 @@ window.M40_WORDS = {
       "staff-chat": ["Give staff a private chat", "Only people with the permission write and read it"]
     },
     all: "All {n} presets", blank: "Start blank", import: "Import a file",
-    checkFine: "The check-up found nothing that needs attention.", checkBad: ["1 thing needs attention", "{n} things need attention"], checkOpen: "Open the check-up",
+    checkFine: "The check-up found nothing that needs attention.", checkBad: ["1 thing needs attention", "{n} things need attention"], checkOpen: "Open the overview",
     saved: "{name} is on", savedOff: "{name} is saved, and switched off",
     whenFirst: "The next player who joins for the first time will see it.", whenCommand: "Players can type {command} now.",
     whenEvery: "It runs for the first time in {every}, then again every {every}.", whenAt: "It runs next at {at}, by the proxy's clock.",
@@ -53,10 +53,24 @@ window.M40_WORDS = {
       subs: "/rules chat and /rules building, each with its own answer"
     },
     yaml: "YAML", yamlHint: "What is saved in {file}. To edit it there, change the file and run /vc reload.", copy: "Copy", copied: "Copied.",
+    overview: {
+      title: "Overview", menu: "Overview: what is running, and what needs attention",
+      facts: "VelocityConduit {version} on {proxy}, running since {time}", add: "Add",
+      fine: "Nothing needs attention", needs: ["1 thing needs attention", "{n} things need attention"],
+      all: "Show all {n}", fewer: "Show fewer",
+      failedWhy: "{failed} of {runs} runs failed: {why} Last time: {time}.", sampleWhy: "the console does not know the command crates.",
+      players: "Players online", onServers: ["on 1 of {all} servers", "on {n} of {all} servers"], onNone: "Nobody is on right now",
+      commands: "Commands on", triggers: "Triggers on", off: ["1 is off", "{n} are off"], noneOff: "None is off",
+      runs: "Trigger runs", since: "since {time}", failed: "{n} failed",
+      servers: "Players by server", moreServers: ["1 more server", "{n} more servers"],
+      next: "Coming up", nextNone: "Nothing is set to a time or an interval.", at: "{time}, in {left}", every: "every {every}",
+      lately: "Ran lately", trigger: "Trigger", count: "Runs", last: "Last run",
+      example: "Mockup: {name} is only an example here."
+    },
     mock: "Mockup", mockTitle: "Mockup M40", mockText: "Nothing here reaches a server. Saving changes only this page's test data.",
     mockYou: "Show me: you are", mockStates: { game: "signed in from the game", console: "signed in from the console", away: "not in the game" }, mockTry: "Try",
     mockCrowd: "The network has", mockCrowds: ["3 people online", "1,240 people online, on 40 servers"],
-    mockSteps: ["Choose a job on the start page and save it.", "Press Show me.", "Open the message, select a word and press Colour.", "Open More options, then the YAML tab."],
+    mockSteps: ["Look at the overview, with 3 people online and with 1,240.", "Choose a job on the start page and save it.", "Press Show me.", "Open the message, select a word and press Colour.", "Open More options, then the YAML tab."],
     mockWindow: "Mockup: this stands for your Minecraft window"
   },
   vi: {
@@ -71,7 +85,7 @@ window.M40_WORDS = {
       "staff-chat": ["Kênh chat riêng cho staff", "Chỉ người có quyền mới viết và đọc được"]
     },
     all: "Xem cả {n} mẫu", blank: "Tự làm từ đầu", import: "Nhập file",
-    checkFine: "Kiểm tra không thấy gì cần xử lý.", checkBad: ["Có 1 chỗ cần xử lý", "Có {n} chỗ cần xử lý"], checkOpen: "Mở phần kiểm tra",
+    checkFine: "Kiểm tra không thấy gì cần xử lý.", checkBad: ["Có 1 chỗ cần xử lý", "Có {n} chỗ cần xử lý"], checkOpen: "Mở trang Tổng quan",
     saved: "{name} đang bật", savedOff: "{name} đã lưu, đang tắt",
     whenFirst: "Người tiếp theo vào lần đầu sẽ thấy.", whenCommand: "Người chơi gõ {command} được ngay.",
     whenEvery: "Lần đầu chạy sau {every}, rồi lặp lại mỗi {every}.", whenAt: "Lần tới chạy lúc {at}, theo giờ của proxy.",
@@ -111,10 +125,24 @@ window.M40_WORDS = {
       subs: "/rules chat và /rules building, mỗi lệnh trả lời riêng"
     },
     yaml: "YAML", yamlHint: "Nội dung lưu trong {file}. Muốn sửa ở đó thì sửa file rồi chạy /vc reload.", copy: "Sao chép", copied: "Đã sao chép.",
+    overview: {
+      title: "Tổng quan", menu: "Tổng quan: cái gì đang chạy, chỗ nào cần xử lý",
+      facts: "VelocityConduit {version} trên {proxy}, chạy từ {time}", add: "Thêm",
+      fine: "Không có gì cần xử lý", needs: ["Có 1 chỗ cần xử lý", "Có {n} chỗ cần xử lý"],
+      all: "Xem cả {n}", fewer: "Thu gọn",
+      failedWhy: "{failed}/{runs} lượt chạy bị lỗi: {why} Lần cuối: {time}.", sampleWhy: "console không biết lệnh crates.",
+      players: "Người chơi online", onServers: ["ở 1/{all} server", "ở {n}/{all} server"], onNone: "Hiện không có ai online",
+      commands: "Lệnh đang bật", triggers: "Trigger đang bật", off: ["1 cái đang tắt", "{n} cái đang tắt"], noneOff: "Không cái nào tắt",
+      runs: "Lượt chạy trigger", since: "từ {time}", failed: "{n} lượt lỗi",
+      servers: "Người chơi theo server", moreServers: ["1 server khác", "{n} server khác"],
+      next: "Sắp chạy", nextNone: "Chưa có gì chạy theo giờ hoặc định kỳ.", at: "{time}, còn {left}", every: "mỗi {every}",
+      lately: "Vừa chạy", trigger: "Trigger", count: "Lượt chạy", last: "Lần cuối",
+      example: "Mockup: {name} chỉ là ví dụ ở đây."
+    },
     mock: "Mockup", mockTitle: "Mockup M40", mockText: "Không có gì ở đây chạm tới server thật. Lưu chỉ đổi dữ liệu thử của trang này.",
     mockYou: "Khi xem trong game, bạn đang", mockStates: { game: "đăng nhập từ game", console: "đăng nhập từ console", away: "không ở trong game" }, mockTry: "Thử xem",
     mockCrowd: "Network đang có", mockCrowds: ["3 người online", "1.240 người online, 40 server"],
-    mockSteps: ["Chọn một việc ở trang bắt đầu rồi lưu.", "Bấm Xem trong game.", "Mở tin nhắn, bôi đen một chữ rồi bấm Màu.", "Mở Tuỳ chọn khác, rồi tab YAML."],
+    mockSteps: ["Xem trang Tổng quan khi có 3 người và khi có 1.240 người.", "Chọn một việc ở trang bắt đầu rồi lưu.", "Bấm Xem trong game.", "Mở tin nhắn, bôi đen một chữ rồi bấm Màu.", "Mở Tuỳ chọn khác, rồi tab YAML."],
     mockWindow: "Mockup: đây thay cho cửa sổ Minecraft của bạn"
   }
 };

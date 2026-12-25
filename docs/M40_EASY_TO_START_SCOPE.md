@@ -70,13 +70,32 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - It stays the page shown when nothing is open. Once the server has definitions of its own, it is shorter, with what
   needs attention from the check-up.
 - **An *Overview* page**, added by the owner when approving the mockup on 2026-12-25: the state of the whole server at a
-  glance, with a place of its own in the menu. What it shows is worked out in the mockup before its code is written.
+  glance, with a place of its own in the menu. It is described [below](#the-overview-page).
 - **The console** ends the first start with one sentence: run `/vc weditor`, open the link, choose what you want to do.
   Later starts keep the short form.
 - **A preset never points at something missing.** *First-join welcome* no longer mentions `/rules` unless that command is
   on, and a check looks for the same mistake in the other presets.
 - **After Save** the page says what happens next, for example "The next new player will see this", with **Show me**
   (M40b) and **Change more**.
+
+### The Overview page
+
+In the mockup since 2026-12-25; it waits for the owner's word before its code is written. It is the first screen after
+signing in.
+
+| What it shows | Where it comes from | On a busy network |
+|---|---|---|
+| **Is everything all right?** One line, and under it what needs attention: what the check-up finds, and triggers whose runs failed, each with *Open* | The check-up and the recent runs | Five of them, all on request |
+| **Four numbers:** players online, commands on, triggers on, trigger runs since the start | Known already, but for the runs: one counter for each trigger | They change in place |
+| **Players by server** | Velocity counts them | The five fullest servers, how many more there are, and all 40 on request |
+| **Coming up:** when each schedule runs next, and how often the others repeat | The triggers | The next five |
+| **Ran lately:** each trigger with its runs, its failures and its last run | The same counters | The eight latest, all on request. One row for each trigger, not for each run: a trigger on every join runs thousands of times an hour |
+
+- **A new server** is asked *What do you want to do?* first. *Ran lately* is left out until a trigger has run.
+- **Nothing moves.** The numbers are brought up to date every few seconds while someone looks at them. The rows keep their
+  places until the page is opened again.
+- **It takes the place of *Check-up* in the menu**, because everything the check-up finds is on it, and a phone keeps its six
+  even tabs. `/vc check` stays as it is.
 
 ## 6. M40b — See it at once
 

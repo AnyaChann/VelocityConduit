@@ -663,7 +663,7 @@
         })),
         el("strong", { class: "m40-pop-title", text: w("mockCrowd") }),
         el("div", { class: "m40-list" }, words().mockCrowds.map(function (text, busy) {
-          return el("button", { type: "button", class: "m40-row" + (+mock.busy === busy ? " is-on" : ""), "aria-pressed": String(+mock.busy === busy), text: text, onclick: function () { mock.busy = !!busy; liveFactsCache = null; openPop.close(true); } });
+          return el("button", { type: "button", class: "m40-row" + (+mock.busy === busy ? " is-on" : ""), "aria-pressed": String(+mock.busy === busy), text: text, onclick: function () { mock.busy = !!busy; liveFactsCache = null; openPop.close(true); if (state.checkupOpen) showCheckup(); } });
         }))
       ]);
     } });
@@ -680,4 +680,7 @@
   new MutationObserver(settle).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(settle).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
   narrow.addEventListener("change", settle);
+
+  // what the Overview page (overview.js) needs from here
+  window.M40 = { w: w, words: words, many: many, glyph: glyph, spoken: spoken, mock: mock, startPage: startPage, learnUsed: learnUsed, people: PEOPLE, servers: SERVERS };
 })();
