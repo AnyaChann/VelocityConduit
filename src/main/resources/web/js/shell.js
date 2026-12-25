@@ -45,6 +45,7 @@ function markValidationTarget(target, level, key) {
   if (kind === "ERROR") {
     target.setAttribute("aria-invalid", "true");
     target.classList.add("validation-error-target");
+    bringOutPartOf(target); // an error is never out of sight
     target.classList.remove("validation-warning-target");
   } else {
     target.removeAttribute("aria-invalid");

@@ -64,6 +64,7 @@ async function run(id, port) {
   await context.addInitScript(function (set) {
     localStorage.setItem("vc-weditor-locale", set[0]);
     localStorage.setItem("vc-weditor-theme", set[1]);
+    localStorage.setItem("vc-weditor-all-parts", "1"); // nothing waits under More options here
     if (set[2]) addEventListener("DOMContentLoaded", function () { document.styleSheets[0].insertRule("* { font-family: " + set[2] + " !important; }", 0); });
   }, [how.locale, how.theme, how.font || ""]);
   var page = await context.newPage(), errors = [], step = 0;

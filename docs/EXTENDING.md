@@ -146,6 +146,10 @@ What to write:
      the others in `ActionParser`, using `requiredText`, `optionalText` and `duration`, and pass `at` so diagnostics
      land on the field.
 
+   - **Optional parts (M40d):** an optional field of a command, and an optional group of a trigger's settings, waits under
+     *More options* in Weditor while it is empty. The line beside it is `ui.optionWhy.<key>` in both language files
+     (`M40SimpleCheck` asks for it); a type that comes from an add-on shows its help text instead.
+
 You get for free: the action in every list it is allowed in (and only those: primary, `on_failure`, `on_error`, proxy
 triggers), the add/edit form in Chat and web, the format check, the summary, the rendered preview, unknown-key
 warnings, and Chat and web parity.

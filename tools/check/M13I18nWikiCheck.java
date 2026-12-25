@@ -441,6 +441,8 @@ public final class M13I18nWikiCheck {
       used.addAll(parameterTypes);
       parameterTypes.removeAll(en.keySet());
       check(parameterTypes.isEmpty(), "every parameter type of a command is said in words" + (parameterTypes.isEmpty() ? "" : " " + parameterTypes));
+      // M40d: ... and says when an optional part is wanted by "ui.optionWhy." + its key; M40SimpleCheck knows which parts there are
+      en.keySet().stream().filter(key -> key.startsWith("ui.optionWhy.")).forEach(used::add);
       // M40c: ... and names a colour by "ui.text.colours." + its tag
       Set<String> colours = net.kyori.adventure.text.format.NamedTextColor.NAMES.keys().stream().map(id -> "ui.text.colours." + id).collect(Collectors.toCollection(TreeSet::new));
       used.addAll(colours);

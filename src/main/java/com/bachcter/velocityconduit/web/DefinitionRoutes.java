@@ -450,6 +450,13 @@ final class DefinitionRoutes {
          return;
       }
 
+      // M40d: the definition as YAML, for the tab beside the form
+      if (action.equals("yaml")) {
+         this.owner.requireMethod(exchange, method, "GET");
+         this.handleSource(exchange, actor, kind, name);
+         return;
+      }
+
       if (action.equals("enabled")) {
          this.owner.requireMethod(exchange, method, "POST");
          Map<String, Object> body = this.owner.objectBody(exchange);
@@ -550,6 +557,30 @@ final class DefinitionRoutes {
       }
 
       this.owner.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+   }
+
+   /** M40d: {@code GET /api/<kind>/<name>/yaml}: the person's open draft of it, else what is saved. */
+   private void handleSource(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
+      EditorBrowser.Source source;
+      try {
+         source = this.owner.browser.source(actor, kind, name);
+      } catch (EditorService.EditorPermissionException e) {
+         this.owner.error(exchange, 403, e.text());
+         return;
+      } catch (EditorBrowser.EditorOperationException e) {
+         this.owner.error(exchange, 404, e.text());
+         return;
+      } catch (Exception e) {
+         this.owner.error(exchange, 422, com.bachcter.velocityconduit.i18n.Text.of("diag.export.cannotShow", "name", name));
+         return;
+      }
+
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("file", source.file());
+      out.put("yaml", source.yaml());
+      out.put("comments", source.comments());
+      out.put("fromDraft", source.fromDraft());
+      this.owner.send(exchange, 200, out, null);
    }
 
    /** M34d: {@code POST /api/<kind>/<name>/rename} (body {@code to}) and {@code /delete}: a draft that moves or removes the definition. */

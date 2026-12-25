@@ -49,6 +49,7 @@ waitForServer(function () { (async function () {
   var browser;
   try { browser = await playwright.chromium.launch(); } catch (e) { stopServer(); skip("no Chromium for playwright (" + String(e.message).split("\n")[0] + ")"); }
   var context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+  await context.addInitScript(function () { try { localStorage.setItem("vc-weditor-all-parts", "1"); } catch (e) { /* no storage */ } }); // nothing waits under More options here
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base }).catch(function () {});
   var page = await context.newPage();
   var redeemCalls = 0;

@@ -941,12 +941,15 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .detail-tab.active { color: var(--text); }
 .detail-tab.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
 .detail-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.tab-short { display: none; }
 /* On a phone the tabs share the width: at their own width the last one was cut to half its name ("Liên kết" to "Liên").
    Where the phone's font is too wide for one row, the longest name takes a second line and none is cut */
 @media (max-width: 560px) {
   .detail-tabs { gap: 0; }
   .detail-tab { flex: 1 0 auto; padding: 10px 6px 11px; text-align: center; }
-  #detail-tab-runs { flex-shrink: 1; white-space: normal; text-wrap: balance; line-height: calc(1.5em - 2px); }
+  .detail-tab:has(.tab-short) { flex-shrink: 1; white-space: normal; text-wrap: balance; line-height: calc(1.5em - 2px); }
+  .tab-whole { display: none; }
+  .tab-short { display: inline; }
   .detail-tab.active::after { left: 4px; right: 4px; }
 }
 @media (max-width: 375px) { .detail-tab { padding-left: 4px; padding-right: 4px; font-size: 13px; } }
@@ -3490,8 +3493,11 @@ html, body { overflow-x: clip; }
 }
 .back-to-top.is-visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 /* A page long enough to show the button ends with room for it, so its last field is never under it (setupBackToTop). */
-.long-page :is(.detail, .backups, .about, .overview, .wiki-article) { padding-bottom: 72px; }
-.long-page .configs-dock { margin-top: 72px; }
+/* The room is one fixed height, so setupBackToTop can leave it out when it asks how long the page is. */
+:root { --end-room: 52px; }
+.long-page :is(.detail, .backups, .about, .overview, .wiki-article)::after { content: ""; display: block; height: var(--end-room); }
+.long-page .backups .detail::after { content: none; }
+.long-page .configs-dock { margin-top: calc(24px + var(--end-room)); }
 .back-to-top:hover { color: var(--text); background: var(--panel-3); }
 .back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 480px) { .back-to-top { right: 14px; } }
@@ -3738,7 +3744,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 .ps-row-wrap:first-child .ps-row { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
 .ps-row-wrap:last-child .ps-row { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
 .ps-row:hover { background: var(--panel-3); }
-.ps-row:focus-visible, .ps-group:focus-visible, .ps-yaml:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ps-row:focus-visible, .ps-group:focus-visible, .yaml-view:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ps-icon, .ps-go { display: inline-flex; flex: none; align-items: center; height: 20px; color: var(--accent-fg); }
 .ps-row.is-broken { cursor: default; }
 .ps-row.is-broken:hover { background: transparent; }
@@ -3780,7 +3786,6 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 .ps-def-head svg { flex: none; color: var(--accent-fg); }
 .ps-def-head > span { min-width: 0; overflow-wrap: anywhere; }
 .ps-def-head strong { color: var(--text); font-size: 12.5px; }
-.ps-yaml { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font-size: 12.5px; line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* the console code */
 .ps-code { display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; }
@@ -3967,3 +3972,36 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 }
 @media (max-width: 359px) { .text-tools { gap: 0; } .text-tool { gap: 5px; padding: 0 6px; } }
 @container (max-width: 252px) { .text-tool svg { display: none; } }
+
+/* M40d: More options. A part that is optional and empty is out of sight; the last stage lists it with when it is wanted */
+.in-more { display: none !important; }
+.stages { grid-template-columns: minmax(0, 1fr); }
+.trigger-when:not(:has(~ .trigger-settings-group:not(.in-more, .hidden))) { padding-bottom: 0; }
+.trigger-when > #trigger-selected-events:empty { margin: 0; }
+.slot-tabs.in-more ~ #action-editor { margin-top: 0; }
+.stage-more > .stage-card { border-style: dashed; }
+.stage-more > .stage-card > .stage-head { flex-wrap: nowrap; }
+.stage-more .stage-title { display: none; }
+.stage-more .stage-detail { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-more:not(.is-collapsed) .stage-detail { display: none; }
+.stage-more > .stage-card > .stage-body { padding: 0; }
+.more-parts { margin: 0; padding: 0; list-style: none; }
+.more-part { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 60px; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.more-part:hover { background: var(--panel-3); }
+.more-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.more-part-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.more-part-name { font-size: 13.5px; font-weight: 600; line-height: 20px; }
+.more-part-why { color: var(--muted); font-size: 13px; line-height: 19px; }
+.more-part-add { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--accent-fg); font-size: 13px; font-weight: 600; }
+.more-part-add svg { width: var(--icon); height: var(--icon); }
+.more-all { padding: 12px 16px; }
+@media (max-width: 640px) { .more-part { gap: 12px; } .more-part, .more-all { padding-left: 12px; } } /* in line with the card's title */
+
+/* M40d: a definition as YAML (its tab, and the result of a preset) */
+.yaml-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.yaml-hint { margin: 0; min-width: 0; color: var(--muted); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+.yaml-head > .link { flex: none; }
+.yaml-view { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); font-size: 12.5px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail-panel > .yaml-view { border-radius: var(--radius-lg); }
+.yaml-key { color: var(--accent-fg); font-weight: 600; }
+.yaml-note { color: var(--muted); font-style: italic; }

@@ -474,6 +474,7 @@ function applyRecoveredItem(item, offer) {
   if (control.getAttribute("data-unsaved-input") === "true") {
     var holder = control.closest ? control.closest("details") : null;
     if (holder) holder.open = true;
+    bringOutPartOf(control);
     control.classList.add("unsaved-input");
     control.title = t("ui.restoreUnsavedInputs.typedHereNotDraft");
     if (typeof scheduleAutoGrow === "function" && control.tagName === "TEXTAREA") scheduleAutoGrow(control);

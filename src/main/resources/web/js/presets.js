@@ -384,7 +384,7 @@ function openPresets(upload, job) {
       made.appendChild(el("div", { class: "ps-result-head" }, [el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.presets.view") }, ["preview", "yaml"].map(function (id) {
         return el("button", { type: "button", class: "link", id: "preset-view-" + id, "aria-pressed": String(view === id), text: t(id === "yaml" ? "ui.presets.yaml" : "ui.presets.preview"), onclick: function () { view = id; draw(); } });
       }))]));
-      if (view === "yaml") made.appendChild(el("pre", { class: "ps-yaml mono", id: "preset-yaml", tabindex: "0", text: result.yaml }));
+      if (view === "yaml") made.appendChild(yamlBox("preset-yaml", result.yaml));
       else result.definitions.forEach(function (d) { made.appendChild(definition(d)); });
       made.appendChild(el("h3", { class: "ps-heading", text: t("ui.presets.gets") }));
       made.appendChild(importFiles(result.files));

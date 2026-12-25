@@ -8,6 +8,7 @@ function renderDraftPanel() {
   var panel = document.getElementById("draft-panel");
   if (!panel) return;
   panel.textContent = "";
+  syncYaml();
   syncConfigsDraftLock();
   if (!state.draft) {
     panel.classList.add("hidden");
@@ -585,6 +586,7 @@ function restoreUnsavedInputs(root, saved) {
     if (control.getAttribute("data-unsaved-input") === "true") {
       var holder = control.closest ? control.closest("details") : null;
       if (holder) holder.open = true;
+      bringOutPartOf(control);
       control.classList.add("unsaved-input");
       control.title = t("ui.restoreUnsavedInputs.typedHereNotDraft");
       if (typeof scheduleAutoGrow === "function" && control.tagName === "TEXTAREA") scheduleAutoGrow(control);

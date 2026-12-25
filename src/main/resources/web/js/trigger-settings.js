@@ -1347,6 +1347,7 @@ function renderTriggerSettings(t, name) {
         others: selectedEvents.filter(function (event) { return readers.indexOf(event) < 0; }).map(function (event) { return tx((info[event] || {}).label || event); }).join(", ")
       }) : "";
     });
+    arrangeParts();
   }
 
   eventSelect.addEventListener("change", function (change) {

@@ -85,13 +85,16 @@ function setupBackToTop() {
   var button = document.getElementById("back-to-top");
   if (!button) return;
   var queued = false;
+  var endRoom = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--end-room")) || 0;
   function update() {
     queued = false;
     var far = Math.max(400, Math.round((window.innerHeight || 800) * 0.75));
     // A page that can be scrolled far enough to show the button ends with room for it (.long-page in style.css), so its
     // last field is never under it. The page's length decides, not the button: room that came with the button would move
-    // the end away from someone who has just reached it.
-    document.body.classList.toggle("long-page", document.documentElement.scrollHeight - window.innerHeight > far);
+    // the end away from someone who has just reached it. The room itself does not count: a page near the limit was
+    // longer once it had been long, so after a reload the place to scroll back to was not there.
+    var room = document.body.classList.contains("long-page") ? endRoom : 0;
+    document.body.classList.toggle("long-page", document.documentElement.scrollHeight - room - window.innerHeight > far);
     button.classList.toggle("is-visible", (window.scrollY || document.documentElement.scrollTop || 0) > far);
     syncConfigsDockLift();
   }

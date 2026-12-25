@@ -1118,6 +1118,11 @@ function api(req, res, url, session, body) {
     return send(res, 200, { changed: String(body.player) !== "Nobody", player: String(body.player), trigger: name });
   }
 
+  if (parts[2] === "yaml") {
+    if (method !== "GET") return send(res, 405, { message: "method not allowed" });
+    return send(res, 200, require(path.join(__dirname, "mock-yaml.js"))(kind, name, e, !!(draft && draft.kind === kind && draft.name === name)));
+  }
+
   if (session.role !== "editor" && method !== "GET") return send(res, 403, { message: "Read-only session." });
 
   // M13F F2: mirror the real server's guarded mutation routes: compare-and-set revision, and no implicit Draft switch.
@@ -1419,14 +1424,6 @@ http.createServer(function (req, res) {
         "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'" });
       res.end(data);
     });
-  }
-  // M40: the mockup of "easy to start", from tools/design/m40: this very page with the proposed parts on top (development only)
-  if (p.indexOf("/design/m40/") === 0) {
-    return require(path.join(__dirname, "..", "..", "..", "..", "tools", "design", "m40", "server.cjs"))({
-      web: __dirname, store: store, send: send,
-      newSession: function () { return newSession(res, "editor"); },
-      signedIn: function (request) { var c = /vc_session=([a-f0-9]+)/.exec(request.headers.cookie || ""); return !!(c && sessions[c[1]]); }
-    })(req, res, p, url);
   }
   // M22: the page script files, the same names WebServer serves
   if (/^\/js\/[a-z][a-z0-9-]{0,40}\.js$/.test(p)) STATIC[p] = p.slice(1);

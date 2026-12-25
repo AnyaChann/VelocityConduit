@@ -168,6 +168,12 @@ public final class EditorService {
       return this.sessions.open(actor.id(), resolved, document, fingerprint, originalSourceText);
    }
 
+   /** The whole file as a save of this draft writes it: what was not edited keeps its own lines and comments. */
+   static String textToSave(DraftSession session) {
+      String serialized = session.document().dump();
+      return YamlSourcePatcher.preserveScalarEdits(session.originalSourceText(), serialized).orElse(serialized);
+   }
+
    /** M30: a saved definition's file, read as it is on disk; nothing is opened or written. */
    public record SavedSource(DraftTarget target, YamlDocument document, String text) {
    }
@@ -608,9 +614,7 @@ public final class EditorService {
          }
       }
 
-      String serializedDraft = session.document().dump();
-      String outputText = YamlSourcePatcher.preserveScalarEdits(session.originalSourceText(), serializedDraft)
-         .orElse(serializedDraft);
+      String outputText = textToSave(session);
       byte[] bytes = outputText.getBytes(StandardCharsets.UTF_8);
       DraftTarget target = session.target();
       String targetName = target.file().getFileName().toString();

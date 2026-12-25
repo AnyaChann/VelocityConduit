@@ -73,6 +73,10 @@ const { chromium } = playwright;
 waitForServer(function () { (async () => {
   let browser;
   try { browser = await chromium.launch(); } catch (e) { stopServer(); skip('no Chromium for playwright (' + String(e.message).split('\n')[0] + ')'); }
+  // This check is about every part of a definition, so none waits under More options (web-simple-acceptance.cjs does those).
+  const allParts = context => context.addInitScript(() => { try { localStorage.setItem('vc-weditor-all-parts', '1'); } catch (e) { /* no storage */ } }).then(() => context);
+  const plainContext = browser.newContext.bind(browser);
+  browser.newContext = options => plainContext(options).then(allParts);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const requests = [];
@@ -186,14 +190,16 @@ waitForServer(function () { (async () => {
   await page.locator('#stage-when .stage-head').click();
   check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too', await page.evaluate(() => window.vcClicks.slice(0, 3).join(' | ')));
   await page.locator('#stage-when .stage-head').click();
-  // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs and Links, and the first is shown
-  check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allTextContents()) === '["What it does","Try it","Recent runs","Links"]'
+  // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs, Links and YAML, and the first is shown
+  check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allInnerTexts()) === '["What it does","Try it","Recent runs","Links","YAML"]'
     && await page.locator('#detail-tab-does').getAttribute('aria-selected') === 'true' && !(await page.locator('#detail-panel-does').evaluate(n => n.hidden))
-    && await page.locator('#detail-panel-links').evaluate(n => n.hidden), 'a trigger opens on What it does, with Try it, Recent runs and Links beside it');
+    && await page.locator('#detail-panel-links').evaluate(n => n.hidden), 'a trigger opens on What it does, with Try it, Recent runs, Links and YAML beside it');
   await page.locator('#detail-tab-does').focus();
   await page.keyboard.press('End');
+  check(await page.locator('#detail-tab-yaml').getAttribute('aria-selected') === 'true', 'the last tab is the YAML');
+  await page.keyboard.press('ArrowLeft');
   check(await page.locator('#detail-tab-links').getAttribute('aria-selected') === 'true' && await page.evaluate(() => document.activeElement.id) === 'detail-tab-links'
-    && await page.locator('#detail-panel-does').evaluate(n => n.hidden), 'the tabs follow the keyboard (End selects the last one and moves focus to it)');
+    && await page.locator('#detail-panel-does').evaluate(n => n.hidden), 'the tabs follow the keyboard (End and the arrows select one and move the focus to it)');
   // Chain map: the links between triggers, from the ones that start this one to the ones it starts. It is on the Links tab.
   await page.waitForSelector('#chain-map-host .chain-node', { timeout: 8000 });
   const chainNodes = await page.locator('#chain-map-host .chain-node').count();
@@ -473,7 +479,7 @@ waitForServer(function () { (async () => {
   await page.waitForFunction(() => document.documentElement.lang === 'vi' && /Điều kiện/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Lệnh' && await page.locator('.wiki-nav-group').first().innerText() !== 'GETTING STARTED', 'switching to Vietnamese relabels the shell and the open Wiki page');
   check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server', JSON.stringify(requests.slice(postsBeforeLocale).map(r => r.url.replace(base, '') + ' ' + r.body)));
-  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
+  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(key => key !== 'vc-weditor-all-parts'))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
   await page.click('.wiki-nav-item[data-wiki-page="text-formats"]');
   await page.waitForFunction(() => /Định dạng tin nhắn/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(true, 'Vietnamese Wiki pages load from the bundle');
@@ -1657,8 +1663,20 @@ waitForServer(function () { (async () => {
     check(reloaded.route === visited[1].route && reloaded.depth === 1 && reloaded.back === 'Back to Commands' && Math.abs(reloaded.y - beforeReload.y) <= 2
       && afterReload.route === start.route && afterReload.depth === 0,
       'at ' + width + 'px after a reload the screen, its scroll and the history are kept, and Back still goes back', JSON.stringify({ beforeReload, reloaded, afterReload }));
-    // In Vietnamese the button reads in Vietnamese.
     await np.goForward(); await settle();
+    // The room a long page ends with (for the back-to-top button) does not count as length: a page just under the limit
+    // that was longer for a moment is as long again as it was, so a reload finds the same page.
+    if (width > 820) {
+      const length = () => np.evaluate(() => ({ long: document.body.classList.contains('long-page'), height: document.documentElement.scrollHeight }));
+      const content = await np.evaluate(() => { const last = document.querySelector('#detail'); return document.documentElement.scrollHeight - (parseFloat(getComputedStyle(last, '::after').height) || 0); });
+      await np.setViewportSize({ width, height: Math.round((content + 20) / 1.75) }); await np.waitForTimeout(300);
+      const filler = on => np.evaluate(on => { if (on) { const d = document.createElement('div'); d.id = 'filler'; d.style.height = '300px'; document.getElementById('detail').appendChild(d); } else document.getElementById('filler').remove(); }, on);
+      await filler(true); await np.waitForTimeout(300); const longer = await length();
+      await filler(false); await np.waitForTimeout(300); const again = await length();
+      check(longer.long && !again.long && Math.abs(again.height - content) <= 1, 'M40d: a page that was longer for a moment is as long again as it was before', JSON.stringify({ content, longer, again }));
+      await np.setViewportSize({ width, height: 900 }); await settle();
+    }
+    // In Vietnamese the button reads in Vietnamese.
     await np.evaluate(() => setLocale('vi')); await np.waitForFunction(() => document.documentElement.lang === 'vi');
     await settle();
     const vi = await at();
@@ -2983,7 +3001,7 @@ waitForServer(function () { (async () => {
         return { width: w, wide: !!font, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
       }, [width, font]));
     }
-    check(tabRows.every(r => r.tabs === 4 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
+    check(tabRows.every(r => r.tabs === 5 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
       'M36e: on a phone the page tabs and the action list tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
     await tctx.close();
 
@@ -3022,7 +3040,7 @@ waitForServer(function () { (async () => {
   // round borders; this needs a browser of its own, started at that scale and with real scrollbars.
   {
     const scaled = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--force-device-scale-factor=1.5', '--window-size=1280,680'] });
-    const sctx = await scaled.newContext({ viewport: null, colorScheme: 'dark', reducedMotion: 'reduce' });
+    const sctx = await scaled.newContext({ viewport: null, colorScheme: 'dark', reducedMotion: 'reduce' }).then(allParts);
     const sp = await sctx.newPage();
     sp.on('pageerror', e => errors.push(String(e)));
     await sp.goto(base + '/');

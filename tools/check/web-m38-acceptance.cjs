@@ -431,6 +431,8 @@ async function runCooldown(id, port) {
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     // the cooldown: a field of every command, and a note under a dry run
     await page.evaluate(function () { navShowDefinitions("commands", "spawn"); });
+    await page.click("#stage-more .stage-head", { timeout: 5000 });
+    await page.click("#more-part-cooldown");
     await page.waitForSelector("#field-cooldown", { timeout: 5000 });
     await page.fill("#field-cooldown", "30s");
     await page.locator("#field-cooldown").blur();

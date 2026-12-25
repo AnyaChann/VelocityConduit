@@ -64,6 +64,7 @@ Menu **⋯** của một mẫu của bạn dùng để tải xuống hoặc xoá
 | **Chạy thử** | [Chạy thử](#chay-thu) với một người chơi do bạn mô tả. |
 | **Lần chạy gần đây** | Với trigger: [những gì vừa xảy ra với nó](#lan-chay-gan-day). |
 | **Liên kết** | Các định nghĩa mà nó khởi động; với trigger thì có thêm các định nghĩa khởi động nó, kèm sơ đồ của cả chuỗi. Xem [Chuỗi Trigger](chains). |
+| **YAML** | Chính định nghĩa đó dưới dạng chữ, như [trong file của nó](#yaml). |
 
 Thay đổi vào bản nháp ngay khi bạn nhấn **Enter** hoặc rời khỏi ô. Khi đó thanh ở đầu trang có các nút **Lưu** (hoặc **Ctrl+S**), **Xem thay đổi** và **Bỏ**. Lệnh và trigger có bản nháp riêng, và mỗi bản nháp chứa một định nghĩa tại một thời điểm.
 
@@ -71,19 +72,31 @@ Danh sách dài hơn một tá mục, chẳng hạn người chơi, server hay s
 
 Công tắc **Bật** không chờ bạn lưu: nó có hiệu lực ngay. Công tắc bị từ chối khi có người đang có bản nháp chưa lưu cho cùng file.
 
+### Tuỳ chọn khác
+
+Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần không bắt buộc và còn trống nằm trong khung cuối cùng, **Tuỳ chọn khác**, mỗi phần kèm một dòng cho biết khi nào bạn cần tới nó. Nhấn vào một phần để thêm nó vào trang.
+
+- Phần đang có nội dung luôn được hiện.
+- Phần bạn đã thêm nhưng để trống sẽ trở lại **Tuỳ chọn khác** trong lần mở định nghĩa sau.
+- **Luôn hiện đủ mọi phần**, ở cuối khung, giữ mọi phần trên trang. Trình duyệt của bạn nhớ lựa chọn này.
+
+### YAML
+
+Thẻ **YAML** hiện định nghĩa cùng các ghi chú trong file, và có cả những thay đổi trong bản nháp trước khi bạn lưu. Nút **Sao chép** lấy toàn bộ. Thẻ này chỉ để đọc: muốn sửa phần chữ, hãy sửa file rồi chạy `/vc reload`.
+
 ## Một lệnh
 
-- **Lệnh** gồm loại, dòng lệnh người chơi gõ, các bí danh, quyền, thời gian chờ và âm thanh, rồi tới các trường của loại đã chọn. Trường bắt buộc có dấu sao.
+- **Lệnh** gồm loại, dòng lệnh người chơi gõ và các trường của loại đã chọn. Trường bắt buộc có dấu sao. Bí danh, quyền, thời gian chờ và âm thanh nằm trong [Tuỳ chọn khác](#tuy-chon-khac) cho tới khi bạn dùng tới.
 - **Thời gian chờ** (`cooldown`) buộc cùng một người chơi phải đợi giữa hai lần chạy, ví dụ `30s`, `10m` hoặc `2h`. Họ được báo còn phải đợi bao lâu. Mỗi lệnh con có thời gian chờ riêng, hoặc không có. Người chơi có quyền `velocityconduit.cooldown.bypass` không bao giờ phải đợi, và khởi động lại proxy sẽ xoá mọi lượt chờ.
 - **Hành động** có ở loại **Chuỗi hành động** (`sequence`): bạn có thể thêm, sửa, sao chép, sắp xếp lại hoặc xoá từng hành động; chúng chạy lần lượt từ trên xuống dưới. Với loại **Các bước console** (`console_command`), phần này liệt kê các bước, chạy theo thứ tự.
-- **Lệnh con** chứa một cấp lệnh con, mỗi lệnh con có loại và các trường riêng. Lệnh thuộc loại nào cũng có thể có lệnh con.
+- **Lệnh con** chứa một cấp lệnh con, mỗi lệnh con có loại và các trường riêng. Lệnh thuộc loại nào cũng có thể có lệnh con; khi chưa có lệnh con nào, phần này nằm trong **Tuỳ chọn khác**.
 - Trường mà loại đã chọn không dùng vẫn nằm trong file và được liệt kê trên trang. Nó được dùng lại khi bạn đổi loại về như cũ.
 
 ## Một trigger
 
-1. **Khi nào chạy**: ở mục **Bắt đầu khi**, chọn một hoặc nhiều sự kiện, rồi chỉ thêm những giới hạn cần thiết: chi tiết của sự kiện, thời gian, giới hạn theo người chơi và **Chỉ khi**.
-2. **Hành động**: những việc trigger làm, từ trên xuống dưới. Hai thẻ **Khi thất bại** và **Khi có lỗi** phía trên danh sách (`on_failure` và `on_error` trong YAML) chứa những việc cần làm khi một hành động không thành công hoặc gặp lỗi lúc chạy.
-3. **Sau khi chạy**: các trigger được khởi động khi mọi hành động đã chạy xong.
+1. **Khi nào chạy**: ở mục **Bắt đầu khi**, chọn một hoặc nhiều sự kiện, rồi đặt chi tiết và thời gian cho những sự kiện có các mục đó. **Chỉ khi** và giới hạn theo người chơi nằm trong [Tuỳ chọn khác](#tuy-chon-khac) cho tới khi bạn dùng tới.
+2. **Hành động**: những việc trigger làm, từ trên xuống dưới. **Khi thất bại** và **Khi có lỗi** trong **Tuỳ chọn khác** (`on_failure` và `on_error` trong YAML) thêm một danh sách riêng, ở một thẻ phía trên các hành động: những việc cần làm khi một hành động không thành công hoặc gặp lỗi lúc chạy.
+3. **Sau khi chạy**: các trigger được khởi động khi mọi hành động đã chạy xong; phần này cũng nằm trong **Tuỳ chọn khác** cho tới khi bạn dùng tới.
 
 ### Chỉ khi
 

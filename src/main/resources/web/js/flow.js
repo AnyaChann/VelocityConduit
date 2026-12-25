@@ -45,7 +45,8 @@ var STAGE_KINDS = {
   command: { icon: "user", kicker: "ui.flow.kicker.command" },
   run: { icon: "play", kicker: "ui.flow.kicker.run" },
   after: { icon: "flag", kicker: "ui.flow.kicker.after" },
-  subs: { icon: "branch", kicker: "ui.flow.kicker.subs" }
+  subs: { icon: "branch", kicker: "ui.flow.kicker.subs" },
+  more: { icon: "plus", kicker: "ui.more.title" }
 };
 
 // The parts of a stage by position (icon, then a card of header, extras and body), so no selector engine is needed.
@@ -162,7 +163,7 @@ function flowRunStep(d, slots) {
     step.title = t("ui.flow.inOrder", { count: tn("ui.count.action", items.length) });
     step.extras = flowActionChips(items, primary.key);
   }
-  var branches = slots.slice(1);
+  var branches = slots.slice(1).filter(function (slot) { return !partIsAway(slot.key); });
   if (branches.length) {
     var list = el("ul", { class: "flow-branches" });
     branches.forEach(function (slot) {
@@ -357,6 +358,8 @@ function renderFlow() {
   var rail = document.getElementById("stages");
   if (!rail || !state.detail) return;
   var d = state.detail;
+  rail.setAttribute("data-drawn", "");
+  arrangeParts();
   var infos = state.kind === "triggers" ? flowTriggerStages(d) : flowCommandStages(d);
   if (state.kind === "triggers") {
     var started = stageFind(rail, "started");

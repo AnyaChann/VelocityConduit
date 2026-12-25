@@ -426,7 +426,7 @@ public final class ExportService {
 
    // ---- helpers --------------------------------------------------------------------------------------
 
-   private record Body(String text, boolean commentsKept) {
+   record Body(String text, boolean commentsKept) {
    }
 
    private record FileFacts(List<Member> members) {
@@ -437,6 +437,15 @@ public final class ExportService {
 
    /** One definition's body block (indented under its wrapper), with comments when they can be kept. */
    private Body body(DraftTarget.Kind kind, String name, String fileName, String text, List<Text> notes) {
+      Body body = bodyOf(kind, name, text);
+      if (!body.commentsKept()) {
+         notes.add(Text.of("diag.export.noteCommentsDropped", "kind", kind.name().toLowerCase(Locale.ROOT), "name", name));
+      }
+      return body;
+   }
+
+   /** The same without a note: what an export writes, and what Weditor shows on the YAML tab. */
+   static Body bodyOf(DraftTarget.Kind kind, String name, String text) {
       java.util.Optional<String> extracted = YamlSourcePatcher.extractDefinition(text, kind.directory(), name);
       if (extracted.isPresent()) return new Body(extracted.get(), true);
       try {
@@ -451,7 +460,6 @@ public final class ExportService {
          int newline = dumped.indexOf('\n');
          String bodyText = newline < 0 ? "" : dumped.substring(newline + 1);
          if (bodyText.isBlank()) throw refusal("diag.export.cannotExtract", "name", name);
-         notes.add(Text.of("diag.export.noteCommentsDropped", "kind", kind.name().toLowerCase(Locale.ROOT), "name", name));
          return new Body(bodyText, false);
       } catch (Text.Refusal refusal) {
          throw refusal;

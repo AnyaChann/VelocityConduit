@@ -61,7 +61,7 @@ async function run(id, port) {
   // a real scaled display, not only a larger device pixel ratio
   var browser = await playwright.chromium.launch({ args: how.scaled ? ["--force-device-scale-factor=1.5", "--window-size=" + (how.width + 16) + "," + (how.height + 140)] : [] });
   var context = await browser.newContext(Object.assign({ reducedMotion: "reduce" }, how.scaled ? { viewport: null } : { viewport: { width: how.width, height: how.height }, isMobile: !!how.touch, hasTouch: !!how.touch }));
-  await context.addInitScript(function (set) { localStorage.setItem("vc-weditor-locale", set[0]); localStorage.setItem("vc-weditor-theme", set[1]); }, [how.locale, how.theme]);
+  await context.addInitScript(function (set) { localStorage.setItem("vc-weditor-locale", set[0]); localStorage.setItem("vc-weditor-theme", set[1]); localStorage.setItem("vc-weditor-all-parts", "1"); }, [how.locale, how.theme]);
   var page = await context.newPage(), errors = [], step = 0;
   page.setDefaultTimeout(8000);
   page.on("pageerror", function (e) { errors.push(String(e)); });

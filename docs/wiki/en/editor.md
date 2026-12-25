@@ -64,6 +64,7 @@ The **⋯** menu of one of your presets downloads or deletes it. Deleting or rep
 | **Try it** | A [dry run](#dry-run) for a player you describe. |
 | **Recent runs** | For a trigger: [what happened to it lately](#recent-runs). |
 | **Links** | The definitions it starts; for a trigger also those that start it, with a map of the whole chain. See [Trigger chains](chains). |
+| **YAML** | The same definition as text, the way [its file](#yaml) holds it. |
 
 A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the top then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
 
@@ -71,19 +72,31 @@ A list with more than a dozen entries, such as the players, the servers or the e
 
 The **Enabled** switch does not wait for a save: it takes effect at once. It is refused while anyone has an unsaved draft for the same file.
 
+### More options
+
+A page shows the parts that a definition uses. Those that are optional and empty are in the last card, **More options**, each with a line that says when you would want it. Press one to add it to the page.
+
+- A part that holds something is always shown.
+- One that you added and left empty is back under **More options** the next time you open the definition.
+- **Always show every part**, at the end of the card, keeps every part on the page. Your browser remembers the choice.
+
+### YAML
+
+The **YAML** tab shows the definition with its comments, and with the changes of your draft before you save them. **Copy** takes all of it. The tab is for reading: to edit the text, change the file and run `/vc reload`.
+
 ## A command
 
-- **Command** holds the type, the line players type, the aliases, the permission, the cooldown and the sound, then the fields of the chosen type. A required field is marked with an asterisk.
+- **Command** holds the type, the line players type and the fields of the chosen type. A required field is marked with an asterisk. The aliases, the permission, the cooldown and the sound are under [More options](#more-options) until you use them.
 - **Cooldown** makes the same player wait between two runs, such as `30s`, `10m` or `2h`. They are told how long is left. Each subcommand has its own, or none. Players with the permission `velocityconduit.cooldown.bypass` never wait, and a proxy restart clears every wait.
 - **Actions** is there for the type **Sequence** (`sequence`): add, edit, copy, reorder or remove actions; they run from top to bottom. For **Console steps** (`console_command`) it lists the steps, which run in order.
-- **Subcommands** holds one level of subcommands, each with its own type and fields. A command of any type can have them.
+- **Subcommands** holds one level of subcommands, each with its own type and fields. A command of any type can have them; while there are none, they are under **More options**.
 - A field that the chosen type does not use stays in the file and is listed on the page. It is used again when you change the type back.
 
 ## A trigger
 
-1. **When it runs**: under **Starts when**, choose one or more events, then add only the limits you need: details of the event, timing, per-player limits and **Only when**.
-2. **Actions**: what the trigger does, from top to bottom. The tabs above the list, **On failure** and **On error** (`on_failure` and `on_error` in the YAML), hold what to do when an action fails or breaks with an error.
-3. **After it runs**: the triggers to start once every action has finished.
+1. **When it runs**: under **Starts when**, choose one or more events, and set the details and the timing of those that have them. **Only when** and the per-player limits are under [More options](#more-options) until you use them.
+2. **Actions**: what the trigger does, from top to bottom. **On failure** and **On error** under **More options** (`on_failure` and `on_error` in the YAML) add a list of their own, on a tab above the actions: what to do when an action fails or breaks with an error.
+3. **After it runs**: the triggers to start once every action has finished; also under **More options** until you use it.
 
 ### Only when
 

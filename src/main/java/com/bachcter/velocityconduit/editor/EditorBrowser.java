@@ -632,6 +632,34 @@ public final class EditorBrowser {
    }
 
    /**
+    * M40d: one definition as YAML, under its {@code commands:} or {@code triggers:}.
+    *
+    * @param file      the file it is in, such as {@code triggers/on-join.yml}
+    * @param comments  false when its comments had to be left out (an anchor, or a definition written on one line)
+    * @param fromDraft whether this is the person's open draft: what the file holds once it is saved
+    */
+   public record Source(String file, String yaml, boolean comments, boolean fromDraft) {
+   }
+
+   /** M40d: a definition as YAML: from the person's open draft of it when there is one, else as saved. Nothing is opened. */
+   public Source source(EditorActor actor, DraftTarget.Kind kind, String name) throws Exception {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, kind, name);
+      if (found.isEmpty()) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noNamed2", "kind", kindText(kind), "name", name));
+      }
+
+      DefinitionEntry entry = found.get();
+      DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
+      boolean draft = session != null && session.target().name().equalsIgnoreCase(entry.name()) && session.target().sourceName().equalsIgnoreCase(entry.file());
+      String text = draft ? EditorService.textToSave(session)
+         : this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file()))).text();
+      ExportService.Body body = ExportService.bodyOf(kind, draft ? session.target().name() : entry.name(), text);
+      String yaml = kind.directory() + ":\n" + body.text().replace("\r\n", "\n");
+      return new Source(entry.file(), yaml, body.commentsKept(), draft);
+   }
+
+   /**
     * M30: a trigger's player or proxy conditions as stored (the raw list a condition test reads): from the person's open
     * draft of that trigger when there is one, else as saved. Nothing is opened. Null when the trigger has none.
     */

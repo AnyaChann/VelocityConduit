@@ -107,6 +107,7 @@ function renderNested(which, data, name) {
     flowData.steps = (data.steps || []).map(function (step) { return { label: String((step.fields && step.fields.command) || step.key || "step") }; });
   } else {
     flowData.subs = (data.children || []).map(function (child) { return String(child.name || ""); }).filter(Boolean);
+    flowData.subsOdd = !!data.malformed;
   }
   renderFlow();
   if (which === "subcommands") {
@@ -447,6 +448,7 @@ function actionSlotTabs() {
         other.classList.toggle("active", on);
         other.setAttribute("aria-pressed", String(on));
       });
+      arrangeParts();
       loadActions();
     });
     bar.appendChild(tab);
@@ -680,6 +682,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   host.appendChild(wrap);
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("command-form");
+  arrangeParts();
 }
 
 // M13F F4.4: what the parser reads from the command text, under the field it is written in: each [name:type] and what

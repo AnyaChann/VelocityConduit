@@ -2,7 +2,7 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). M40a, M40b and M40c are built and wait for the release at the end. Next comes M40d, then M40e.
+(2026-12-25). M40a to M40d are built and wait for the release at the end. Next comes M40e.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -205,6 +205,24 @@ after signing in.
 - A part that is in use is never hidden. Weditor remembers in the browser if someone keeps *More options* open.
 - **Show as YAML** on each command and trigger, beside the form, for people who want to go from one to the other.
 
+Built on 2026-12-26:
+
+- **More options is the last card of the page.** Its title line names what is in it. A press puts a part in its usual place,
+  open and with the cursor in it. On a trigger these are *Only when*, the per-player limits, *On failure*, *On error* and the
+  triggers that follow; on a command the aliases, the permission, the cooldown, the sound, the optional fields of its type and
+  the subcommands.
+- **Never out of sight:** a part that holds a value, text that is typed and not saved, or an error. One that was added or
+  emptied by hand stays until the definition is opened again.
+- **With one list of actions** there are no tabs above it.
+- **Always show every part** gives back the page of before. The browser remembers that, and whether the card is open.
+- **The page knows no list of optional parts.** They come from the server's field specs, so the parts of an add-on's command
+  type are there as well.
+- **YAML is a tab** for commands and triggers. It shows the lines of the file with their comments, and with an open draft what
+  saving it writes. Who may look around may read it.
+- **On a phone** the tab *Recent runs* is called *Runs*, so five tabs keep one line.
+- **Proof:** `M40SimpleCheck` compares the YAML with the file, letter by letter, and with what a save writes.
+  `web-simple-acceptance.cjs` uses the page from a small phone to a wide screen.
+
 ## 8. M40e — Everyday jobs
 
 - **More than one lobby:** a list of servers where one name is allowed today, in `type: server` and in `connect`, with a
@@ -351,9 +369,8 @@ All were taken by the owner on 2026-12-25, each as recommended.
 
 ### What the mockup taught
 
-It is the real page with a layer on top, in `tools/design/m40/`. The mock server shows it at `/design/m40/`; the *Mockup*
-button in the top bar changes who is signed in and how many people are online. A part that is built for real leaves the
-layer, as the *Overview* and the start page have.
+It was the real page with a layer on top, in `tools/design/m40/`. A part that was built for real left the layer. With M40d
+nothing was left in it, and it was removed.
 
 - Opening a small panel takes the focus from the message field, so the page saves to the draft and draws the form again.
   A panel that still holds the old field then changes nothing. The real one has to look the field up again.

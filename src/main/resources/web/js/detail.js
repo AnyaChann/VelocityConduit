@@ -432,11 +432,12 @@ function renderDetail(d) {
 }
 
 // M36: the detail pane's tabs. "What it does" holds the editor; "Try it" the dry run; "Recent runs" (triggers only) the run
-// history; "Links" what this starts and what starts it. The chosen tab is kept while moving between definitions of the
+// history; "Links" what this starts and what starts it; "YAML" the definition as its file holds it (yaml-view.js). A third entry
+// is the tab's name where five tabs share the width of a phone. The chosen tab is kept while moving between definitions of the
 // same kind. Arrow keys, Home and End move between tabs (one tab stop, as in the WAI-ARIA tabs pattern).
 var DETAIL_TABS = {
-  commands: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["links", "ui.detailTabs.links"]],
-  triggers: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["runs", "ui.detailTabs.runs"], ["links", "ui.detailTabs.links"]]
+  commands: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["links", "ui.detailTabs.links"], ["yaml", "ui.detailTabs.yaml"]],
+  triggers: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["runs", "ui.detailTabs.runs", "ui.detailTabs.runsShort"], ["links", "ui.detailTabs.links"], ["yaml", "ui.detailTabs.yaml"]]
 };
 
 function detailTabs(kind) {
@@ -447,8 +448,8 @@ function detailTabs(kind) {
     var key = entry[0];
     var tab = el("button", {
       type: "button", role: "tab", id: "detail-tab-" + key, class: "detail-tab", "aria-controls": "detail-panel-" + key,
-      "aria-selected": "false", tabindex: "-1", "data-tab": key, text: t(entry[1])
-    });
+      "aria-selected": "false", tabindex: "-1", "data-tab": key, "aria-label": entry[2] ? t(entry[1]) : null
+    }, entry[2] ? [el("span", { class: "tab-whole", text: t(entry[1]) }), el("span", { class: "tab-short", text: t(entry[2]) })] : [t(entry[1])]);
     tab.addEventListener("click", function () { showDetailTab(key, true); });
     bar.appendChild(tab);
     panels[key] = el("div", { id: "detail-panel-" + key, class: "detail-panel detail-panel-" + key, role: "tabpanel", "aria-labelledby": "detail-tab-" + key, hidden: true });
@@ -487,12 +488,14 @@ function showDetailTab(key, chosen) {
   var panel = document.getElementById("detail-panel-" + key);
   var fold = panel && panel.querySelector(":scope > details");
   if (fold && !fold.open) fold.open = true;
+  syncYaml();
 }
 
-// The tab that holds a node is shown before the page scrolls to it (a jump from the flow, a validation mark).
+// The tab and the part that hold a node are shown before the page scrolls to it (a jump from the flow, a validation mark).
 function revealDetailNode(node) {
   var panel = node && node.closest ? node.closest(".detail-panel") : null;
   if (panel && panel.hidden) showDetailTab(panel.id.replace("detail-panel-", ""), true);
+  bringOutPartOf(node);
 }
 
 function setDefinitionEnabled(enabled) {
