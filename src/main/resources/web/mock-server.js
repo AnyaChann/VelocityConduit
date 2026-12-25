@@ -1369,6 +1369,14 @@ http.createServer(function (req, res) {
       res.end(data);
     });
   }
+  // M40: the mockup of "easy to start", from tools/design/m40: this very page with the proposed parts on top (development only)
+  if (p.indexOf("/design/m40/") === 0) {
+    return require(path.join(__dirname, "..", "..", "..", "..", "tools", "design", "m40", "server.cjs"))({
+      web: __dirname, store: store, send: send,
+      newSession: function () { return newSession(res, "editor"); },
+      signedIn: function (request) { var c = /vc_session=([a-f0-9]+)/.exec(request.headers.cookie || ""); return !!(c && sessions[c[1]]); }
+    })(req, res, p, url);
+  }
   // M22: the page script files, the same names WebServer serves
   if (/^\/js\/[a-z][a-z0-9-]{0,40}\.js$/.test(p)) STATIC[p] = p.slice(1);
   var localized = localizedFile(p);
