@@ -848,7 +848,8 @@ public final class M40StateCheck {
                      }
 
                      if (until != 0 && process.isAlive() && System.currentTimeMillis() > until) {
-                        process.destroyForcibly();
+                        // not process.destroyForcibly(): on Linux that also closes the output, with its last lines still unread
+                        process.toHandle().destroyForcibly();
                      }
                   }
                }
