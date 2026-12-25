@@ -611,8 +611,8 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor drafts");
       String drafts = source.plain();
-      check(drafts.contains("Open draft") && drafts.contains("trigger 'welcome'") && drafts.contains("[Review] [Keep editing] [Discard]") && drafts.contains("[Diff] [Flow] [Dry run] [Menu]"),
-         "the draft screen names the draft and offers Review, Keep editing, Discard and the views");
+      check(drafts.contains("Open draft") && drafts.contains("trigger 'welcome'") && drafts.contains("[Review] [Keep editing] [Discard]") && drafts.contains("[Diff] [Flow] [Dry run] [Show me] [Menu]"),
+         "the draft screen names the draft and offers Review, Keep editing, Discard the views and Show me");
       check(clickCommands(source, Clicks.RUN_COMMAND).contains(base + "review"), "Review is the review route");
       source.clear();
       run(env, source, "velocityconduit editor review");
