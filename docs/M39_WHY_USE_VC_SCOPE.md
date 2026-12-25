@@ -1,6 +1,7 @@
 # M39 — Why would anyone use VelocityConduit?: Scope
 
 **Status:** Drafted 2026-12-24. The owner took decisions 1 to 7 of section 9 the same day, all as recommended.
+**Postponed by the owner on 2026-12-25:** the clip, Hangar and M39d. The Modrinth page has been submitted for review.
 **M39b and M39c are built** and released as `1.10.1`, except the clip, which the owner records (end of sections 6 and
 7). Decision 8, raised by the owner on the way, was taken the same day: a version for a single server becomes M40
 (section 12).
@@ -217,6 +218,10 @@ added and taken later the same day, as recommended.
 - A public demo of Weditor that needs no proxy.
 
 ## 12. Raised during M39: running on the server itself
+
+> **2026-12-25:** the version for a single server is postponed by the owner, and [M40](M40_EASY_TO_START_SCOPE.md) is now
+> about making VelocityConduit easy to start with. The 70 % below is also too high, because most of those files reach
+> Velocity through others.
 
 The owner's point: not everyone needs this on a proxy; sometimes it only has to run on the one server they have. Today
 the page has to send those people away.
