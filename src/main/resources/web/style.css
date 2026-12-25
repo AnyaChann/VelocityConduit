@@ -886,8 +886,9 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .explorer-definition .row-state-tag.ok { background: var(--ok); border-color: var(--ok); }
 .explorer-definition .row-state-tag.warn { background: var(--warn); border-color: var(--warn); }
 
-/* Skeletons */
-.skeleton { background: linear-gradient(90deg, var(--panel) 25%, var(--panel-2) 50%, var(--panel) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--radius-sm); }
+/* Skeletons. A list lies on a panel, so its bars are one step away from the panel's colour */
+.skeleton { --bar: var(--panel); --shine: var(--panel-2); background: linear-gradient(90deg, var(--bar) 25%, var(--shine) 50%, var(--bar) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--radius-sm); }
+.skeleton:is(.row-skeleton, .backup-skeleton) { --bar: var(--panel-2); --shine: var(--panel-3); }
 .row-skeleton { height: 30px; margin: 4px 0; list-style: none; }
 .line-skeleton { height: 18px; margin: 12px 0; }
 .line-skeleton:first-child { width: 40%; height: 24px; }
