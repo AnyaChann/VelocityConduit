@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.10.2 — Steady with many players (Release, 2026-12-25)
+
+The first part of M40. VelocityConduit stays steady with a thousand players online and hundreds of thousands who have ever
+joined, and Weditor no longer loses what you type. Nothing to change in your files. Still an open beta.
+
+**Your players are kept in a database**
+- What the plugin remembers about players (first visit, limits, cooldowns, variables) is now in `state.db`. Before, one text
+  file was written as a whole every two seconds. Memory and start-up no longer grow with the number of known players:
+  100,000 are there after 0.05 seconds and need about 5 MB.
+- The first start moves your players over. `state.json` stays beside the database as a copy, so you can go back to 1.10.1
+  and forward again without anybody counting as new.
+- **Fixed:** with very many known players (about 200,000 on a proxy with 512 MB) the old file no longer fitted into memory,
+  was taken for a damaged one, and everybody counted as new.
+- What the plugin notes for itself moved into the database too. The hidden files among your own are gone; backups stay files.
+- The jar grows from 2.7 to 7.4 MB, because it carries SQLite for Linux, Windows and macOS. Elsewhere the old file is used.
+
+**A thousand players at once**
+- A reminder for everybody never reaches anybody twice, also when the proxy is busy.
+- A trigger that hangs, usually in another plugin's placeholder, is named in the log. The others go on without it.
+- **Recent runs** keeps 5,000 lines. A reminder for everybody no longer pushes out the trigger that failed this morning.
+- Typing a player's name in a command offers only names that begin with it, fifty at most.
+- Measured on a real proxy with 300 players at once: [what it costs](docs/M39_COST.md#300-players-at-once).
+
+**Weditor**
+- Long lists (players, servers, events, kinds of conditions) have a field to search in. Capitals and accents make no
+  difference.
+- **Fixed:** the page was drawn again after a save, also under your hands. What you typed next could be lost, a choice from
+  an open list went nowhere, a condition you had just added disappeared, and the keyboard focus jumped to the top.
+- **Fixed:** a file you imported was refused as changed when the clock went to the next minute between looking at it and
+  applying it, also with a code in the console.
+- **Fixed:** going to another definition right after typing asked whether to discard it, although it was being saved. A
+  setting with a space at its end stayed marked as not saved.
+- **Fixed:** on a slow connection the form of one command could appear on the page of another.
+
+**For developers**
+- New checks: `M40StateCheck`, `M40PlayersCheck`, `M40NotesCheck`, `web-m40-acceptance.cjs`, and the scenarios `state` and
+  `crowd` of `real-proxy-acceptance.cjs`.
+
 ## 1.10.1 — What it is for, and what it costs (Release, 2026-12-24)
 
 M39: the README and the Modrinth page now say what VelocityConduit is for, who should use something else, and what it

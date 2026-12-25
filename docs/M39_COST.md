@@ -1,6 +1,6 @@
 # What VelocityConduit costs the proxy
 
-Measured on 2026-12-25 with the version after 1.10.1, the first that keeps its players in a database, on Velocity 3.5.1
+Measured on 2026-12-25 with 1.10.2, the first version that keeps its players in a database, on Velocity 3.5.1
 (build 615), Java 25.0.4, Windows 11, an Intel Core Ultra 5 135H laptop with 16 GB of memory and `-Xmx768M`. Nothing else
 was on the proxy except the plugin that measures.
 Your numbers will differ with your machine; the differences between the columns are what matters.

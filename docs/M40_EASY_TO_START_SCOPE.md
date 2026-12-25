@@ -1,8 +1,8 @@
 # M40 — Easy to start, deep to explore: Scope
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
-M40f and approved the mockup, with one addition: an *Overview* page. M40f is built (2026-12-25, not released yet). Next comes
-the *Overview* page in the mockup, then the stages in the order of section 10.
+M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
+(2026-12-25). Next come the other stages in the order of section 10, with the *Overview* page first.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -82,8 +82,8 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 
 ### The Overview page
 
-In the mockup since 2026-12-25; it waits for the owner's word before its code is written. It is the first screen after
-signing in.
+In the mockup since 2026-12-25 and approved by the owner the same day, in the place of *Check-up*. It is the first screen
+after signing in.
 
 | What it shows | Where it comes from | On a busy network |
 |---|---|---|
@@ -260,12 +260,12 @@ All were taken by the owner on 2026-12-25, each as recommended.
 5. **Mockup first?** Recommended: yes, one clickable mockup for the start page, the text bar and *More options*, on a
    laptop and a phone, approved before the code, as in M36 and M38.
 6. **M40f first?** Recommended: yes. It does not wait for the mockup, the other stages are then measured against it, and
-   the state file concerns servers that run 1.10.1 today. Still open: whether that part goes out early, as 1.10.2.
+   the state file concerns servers that run 1.10.1 today. It went out early, as `1.10.2`.
 7. **The switched-off examples of a new server.** They hold the names `/lobby`, `/discord` and `/rules`, so a preset has to
    offer others. Recommended: a new server starts with `/showcase` only, since the start page and the presets do what the
    other examples were for. Existing servers keep theirs.
 
-**Order:** f, a, b, c, d, e, and one release at the end.
+**Order:** f, a, b, c, d, e. M40f has its own release; the others go out together at the end.
 
 ### What the mockup taught
 
