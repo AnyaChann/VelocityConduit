@@ -185,7 +185,9 @@ async function run(id, port) {
     say(JSON.stringify(seen.servers) === JSON.stringify(wants.servers), "the servers, the fullest first, with bars in proportion", [seen.servers, wants.servers]);
     say(JSON.stringify(seen.ran.map(function (row) { return row.slice(0, 3); })) === JSON.stringify(wants.ran), "what ran, the last one first", [seen.ran, wants.ran]);
     say(seen.facts.indexOf(facts.version) > 0 && /Velocity 3\.4\.0[, ]/.test(seen.facts) && !/SNAPSHOT/.test(seen.facts), "the version, the proxy and since when", seen.facts);
-    say(seen.tiles.commands.side === (vi ? facts.commands.off + " cái đang tắt" : facts.commands.off + " are off") && seen.add, "how many are off, and the way to add something", seen.tiles.commands);
+    // a new server has one command, which is on, and no trigger yet
+    var off = fresh ? "None is off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
+    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "None yet") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
 
     if (fresh) {
       // ---- a new server ----

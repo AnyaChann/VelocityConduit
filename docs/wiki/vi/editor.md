@@ -20,7 +20,7 @@ Mẫu là một lệnh, một trigger hoặc cả một nhóm đã dựng sẵn,
 
 ### Thêm từ một mẫu
 
-1. Chọn một mẫu. Trang **Bạn muốn làm gì?** có sáu mẫu mà phần lớn mọi người bắt đầu: trang này nằm ở [Tổng quan](#tong-quan) của một server mới và, trên màn hình rộng, cạnh danh sách khi chưa mở mục nào. Nút **Thêm** có tất cả các mẫu: bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
+1. Chọn một mẫu. Trang **Bạn muốn làm gì?** có sáu mẫu thường được chọn đầu tiên: trang này nằm ở [Tổng quan](#tong-quan) của một server mới và, trên màn hình rộng, cạnh danh sách khi chưa mở mục nào. Nút **Thêm** có tất cả các mẫu: bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
 2. Đặt **tên** và trả lời các câu hỏi. Với một lệnh đơn lẻ, tên chính là những gì người chơi gõ; lệnh đưa tới một server thì lấy tên server bạn chọn, cho tới khi bạn gõ tên khác. Khi mẫu tạo ra nhiều định nghĩa, tên được đặt trước từng cái: `tour` cho ra `tour-start`, `tour-rules`, v.v.
 3. Xem kết quả bên cạnh các câu hỏi: phần **Xem trước**, phần **YAML** và những file sẽ được ghi.
 4. Nhấn **Lưu**. Một khung nhỏ cho biết điều gì sẽ xảy ra: ai gõ được lệnh, hoặc lần tới trigger chạy lúc nào. **Chỉnh thêm** mở mục bạn vừa tạo.

@@ -311,7 +311,7 @@ All were taken by the owner on 2026-12-25, each as recommended.
 
 It is the real page with a layer on top, in `tools/design/m40/`. The mock server shows it at `/design/m40/`; the *Mockup*
 button in the top bar changes who is signed in and how many people are online. A part that is built for real leaves the
-layer, as the *Overview* has.
+layer, as the *Overview* and the start page have.
 
 - Opening a small panel takes the focus from the message field, so the page saves to the draft and draws the form again.
   A panel that still holds the old field then changes nothing. The real one has to look the field up again.

@@ -85,7 +85,7 @@ Used with the name `event`, it makes the command `/event-join` and the trigger `
 | `format` | `1`. Required. |
 | `name` | the preset's name, up to 60 characters. Required. |
 | `description` | one line on what it does, up to 200 characters |
-| `base` | the name offered for what it makes. `${server}`, the id of a `server` question, offers the name of the chosen server. Without `base`: the definition's own name, or the file's name when there are several |
+| `base` | the name offered for what it makes. With the mark of a `server` question, such as `${server}`, it is the name of the chosen server. Without `base`: the definition's own name, or the file's name when there are several |
 | `needs` | the ids of the [integrations](integrations) it uses, for example `[luckperms]` |
 | `inputs` | the questions, by id: small letters, digits and `_`. Up to 12; `name` and `enabled` are taken |
 
@@ -102,7 +102,7 @@ Each question has a `type`, and can have a `label` (the question itself), a `hel
 | `choice` | one of its `options`: a list, or `value: label` pairs |
 
 - A mark such as `${server}` is replaced by the answer to that question. `${name}` is the name chosen for what the preset makes. Placeholders such as `%player_name%` stay as they are and are filled when the definition runs.
-- A mark can stand in any value of a definition except its `type`. It cannot be part of a key. In the header only `base` takes one, alone and of a `server` question. An answer only fills in a value: it can never add a line, an action or a setting.
+- A mark can stand in any value of a definition except its `type`. It cannot be part of a key, and in the header only `base` can be one. An answer only fills in a value: it can never add a line, an action or a setting.
 - Names that the definitions use for each other (`then`, `run_trigger`, `run_random`) follow the new name, so a chain can be added twice without the copies touching each other.
 - Leave `enabled` out: the person who uses the preset decides.
 - Limits: 256 KB and 50 definitions in one preset.
