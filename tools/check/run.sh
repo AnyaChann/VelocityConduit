@@ -8,7 +8,7 @@
 # 4.  the pure logic checks, no proxy: M1Check .. M32eCheck (every *Check.java here; the run refuses to start
 #     when a check file is missing from the list below, so the two runners cannot drift apart again)
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
-# 4c. web-browser-acceptance.cjs, web-m15-, web-m16- and web-m38-acceptance.cjs:
+# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38- and web-m40-acceptance.cjs:
 #     the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
@@ -201,6 +201,7 @@ elif command -v node >/dev/null 2>&1; then
       node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"
       node_check "M16 browser acceptance" "$project/tools/check/web-m16-acceptance.cjs"
       node_check "M38 browser acceptance" "$project/tools/check/web-m38-acceptance.cjs"
+      node_check "M40 browser acceptance" "$project/tools/check/web-m40-acceptance.cjs"
       # M34b: every screen at three widths, in both themes and both languages
       node_check "M34b polish sweep" "$project/tools/check/web-polish-sweep.cjs"
       # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)

@@ -62,6 +62,8 @@ function apiOrPrefetched(url) {
 
 function loadDetail(item) {
   var seq = ++state.detailSeq;
+  state.detailLoading = seq; // until it is drawn; a newer load takes it over
+  waitingRedraws = Object.create(null); // the whole definition is drawn from what the server has now
   var detail = document.getElementById("detail");
   // Reloading the definition that is already open (after an edit, a toggle, a conflict) redraws it in place: no skeleton,
   // no entrance animation, and unsaved text in its forms is carried over.
@@ -98,6 +100,11 @@ function loadDetail(item) {
   }).then(function (body) {
     if (!body || seq !== state.detailSeq) return;
     if (!body.name) { renderDetailMessage(serverMessage(body, t("ui.detail.incomplete"))); return; }
+    if (inPlace && holdsRedraw()) {
+      prefetched = Object.create(null);
+      drawAgain("detail", function () { loadDetail(item); }); // asked for once more by then
+      return;
+    }
     state.animateDetail = !inPlace;
     renderDetail(body);
     prefetched = Object.create(null);
@@ -113,7 +120,7 @@ function loadDetail(item) {
       return;
     }
     handle(error, function () { loadDetail(item); });
-  });
+  }).then(function () { if (state.detailLoading === seq) state.detailLoading = 0; });
 }
 
 function renderDetailMessage(message) {
@@ -204,7 +211,9 @@ function renderDetail(d) {
   }
   state.carriedInputs = carriedInputs;
   state.carriedActionForm = sameDefinition ? captureActionFormForRedraw() : null;
-  var restoreFocus = sameDefinition ? rememberFocus() : function () {};
+  state.keptConditions = sameDefinition ? unsavedConditions() : null;
+  state.focusWaiting = null;
+  var restoreFocus = sameDefinition ? rememberFocus() : function () { return true; };
   state.detail = d;
   state.detailKind = state.kind;
   if (state.kind === "commands" && d.type && d.form && Array.isArray(d.form.capabilities)) capabilitiesByType[d.type] = d.form.capabilities;
@@ -349,6 +358,7 @@ function renderDetail(d) {
   }
   // Rendered after the action editor exists, so settings that belong below the action lists can be placed there.
   if (triggerSettingsHost) renderTriggerSettings(d.trigger, d.name);
+  state.keptConditions = null;
 
   // M13F F4.2/F4.3: nested builders for a command. Steps only exist on a console_command; subcommands on any command.
   var hasNested = state.kind === "commands" && d.canEditHere;
@@ -394,7 +404,10 @@ function renderDetail(d) {
   if (note) doesPanel.appendChild(el("p", { class: "muted small", text: note }));
   showDetailTab(state.detailTab || "does", false);
   restorePageScroll();
-  restoreFocus();
+  if (!restoreFocus()) {
+    state.focusWaiting = restoreFocus;
+    setTimeout(function () { if (state.focusWaiting === restoreFocus) state.focusWaiting = null; }, 2000);
+  }
   saveWorkspace();
   settleDetailScroll();
   restoreValidationMarks();

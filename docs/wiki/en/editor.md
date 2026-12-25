@@ -67,6 +67,8 @@ The **⋯** menu of one of your presets downloads or deletes it. Deleting or rep
 
 A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the top then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
 
+A list with more than a dozen entries, such as the players, the servers or the events, can be searched: open it and type a part of the name. Capitals and accents make no difference. It shows the first 50 and says how many more there are; the arrow keys, **Enter** and **Esc** work as in any list.
+
 The **Enabled** switch does not wait for a save: it takes effect at once. It is refused while anyone has an unsaved draft for the same file.
 
 ## A command

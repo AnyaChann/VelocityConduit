@@ -29,17 +29,18 @@ public final class ChecksMapCheck {
    }
 
    /** What a Node program needs, by file name; a program not listed needs Node alone. */
-   private static final Map<String, String> NEEDS = Map.of(
-      "web-validation-runtime.cjs", "Node, jsdom",
-      "web-browser-acceptance.cjs", "Node, playwright with Chromium, axe-core",
-      "web-m15-acceptance.cjs", "Node, playwright with Chromium, axe-core",
-      "web-m16-acceptance.cjs", "Node, playwright with Chromium, axe-core",
-      "web-m38-acceptance.cjs", "Node, playwright with Chromium, axe-core",
-      "web-polish-sweep.cjs", "Node, playwright with Chromium, axe-core",
-      "web-relay-acceptance.cjs", "Node, playwright with Chromium, the compiled checks",
-      "wiki-site-acceptance.cjs", "Node, playwright with Chromium",
-      "real-proxy-acceptance.cjs", "a real Velocity proxy and the plugin jar (not run by the suite)",
-      "web-layout-snapshot.cjs", "Node, playwright with Chromium (not run by the suite)");
+   private static final Map<String, String> NEEDS = Map.ofEntries(
+      Map.entry("web-validation-runtime.cjs", "Node, jsdom"),
+      Map.entry("web-browser-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-m15-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-m16-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-m38-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-m40-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-polish-sweep.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-relay-acceptance.cjs", "Node, playwright with Chromium, the compiled checks"),
+      Map.entry("wiki-site-acceptance.cjs", "Node, playwright with Chromium"),
+      Map.entry("real-proxy-acceptance.cjs", "a real Velocity proxy and the plugin jar (not run by the suite)"),
+      Map.entry("web-layout-snapshot.cjs", "Node, playwright with Chromium (not run by the suite)"));
 
    private static String clean(String text) {
       String out = text

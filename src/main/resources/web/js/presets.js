@@ -19,11 +19,8 @@ function presetIcon(preset) {
 }
 
 // Search and names compare without accents and capitals, as the server does.
-function presetFold(text) {
-  return String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
-}
 function presetFileId(name) {
-  return presetFold(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  return foldText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 }
 
 // The preset that already has this name: capitals, accents and spaces make no difference to a file name.
@@ -152,9 +149,9 @@ function openPresets(upload) {
       return mine.list.length || chosen.group === "own" ? [mine].concat(order) : order.concat([mine]);
     }
     function matches(preset) {
-      var needle = presetFold(chosen.query.trim());
+      var needle = foldText(chosen.query.trim());
       var words = [preset.name, preset.description, preset.words].concat(preset.needs.map(function (need) { return need.label; }));
-      return !needle || presetFold(words.join(" ")).indexOf(needle) >= 0;
+      return !needle || foldText(words.join(" ")).indexOf(needle) >= 0;
     }
     function drawNav() {
       nav.textContent = "";

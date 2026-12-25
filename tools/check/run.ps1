@@ -7,7 +7,7 @@
 # 4. the pure logic checks, no proxy: M1Check .. M32eCheck (every *Check.java here; the run refuses to start
 #    when a check file is missing from the list below). run.sh runs the same list in the same order.
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
-# 4c. web-browser-acceptance.cjs, web-m15-, web-m16- and web-m38-acceptance.cjs: the real Weditor page in Chromium
+# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38- and web-m40-acceptance.cjs: the real Weditor page in Chromium
 #     against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
 #     the real page through the local relay against the plugin's web server with no listener (optional: + ws);
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
@@ -180,6 +180,8 @@ try {
       if ($LASTEXITCODE -ne 0) { Keep-Going 'M16 browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m38-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'M38 browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-m40-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'M40 browser acceptance' }
       # M34b: every screen at three widths, in both themes and both languages
       & node (Join-Path $PSScriptRoot 'web-polish-sweep.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'M34b polish sweep' }

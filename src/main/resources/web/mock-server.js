@@ -546,6 +546,18 @@ function send(res, status, body, headers) {
 }
 // Live facts for value suggestions and the condition test (the plugin reads them from the proxy).
 var LIVE_PLAYERS = { Alex: { server: "survival", permissions: [] }, Steve: { server: "lobby", permissions: ["vip.join"] } };
+// VC_MOCK_BUSY=1 shows a busy network instead (M40f): 1,240 players on 40 servers.
+var LIVE_SERVERS = ["lobby", "minigames", "survival"];
+if (process.env.VC_MOCK_BUSY === "1") {
+  LIVE_SERVERS = ["lobby", "lobby-2", "lobby-3", "lobby-4", "survival", "survival-hardcore-season-12", "minigames", "creative"];
+  for (var world = 1; LIVE_SERVERS.length < 40; world++) LIVE_SERVERS.push(["bedwars", "skywars", "duels", "event"][world % 4] + "-" + Math.ceil(world / 4));
+  LIVE_SERVERS.sort();
+  var NAMES = ["Alpha", "Bao", "Creeper", "Diamond", "Ender", "Fox", "Golem", "Hero", "Iron", "Jungle", "Kiwi", "Lava", "Minh", "Nether", "Ocelot", "Phantom", "Quartz", "Raven", "Shadow", "Tuan"];
+  for (var number = 0; Object.keys(LIVE_PLAYERS).length < 1240; number++) {
+    var made = NAMES[number * 7 % NAMES.length] + "_" + (number * 7919 % 100000);
+    LIVE_PLAYERS[number % 90 === 0 ? ("." + made + "_Bedrock_Long").slice(0, 17) : made] = { server: LIVE_SERVERS[number % LIVE_SERVERS.length], permissions: number % 10 === 0 ? ["vip.join"] : [] };
+  }
+}
 function mockTest(node, facts) {
   var type = Object.keys(node)[0], value = node[type];
   var list = Array.isArray(value) ? value : [value];
@@ -666,7 +678,6 @@ var importPlan = null;
 var importConfirmed = null;
 var importCounter = 0;
 // M38b: the preset routes. What a preset makes is held as an import plan (made), reviewed and applied by the routes below.
-var LIVE_SERVERS = ["lobby", "minigames", "survival"];
 var presets = require(path.join(__dirname, "mock-presets.js"))({
   store: store, files: fileRegistry, send: send, catalogue: CATALOGUE, typeInfo: TYPE_INFO, servers: LIVE_SERVERS,
   langSource: path.join(__dirname, "..", "lang"), langServer: process.env.VC_MOCK_LANG_DIR || null,
@@ -1533,7 +1544,7 @@ http.createServer(function (req, res) {
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
       if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
-      if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
+      if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
       api(req, res, url, session, body);
     };

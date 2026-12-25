@@ -762,7 +762,7 @@ public class M10eCheck {
          check(app.contains("function createTriggerFieldEditor(trigger, name, spec)")
                && app.contains("function createTriggerConditionEditor(trigger, key)")
                && app.contains("kind === \"condition-tree\"")
-               && app.contains("value = control._conditionValue !== undefined ? control._conditionValue : JSON.parse(control.value || \"[]\");")
+               && app.contains("value = JSON.parse(control._conditionValue !== undefined ? JSON.stringify(control._conditionValue) : control.value || \"[]\");")
                && app.contains("(schema.leaves || []).forEach(function (leaf) {")
                && app.contains("groups.forEach(function (option) {")
                && app.contains("function triggerConditionSchema(trigger, key)")

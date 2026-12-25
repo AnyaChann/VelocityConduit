@@ -68,19 +68,35 @@ function confirmDraftRemoval(title, onConfirm) {
 }
 
 // Settings save to the draft as soon as a value is committed (Enter, leaving the field, a click), so the page needs no
-// Save button per field. A redraw after the save must not steal the caret from the field the user moved on to.
+// Save button per field. A redraw after the save must not steal the caret from the field the user moved on to: it is found
+// again by its id, a control without one by its place in the nearest part of the page that has one. The answer is false
+// while that part is not drawn yet.
+var CAN_FOCUS = "a[href], button, input, select, textarea, summary, [tabindex]";
 function rememberFocus() {
-  var active = document.activeElement;
-  if (!active || !active.id || !document.getElementById("detail") || !document.getElementById("detail").contains(active)) return function () {};
-  var id = active.id;
+  var detail = document.getElementById("detail"), active = document.activeElement;
+  if (!detail || !active || active === detail || !detail.contains(active)) return function () { return true; };
+  var id = active.id, looks = active.tagName + " " + active.className;
+  var part = active.parentNode.closest("[id]"), partId = part.id;
+  var place = Array.prototype.indexOf.call(part.querySelectorAll(CAN_FOCUS), active);
   var start = null, end = null;
   try { start = active.selectionStart; end = active.selectionEnd; } catch (e) { /* not a text control */ }
   return function () {
-    var next = document.getElementById(id);
-    if (!next || next === document.activeElement || typeof next.focus !== "function") return;
+    if (document.activeElement && document.activeElement !== document.body) return true; // someone has gone on meanwhile
+    var next = id ? document.getElementById(id) : null;
+    if (!next) {
+      var again = document.getElementById(partId);
+      next = again ? again.querySelectorAll(CAN_FOCUS)[place] : null;
+      if (!next || next.tagName + " " + next.className !== looks) return false;
+    }
     next.focus({ preventScroll: true });
     try { if (start !== null && typeof next.setSelectionRange === "function") next.setSelectionRange(start, end); } catch (e) { /* ignore */ }
+    return true;
   };
+}
+
+// The lists of a definition are drawn a moment after the definition itself: focus that was in one of them comes back then.
+function resumeFocus() {
+  if (state.focusWaiting && state.focusWaiting()) state.focusWaiting = null;
 }
 
 function renderNested(which, data, name) {
@@ -110,6 +126,7 @@ function renderNested(which, data, name) {
   Array.prototype.forEach.call(host.querySelectorAll("select"), decorateSelect);
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("nested-" + which);
+  resumeFocus();
 }
 
 // first: an operation that goes before this one (a new name before the new fields); the page is drawn again after both.
@@ -474,6 +491,7 @@ function loadActions() {
       restoreActionForm(carriedForm, body.actions);
       restoreValidationMarks();
       releaseDetailHeight();
+      resumeFocus();
     })
     .catch(function (error) {
       if (!isCurrentDetail()) return;
@@ -546,6 +564,7 @@ function commandTypePicker(select, onPick) {
       if (current) current.focus({ preventScroll: true });
     } else {
       if (commandTypeDismiss === dismiss) commandTypeDismiss = null;
+      drawWaiting();
       if (focusChip) chip.focus();
     }
   }
@@ -733,13 +752,24 @@ function applyFormResult(resp, name) {
   hideReview();
 }
 
+function showFormResult(resp, name) {
+  if (state.kind !== "commands" || state.selected !== name) { // another definition is open by now
+    state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
+    renderDraftPanel();
+    return;
+  }
+  drawAgain("command-form", function () {
+    var restoreFocus = rememberFocus();
+    applyFormResult(resp, name);
+    restoreFocus();
+  });
+}
+
 function submitForm(name, commonOnly, quiet) {
   api("/api/commands/" + encodeURIComponent(name) + "/form", {
     method: "POST", body: { type: currentFormType(), fields: collectFormFields(!!commonOnly) }
   }).then(function (resp) {
-    var restoreFocus = rememberFocus();
-    applyFormResult(resp, name);
-    restoreFocus();
+    showFormResult(resp, name);
     if (!quiet && resp.validation && resp.validation.ok) toast(t("ui.submitForm.fieldsSavedDraft"), "info");
   }).catch(function (error) { formError(error, { definition: name, area: "Command fields" }); });
 }
@@ -748,7 +778,7 @@ function clearField(name, field) {
   api("/api/commands/" + encodeURIComponent(name) + "/field", {
     method: "POST", body: { field: field, clear: true }
   }).then(function (resp) {
-    applyFormResult(resp, name);
+    showFormResult(resp, name);
   }).catch(function (error) {
     formError(error, { definition: name, area: "Command fields", field: field });
   });

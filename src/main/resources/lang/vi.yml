@@ -2297,6 +2297,9 @@ ui:
   decorateSelect:
     noOptionsAvailable: "Không có lựa chọn nào"
     chooseOption: "Chọn một mục"
+    find: "Gõ để tìm"
+    more: "Còn {count} mục nữa. Gõ để tìm."
+    nothing: "Không có mục nào khớp với “{text}”."
   toast:
     useLocateJumpRelevant: "Dùng Định vị để tới trường liên quan, hoặc bấm để đóng"
     clickDismiss: "Bấm để đóng"
@@ -2798,6 +2801,7 @@ ui:
     enterValue: "Nhập giá trị"
     oneValueSeparateMultiple: "Một giá trị; nhiều giá trị thì cách nhau bằng dấu phẩy"
     add: "Thêm {option}"
+    chooseFrom: "Chọn trong {count} mục…"
     count: "Đã dùng {count}/{max} điều kiện và nhóm"
     limitReached: "Đã đạt giới hạn {max} điều kiện và nhóm. Hãy xoá bớt trước khi thêm."
     tooManyValues: "Chỉ cho phép tối đa {max} giá trị ở đây."

@@ -547,6 +547,14 @@ function syncUnsavedInputMarker(input) {
   else input.removeAttribute("data-unsaved-input");
 }
 
+// The draft has what was typed, so it is saved, also where it is written another way by now: without the space that a phone's
+// keyboard adds at the end, or with a list's commas in order. What was typed on since it was sent stays marked.
+function noteStored(control, sent) {
+  if (!control || control.defaultValue === undefined || control.value !== sent) return;
+  control.defaultValue = sent;
+  syncUnsavedInputMarker(control);
+}
+
 // M13F F8: dirty input preservation. A re-render (a saved field, a type change, a conflict reload) rebuilds a form
 // from the server's committed Draft; text the person typed and has not saved must not vanish with it. Before a form is
 // rebuilt its unsaved controls are captured by id, and after it is rebuilt they are put back and marked, so the page
@@ -628,8 +636,26 @@ function hasUnsavedInput() {
   return false;
 }
 
+// Before leaving a definition. What was just typed is often on its way into the draft: that is waited for, and only what
+// stays unsaved (nothing was sent, or it was refused) is asked about. The newest choice counts.
+var leavingSeq = 0;
 function guardUnsaved(proceed) {
-  if (!hasUnsavedInput()) { proceed(); return; }
+  var seq = ++leavingSeq, navigation = state.navigationSeq, limit = Date.now() + 3000;
+  function goOn() {
+    if (recoveryTimer !== null) captureRecoveryNow(); // what was kept of this definition a moment ago is saved by now
+    proceed();
+  }
+  flushDraftWrites();
+  if (!hasUnsavedInput()) { goOn(); return; }
+  setTimeout(function look() {
+    if (seq !== leavingSeq || navigation !== state.navigationSeq) return;
+    if (!hasUnsavedInput()) goOn();
+    else if ((writesUnderway || state.detailLoading) && Date.now() < limit) setTimeout(look, 30);
+    else askUnsaved(proceed);
+  }, 0);
+}
+
+function askUnsaved(proceed) {
   showConfirmDialog({
     title: t("ui.guardUnsaved.discardUnsavedInput"),
     message: t("ui.guardUnsaved.youHaveTypedValues"),
@@ -735,8 +761,10 @@ function quickSave() {
   quickSaveBusy = true;
   var active = document.activeElement;
   // A field commits on change, which a blur fires; then the debounced writes go out, then everything queued lands.
-  if (active && active.closest && active.closest("#detail") && typeof active.blur === "function") active.blur();
+  var typed = active && active.closest && active.closest("#detail") && typeof active.blur === "function";
+  if (typed) active.blur();
   flushDraftWrites();
+  if (typed && active.isConnected) active.focus({ preventScroll: true }); // someone who saves goes on where they were
   return new Promise(function (resolve) { setTimeout(resolve, 0); })
     .then(function () { return guardedQueue; })
     .then(function () { return saveDraftNow(); })

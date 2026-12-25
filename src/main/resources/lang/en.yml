@@ -2299,6 +2299,9 @@ ui:
   decorateSelect:
     noOptionsAvailable: "No options available"
     chooseOption: "Choose an option"
+    find: "Type to search"
+    more: "{count} more. Type to find them."
+    nothing: "Nothing matches “{text}”."
   toast:
     useLocateJumpRelevant: "Use Locate to jump to the relevant field, or click to dismiss"
     clickDismiss: "Click to dismiss"
@@ -2800,6 +2803,7 @@ ui:
     enterValue: "Enter a value"
     oneValueSeparateMultiple: "One value; separate multiple with commas"
     add: "Add {option}"
+    chooseFrom: "Choose from {count}…"
     count: "{count} of {max} conditions and groups used"
     limitReached: "Limit of {max} conditions and groups reached. Remove one before adding another."
     tooManyValues: "At most {max} values are allowed here."

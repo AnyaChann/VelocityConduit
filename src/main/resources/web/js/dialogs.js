@@ -485,6 +485,7 @@ function actionMenu(id, label, items, floating) {
     menu.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
     wrap.classList.remove("open");
+    drawWaiting();
     document.removeEventListener("mousedown", outside, true);
     if (floating) {
       openFloatingMenu = null;

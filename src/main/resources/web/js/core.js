@@ -279,6 +279,11 @@ function humanizeI18nKey(key) {
 // The same words with a capital first letter, for a text that stands as a line of its own.
 function capitalFirst(words) { return words ? words.charAt(0).toUpperCase() + words.slice(1) : ""; }
 
+// Capitals and accents make no difference to a search.
+function foldText(text) {
+  return String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+}
+
 function formatNumber(value) {
   try { return new Intl.NumberFormat(I18N.locale).format(value); } catch (ignored) { return String(value); }
 }
@@ -658,6 +663,163 @@ function reviewChangeKind(kind) {
   return key ? t(key) : str(kind, "changed");
 }
 
+// M40f: a list too long to look through (players, servers, events) has a field to type in. However many entries it has, it
+// draws a few dozen and says how many more there are, and it keeps its place and its height while someone types.
+var SEARCH_FROM = 13;  // a drop-down with so many entries gets the field
+var SEARCH_DRAWN = 50;
+var SEARCH_ROOM = 200; // where neither side of the control has as much, the list lies over it
+
+// how: { label, entries: [{ text, title, disabled }], current: the place of the chosen one or -1, typed: what is in the
+// field at first, choose(place), closed() }. The control it belongs to needs an id.
+function openSearchList(anchor, how) {
+  closeOpenList();
+  var listId = anchor.id + "-listbox";
+  var find = el("input", {
+    type: "text", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "true", "aria-controls": listId, "aria-label": how.label,
+    placeholder: t("ui.decorateSelect.find"), autocomplete: "off", spellcheck: "false", maxlength: "64"
+  });
+  var list = el("div", { id: listId, class: "select-options", role: "listbox", tabindex: "-1", "aria-label": how.label });
+  var rest = el("p", { class: "select-rest", role: "status" });
+  var panel = el("div", { class: "select-menu is-search", role: "dialog", "aria-label": how.label }, [el("div", { class: "search-field" }, [find]), list, rest]);
+  var folded = how.entries.map(function (entry) { return foldText(entry.text); });
+  var drawn = [];  // the places of the entries that are drawn
+  var active = -1; // the row Enter takes
+  var height = 0;
+
+  function matches(typed) {
+    var all = how.entries.map(function (entry, place) { return place; });
+    if (!typed) {
+      // in their own order; a chosen one too far down to be drawn comes first
+      return how.current < SEARCH_DRAWN ? all : [how.current].concat(all.filter(function (place) { return place !== how.current; }));
+    }
+    return all.filter(function (place) { return folded[place].indexOf(typed) === 0; })
+      .concat(all.filter(function (place) { return folded[place].indexOf(typed) > 0; }));
+  }
+  function draw() {
+    var typed = foldText(find.value.trim()), found = matches(typed);
+    drawn = found.slice(0, SEARCH_DRAWN);
+    active = -1;
+    list.textContent = "";
+    drawn.forEach(function (place, row) {
+      var entry = how.entries[place], chosen = place === how.current;
+      list.appendChild(el("div", {
+        id: listId + "-option-" + place, class: "select-option" + (chosen ? " is-selected" : ""), role: "option", title: entry.title || entry.text,
+        "aria-selected": String(chosen), "aria-disabled": entry.disabled ? "true" : null, "aria-setsize": String(found.length), "aria-posinset": String(row + 1)
+      }, [el("span", { text: entry.text })]));
+    });
+    list.scrollTop = 0;
+    panel.classList.toggle("is-empty", !found.length);
+    rest.textContent = !found.length ? t("ui.decorateSelect.nothing", { text: find.value.trim() })
+      : found.length > drawn.length ? t("ui.decorateSelect.more", { count: found.length - drawn.length }) : "";
+    if (typed) step(1); else setActive(drawn.indexOf(how.current));
+  }
+  function setActive(row) {
+    if (list.children[active]) list.children[active].classList.remove("is-active");
+    active = row;
+    var option = list.children[row];
+    [find, list].forEach(function (node) {
+      if (option) node.setAttribute("aria-activedescendant", option.id); else node.removeAttribute("aria-activedescendant");
+    });
+    if (option) option.classList.add("is-active");
+  }
+  function show(row) {
+    setActive(row);
+    var option = list.children[row];
+    if (!option) return;
+    if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+    else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
+  }
+  // so many rows down or up, passing over the ones that cannot be chosen; one step from an end leads to the other
+  function step(by) {
+    var last = drawn.length - 1, way = by < 0 ? -1 : 1;
+    var row = active < 0 ? (way > 0 ? 0 : last) : active + by;
+    if (row < 0) row = Math.abs(by) > 1 && active > 0 ? 0 : last;
+    if (row > last) row = Math.abs(by) > 1 && active < last ? last : 0;
+    for (var tries = 0; tries <= last && how.entries[drawn[row]].disabled; tries++) row = (row + way + last + 1) % (last + 1);
+    if (last >= 0 && !how.entries[drawn[row]].disabled) show(row);
+  }
+  function take(row) {
+    var place = drawn[row];
+    if (place === undefined || how.entries[place].disabled) return;
+    close(false);
+    how.choose(place);
+  }
+
+  // beside the control, on the side with more room, and inside what is seen of the page: a phone's keyboard covers a part
+  function put() {
+    if (!anchor.isConnected) { close(false); return; }
+    var seen = window.visualViewport;
+    var top = seen ? seen.offsetTop : 0, bottom = top + (seen ? seen.height : window.innerHeight);
+    var left = seen ? seen.offsetLeft : 0, right = left + (seen ? seen.width : document.documentElement.clientWidth);
+    var box = anchor.getBoundingClientRect(), below = bottom - box.bottom - 12, above = box.top - top - 12;
+    var up = below < height && above > below;
+    var high = Math.min(height, Math.max(up ? above : below, Math.min(SEARCH_ROOM, bottom - top - 16)));
+    var wide = Math.min(Math.max(box.width, 260), right - left - 16);
+    panel.style.width = wide + "px";
+    panel.style.height = high + "px";
+    panel.style.left = Math.max(left + 8, Math.min(box.left, right - wide - 8)) + "px";
+    panel.style.top = Math.max(top + 8, Math.min(up ? box.top - high - 4 : box.bottom + 4, bottom - high - 8)) + "px";
+  }
+  function onScroll(event) { if (!panel.contains(event.target)) put(); }
+  function onOutside(event) { if (!panel.contains(event.target) && !anchor.contains(event.target)) close(false); }
+  function onKey(event) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      // Tab goes on from the control, as the list stands at the end of the page
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
+      close(true);
+    } else if (event.isComposing || !panel.contains(event.target)) {
+      return;
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      take(active);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "PageDown" || event.key === "PageUp") {
+      event.preventDefault();
+      step((/Down$/.test(event.key) ? 1 : -1) * (/^Page/.test(event.key) ? 7 : 1));
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      find.focus({ preventScroll: true });
+    }
+  }
+  function close(restoreFocus) {
+    if (!panel.isConnected) return;
+    document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", put);
+    if (window.visualViewport) ["resize", "scroll"].forEach(function (name) { window.visualViewport.removeEventListener(name, put); });
+    panel.remove();
+    openSelectList = null;
+    drawWaiting();
+    anchor.setAttribute("aria-expanded", "false");
+    if (how.closed) how.closed();
+    if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
+  }
+
+  find.addEventListener("input", draw);
+  list.addEventListener("mousedown", function (event) { event.preventDefault(); }); // the field keeps the focus
+  list.addEventListener("mousemove", function (event) {
+    var row = Array.prototype.indexOf.call(list.children, event.target.closest(".select-option"));
+    if (row >= 0 && row !== active && !how.entries[drawn[row]].disabled) setActive(row);
+  });
+  list.addEventListener("click", function (event) { take(Array.prototype.indexOf.call(list.children, event.target.closest(".select-option"))); });
+
+  find.value = how.typed || "";
+  document.body.appendChild(panel);
+  draw();
+  height = panel.offsetHeight;
+  put();
+  show(active);
+  openSelectList = function () { close(true); };
+  anchor.setAttribute("aria-expanded", "true");
+  document.addEventListener("pointerdown", onOutside, true);
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", put);
+  if (window.visualViewport) ["resize", "scroll"].forEach(function (name) { window.visualViewport.addEventListener(name, put); });
+  // on a touch screen the keyboard would cover the list: it comes when the field is touched
+  (window.matchMedia("(pointer: coarse)").matches ? list : find).focus({ preventScroll: true });
+  return { close: close };
+}
+
 // Keep native select values as the source of truth, but render the menu in <body> so scrolling
 // panes cannot clip it. Every option remains available in a bounded, independently scrollable list.
 var selectUiSequence = 0;
@@ -699,7 +861,10 @@ function decorateSelect(select) {
   select.tabIndex = -1;
 
   var menu = null;
+  var search = null; // the open list with a field to type in, instead of the menu
   var optionButtons = [];
+
+  function isLong() { return select.options.length >= SEARCH_FROM; }
 
   function sync() {
     var selected = select.options[select.selectedIndex];
@@ -708,6 +873,7 @@ function decorateSelect(select) {
     if (select.getAttribute("aria-invalid") === "true") trigger.setAttribute("aria-invalid", "true");
     else trigger.removeAttribute("aria-invalid");
     trigger.title = selected ? selected.title || selected.textContent : "";
+    trigger.setAttribute("aria-haspopup", isLong() ? "dialog" : "listbox");
     if (menu) {
       optionButtons.forEach(function (button, index) {
         var option = select.options[index];
@@ -747,6 +913,7 @@ function decorateSelect(select) {
     if (menu.parentNode) menu.parentNode.removeChild(menu);
     menu = null;
     openSelectList = null;
+    drawWaiting();
     optionButtons = [];
     trigger.setAttribute("aria-expanded", "false");
     trigger.removeAttribute("aria-activedescendant");
@@ -773,8 +940,8 @@ function decorateSelect(select) {
     select.value = option.value;
     closeMenu(false);
     sync();
+    trigger.focus(); // before the change is told: a form that is drawn again for it gives the focus back
     if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
-    if (trigger.isConnected) trigger.focus();
   }
 
   function focusOption(index) {
@@ -788,9 +955,28 @@ function decorateSelect(select) {
     trigger.setAttribute("aria-activedescendant", match.button.id);
   }
 
+  function openSearch(typed) {
+    var options = Array.prototype.slice.call(select.options);
+    search = openSearchList(trigger, {
+      label: trigger.getAttribute("aria-label") || labelText() || t("ui.decorateSelect.chooseOption"),
+      entries: options.map(function (option) { return { text: option.textContent, title: option.title, disabled: option.disabled }; }),
+      current: select.selectedIndex,
+      typed: typed,
+      choose: function (place) { choose(options[place]); },
+      closed: function () { search = null; }
+    });
+  }
+
+  function labelText() {
+    var label = document.querySelector('label[for="' + CSS.escape(triggerId) + '"]');
+    return label ? label.textContent.trim() : "";
+  }
+
   function openMenu() {
     if (select.disabled) return;
+    if (search) { search.close(true); return; }
     if (menu) { closeMenu(false); return; }
+    if (isLong()) { openSearch(""); return; }
     menu = el("div", { id: menuId, class: "select-menu", role: "listbox", "aria-label": trigger.getAttribute("aria-label") || id });
     optionButtons = [];
     Array.prototype.forEach.call(select.options, function (option, index) {
@@ -836,6 +1022,9 @@ function decorateSelect(select) {
       event.preventDefault();
       if (!menu) openMenu();
       else focusOption(event.key === "ArrowUp" ? optionButtons.length - 1 : Math.max(0, select.selectedIndex));
+    } else if (event.key.length === 1 && isLong() && !select.disabled && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault(); // typing on the closed control searches at once
+      openSearch(event.key);
     }
   });
   select.addEventListener("change", sync);
@@ -882,6 +1071,39 @@ var openSelectList = null;
 function closeOpenList() {
   if (openSelectList) openSelectList();
   if (openFloatingMenu) openFloatingMenu();
+}
+
+// ---- Drawing again after a save ----
+// M40f: what is changed goes into the draft at once, and then its part of the page is drawn again. While a list or a menu is
+// open there, that would take away the control it belongs to, and what is chosen would go nowhere: the redraw waits until
+// it is closed and what was chosen in it is saved.
+var waitingRedraws = Object.create(null); // by part of the page; a newer one takes the place of an older one
+var writesUnderway = 0;
+
+function holdsRedraw() { return !!openSelectList || !!document.querySelector("#detail .action-menu.open, #detail .type-chip.is-picking"); }
+
+function drawAgain(part, draw) {
+  delete waitingRedraws[part];
+  if (holdsRedraw()) waitingRedraws[part] = draw; else draw();
+}
+
+// Asked after a list or a menu was closed and after every write. A choice tells the page what changed only after its list is
+// closed, hence the timer.
+function drawWaiting() {
+  setTimeout(function () {
+    if (holdsRedraw() || writesUnderway || Object.keys(pendingDraftWrites).length) return;
+    var ready = waitingRedraws;
+    waitingRedraws = Object.create(null);
+    Object.keys(ready).forEach(function (part) { ready[part](); });
+  }, 0);
+}
+
+function noteWrite(answer) {
+  writesUnderway++;
+  answer.then(function () { writesUnderway--; drawWaiting(); }, function () {
+    writesUnderway--;
+    waitingRedraws = Object.create(null); // the form says what is wrong with it, and that has to stay
+  });
 }
 
 function putDialogsAway() {
@@ -996,7 +1218,7 @@ function rawApi(path, options) {
   if (state.kind === "commands" || state.kind === "triggers") headers["X-VC-Kind"] = state.kind;
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
-  return fetch(path, {
+  var answer = fetch(path, {
     method: options.method || "GET",
     headers: headers,
     credentials: "same-origin",
@@ -1016,6 +1238,8 @@ function rawApi(path, options) {
     clearTimeout(timer);
     throw apiError((err && err.name === "AbortError" ? t("ui.rawApi.serverTookTooLong") : t("ui.rawApi.cannotReachServerCheck")), 0, "network");
   });
+  if (options.method && options.method !== "GET") noteWrite(answer);
+  return answer;
 }
 
 // M13F F2: Draft-mutating requests carry the Draft revision this page last saw. The server answers

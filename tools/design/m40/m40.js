@@ -24,7 +24,6 @@
   function pop(anchor, label, content, onOpen) {
     if (openPop) { var same = openPop.anchor === anchor; openPop.close(); if (same) return null; }
     var panel = el("div", { class: "m40-pop", role: "dialog", "aria-label": label }, content);
-    if (anchor.classList.contains("select-trigger")) panel.style.width = Math.max(anchor.offsetWidth, 260) + "px";
     document.body.appendChild(panel);
     function place() {
       if (!anchor.isConnected) { close(); return; }
@@ -70,10 +69,10 @@
     var find = el("input", { type: "search", placeholder: w("find"), "aria-label": w("find"), autocomplete: "off", maxlength: "40" });
     var list = el("div", { class: "m40-list m40-names" }), rest = el("p", { class: "m40-pop-text m40-rest", role: "status" });
     function draw() {
-      var typed = presetFold(find.value.trim());
+      var typed = foldText(find.value.trim());
       var starts = [], holds = [];
       rows.forEach(function (row) {
-        var at = presetFold(row[0]).indexOf(typed);
+        var at = foldText(row[0]).indexOf(typed);
         if (at === 0 && !(typed === "" && row === chosen)) starts.push(row); else if (at > 0) holds.push(row);
       });
       var found = (typed === "" && chosen ? [chosen] : []).concat(starts, holds);
@@ -102,24 +101,6 @@
     // on a phone the keyboard would cover the list: it opens when the field is touched
     return { parts: long ? [find, list, rest] : [list], open: function () { (long && !narrow.matches ? find : list.children[0] || find).focus({ preventScroll: true }); } };
   }
-  // the page's own dropdown takes it over once it holds more than a dozen entries (servers, players)
-  function longSelect(event) {
-    if (event.type === "keydown" && ["ArrowDown", "ArrowUp", "Enter", " "].indexOf(event.key) < 0) return;
-    var trigger = event.target.closest && event.target.closest(".select-trigger"), select = trigger && trigger.parentNode.querySelector("select");
-    if (!select || select.disabled || select.options.length <= 12) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (openPop && openPop.anchor === trigger) { openPop.close(true); return; }
-    var rows = Array.prototype.map.call(select.options, function (option) { return [option.textContent, "", option.value]; });
-    var list = longList(trigger, 0, rows, rows[select.selectedIndex], function (row) {
-      select.value = row[2];
-      select._selectUiSync();
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    pop(trigger, trigger.getAttribute("aria-label") || w("find"), list.parts, list.open);
-  }
-  document.addEventListener("click", longSelect, true);
-  document.addEventListener("keydown", longSelect, true);
 
   // ---- M40a: the start page ------------------------------------------------------------------------------------------------
   // the server has something of its own: a definition someone made, or an example that was switched on
@@ -470,7 +451,7 @@
       function draw() {
         list.textContent = "";
         groups.forEach(function (group) {
-          var rows = group[1].filter(function (key) { return presetFold(key + " " + (words().values[key] || [""])[0]).indexOf(presetFold(find.value.trim())) >= 0; });
+          var rows = group[1].filter(function (key) { return foldText(key + " " + (words().values[key] || [""])[0]).indexOf(foldText(find.value.trim())) >= 0; });
           if (!rows.length) return;
           list.appendChild(el("strong", { class: "m40-pop-title", text: w("groups." + group[0]) }));
           rows.forEach(function (key) {

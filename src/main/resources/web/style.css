@@ -1330,7 +1330,25 @@ textarea.field-textarea:disabled { opacity: .55; }
 /* M25: the chosen option carries a check mark at its end */
 .select-option[aria-selected="true"]::after { content: ""; flex: none; width: var(--icon); height: var(--icon); margin-left: auto; background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
-.select-option:disabled { opacity: .45; cursor: not-allowed; }
+.select-option:disabled, .select-option[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+/* M40f: a list too long to look through has a field to type in. Its height is set once, when it opens, so nothing moves
+   while someone types. The arrow keys and the pointer move the same mark. */
+.select-menu.is-search { display: flex; flex-direction: column; gap: 6px; max-height: none; padding: 8px 4px 4px; overflow: hidden; }
+.select-menu.is-search > .search-field { flex: none; max-width: none; margin: 0 4px; }
+.select-menu.is-search > .search-field input { width: 100%; min-height: var(--control-h-sm); padding-left: 36px; }
+.select-options { position: relative; flex: 0 1 auto; height: 255px; /* seven rows and a half: there is more below */ min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none; }
+.select-options > .select-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-options > .select-option:not(.is-active):not(.is-selected):hover { background: transparent; }
+.select-options > .select-option.is-active { background: var(--panel-3); }
+.select-options > .select-option.is-active.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.select-rest { flex: none; margin: 0; padding: 7px 10px 5px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 18px; overflow-wrap: anywhere; }
+.select-rest:empty { display: none; }
+.select-menu.is-empty > .select-options { display: none; }
+.select-menu.is-empty > .select-rest { border-top: 0; }
+@media (pointer: coarse) {
+  .select-options { height: 300px; }
+  .select-options > .select-option { min-height: 40px; }
+}
 .select-empty { padding: 10px; color: var(--muted); }
 
 /* Validation marks keep the same box language as normal fields. */
@@ -3498,6 +3516,7 @@ html, body { overflow-x: clip; }
 .trigger-condition-node.is-group { box-shadow: none; }
 .trigger-condition-node-head { align-items: flex-start; }
 .trigger-condition-subject { line-height: 36px; }
+.trigger-condition-node-head > .test-mark { align-items: center; height: 36px; }
 .trigger-condition-node-head > .trigger-condition-remove { margin-top: 4px; }
 .trigger-condition-join { margin-top: 8px; }
 .trigger-condition-node.is-group > .trigger-condition-join { margin-top: 10px; }
@@ -3527,6 +3546,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   .trigger-condition-node-head { display: contents; }
   .trigger-condition-join, .trigger-condition-node.is-group > .trigger-condition-join { margin-top: 0; }
   .trigger-condition-subject { line-height: inherit; }
+  .trigger-condition-node-head > .test-mark { height: auto; }
   .trigger-condition-join.is-first:empty { display: none; }
   .trigger-condition-node-head > .select-control, .trigger-condition-node-head > .trigger-condition-value-wrap, .trigger-condition-group { flex: 1 1 100%; max-width: none; }
   .trigger-condition-node-head > .select-control:first-child { flex-basis: calc(100% - 40px); }

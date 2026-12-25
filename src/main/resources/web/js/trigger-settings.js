@@ -205,12 +205,32 @@ function conditionWords(trigger, key, raw) {
   return tree && tree.length ? conditionReader(schema).words(tree) : "";
 }
 
+// Conditions as one text, to tell whether two are the same; 3 and "3" are, as in the file.
+function conditionsText(tree) {
+  return JSON.stringify(tree, function (key, value) { return typeof value === "number" || typeof value === "boolean" ? String(value) : value; });
+}
+
+// M40f: the conditions on the page that are not in the draft as they stand there: a value is still missing, or was typed a
+// moment ago. When the definition is drawn again, its new editor goes on with them.
+function unsavedConditions() {
+  var kept = Object.create(null);
+  Array.prototype.forEach.call(document.querySelectorAll("#detail .trigger-condition-editor"), function (editor) {
+    var unsaved = editor._unsaved();
+    if (unsaved) kept[unsaved.key] = unsaved;
+  });
+  return kept;
+}
+
 function createTriggerConditionEditor(trigger, key) {
   var raw = triggerFieldValue(trigger, key);
   if (raw === undefined || raw === null) raw = [];
   var schema = triggerConditionSchema(trigger, key);
   var tree = normaliseTriggerConditionTree(raw, schema);
   if (!tree) return null;
+  var stored = conditionsText(tree); // as the draft has them
+  var kept = (state.keptConditions || {})[key];
+  if (kept && kept.stored !== stored) kept = null; // they were changed somewhere else meanwhile: that is what counts
+  if (kept) tree = kept.tree;
 
   var proxy = key === "proxy_conditions";
   var groups = schema.groups || [];
@@ -244,6 +264,8 @@ function createTriggerConditionEditor(trigger, key) {
     "aria-label": (proxy ? t("ui.createTriggerConditionEditor.proxyConditionBuilder") : t("ui.createTriggerConditionEditor.playerConditionBuilder"))
   });
   root._conditionValue = tree;
+  root._unsaved = function () { return conditionsText(tree) === stored ? null : { key: key, tree: tree, stored: stored, saveKey: saveKey }; };
+  root._isStored = function (value) { stored = conditionsText(value); };
   var groupInfo = schema.groupInfo || {};
   var subject = tx(schema.subject || "");
   var reader = conditionReader(schema);
@@ -266,11 +288,21 @@ function createTriggerConditionEditor(trigger, key) {
     tree = mode === "any" ? [{ any: level.list }] : level.list;
     commit();
   }
-  // After a change to the conditions: an emptied 'any' at the root is no condition at all.
-  function commit() {
+  // Every control has an id by its place among the conditions ("0-1-value": in the first one, a group, the value of the
+  // second), so the focus is found again after they were painted anew.
+  function partId(at, part) { return "condition-" + key + "-" + at + part; }
+  // After a change to the conditions: an emptied 'any' at the root is no condition at all. The focus stays where it was, or
+  // goes to the control named here: in what was added, or in what has taken the place of what was removed.
+  function commit(goTo) {
     if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && !tree[0].any.length) tree = [];
     root._conditionValue = tree;
     repaint();
+    var control = goTo ? document.getElementById(goTo + "-control") || document.getElementById(goTo) : null;
+    if (control) control.focus({ preventScroll: true });
+  }
+  function removeAt(list, index, path) {
+    list.splice(index, 1);
+    commit(list.length ? partId(path + Math.min(index, list.length - 1) + "-", "remove") : partId(path, "add"));
   }
   function summaryText() {
     if (!tree.length) return t(needed ? "ui.createTriggerConditionEditor.needsConditions" : "ui.createTriggerConditionEditor.noConditionsActionsRun");
@@ -282,24 +314,25 @@ function createTriggerConditionEditor(trigger, key) {
     if (lastTest) { lastTest = null; markRows(); }
   }
 
-  function appendValueEditor(host, type, value, onValue) {
+  function appendValueEditor(host, type, value, onValue, at) {
     var leafDef = triggerConditionLeaf(schema, type);
     var kind = leafDef ? leafDef.kind : "text";
     if (kind === "count_or_range") {
       // M36e: the four ways to say a number, in the words of the sentence below; each shows only the boxes it needs.
       var range = value && typeof value === "object" && !Array.isArray(value);
       var shown = !range ? "exact" : hasBound(value, "min") && hasBound(value, "max") ? "between" : hasBound(value, "max") ? "most" : "least";
-      var mode = el("select", { class: "trigger-condition-mode", "aria-label": t("ui.createTriggerConditionEditor.howMany") });
+      var mode = el("select", { id: partId(at, "mode"), class: "trigger-condition-mode", "aria-label": t("ui.createTriggerConditionEditor.howMany") });
       [["exact", t("ui.createTriggerConditionEditor.modeExact")], ["least", t("ui.createTriggerConditionEditor.modeLeast")],
         ["most", t("ui.createTriggerConditionEditor.modeMost")], ["between", t("ui.createTriggerConditionEditor.modeBetween")]
       ].forEach(function (option) { mode.appendChild(el("option", { value: option[0], text: option[1] })); });
       mode.value = shown;
-      var first = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value" });
-      var last = el("input", { type: "number", min: "0", step: "1", class: "trigger-condition-value", "aria-label": t("ui.createTriggerConditionEditor.highestNumber") });
+      var first = el("input", { id: partId(at, "value"), type: "number", min: "0", step: "1", class: "trigger-condition-value", "data-no-recovery": "true" });
+      var last = el("input", { id: partId(at, "highest"), type: "number", min: "0", step: "1", class: "trigger-condition-value", "data-no-recovery": "true", "aria-label": t("ui.createTriggerConditionEditor.highestNumber") });
       var joint = el("span", { class: "trigger-condition-to muted", text: t("ui.createTriggerConditionEditor.rangeTo") });
       function boundText(side) { return range && hasBound(value, side) ? String(value[side]) : ""; }
       first.value = !range ? (value === undefined || value === null ? "" : String(value)) : boundText(shown === "most" ? "max" : "min");
       last.value = shown === "between" ? boundText("max") : "";
+      [first, last].forEach(function (input) { input.defaultValue = input.value; });
       function showNumbers() {
         var both = shown === "between";
         joint.classList.toggle("hidden", !both);
@@ -332,7 +365,7 @@ function createTriggerConditionEditor(trigger, key) {
     var listLike = kind === "text_or_list";
     var wasList = Array.isArray(value);
     var input = el("input", {
-      type: "text",
+      id: partId(at, "value"), type: "text", "data-no-recovery": "true",
       class: "trigger-condition-value",
       placeholder: listLike ? t("ui.createTriggerConditionEditor.oneValueSeparateMultiple") : ((leafDef && tx(leafDef.help)) || t("ui.createTriggerConditionEditor.enterValue")),
       "aria-label": t("ui.createTriggerConditionEditor.conditionValue", { phrase: leafPhrase(type, false) })
@@ -341,6 +374,7 @@ function createTriggerConditionEditor(trigger, key) {
     // the number of values are flagged as they are typed, and the server refuses a tree that is over a limit.
     if (maxTextLength && !listLike) input.maxLength = maxTextLength;
     input.value = Array.isArray(value) ? value.join(", ") : (value === undefined || value === null ? "" : String(value));
+    input.defaultValue = input.value;
     // What the condition compares with, also once a value has taken the place of the example.
     var hint = leafDef && leafDef.help ? tx(leafDef.help) : "";
     input.title = hint;
@@ -367,27 +401,54 @@ function createTriggerConditionEditor(trigger, key) {
     if (fixedOptions.length || liveSource) {
       var chips = el("div", { class: "trigger-condition-suggest", "aria-label": t("ui.createTriggerConditionEditor.suggestions") });
       host.appendChild(chips);
-      refreshSuggestions = function () {
-        if (!suggestions) return;
+      var free = function () {
         var used = input.value.split(",").map(function (part) { return part.trim().toLowerCase(); }).filter(Boolean);
+        return suggestions.filter(function (option) { return used.indexOf(String(option).toLowerCase()) < 0; });
+      };
+      var add = function (option) {
+        var parts = input.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
+        if (listLike) parts.push(String(option)); else parts = [String(option)];
+        input.value = parts.join(", ");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      refreshSuggestions = function () {
+        if (!suggestions || suggestions.length >= SEARCH_FROM) return;
         chips.textContent = "";
-        suggestions.filter(function (option) { return used.indexOf(String(option).toLowerCase()) < 0; }).slice(0, 12).forEach(function (option) {
-          var chip = el("button", { type: "button", class: "suggest-chip", text: "+ " + option, title: t("ui.createTriggerConditionEditor.add", { option: option }) });
-          chip.addEventListener("click", function () {
-            var parts = input.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
-            if (listLike) parts.push(String(option)); else parts = [String(option)];
-            input.value = parts.join(", ");
-            input.dispatchEvent(new Event("input", { bubbles: true }));
-            input.dispatchEvent(new Event("change", { bubbles: true }));
-          });
-          chips.appendChild(chip);
+        free().forEach(function (option, place) {
+          chips.appendChild(el("button", {
+            type: "button", id: partId(at, "add-" + String(option).replace(/\s+/g, "_")), class: "suggest-chip", text: "+ " + option, title: t("ui.createTriggerConditionEditor.add", { option: option }),
+            onclick: function () {
+              add(option);
+              (chips.children[Math.min(place, chips.children.length - 1)] || input).focus({ preventScroll: true }); // the next one takes its place
+            }
+          }));
         });
       };
-      if (fixedOptions.length) { suggestions = fixedOptions.slice(); refreshSuggestions(); }
-      else loadLiveFacts().then(function (live) {
-        suggestions = (live && Array.isArray(live[liveSource]) ? live[liveSource] : []);
-        refreshSuggestions();
-      });
+      // M40f: a few stand there to be clicked; for many there is one button, and a list to search in
+      var suggest = function (options) {
+        suggestions = options;
+        if (options.length < SEARCH_FROM) { refreshSuggestions(); return; }
+        var opened = null;
+        var choose = el("button", {
+          type: "button", id: partId(at, "choose"), class: "suggest-chip", "aria-haspopup": "dialog", "aria-expanded": "false",
+          text: t("ui.createTriggerConditionEditor.chooseFrom", { count: options.length })
+        });
+        choose.addEventListener("click", function () {
+          if (opened) { opened.close(true); return; }
+          var offered = free();
+          opened = openSearchList(choose, {
+            label: input.getAttribute("aria-label"),
+            entries: offered.map(function (option) { return { text: String(option) }; }),
+            current: -1,
+            choose: function (place) { add(offered[place]); input.focus(); },
+            closed: function () { opened = null; }
+          });
+        });
+        chips.appendChild(choose);
+      };
+      if (fixedOptions.length) suggest(fixedOptions.slice());
+      else loadLiveFacts().then(function (live) { suggest(live && Array.isArray(live[liveSource]) ? live[liveSource] : []); resumeFocus(); });
     }
   }
 
@@ -398,54 +459,56 @@ function createTriggerConditionEditor(trigger, key) {
     any: "ui.createTriggerConditionEditor.groupAny",
     not: "ui.createTriggerConditionEditor.groupNot"
   };
-  function joinCell(index, mode, setMode, isRoot) {
+  function joinCell(index, mode, setMode, isRoot, at) {
     if (index === 0) return el("span", { class: "trigger-condition-join is-first", text: isRoot ? t("ui.conditions.joinIf") : "" });
     var words = mode === "any" ? t("ui.conditions.joinOr") : t("ui.conditions.joinAnd");
     if (!setMode) return el("span", { class: "trigger-condition-join", text: words });
     var other = mode === "any" ? "all" : "any";
     return el("button", {
-      type: "button",
+      type: "button", id: partId(at, "join"),
       class: "trigger-condition-join is-switch",
       text: words,
       title: other === "any" ? t("ui.conditions.switchToOr") : t("ui.conditions.switchToAnd"),
       onclick: function () { setMode(other); }
     });
   }
-  function renderLevel(list, mode, setMode, depth, isRoot) {
+  // path: where the list stands among the conditions, "" for the whole of them, "0-" inside the first one.
+  function renderLevel(list, mode, setMode, depth, isRoot, path) {
     var container = el("div", { class: "trigger-condition-list" + (isRoot ? " is-root" : " nested") });
     if (!list.length && !isRoot) container.appendChild(el("p", { class: "muted small trigger-condition-group-empty", text: t("ui.createTriggerConditionEditor.groupNeedsAtLeast") }));
     list.forEach(function (node, index) {
       var row = asRow(node);
       var item = el("div", { class: "trigger-condition-node" + (row ? "" : " is-group") });
-      item.appendChild(joinCell(index, mode, setMode, isRoot));
-      item.appendChild(row ? renderRow(row, list, index) : renderGroup(node, list, index, depth));
+      item.appendChild(joinCell(index, mode, setMode, isRoot, path + index + "-"));
+      item.appendChild(row ? renderRow(row, list, index, path) : renderGroup(node, list, index, depth, path));
       container.appendChild(item);
     });
     return container;
   }
   // "+ Condition", and a group of the other kind: alternatives in a list that needs all, all-of in a list of alternatives.
-  function levelActions(list, mode, depth) {
+  function levelActions(list, mode, depth, path) {
     var add = limitAdd(el("button", {
-      type: "button", class: "link add-link", text: t("ui.createTriggerConditionEditor.condition"),
-      onclick: function () { list.push(defaultTriggerConditionNode(firstLeafId, schema)); commit(); }
+      type: "button", id: partId(path, "add"), class: "link add-link", text: t("ui.createTriggerConditionEditor.condition"),
+      onclick: function () { list.push(defaultTriggerConditionNode(firstLeafId, schema)); commit(partId(path + (list.length - 1) + "-", "kind")); }
     }), 1);
     var actions = [add];
     var groupType = mode === "any" ? "all" : "any";
     if (groups.indexOf(groupType) >= 0 && depth < (schema.maxDepth || 8) - 1) {
       actions.push(limitAdd(el("button", {
-        type: "button", class: "link add-link",
+        type: "button", id: partId(path, "add-group"), class: "link add-link",
         text: groupType === "any" ? t("ui.createTriggerConditionEditor.addAnyGroup") : t("ui.createTriggerConditionEditor.addAllGroup"),
-        onclick: function () { list.push(defaultTriggerConditionNode(groupType, schema)); commit(); }
+        onclick: function () { list.push(defaultTriggerConditionNode(groupType, schema)); commit(partId(path + (list.length - 1) + "-0-", "kind")); }
       }), 2));
     }
     return actions;
   }
-  function renderRow(row, list, index) {
+  function renderRow(row, list, index, path) {
+    var at = path + index + "-";
     var head = el("div", { class: "trigger-condition-node-head" });
     if (subject) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject }));
     function write() { list[index] = rowNode(row); root._conditionValue = tree; }
     // One select names the check and whether it must hold: "is on server" / "is not on server".
-    var what = el("select", { class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
+    var what = el("select", { id: partId(at, "kind"), class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
     (schema.leaves || []).forEach(function (leaf) {
       var needs = integrationNeedsText(leaf);
       what.appendChild(el("option", { value: leaf.id + ":yes", text: leafPhrase(leaf.id, false) + (needs ? " (" + needs + ")" : "") }));
@@ -469,18 +532,17 @@ function createTriggerConditionEditor(trigger, key) {
         row.value = next;
         write();
         updateSummary();
-      });
+      }, at);
       head.appendChild(valueHost);
     }
-    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () {
-      list.splice(index, 1);
-      commit();
-    }, true);
+    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () { removeAt(list, index, path); }, true);
+    remove.id = partId(at, "remove");
     remove.classList.add("trigger-condition-remove");
     head.appendChild(remove);
     return head;
   }
-  function renderGroup(node, list, index, depth) {
+  function renderGroup(node, list, index, depth, path) {
+    var at = path + index + "-";
     var type = Object.keys(node)[0];
     if (!Array.isArray(node[type])) node[type] = [];
     var children = node[type];
@@ -488,31 +550,30 @@ function createTriggerConditionEditor(trigger, key) {
     function retype(next) { var fresh = {}; fresh[next] = children; list[index] = fresh; commit(); }
     var box = el("div", { class: "trigger-condition-group" });
     var head = el("div", { class: "trigger-condition-group-head" });
-    var kind = el("select", { class: "trigger-condition-group-type", "aria-label": t("ui.createTriggerConditionEditor.groupHolds") });
+    var kind = el("select", { id: partId(at, "kind"), class: "trigger-condition-group-type", "aria-label": t("ui.createTriggerConditionEditor.groupHolds") });
     groups.forEach(function (option) {
       if (GROUP_WORDS[option]) kind.appendChild(el("option", { value: option, text: t(GROUP_WORDS[option]) }));
     });
     kind.value = type;
     kind.addEventListener("change", function () { retype(kind.value); });
     head.appendChild(kind);
-    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeGroup"), false, function () {
-      list.splice(index, 1);
-      commit();
-    }, true);
+    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeGroup"), false, function () { removeAt(list, index, path); }, true);
+    remove.id = partId(at, "remove");
     remove.classList.add("trigger-condition-remove");
     head.appendChild(remove);
     box.appendChild(head);
     // Inside "not all of these" the word stays "and": switching it would change what the group means.
-    box.appendChild(renderLevel(children, mode, type === "not" ? null : retype, depth + 1, false));
-    box.appendChild(el("div", { class: "trigger-condition-actions" }, levelActions(children, mode, depth + 1)));
+    box.appendChild(renderLevel(children, mode, type === "not" ? null : retype, depth + 1, false, at));
+    box.appendChild(el("div", { class: "trigger-condition-actions" }, levelActions(children, mode, depth + 1, at)));
     return box;
   }
 
   // A complete tree saves itself shortly after a change; one with an empty value waits until it is filled in, so adding
   // a condition does not immediately report "value required".
   var painted = false;
-  // One key per condition editor, so two editors on the page never cancel each other's pending write.
-  var saveKey = "conditions:" + Math.random().toString(36).slice(2);
+  // One key per condition editor, so two editors on the page never cancel each other's pending write; one that goes on with
+  // the conditions of the editor before it takes over its write.
+  var saveKey = kept ? kept.saveKey : "conditions:" + Math.random().toString(36).slice(2);
   function incomplete(list) {
     return list.some(function (node) {
       var type = Object.keys(node)[0];
@@ -529,9 +590,15 @@ function createTriggerConditionEditor(trigger, key) {
     var waiting = root.querySelector(".trigger-condition-waiting");
     if (waiting) waiting.classList.toggle("hidden", !incomplete(tree));
     if (incomplete(tree)) return;
-    deferDraftWrite(saveKey, function () { if (typeof root._onCommit === "function") root._onCommit(); }, 400);
+    deferDraftWrite(saveKey, function () {
+      if (typing) scheduleSave(); // the page is drawn again after a save: not while someone types here
+      else if (typeof root._onCommit === "function") root._onCommit();
+    }, 400);
   }
-  root.addEventListener("change", scheduleSave);
+  var typing = false;
+  root.addEventListener("input", function () { typing = true; });
+  root.addEventListener("focusout", function () { typing = false; });
+  root.addEventListener("change", function () { typing = false; scheduleSave(); });
 
   // ---- "Would this run for …?" against an online player (or the current player count) ----
   var lastTest = null;
@@ -631,11 +698,12 @@ function createTriggerConditionEditor(trigger, key) {
   }
 
   function repaint() {
+    var restoreFocus = rememberFocus();
     root.textContent = "";
     root._conditionValue = tree;
     var level = rootLevel();
-    root.appendChild(renderLevel(level.list, level.mode, groups.indexOf("any") >= 0 ? setRootMode : null, 0, true));
-    var actions = levelActions(level.list, level.mode, 0);
+    root.appendChild(renderLevel(level.list, level.mode, groups.indexOf("any") >= 0 ? setRootMode : null, 0, true, ""));
+    var actions = levelActions(level.list, level.mode, 0, "");
     if (!hasRoom(1)) actions.push(el("span", { class: "muted small", text: limitText() }));
     actions.push(el("span", { class: "muted small trigger-condition-waiting hidden", text: t("ui.createTriggerConditionEditor.fillEveryValueSave") }));
     root.appendChild(el("div", { class: "trigger-condition-actions" }, actions));
@@ -646,11 +714,13 @@ function createTriggerConditionEditor(trigger, key) {
     if (tree.length) root.appendChild(renderTest());
     Array.prototype.forEach.call(root.querySelectorAll("select"), decorateSelect);
     markRows();
+    restoreFocus();
     if (painted) scheduleSave();
     painted = true;
   }
 
   repaint();
+  if (kept) scheduleSave();
   return root;
 }
 
@@ -733,7 +803,7 @@ function createTriggerFieldEditor(trigger, name, spec) {
 }
 
 function submitTriggerField(name, key, control, kind, clear, required, quiet) {
-  var value;
+  var value, sent = clear || !control ? null : control.value;
   if (!clear) {
     try {
       if (kind === "boolean") value = !!control.checked;
@@ -750,7 +820,8 @@ function submitTriggerField(name, key, control, kind, clear, required, quiet) {
           clear = true;
         }
       } else if (kind === "condition-tree") {
-        value = control._conditionValue !== undefined ? control._conditionValue : JSON.parse(control.value || "[]");
+        // as they are now: they can be changed again before this is sent
+        value = JSON.parse(control._conditionValue !== undefined ? JSON.stringify(control._conditionValue) : control.value || "[]");
       } else if (kind === "json") {
         value = JSON.parse(control.value || "[]");
       } else {
@@ -775,7 +846,12 @@ function submitTriggerField(name, key, control, kind, clear, required, quiet) {
     showValidationToasts(resp.validation, { definition: name, area: "Trigger settings", field: key });
     renderDraftPanel();
     hideReview();
-    if (state.selected === name) refreshDetail();
+    if (state.selected === name) {
+      var shown = kind === "condition-tree" ? document.getElementById("trigger-field-" + key) : null;
+      if (shown && shown._isStored) shown._isStored(value);
+      if (sent !== null) noteStored(control, sent);
+      refreshDetail();
+    }
     if (!quiet && resp.validation && resp.validation.ok && !(resp.validation.warnings > 0)) {
       toast(t("ui.submitTriggerField.savedDraft", { name: name, field: fieldLabel(key) }), "success");
     }
