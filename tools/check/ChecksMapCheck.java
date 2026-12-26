@@ -12,7 +12,8 @@ import java.util.stream.Stream;
 /**
  * M35b: the map of the checks, tools/check/README.md, is generated from the one-line header each check program opens
  * with, and this check fails when a program has no header or when the page is not what the headers say. Refresh the
- * page after changing a header with {@code VC_UPDATE_FIXTURES=1}.
+ * page after changing a header with {@code VC_UPDATE_FIXTURES=1}. It also fails when run.sh or run.ps1 leaves a program
+ * out: a new check that only one's own machine runs would stop every part of CI, as it did for 1.11.0.
  */
 public final class ChecksMapCheck {
    private static int passed;
@@ -180,6 +181,18 @@ public final class ChecksMapCheck {
       String current = Files.exists(readme) ? Files.readString(readme, StandardCharsets.UTF_8).replace("\r\n", "\n") : "";
       check(current.equals(expected), "tools/check/README.md is what the headers say (refresh it with VC_UPDATE_FIXTURES=1 after changing a header)", current.isEmpty() ? "the page does not exist" : "the page differs");
       check(pure.size() + runtime.size() + web.size() + tools.size() == programs - withoutHeader.size(), "every program is on the page exactly once", "");
+
+      for (String script : List.of("run.sh", "run.ps1")) {
+         StringBuilder commands = new StringBuilder();
+         for (String line : Files.readString(dir.resolve(script), StandardCharsets.UTF_8).split("\\R")) {
+            if (!line.trim().startsWith("#")) {
+               commands.append(line).append('\n');
+            }
+         }
+         List<String> leftOut = Stream.of(pure, runtime, web).flatMap(List::stream).map(program -> program.file().replaceFirst("\\.java$", ""))
+            .filter(name -> !Pattern.compile("(?<![\\w-])" + Pattern.quote(name) + "(?![\\w-])").matcher(commands).find()).toList();
+         check(leftOut.isEmpty(), script + " runs every one of them", leftOut);
+      }
 
       System.out.println("\nChecksMapCheck: " + passed + " passed, " + failed + " failed");
       if (failed > 0) {
