@@ -138,6 +138,8 @@ async function run(id, port) {
     say(now.now >= 0 && now.steps.length > now.done && now.stop === stopWord && now.of === "/welcomedemo" && now.inside, "it plays at once, and the page shows how far it is", now);
     say((await hook("calls")).calls.join() === "show commands/welcomedemo to Alex", "for the one who is signed in");
     await picture("playing");
+    // pressed within the server's short pause, however long the picture took
+    await page.evaluate(function () { showReady = nowMs() + 2000; });
     await press("#show-stop");
     now = await until(await words("ui.show.stopped"));
     say(now.stop === again && now.held && now.now === -1 && (await hook("calls")).calls.join() === "stop Alex", "Stop ends it, in the game too", now);
