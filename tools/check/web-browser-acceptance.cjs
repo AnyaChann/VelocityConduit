@@ -148,10 +148,10 @@ waitForServer(function () { (async () => {
   await page.locator('#preview-fold > summary').click();
   check(await page.locator('#preview-fold .sim-step').count() >= 1, 'the Preview lists what the player gets, one row per step');
   check(await page.locator('#preview-fold .sim-rendered').first().isVisible() && !(await page.locator('#preview-fold .sim-raw').first().isVisible()), 'the Preview shows rendered text by default');
-  await page.locator('#preview-fold .preview-sim-toggle button:text-is("Raw")').click();
+  await page.locator('#preview-fold .preview-sim-toggle button:has-text("Raw")').click();
   check(await page.locator('#preview-fold .sim-raw').first().isVisible() && !(await page.locator('#preview-fold .sim-rendered').first().isVisible()), 'Raw shows the exact configured text');
-  check(await page.locator('#preview-fold .preview-sim-toggle button:text-is("Raw")').getAttribute('aria-pressed') === 'true', 'the chosen display is exposed as a pressed state');
-  await page.locator('#preview-fold .preview-sim-toggle button:text-is("Rendered")').click();
+  check(await page.locator('#preview-fold .preview-sim-toggle button:has-text("Raw")').getAttribute('aria-pressed') === 'true', 'the chosen display is exposed as a pressed state');
+  await page.locator('#preview-fold .preview-sim-toggle button:has-text("Rendered")').click();
   await page.locator('#preview-fold > summary').click();
   check(await page.locator('#trigger-settings #trigger-field-then').count() === 0, 'the then-trigger setting is not mixed into the run conditions');
   check(await page.locator('#trigger-settings button:text-is("Save"), #trigger-settings button:has-text("Save events")').count() === 0, 'settings have no per-field Save buttons');

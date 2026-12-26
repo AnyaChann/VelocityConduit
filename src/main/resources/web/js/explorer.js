@@ -62,6 +62,10 @@ function explorerActionIcon(name) {
     // M38b: a bookmark, as the box already means Backups
     preset: ["M6 3h12v18l-6-4.5L6 21z"],
     maximize: ["M4 4h16v16H4z", "M4 9h16"],
+    // M40d: the switches between two views of one thing: a form's fields, text as a player sees it, and code
+    form: ["M4 4h16v6H4z", "M4 14h16v6H4z"],
+    eye: ["M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"],
+    code: ["M8 6l-6 6 6 6", "M16 6l6 6-6 6"],
     // M36: the menu behind a definition's "more" button (three dots)
     more: ["M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"]
   };

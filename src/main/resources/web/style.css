@@ -2608,6 +2608,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .preview-sim-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 10px; font-size: 12.5px; }
 .preview-sim-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-md); overflow: hidden; }
 .preview-sim-toggle .link { min-height: 26px; padding: 0 12px; border: 0; border-radius: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.preview-sim-toggle .btn-icon svg { width: 14px; height: 14px; }
 .preview-sim-toggle .link + .link { border-left: 1px solid var(--line-strong); }
 .preview-sim-toggle .link[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .preview-sim-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }

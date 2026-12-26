@@ -499,8 +499,8 @@ function showDetailTab(key, chosen) {
 function doesViews() {
   return el("div", { id: "does-views", class: "does-views" }, [
     el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.detailTabs.view") }, [
-      el("button", { type: "button", id: "does-view-form", class: "link", text: t("ui.detailTabs.form"), onclick: function () { showDoesView(false, true); } }),
-      el("button", { type: "button", id: "does-view-yaml", class: "link", text: t("ui.detailTabs.yaml"), onclick: function () { showDoesView(true, true); } })
+      withIcon(el("button", { type: "button", id: "does-view-form", class: "link", text: t("ui.detailTabs.form"), onclick: function () { showDoesView(false, true); } }), "form"),
+      withIcon(el("button", { type: "button", id: "does-view-yaml", class: "link", text: t("ui.detailTabs.yaml"), onclick: function () { showDoesView(true, true); } }), "code")
     ])
   ]);
 }

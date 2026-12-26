@@ -36,10 +36,10 @@ function actionPreviewFromList(alist) {
   if (anyRendered) {
     var group = el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.actionPreviewFromList.textDisplay") });
     [[t("ui.preview.rendered"), false], [t("ui.preview.raw"), true]].forEach(function (option) {
-      var button = el("button", {
+      var button = withIcon(el("button", {
         type: "button", class: "link", text: option[0],
         "aria-pressed": String(!!state.previewRaw === option[1])
-      });
+      }), option[1] ? "code" : "eye");
       button.addEventListener("click", function () {
         state.previewRaw = option[1];
         wrap.classList.toggle("show-raw", option[1]);

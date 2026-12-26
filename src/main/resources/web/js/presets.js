@@ -389,7 +389,7 @@ function openPresets(upload, job) {
       var scroll = made.scrollTop, held = document.activeElement && made.contains(document.activeElement) ? document.activeElement.id : "";
       made.textContent = "";
       made.appendChild(el("div", { class: "ps-result-head" }, [el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.presets.view") }, ["preview", "yaml"].map(function (id) {
-        return el("button", { type: "button", class: "link", id: "preset-view-" + id, "aria-pressed": String(view === id), text: t(id === "yaml" ? "ui.presets.yaml" : "ui.presets.preview"), onclick: function () { view = id; draw(); } });
+        return withIcon(el("button", { type: "button", class: "link", id: "preset-view-" + id, "aria-pressed": String(view === id), text: t(id === "yaml" ? "ui.presets.yaml" : "ui.presets.preview"), onclick: function () { view = id; draw(); } }), id === "yaml" ? "code" : "eye");
       }))]));
       if (view === "yaml") made.appendChild(yamlBox("preset-yaml", result.yaml));
       else result.definitions.forEach(function (d) { made.appendChild(definition(d)); });
