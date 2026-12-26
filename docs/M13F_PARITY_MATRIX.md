@@ -98,6 +98,7 @@ changed after the question is refused instead of replaced.
 | See it in game (M40b): the part of a definition that can be seen, for one player, nothing else done | `play <command\|trigger> <name> [subcommand]`, for oneself; from the console `play <command\|trigger> <name> <player> [subcommand]`; **[Show me]** in the definition's screen and the draft's | **Show me** on a definition and after Save: `GET /api/show`, `POST /api/<kind>/<name>/show`, `POST /api/show/stop` (the open draft of it, else as saved; edit permission) | M40ShowCheck, web-show-acceptance |
 | Write a coloured or clickable text without knowing the tags (M40c) | none: chat and console take the text as it is written, tags included | the tools above every field that holds a text players see: colour, style, link, **Insert**, *Change to tags*; `formatted`, `label`, `sample` and `topic` in the forms, `/api/presets` and `/api/reference` | M40TextCheck, text-tools-runtime, web-text-acceptance |
 | Find the optional parts, and read a definition as YAML (M40d) | the definition's screen lists every setting; the YAML of one is what `editor export` writes | **More options** on the page (the empty parts, each with when it is wanted) and the **YAML** tab: `GET /api/<kind>/<name>/yaml` (the open draft of it, else as saved; browse permission) | M40SimpleCheck, web-simple-acceptance |
+| Type a definition anew as YAML (M40d) | not in chat, where a text of several lines cannot be typed; `import <file>` with *Replace* takes one from a file | **Edit** on the **YAML** tab: `POST /api/<kind>/<name>/yaml` (`yaml`, `stamp`) puts it in the draft | M40SimpleCheck, web-simple-acceptance |
 | Keep a definition, or a preset file, as a preset (M38b) | `presets save <id> from command\|trigger <name>` (asks for the servers and permissions it finds), `presets keep <file>` (reads `imports/`) | **Save as preset** on a definition or a file, with the choice of pieces and questions; **Import YAML**; `/api/presets/source`, `save`, `keep`, `own/<id>` (download, delete) | M38bPresetCheck, M30ParityCheck |
 
 Intentional differences: the browser downloads or copies; Chat and the console write a generated file name into the one
@@ -143,7 +144,7 @@ session cannot. The two Chat/console-visible parts, the start reason and the con
 
 ## Not in the matrix on purpose
 
-Rebase, merge, durable undo, several Drafts per actor and arbitrary YAML editing are non-goals (design 17). Configs
+Rebase, merge, durable undo, several Drafts per actor and editing a whole YAML file as text are non-goals (design 17). Configs
 (`ConfigDraft`) is Weditor-only by design and does not use these registries.
 
 Weditor-only by design as well: the Wiki and the floating Wiki (M13, M29; Chat links to it instead), the light and dark

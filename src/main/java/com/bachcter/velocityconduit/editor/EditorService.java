@@ -170,8 +170,7 @@ public final class EditorService {
 
    /** The whole file as a save of this draft writes it: what was not edited keeps its own lines and comments. */
    static String textToSave(DraftSession session) {
-      String serialized = session.document().dump();
-      return YamlSourcePatcher.preserveScalarEdits(session.originalSourceText(), serialized).orElse(serialized);
+      return session.textToSave();
    }
 
    /** M30: a saved definition's file, read as it is on disk; nothing is opened or written. */

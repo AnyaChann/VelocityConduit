@@ -92,7 +92,7 @@ window.addEventListener("pagehide", function () { tabsSend("bye"); });
 // committed value changed in the meantime is not restored but kept for copying (the per-field baseline rule).
 var RECOVERY_KEY = "velocityconduit:m15-recovery:v1";
 var RECOVERY_LIMITS = { scopes: 5, fields: 40, value: 16384, total: 131072, ttlMs: 4 * 60 * 60 * 1000, debounceMs: 400, label: 80 };
-var RECOVERY_HOSTS = ["command-form", "trigger-settings", "trigger-after", "nested-steps", "nested-subcommands", "action-fields"];
+var RECOVERY_HOSTS = ["command-form", "trigger-settings", "trigger-after", "nested-steps", "nested-subcommands", "action-fields", "yaml-editor"];
 var RECOVERY_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 var RECOVERY_SLOTS = { actions: true, on_failure: true, on_error: true };
 var recoveryTimer = null;
@@ -457,6 +457,12 @@ function prepareRecoveredActionForm(action) {
 function applyRecoveredItem(item, offer) {
   if (item.host === "configs") return applyRecoveredConfig(item);
   var root = document.getElementById(item.host);
+  if (!root && item.host === "yaml-editor") { // its tab is opened, and the field with it
+    showDetailTab("yaml", true);
+    var edit = document.getElementById("yaml-edit");
+    if (edit) edit.click();
+    return "wait";
+  }
   if (!root) return "wait";
   var control = findControlIn(root, item.id);
   if (!control) return "wait";

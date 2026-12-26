@@ -92,7 +92,7 @@ function loadDetail(item) {
   }
   prefetched = Object.create(null);
   var companions = wanted.map(function (url) { return prefetchGet(url).then(null, function () { return null; }); });
-  api(base).then(function (body) {
+  return api(base).then(function (body) {
     if (seq !== state.detailSeq) return null;
     // Wait briefly for the companions so everything appears together; a slow one is picked up by its own editor.
     var grace = new Promise(function (resolve) { setTimeout(resolve, 1500); });

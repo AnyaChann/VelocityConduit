@@ -1617,6 +1617,8 @@ const SHOW_TRIGGERS = `triggers:
         message: "sm next"
 `;
 
+const TYPED_TRIGGERS = SHOW_TRIGGERS.replace('"sm next"', '"sm next, typed" # by hand');
+
 async function showScenario(plugin, procs) {
   let chromium;
   try {
@@ -1723,6 +1725,26 @@ async function showScenario(plugin, procs) {
         check(others() === whole(guest), 'a message with a blend is read in the game with the name filled in', written);
         check(/example\.com\/\?a=1&b=2/.test(hello) && new Set(hello.match(/#[0-9a-f]{6}/gi)).size > 8, 'in its colours, and the address of its link is whole', hello.slice(0, 1200));
         await page.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }));
+
+        // the same page, typing: one definition as YAML, saved, and the proxy runs what was typed
+        await page.reload();
+        await page.waitForSelector('#definition-show'); // it opens again where it was
+        await page.evaluate(() => { navShowDefinitions('triggers', 'sm-next'); loadList(); });
+        await page.waitForFunction(() => state.detail && state.detail.name === 'sm-next');
+        await page.click('#detail-tab-yaml');
+        await page.click('#yaml-edit');
+        const lines = await page.inputValue('#yaml-text');
+        await page.fill('#yaml-text', lines.replace('"sm next"', '"sm next, typed" # by hand'));
+        await page.click('#yaml-put');
+        await page.click('.draft-save:not([disabled])');
+        await waitUntil(() => fs.readFileSync(file, 'utf8') !== SHOW_TRIGGERS, 15000);
+        check(fs.readFileSync(file, 'utf8') === TYPED_TRIGGERS, 'what was typed as YAML is in the file, comment and all, and nothing else moved', fs.readFileSync(file, 'utf8').slice(-300));
+        await sleep(1500);
+        others();
+        const typed = chat.length;
+        bot.chat('/velocityconduit editor play trigger sm-next');
+        await sleep(2000);
+        check(chat.slice(typed).includes('sm next, typed'), 'and the proxy runs it', JSON.stringify(chat.slice(typed)));
         check(!faults.length, 'no script errors', faults.join('; '));
       } });
     } });
@@ -1734,7 +1756,7 @@ async function showScenario(plugin, procs) {
   check(!/-> arena|connected.*arena/i.test(log), 'nobody was sent to the other server', linesAbout(log, /arena/));
   const history = await consoleCommand(proxy, 'velocityconduit history');
   check(!/ran sm-/.test(history) && !/Loaded plugins|Plugins \(/i.test(log), 'no run is in the history, and the console command did not run', history);
-  check(fs.readFileSync(file, 'utf8') === SHOW_TRIGGERS, 'the file is as it was');
+  check(fs.readFileSync(file, 'utf8') === TYPED_TRIGGERS, 'showing changed nothing in the file');
 
   // "once" is not used up: with the condition away, the next join is the first
   fs.writeFileSync(file, SHOW_TRIGGERS.replace(/ {4}conditions:\n.*\n/, '').replace(/ {6}- type: connect\n.*\n/, ''));

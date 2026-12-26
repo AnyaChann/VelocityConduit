@@ -1256,7 +1256,7 @@ function rawApi(path, options) {
 // 409 REVISION_CONFLICT when the Draft changed elsewhere (Chat, another tab) and 409 DRAFT_SWITCH_REQUIRED when a
 // different target holds unsaved edits; in both cases nothing was applied. Guarded requests run one at a time so each
 // one sends the revision produced by the previous response instead of racing it.
-var GUARDED_ROUTE = /^\/api\/(commands|triggers)\/([^\/?#]+)\/(?:form|field|actions|trigger|steps|subcommands)(?:[?#].*)?$/;
+var GUARDED_ROUTE = /^\/api\/(commands|triggers)\/([^\/?#]+)\/(?:form|field|actions|trigger|steps|subcommands|yaml)(?:[?#].*)?$/;
 var guardedQueue = Promise.resolve();
 
 function safeDecode(text) {

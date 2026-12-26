@@ -1,6 +1,8 @@
 "use strict";
 // M40d: a definition of the local mock (mock-server.js) as YAML, for the YAML tab, in the shape of
-// DefinitionRoutes.handleSource. Development only: the build leaves this file out of the JAR.
+// DefinitionRoutes.handleSource, and what is typed there, in the shape of handleSourceEdit. Typed text is read with
+// tools/check/example-yaml.cjs, which knows less of YAML than the plugin does, and only the commonest slips are told apart.
+// Development only: the build leaves this file out of the JAR.
 
 var LISTS = ["aliases"];
 var TRIGGER_KEYS = ["from", "to", "every", "start", "scope", "at", "days", "timezone", "commands", "cancel", "arguments", "pack_status", "external",
@@ -55,9 +57,43 @@ function dump(value, pad) {
   }).join("");
 }
 
-module.exports = function (kind, name, entry, fromDraft) {
-  var one = {}, all = {};
+exports.show = function (kind, name, entry, fromDraft, editor) {
+  var one = {}, all = {}, now = "";
   one[name] = rawOf(kind, entry);
   all[kind] = one;
-  return { file: entry.file, yaml: dump(all, ""), comments: true, fromDraft: fromDraft };
+  now = dump(all, "");
+  // typed text stays as it was typed until something else changes the definition
+  var typed = entry.typed && entry.typed.means === now ? entry.typed.text : null;
+  var yaml = typed === null ? now : typed;
+  return { file: entry.file, yaml: yaml, comments: true, fromDraft: fromDraft, editable: editor, stamp: require("crypto").createHash("sha256").update(yaml).digest("hex").slice(0, 16) };
+};
+
+// {value} or {line, key, params} of the refusal
+exports.read = function (kind, name, text) {
+  var lines = String(text).replace(/\r\n?/g, "\n").split("\n"), block = -1;
+  function no(line, key, params) { return { line: line, key: "diag.yamlEdit." + key, params: params || {} }; }
+  for (var i = 0; i < lines.length; i++) {
+    var indent = /^ */.exec(lines[i])[0].length;
+    if (block >= 0 && (indent > block || !lines[i].trim())) continue;
+    block = -1;
+    if (/^ *\t/.test(lines[i])) return no(i + 1, "tab");
+    if (/^\s*(#|$)/.test(lines[i])) continue;
+    if (/: +[^\s"'#\[{][^#]*: /.test(lines[i])) return no(i + 1, "colon");
+    if (/: +[@%`]/.test(lines[i])) return no(i + 1, "sign");
+    if (/[|>][+-]?\s*$/.test(lines[i])) block = indent;
+  }
+  var first = lines.findIndex(function (line) { return !/^\s*(#|$)/.test(line); });
+  if (first < 0 || lines[first].trim() !== kind + ":") return no(first < 0 ? 1 : first + 1, "firstLine", { wrapper: kind, name: name });
+  var read;
+  try { read = require("path").join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs"); read = require(read).parseExampleYaml(lines.join("\n")); }
+  catch (error) {
+    var at = /(\d+)/.exec(error.message);
+    return /quote/.test(error.message) ? no(at ? Number(at[1]) : 0, "quote") : /indentation|key: value/.test(error.message) ? no(at ? Number(at[1]) : 0, "indent") : no(at ? Number(at[1]) : 0, "unreadable", { detail: error.message });
+  }
+  var names = Object.keys(read[kind] || {}), other = names.filter(function (key) { return key !== name; })[0];
+  var where = other === undefined ? first + 2 : lines.findIndex(function (line) { return line.trim().indexOf(other + ":") === 0; }) + 1;
+  if (names.indexOf(name) < 0) return no(where, "sameName", { name: name });
+  if (names.length > 1 || Object.keys(read).length > 1) return no(where, "onlyThis", { name: name, wrapper: kind });
+  if (!read[kind][name] || typeof read[kind][name] !== "object") return no(first + 2, "noFields", { name: name });
+  return { value: read[kind][name] };
 };

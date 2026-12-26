@@ -48,6 +48,11 @@ public final class DraftDiff {
 
    private static final Text EMPTY = Text.raw("");
 
+   /** M40d: typed text that changes no value: its comments, or the way it is written. */
+   static Diff layoutOnly(String name) {
+      return new Diff(List.of(new Change(Kind.CHANGED, name, Text.of("diag.yamlEdit.layoutBefore"), Text.of("diag.yamlEdit.layoutAfter"))));
+   }
+
    /** The ordered list of changes and the counts, so a summary can be shown without re-walking. */
    public record Diff(List<Change> changes) {
       public Diff {

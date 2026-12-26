@@ -4,7 +4,7 @@
 // Chromium against the dev mock server. Covers M40d: a command or a trigger shows the parts it uses, the empty ones wait under
 // More options with a line that says when they are wanted; one that holds a value, unsaved text or an error is never out
 // of sight; what is brought out stays for the visit; "Always show every part"; and the YAML tab, of what is saved and of the
-// open draft. At a laptop's 150% scale, on a wide screen, on a phone and on a very small one with a wide font, in both
+// open draft, and typing there: the keys, slips with their line, and that no text is lost. At a laptop's 150% scale, on a wide screen, on a phone and on a very small one with a wide font, in both
 // languages and themes.
 //
 // Needs `playwright` (with a Chromium); `axe-core` is used when present. Found through NODE_PATH or node_modules. When
@@ -297,6 +297,145 @@ async function run(id, port) {
     await page.waitForSelector("#definition-yaml");
     say(true, "the next look asks again");
 
+    // ---- typing it ----
+    // The coloured text and the field over it wrap alike: their heights are the same whatever is in them.
+    function layers() {
+      return page.evaluate(function () {
+        var area = document.getElementById("yaml-text"), paint = document.querySelector(".yaml-paint"), lines = paint.children;
+        area.style.height = "0"; area.style.minHeight = "0";
+        var tall = area.scrollHeight, box = paint.getBoundingClientRect(), last = lines[lines.length - 1].getBoundingClientRect();
+        area.style.height = ""; area.style.minHeight = "";
+        return { same: Array.from(lines, function (line) { return line.textContent; }).join("") === area.value + "\n", field: tall, paint: Math.round(last.bottom - box.top + 14), wide: area.clientWidth === paint.clientWidth };
+      });
+    }
+    async function typing(name) {
+      await open("commands", name);
+      if (!await page.locator("#detail-panel-yaml").isVisible()) await press("#detail-tab-yaml");
+      await page.waitForSelector("#yaml-edit");
+      await press("#yaml-edit");
+    }
+    var text = function () { return page.inputValue("#yaml-text"); };
+    var caret = function (after) { return page.evaluate(function (after) { var a = document.getElementById("yaml-text"), at = a.value.indexOf(after) + after.length; a.focus(); a.setSelectionRange(at, at); }, after); };
+    await discard(); // the draft of another one would ask first, as with a form
+    await typing("broadcast");
+    var was = await text();
+    say(await focus() === "yaml-text" && /^commands:\n  broadcast:\n/.test(was) && await page.locator("#yaml-hint").textContent() === await words("ui.yaml.typing", { name: "broadcast" }), "Edit opens the same text to type in", was);
+    bad = await faults("#detail-panel-yaml", true);
+    say(!bad.length, "it fits, and the accessibility rules hold", bad);
+    await picture("typing");
+    await press("#yaml-cancel");
+    say(await focus() === "yaml-edit" && await page.locator("#definition-yaml").count() === 1, "Cancel goes back without a question when nothing was typed", await focus());
+    await press("#yaml-edit");
+    await caret("command: /broadcast");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("aliases: [bc]");
+    say((await text()).indexOf("    command: /broadcast\n    aliases: [bc]\n") > 0, "a new line stands under the one before", await text());
+    await caret("actions:");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- type: delay");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("delay: 1s");
+    say((await text()).indexOf("    actions:\n      - type: delay\n        delay: 1s\n") > 0, "and further in after a key and in a list", await text());
+    await page.keyboard.press("Shift+Tab");
+    say((await text()).indexOf("\n      delay: 1s\n") > 0, "Shift+Tab moves the line out");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Tab");
+    say((await text()).indexOf("\n        delay: 1s\n") > 0 && await focus() === "yaml-text", "Tab in", await text());
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Tab");
+    say(/^  commands:\n    broadcast:\n/.test(await text()), "several lines at once");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("ControlOrMeta+z");
+    say(/^  commands:/.test(await text()), "and Undo takes back one step", await text());
+    await page.keyboard.press("ControlOrMeta+z");
+    say(/^commands:\n  broadcast:/.test(await text()), "and the next", await text());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    say(await focus() !== "yaml-text", "Escape, then Tab leaves the text", await focus());
+    await page.fill("#yaml-text", was.replace("    enabled", "    # Xin chào mọi người, đây là một ghi chú rất dài để xem các dòng xuống hàng giống nhau ở cả hai lớp chữ 🎉 https://example.com/" + "rất-dài-".repeat(14) + "\n    note: |\n      be: kind\n\n    enabled"));
+    var both = await layers();
+    say(both.same && both.wide && Math.abs(both.field - both.paint) <= 1, "the colours lie exactly under the text", both);
+    await picture("typing-long");
+
+    await page.fill("#yaml-text", was.replace(/message: "[^"]*"/, "message: note: this"));
+    await press("#yaml-put");
+    await page.waitForSelector(".yaml-line.is-wrong");
+    var said = await page.locator("#yaml-error").textContent(), row = await page.evaluate(function () { return Array.from(document.querySelectorAll(".yaml-line")).findIndex(function (line) { return line.classList.contains("is-wrong"); }) + 1; });
+    say(said === await words("ui.yaml.atLine", { line: row, message: await words("diag.yamlEdit.colon") }) && row === 7 && await page.getAttribute("#yaml-text", "aria-invalid") === "true" && await focus() === "yaml-text", "a slip is said with its line, and the caret is there", [said, row]);
+    bad = await faults("#detail-panel-yaml", true);
+    say(!bad.length, "that fits too", bad);
+    var seen = await page.evaluate(function () { var e = document.getElementById("yaml-error").getBoundingClientRect(), b = document.getElementById("yaml-put").getBoundingClientRect(), top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [e.top > 0, b.bottom <= innerHeight, !!top && !!top.closest("#yaml-put")]; });
+    say(seen.every(Boolean), "the message and the buttons are in sight", seen);
+    await picture("typing-wrong");
+    await page.keyboard.type(" ");
+    say(await page.locator("#yaml-error").textContent() === "" && !await page.locator(".yaml-line.is-wrong").count(), "typing on clears it");
+
+    // what is typed is not lost: another draw of the page, a way out, a reload
+    var mine = was.replace("Restart in 5 minutes", "Restart in 9 minutes").replace("    type:", "    # mine\n    type:");
+    await page.fill("#yaml-text", mine);
+    await page.evaluate(function () { return loadDetail({ name: "broadcast" }); });
+    say(await text() === mine, "drawing the definition again keeps the text");
+    await page.evaluate(function () { guardUnsaved(function () { navShowDefinitions("commands", "spawn"); }); });
+    await page.waitForSelector("#confirm-overlay-host");
+    await press("#confirm-overlay-host button.link");
+    say(await text() === mine, "leaving asks first");
+    await press("#yaml-cancel");
+    await page.waitForSelector("#confirm-overlay-host");
+    await press("#confirm-overlay-host button.link");
+    say(await text() === mine, "and so does Cancel");
+    await page.waitForTimeout(600);
+    page.once("dialog", function (dialog) { dialog.accept(); });
+    await page.reload();
+    await page.waitForSelector("#recovery-restore");
+    await press("#recovery-restore");
+    await page.waitForFunction(function (mine) { var a = document.getElementById("yaml-text"); return a && a.value === mine; }, mine);
+    say(true, "a reload offers it again");
+    await page.focus("#yaml-text");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await page.waitForFunction(function () { var box = document.getElementById("definition-yaml"); return box && /9 minutes/.test(box.textContent); });
+    say(await page.locator("#definition-yaml").textContent() === mine.trim() && await page.locator("#yaml-hint").textContent() === await words("ui.yaml.draft", { file: "commands/broadcast.yml" }), "it goes into the draft as it was typed", await page.locator("#definition-yaml").textContent());
+    await page.waitForFunction(function () { return !document.getElementById("draft-panel").classList.contains("hidden") && !state.busy; });
+    say(!await page.evaluate(function () { return hasUnsavedInput(); }), "and nothing is left unsaved in the page");
+    await press("#detail-tab-does");
+    say(/9 minutes/.test(await page.locator("#detail-panel-does").textContent()), "the form shows it as well");
+
+    // somebody else, or another tab, was faster
+    await press("#detail-tab-yaml");
+    await page.waitForSelector("#yaml-edit");
+    await press("#yaml-edit");
+    await page.evaluate(function () { return api("/api/commands/broadcast/field", { method: "POST", body: { field: "command", value: "/broadcast [text]" } }); });
+    await page.fill("#yaml-text", mine.replace("9 minutes", "1 minute"));
+    await press("#yaml-put");
+    await page.waitForFunction(function () { return document.getElementById("yaml-error").textContent; });
+    say(await page.locator("#yaml-error").textContent() === await words("diag.yamlEdit.changed") && /1 minute/.test(await text()), "typed over an older text it is refused, and stays to be copied", await page.locator("#yaml-error").textContent());
+    await press("#yaml-cancel");
+    await page.waitForSelector("#confirm-overlay-host");
+    await press("#confirm-overlay-host button.primary");
+    await page.waitForSelector("#definition-yaml");
+
+    // a long one stays quick to type in
+    var pace = await page.evaluate(async function (big) {
+      yamlTyping = null;
+      var panel = document.getElementById("detail-panel-yaml");
+      yamlTyping = { owner: yamlOwner(), got: { yaml: big, stamp: "" }, text: big };
+      drawYamlEditor(panel);
+      var area = document.getElementById("yaml-text"), worst = 0;
+      area.focus();
+      for (var i = 0; i < 12; i++) {
+        area.setSelectionRange(9000, 9000);
+        var from = performance.now();
+        document.execCommand("insertText", false, "x");
+        panel.getBoundingClientRect().height;
+        worst = Math.max(worst, performance.now() - from);
+      }
+      var count = document.querySelectorAll(".yaml-line").length;
+      area.value = big;
+      forgetYamlTyping(); discardUnsavedInputs(panel); panel.textContent = ""; syncYaml();
+      return { worst: Math.round(worst), lines: count };
+    }, "commands:\n  broadcast:\n    actions:\n" + "      - type: message\n        message: hello there\n".repeat(500));
+    say(pace.worst < 120 && pace.lines === 1004, "a thousand lines stay quick to type in", pace);
+    await discard();
+
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
@@ -306,7 +445,7 @@ async function run(id, port) {
     say(!await viewer.locator("#stage-more").count(), "somebody who may only look is offered nothing to add");
     await viewer.click("#detail-tab-yaml");
     await viewer.waitForSelector("#definition-yaml");
-    say(/after-welcome/.test(await viewer.locator("#definition-yaml").textContent()), "and can read the YAML");
+    say(/after-welcome/.test(await viewer.locator("#definition-yaml").textContent()) && !await viewer.locator("#yaml-edit").count(), "and can read the YAML, not type in it");
     await viewer.close();
   } catch (e) {
     if (pictures) await page.screenshot({ path: path.join(pictures, id + "-stopped.png") }).catch(function () {});

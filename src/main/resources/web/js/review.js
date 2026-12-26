@@ -664,7 +664,7 @@ function askUnsaved(proceed) {
     confirmLabel: t("ui.guardUnsaved.discardContinue"),
     cancelLabel: t("ui.guardUnsaved.keepEditing"),
     danger: true,
-    onConfirm: function () { clearRecoveryScope(recoveryScopeKey()); proceed(); }
+    onConfirm: function () { clearRecoveryScope(recoveryScopeKey()); forgetYamlTyping(); proceed(); }
   });
 }
 

@@ -36,11 +36,15 @@ public final class DraftSession {
    private final UUID id = UUID.randomUUID();
    private final UUID admin;
    private final DraftTarget target;
-   private final YamlDocument document;
+   private volatile YamlDocument document;
    private final String baseText;
    private final boolean restored;
    private final int restoredRevision;
    private final String originalSourceText;
+   /** M40d: the file's text as last typed on the YAML tab, in the person's own layout; null until then. */
+   private String typedText;
+   /** {@link #typedText} as the serializer writes it: while the draft reads the same, that text is saved as it is. */
+   private String typedDump;
    private final String baseFingerprint;
    private final List<EditOp> operations = new ArrayList<>();
    private final Set<UUID> usedTokens = new HashSet<>();
@@ -64,9 +68,12 @@ public final class DraftSession {
     */
    static DraftSession restored(
       UUID admin, DraftTarget target, YamlDocument document, String baseText, String baseFingerprint,
-      String originalSourceText, int revision, long now
-   ) {
-      return new DraftSession(admin, target, document, baseText, baseFingerprint, now, originalSourceText, revision, true);
+      String originalSourceText, String typedText, int revision, long now
+   ) throws Exception {
+      DraftSession session = new DraftSession(admin, target, document, baseText, baseFingerprint, now, originalSourceText, revision, true);
+      session.typedText = typedText;
+      session.typedDump = typedText == null ? null : DraftDocuments.load(typedText).dump();
+      return session;
    }
 
    private DraftSession(
@@ -131,14 +138,14 @@ public final class DraftSession {
    /** A consistent copy of everything the journal stores, taken under the session's monitor. */
    public record Snapshot(
       UUID sessionId, UUID admin, DraftTarget target, String baseFingerprint, String baseText, String originalSourceText,
-      String draftText, int revision, boolean changed, State state
+      String typedText, String draftText, int revision, boolean changed, State state
    ) {
    }
 
    public synchronized Snapshot snapshot() {
       return new Snapshot(
          this.id, this.admin, this.target, this.baseFingerprint, this.baseText, this.originalSourceText,
-         this.document.dump(), this.revision, this.changed(), this.state
+         this.typedText, this.document.dump(), this.revision, this.changed(), this.state
       );
    }
 
@@ -163,12 +170,13 @@ public final class DraftSession {
     * draft; one that did not is released instead of being offered for review and apply.
     */
    public synchronized boolean changed() {
-      if (this.operations.isEmpty() && !this.restored) {
+      if (this.operations.isEmpty() && this.typedText == null && !this.restored) {
          return false;
       }
 
       if (this.changedAtRevision != this.revision) {
-         this.changedAtThatRevision = !this.baseText.equals(this.document.dump());
+         // typed text can differ in nothing but its comments or its layout, and that is a change of the file as well
+         this.changedAtThatRevision = this.typedText != null ? !this.textToSave().equals(this.originalSourceText) : !this.baseText.equals(this.document.dump());
          this.changedAtRevision = this.revision;
       }
 
@@ -253,6 +261,42 @@ public final class DraftSession {
       this.revision++;
       this.cancelToken = UUID.randomUUID();
       this.lastTouch = now;
+      return true;
+   }
+
+   /**
+    * The text a save writes. It keeps the layout of the file, or the one typed on the YAML tab: changed values are put in
+    * place; after a change of structure only the definitions that changed are written anew; the last resort is the whole
+    * document as the serializer writes it.
+    */
+   public synchronized String textToSave() {
+      String layout = this.typedText != null ? this.typedText : this.originalSourceText;
+      String serialized = this.document.dump();
+      // the serializer writes some values otherwise than people do (1.10, 0x1F): what nobody changed stays as it was written
+      if (!layout.isEmpty() && serialized.equals(this.typedText != null ? this.typedDump : this.baseText)) return layout;
+      return YamlSourcePatcher.preserveScalarEdits(layout, serialized)
+         .or(() -> YamlSourcePatcher.preserveDefinitions(layout, serialized, this.target.kind().directory()))
+         .orElse(serialized);
+   }
+
+   /** M40d: whether text of this draft was typed on the YAML tab. */
+   public synchronized boolean typed() {
+      return this.typedText != null;
+   }
+
+   /**
+    * M40d: takes the file's whole new text, in which a person typed one definition anew, as one edit of this draft.
+    * {@code document} is that text as read. Returns whether the draft changed.
+    */
+   synchronized boolean retype(String text, YamlDocument document, long now) {
+      this.lastTouch = now;
+      if (text.equals(this.textToSave())) return false;
+      this.typedText = text;
+      this.typedDump = document.dump();
+      this.document = document;
+      this.state = State.EDITING;
+      this.revision++;
+      this.cancelToken = UUID.randomUUID();
       return true;
    }
 

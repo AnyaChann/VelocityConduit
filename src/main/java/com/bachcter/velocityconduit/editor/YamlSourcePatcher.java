@@ -2,7 +2,9 @@ package com.bachcter.velocityconduit.editor;
 
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.LoadSettings;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.lowlevel.Compose;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.common.FlowStyle;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.common.ScalarStyle;
+import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.nodes.CollectionNode;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.nodes.MappingNode;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.nodes.Node;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.nodes.NodeTuple;
@@ -128,9 +130,7 @@ public final class YamlSourcePatcher {
 
          // Use the last actual content node rather than the enclosing mapping end mark. The latter may point at
          // the next sibling key, which could move comments belonging to that sibling into this definition.
-         int contentEnd = charOffset(originalSource, lastContentEndIndex(definitionMap));
-         if (contentEnd < mapStart || contentEnd > originalSource.length()) return Optional.empty();
-         int insertion = afterLineBreak(originalSource, contentEnd);
+         int insertion = contentEnd(originalSource, definitionMap);
          if (insertion < mapStart || insertion > originalSource.length()) return Optional.empty();
 
          String eol = lineEnding(originalSource);
@@ -160,7 +160,8 @@ public final class YamlSourcePatcher {
    /**
     * M15a: one definition's own source text, comments included, re-indented to sit directly under a wrapper key
     * (two spaces) so it can be placed under {@code commands:} / {@code triggers:}. The slice runs from the contiguous run
-    * of {@code #} lines directly above the definition's key to the end of its last content node. Anchors and aliases,
+    * of {@code #} lines directly above the definition's key to the end of its last content node and the comments under it
+    * that are indented deeper than its key. Anchors and aliases,
     * flow-style mappings that share a line with the key, and anything the final check cannot prove identical refuse
     * with {@link Optional#empty()}; the caller then falls back to a re-serialised copy that has no comments.
     *
@@ -172,40 +173,14 @@ public final class YamlSourcePatcher {
       }
 
       try {
-         Optional<Node> root = compose(originalSource);
-         if (root.isEmpty() || !(root.get() instanceof MappingNode rootMap)) return Optional.empty();
-         MappingNode definitions = definitionsMapping(rootMap, wrapperKey, definitionName);
-         if (definitions == null) return Optional.empty();
-         int index = tupleIndex(definitions, definitionName);
-         if (index < 0) return Optional.empty();
-         NodeTuple tuple = definitions.getValue().get(index);
+         Optional<Located> found = locate(originalSource, wrapperKey, definitionName);
+         if (found.isEmpty()) return Optional.empty();
+         Located at = found.get();
+         NodeTuple tuple = at.tuple();
          Node valueNode = tuple.getValueNode();
-         if (!(valueNode instanceof MappingNode) || hasAnchor(valueNode, new java.util.IdentityHashMap<>(), 0)) return Optional.empty();
-
-         int keyStart = charOffset(originalSource, tuple.getKeyNode().getStartMark().map(mark -> mark.getIndex()).orElse(-1));
-         int keyLine = lineStart(originalSource, keyStart);
-         if (keyStart < 0 || keyLine < 0) return Optional.empty();
-         String indent = originalSource.substring(keyLine, keyStart);
-         if (!indent.matches(" *")) return Optional.empty();
-
-         int contentEnd = charOffset(originalSource, lastContentEndIndex(valueNode));
-         if (contentEnd < keyStart || contentEnd > originalSource.length()) return Optional.empty();
-         int end = afterLineBreak(originalSource, contentEnd);
-         if (end < keyStart || end > originalSource.length()) return Optional.empty();
-
-         // The comment lines directly above the key (no blank line between) belong to the definition.
-         int start = keyLine;
-         while (start > 0) {
-            int previousEnd = start;
-            int previousStart = lineStart(originalSource, previousEnd - (originalSource.charAt(previousEnd - 1) == '\n' && previousEnd > 1 && originalSource.charAt(previousEnd - 2) == '\r' ? 2 : 1));
-            if (previousStart < 0) break;
-            String line = originalSource.substring(previousStart, previousEnd).trim();
-            if (!line.startsWith("#")) break;
-            start = previousStart;
-         }
-
-         String eol = lineEnding(originalSource);
-         String slice = originalSource.substring(start, end);
+         String indent = at.indent();
+         String eol = at.eol();
+         String slice = originalSource.substring(at.start(), at.end());
          StringBuilder body = new StringBuilder();
          int cursor = 0;
          while (cursor < slice.length()) {
@@ -331,10 +306,9 @@ public final class YamlSourcePatcher {
       if (keyStart < 0 || keyLine < 0) return Optional.empty();
       String indent = source.substring(keyLine, keyStart);
       if (!indent.matches(" *")) return Optional.empty();
-      int contentEnd = charOffset(source, lastContentEndIndex(valueNode));
+      int contentEnd = contentEnd(source, valueNode);
       if (contentEnd < keyStart || contentEnd > source.length()) return Optional.empty();
-      int end = afterLineBreak(source, contentEnd);
-      if (end < keyStart || end > source.length()) return Optional.empty();
+      int end = withNotes(source, contentEnd, indent.length());
       int start = keyLine;
       while (start > 0) {
          int previousEnd = start;
@@ -410,6 +384,80 @@ public final class YamlSourcePatcher {
       }
    }
 
+   /**
+    * M40d: the text of a changed file in which only the definitions that differ are written anew; everything else stays
+    * byte for byte as it is in {@code originalSource}. For a change of structure (a field added, an action moved) that
+    * {@link #preserveScalarEdits} cannot place. Empty when a definition was added, removed or renamed, or when the result is
+    * not provably the draft: the caller then uses the normal serializer.
+    */
+   public static Optional<String> preserveDefinitions(String originalSource, String serializedDraft, String wrapperKey) {
+      if (originalSource == null || serializedDraft == null || originalSource.isBlank()) return Optional.empty();
+      try {
+         Optional<Node> before = compose(originalSource);
+         Optional<Node> after = compose(serializedDraft);
+         if (before.isEmpty() || after.isEmpty() || !(before.get() instanceof MappingNode beforeRoot) || !(after.get() instanceof MappingNode afterRoot)) return Optional.empty();
+         MappingNode old = mappingValue(beforeRoot, wrapperKey) instanceof MappingNode wrapped ? wrapped : beforeRoot;
+         MappingNode now = mappingValue(afterRoot, wrapperKey) instanceof MappingNode wrapped ? wrapped : afterRoot;
+         if (old.getValue().size() != now.getValue().size()) return Optional.empty();
+         String text = originalSource;
+         for (int i = 0; i < old.getValue().size(); i++) {
+            if (!(old.getValue().get(i).getKeyNode() instanceof ScalarNode was) || !(now.getValue().get(i).getKeyNode() instanceof ScalarNode is) || !sameScalar(was, is)) return Optional.empty();
+            if (sameTree(old.getValue().get(i).getValueNode(), now.getValue().get(i).getValueNode(), 0)) continue;
+            String name = is.getValue();
+            Optional<String> body = extractDefinition(serializedDraft, wrapperKey, name);
+            String current = text;
+            Optional<String> next = body.flatMap(value -> replaceDefinition(current, wrapperKey, name, value));
+            if (next.isEmpty()) return Optional.empty();
+            text = next.get();
+         }
+         Optional<Node> result = compose(text);
+         return result.isPresent() && sameTree(result.get(), after.get(), 0) ? Optional.of(text) : Optional.empty();
+      } catch (RuntimeException | LinkageError ignored) {
+         return Optional.empty();
+      }
+   }
+
+   /** The offset after the last line of a node's own text. */
+   private static int contentEnd(String source, Node node) {
+      int end = charOffset(source, lastContentEndIndex(node));
+      if (end < 0) return -1;
+      // the end of a text block ("message: |") is marked at the start of what follows it, or within that line's indentation
+      int start = lineStart(source, end);
+      if (start > 0 && start <= end && source.substring(start, end).isBlank()) {
+         int at = start;
+         while (at > 0) { // blank lines at its end belong to the space between two definitions
+            int previous = lineStart(source, at - (source.charAt(at - 1) == '\n' && at > 1 && source.charAt(at - 2) == '\r' ? 2 : 1));
+            if (!source.substring(previous, at).isBlank()) break;
+            at = previous;
+         }
+         return at;
+      }
+      return afterLineBreak(source, end);
+   }
+
+   /** Counts from 1: the last line of a node's own text. */
+   static int lastLine(String source, Node node) {
+      int end = contentEnd(source, node);
+      return (int) source.substring(0, Math.max(0, end)).stripTrailing().chars().filter(sign -> sign == '\n').count() + 1;
+   }
+
+   /** Comments under a definition belong to it when they are indented deeper than its key. */
+   private static int withNotes(String source, int contentEnd, int keyIndent) {
+      int end = contentEnd;
+      int at = contentEnd;
+      while (at < source.length()) {
+         int next = afterLineBreak(source, at);
+         String line = source.substring(at, next);
+         String text = line.stripLeading();
+         if (!text.isEmpty()) {
+            if (!text.startsWith("#") || line.length() - text.length() <= keyIndent) break;
+            end = next;
+         }
+         at = next;
+      }
+      return end;
+   }
+
    private static boolean hasAnchor(Node node, java.util.IdentityHashMap<Node, Boolean> seen, int depth) {
       if (depth > MAX_DEPTH || seen.put(node, Boolean.TRUE) != null) return true;
       if (node.getAnchor().isPresent()) return true;
@@ -426,6 +474,10 @@ public final class YamlSourcePatcher {
    }
 
    private static int lastContentEndIndex(Node node) {
+      // what is written in brackets ends at its bracket, not at its last entry
+      if (node instanceof CollectionNode<?> collection && collection.getFlowStyle() == FlowStyle.FLOW) {
+         return node.getEndMark().map(mark -> mark.getIndex()).orElse(-1);
+      }
       if (node instanceof MappingNode mapping && !mapping.getValue().isEmpty()) {
          return lastContentEndIndex(mapping.getValue().get(mapping.getValue().size() - 1).getValueNode());
       }

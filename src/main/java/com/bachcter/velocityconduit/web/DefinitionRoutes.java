@@ -452,6 +452,11 @@ final class DefinitionRoutes {
 
       // M40d: the definition as YAML, for the tab beside the form
       if (action.equals("yaml")) {
+         if (method.equals("POST")) {
+            this.handleSourceEdit(exchange, actor, kind, name);
+            return;
+         }
+
          this.owner.requireMethod(exchange, method, "GET");
          this.handleSource(exchange, actor, kind, name);
          return;
@@ -580,7 +585,46 @@ final class DefinitionRoutes {
       out.put("yaml", source.yaml());
       out.put("comments", source.comments());
       out.put("fromDraft", source.fromDraft());
+      out.put("editable", source.editable());
+      out.put("stamp", source.stamp());
       this.owner.send(exchange, 200, out, null);
+   }
+
+   /**
+    * M40d: {@code POST /api/<kind>/<name>/yaml} with {@code yaml} and the {@code stamp} of the text it was typed over: into
+    * the person's draft. 422 with the {@code line} (0 when it is on none) for a text that cannot be taken, 409 when somebody
+    * changed the definition in between.
+    */
+   private void handleSourceEdit(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
+      Map<String, Object> body = this.owner.objectBody(exchange);
+      if (!(body.get("yaml") instanceof String yaml)) {
+         this.owner.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.invalidRequestBody"));
+         return;
+      }
+
+      EditorBrowser.Operation operation;
+      try {
+         operation = this.owner.browser.editSource(actor, kind, name, yaml, WebServer.string(body.get("stamp")));
+      } catch (EditorBrowser.SourceChangedException e) {
+         Map<String, Object> out = WebViews.failure(e.text());
+         out.put("code", "SOURCE_CHANGED");
+         this.owner.send(exchange, 409, out, null);
+         return;
+      } catch (EditorBrowser.DraftSwitchRequiredException e) {
+         throw e;
+      } catch (EditorBrowser.EditorOperationException e) {
+         Map<String, Object> out = WebViews.failure(e.text());
+         out.put("line", EditorBrowser.refusedLine(e));
+         this.owner.send(exchange, 422, out, null);
+         return;
+      } catch (RuntimeException | IOException e) {
+         throw e;
+      } catch (Exception e) {
+         this.owner.error(exchange, 422, com.bachcter.velocityconduit.i18n.Text.of("diag.export.cannotShow", "name", name));
+         return;
+      }
+
+      this.owner.send(exchange, 200, this.draftValidation(actor, operation.validation()), null);
    }
 
    /** M34d: {@code POST /api/<kind>/<name>/rename} (body {@code to}) and {@code /delete}: a draft that moves or removes the definition. */

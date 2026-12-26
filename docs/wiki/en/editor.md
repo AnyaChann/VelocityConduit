@@ -64,7 +64,7 @@ The **⋯** menu of one of your presets downloads or deletes it. Deleting or rep
 | **Try it** | A [dry run](#dry-run) for a player you describe. |
 | **Recent runs** | For a trigger: [what happened to it lately](#recent-runs). |
 | **Links** | The definitions it starts; for a trigger also those that start it, with a map of the whole chain. See [Trigger chains](chains). |
-| **YAML** | The same definition as text, the way [its file](#yaml) holds it. |
+| **YAML** | The same definition as text, to read, copy and [edit](#yaml). |
 
 A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the top then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
 
@@ -82,7 +82,15 @@ A page shows the parts that a definition uses. Those that are optional and empty
 
 ### YAML
 
-The **YAML** tab shows the definition with its comments, and with the changes of your draft before you save them. **Copy** takes all of it. The tab is for reading: to edit the text, change the file and run `/vc reload`.
+The **YAML** tab shows the definition with its comments, and with the changes of your draft before you save them. **Copy** takes all of it.
+
+**Edit** lets you type it. **Put in the draft** checks the text and adds it to your draft, and the form shows it as well. Nothing is saved until you save the draft, as with every other change.
+
+- Your comments and your way of writing are kept. The rest of the file is not touched.
+- A mistake is shown with its line, and your text stays. Often it is a text with a colon or a sign such as `%` or `@` at its start: put that text in quotes.
+- Keep the first line (`commands:` or `triggers:`) and the name under it. To rename, use the **⋯** menu.
+- **Tab** and **Shift+Tab** move lines in and out. **Ctrl+Enter** puts the text in the draft. To leave the text with the keyboard, press **Escape**, then **Tab**.
+- A definition that uses YAML anchors (`&name`, `*name`) has no **Edit** button: change it in its file and run `/vc reload`.
 
 ## A command
 

@@ -203,7 +203,8 @@ public final class DraftJournal implements DraftSessionManager.Journal {
 
    private void write(DraftSession.Snapshot snapshot) throws IOException {
       if (snapshot.baseText().length() > MAX_TEXT_CHARS || snapshot.draftText().length() > MAX_TEXT_CHARS
-         || snapshot.originalSourceText().length() > MAX_TEXT_CHARS) {
+         || snapshot.originalSourceText().length() > MAX_TEXT_CHARS
+         || snapshot.typedText() != null && snapshot.typedText().length() > MAX_TEXT_CHARS) {
          throw new IOException("draft too large");
       }
 
@@ -224,6 +225,9 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       json.addProperty("base", snapshot.baseText());
       json.addProperty("original", snapshot.originalSourceText());
       json.addProperty("draft", snapshot.draftText());
+      if (snapshot.typedText() != null) {
+         json.addProperty("typed", snapshot.typedText());
+      }
       String text = GSON.toJson(json);
       if (text.length() > MAX_CHARS) {
          throw new IOException("draft too large");
@@ -264,7 +268,9 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       String base = json.get("base").getAsString();
       String original = json.get("original").getAsString();
       String draft = json.get("draft").getAsString();
-      if (base.length() > MAX_TEXT_CHARS || original.length() > MAX_TEXT_CHARS || draft.length() > MAX_TEXT_CHARS) {
+      String typed = json.has("typed") ? json.get("typed").getAsString() : null;
+      if (base.length() > MAX_TEXT_CHARS || original.length() > MAX_TEXT_CHARS || draft.length() > MAX_TEXT_CHARS
+         || typed != null && typed.length() > MAX_TEXT_CHARS) {
          return null;
       }
 
@@ -277,7 +283,7 @@ public final class DraftJournal implements DraftSessionManager.Journal {
       YamlDocument document = DraftDocuments.load(draft);
       DraftTarget target = new DraftTarget(kind, name, source, json.get("manual").getAsBoolean(), json.get("editorManaged").getAsBoolean());
       // The idle clock starts now, on the manager's own clock: a restored draft gets a full idle window to be picked up.
-      return DraftSession.restored(admin, target, document, base, fingerprint, original, revision, this.sessions.now());
+      return DraftSession.restored(admin, target, document, base, fingerprint, original, typed, revision, this.sessions.now());
    }
 
    /** Deletes the entries of all other slots. Returns whether that worked. */

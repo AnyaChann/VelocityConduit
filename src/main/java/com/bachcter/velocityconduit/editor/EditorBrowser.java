@@ -14,6 +14,7 @@ import com.bachcter.velocityconduit.util.CommandValidator;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
+import dev.dejvokep.boostedyaml.route.Route;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -637,8 +638,25 @@ public final class EditorBrowser {
     * @param file      the file it is in, such as {@code triggers/on-join.yml}
     * @param comments  false when its comments had to be left out (an anchor, or a definition written on one line)
     * @param fromDraft whether this is the person's open draft: what the file holds once it is saved
+    * @param editable  whether this person can type it anew here
     */
-   public record Source(String file, String yaml, boolean comments, boolean fromDraft) {
+   public record Source(String file, String yaml, boolean comments, boolean fromDraft, boolean editable) {
+      /** Says which text somebody read, so that typing over a newer one is refused. */
+      public String stamp() {
+         return ManagedFileWriter.sha256(this.yaml.getBytes(java.nio.charset.StandardCharsets.UTF_8)).substring(0, 16);
+      }
+   }
+
+   /** M40d: the line of the typed text a refusal of {@link #editSource} is about, from 1; 0 when it is about none. */
+   public static int refusedLine(EditorOperationException refusal) {
+      return refusal instanceof TypedSource.Refused typed ? typed.line() : 0;
+   }
+
+   /** M40d: the text that was typed over is not the text that is there now. Nothing was taken. */
+   public static final class SourceChangedException extends EditorOperationException {
+      SourceChangedException() {
+         super(com.bachcter.velocityconduit.i18n.Text.of("diag.yamlEdit.changed"));
+      }
    }
 
    /** M40d: a definition as YAML: from the person's open draft of it when there is one, else as saved. Nothing is opened. */
@@ -656,7 +674,60 @@ public final class EditorBrowser {
          : this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file()))).text();
       ExportService.Body body = ExportService.bodyOf(kind, draft ? session.target().name() : entry.name(), text);
       String yaml = kind.directory() + ":\n" + body.text().replace("\r\n", "\n");
-      return new Source(entry.file(), yaml, body.commentsKept(), draft);
+      return new Source(entry.file(), yaml, body.commentsKept(), draft, body.commentsKept() && this.editorWritable(entry, actor));
+   }
+
+   /**
+    * M40d: takes a definition as a person typed it on the YAML tab, as one edit of their draft. Only its own lines change;
+    * the rest of the file stays as it is. What cannot be read is refused with its line and the draft stays as it was.
+    *
+    * @param stamp {@link Source#stamp} of the text it was typed over
+    */
+   public Operation editSource(EditorActor actor, DraftTarget.Kind kind, String name, String typed, String stamp) throws Exception {
+      this.requireEdit(actor);
+      Source shown = this.source(actor, kind, name);
+      if (!shown.editable()) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.yamlEdit.notHere", "name", name));
+      }
+
+      String known = this.resolveEntry(actor, kind, name).map(DefinitionEntry::name).orElse(name);
+      String body = TypedSource.body(kind, known, typed);
+      DraftSession session = this.writableDraft(actor, kind, known);
+      try {
+         if (stamp != null && !stamp.equals(this.source(actor, kind, known).stamp())) {
+            throw new SourceChangedException();
+         }
+
+         String text = YamlSourcePatcher.replaceDefinition(session.textToSave(), kind.directory(), session.target().name(), body)
+            .orElseThrow(() -> new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.yamlEdit.notHere", "name", known)));
+         dev.dejvokep.boostedyaml.YamlDocument document;
+         try {
+            document = DraftDocuments.load(text);
+         } catch (Exception e) {
+            throw new TypedSource.Refused(0, com.bachcter.velocityconduit.i18n.Text.of("diag.yamlEdit.unreadable", "detail", ""));
+         }
+
+         this.requireLists(kind, DraftRoutes.section(document, kind, session.target().name()), typed);
+         session.retype(text, document, this.service.sessions().now());
+      } catch (EditorOperationException e) {
+         this.service.sessions().releaseIfUnchanged(actor.id()); // a draft that was opened only for this
+         throw e;
+      }
+
+      return this.validated(actor, session, this.entryOf(kind, known));
+   }
+
+   /** An action list that is no list cannot be shown as a form, so it is refused here, where it can still be corrected. */
+   private void requireLists(DraftTarget.Kind kind, Section definition, String typed) {
+      ActionSlotRegistry.Owner owner = kind == DraftTarget.Kind.COMMAND ? ActionSlotRegistry.Owner.COMMAND : ActionSlotRegistry.Owner.TRIGGER;
+      for (ActionSlotRegistry.Slot slot : this.registries.slots().all()) {
+         if (slot.owner() != owner || !definition.getKeys().contains(slot.key())) continue;
+         try {
+            ActionLists.readList(definition.get(Route.from(slot.key())));
+         } catch (EditorOperationException e) {
+            throw new TypedSource.Refused(TypedSource.lineOf(typed, slot.key()), e.text());
+         }
+      }
    }
 
    /**
@@ -728,7 +799,8 @@ public final class EditorBrowser {
 
    /** The semantic diff of a draft against the file text captured when it was opened. */
    public DraftDiff.Diff diffOf(DraftSession session) {
-      return DraftDiff.between(session.baseText(), session.document());
+      DraftDiff.Diff diff = DraftDiff.between(session.baseText(), session.document());
+      return diff.empty() && session.typed() && session.changed() ? DraftDiff.layoutOnly(session.target().name()) : diff;
    }
 
    /** The static execution-flow preview of a draft; never executes an action. */

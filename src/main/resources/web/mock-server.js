@@ -1119,14 +1119,15 @@ function api(req, res, url, session, body) {
   }
 
   if (parts[2] === "yaml") {
-    if (method !== "GET") return send(res, 405, { message: "method not allowed" });
-    return send(res, 200, require(path.join(__dirname, "mock-yaml.js"))(kind, name, e, !!(draft && draft.kind === kind && draft.name === name)));
+    var yaml = require(path.join(__dirname, "mock-yaml.js"));
+    if (method === "GET") return send(res, 200, yaml.show(kind, name, e, !!(draft && draft.kind === kind && draft.name === name), session.role === "editor"));
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
   }
 
   if (session.role !== "editor" && method !== "GET") return send(res, 403, { message: "Read-only session." });
 
   // M13F F2: mirror the real server's guarded mutation routes: compare-and-set revision, and no implicit Draft switch.
-  if (method === "POST" && ["form", "field", "actions", "trigger", "steps", "subcommands"].indexOf(parts[2]) >= 0) {
+  if (method === "POST" && ["form", "field", "actions", "trigger", "steps", "subcommands", "yaml"].indexOf(parts[2]) >= 0) {
     var targetDraft = draft && draft.kind === kind && draft.name === name ? draft : null;
     if (body.revision !== undefined && body.revision !== null) {
       if (typeof body.revision !== "number" || Math.floor(body.revision) !== body.revision) return send(res, 400, { message: "'revision' must be a whole number" });
@@ -1142,6 +1143,23 @@ function api(req, res, url, session, body) {
       return send(res, 409, { message: "you have unsaved changes to " + heldKind + " '" + draft.name + "'; apply or discard them before opening " + wantedKind + " '" + name + "'",
         code: "DRAFT_SWITCH_REQUIRED", current: { kind: heldKind, name: draft.name }, requested: { kind: wantedKind, name: name } });
     }
+  }
+
+  // M40d: a definition typed anew on the YAML tab
+  if (parts[2] === "yaml") {
+    var before = yaml.show(kind, name, e, false, true);
+    if (body.stamp && body.stamp !== before.stamp) return send(res, 409, Object.assign(presets.words("diag.yamlEdit.changed", {}), { code: "SOURCE_CHANGED" }));
+    var typedAnew = yaml.read(kind, name, body.yaml);
+    if (typedAnew.key) return send(res, 422, Object.assign(presets.words(typedAnew.key, typedAnew.params), { line: typedAnew.line }));
+    var entry = (kind === "commands" ? exampleCommand : exampleTrigger)(typedAnew.value);
+    if (body.yaml !== before.yaml) {
+      ["file", "origin"].forEach(function (key) { entry[key] = e[key]; });
+      Object.keys(e).forEach(function (key) { delete e[key]; });
+      Object.assign(e, entry);
+      e.typed = { text: body.yaml, means: yaml.show(kind, name, e, false, true).yaml };
+      touch(kind, name);
+    }
+    return send(res, 200, { draft: pub(draft), validation: validate(e) });
   }
 
   if (parts[2] === "enabled") {

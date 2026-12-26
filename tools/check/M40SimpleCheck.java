@@ -4,7 +4,9 @@ import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.editor.DefinitionCatalog;
 import com.bachcter.velocityconduit.editor.DraftDocuments;
+import com.bachcter.velocityconduit.editor.DraftJournal;
 import com.bachcter.velocityconduit.editor.DraftSession;
+import com.bachcter.velocityconduit.editor.DraftSessionManager;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.DraftValidator;
 import com.bachcter.velocityconduit.editor.EditorActor;
@@ -39,7 +41,8 @@ import java.util.stream.Stream;
 
 /**
  * M40d: simple first. A definition as YAML is what its file holds, letter by letter with its comments, and with an open draft
- * exactly what a save writes; reading it opens and changes nothing, and who may look may read it. Every part that Weditor puts
+ * exactly what a save writes; reading it opens and changes nothing, and who may look may read it. Typed anew, it is saved as it
+ * was typed, and nothing else of the file moves; what cannot be read is refused with its line. Every part that Weditor puts
  * under More options has its own line that says when it is wanted, in English and Vietnamese.
  */
 public final class M40SimpleCheck {
@@ -59,6 +62,13 @@ public final class M40SimpleCheck {
          section("the open draft", M40SimpleCheck::draft);
          section("the shipped files", M40SimpleCheck::shipped);
          section("over the web", M40SimpleCheck::web);
+         section("typed anew", M40SimpleCheck::typed);
+         section("comments and layout", M40SimpleCheck::layout);
+         section("a form after it, and before it", M40SimpleCheck::mixed);
+         section("after a restart", M40SimpleCheck::restart);
+         section("what is refused, and where", M40SimpleCheck::refusals);
+         section("odd values", M40SimpleCheck::odd);
+         section("typed over the web", M40SimpleCheck::typedOverTheWeb);
          section("the words of More options", M40SimpleCheck::words);
       } finally {
          try (Stream<Path> files = Files.walk(directory)) {
@@ -159,9 +169,9 @@ public final class M40SimpleCheck {
          try (Editor it = new Editor(COMMANDS, TRIGGERS, permissions)) {
             it.serve();
             JsonObject answer = it.json("GET", "/api/commands/rules/yaml", 200);
-            check(answer.keySet().equals(Set.of("file", "yaml", "comments", "fromDraft")) && answer.get("yaml").getAsString().equals(it.source(DraftTarget.Kind.COMMAND, "rules").yaml()), "who may look may read it " + permissions);
+            check(answer.keySet().equals(Set.of("file", "yaml", "comments", "fromDraft", "editable", "stamp")) && answer.get("editable").getAsBoolean() == permissions.contains(EditorPermission.EDIT) && answer.get("yaml").getAsString().equals(it.source(DraftTarget.Kind.COMMAND, "rules").yaml()), "who may look may read it " + permissions);
             check(it.json("GET", "/api/commands/nobody/yaml", 404).toString().contains("noNamed2") && it.json("GET", "/api/triggers/rules/yaml", 404) != null, "one that is not there, or is of the other kind");
-            check(it.send("POST", "/api/commands/rules/yaml").statusCode() == 405, "it is only read");
+            check(it.send("PUT", "/api/commands/rules/yaml").statusCode() == 405, "nothing but reading and typing");
             Files.writeString(it.folder.resolve("commands/mine.yml"), "commands: [broken");
             check(it.json("GET", "/api/commands/rules/yaml", 422).toString().contains("diag.export.cannotShow"), "a file that broke meanwhile is said, not an error of the server");
          }
@@ -171,6 +181,234 @@ public final class M40SimpleCheck {
          it.actor.permissions = Set.of();
          int status = it.send("GET", "/api/commands/rules/yaml").statusCode();
          check(status == 401 || status == 403, "who may no longer look reads nothing " + status);
+      }
+   }
+
+   private static final DraftTarget.Kind COMMAND = DraftTarget.Kind.COMMAND, TRIGGER = DraftTarget.Kind.TRIGGER;
+
+   private static void typed() throws Exception {
+      for (String end : List.of("\n", "\r\n")) {
+         try (Editor it = new Editor(COMMANDS.replace("\n", end), TRIGGERS.replace("\n", end))) {
+            String before = it.file("commands"), was = it.source(COMMAND, "rules").yaml();
+            String now = was.replace("command: /rules\n", "command: /rules\n    aliases: [law,   'regel']   # two more\n").replace("no spam", "no spam: ever");
+            var step = it.type(COMMAND, "rules", now);
+            check(step.validation().ok() && step.session().changed() && it.browser.diffOf(step.session()).changes().size() == 2, "it is an edit of the draft " + it.browser.diffOf(step.session()));
+            check(it.source(COMMAND, "rules").yaml().equals(now) && it.source(COMMAND, "rules").fromDraft() && it.file("commands").equals(before), "shown as typed, and the file waits");
+            it.save(COMMAND);
+            String old = was.substring("commands:\n".length()).replace("\n", end), typed = now.substring("commands:\n".length()).replace("\n", end);
+            check(it.file("commands").equals(before.replace(old, typed)) && before.contains(old), "saved letter by letter, and nothing else moved\n" + it.file("commands"));
+         }
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         String before = it.file("triggers");
+         it.type(TRIGGER, "hello", "triggers:\n      hello:\n          on: [join, server_switch]\n          # first\n          actions:\n          - {type: message, message: hi}\n");
+         check(it.source(TRIGGER, "hello").yaml().startsWith("triggers:\n  hello:\n      on: [join, server_switch]\n      # first\n"), "another indentation is taken as it is " + it.source(TRIGGER, "hello").yaml());
+         it.save(TRIGGER);
+         check(it.file("triggers").equals("hello:\n    on: [join, server_switch]\n    # first\n    actions:\n    - {type: message, message: hi}\n") && !before.equals(it.file("triggers")), "in a file without 'triggers:' " + it.file("triggers"));
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         var same = it.type(COMMAND, "rules", it.source(COMMAND, "rules").yaml());
+         check(!same.session().changed(), "typed as it was, it is no change");
+         String was = it.source(COMMAND, "rules").yaml();
+         it.type(COMMAND, "rules", was.replace("be: kind", "be: brief"));
+         var back = it.type(COMMAND, "rules", was);
+         check(!back.session().changed(), "and typed back it is none either");
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         it.browser.create(it.actor, COMMAND, "fresh", java.util.Map.of("type", "message_self"), null);
+         it.type(COMMAND, "fresh", "commands:\n  # brand new\n  fresh:\n    type: message_self\n    command: /fresh\n    message: hi\n    enabled: true\n");
+         check(it.source(COMMAND, "fresh").yaml().contains("  # brand new\n  fresh:\n"), "one that is only in the draft so far");
+      }
+   }
+
+   private static void layout() throws Exception {
+      String[][] cases = {
+         {"above, apart, below", "# top\ncommands:\n\n  # one\n\n  # two\n  rules: # beside\n    type: message_self\n\n    # inside\n    command: /rules\n    message: hi\n    # under it\n\n  # far under it\n\n\n",
+            "commands:\n  # top\n  # one\n  # two\n  rules: # beside\n    type: message_self\n\n    # inside\n    command: /rules\n    message: hi\n    # under it\n\n    # far under it\n"},
+         {"a text block at the end", "commands:\n  rules:\n    type: message_self\n    command: /rules\n    message: |\n      one\n\n      # no comment\n", null},
+         {"a text block, then a comment", "commands:\n  rules:\n    type: message_self\n    command: /rules\n    message: |-\n      one\n    # a comment\n", null},
+         {"a folded text", "commands:\n  rules:\n    type: message_self\n    command: /rules\n    message: >\n      one\n      two\n\n      three\n", null},
+         {"on one line", "commands:\n  rules: {type: message_self, command: /rules, message: 'a # b'}  # short\n", null},
+         {"a list over lines", "commands:\n  rules:\n    type: message_self\n    message: hi\n    command: /rules\n    aliases: [\n      one, # first\n      two\n    ]\n", null},
+         {"Vietnamese and signs beyond", "commands:\n  # \uD83C\uDF89 chào mừng\n  rules:\n    type: message_self\n    command: /rules\n    message: \"Xin chào \uD83D\uDE00 bạn\" # \uD83D\uDE00\n", null},
+      };
+      for (String name : List.of("rules", "last")) {
+         String file = "commands:\n  first: {type: message_self, command: /first, message: x}\n" + (name.equals("rules")
+            ? "  rules:\n    type: message_self\n    command: /rules\n    message: hi\n  # of the next\n  next: {type: message_self, command: /next, message: x}\n"
+            : "  last:\n    type: message_self\n    command: /last\n    message: hi");
+         for (String[] one : cases) {
+            String typed = one[1].replace("rules", name), expected = (one[2] == null ? one[1] : one[2]).replace("rules", name);
+            try (Editor it = new Editor(file, TRIGGERS)) {
+               var step = it.type(COMMAND, name, typed);
+               String shown = it.source(COMMAND, name).yaml();
+               it.save(COMMAND);
+               String now = it.file("commands");
+               boolean rest = now.startsWith("commands:\n  first: {type: message_self, command: /first, message: x}\n") && (name.equals("last") || now.endsWith("\n  # of the next\n  next: {type: message_self, command: /next, message: x}\n"));
+               check(step.validation().ok() && shown.equals(expected) && rest && now.contains(expected.substring("commands:\n".length()).stripTrailing()), one[0] + " (" + name + ")\n" + shown + "\n---\n" + now);
+               Editor again = new Editor(now, TRIGGERS);
+               check(again.source(COMMAND, name).yaml().equals(expected), "  and read again from the file\n" + again.source(COMMAND, name).yaml());
+            }
+         }
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         var step = it.type(COMMAND, "rules", it.source(COMMAND, "rules").yaml().replace("# said to everybody", "# told to everybody"));
+         var diff = it.browser.diffOf(step.session());
+         check(step.session().changed() && diff.changes().size() == 1 && diff.changes().get(0).after().contains("comments"), "a comment alone is a change that can be reviewed " + diff);
+         it.save(COMMAND);
+         check(it.file("commands").equals(COMMANDS.replace("# said to everybody", "# told to everybody")), "and saved");
+      }
+   }
+
+   private static void mixed() throws Exception {
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         String now = it.source(COMMAND, "rules").yaml().replace("type: message_self # the simplest one", "type:   message_self # mine");
+         it.type(COMMAND, "rules", now);
+         it.browser.setCommandField(it.actor, COMMAND, "rules", "cooldown", "5m");
+         String shown = it.source(COMMAND, "rules").yaml();
+         check(shown.contains("# mine") && shown.contains("cooldown: 5m"), "a field of the form after it " + shown);
+         it.save(COMMAND);
+         String rest = COMMANDS.substring(COMMANDS.indexOf("\n  flat:"));
+         check(it.file("commands").startsWith("# my commands\ncommands:\n\n  # said") && it.file("commands").endsWith(rest), "the rest of the file stays as it was, one-line and anchored ones too\n" + it.file("commands"));
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         it.browser.setEnabled(it.actor, COMMAND, "rules", false);
+         String shown = it.source(COMMAND, "rules").yaml();
+         var step = it.type(COMMAND, "rules", shown.replace("enabled: false", "enabled: true"));
+         check(step.session().document().getBoolean("commands.rules.enabled") && step.session().revision() >= 2, "typed over what a form changed");
+      }
+   }
+
+   /** The proxy restarts while a typed text is still a draft. */
+   private static void restart() throws Exception {
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         String now = it.source(COMMAND, "rules").yaml().replace("# said to everybody who asks", "# mine").replace("command: /rules", "command:   /rules");
+         it.type(COMMAND, "rules", now);
+         DraftJournal journal = new DraftJournal(it.folder, it.service.sessions(), () -> true, System::currentTimeMillis, text -> { });
+         journal.tick();
+         it.service.sessions().find(it.actor.id()).orElseThrow();
+         DraftSessionManager later = new DraftSessionManager();
+         check(new DraftJournal(it.folder, later, () -> true, System::currentTimeMillis, text -> { }).restoreAll() == 1, "a change of nothing but layout is noted and comes back");
+         DraftSession back = later.find(it.actor.id()).orElseThrow();
+         check(back.changed() && back.typed() && back.textToSave().contains(now.substring("commands:\n".length())), "with every sign as it was typed " + back.textToSave());
+      }
+   }
+
+   private static void refusals() throws Exception {
+      String good = "commands:\n  rules:\n    type: message_self\n    command: /rules\n    message: hi\n";
+      Object[][] cases = {
+         {"nothing", "", 1, "firstLine"}, {"no wrapper", "rules:\n  type: message_self\n", 1, "firstLine"}, {"the other kind", good.replace("commands:", "triggers:"), 1, "firstLine"},
+         {"the wrapper on one line", "commands: {rules: {type: message_self}}\n", 1, "firstLine"}, {"just words", "hello there", 1, "firstLine"},
+         {"another name", good.replace("  rules:", "  laws:"), 2, "sameName"}, {"a second one", good + "  more:\n    type: message_self\n", 6, "onlyThis"}, {"another part of the file", good + "extra: 1\n", 6, "onlyThis"},
+         {"no fields", "commands:\n  rules:\n", 2, "noFields"}, {"a text instead", "commands:\n  rules: hello\n", 2, "noFields"},
+         {"a tab", good.replace("    command", "\tcommand"), 4, "tab"}, {"a colon in a text", good.replace("message: hi", "message: note: this"), 5, "colon"},
+         {"an open quote", good.replace("message: hi", "message: \"hi"), 0, "quote"}, {"out of line", good.replace("    command", "   command"), 4, "indent"},
+         {"a sign", good.replace("message: hi", "message: @all"), 5, "sign"}, {"a percent sign", good.replace("message: hi", "message: %player%"), 5, "sign"},
+         {"a key twice", good + "    message: again\n", 6, "twice"}, {"a key twice, deeper", good + "    subcommands:\n      a: {type: x, type: y}\n", 7, "twice"},
+         {"an anchor", good.replace("message: hi", "message: &a hi"), 5, "anchor"}, {"an alias", good.replace("message: hi", "message: &a hi\n    note: *a"), 5, "anchor"},
+         {"two documents", good + "---\na: 1\n", 0, null}, {"a control sign", good.replace("hi", "h\u0007i"), 0, null}, {"too long", good.replace("hi", "h".repeat(50_000)), 0, "tooLong"},
+         {"too deep", good.replace("hi", "[".repeat(200) + "]".repeat(200)), 5, "tooDeep"}, {"an unknown tag", good.replace("hi", "!mine hi"), 0, null},
+      };
+      try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+         String before = it.source(COMMAND, "rules").yaml();
+         for (Object[] one : cases) {
+            String said = it.refusal(COMMAND, "rules", (String) one[1]);
+            int line = (int) one[2];
+            check(said != null && (line == 0 || said.startsWith(line + " ")) && (one[3] == null || said.contains("diag.yamlEdit." + one[3])), one[0] + ": " + said);
+         }
+         check(it.service.sessions().find(it.actor.id()).isEmpty() && it.source(COMMAND, "rules").yaml().equals(before), "none of them opened a draft");
+         it.type(COMMAND, "rules", before.replace("be: kind", "be: brief"));
+         int revision = it.service.sessions().find(it.actor.id()).orElseThrow().revision();
+         String open = it.source(COMMAND, "rules").yaml();
+         for (Object[] one : cases) it.refusal(COMMAND, "rules", (String) one[1]);
+         check(it.source(COMMAND, "rules").yaml().equals(open) && it.service.sessions().find(it.actor.id()).orElseThrow().revision() == revision, "and none of them touched an open one");
+         check(!it.source(COMMAND, "shared").editable() && it.source(COMMAND, "flat").editable(), "one with an anchor in its file cannot be typed here, one on a single line can");
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS, Set.of(EditorPermission.BROWSE))) {
+         boolean refused = false;
+         try {
+            it.browser.editSource(it.actor, COMMAND, "rules", good, null);
+         } catch (EditorService.EditorPermissionException expected) {
+            refused = true;
+         }
+         check(refused && !it.source(COMMAND, "rules").editable(), "who may only look types nothing");
+      }
+   }
+
+   /** Whatever is typed, the draft says what is wrong with it, and every view of it can still be opened. */
+   private static void odd() throws Exception {
+      List<String> values = List.of("5", "true", "''", "[]", "{}", "~", "[1, [2]]", "{a: {b: c}}", "[{type: 3}]", "[~]", "[{}]", "[{type: message}]", "[{type: nothing, message: x}]", "[[]]", "'x'", "[{delay: {a: 1}}]", "-1", "1e400", "2026-12-26", "[{type: message, message: [a]}]", "[{type: message, message: {a: 1}}]");
+      Set<String> broken = new TreeSet<>();
+      int count = 0, refused = 0;
+      List<String> commandKeys = List.of("type", "command", "message", "aliases", "actions", "subcommands", "to-run", "cooldown", "enabled", "sound", "permission", "server", "made_up");
+      List<String> triggerKeys = List.of("on", "actions", "conditions", "proxy_conditions", "on_failure", "on_error", "then", "from", "to", "every", "at", "days", "timezone", "scope", "cooldown", "once", "max_times", "enabled", "commands", "cancel", "made_up");
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         try (Editor it = new Editor(COMMANDS, TRIGGERS)) {
+            String name = kind == COMMAND ? "rules" : "hello";
+            for (String base : kind == COMMAND ? List.of("message_self", "sequence", "console_command", "server") : List.of("join", "schedule", "interval", "command")) {
+               for (String key : kind == COMMAND ? commandKeys : triggerKeys) {
+                  for (String value : values) {
+                     String first = kind == COMMAND ? "type" : "on";
+                     String typed = kind.directory() + ":\n  " + name + ":\n" + (key.equals(first) ? "" : "    " + first + ": " + base + "\n") + "    " + key + ": " + value + "\n";
+                     count++;
+                     String at = "";
+                     try {
+                        at = "typing";
+                        String said = it.refusal(kind, name, typed);
+                        if (said != null) { // an action list that is none cannot be drawn; everything else can
+                           if (!said.contains("diag.actionLists.") || said.startsWith("0 ")) broken.add("refused: " + typed + said);
+                           refused++;
+                           continue;
+                        }
+                        DraftSession step = it.service.sessions().find(it.actor.id(), kind).orElse(null);
+                        if (step == null) continue; // typed as it was
+                        at = "diff";
+                        it.browser.diffOf(step);
+                        at = "preview";
+                        it.browser.previewOf(step);
+                        at = "detail";
+                        it.browser.detail(it.actor, kind, name);
+                        at = "actions";
+                        it.browser.draftActionList(it.actor, kind, name);
+                        at = "form";
+                        if (kind == COMMAND) it.browser.draftCommandForm(it.actor, kind, name); else it.browser.draftTriggerSettings(it.actor, name);
+                        at = "source";
+                        if (!it.source(kind, name).yaml().equals(typed)) broken.add("shown otherwise: " + typed);
+                     } catch (Throwable error) {
+                        broken.add(at + ": " + base + " " + key + ": " + value + " -> " + error);
+                     }
+                  }
+               }
+            }
+         }
+      }
+      check(broken.isEmpty(), count + " odd definitions, " + refused + " of them refused\n" + String.join("\n", broken.stream().limit(40).toList()) + "\n" + broken.size());
+   }
+
+   private static void typedOverTheWeb() throws Exception {
+      try (Editor it = new Editor(COMMANDS, TRIGGERS, Set.of(EditorPermission.BROWSE, EditorPermission.EDIT))) {
+         it.serve();
+         JsonObject shown = it.json("GET", "/api/commands/rules/yaml", 200);
+         String was = shown.get("yaml").getAsString(), stamp = shown.get("stamp").getAsString();
+         JsonObject wrong = it.post("/api/commands/rules/yaml", was.replace("message: |", "message: a: |"), stamp, 422);
+         check(wrong.get("line").getAsInt() == 6 && wrong.toString().contains("diag.yamlEdit.colon"), "a slip is answered with its line " + wrong);
+         JsonObject taken = it.post("/api/commands/rules/yaml", was.replace("be: kind", "be: brief"), stamp, 200);
+         check(taken.getAsJsonObject("validation").get("ok").getAsBoolean() && taken.getAsJsonObject("draft").get("name").getAsString().equals("rules"), "the draft and what is said about it " + taken);
+         check(it.post("/api/commands/rules/yaml", was, stamp, 409).get("code").getAsString().equals("SOURCE_CHANGED"), "typed over an older text it is refused");
+         JsonObject changed = it.json("GET", "/api/commands/rules/yaml", 200);
+         check(changed.get("fromDraft").getAsBoolean() && !changed.get("stamp").getAsString().equals(stamp) && changed.get("yaml").getAsString().contains("be: brief"), "and the newer one is there to read");
+         JsonObject odd = it.post("/api/commands/rules/yaml", "commands:\n  rules:\n    type: nothing\n", changed.get("stamp").getAsString(), 200);
+         check(!odd.getAsJsonObject("validation").get("ok").getAsBoolean() && it.json("GET", "/api/commands/rules", 200) != null, "a type that is not there goes into the draft, with what is wrong " + odd);
+         check(it.json("POST", "/api/commands/rules/yaml", 400) != null, "a request without a text");
+         String console = "commands:\n  rules:\n    type: sequence\n    command: /rules\n    actions:\n    - {type: console_command, command: stop}\n    enabled: true\n";
+         it.post("/api/commands/rules/yaml", console, null, 200);
+         var session = it.service.sessions().find(it.actor.id()).orElseThrow();
+         it.service.validate(it.actor, session);
+         String file = it.file("commands");
+         check(!it.service.save(it.actor, session, session.newConfirmation()).saved() && it.file("commands").equals(file), "a console command typed here needs its permission, as in the form");
+      }
+      try (Editor it = new Editor(COMMANDS, TRIGGERS, Set.of(EditorPermission.BROWSE))) {
+         it.serve();
+         check(it.post("/api/commands/rules/yaml", COMMANDS, null, 403) != null, "who may only look is refused");
       }
    }
 
@@ -285,6 +523,41 @@ public final class M40SimpleCheck {
          HttpResponse<String> signedIn = this.client.send(redeem, HttpResponse.BodyHandlers.ofString());
          this.cookie = signedIn.headers().firstValue("set-cookie").orElse("").split(";")[0];
          this.token = JsonParser.parseString(signedIn.body()).getAsJsonObject().get("csrfToken").getAsString();
+      }
+
+      String file(String kind) throws Exception {
+         return Files.readString(this.folder.resolve(kind + "/mine.yml"));
+      }
+
+      EditorBrowser.Operation type(DraftTarget.Kind kind, String name, String text) throws Exception {
+         return this.browser.editSource(this.actor, kind, name, text, this.source(kind, name).stamp());
+      }
+
+      /** The line and the message of the refusal, null when it was taken. */
+      String refusal(DraftTarget.Kind kind, String name, String text) throws Exception {
+         try {
+            this.type(kind, name, text);
+            return null;
+         } catch (EditorBrowser.EditorOperationException refused) {
+            return EditorBrowser.refusedLine(refused) + " " + refused.text().toJson();
+         }
+      }
+
+      void save(DraftTarget.Kind kind) throws Exception {
+         DraftSession session = this.service.sessions().find(this.actor.id(), kind).orElseThrow();
+         this.service.validate(this.actor, session);
+         var written = this.service.save(this.actor, session, session.newConfirmation());
+         if (!written.saved()) throw new IllegalStateException("not saved: " + written.error() + " " + this.service.validate(this.actor, session).problems().entries());
+      }
+
+      JsonObject post(String path, String yaml, String stamp, int status) throws Exception {
+         JsonObject body = new JsonObject();
+         body.addProperty("yaml", yaml);
+         if (stamp != null) body.addProperty("stamp", stamp);
+         HttpRequest.Builder request = HttpRequest.newBuilder(this.uri(path)).header("Cookie", this.cookie).header("X-CSRF-Token", this.token).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+         HttpResponse<String> answer = this.client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+         if (answer.statusCode() != status) throw new IllegalStateException("POST " + path + " " + answer.statusCode() + " " + answer.body());
+         return JsonParser.parseString(answer.body()).getAsJsonObject();
       }
 
       private URI uri(String path) {

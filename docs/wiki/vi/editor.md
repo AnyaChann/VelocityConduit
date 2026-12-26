@@ -64,7 +64,7 @@ Menu **⋯** của một mẫu của bạn dùng để tải xuống hoặc xoá
 | **Chạy thử** | [Chạy thử](#chay-thu) với một người chơi do bạn mô tả. |
 | **Lần chạy gần đây** | Với trigger: [những gì vừa xảy ra với nó](#lan-chay-gan-day). |
 | **Liên kết** | Các định nghĩa mà nó khởi động; với trigger thì có thêm các định nghĩa khởi động nó, kèm sơ đồ của cả chuỗi. Xem [Chuỗi Trigger](chains). |
-| **YAML** | Chính định nghĩa đó dưới dạng chữ, như [trong file của nó](#yaml). |
+| **YAML** | Chính định nghĩa đó dưới dạng chữ, để đọc, sao chép và [sửa](#yaml). |
 
 Thay đổi vào bản nháp ngay khi bạn nhấn **Enter** hoặc rời khỏi ô. Khi đó thanh ở đầu trang có các nút **Lưu** (hoặc **Ctrl+S**), **Xem thay đổi** và **Bỏ**. Lệnh và trigger có bản nháp riêng, và mỗi bản nháp chứa một định nghĩa tại một thời điểm.
 
@@ -82,7 +82,15 @@ Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần kh
 
 ### YAML
 
-Thẻ **YAML** hiện định nghĩa cùng các ghi chú trong file, và có cả những thay đổi trong bản nháp trước khi bạn lưu. Nút **Sao chép** lấy toàn bộ. Thẻ này chỉ để đọc: muốn sửa phần chữ, hãy sửa file rồi chạy `/vc reload`.
+Thẻ **YAML** hiện định nghĩa cùng các ghi chú trong file, và có cả những thay đổi trong bản nháp trước khi bạn lưu. Nút **Sao chép** lấy toàn bộ.
+
+Nút **Sửa** cho bạn gõ thẳng vào đó. **Đưa vào bản nháp** kiểm tra nội dung rồi thêm vào bản nháp của bạn, và biểu mẫu cũng cập nhật theo. Chưa có gì được lưu cho tới khi bạn lưu bản nháp, như với mọi thay đổi khác.
+
+- Ghi chú và cách trình bày của bạn được giữ nguyên. Phần còn lại của file không bị đụng tới.
+- Chỗ sai được chỉ ra kèm số dòng, và nội dung bạn gõ vẫn còn đó. Thường gặp nhất là đoạn chữ có dấu hai chấm, hoặc bắt đầu bằng ký tự như `%` hay `@`: hãy đặt đoạn chữ đó trong dấu nháy.
+- Giữ dòng đầu (`commands:` hoặc `triggers:`) và tên nằm dưới nó. Muốn đổi tên, hãy dùng menu **⋯**.
+- **Tab** và **Shift+Tab** đẩy dòng vào và ra. **Ctrl+Enter** đưa nội dung vào bản nháp. Muốn rời khỏi ô bằng bàn phím, nhấn **Escape** rồi **Tab**.
+- Định nghĩa có dùng neo của YAML (`&tên`, `*tên`) không có nút **Sửa**: hãy sửa trong file rồi chạy `/vc reload`.
 
 ## Một lệnh
 
