@@ -172,8 +172,8 @@ async function run(id, port) {
     now = await until(played);
     say(now.notes.indexOf(await words("ui.show.drafted")) >= 0 && now.clear && now.inside, "what was typed is part of it, and the panel leaves the draft's bar free", now);
     await picture("draft");
-    await page.evaluate(function () { closeShow(); return api("/api/draft/discard", { method: "POST", body: {} }).then(function () { location.reload(); }); });
-    await page.waitForLoadState("load");
+    await page.evaluate(function () { closeShow(); return api("/api/draft/discard", { method: "POST", body: {} }); });
+    await page.reload();
     await page.waitForSelector("#definition-show, #overview-host .ov-tiles");
 
     // ---- a subcommand ----

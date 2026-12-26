@@ -27,7 +27,8 @@
 # runs offline: build once online, for example with "mvn clean package", to fill the cache). The optional Node checks
 # print SKIP when their tools are missing; CI sets VC_REQUIRE_NODE_CHECKS=1 to turn a SKIP into a failure. Prints "ALL CHECKS PASSED" on success and exits
 # non-zero at the first step that fails (a step of Java checks runs them all, several at a time, and names every one that
-# failed). VC_STEPS runs some steps only and VC_CHECK_JOBS sets how many Java checks run at once (see below).
+# failed; so do the Node and browser checks of step 4). VC_STEPS runs some steps only and VC_CHECK_JOBS sets how many
+# Java checks run at once (see below).
 set -euo pipefail
 
 project="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -165,14 +166,16 @@ else
 fi
 
 # A Node check prints SKIP and exits 0 when its tools are missing. CI sets VC_REQUIRE_NODE_CHECKS=1: then a skip fails.
+# One that fails does not keep the others from running: all of them are named after step 4c.
+node_failed=()
 node_check() {
    local name="$1"; shift
-   local log="$work/node-check.log"
-   node "$@" 2>&1 | tee "$log"
-   local code=${PIPESTATUS[0]}
-   [ "$code" -eq 0 ] || fail "$name"
-   if [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ] && grep -q '^SKIP' "$log"; then
-      fail "$name was skipped, but VC_REQUIRE_NODE_CHECKS=1"
+   local log="$work/node-check.log" code=0
+   node "$@" 2>&1 | tee "$log" || code=${PIPESTATUS[0]}
+   if [ "$code" -ne 0 ]; then
+      node_failed+=("$name")
+   elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ] && grep -q '^SKIP' "$log"; then
+      node_failed+=("$name (skipped, but VC_REQUIRE_NODE_CHECKS=1)")
    fi
 }
 
@@ -221,6 +224,10 @@ elif [ "${VC_REQUIRE_NODE_CHECKS:-}" = "1" ]; then
    fail "node is not on PATH, but VC_REQUIRE_NODE_CHECKS=1"
 else
    echo "SKIP browser acceptance: node not on PATH"
+fi
+if [ "${#node_failed[@]}" -gt 0 ]; then
+   printf 'FAILED: %s\n' "${node_failed[@]}" >&2
+   exit 1
 fi
 
 runtime_checks=(M1Runtime M2Runtime M3Runtime M4Runtime M5Runtime M6Runtime M6bRuntime M7Runtime)

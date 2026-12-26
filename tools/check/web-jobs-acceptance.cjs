@@ -107,8 +107,8 @@ async function run(id, port) {
   async function discard() { // what is typed and not saved yet would come back
     await page.evaluate(function () { document.activeElement.blur(); });
     await page.waitForTimeout(500);
-    await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () { return null; }).then(function () { location.reload(); }); });
-    await page.waitForLoadState("load");
+    await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () { return null; }); });
+    await page.reload();
     await page.waitForSelector("#detail-tabs, #overview-host .ov-tiles");
   }
   async function until(test, name, arg) {
