@@ -1,0 +1,30 @@
+preset:
+  format: 1
+  name: Lobby command
+  description: A command such as /lobby that takes players to a lobby.
+  inputs:
+    servers:
+      type: servers
+      label: Which servers?
+      help: More than one? Put a comma between them.
+      default: lobby
+    pick:
+      type: choice
+      label: If there are several
+      default: fewest
+      options:
+        fewest: The one with the fewest players
+        first: The first one that answers
+        random: Any of them
+    message:
+      type: text
+      label: What to say on the way
+      default: "<gray>To the lobby…"
+
+commands:
+  lobby:
+    type: server
+    command: /lobby
+    server: ${servers}
+    pick: ${pick}
+    message: ${message}

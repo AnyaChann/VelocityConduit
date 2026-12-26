@@ -12,7 +12,8 @@ function filled(value) { return !(value === undefined || value === null || value
 function rawAction(action) { return action.type === "delay" ? { delay: action.fields.delay } : fieldsOf({ type: action.type }, action.fields); }
 function fieldsOf(raw, fields) {
   Object.keys(fields || {}).forEach(function (key) {
-    if (filled(fields[key])) raw[key] = LISTS.indexOf(key) >= 0 ? String(fields[key]).split(/\s*,\s*/).filter(Boolean) : fields[key];
+    if (filled(fields[key])) raw[key] = LISTS.indexOf(key) >= 0 ? String(fields[key]).split(/\s*,\s*/).filter(Boolean)
+      : key === "server" && /,/.test(fields[key]) ? String(fields[key]).split(/\s*,\s*/).filter(Boolean) : fields[key];
   });
   return raw;
 }

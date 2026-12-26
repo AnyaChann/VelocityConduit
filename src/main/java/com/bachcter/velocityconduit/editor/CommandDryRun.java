@@ -220,9 +220,10 @@ final class CommandDryRun {
             ? Text.of("preview.dry.cmd.broadcastPermission", "permission", broadcast.viewPermission.trim(), "text", fill.apply(broadcast.message))
             : Text.of("preview.dry.cmd.broadcast", "text", fill.apply(broadcast.message))));
       } else if (command instanceof ServerCommand server) {
-         String target = fill.apply(server.server()).trim();
-         if (facts.hasServer() && facts.server().equalsIgnoreCase(target)) {
-            lines.add(new Line(1, State.WOULD_EXECUTE, Text.of("preview.dry.cmd.serverAlready", "player", who, "server", target)));
+         List<String> targets = server.server().servers().stream().map(name -> fill.apply(name).trim()).toList();
+         String target = String.join(", ", targets);
+         if (facts.hasServer() && targets.stream().anyMatch(facts.server()::equalsIgnoreCase)) {
+            lines.add(new Line(1, State.WOULD_EXECUTE, Text.of("preview.dry.cmd.serverAlready", "player", who, "server", facts.server())));
          } else {
             lines.add(new Line(1, State.WOULD_EXECUTE, Text.of("preview.dry.cmd.server", "player", who, "server", target)));
             if (server.message() != null) {

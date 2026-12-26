@@ -37,6 +37,9 @@
 //   show      M40b: Show me with two players online: one looks at a trigger in chat and the console shows it to the other in
 //             Weditor; only that one sees it, nobody is moved, no command runs and a once-only trigger is not used up;
 //             also needs playwright
+//   stop      M40e: a backend that is killed, one that is stopped, and one that only drops a player: the first two send its
+//             players to a lobby that answers, with a message, the third is left to Velocity; and a command with several
+//             servers, one of them down
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
 //             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
 //             (default: run/pictures); look at them before they replace the ones in docs/images
@@ -77,7 +80,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'stop', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
@@ -1769,6 +1772,109 @@ async function showScenario(plugin, procs) {
   check(!warned, 'the log is quiet', warned);
 }
 
+// ---- scenario: a backend that stops (M40e) -----------------------------------------------------------------------------
+
+const STOP_TRIGGERS = `triggers:
+  st-back:
+    on: server_stopped
+    conditions:
+      - server: game
+    actions:
+      - type: connect
+        server: [hub-a, hub-b]
+      - type: message
+        message: "st %stopped_server% stopped, %player_name% is on %server_name%"
+`;
+const STOP_COMMANDS = `commands:
+  st-game:
+    type: server
+    command: /st-game
+    server: game
+  st-any:
+    type: server
+    command: /st-any
+    server: [hub-a, hub-b]
+    pick: first
+  st-where:
+    type: message_self
+    command: /st-where
+    message: "st here %server_name%"
+`;
+
+async function stopScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  // hub-a is in the list and never there; velocity's own way back is the lobby, so that hub-b can only be the plugin's doing
+  const game = BACKEND_PORT + 6;
+  patchVelocityToml({ lobby: BACKEND_PORT, game: BACKEND_PORT + 5, 'hub-a': BACKEND_PORT + 8, 'hub-b': BACKEND_PORT + 7 });
+  fs.writeFileSync(path.join(DATA, 'triggers', 'stop.yml'), STOP_TRIGGERS);
+  fs.writeFileSync(path.join(DATA, 'commands', 'stop.yml'), STOP_COMMANDS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(path.join(RUN, 'limbo-hub'), BACKEND_PORT + 7, 'hub'));
+  let backend = await limbo(path.join(RUN, 'limbo-game'), game, 'game');
+  procs.push(backend);
+
+  // the game server is reached through a door, so that single players can be dropped while the server goes on
+  const net = require('net'), open = new Set();
+  const door = net.createServer((from) => {
+    const to = net.connect(game, '127.0.0.1');
+    const pair = { from, bytes: 0, drop: () => { from.destroy(); to.destroy(); } };
+    open.add(pair);
+    from.on('data', (d) => { pair.bytes += d.length; to.write(d); });
+    to.on('data', (d) => from.write(d));
+    for (const end of [from, to]) { end.on('error', pair.drop); end.on('close', () => { pair.drop(); open.delete(pair); }); }
+  });
+  await new Promise((r) => door.listen(BACKEND_PORT + 5, '127.0.0.1', r));
+
+  const proxy = startProxy('proxy-stop.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const names = [BOT + 'a', BOT + 'b'];
+  let ready = 0;
+  const said = {};
+  const steps = [
+    ['drop', async () => open.forEach((pair) => pair.drop()), 'lobby', 0],
+    ['kill', async () => { await backend.kill(); }, 'hub-b', 1],
+    ['stop', async () => { await backend.stop(); }, 'hub-b', 1]
+  ];
+  const everyone = async (count) => { ready++; const end = Date.now() + 90000; while (ready < count * names.length && Date.now() < end) await sleep(100); };
+  try {
+    await Promise.all(names.map((username) => visit(username, { username, script: async (bot, chat) => {
+      const ask = async (line, wait = 2500) => { const from = chat.length; bot.chat(line); await sleep(wait); return chat.slice(from).join(' | '); };
+      const where = async () => ((await ask('/st-where', 1500)).match(/st here (\S+)/) || [])[1];
+      said[username] = [];
+      await sleep(1500);
+      const first = await ask('/st-any');
+      said[username].push([await where(), first]);
+      for (let i = 0; i < steps.length; i++) {
+        await ask('/st-game', 3000);
+        const before = await where();
+        await everyone(i * 3 + 1);
+        const from = chat.length;
+        if (username === names[0]) await steps[i][1]();
+        await sleep(6000);
+        const lines = chat.slice(from).filter((line) => /^st game stopped/.test(line));
+        said[username].push([before, await where(), lines]);
+        await everyone(i * 3 + 2);
+        // the game server again, for the next step
+        if (username === names[0] && i === 1) { backend = await limbo(path.join(RUN, 'limbo-game'), game, 'game'); procs.push(backend); await backend.waitFor(/Server started on/, 30000); await sleep(500); }
+        await everyone(i * 3 + 3);
+      }
+    } })));
+  } finally {
+    door.close();
+    open.forEach((pair) => pair.drop());
+  }
+  check(names.every((name) => said[name] && said[name].length === 4), 'both players were there for all of it', JSON.stringify(said));
+  check(names.every((name) => said[name][0][0] === 'hub-b'), 'a command with several servers passes over the one that is down', JSON.stringify(names.map((name) => said[name][0])));
+  steps.forEach(([what, , target, messages], i) => {
+    const words = { drop: 'a player who is dropped while the server goes on is left to Velocity, without a message', kill: 'the server is killed: its players are on the lobby that answers, each told once', stop: 'the server is stopped from its console: the same' };
+    const seen = names.map((name) => said[name][i + 1]);
+    check(seen.every((one, n) => one && one[0] === 'game' && one[1] === target && one[2].length === messages && one[2].every((line) => line === `st game stopped, ${names[n]} is on ${target}`)), words[what], JSON.stringify(seen));
+  });
+  const problems = linesAbout(proxy.text, /velocityconduit.*(ERROR|Exception)|\[velocityconduit\].*WARN/i);
+  check(!problems, 'and the plugin has nothing to complain about', problems);
+}
+
 // ---- scenario: the pictures of the README and the Modrinth page (M39) ----------------------------------------------------
 
 const PICTURE_COMMANDS = `commands:
@@ -2314,6 +2420,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
       await overviewScenario(plugin, procs);
     } else if (SCENARIO === 'show') {
       await showScenario(plugin, procs);
+    } else if (SCENARIO === 'stop') {
+      await stopScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
       await picturesScenario(plugin, procs);
     } else if (SCENARIO === 'cost') {

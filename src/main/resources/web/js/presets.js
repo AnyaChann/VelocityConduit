@@ -2,9 +2,9 @@
 // questions left open. The server reads presets, checks names and answers and fills them in; this page asks, shows the
 // result and hands it to the import, which writes it. Nothing is written before Save.
 
-var PRESET_ASK_KEYS = { server: "ui.presets.ask.server", duration: "ui.presets.ask.duration", permission: "ui.presets.ask.permission", text: "ui.presets.ask.text", time: "ui.presets.ask.time" };
+var PRESET_ASK_KEYS = { server: "ui.presets.ask.server", servers: "ui.presets.ask.servers", duration: "ui.presets.ask.duration", permission: "ui.presets.ask.permission", text: "ui.presets.ask.text", time: "ui.presets.ask.time" };
 // what differs from one use to the next most of the time, so it is ticked from the start
-var PRESET_ASKED_FIRST = { server: true, permission: true };
+var PRESET_ASKED_FIRST = { server: true, servers: true, permission: true };
 
 function presetAmount(preset) {
   var parts = [];
@@ -99,7 +99,8 @@ function presetCancel(ui) { return el("button", { type: "button", class: "link",
 
 // ---- Add: choose, answer, save -----------------------------------------------------------------------------------------
 // upload: a preset that was just uploaded in the import dialog, to be used at once instead of being kept.
-// job: one of the start page (start.js): its preset's questions come at once, under the words that were pressed.
+// job: one of the start page (start.js): its preset's questions come at once, under the words that were pressed;
+// a link in the Wiki names only the preset.
 function openPresets(upload, job) {
   if (document.getElementById("preset-overlay")) return;
   var held = false; // a plan waits on the server for its console code: leaving the dialog gives it up
@@ -113,7 +114,7 @@ function openPresets(upload, job) {
 
   ui.setFoot([]);
   if (!upload) {
-    if (job) ui.setTitle(t(job.name), t(job.text)); else ui.setTitle(t("ui.presets.title"), t("ui.presets.hint"));
+    if (job && job.name) ui.setTitle(t(job.name), t(job.text)); else ui.setTitle(t("ui.presets.title"), t("ui.presets.hint"));
     ui.dialog.querySelector(".ps-close").focus();
   }
   loadPresets().then(function (result) {
@@ -299,7 +300,7 @@ function openPresets(upload, job) {
     // also the way back from the console code: the answers are still there, only the frame is filled again
     function show() {
       ui.say(null);
-      if (job) ui.setTitle(t(job.name), t(job.text), back); else ui.setTitle(preset.name, preset.description, back);
+      if (job && job.name) ui.setTitle(t(job.name), t(job.text), back); else ui.setTitle(preset.name, preset.description, back);
       ui.setBody("ps-answer", [form, made]);
       ui.setFoot([presetCancel(ui), save]);
     }
@@ -319,9 +320,15 @@ function openPresets(upload, job) {
       } else {
         node = el("input", { type: "text", autocomplete: "off", maxlength: "1000", spellcheck: input.type === "text" ? null : "false", inputmode: input.type === "number" ? "numeric" : null, class: input.type === "text" ? null : "mono" + (short ? " ps-short" : "") });
       }
+      if (input.type === "servers" && all.servers.length) {
+        // the same for several, and a built-in preset's own answer stands for every server that sounds like a lobby; without one, the first
+        var known = (preset.own || answers[input.id] !== input.default) && answers[input.id].split(",").every(function (one) { return all.servers.indexOf(one.trim()) >= 0; }), lobbies = all.servers.filter(function (one) { return /lobby|hub/i.test(one); });
+        if (!known) answers[input.id] = (lobbies.length ? lobbies.slice(0, 10) : all.servers.slice(0, 1)).join(", ");
+      }
       node.value = answers[input.id];
       node.addEventListener(node.tagName === "SELECT" ? "change" : "input", function () { answers[input.id] = node.value; ask(node.tagName === "SELECT" ? 0 : 200); });
       node.addEventListener("blur", function () { fields[input.id].left = true; mark(input.id); });
+      if (input.type === "servers") return el("div", null, [node, valueChips(node, { options: all.servers, list: true, id: function (part) { return "preset-in-" + input.id + "-" + part; } })]);
       return node;
     }
     function field(id, label, node, hint, tools) {

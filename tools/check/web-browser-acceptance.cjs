@@ -2370,7 +2370,7 @@ waitForServer(function () { (async () => {
     check(families.indexOf('Joining and leaving') >= 0 && families.indexOf('While playing') >= 0, 'M17g B: player events are split into two groups', families.join(' | '));
     await gp.fill('#trigger-event-search', 'kick');
     const visibleRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
-    check(visibleRows.length === 1 && visibleRows[0] === 'kicked', 'M17g B: searching "kick" leaves only the kicked event', visibleRows.join(','));
+    check(visibleRows.join() === 'kicked,server_stopped', 'M17g B: searching "kick" leaves the kicked event, and the one that says it is no kick', visibleRows.join(','));
     await gp.fill('#trigger-event-search', 'zzzz');
     check(await gp.locator('#trigger-events-nomatch').isVisible(), 'M17g B: a search with no match says so');
     await gp.fill('#trigger-event-search', '');

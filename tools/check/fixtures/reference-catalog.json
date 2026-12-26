@@ -100,14 +100,37 @@
     {
       "id": "server",
       "label": "Server shortcut",
-      "description": "Sends the player to a backend server, such as /lobby. If the move fails, the player is told why.",
+      "description": "Sends the player to a backend server, or to one of several, such as /lobby. If the move fails, the player is told why.",
       "fields": [
         {
           "key": "server",
           "required": true,
+          "kind": "string_list",
+          "help": "the backend server to send the player to, or several, separated by commas",
+          "formatted": false,
+          "suggest": "servers"
+        },
+        {
+          "key": "pick",
+          "required": false,
           "kind": "string",
-          "help": "the backend server to send the player to",
-          "formatted": false
+          "help": "which of several servers comes first: first, fewest or random",
+          "formatted": false,
+          "options": [
+            {
+              "value": "first",
+              "label": "The first of them that answers"
+            },
+            {
+              "value": "fewest",
+              "label": "The one with the fewest players"
+            },
+            {
+              "value": "random",
+              "label": "Any of them, at random"
+            }
+          ],
+          "several": "server"
         },
         {
           "key": "message",
@@ -419,7 +442,7 @@
     {
       "id": "connect",
       "label": "Send to a server",
-      "description": "Sends the player to a backend server. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.",
+      "description": "Sends the player to a backend server, or to one of several. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.",
       "scopes": [
         "command",
         "trigger"
@@ -428,13 +451,36 @@
         {
           "key": "server",
           "required": true,
+          "kind": "string_list",
+          "help": "the backend server to send the player to (placeholders allowed), or several, separated by commas",
+          "formatted": false,
+          "suggest": "servers"
+        },
+        {
+          "key": "pick",
+          "required": false,
           "kind": "string",
-          "help": "the backend server to send the player to (placeholders allowed)",
-          "formatted": false
+          "help": "which of several servers comes first: first, fewest or random",
+          "formatted": false,
+          "options": [
+            {
+              "value": "first",
+              "label": "The first of them that answers"
+            },
+            {
+              "value": "fewest",
+              "label": "The one with the fewest players"
+            },
+            {
+              "value": "random",
+              "label": "Any of them, at random"
+            }
+          ],
+          "several": "server"
         }
       ],
       "privileged": "never",
-      "example": "- type: connect\n  server: lobby"
+      "example": "- type: connect\n  server: [lobby-1, lobby-2]\n  pick: fewest"
     },
     {
       "id": "tablist",
@@ -874,6 +920,29 @@
       ],
       "requires": "",
       "example": "kicked-notice:\n  on: kicked\n  conditions:\n    - not:\n        - server: lobby\n  actions:\n    - type: message\n      message: \"<red>%kicked_from% sent you away: %kick_reason%\""
+    },
+    {
+      "id": "server_stopped",
+      "label": "A player's server stops",
+      "description": "When the server a player is on stops or crashes; not when it kicks them. The first 'connect' action says where they go instead of being disconnected, and the actions run once they are there. Without one, Velocity decides. %stopped_server% names the server that stopped; the 'server' condition still sees it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "stopped_server"
+      ],
+      "requires": "",
+      "example": "back-to-lobby:\n  on: server_stopped\n  actions:\n    - type: connect\n      server: [lobby-1, lobby-2]\n      pick: fewest\n    - type: message\n      message: \"<yellow>%stopped_server% is restarting. You are back in the lobby.\""
     },
     {
       "id": "command",
@@ -2594,6 +2663,19 @@
         "server_connect"
       ],
       "example": "message: \"%target_server% is closed right now\""
+    },
+    {
+      "id": "stopped_server",
+      "token": "%stopped_server%",
+      "group": "event",
+      "label": "The server that stopped",
+      "sample": "survival",
+      "withoutPlayer": false,
+      "description": "the backend server that stopped while the player was on it (server_stopped)",
+      "events": [
+        "server_stopped"
+      ],
+      "example": "message: \"%stopped_server% is restarting\""
     },
     {
       "id": "luckperms_changed_group",

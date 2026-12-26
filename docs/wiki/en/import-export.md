@@ -98,6 +98,7 @@ Each question has a `type`, and can have a `label` (the question itself), a `hel
 | `duration` | `30s`, `10m`, `2h` |
 | `time` | a time of day, `03:55` |
 | `server` | one of the proxy's servers |
+| `servers` | one or more servers, with a comma between them; several become a list |
 | `permission` | one permission |
 | `choice` | one of its `options`: a list, or `value: label` pairs |
 

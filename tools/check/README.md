@@ -102,6 +102,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M38dCheck.java` | M38d checks: the cooldown of a command (what is accepted, who waits, what a wait is counted for, what the player is told, the bypass permission, a clock that is moved) and the check-up (every kind of finding, what it must stay quiet... | Java only |
 | `M39bPagesCheck.java` | M39b: the two pages that introduce the plugin, README.md and docs/modrinth/DESCRIPTION.md, say what this version does: the numbers of events, conditions, actions and presets, the names of presets and Weditor's buttons, the integrations,... | Java only |
 | `M3Check.java` | Pure-logic checks for M3: durations in days, trigger conditions, once / cooldown / max_times validation, state.prune-after, and the version 2 JsonStateStore (atomic claims, cooldowns on a virtual clock, reading version 1 files, pruning). | Java only |
+| `M40JobsCheck.java` | M40e: everyday jobs. One of several lobbies (the first, the emptiest, any), and what becomes of the players of a server that stops. | Java only |
 | `M40NotesCheck.java` | M40f: what VelocityConduit notes for itself is in the database with the players, no longer in hidden files among the operator's own. | Java only |
 | `M40OverviewCheck.java` | M40a: what the Overview page is told. How often each trigger ran and failed, however long the history is; when a failure is worth a look and when it no longer is; when the clock starts a trigger next, also where it changes for summer... | Java only |
 | `M40PlayersCheck.java` | M40f: a proxy with a thousand players online. | Java only |
@@ -158,6 +159,7 @@ Node. They drive the real Weditor page, or the public Wiki, in a real Chromium a
 | Program | What it proves | Needs |
 | --- | --- | --- |
 | `web-browser-acceptance.cjs` | M13F F9 browser acceptance (optional tool, like web-validation-runtime.cjs): drives the real Weditor page (src/main/resources/web) in a real Chromium against the dev mock server, which answers the same routes in the same shapes as the... | Node, playwright with Chromium, axe-core |
+| `web-jobs-acceptance.cjs` | Everyday jobs browser acceptance (optional tool, like web-simple-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-m15-acceptance.cjs` | M15 browser acceptance (optional tool, like web-browser-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-m16-acceptance.cjs` | M16 browser acceptance (optional tool, like web-m15-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |
 | `web-m38-acceptance.cjs` | M38 browser acceptance (optional tool, like web-m16-acceptance.cjs): drives the preset screens of the real Weditor page in a real Chromium against the dev mock server. | Node, playwright with Chromium, axe-core |

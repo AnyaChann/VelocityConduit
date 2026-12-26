@@ -1,0 +1,32 @@
+preset:
+  format: 1
+  name: When a server stops
+  description: Its players move to another server instead of being disconnected.
+  inputs:
+    servers:
+      type: servers
+      label: Where do they go?
+      help: More than one? Put a comma between them.
+      default: lobby
+    pick:
+      type: choice
+      label: If there are several
+      default: fewest
+      options:
+        fewest: The one with the fewest players
+        first: The first one that answers
+        random: Any of them
+    message:
+      type: text
+      label: What to tell them
+      default: "<yellow>%stopped_server% has stopped. You can wait here until it is back."
+
+triggers:
+  server-stops:
+    on: server_stopped
+    actions:
+      - type: connect
+        server: ${servers}
+        pick: ${pick}
+      - type: message
+        message: ${message}

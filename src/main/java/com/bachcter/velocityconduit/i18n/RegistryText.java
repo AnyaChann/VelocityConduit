@@ -30,6 +30,7 @@ import java.util.Set;
  *       {@code registry.triggerGroup.<slug>.label | .help}</li>
  *   <li>{@code registry.action.<type>.<field>.help}, {@code registry.slot.<id>.label | .help}</li>
  *   <li>{@code registry.commandField.<field>.help} (fields every command has), {@code registry.command.<type>.<field>.help}</li>
+ *   <li>{@code registry.option.<field>.<value>} (M40e: the choices of a field of an action or a command)</li>
  *   <li>{@code registry.value.<name>.description} (M17h: the values a trigger run fills)</li>
  * </ul>
  *
@@ -120,6 +121,7 @@ public final class RegistryText {
          for (String type : registries.actions().types(scope)) {
             for (ActionTypeRegistry.Field field : registries.actions().fieldsOf(type)) {
                put(out, "registry.action." + type + "." + field.key() + ".help", field.help());
+               field.offer().options().forEach((value, label) -> put(out, "registry.option." + field.key() + "." + value, label));
             }
          }
       }

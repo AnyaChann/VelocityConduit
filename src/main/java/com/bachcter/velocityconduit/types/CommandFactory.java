@@ -3,6 +3,8 @@ package com.bachcter.velocityconduit.types;
 import com.bachcter.velocityconduit.actions.ActionParser;
 import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ServerChoice;
+import com.bachcter.velocityconduit.editor.schema.FieldOffer;
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.editor.schema.FieldSpec;
@@ -165,23 +167,22 @@ public final class CommandFactory {
          .withExample("hub:\n  type: console_command\n  command: /hub\n  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: send %player_name% lobby"));
       builder.add(new CommandTypeRegistry.Type("server", CommandType.SERVER,
          List.of(
-            FieldSpec.required("server", "the backend server to send the player to"),
+            FieldSpec.required("server", "the backend server to send the player to, or several, separated by commas").of(FieldKind.STRING_LIST).offering(FieldOffer.SERVERS),
+            FieldSpec.optional(ServerChoice.PICK, "which of several servers comes first: first, fewest or random").offering(FieldOffer.PICK),
             FieldSpec.optional("message", "text shown after the player arrives").of(FieldKind.MULTILINE_TEXT).playerText()
          ),
          (name, section, base, registries, where, problems) -> {
-            String server = CommandValidator.text(section, "server", false, where, problems);
+            Object server = section.get("server") instanceof List<?> several ? several : CommandValidator.text(section, "server", false, where, problems);
             String message = section.contains("message") ? CommandValidator.text(section, "message", true, where, problems) : null;
             if (server == null) {
                return null;
             }
 
-            String target = server.trim();
-            if (target.indexOf('%') < 0 && !target.matches("[A-Za-z0-9_.\\-]{1,64}")) {
-               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.connectBadServer", "server", target), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_VALUE, "server"));
+            ServerChoice target = ServerChoice.read(server, section.get(ServerChoice.PICK), base.parameters, where, problems, key -> Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_VALUE, key));
+            if (target == null) {
                return null;
             }
 
-            CommandValidator.warnUnknownPlaceholders(target, base.parameters, "server", where, problems);
             if (message != null && !validateMessageFormat(message, "message", where, problems)) {
                return null;
             }
@@ -192,7 +193,7 @@ public final class CommandFactory {
 
             return new ServerCommand(base, target, message);
          })
-         .shown("Server shortcut", "Sends the player to a backend server, such as /lobby. If the move fails, the player is told why.")
+         .shown("Server shortcut", "Sends the player to a backend server, or to one of several, such as /lobby. If the move fails, the player is told why.")
          .withExample("lobby:\n  type: server\n  command: /lobby\n  aliases: [hub]\n  server: lobby\n  message: \"<green>Welcome back to the lobby\""));
       builder.add(new CommandTypeRegistry.Type("alias", CommandType.ALIAS,
          List.of(FieldSpec.required("runs", "the command it stands for, without '/'; %parameters% pass the arguments on")),

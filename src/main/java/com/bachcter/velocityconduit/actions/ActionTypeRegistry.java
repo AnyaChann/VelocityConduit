@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.actions;
 
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
+import com.bachcter.velocityconduit.editor.schema.FieldOffer;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import com.bachcter.velocityconduit.util.Problems;
 import java.util.ArrayList;
@@ -53,10 +54,16 @@ public final class ActionTypeRegistry {
     *                  it; a list of lines is accepted where the kind is {@link FieldKind#MULTILINE_TEXT}
     * @param summary   null when the field is not part of the action's one-line summary; otherwise the text put in front
     *                  of its value there ({@code ""} for none). Summary fields are joined with " / " in field order.
+    * @param offer     M40e: what the editors offer to put into it
     */
-   public record Field(String key, boolean required, String help, FieldKind kind, boolean formatted, String summary) {
+   public record Field(String key, boolean required, String help, FieldKind kind, boolean formatted, String summary, FieldOffer offer) {
       public Field {
          kind = kind == null ? FieldKind.STRING : kind;
+         offer = offer == null ? FieldOffer.NONE : offer;
+      }
+
+      public Field(String key, boolean required, String help, FieldKind kind, boolean formatted, String summary) {
+         this(key, required, help, kind, formatted, summary, FieldOffer.NONE);
       }
 
       public Field(String key, boolean required, String help, FieldKind kind) {
@@ -69,7 +76,7 @@ public final class ActionTypeRegistry {
 
       /** The same field marked as text a player sees. It is also part of the summary unless that was set otherwise. */
       public Field playerText() {
-         return new Field(this.key, this.required, this.help, this.kind, true, this.summary == null ? "" : this.summary);
+         return new Field(this.key, this.required, this.help, this.kind, true, this.summary == null ? "" : this.summary, this.offer);
       }
 
       /** The same field shown in the action's one-line summary. */
@@ -79,7 +86,7 @@ public final class ActionTypeRegistry {
 
       /** The same field shown in the one-line summary after {@code prefix}, for example "-> " before a trigger name. */
       public Field inSummary(String prefix) {
-         return new Field(this.key, this.required, this.help, this.kind, this.formatted, prefix == null ? "" : prefix);
+         return new Field(this.key, this.required, this.help, this.kind, this.formatted, prefix == null ? "" : prefix, this.offer);
       }
 
       public static Field required(String key, String help) {
@@ -92,7 +99,12 @@ public final class ActionTypeRegistry {
 
       /** The same field with another value kind. */
       public Field of(FieldKind kind) {
-         return new Field(this.key, this.required, this.help, kind, this.formatted, this.summary);
+         return new Field(this.key, this.required, this.help, kind, this.formatted, this.summary, this.offer);
+      }
+
+      /** The same field with something to choose from. */
+      public Field offering(FieldOffer offer) {
+         return new Field(this.key, this.required, this.help, this.kind, this.formatted, this.summary, offer);
       }
    }
 
@@ -350,10 +362,13 @@ public final class ActionTypeRegistry {
          .shown("Set a variable", "Stores a value for the player under a name, adds to a number, or removes it. Conditions and placeholders can read it later.")
          .withExample("- type: set_var\n  name: visits\n  op: add\n  value: 1"));
       builder.add(new Type("connect", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
-         List.of(Field.required("server", "the backend server to send the player to (placeholders allowed)").inSummary("-> ")),
+         List.of(
+            Field.required("server", "the backend server to send the player to (placeholders allowed), or several, separated by commas").of(FieldKind.STRING_LIST).inSummary("-> ").offering(FieldOffer.SERVERS),
+            Field.optional(ServerChoice.PICK, "which of several servers comes first: first, fewest or random").offering(FieldOffer.PICK)
+         ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseConnect(fields, parameters, at, problems))
-         .shown("Send to a server", "Sends the player to a backend server. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.")
-         .withExample("- type: connect\n  server: lobby"));
+         .shown("Send to a server", "Sends the player to a backend server, or to one of several. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.")
+         .withExample("- type: connect\n  server: [lobby-1, lobby-2]\n  pick: fewest"));
       builder.add(new Type("tablist", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
          List.of(
             Field.optional("header", "text above the player list").of(FieldKind.MULTILINE_TEXT).playerText(),
@@ -433,7 +448,7 @@ public final class ActionTypeRegistry {
       for (Field field : registered.fields()) {
          Object value = entry.get(field.key());
          if (field.summary() != null && value != null) {
-            parts.add(field.summary() + scalar.apply(value));
+            parts.add(field.summary() + (field.kind() == FieldKind.STRING_LIST && value instanceof List<?> list ? list.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", ")) : scalar.apply(value)));
          }
       }
 

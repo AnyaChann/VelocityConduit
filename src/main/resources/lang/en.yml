@@ -295,6 +295,7 @@ wiki:
   copy: "Copy"
   copyAria: "Copy this example"
   copied: "Example copied. Nothing was run."
+  usePreset: "Use the preset “{name}”"
   copyFailed: "The browser did not allow copying. Select the text and copy it manually."
   copyCommand: "Copy without the /: {command}"
   copiedCommand: "Copied {command}. Nothing was run: paste it in the console, or in game after pressing /."
@@ -309,6 +310,9 @@ wiki:
     overview:
       title: "First steps"
       summary: "What Weditor is, how to sign in and the draft, review and apply cycle."
+    how-do-i:
+      title: "How do I…?"
+      summary: "Everyday jobs, each with the preset that does it."
     connecting:
       title: "Connecting and staying connected"
       summary: "Signing in, session expiry, reconnecting, start errors and the connection check."
@@ -1317,6 +1321,7 @@ diag:
       duration: "Write a time such as 30s, 10m or 2h."
       time: "Write a time of day such as 03:55."
       server: "Write one server name, without spaces."
+      servers: "Write server names with a comma between them, at most {max}."
       permission: "Write one permission, without spaces."
       choice: "Choose one of the options."
     badName: "Use letters, digits, - and _ only."
@@ -1589,6 +1594,8 @@ diag:
     unknownFieldIgnored: "unknown field '{key}' ignored"
     unknownFieldNear: "unknown field '{key}' ignored; did you mean '{near}'?"
     connectBadServer: "connect: '{server}' is not a server name (letters, digits, _ . - ; or a placeholder)"
+    connectServerCount: "'server' needs a server name, or a list of up to {max}"
+    connectBadPick: "'pick' says which of several servers comes first: {valid}; not '{value}'"
     tablistClearAndText: "tablist: clear: true removes the header and footer, so it cannot also set them"
     tablistNeedsText: "tablist needs a header, a footer, or clear: true"
     fieldTrueFalse: "field '{key}' must be true or false, not '{raw}'"
@@ -2386,6 +2393,7 @@ ui:
     first_join: "First join"
     server_switch: "Changes server"
     server_connect: "Before a server change"
+    server_stopped: "Server stopped"
     disconnect: "Leaves"
     online_mode_auth_success: "Mojang login"
     external_auth_success: "Plugin login"
@@ -2432,6 +2440,7 @@ ui:
     to_run: "Steps"
     runs: "Command to run"
     server: "Server"
+    pick: "Which one first"
     executes_on: "Run as"
     runs_on: "Run on"
     title: "Title"
@@ -3281,6 +3290,7 @@ ui:
     kept: "“{name}” is in Your presets."
     ask:
       server: "Which server?"
+      servers: "Which servers?"
       duration: "How long?"
       permission: "Which permission?"
       text: "Text"
@@ -3739,6 +3749,20 @@ preset:
     message:
       label: "What to say on the way"
       default: "<gray>On the way…"
+  lobby:
+    name: "Lobby command"
+    description: "A command such as /lobby that takes players to a lobby."
+    servers:
+      label: "Which servers?"
+      help: "More than one? Put a comma between them."
+    pick:
+      label: "If there are several"
+      fewest: "The one with the fewest players"
+      first: "The first one that answers"
+      random: "Any of them"
+    message:
+      label: "What to say on the way"
+      default: "<gray>To the lobby…"
   link:
     name: "Link"
     description: "Answers with a link to click: store, map, vote page, Discord."
@@ -3867,6 +3891,20 @@ preset:
       label: "Restart after"
     t1: "<red>The network restarts in ${wait}."
     t2: "<red>Restarting now."
+  server-stops:
+    name: "When a server stops"
+    description: "Its players move to another server instead of being disconnected."
+    servers:
+      label: "Where do they go?"
+      help: "More than one? Put a comma between them."
+    pick:
+      label: "If there are several"
+      fewest: "The one with the fewest players"
+      first: "The first one that answers"
+      random: "Any of them"
+    message:
+      label: "What to tell them"
+      default: "<yellow>%stopped_server% has stopped. You can wait here until it is back."
   kick-note:
     name: "Tell staff about kicks"
     description: "Staff see who a server kicked, and why."
@@ -4112,6 +4150,7 @@ runtime:
     unknownServer: "there is no server named '{server}'"
     failed: "sending the player to '{server}' failed"
     unreachable: "the server '{server}' could not be reached"
+    noneTook: "none of these servers took the player: {servers}"
     inProgress: "the player is already being sent to a server"
     cancelled: "another plugin stopped the move to '{server}'"
     refused: "the server '{server}' refused the player"
@@ -4136,6 +4175,7 @@ runtime:
       chain: "started by '{caller}'"
       external: "started by the plugin {plugin}"
     skipped:
+      nowhere: "'{server}' stopped and they left the network: no other server took them"
       chainLoop: "{reason} (called by '{caller}'; its loop starts over or ends here)"
       chainStopped: "{reason} (called by '{caller}'); the chain stopped here"
       conditions: "condition not met: {condition}"

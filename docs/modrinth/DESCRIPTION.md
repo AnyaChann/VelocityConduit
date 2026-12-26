@@ -4,7 +4,7 @@
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 35 events, 24 conditions and 17 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 17 actions to combine.
 
 ![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
@@ -29,7 +29,7 @@
 
 1. Drop the jar into your proxy's `plugins/` folder and restart the proxy.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 23 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 25 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 <img src="https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png" width="300" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages">

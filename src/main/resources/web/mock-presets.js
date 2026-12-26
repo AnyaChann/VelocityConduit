@@ -26,7 +26,7 @@ var INTEGRATIONS = {
   maintenance: { label: "Maintenance", present: false }, libertybans: { label: "LibertyBans", present: false }, nuvotifier: { label: "NuVotifier", present: false }, veloauth: { label: "VeloAuth", present: false }
 };
 var NAME = /^[A-Za-z0-9_-]+$/, INPUT_ID = /^[a-z][a-z0-9_]{0,31}$/, MARK = /\$\{([a-z][a-z0-9_]{0,31})\}/g, WHOLE_MARK = /^\$\{([a-z][a-z0-9_]{0,31})\}$/;
-var TYPES = ["text", "number", "duration", "time", "server", "permission", "choice"];
+var TYPES = ["text", "number", "duration", "time", "server", "servers", "permission", "choice"];
 
 function isMap(value) { return !!value && typeof value === "object" && !Array.isArray(value); }
 function has(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
@@ -160,8 +160,16 @@ module.exports = function (mock) {
     if (value.length > MAX.answer || /[\x00-\x1f\x7f]/.test(value)) return { key: key + "tooLong", params: { limit: MAX.answer } };
     var ok = input.type === "text" || input.type === "number" && /^[1-9]\d{0,8}$/.test(value) || input.type === "duration" && duration(value)
       || input.type === "time" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(value) || (input.type === "server" || input.type === "permission") && /^[^\s$]{1,200}$/.test(value)
+      || input.type === "servers" && serversOf(value).length > 0 && serversOf(value).length <= 50 && serversOf(value).every(function (name) { return /^[^\s$]{1,200}$/.test(name); })
       || input.type === "choice" && input.options.some(function (option) { return option.value === value; });
-    return ok ? null : { key: key + input.type, params: {} };
+    return ok ? null : { key: key + input.type, params: input.type === "servers" ? { max: 50 } : {} };
+  }
+  function serversOf(answer) { return answer.split(",").map(function (name) { return name.trim(); }).filter(function (name, at, all) { return name && all.indexOf(name) === at; }); }
+  // several servers in one place are one question
+  function togetherOf(key, list) {
+    if (questionType(key) !== "server" || list.length < 2 || !list.every(function (item) { return typeof item === "string"; })) return null;
+    var text = list.join(", ");
+    return serversOf(text).length === list.length && !problem({ type: "servers", options: [] }, text) ? text : null;
   }
   function answersOf(file, given) {
     var out = {};
@@ -199,6 +207,7 @@ module.exports = function (mock) {
     if (typeof value !== "string") return value;
     var whole = WHOLE_MARK.exec(value), input = whole && file.inputs.filter(function (one) { return one.id === whole[1]; })[0];
     if (input && input.type === "number" && /^\d{1,9}$/.test(answers[input.id])) return Number(answers[input.id]);
+    if (input && input.type === "servers" && serversOf(answers[input.id]).length) return serversOf(answers[input.id]).length > 1 ? serversOf(answers[input.id]) : serversOf(answers[input.id])[0];
     return value.replace(MARK, function (mark, id) { return id === "name" ? name : has(answers, id) ? answers[id] : mark; });
   }
   function withoutParent(body, parent) {
@@ -584,9 +593,10 @@ module.exports = function (mock) {
   // ---- making one (PresetMaker) ---------------------------------------------------------------------------------------------------
   // The mock stores what a form shows, as text; a file would hold numbers and yes/no as such.
   function typed(value) { return value === "true" ? true : value === "false" ? false : /^-?\d{1,9}$/.test(value) ? Number(value) : value; }
+  function serverOf(value) { return serversOf(value).length > 1 ? serversOf(value) : value; }
   function rawAction(action) {
     var out = action.type === "delay" ? {} : { type: action.type };
-    Object.keys(action.fields).forEach(function (key) { if (action.fields[key] !== "") out[key] = ["message", "title", "subtitle", "value"].indexOf(key) >= 0 ? action.fields[key] : typed(action.fields[key]); });
+    Object.keys(action.fields).forEach(function (key) { if (action.fields[key] !== "") out[key] = ["message", "title", "subtitle", "value"].indexOf(key) >= 0 ? action.fields[key] : key === "server" ? serverOf(action.fields[key]) : typed(action.fields[key]); });
     return out;
   }
   function rawOf(kind, entry) {
@@ -594,7 +604,7 @@ module.exports = function (mock) {
     if (entry.enabled === false) raw.enabled = false;
     if (kind === "commands") {
       raw.type = entry.type;
-      Object.keys(entry.form || {}).forEach(function (key) { if (entry.form[key] !== "") raw[key] = entry.form[key]; });
+      Object.keys(entry.form || {}).forEach(function (key) { if (entry.form[key] !== "") raw[key] = key === "server" ? serverOf(entry.form[key]) : entry.form[key]; });
       if (entry.steps) {
         raw["to-run"] = {};
         entry.steps.forEach(function (step) { raw["to-run"][step.key] = Object.assign({}, step.fields); });
@@ -637,7 +647,8 @@ module.exports = function (mock) {
     return /permission$/.test(key) ? "permission" : null;
   }
   function walk(value, key, step, found) {
-    if (Array.isArray(value)) {
+    if (Array.isArray(value) && togetherOf(key, value) !== null) found("servers", togetherOf(key, value), step);
+    else if (Array.isArray(value)) {
       var actions = ["actions", "on_failure", "on_error"].indexOf(key) >= 0;
       value.forEach(function (item, index) { walk(item, key, actions ? index + 1 : step, found); });
     } else if (isMap(value)) Object.keys(value).forEach(function (name) { if (name !== "aliases") walk(value[name], name, step, found); });
@@ -717,7 +728,7 @@ module.exports = function (mock) {
       if (one.kind === "triggers") renamed[one.name.toLowerCase()] = part;
     });
     function mark(value, key) {
-      if (Array.isArray(value)) return value.map(function (item) { return mark(item, key); });
+      if (Array.isArray(value)) return togetherOf(key, value) !== null && has(marks, "servers:" + togetherOf(key, value)) ? marks["servers:" + togetherOf(key, value)] : value.map(function (item) { return mark(item, key); });
       if (isMap(value)) { var out = {}; Object.keys(value).forEach(function (at) { if (at !== "enabled" && at !== "aliases") out[at] = mark(value[at], at); }); return out; }
       var at = questionType(key) + ":" + value;
       return value !== null && questionType(key) && has(marks, at) ? marks[at] : value;

@@ -66,6 +66,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 
 Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện trigger, điều kiện và placeholder. Phần này được tạo ra từ chính plugin bạn đang chạy, nên luôn khớp với phiên bản đó:
 
+- [Làm thế nào để…?](how-do-i): những việc hằng ngày, mỗi việc kèm mẫu làm được việc đó.
 - [Các loại lệnh](command-types): mọi loại lệnh và các trường của chúng.
 - [Các loại hành động](action-types): mọi hành động, các trường và tác dụng của chúng.
 - [Sự kiện Trigger](trigger-events): mọi sự kiện khởi động, phạm vi và những giá trị mà sự kiện cung cấp.

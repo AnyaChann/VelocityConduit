@@ -293,6 +293,7 @@ wiki:
   copy: "Sao chép"
   copyAria: "Sao chép ví dụ này"
   copied: "Đã sao chép ví dụ. Không có gì được chạy."
+  usePreset: "Dùng mẫu “{name}”"
   copyFailed: "Trình duyệt không cho phép sao chép. Hãy chọn văn bản và sao chép thủ công."
   copyCommand: "Sao chép không kèm dấu /: {command}"
   copiedCommand: "Đã sao chép {command}. Không có gì được chạy: dán vào console, hoặc trong game sau khi nhấn /."
@@ -307,6 +308,9 @@ wiki:
     overview:
       title: "Những bước đầu tiên"
       summary: "Weditor là gì, cách đăng nhập và chu trình nháp, xem lại và áp dụng."
+    how-do-i:
+      title: "Làm thế nào để…?"
+      summary: "Những việc hằng ngày, mỗi việc kèm mẫu làm được việc đó."
     connecting:
       title: "Kết nối và giữ kết nối"
       summary: "Đăng nhập, hết phiên, kết nối lại, lỗi khởi động và kiểm tra kết nối."
@@ -1315,6 +1319,7 @@ diag:
       duration: "Viết thời lượng như 30s, 10m hoặc 2h."
       time: "Viết giờ trong ngày như 03:55."
       server: "Viết tên một server, không có dấu cách."
+      servers: "Viết tên các server, cách nhau bằng dấu phẩy, nhiều nhất {max}."
       permission: "Viết một quyền, không có dấu cách."
       choice: "Hãy chọn một trong các lựa chọn."
     badName: "Chỉ dùng chữ cái không dấu, chữ số, - và _."
@@ -1587,6 +1592,8 @@ diag:
     unknownFieldIgnored: "trường không xác định '{key}' đã bị bỏ qua"
     unknownFieldNear: "trường không xác định '{key}' đã bị bỏ qua; có phải bạn muốn gõ '{near}'?"
     connectBadServer: "connect: '{server}' không phải tên server (chữ, số, _ . - ; hoặc một placeholder)"
+    connectServerCount: "'server' cần một tên server, hoặc danh sách tối đa {max} server"
+    connectBadPick: "'pick' cho biết trong nhiều server thì thử server nào trước: {valid}; không phải '{value}'"
     tablistClearAndText: "tablist: clear: true xoá header và footer nên không thể đồng thời đặt chúng"
     tablistNeedsText: "tablist cần header, footer, hoặc clear: true"
     fieldTrueFalse: "trường '{key}' phải là true hoặc false, không phải '{raw}'"
@@ -2384,6 +2391,7 @@ ui:
     first_join: "Vào lần đầu"
     server_switch: "Đổi server"
     server_connect: "Sắp đổi server"
+    server_stopped: "Server dừng"
     disconnect: "Rời mạng"
     online_mode_auth_success: "Mojang xác thực"
     external_auth_success: "Plugin đăng nhập"
@@ -2430,6 +2438,7 @@ ui:
     to_run: "Các bước"
     runs: "Lệnh được chạy"
     server: "Server"
+    pick: "Thử server nào trước"
     executes_on: "Chạy bằng"
     runs_on: "Chạy trên"
     title: "Tiêu đề"
@@ -3279,6 +3288,7 @@ ui:
     kept: "“{name}” đã có trong Mẫu của bạn."
     ask:
       server: "Server nào?"
+      servers: "Những server nào?"
       duration: "Bao lâu?"
       permission: "Quyền nào?"
       text: "Nội dung"
@@ -3803,6 +3813,9 @@ registry:
     kicked:
       label: "Server kick người chơi"
       description: "Khi một server backend kick người chơi hoặc từ chối họ. Sau đó Velocity có thể chuyển họ sang server khác hoặc ngắt kết nối. %kicked_from% là tên server, %kick_reason% là lời nhắn của nó dưới dạng chữ thường."
+    server_stopped:
+      label: "Server của người chơi bị dừng"
+      description: "Khi server mà người chơi đang ở dừng lại hoặc sập; không phải khi nó kick họ. Hành động 'connect' đầu tiên cho biết họ đi đâu thay vì bị ngắt kết nối, và các hành động chạy khi họ đã tới nơi. Không có hành động đó thì Velocity quyết định. %stopped_server% là tên server vừa dừng; điều kiện 'server' vẫn tính theo server đó."
     resource_pack:
       label: "Người chơi phản hồi về gói tài nguyên"
       description: "Khi người chơi tải xong, từ chối hoặc tải lỗi một gói tài nguyên, hoặc khi gói bị huỷ. %pack_status% cho biết kết quả; trường 'pack_status' dùng để chọn những phản hồi cần xử lý."
@@ -4096,7 +4109,9 @@ registry:
         help: "giá trị cần lưu, hoặc con số cần cộng thêm (dùng được placeholder)"
     connect:
       server:
-        help: "server backend cần chuyển người chơi tới (dùng được placeholder)"
+        help: "server backend cần chuyển người chơi tới (dùng được placeholder), hoặc nhiều server, cách nhau bằng dấu phẩy"
+      pick:
+        help: "trong nhiều server thì thử server nào trước: first, fewest hoặc random"
     tablist:
       header:
         help: "chữ phía trên danh sách người chơi"
@@ -4175,7 +4190,9 @@ registry:
         help: "các bước console được đánh số (executes-on/runs-on/command)"
     server:
       server:
-        help: "server backend cần chuyển người chơi tới"
+        help: "server backend cần chuyển người chơi tới, hoặc nhiều server, cách nhau bằng dấu phẩy"
+      pick:
+        help: "trong nhiều server thì thử server nào trước: first, fewest hoặc random"
       message:
         help: "chữ hiện ra sau khi người chơi tới nơi"
     alias:
@@ -4215,7 +4232,7 @@ registry:
       description: "Lưu một giá trị cho người chơi dưới một cái tên, cộng thêm vào một con số, hoặc xoá nó. Điều kiện và placeholder có thể đọc lại sau."
     connect:
       label: "Chuyển sang server"
-      description: "Chuyển người chơi sang một server backend. Thất bại khi server không tồn tại, đang tắt hoặc từ chối người chơi, để on_failure báo cho họ."
+      description: "Chuyển người chơi sang một server backend, hoặc một trong nhiều server. Thất bại khi server không tồn tại, đang tắt hoặc từ chối người chơi, để on_failure báo cho họ."
     tablist:
       label: "Tab list"
       description: "Đặt dòng chữ phía trên và phía dưới danh sách người chơi (Tab), hoặc xoá nó. Phần nào không ghi thì giữ nguyên."
@@ -4234,6 +4251,11 @@ registry:
     run_random:
       label: "Khởi động một trigger ngẫu nhiên"
       description: "Khởi động một trong vài trigger nghe sự kiện chain, chọn ngẫu nhiên mỗi lần; trọng số làm một số trigger dễ được chọn hơn."
+  option:
+    pick:
+      first: "Server đầu tiên trả lời"
+      fewest: "Server ít người chơi nhất"
+      random: "Một server bất kỳ"
   commandType:
     broadcast:
       label: "Thông báo chung"
@@ -4252,7 +4274,7 @@ registry:
       description: "Chạy các bước lệnh được đánh số, với tư cách console hoặc người chơi, trên proxy hoặc trên backend."
     server:
       label: "Lối tắt tới server"
-      description: "Chuyển người chơi sang một server backend, ví dụ /lobby. Nếu không chuyển được, người chơi được báo lý do."
+      description: "Chuyển người chơi sang một server backend, hoặc một trong nhiều server, ví dụ /lobby. Nếu không chuyển được, người chơi được báo lý do."
     alias:
       label: "Bí danh"
       description: "Một tên khác cho một lệnh: nó chạy lệnh bạn ghi với tư cách người chơi, bằng quyền của chính họ, và chuyển tiếp đối số."
@@ -4435,6 +4457,9 @@ registry:
     target_server:
       label: "Server họ sắp vào"
       description: "server người chơi sắp chuyển tới (server_connect)"
+    stopped_server:
+      label: "Server vừa dừng"
+      description: "server backend đã dừng khi người chơi đang ở đó (server_stopped)"
     luckperms_changed_group:
       label: "Nhóm vừa thay đổi"
       description: "nhóm LuckPerms vừa được thêm hoặc gỡ (luckperms_group_added, luckperms_group_removed)"
@@ -4480,6 +4505,20 @@ preset:
     message:
       label: "Nói gì khi chuyển"
       default: "<gray>Đang chuyển bạn sang server khác…"
+  lobby:
+    name: "Lệnh về sảnh"
+    description: "Một lệnh như /lobby đưa người chơi về sảnh."
+    servers:
+      label: "Những server nào?"
+      help: "Có nhiều server thì cách nhau bằng dấu phẩy."
+    pick:
+      label: "Nếu có nhiều server"
+      fewest: "Server ít người nhất"
+      first: "Server đầu tiên phản hồi"
+      random: "Server bất kỳ"
+    message:
+      label: "Nói gì khi chuyển"
+      default: "<gray>Đang về sảnh…"
   link:
     name: "Liên kết"
     description: "Trả lời bằng một liên kết bấm được: cửa hàng, bản đồ, trang vote, Discord."
@@ -4608,6 +4647,20 @@ preset:
       label: "Khởi động lại sau"
     t1: "<red>Mạng sẽ khởi động lại sau ${wait}."
     t2: "<red>Đang khởi động lại."
+  server-stops:
+    name: "Khi một server dừng"
+    description: "Người chơi được chuyển sang server khác thay vì bị ngắt kết nối."
+    servers:
+      label: "Chuyển họ đi đâu?"
+      help: "Có nhiều server thì cách nhau bằng dấu phẩy."
+    pick:
+      label: "Nếu có nhiều server"
+      fewest: "Server ít người nhất"
+      first: "Server đầu tiên phản hồi"
+      random: "Server bất kỳ"
+    message:
+      label: "Nói gì với họ"
+      default: "<yellow>%stopped_server% đã dừng. Bạn có thể chờ ở đây đến khi server trở lại."
   kick-note:
     name: "Báo nhân viên khi có người bị đẩy ra"
     description: "Nhân viên thấy ai bị server đẩy ra và vì sao."
@@ -4853,6 +4906,7 @@ runtime:
     unknownServer: "không có server nào tên '{server}'"
     failed: "chuyển người chơi sang '{server}' bị lỗi"
     unreachable: "không kết nối được tới server '{server}'"
+    noneTook: "không server nào trong số này nhận người chơi: {servers}"
     inProgress: "người chơi đang được chuyển sang một server khác"
     cancelled: "một plugin khác đã chặn việc chuyển sang '{server}'"
     refused: "server '{server}' từ chối người chơi"
@@ -4877,6 +4931,7 @@ runtime:
       chain: "được gọi bởi '{caller}'"
       external: "được plugin {plugin} khởi động"
     skipped:
+      nowhere: "'{server}' đã dừng và họ rời mạng: không có server nào khác nhận họ"
       chainLoop: "{reason} (được gọi bởi '{caller}'; vòng lặp của nó bắt đầu lại hoặc kết thúc ở đây)"
       chainStopped: "{reason} (được gọi bởi '{caller}'); chuỗi dừng ở đây"
       conditions: "điều kiện không đạt: {condition}"

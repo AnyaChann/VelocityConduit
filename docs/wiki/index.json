@@ -18,6 +18,11 @@
       "status": "ready"
     },
     {
+      "id": "how-do-i",
+      "group": "start",
+      "status": "ready"
+    },
+    {
       "id": "connecting",
       "group": "start",
       "status": "ready"

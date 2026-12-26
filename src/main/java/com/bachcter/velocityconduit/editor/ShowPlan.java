@@ -268,7 +268,7 @@ public final class ShowPlan {
             this.leftOut.add(new LeftOut("player_command", alias.runs()));
          } else if (action instanceof ServerShortcutAction shortcut) {
             for (Action one : shortcut.parts()) {
-               this.one(one, one instanceof VisibleAction ? "" : ((ServerCommand)command).server());
+               this.one(one, one instanceof VisibleAction ? "" : ((ServerCommand)command).server().text());
             }
          } else if (action instanceof ActionSequence sequence) {
             this.sequence(sequence);

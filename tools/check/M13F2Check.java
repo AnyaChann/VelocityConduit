@@ -208,8 +208,8 @@ public class M13F2Check {
 
       check(app.contains("function rawApi(path, options)") && app.contains("function api(path, options)"),
          "api() wraps the raw transport so every caller is guarded");
-      check(app.contains("GUARDED_ROUTE") && app.contains("(?:form|field|actions|trigger|steps|subcommands)"),
-         "every Draft-mutating route (form, field, actions, trigger, steps, subcommands) is guarded");
+      check(app.contains("GUARDED_ROUTE") && app.contains("(?:form|field|actions|trigger|steps|subcommands|yaml)"),
+         "every Draft-mutating route (form, field, actions, trigger, steps, subcommands, yaml) is guarded");
       check(app.contains("body.revision = expectedDraftRevision(match[1], match[2])"),
          "the page sends the revision it last saw (0 when it holds no Draft for the target)");
       check(app.contains("guardedQueue.then(run, run)"), "guarded requests run one at a time, each with the revision the previous one produced");

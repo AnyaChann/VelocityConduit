@@ -6,7 +6,7 @@
 //                                             nobody online ("away" and "nobody" are the same)
 
 var VISIBLE = ["title", "message", "broadcast", "actionbar", "bossbar", "sound", "clear_title"];
-var EXAMPLES = /%(previous_server|kicked_from|kick_reason|command_args|target_server|auth_method|punish_reason|vote_site|message|text|reason)%/g;
+var EXAMPLES = /%(previous_server|kicked_from|stopped_server|kick_reason|command_args|target_server|auth_method|punish_reason|vote_site|message|text|reason)%/g;
 var UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000 };
 
 function millis(text) {

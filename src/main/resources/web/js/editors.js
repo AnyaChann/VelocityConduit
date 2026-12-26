@@ -198,7 +198,7 @@ function nestedSelect(id, options, value, words) {
 // M36: the label is the key in words ("runs-on" reads "Runs on"); the stored key stays in the tooltip, and a required
 // field is marked by the label's class, not by a star in the text.
 function nestedField(field, forId, control, required) {
-  return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [field.formatted ? textTools(control, function () { return { player: true, own: textTyped("sub-field-command") }; }) : null, control, fieldHint(field)])];
+  return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [field.formatted ? textTools(control, function () { return { player: true, own: textTyped("sub-field-command") }; }) : null, control, fieldOffers(field, control), fieldHint(field)])];
 }
 
 function stepEditor(data, name) {
@@ -356,6 +356,7 @@ function subcommandEditor(data, name) {
       nestedField(spec, "sub-field-" + spec.key, input, spec.required).forEach(function (node) { fieldHost.appendChild(node); });
       scheduleAutoGrow(input);
     });
+    watchSeveral(specs, "sub-field-");
   }
   typeSelect.addEventListener("change", drawFields);
   drawFields();
@@ -652,7 +653,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
     fieldHost.appendChild(el("label", {
       text: fieldLabel(spec), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
     }));
-    fieldHost.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, textPlaceHere) : null, input, spec.key === "command" ? parameterList(form.parameters) : null]));
+    fieldHost.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, textPlaceHere) : null, input, fieldOffers(spec, input), spec.key === "command" ? parameterList(form.parameters) : null]));
   });
   wrap.appendChild(fieldHost);
 
@@ -682,6 +683,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
   host.appendChild(wrap);
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("command-form");
+  watchSeveral(form.fields, "field-");
   arrangeParts();
 }
 
@@ -712,8 +714,8 @@ function currentFormType() {
 function collectFormFields(commonOnly) {
   var fields = {};
   var common = ["command", "aliases", "permission", "cooldown", "sound"];
-  Array.prototype.forEach.call(document.querySelectorAll("#form-fields input, #form-fields textarea"), function (input) {
-    if (input.id.indexOf("field-") !== 0 || (input.value === "" && input.defaultValue === "")) return;
+  Array.prototype.forEach.call(document.querySelectorAll("#form-fields input, #form-fields textarea, #form-fields select"), function (input) {
+    if (input.id.indexOf("field-") !== 0 || (input.value === "" && controlBaseline(input) === "")) return;
     var key = input.id.slice("field-".length);
     if (commonOnly && common.indexOf(key) < 0) return;
     fields[key] = input.value;
@@ -971,9 +973,10 @@ function renderFieldInputs(specs, stored) {
       updateActionFormValidity(formState.currentSpecs);
     });
     host.appendChild(el("label", { text: fieldLabel(spec), for: actionFieldId(spec.key), title: spec.key, class: spec.required ? "required" : null }));
-    host.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, function () { return textPlaceHere(currentActionSlot()); }) : null, input, fieldHint(spec)]));
+    host.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, function () { return textPlaceHere(currentActionSlot()); }) : null, input, fieldOffers(spec, input), fieldHint(spec)]));
     scheduleAutoGrow(input);
   });
+  watchSeveral(formState.currentSpecs, actionFieldId(""));
   updateActionFormValidity(formState.currentSpecs);
 }
 

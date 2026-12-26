@@ -8,7 +8,7 @@
 #    when a check file is missing from the list below). run.sh runs the same list in the same order.
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
-# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-text- and web-simple-acceptance.cjs: the real Weditor
+# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-text-, web-simple- and web-jobs-acceptance.cjs: the real Weditor
 #     page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
 #     the real page through the local relay against the plugin's web server with no listener (optional: + ws);
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
@@ -195,6 +195,8 @@ try {
       if ($LASTEXITCODE -ne 0) { Keep-Going 'Text tools browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-simple-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'Simple first browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-jobs-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'Everyday jobs browser acceptance' }
       # M34b: every screen at three widths, in both themes and both languages
       & node (Join-Path $PSScriptRoot 'web-polish-sweep.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'M34b polish sweep' }

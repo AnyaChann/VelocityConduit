@@ -10,7 +10,7 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
 # 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-text- and
-#     web-simple-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
+#     web-simple- and web-jobs-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
@@ -209,6 +209,7 @@ elif command -v node >/dev/null 2>&1; then
       node_check "Show me browser acceptance" "$project/tools/check/web-show-acceptance.cjs"
       node_check "Text tools browser acceptance" "$project/tools/check/web-text-acceptance.cjs"
       node_check "Simple first browser acceptance" "$project/tools/check/web-simple-acceptance.cjs"
+      node_check "Everyday jobs browser acceptance" "$project/tools/check/web-jobs-acceptance.cjs"
       # M34b: every screen at three widths, in both themes and both languages
       node_check "M34b polish sweep" "$project/tools/check/web-polish-sweep.cjs"
       # M26: the plugin side runs from the compiled checks (RelayTunnelCheck host mode)

@@ -209,6 +209,8 @@ public final class TriggerManager {
    private final Set<UUID> firstJoinConnections = ConcurrentHashMap.newKeySet();
    /** Authentication reports whose player has not reached the named server yet. */
    private final Map<AuthKey, PendingAuth> pendingAuth = new ConcurrentHashMap<>();
+   /** M40e: the players whose server stopped, until they are on another one. */
+   private final StoppedServers stopped;
    /** What the integrations look like right now; used to warn about triggers whose integration is not active. */
    private volatile java.util.function.Function<String, java.util.Optional<com.bachcter.velocityconduit.integration.IntegrationReport>> integrationView = viewOfVeloAuth(false);
    private final RegistrySet registries;
@@ -240,6 +242,7 @@ public final class TriggerManager {
       this.onError = onError;
       this.scheduler = scheduler;
       this.clock = clock;
+      this.stopped = new StoppedServers(clock);
       this.history = new RunHistory(clock);
    }
 
@@ -390,6 +393,11 @@ public final class TriggerManager {
     */
    public void connected(Player player, String previousServer) {
       try {
+         StoppedServers.Arrival arrival = this.stopped.over(player);
+         if (previousServer == null && arrival != null) {
+            previousServer = arrival.from(); // they have been here all along
+         }
+
          if (previousServer == null) {
             // M17F.3: last_seen compares with the visit before this one, which touch() is about to overwrite
             com.bachcter.velocityconduit.state.Visits.joined(player.getUniqueId(), this.store.lastSeen(player.getUniqueId()));
@@ -423,6 +431,10 @@ public final class TriggerManager {
             this.fire(TriggerType.SERVER_SWITCH, player, previousServer, false);
          }
 
+         if (arrival != null) {
+            this.arrived(player, arrival);
+         }
+
          // after join / server_switch, so a welcome that waited for this server runs after them
          this.releasePendingAuth(player);
       } catch (Exception e) {
@@ -438,6 +450,10 @@ public final class TriggerManager {
          this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
          this.intervals.remove(player.getUniqueId());
          this.conditionsHeld.remove(player.getUniqueId());
+         StoppedServers.Arrival lost = this.stopped.over(player);
+         if (lost != null) {
+            lost.triggers().forEach(trigger -> this.record(trigger.name(), player, TriggerType.SERVER_STOPPED.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.nowhere", "server", lost.from())));
+         }
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
@@ -597,6 +613,76 @@ public final class TriggerManager {
     */
    public void serverChanged(String server, boolean added, int onlinePlayers) {
       this.proxyEvent(added ? TriggerType.SERVER_REGISTERED : TriggerType.SERVER_UNREGISTERED, onlinePlayers, Map.of("server", server == null ? "" : server));
+   }
+
+   /**
+    * M40e: a backend server let go of a player who was on it, or did not take one whose server has stopped. Returns null
+    * when this is not for a {@code server_stopped} trigger; else the server to send them to, or empty to leave it to
+    * Velocity.
+    *
+    * @param said   whether the server itself said that it is closing
+    * @param wasOn  whether the player was on the server, as opposed to on the way to it
+    */
+   public java.util.concurrent.CompletableFuture<java.util.Optional<com.velocitypowered.api.proxy.server.RegisteredServer>> serverLost(
+      Player player, com.velocitypowered.api.proxy.server.RegisteredServer server, boolean said, boolean wasOn
+   ) {
+      if (this.stopped.isFalling(player)) {
+         return this.stopped.next(player);
+      }
+
+      if (!wasOn || this.live.set().get(TriggerType.SERVER_STOPPED).isEmpty()) {
+         return null;
+      }
+
+      String name = server.getServerInfo().getName();
+      return this.stopped.stopped(server, said).thenComposeAsync(down -> {
+         List<Trigger> admitted = new ArrayList<>();
+         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(name), null, false, player::hasPermission, "",
+            player.getUniqueId(), protocol(player), locale(player), brand(player));
+         if (down && player.isActive()) {
+            for (Trigger trigger : this.live.set().get(TriggerType.SERVER_STOPPED)) {
+               if (this.admitted(trigger, player, conditions, TriggerType.SERVER_STOPPED.id)) {
+                  admitted.add(trigger);
+               }
+            }
+         }
+
+         return admitted.isEmpty() ? java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty())
+            : this.stopped.fall(player, name, admitted, conditions, new ExecutionContext(player, stoppedValues(name)::get));
+      });
+   }
+
+   /** For checks: whether a server answers, instead of a ping. */
+   public void serversAnswer(java.util.function.Function<com.velocitypowered.api.proxy.server.RegisteredServer, java.util.concurrent.CompletableFuture<Boolean>> up) {
+      this.stopped.answering(up);
+   }
+
+   private static Map<String, String> stoppedValues(String server) {
+      return Map.of("trigger", TriggerType.SERVER_STOPPED.id, "first_join", "false", "previous_server", server, "auth_method", "", "stopped_server", server);
+   }
+
+   /** The player whose server stopped has arrived: the actions of the triggers that were let through then. */
+   private void arrived(Player player, StoppedServers.Arrival arrival) {
+      Live current = this.live;
+      ExecutionContext context = new ExecutionContext(player, stoppedValues(arrival.from())::get);
+      for (Trigger trigger : arrival.triggers()) {
+         this.start(current, trigger, player, context, arrival.conditions(), TriggerType.SERVER_STOPPED.id);
+      }
+   }
+
+   /** Runs one trigger as the root of a chain of its own, and records how that went. */
+   private void start(Live current, Trigger trigger, Player player, ExecutionContext context, ConditionContext conditions, String event) {
+      ChainRun run = new ChainRun(current.chain(), trigger, conditions);
+      try {
+         run.takeRun();
+         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
+         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+      } catch (StackOverflowError overflow) {
+         this.outOfStack(run, trigger);
+      } catch (Exception e) {
+         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
+         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+      }
    }
 
    /** M17i: an event of the proxy itself (start, reload, shutdown): runs its proxy-wide triggers. */

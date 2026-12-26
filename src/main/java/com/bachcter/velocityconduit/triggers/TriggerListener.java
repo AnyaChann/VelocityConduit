@@ -2,8 +2,11 @@ package com.bachcter.velocityconduit.triggers;
 
 import java.util.Locale;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.event.command.CommandExecuteEvent;
+import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
@@ -12,10 +15,13 @@ import com.velocitypowered.api.event.player.PlayerSettingsChangedEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TranslatableComponent;
 
 /**
  * The only place that touches Velocity events; it just forwards to {@link TriggerManager}, which holds the logic.
- * Neither event delays the player: ServerPostConnectEvent fires after the connection, and the work is light.
+ * Neither event delays the player: ServerPostConnectEvent fires after the connection, and the work is light. Only a player
+ * whose server is gone waits, while the proxy asks which server they can go to.
  */
 public final class TriggerListener {
    private final TriggerManager manager;
@@ -88,9 +94,13 @@ public final class TriggerListener {
       }
    }
 
-   /** M17F: a backend server kicked or refused the player. Observed only: what Velocity does next is not changed. */
+   /**
+    * M17F: a backend server kicked or refused the player. A {@code kicked} trigger only observes it. M40e: when the server
+    * has stopped, a {@code server_stopped} trigger may say where the player goes; the event waits for that answer, which
+    * holds up nobody but this player.
+    */
    @Subscribe
-   public void onKicked(KickedFromServerEvent event) {
+   public EventTask onKicked(KickedFromServerEvent event) {
       String reason;
       try {
          reason = event.getServerKickReason()
@@ -99,7 +109,25 @@ public final class TriggerListener {
          reason = "";
       }
 
-      this.manager.kicked(event.getPlayer(), event.getServer().getServerInfo().getName(), reason);
+      String from = event.getServer().getServerInfo().getName();
+      this.manager.kicked(event.getPlayer(), from, reason);
+
+      boolean wasOn = !event.kickedDuringServerConnect()
+         && event.getPlayer().getCurrentServer().map(on -> on.getServerInfo().getName().equalsIgnoreCase(from)).orElse(false);
+      CompletableFuture<Optional<RegisteredServer>> next = this.manager.serverLost(event.getPlayer(), event.getServer(), saysItCloses(event, reason), wasOn);
+      return next == null ? null : EventTask.resumeWhenComplete(next.handle((server, error) -> {
+         // without a word of Velocity's: the trigger's own actions say what there is to say
+         if (error == null && server.isPresent()) {
+            event.setResult(KickedFromServerEvent.RedirectPlayer.create(server.get(), Component.empty()));
+         }
+         return null;
+      }));
+   }
+
+   /** Whether a server says goodbye with the words Minecraft, Spigot and Paper have for a shutdown. A server may have its own; then it is asked. */
+   private static boolean saysItCloses(KickedFromServerEvent event, String reason) {
+      return event.getServerKickReason().filter(said -> said instanceof TranslatableComponent words && words.key().equals("multiplayer.disconnect.server_shutdown")).isPresent()
+         || reason.equals("Server closed") || reason.equals("Server is restarting");
    }
 
    /** M17F.3: the client sent its settings; only a new language runs locale_change triggers. */

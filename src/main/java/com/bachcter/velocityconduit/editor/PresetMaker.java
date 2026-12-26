@@ -127,6 +127,8 @@ public final class PresetMaker {
          nested.forEach((name, item) -> {
             if (!name.equals("aliases")) walk(item, String.valueOf(name), step, finder);
          });
+      } else if (value instanceof List<?> list && servers(key, list) != null) {
+         finder.found(PresetFile.InputType.SERVERS, servers(key, list), step);
       } else if (value instanceof List<?> list) {
          boolean actions = key.equals("actions") || key.equals("on_failure") || key.equals("on_error");
          for (int index = 0; index < list.size(); index++) walk(list.get(index), key, actions ? index + 1 : step, finder);
@@ -136,6 +138,14 @@ public final class PresetMaker {
          // Only what can be given back as an answer can be asked for: one line, of the right shape.
          if (type != null && text.equals(text.trim()) && PresetFile.problem(new PresetFile.Input("x", type, "x", "", "", List.of()), text) == null) finder.found(type, text, step);
       }
+   }
+
+   /** Several servers in one place are one question; null for any other list. */
+   private static String servers(String key, List<?> list) {
+      if (typeOf(key) != PresetFile.InputType.SERVER || list.size() < 2 || !list.stream().allMatch(String.class::isInstance)) return null;
+      String text = String.join(", ", list.stream().map(String::valueOf).toList());
+      return PresetFile.servers(text).size() == list.size()
+         && PresetFile.problem(new PresetFile.Input("x", PresetFile.InputType.SERVERS, "x", "", "", List.of()), text) == null ? text : null;
    }
 
    /** The kind of question a field's value can become; null for a field that is not asked for. */
@@ -223,7 +233,10 @@ public final class PresetMaker {
          });
          return out;
       }
-      if (value instanceof List<?> list) return list.stream().map(item -> mark(item, key, marks)).toList();
+      if (value instanceof List<?> list) {
+         String together = servers(key, list) == null ? null : marks.get(PresetFile.InputType.SERVERS + ":" + servers(key, list));
+         return together != null ? together : list.stream().map(item -> mark(item, key, marks)).toList();
+      }
       PresetFile.InputType type = value == null ? null : typeOf(key);
       String mark = type == null ? null : marks.get(type + ":" + value);
       return mark == null ? value : mark;

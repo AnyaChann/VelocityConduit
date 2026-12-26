@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.bachcter.velocityconduit.VelocityConduit;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.types.CommandParameter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -14,30 +15,69 @@ import java.util.function.Function;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
- * M17F: sends the player to a backend server. The server name may hold placeholders, filled when the action runs.
+ * M17F: sends the player to a backend server. A server name may hold placeholders, filled when the action runs.
  *
  * <p>Outcome: success when the player arrives or is already there; failure when there is no such server, the server
  * is down, refuses the player or another plugin cancels the move ({@code %failure_reason%} says which). Velocity's own
  * "connecting…" messages are not shown, so {@code on_failure} decides what the player reads.
+ *
+ * <p>M40e: with several servers the next one is tried when one fails, and a player who is on any of them stays there.
  */
 public final class ConnectAction implements OutcomeAction {
-   private final String server;
+   private final ServerChoice choice;
    private final List<CommandParameter> parameters;
    private final Function<String, Optional<RegisteredServer>> lookup;
 
    public ConnectAction(String server, List<CommandParameter> parameters) {
-      this(server, parameters, name -> VelocityConduit.instance.getProxy().getServer(name));
+      this(ServerChoice.of(server), parameters);
+   }
+
+   public ConnectAction(ServerChoice choice, List<CommandParameter> parameters) {
+      this(choice, parameters, name -> VelocityConduit.instance.getProxy().getServer(name));
    }
 
    /** For checks: the server lookup instead of the proxy's. */
    public ConnectAction(String server, List<CommandParameter> parameters, Function<String, Optional<RegisteredServer>> lookup) {
-      this.server = server;
+      this(ServerChoice.of(server), parameters, lookup);
+   }
+
+   /** For checks: the server lookup instead of the proxy's. */
+   public ConnectAction(ServerChoice choice, List<CommandParameter> parameters, Function<String, Optional<RegisteredServer>> lookup) {
+      this.choice = choice;
       this.parameters = List.copyOf(parameters);
       this.lookup = lookup;
    }
 
+   /** The server, or the servers one after another, as written. */
    public String server() {
-      return this.server;
+      return this.choice.text();
+   }
+
+   public ServerChoice choice() {
+      return this.choice;
+   }
+
+   /** The names with their placeholders filled in, for a person to read. */
+   List<String> names(ExecutionContext context) {
+      return this.choice.servers().stream().map(server -> context.fill(server, this.parameters).trim()).toList();
+   }
+
+   /** The servers of this action that the proxy knows, in the order written. */
+   public List<RegisteredServer> targets(ExecutionContext context) {
+      List<RegisteredServer> out = new ArrayList<>();
+      for (String name : this.names(context)) {
+         RegisteredServer server = name.isEmpty() ? null : this.lookup.apply(name).orElse(null);
+         if (server != null && !out.contains(server)) {
+            out.add(server);
+         }
+      }
+      return out;
+   }
+
+   /** The name of the one of its servers that the player is on, or null. */
+   String here(ExecutionContext context) {
+      String current = context.player() == null ? null : context.player().getCurrentServer().map(on -> on.getServerInfo().getName()).orElse(null);
+      return current != null && this.names(context).stream().anyMatch(current::equalsIgnoreCase) ? current : null;
    }
 
    @Override
@@ -47,36 +87,62 @@ public final class ConnectAction implements OutcomeAction {
          return done(ActionOutcome.failure(Text.of("runtime.connect.noPlayer")));
       }
 
-      String name = context.fill(this.server, this.parameters).trim();
-      Optional<RegisteredServer> target;
+      String names = String.join(", ", this.names(context));
+      List<RegisteredServer> order;
       try {
-         target = name.isEmpty() ? Optional.empty() : this.lookup.apply(name);
+         if (this.here(context) != null) {
+            return done(ActionOutcome.success());
+         }
+         order = this.choice.order(this.targets(context));
       } catch (RuntimeException e) {
-         return done(ActionOutcome.error(Text.of("runtime.connect.failed", "server", name), e));
+         return done(ActionOutcome.error(Text.of("runtime.connect.failed", "server", names), e));
       }
 
-      if (target.isEmpty()) {
-         return done(ActionOutcome.failure(Text.of("runtime.connect.unknownServer", "server", name)));
+      if (order.isEmpty()) {
+         return done(ActionOutcome.failure(Text.of("runtime.connect.unknownServer", "server", names)));
       }
 
-      RegisteredServer registered = target.get();
-      if (player.getCurrentServer().map(current -> current.getServerInfo().getName().equalsIgnoreCase(registered.getServerInfo().getName())).orElse(false)) {
-         return done(ActionOutcome.success());
-      }
+      return order.size() == 1 ? attempt(player, order.get(0)).thenApply(Attempt::outcome) : this.next(player, order, 0);
+   }
 
-      String serverName = registered.getServerInfo().getName();
+   /** One after another until one takes the player. */
+   private CompletionStage<ActionOutcome> next(Player player, List<RegisteredServer> order, int at) {
+      return attempt(player, order.get(at)).thenCompose(attempt -> {
+         if (attempt.outcome().kind() == ActionOutcome.Kind.SUCCESS || attempt.last() || !player.isActive()) {
+            return done(attempt.outcome());
+         }
+         if (at + 1 < order.size()) {
+            return this.next(player, order, at + 1);
+         }
+         return done(ActionOutcome.failure(Text.of("runtime.connect.noneTook", "servers", String.join(", ", order.stream().map(ServerChoice::nameOf).toList()))));
+      });
+   }
+
+   /** @param last whether trying another server is of no use: the player is already on their way somewhere */
+   private record Attempt(ActionOutcome outcome, boolean last) {
+   }
+
+   private static CompletionStage<Attempt> attempt(Player player, RegisteredServer server) {
+      String name = ServerChoice.nameOf(server);
       CompletableFuture<ConnectionRequestBuilder.Result> request;
+      Runnable arrived = ServerChoice.underWay(server);
       try {
-         request = player.createConnectionRequest(registered).connect();
+         request = player.createConnectionRequest(server).connect();
       } catch (RuntimeException e) {
-         return done(ActionOutcome.error(Text.of("runtime.connect.failed", "server", serverName), e));
+         arrived.run();
+         return CompletableFuture.completedFuture(new Attempt(ActionOutcome.error(Text.of("runtime.connect.failed", "server", name), e), false));
       }
 
       if (request == null) {
-         return done(ActionOutcome.error(Text.of("runtime.connect.failed", "server", serverName), null));
+         arrived.run();
+         return CompletableFuture.completedFuture(new Attempt(ActionOutcome.error(Text.of("runtime.connect.failed", "server", name), null), false));
       }
 
-      return request.handle((result, error) -> outcome(serverName, result, error));
+      return request.handle((result, error) -> {
+         arrived.run();
+         boolean moving = error == null && result != null && result.getStatus() != null && result.getStatus().name().equals("CONNECTION_IN_PROGRESS");
+         return new Attempt(outcome(name, result, error), moving);
+      });
    }
 
    /** The outcome of one connection attempt; public for checks. */

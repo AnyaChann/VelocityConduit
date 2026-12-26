@@ -193,7 +193,8 @@ final class PresetRoutes {
       PresetMaker.Source found = this.service().source(actor, kind, name, null);
       List<PresetMaker.Ask> asks = new ArrayList<>();
       for (PresetMaker.Candidate candidate : found.candidates()) {
-         boolean asked = candidate.type() == PresetFile.InputType.SERVER || candidate.type() == PresetFile.InputType.PERMISSION;
+         boolean asked = candidate.type() == PresetFile.InputType.SERVER || candidate.type() == PresetFile.InputType.SERVERS
+            || candidate.type() == PresetFile.InputType.PERMISSION;
          if (asked && asks.size() < PresetFile.MAX_INPUTS) {
             asks.add(new PresetMaker.Ask(candidate.type(), candidate.value(), EditorCommand.tr(source, "ui.presets.ask." + candidate.type().name().toLowerCase(Locale.ROOT))));
          }

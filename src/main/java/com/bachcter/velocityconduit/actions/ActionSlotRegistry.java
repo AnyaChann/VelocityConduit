@@ -35,6 +35,8 @@ public final class ActionSlotRegistry {
       new CommandParameter("kicked_from", "string"), new CommandParameter("kick_reason", "string"),
       new CommandParameter("command_args", "string"), new CommandParameter("pack_status", "string"),
       new CommandParameter("previous_locale", "string"), new CommandParameter("target_server", "string"),
+      // M40e
+      new CommandParameter("stopped_server", "string"),
       // M33b
       new CommandParameter("luckperms_changed_group", "string")
    );

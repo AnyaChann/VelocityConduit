@@ -415,7 +415,9 @@ public final class M40SimpleCheck {
    private static void words() throws Exception {
       Set<String> parts = new LinkedHashSet<>(List.of("subcommands"));
       for (String type : REGISTRIES.commands().ids()) {
-         CommandSchema.form(REGISTRIES.commands(), type).fields().stream().filter(field -> !field.required() && !field.key().equals("enabled") && !field.key().equals("actions") && !field.key().equals("to-run")).forEach(field -> parts.add(field.key()));
+         CommandSchema.form(REGISTRIES.commands(), type).fields().stream().filter(field -> !field.required() && !field.key().equals("enabled") && !field.key().equals("actions") && !field.key().equals("to-run")
+            // M40e: comes and goes with the list it is about, never under More options
+            && field.offer().several().isEmpty()).forEach(field -> parts.add(field.key()));
       }
       TriggerSchema schema = new TriggerSchema(REGISTRIES);
       for (String[] scene : new String[][] {{"join", null}, {"schedule", "proxy"}}) {

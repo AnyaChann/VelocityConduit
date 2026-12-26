@@ -30,6 +30,8 @@ public enum TriggerType {
    EXTERNAL_AUTH_SUCCESS("external_auth_success"),
    /** M17F: a backend server kicked the player (they may be sent to another server or leave the network). */
    KICKED("kicked"),
+   /** M40e: the backend server a player was on has stopped, and they are about to be sent somewhere else. */
+   SERVER_STOPPED("server_stopped"),
    /** M17F: a player runs a command (before it runs). Kept in the registry's display order. */
    COMMAND("command"),
    /** M17F.2: a player answered a resource pack offer (loaded, declined, failed, discarded). */

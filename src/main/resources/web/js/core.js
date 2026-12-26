@@ -600,6 +600,7 @@ function scheduleAutoGrow(node) {
 function createFieldControl(spec, props, value) {
   var v = value === undefined || value === null ? "" : String(value);
   if (isBooleanSpec(spec)) return booleanControl(spec, props, v);
+  if (spec.options && spec.options.length) return choiceControl(spec, props, v);
   if (!isLongTextSpec(spec) && !/[\r\n]/.test(v)) {
     if (v !== "") props.value = v;
     return el("input", props);
@@ -645,6 +646,40 @@ function booleanControl(spec, props, value) {
     choices.map(function (choice) { return el("option", { value: choice[0], text: choice[1] }); }));
   setControlBaseline(select, value);
   return select;
+}
+
+// M40e: a field with a fixed set of choices. The first one is what applies when the field is absent, so choosing it leaves
+// the field out, unless the file names it. A stored text that is none of them stays as a choice of its own.
+function choiceControl(spec, props, value) {
+  var choices = spec.options.map(function (option, place) { return [place === 0 && value !== option.value ? "" : option.value, tx(option.label)]; });
+  if (!choices.some(function (choice) { return choice[0] === value; })) choices.push([value, value]);
+  var select = el("select", { id: props.id, title: props.title || null }, choices.map(function (choice) { return el("option", { value: choice[0], text: choice[1] }); }));
+  setControlBaseline(select, value);
+  return select;
+}
+
+// M40e: what is offered for a field: the names the proxy knows, one click to add. Null for a field without an offer.
+function fieldOffers(spec, input) {
+  if (!spec || !spec.suggest) return null;
+  return valueChips(input, { live: String(spec.suggest), list: spec.kind === "STRING_LIST", id: function (part) { return input.id + "-" + part; } });
+}
+
+// M40e: a field that only means something once a list field beside it holds more than one ("which one first") is shown
+// from then on. One that is set is always shown: what a definition uses is never hidden.
+function watchSeveral(specs, prefix) {
+  (specs || []).forEach(function (spec) {
+    var list = spec.several ? document.getElementById(prefix + spec.several) : null, control = list && document.getElementById(prefix + spec.key);
+    if (!control) return;
+    var holder = control.closest(".field-control"), label = holder.previousElementSibling;
+    var sync = function () {
+      var away = !control.value && list.value.split(",").filter(function (part) { return part.trim(); }).length < 2;
+      holder.classList.toggle("hidden", away);
+      label.classList.toggle("hidden", away);
+    };
+    list.addEventListener("input", sync);
+    control.addEventListener("change", sync);
+    sync();
+  });
 }
 
 function fieldHint(spec) {

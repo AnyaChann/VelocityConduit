@@ -415,3 +415,29 @@ triggers:
       - type: message
         message: "<red>%target_server% is for VIP players."
 ```
+
+## Several lobbies, and a way back when a server stops
+
+`/lobby` takes the player to the [emptiest](command-types#server) of three lobbies; one that is down or full is passed over. When the server a player is on [stops](trigger-events#server-stopped), the trigger moves them to a lobby before Velocity disconnects them, and the message comes once they are there. Leave `enable-status` on in the `server.properties` of your servers: that is how a stop is told apart from a kick.
+
+```yaml
+commands:
+  lobby:
+    type: server
+    command: /lobby
+    aliases: [hub]
+    server: [lobby-1, lobby-2, lobby-3]
+    pick: fewest
+```
+
+```yaml
+triggers:
+  back-to-lobby:
+    on: server_stopped
+    actions:
+      - type: connect
+        server: [lobby-1, lobby-2, lobby-3]
+        pick: fewest
+      - type: message
+        message: "<yellow>%stopped_server% has stopped. You are back in the lobby."
+```

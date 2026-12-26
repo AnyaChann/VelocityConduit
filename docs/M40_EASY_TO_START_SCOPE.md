@@ -2,7 +2,7 @@
 
 **Status:** Drafted 2026-12-25. The direction is the owner's, who took every decision of section 10 the same day, asked for
 M40f and approved the mockup, with one addition: an *Overview* page, approved as well. M40f is released as `1.10.2`
-(2026-12-25). M40a to M40d are built and wait for the release at the end. Next comes M40e.
+(2026-12-25). M40a to M40e are built and wait for the release at the end.
 **Milestone:** M40.
 **Audience:** Project owner, contributors.
 **Primary outcome:** someone who has never written a config file gets something of their own working, and sees it in
@@ -240,6 +240,21 @@ Built on 2026-12-26:
 - **When a server stops:** its players can be sent to one of those servers, with a message, instead of being disconnected.
 - **A Wiki page "How do I…?"** in both languages: a question, the preset that does it, and one sentence on how to take it
   further. Weditor's search finds these too.
+
+**As built (2026-12-26):**
+
+- `server` takes a name or up to 50 names; `pick` is `first` (as it was before), `fewest` or `random`. `fewest` counts the
+  players on their way as well, so that 300 people who lose their server at once do not all pick the same lobby. A server
+  that does not take the player is passed over, for whatever reason; only when none does is it a failure.
+- The event is `server_stopped`, with `%stopped_server%`. It needs no setting of its own: the first `connect` action of the
+  trigger says where the player goes. A kick is told apart by asking the server whether it still answers, once for
+  everybody; nothing is asked while no such trigger is switched on. With `enable-status=false` a server never answers, which
+  the reference and the Wiki say.
+- Two presets, *Lobby command* and *When a server stops*, with a new kind of question, `servers`.
+- The Wiki page answers with every bundled preset, and its links open the preset's questions. On the public Wiki the names
+  are plain text. `M13I18nWikiCheck` keeps the page complete.
+- Checks: `M40JobsCheck` (1,000 players on a server that stops), `web-jobs-acceptance.cjs`, and a real proxy whose backend
+  is stopped (`real-proxy-acceptance.cjs`, scenario `stop`).
 
 ## 9. M40f — Many players
 

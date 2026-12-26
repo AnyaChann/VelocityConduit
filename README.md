@@ -10,7 +10,7 @@
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 35 events, 24 conditions and 17 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 17 actions to combine.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-trigger-light.png">
@@ -44,7 +44,7 @@
 
 1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases) into the proxy's `plugins/` folder, and restart the proxy. A `.sha256` file next to it lets you check the download.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 23 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 25 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because Velocity does not say whether the command is signed.

@@ -123,6 +123,13 @@ function wikiLink(label, pageId, anchor) {
   return link;
 }
 
+function wikiPresetLink(label, id) {
+  if (!state.canEdit || typeof openPresets !== "function") return el("strong", { text: label });
+  return el("button", { type: "button", class: "wiki-preset", "data-preset": id, title: t("wiki.usePreset", { name: label }), text: label, onclick: function () {
+    guardUnsaved(function () { openPresets(null, { preset: id }); });
+  } });
+}
+
 // An inline `/velocityconduit …` or `/vc …` command gets a copy button that copies it without the leading "/". The
 // console takes it that way, and in game pressing / opens the chat with the slash already typed, so pasting works there too.
 var WIKI_PLUGIN_COMMAND = /^\/(?:velocityconduit|vc)(?:\s|$)/;
@@ -166,6 +173,9 @@ function renderWikiHref(label, target) {
   }
   var local = /^([a-z0-9]+(?:-[a-z0-9]+){0,7})?(?:#([a-z0-9-]{1,64}))?$/.exec(target);
   if (local && (local[1] || local[2])) return wikiLink(label, local[1] || null, local[2] || null);
+  // M40e: "preset:lobby" opens that preset's questions. Who may not add one, and the public Wiki, sees its name.
+  var preset = /^preset:([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(target);
+  if (preset) return wikiPresetLink(label, preset[1]);
   // Anything else (javascript:, data:, relative file paths...) is shown as plain text, never as a link.
   return el("span", { class: "wiki-unlinked", text: label });
 }

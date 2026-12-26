@@ -1161,7 +1161,7 @@ textarea.field-textarea:hover:not(:focus) { border-color: var(--border-hover); }
 textarea.field-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
 textarea.field-textarea:disabled { opacity: .55; }
 .field-inputs > label:has(+ .field-control > textarea) { align-self: start; padding-top: 9px; }
-.field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint)) { align-self: start; padding-top: 8px; }
+.field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint, .trigger-condition-suggest)) { align-self: start; padding-top: 8px; }
 .field-hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 
 /* Line-numbered "Server view": one row per real line the server will show (no colours) */
@@ -2516,6 +2516,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 
 /* Value suggestions and the condition test (post-M13F). */
 .trigger-condition-suggest { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+:is(.field-control, .ps-field) .trigger-condition-suggest:not(:empty) { margin-top: 6px; }
 .suggest-chip { padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--muted); font-size: 12px; cursor: pointer; }
 .suggest-chip:hover { color: var(--text); border-color: var(--line-strong); }
 .suggest-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -2821,7 +2822,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 @container stage-body (max-width: 560px) {
   .field-inputs { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .field-inputs > label { margin-top: 8px; }
-  .field-inputs > label:has(+ .field-control > textarea), .field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint)) { padding-top: 0; }
+  .field-inputs > label:has(+ .field-control > textarea), .field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint, .trigger-condition-suggest)) { padding-top: 0; }
   .type-panel { grid-template-columns: minmax(0, 1fr); }
   .type-hint { grid-column: 1; }
   /* An action row: its tools move to a line of their own, so the summary is not left a few characters wide beside
@@ -3131,7 +3132,9 @@ span.flow-more { cursor: default; }
 .wiki-list { margin: 0 0 12px; padding-left: 22px; }
 .wiki-list li { padding: 2px 0; }
 .wiki-link, .wiki-external { color: var(--accent-fg); text-decoration: underline; text-underline-offset: 2px; }
-.wiki-link:hover, .wiki-external:hover { color: var(--accent-hover); }
+.wiki-preset { min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; box-shadow: none; color: var(--accent-fg); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.wiki-preset:hover { background: none; }
+.wiki-link:hover, .wiki-external:hover, .wiki-preset:hover { color: var(--accent-hover); }
 .wiki-external::after { content: " ↗"; font-size: 11px; }
 .wiki-note { margin: 0 0 14px; padding: 10px 14px; background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .wiki-note p { margin: 0; }

@@ -73,6 +73,7 @@ public final class ReferenceCatalog {
       for (FieldSpec field : specs) {
          Map<String, Object> one = field(field.key(), field.required(), field.kind().name(), field.help());
          one.put("formatted", field.formatted());
+            field.offer().describe(one);
          list.add(one);
       }
 
@@ -106,6 +107,7 @@ public final class ReferenceCatalog {
          for (ActionTypeRegistry.Field field : type.fields()) {
             Map<String, Object> one = field(field.key(), field.required(), field.kind().name(), field.help());
             one.put("formatted", field.formatted());
+            field.offer().describe(one);
             fields.add(one);
          }
 

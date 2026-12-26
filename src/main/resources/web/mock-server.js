@@ -34,7 +34,7 @@ var mockShortFailures = 0;
 // server sends (WebViews, ActionSchema, CommandSchema), so a form that looks right here looks right there.
 var CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json"), "utf8"));
 var GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "help.json"), "utf8"));
-function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined }; }
+function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined, suggest: field.suggest, options: field.options, several: field.several }; }
 function isStructured(field) { return field.kind === "ordered_list" || field.kind === "keyed_step_map"; }
 var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast",
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };
@@ -113,12 +113,12 @@ function exampleAction(raw) {
   if (!raw || typeof raw !== "object") return act("message", { message: exampleText(raw) });
   if (raw.type === undefined && raw.delay !== undefined) return act("delay", { delay: exampleText(raw.delay) });
   var fields = {};
-  Object.keys(raw).forEach(function (key) { if (key !== "type") fields[key] = exampleText(raw[key]); });
+  Object.keys(raw).forEach(function (key) { if (key !== "type") fields[key] = Array.isArray(raw[key]) && typeof raw[key][0] === "string" ? raw[key].join(", ") : exampleText(raw[key]); });
   return act(String(raw.type), fields);
 }
 function exampleCommand(raw) {
   var entry = { type: String(raw.type), enabled: raw.enabled !== false, origin: "default", file: "commands/default.yaml", form: {} };
-  COMMAND_FIELD_KEYS.forEach(function (key) { if (raw[key] != null) entry.form[key] = Array.isArray(raw[key]) ? raw[key].join(key === "aliases" ? ", " : "\n") : exampleText(raw[key]); });
+  COMMAND_FIELD_KEYS.forEach(function (key) { if (raw[key] != null) entry.form[key] = Array.isArray(raw[key]) ? raw[key].join(key === "aliases" || key === "server" ? ", " : "\n") : exampleText(raw[key]); });
   if (entry.type === "sequence") entry.actions = (raw.actions || []).map(exampleAction);
   else if (entry.type === "console_command") {
     entry.steps = Object.keys(raw["to-run"] || {}).map(function (key) {
@@ -188,7 +188,7 @@ Object.keys(store).forEach(function (kind) {
   });
 });
 if (FRESH) fileRegistry.triggers["default.yaml"] = { origin: "default" }; // it is there, and holds none yet
-var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "conditions_met", "chain", "quests_plus_quest_done"];
+var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "conditions_met", "chain", "quests_plus_quest_done"];
 // M32c: one plugin built on the API (QuestsPlus), switched off by the admin (integrations.quests_plus: off): its
 // vocabulary stays declared, so the editors list it under its own name with a "Needs QuestsPlus" badge.
 var MOCK_ADDON = { id: "quests_plus", name: "QuestsPlus", state: "disabled" };
@@ -523,8 +523,8 @@ function triggerForm(name, e) {
         mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
       proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }] }
     },
-    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
-    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
+    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], server_stopped: ["event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
+    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", server_stopped: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
     eventInfo: {
       join: { source: "Velocity proxy", label: "A player joins", description: "Every time a player connects to the network.", group: "Joining and leaving" },
       first_join: { source: "Velocity proxy", label: "A player joins for the first time", description: "Only the first time a player ever connects.", group: "Joining and leaving" },
@@ -534,6 +534,7 @@ function triggerForm(name, e) {
       online_mode_auth_success: { label: "A player is verified by Mojang", description: "When the proxy runs in online mode and Mojang has verified the player's account, as the player joins.", group: "Joining and leaving", source: "Velocity proxy" },
       external_auth_success: { label: "A login plugin reports a login", description: "When any other login plugin runs the console command /velocityconduit auth after a login.", group: "Logins", source: "Other login plugins" },
       kicked: { source: "Velocity proxy", label: "A server kicks a player", description: "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.", group: "While playing", provides: "kicked_from,kick_reason" },
+      server_stopped: { source: "Velocity proxy", label: "A player's server stops", description: "When the server a player is on stops or crashes; not when it kicks them. The first 'connect' action says where they go instead of being disconnected, and the actions run once they are there. Without one, Velocity decides. %stopped_server% names the server that stopped; the 'server' condition still sees it.", group: "While playing", provides: "stopped_server" },
       command: { source: "Velocity proxy", label: "A player runs a command", description: "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.", group: "While playing", provides: "command,command_args" },
       resource_pack: { source: "Velocity proxy", label: "A player answers a resource pack", description: "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.", group: "While playing", provides: "pack_status" },
       locale_change: { source: "Velocity proxy", label: "A player changes language", description: "When a player switches their client to another language while online. %player_locale% is the new one, %previous_locale% the old one.", group: "While playing", provides: "previous_locale" },

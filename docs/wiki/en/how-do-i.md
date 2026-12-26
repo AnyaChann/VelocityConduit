@@ -1,0 +1,113 @@
+# How do I…?
+
+Find what you want to do. Each answer names the [preset](editor#presets) that does it. In Weditor, click that name and answer its questions; nothing is written before you press **Save**. The last sentence says how to take it further.
+
+## Moving between servers
+
+### Send players to a lobby with a command
+
+[Lobby command](preset:lobby) makes `/lobby`. Name one lobby, or several with a comma between them, and choose which one comes first: the one with the fewest players, the first that answers, or any of them. A lobby that does not take the player is passed over. **Further:** give it a second name such as `hub` under **Aliases**.
+
+### Keep players online when a server stops
+
+[When a server stops](preset:server-stops) moves its players to another server instead of disconnecting them, and tells them why. A kick or a ban is left alone. **Further:** to do this for some servers only, add the condition [server](conditions#server) with their names; see also [the event](trigger-events#server-stopped).
+
+### Give a server its own command
+
+[Server shortcut](preset:server-shortcut) makes a command such as `/survival`. **Further:** set a **Permission** to keep the command for some players.
+
+### Tell players where they are after a move
+
+[Server-switch notice](preset:switch-notice) shows the server above the hotbar. **Further:** limit it to certain servers with **From servers** and **To servers**.
+
+## Greeting players
+
+### Welcome someone who is here for the first time
+
+[First-join welcome](preset:first-join) shows a title, plays a sound and sends a message, once for each player. **Further:** the [Welcome journey](preset:journey) spreads a starter kit, the rules and a tip over the first minutes, as a [chain](chains).
+
+### Wait until the player has logged in
+
+[Welcome after login](preset:after-login) is for servers with a login plugin: the message comes after the login, not on the login screen. **Further:** any of your triggers can start the same way; see [Integrations](integrations).
+
+### Announce who joins and leaves
+
+[Join and leave messages](preset:join-leave) tells everyone. **Further:** a [permission](conditions#permission) condition keeps it to staff or VIPs.
+
+### Reward players who come back
+
+[Visit counter with a reward](preset:visit-reward) counts visits and runs a console command on the one you choose. **Further:** copy the second trigger for a bigger gift at another count, and let the first one start it too.
+
+### Thank VIPs, voters and players with a new rank
+
+[VIP thank-you](preset:vip-thanks) looks at a permission, [Vote thank-you](preset:vote-thanks) needs NuVotifier and [Rank-up message](preset:rank-up) needs LuckPerms. **Further:** add another action, such as a [sound](action-types#sound).
+
+### Say something to Bedrock players only
+
+[Tip for Bedrock players](preset:bedrock-tip) sends a message only they get. **Further:** the same condition fits any other trigger.
+
+## Telling everyone something
+
+### Repeat a message every few minutes
+
+[Repeating announcement](preset:announcement) goes to the whole network while enough players are online, and [Reminder on one server](preset:server-reminder) to one server. **Further:** to take turns between several messages, start one of several triggers with [run_random](action-types#run-random).
+
+### Warn before a restart
+
+[Restart warning](preset:restart) warns at a set time and again when it happens. **Further:** pick the **Days**, and the **Time zone** if the machine's clock is not yours.
+
+### Announce maintenance
+
+[Maintenance notice](preset:maintenance) needs the Maintenance plugin. **Further:** maintenance of a single server has [its own event](trigger-events#maintenance-server-changed).
+
+### Share a link: store, map, Discord
+
+[Link](preset:link) answers a command with a text to click. **Further:** any message can hold a link; use **Link** above its text.
+
+### Show the rules
+
+[Rules with pages](preset:rules) is a short menu with a page for each part. **Further:** each page is a **subcommand**, so you can add as many as you like.
+
+## Staff
+
+### Talk among staff
+
+[Staff chat](preset:staff-chat) is a channel only staff write to and see. **Further:** give the command a one-letter alias.
+
+### Send an alert to the whole network
+
+[Staff alert](preset:staff-alert) shows one message to everyone. **Further:** the tag in front is part of its message; change its colour with the tools above the text.
+
+### See kicks and punishments
+
+[Tell staff about kicks](preset:kick-note) shows who a server kicked and why. [Punishment notice](preset:punishment) needs a supported punishment plugin; see [Integrations](integrations). **Further:** limit it to one server with the condition [server](conditions#server).
+
+### Let players write to each other across servers
+
+[Private message](preset:private-message) works on any server of the network. **Further:** a **Cooldown** slows down spam.
+
+### Run a console command when the proxy starts
+
+[When the proxy has started](preset:started) runs it each time. **Further:** other moments of the proxy are under [Trigger events](trigger-events).
+
+## Working with what you made
+
+### See it before players do
+
+Press **Show me** on its page: the messages, titles and sounds appear for you alone, and nothing else is done. **Try it** says which steps would run for a player you name.
+
+### Switch something off for a while
+
+Use the switch at the top of its page. Its texts and settings stay as they are.
+
+### Find out why something did not run
+
+Open **Recent runs** on the trigger's page. It says when the trigger ran and, when it did not, which condition stopped it.
+
+### Get an older version back
+
+Open **Backups** and restore the file; see [Backups and recovery](backups). To move your work to another proxy, see [Export and import](import-export).
+
+### Use something again with other answers
+
+Choose **Save as preset** in its **⋯** menu. See [Save as preset](editor#save-as-preset).

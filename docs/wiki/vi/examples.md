@@ -419,3 +419,29 @@ triggers:
       - type: message
         message: "<red>%target_server% chỉ dành cho người chơi VIP."
 ```
+
+## Nhiều sảnh, và đường về khi một server dừng
+
+`/lobby` đưa người chơi tới sảnh [ít người nhất](command-types#server) trong ba sảnh; sảnh nào đang tắt hoặc đã đầy thì được bỏ qua. Khi server mà người chơi đang ở [dừng lại](trigger-events#server-stopped), trigger chuyển họ về sảnh trước khi Velocity ngắt kết nối, và tin nhắn đến khi họ đã ở đó. Hãy để `enable-status` bật trong `server.properties` của các server: nhờ vậy mới phân biệt được server dừng với người chơi bị đuổi.
+
+```yaml
+commands:
+  lobby:
+    type: server
+    command: /lobby
+    aliases: [hub]
+    server: [lobby-1, lobby-2, lobby-3]
+    pick: fewest
+```
+
+```yaml
+triggers:
+  back-to-lobby:
+    on: server_stopped
+    actions:
+      - type: connect
+        server: [lobby-1, lobby-2, lobby-3]
+        pick: fewest
+      - type: message
+        message: "<yellow>%stopped_server% đã dừng. Bạn đang ở sảnh."
+```

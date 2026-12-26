@@ -54,6 +54,9 @@ public final class RunValues {
          "message: \"You switched from %previous_locale% to %player_locale%\""),
       new Value("target_server", Group.EVENT, "The server they are going to", "survival", "the server the player is about to move to (server_connect)",
          "message: \"%target_server% is closed right now\""),
+      // M40e
+      new Value("stopped_server", Group.EVENT, "The server that stopped", "survival", "the backend server that stopped while the player was on it (server_stopped)",
+         "message: \"%stopped_server% is restarting\""),
       // M33b
       new Value("luckperms_changed_group", Group.EVENT, "The group that changed", "vip", "the LuckPerms group that was added or removed (luckperms_group_added, luckperms_group_removed)",
          "message: \"You are now in %luckperms_changed_group%\""),

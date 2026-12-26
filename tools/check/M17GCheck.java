@@ -45,7 +45,7 @@ public final class M17GCheck {
             && events.find("resource_pack").provides().equals(List.of("pack_status")) && events.find("locale_change").provides().equals(List.of("previous_locale"))
             && events.find("server_registered").provides().equals(List.of("server")) && events.find("join").provides().isEmpty(),
          "kicked, command, resource_pack, locale_change and the server events declare their values; join none");
-      check(events.eventValues().equals(Set.of("kicked_from", "kick_reason", "command", "command_args", "pack_status", "previous_locale", "server", "target_server", "luckperms_changed_group", "maintenance_server", "maintenance_state", "punish_type", "punish_reason", "punish_operator", "punish_duration", "punished_name", "vote_player", "vote_site")),
+      check(events.eventValues().equals(Set.of("kicked_from", "kick_reason", "stopped_server", "command", "command_args", "pack_status", "previous_locale", "server", "target_server", "luckperms_changed_group", "maintenance_server", "maintenance_state", "punish_type", "punish_reason", "punish_operator", "punish_duration", "punished_name", "vote_player", "vote_site")),
          "the older shared values (trigger, first_join, previous_server, auth_method) are not event values");
       check(events.valuesOf(Set.of(TriggerType.KICKED, TriggerType.COMMAND)).containsAll(List.of("kick_reason", "command_args")), "a trigger with two events gets the values of both");
       check("kicked".equals(events.providerOf("kick_reason")) && events.providerOf("player_name") == null, "the event that fills a value can be named");
@@ -55,7 +55,7 @@ public final class M17GCheck {
       section("the event groups");
       check(events.find("join").presentation().group().equals("Joining and leaving") && events.find("disconnect").presentation().group().equals("Joining and leaving")
             && events.find("online_mode_auth_success").presentation().group().equals("Joining and leaving"), "joining, leaving and logging in are one group");
-      check(List.of("server_switch", "kicked", "command", "resource_pack", "locale_change").stream().allMatch(id -> events.find(id).presentation().group().equals("While playing")),
+      check(List.of("server_switch", "kicked", "server_stopped", "command", "resource_pack", "locale_change").stream().allMatch(id -> events.find(id).presentation().group().equals("While playing")),
          "what happens while playing is the other");
 
       section("a value no event of the trigger fills");

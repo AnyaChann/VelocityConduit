@@ -323,6 +323,9 @@ public final class TriggerEventRegistry {
          this.add(Event.of("kicked", TriggerType.KICKED, player, Capability.EVENT_SOURCE)
             .shown("A server kicks a player", "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.", playing)
             .withExample("kicked-notice:\n  on: kicked\n  conditions:\n    - not:\n        - server: lobby\n  actions:\n    - type: message\n      message: \"<red>%kicked_from% sent you away: %kick_reason%\"").providing("kicked_from", "kick_reason"));
+         this.add(Event.of("server_stopped", TriggerType.SERVER_STOPPED, player, Capability.EVENT_SOURCE)
+            .shown("A player's server stops", "When the server a player is on stops or crashes; not when it kicks them. The first 'connect' action says where they go instead of being disconnected, and the actions run once they are there. Without one, Velocity decides. %stopped_server% names the server that stopped; the 'server' condition still sees it.", playing)
+            .withExample("back-to-lobby:\n  on: server_stopped\n  actions:\n    - type: connect\n      server: [lobby-1, lobby-2]\n      pick: fewest\n    - type: message\n      message: \"<yellow>%stopped_server% is restarting. You are back in the lobby.\"").providing("stopped_server"));
          this.add(Event.of("command", TriggerType.COMMAND, player, Capability.COMMAND, Capability.CANCELLABLE, Capability.EVENT_SOURCE)
             .shown("A player runs a command", "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.", playing)
             .withExample("no-spawn-in-arena:\n  on: command\n  commands: [spawn]\n  cancel: true\n  conditions:\n    - server: arena\n  actions:\n    - type: message\n      message: \"<red>/spawn is disabled in the arena.\"").providing("command", "command_args"));

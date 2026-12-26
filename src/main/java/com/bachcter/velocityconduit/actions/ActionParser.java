@@ -487,21 +487,18 @@ public final class ActionParser {
       return new SetVarAction(name, op, op == com.bachcter.velocityconduit.state.PlayerVars.Op.REMOVE ? null : value, parameters);
    }
 
-   /** M17F: {@code connect}: the backend server to send the player to (placeholders allowed). */
+   /** M17F: {@code connect}: the backend server to send the player to (placeholders allowed), or several (M40e). */
    static Action parseConnect(Map<String, Object> fields, List<CommandParameter> parameters, ActionLocation at, Problems problems) {
-      String server = requiredText(fields, "server", false, at, problems);
+      Object server = fields.get("server");
+      if (!(server instanceof List<?>)) {
+         server = requiredText(fields, "server", false, at, problems);
+      }
       if (server == null) {
          return null;
       }
 
-      String name = server.trim();
-      if (name.indexOf('%') < 0 && !name.matches("[A-Za-z0-9_.\\-]{1,64}")) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.connectBadServer", "server", name), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, "server"));
-         return null;
-      }
-
-      CommandValidator.warnUnknownPlaceholders(name, parameters, "server", at.where(), problems);
-      return new ConnectAction(name, parameters);
+      ServerChoice choice = ServerChoice.read(server, fields.get(ServerChoice.PICK), parameters, at.where(), problems, key -> at.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, key));
+      return choice == null ? null : new ConnectAction(choice, parameters);
    }
 
    /** M17F: {@code tablist}: a header and/or a footer, or {@code clear: true} to remove both. */

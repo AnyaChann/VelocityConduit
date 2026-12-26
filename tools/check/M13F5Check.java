@@ -29,7 +29,7 @@ public class M13F5Check {
    private static int passed;
    private static int failed;
 
-   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
+   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
       // M33b: LuckPerms' events, after the core ones
       "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
       "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned",
@@ -38,10 +38,11 @@ public class M13F5Check {
 
    /**
     * The core events (up to chain): every combination of them is swept, as before M33. M37: conditions_met stands alone,
-    * so it is swept alone and in pairs, like a plugin's event; another core event would double the sweep for nothing.
+    * so it is swept alone and in pairs, like a plugin's event; another core event would double the sweep for nothing. M40e:
+    * server_stopped too, which the registry describes exactly as kicked (checked below), and kicked is in every combination.
     */
    private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1).stream()
-      .filter(id -> !id.equals("conditions_met")).toList();
+      .filter(id -> !id.equals("conditions_met") && !id.equals("server_stopped")).toList();
 
    /**
     * The event combinations the sweeps cover: every combination of the core events and, M33, each plugin integration's
@@ -339,6 +340,8 @@ public class M13F5Check {
       // Every event combination is independent of the others and parsing touches no shared state, so the sweep runs on
       // every core; the results are gathered in combination order, so the counts and the offenders listed are exactly
       // those of a one-by-one sweep. It is the longest check of the suite (over a million parses).
+      TriggerEventRegistry.Event kicked = TriggerEventRegistry.builtIn().find("kicked"), stopped = TriggerEventRegistry.builtIn().find("server_stopped");
+      check(kicked.capabilities().equals(stopped.capabilities()) && kicked.context() == stopped.context(), "server_stopped takes the settings that kicked takes, so pairs are enough for it");
       List<SweepResult> results = combinations().parallelStream()
          .map(M13F5Check::sweep)
          .toList();

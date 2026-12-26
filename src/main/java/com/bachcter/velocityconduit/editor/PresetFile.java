@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.actions.ServerChoice;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import com.bachcter.velocityconduit.util.DurationParser;
@@ -10,6 +11,7 @@ import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.api.DumpSettings;
 import dev.dejvokep.boostedyaml.libs.org.snakeyaml.engine.v2.common.FlowStyle;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,7 +49,7 @@ public final class PresetFile {
    private static final Pattern TIME = Pattern.compile("([01]?\\d|2[0-3]):[0-5]\\d");
    private static final Pattern PERMISSION = Pattern.compile("[^\\s$]{1,200}");
 
-   public enum InputType { TEXT, NUMBER, DURATION, TIME, SERVER, PERMISSION, CHOICE }
+   public enum InputType { TEXT, NUMBER, DURATION, TIME, SERVER, SERVERS, PERMISSION, CHOICE }
 
    public record Option(String value, String label) {
    }
@@ -323,9 +325,19 @@ public final class PresetFile {
          case DURATION -> DurationParser.parse(value) != null ? null : Text.of("diag.preset.answer.duration");
          case TIME -> TIME.matcher(value).matches() ? null : Text.of("diag.preset.answer.time");
          case SERVER -> PERMISSION.matcher(value).matches() ? null : Text.of("diag.preset.answer.server");
+         case SERVERS -> {
+            List<String> names = servers(value);
+            yield !names.isEmpty() && names.size() <= ServerChoice.MAX_SERVERS && names.stream().allMatch(name -> PERMISSION.matcher(name).matches())
+               ? null : Text.of("diag.preset.answer.servers", "max", ServerChoice.MAX_SERVERS);
+         }
          case PERMISSION -> PERMISSION.matcher(value).matches() ? null : Text.of("diag.preset.answer.permission");
          case CHOICE -> input.options().stream().anyMatch(option -> option.value().equals(value)) ? null : Text.of("diag.preset.answer.choice");
       };
+   }
+
+   /** The names in an answer such as {@code lobby-1, lobby-2}. */
+   static List<String> servers(String answer) {
+      return Arrays.stream(answer.split(",")).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
    }
 
    /** The answers for every question: what was given, else the default. Unknown ids are left out. */
@@ -402,6 +414,12 @@ public final class PresetFile {
          Input input = this.input(whole.group(1));
          String answer = answers.get(whole.group(1));
          if (input != null && input.type() == InputType.NUMBER && answer != null && answer.matches("\\d{1,9}")) return Integer.valueOf(answer);
+         if (input != null && input.type() == InputType.SERVERS && answer != null) {
+            // one name is written as one name, as a person would
+            List<String> names = servers(answer);
+            if (names.size() > 1) return new ArrayList<Object>(names);
+            if (names.size() == 1) return names.get(0);
+         }
       }
       // One pass over the text of the file: an answer that looks like a mark stays what the person typed.
       return MARK.matcher(text).replaceAll(match -> {

@@ -100,6 +100,7 @@ Mỗi câu hỏi có một `type`, và có thể có `label` (chính câu hỏi)
 | `duration` | `30s`, `10m`, `2h` |
 | `time` | giờ trong ngày, `03:55` |
 | `server` | một server của proxy |
+| `servers` | một hoặc nhiều server, cách nhau bằng dấu phẩy; nhiều server thì thành một danh sách |
 | `permission` | một quyền |
 | `choice` | một trong các `options`: một danh sách, hoặc các cặp `giá trị: nhãn` |
 

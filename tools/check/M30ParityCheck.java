@@ -838,7 +838,7 @@ public class M30ParityCheck {
    private static void presetsChat() throws Exception {
       Env env = env();
       FakeSource source = FakeSource.admin();
-      check(env.run(source, "velocityconduit editor presets") == 1 && source.plain().contains("Presets: 23") && source.plain().contains("Every day"), "the list has the groups and the count");
+      check(env.run(source, "velocityconduit editor presets") == 1 && source.plain().contains("Presets: 25") && source.plain().contains("Every day"), "the list has the groups and the count");
       check(source.plain().contains("rank-up  Rank-up message (needs luckperms)") && source.plain().contains("uses the console"), "it says what a preset needs and that it uses the console");
       check(clicks(source, "run_command").contains(ROOT + " presets use announcement"), "each has a Use button");
 
@@ -897,7 +897,7 @@ public class M30ParityCheck {
       try (Web web = new Web(Set.of(EditorPermission.BROWSE, EditorPermission.EDIT))) {
          web.server.setLiveFacts(FACTS);
          JsonObject list = json(web.send("GET", "/api/presets?lang=vi", null).body()).getAsJsonObject();
-         check(list.getAsJsonArray("presets").size() == 23 && list.getAsJsonArray("servers").size() == 2 && !list.get("canPrivileged").getAsBoolean(), "the list comes with the proxy's servers and what the person may do");
+         check(list.getAsJsonArray("presets").size() == 25 && list.getAsJsonArray("servers").size() == 2 && !list.get("canPrivileged").getAsBoolean(), "the list comes with the proxy's servers and what the person may do");
          check(list.toString().contains("Lối tắt tới server"), "in the language the page asks for");
 
          HttpResponse<String> looked = web.send("POST", "/api/presets/preview", preset("server-reminder", "\"answers\":{\"server\":\"survival\"}"));

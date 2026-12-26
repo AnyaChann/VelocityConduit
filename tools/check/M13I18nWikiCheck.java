@@ -844,6 +844,7 @@ public final class M13I18nWikiCheck {
 
       Pattern link = Pattern.compile("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)");
       Pattern active = Pattern.compile("<\\s*(script|iframe|object|embed|style|img|a)\\b|javascript:|on[a-z]+\\s*=", Pattern.CASE_INSENSITIVE);
+      Set<String> presetsNamed = new LinkedHashSet<>();
       for (Map.Entry<String, JsonObject> entry : pages.entrySet()) {
          JsonObject page = entry.getValue();
          boolean markdown = !page.has("source") || "markdown".equals(page.get("source").getAsString());
@@ -867,12 +868,26 @@ public final class M13I18nWikiCheck {
                if (target.startsWith("https://")) {
                   continue;
                }
+               // M40e: a link that opens a preset names it as the list of presets does.
+               if (target.startsWith("preset:")) {
+                  String id = target.substring("preset:".length());
+                  presetsNamed.add(locale + " " + id);
+                  String name = LanguageCatalog.bundled().language(locale).orElseThrow().messages().get("preset." + id + ".name");
+                  check(links.group(1).equals(name), locale + "/" + entry.getKey() + " calls the preset " + id + " by its name: " + links.group(1));
+                  continue;
+               }
 
                String pageId = target.contains("#") ? target.substring(0, target.indexOf('#')) : target;
                check(pageId.isEmpty() || pages.containsKey(pageId), locale + "/" + entry.getKey() + " links to a known page: " + target);
             }
          }
       }
+      Matcher bundled = Pattern.compile("(?m)^  - ([a-z-]+)").matcher(read(Path.of("src/main/resources/presets/index.yml")));
+      Set<String> missing = new LinkedHashSet<>();
+      while (bundled.find()) {
+         for (String locale : locales) if (!presetsNamed.contains(locale + " " + bundled.group(1))) missing.add(locale + " " + bundled.group(1));
+      }
+      check(missing.isEmpty() && !presetsNamed.isEmpty(), "every bundled preset answers a question of \"How do I…?\" " + missing);
    }
 
    private static void staticRoutes() {

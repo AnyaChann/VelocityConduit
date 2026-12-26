@@ -60,6 +60,7 @@ Weditor follows your system's light or dark setting. The button beside the langu
 
 The reference covers every command type, action, trigger event, condition and placeholder. It is generated from the plugin you are running, so it always matches its version:
 
+- [How do I…?](how-do-i) — everyday jobs, each with the preset that does it.
 - [Command types](command-types) — every command type and its fields.
 - [Action types](action-types) — every action, its fields and what it does.
 - [Trigger events](trigger-events) — every starting event, its scope and the values it fills.

@@ -131,6 +131,64 @@ function loadLiveFacts() {
   return promise;
 }
 
+// Values to put into a text field with one click: a fixed set, or names the proxy knows ("servers"). A list field takes
+// several, separated by commas. A few stand there to be clicked; for many there is one button, and a list to search in
+// (M40f). offer: { options, live, list, id: function (part) { an element id } }. Null when there is nothing to offer.
+function valueChips(input, offer) {
+  var options = offer.options || [];
+  if (!options.length && !offer.live) return null;
+  var suggestions = null;
+  var chips = el("div", { class: "trigger-condition-suggest", "aria-label": t("ui.createTriggerConditionEditor.suggestions") });
+  function parts() { return input.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean); }
+  function free() {
+    var used = parts().map(function (part) { return part.toLowerCase(); });
+    return suggestions.filter(function (option) { return used.indexOf(String(option).toLowerCase()) < 0; });
+  }
+  function add(option) {
+    input.value = (offer.list ? parts().concat(String(option)) : [String(option)]).join(", ");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function refresh() {
+    if (!suggestions || suggestions.length >= SEARCH_FROM) return;
+    chips.textContent = "";
+    free().forEach(function (option, place) {
+      chips.appendChild(el("button", {
+        type: "button", id: offer.id("add-" + String(option).replace(/\s+/g, "_")), class: "suggest-chip", text: "+ " + option, title: t("ui.createTriggerConditionEditor.add", { option: option }),
+        onclick: function () {
+          add(option);
+          (chips.children[Math.min(place, chips.children.length - 1)] || input).focus({ preventScroll: true }); // the next one takes its place
+        }
+      }));
+    });
+  }
+  function suggest(found) {
+    suggestions = found;
+    if (found.length < SEARCH_FROM) { refresh(); return; }
+    var opened = null;
+    var choose = el("button", {
+      type: "button", id: offer.id("choose"), class: "suggest-chip", "aria-haspopup": "dialog", "aria-expanded": "false",
+      text: t("ui.createTriggerConditionEditor.chooseFrom", { count: found.length })
+    });
+    choose.addEventListener("click", function () {
+      if (opened) { opened.close(true); return; }
+      var offered = free();
+      opened = openSearchList(choose, {
+        label: input.getAttribute("aria-label") || (input.labels && input.labels[0] ? input.labels[0].textContent : ""),
+        entries: offered.map(function (option) { return { text: String(option) }; }),
+        current: -1,
+        choose: function (place) { add(offered[place]); input.focus(); },
+        closed: function () { opened = null; }
+      });
+    });
+    chips.appendChild(choose);
+  }
+  input.addEventListener("input", refresh);
+  if (options.length) suggest(options.slice());
+  else loadLiveFacts().then(function (live) { suggest(live && Array.isArray(live[offer.live]) ? live[offer.live] : []); resumeFocus(); });
+  return chips;
+}
+
 // Conditions read as words, for the builder's sentence and for the result of a dry run.
 function conditionReader(schema) {
   var groups = schema.groups || [];
@@ -389,67 +447,15 @@ function createTriggerConditionEditor(trigger, key) {
       input.setAttribute("aria-invalid", tooMany || tooLong ? "true" : "false");
       input.title = tooMany ? t("ui.createTriggerConditionEditor.tooManyValues", { max: maxValues }) : tooLong ? t("ui.createTriggerConditionEditor.valueTooLong", { max: maxTextLength }) : hint;
       onValue(next);
-      if (refreshSuggestions) refreshSuggestions();
     });
     host.appendChild(input);
 
     // Values the proxy knows (registered servers) or the condition declares (VeloAuth methods), one click to add.
-    var suggestions = null;
-    var refreshSuggestions = null;
-    var fixedOptions = leafDef && Array.isArray(leafDef.options) ? leafDef.options : [];
-    var liveSource = leafDef && leafDef.suggest ? String(leafDef.suggest) : "";
-    if (fixedOptions.length || liveSource) {
-      var chips = el("div", { class: "trigger-condition-suggest", "aria-label": t("ui.createTriggerConditionEditor.suggestions") });
-      host.appendChild(chips);
-      var free = function () {
-        var used = input.value.split(",").map(function (part) { return part.trim().toLowerCase(); }).filter(Boolean);
-        return suggestions.filter(function (option) { return used.indexOf(String(option).toLowerCase()) < 0; });
-      };
-      var add = function (option) {
-        var parts = input.value.split(",").map(function (part) { return part.trim(); }).filter(Boolean);
-        if (listLike) parts.push(String(option)); else parts = [String(option)];
-        input.value = parts.join(", ");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      };
-      refreshSuggestions = function () {
-        if (!suggestions || suggestions.length >= SEARCH_FROM) return;
-        chips.textContent = "";
-        free().forEach(function (option, place) {
-          chips.appendChild(el("button", {
-            type: "button", id: partId(at, "add-" + String(option).replace(/\s+/g, "_")), class: "suggest-chip", text: "+ " + option, title: t("ui.createTriggerConditionEditor.add", { option: option }),
-            onclick: function () {
-              add(option);
-              (chips.children[Math.min(place, chips.children.length - 1)] || input).focus({ preventScroll: true }); // the next one takes its place
-            }
-          }));
-        });
-      };
-      // M40f: a few stand there to be clicked; for many there is one button, and a list to search in
-      var suggest = function (options) {
-        suggestions = options;
-        if (options.length < SEARCH_FROM) { refreshSuggestions(); return; }
-        var opened = null;
-        var choose = el("button", {
-          type: "button", id: partId(at, "choose"), class: "suggest-chip", "aria-haspopup": "dialog", "aria-expanded": "false",
-          text: t("ui.createTriggerConditionEditor.chooseFrom", { count: options.length })
-        });
-        choose.addEventListener("click", function () {
-          if (opened) { opened.close(true); return; }
-          var offered = free();
-          opened = openSearchList(choose, {
-            label: input.getAttribute("aria-label"),
-            entries: offered.map(function (option) { return { text: String(option) }; }),
-            current: -1,
-            choose: function (place) { add(offered[place]); input.focus(); },
-            closed: function () { opened = null; }
-          });
-        });
-        chips.appendChild(choose);
-      };
-      if (fixedOptions.length) suggest(fixedOptions.slice());
-      else loadLiveFacts().then(function (live) { suggest(live && Array.isArray(live[liveSource]) ? live[liveSource] : []); resumeFocus(); });
-    }
+    var offered = valueChips(input, {
+      options: leafDef && Array.isArray(leafDef.options) ? leafDef.options : [], live: leafDef && leafDef.suggest ? String(leafDef.suggest) : "",
+      list: listLike, id: function (part) { return partId(at, part); }
+    });
+    if (offered) host.appendChild(offered);
   }
 
   // ---- M36: one builder. Each condition is a sentence; the word before it ("and" / "or") belongs to its list and

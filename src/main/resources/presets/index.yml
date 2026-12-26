@@ -1,6 +1,7 @@
 # The bundled presets by group, in the order they are shown.
 commands:
   - server-shortcut
+  - lobby
   - link
   - rules
   - staff-alert
@@ -18,6 +19,7 @@ daily:
   - visit-reward
 upkeep:
   - restart
+  - server-stops
   - kick-note
   - started
 plugins:

@@ -105,6 +105,7 @@ triggers:
 | `first_join` | First time this UUID joins the proxy; runs before `join` |
 | `server_switch` | Server change; use `from` / `to` (a name or list) to filter |
 | `disconnect` | Player disconnects |
+| `server_stopped` | The server a player is on stops or crashes; can send them to another server (see below) |
 | `veloauth_auth_success` | VeloAuth reports the player has authenticated and is on a playable server (see below) |
 | `online_mode_auth_success` | The proxy is in online mode and Mojang verified the player's account, as they join (needs `integrations.online-mode-auth: true`; see below) |
 | `external_auth_success` | Another login plugin reported a login through `/velocityconduit auth` (see below) |
@@ -535,7 +536,7 @@ Notes on all of M38c, and why PAPIProxyBridge is not supported: [M38c plugin not
 ```yaml
 actions:
   - type: connect
-    server: lobby                 # placeholders allowed; failure when unknown, down or refused
+    server: lobby                 # or a list, see "Several servers" below; placeholders allowed; failure when unknown, down or refused
   - type: tablist
     header: "<gold>My Network"    # either side may be left out: it keeps what the player sees
     footer: "<gray>You are on %server_name%"
@@ -577,6 +578,31 @@ conditions:
 
 Runs when a backend server kicks a player or refuses their connection. `%kicked_from%` is that server and `%kick_reason%` its message as plain text on one line (at most 256 characters). The trigger only observes: Velocity still decides whether the player is sent to another server or disconnected, so a message action reaches them only if they stay connected.
 
+### `on: server_stopped`: when a server stops (M40e)
+
+```yaml
+triggers:
+  back-to-lobby:
+    on: server_stopped
+    conditions:
+      - server: [survival, skyblock]     # optional; it sees the server that stopped
+    actions:
+      - type: connect
+        server: [lobby-1, lobby-2]
+        pick: fewest
+      - type: message
+        message: "<yellow>%stopped_server% has stopped. You are back in the lobby."
+```
+
+Runs for each player whose server stops or crashes while they are on it. `%stopped_server%` names it.
+
+- **Where they go:** the trigger's first `connect` action decides, before Velocity disconnects the player or uses its own `try` list. Servers that do not answer are passed over, and when one refuses the player the next is tried. When none takes them, Velocity decides as it does without the plugin.
+- **When the actions run:** once the player is on the new server, so a message or title is seen there. The move itself is not done twice. If they cannot stay online, the run history says so.
+- **Without a `connect` action** Velocity decides, and the actions run wherever the player ends up.
+- **A kick is not a stop.** After a disconnection by the server, the plugin asks it whether it still answers. If it does, this was a kick or a ban and the event does not run. A server that says "Server closed" is believed at once. One question serves everybody who falls at the same moment.
+- **Leave `enable-status` on** in the backend's `server.properties` (the default). With `enable-status=false` a server never answers, so a kick from it would look like a stop, and a lobby set this way would be passed over.
+- Nothing is asked and nobody waits while no `server_stopped` trigger is switched on.
+
 ### `type: server`: server shortcuts (M17F)
 
 ```yaml
@@ -589,6 +615,26 @@ lobby:
 ```
 
 A player already on that server is told so; if the move fails, the player is told why, in their language.
+
+### Several servers: a list and `pick` (M40e)
+
+`server` in `type: server` and in the `connect` action takes one name or a list of up to 50. `pick` says which one is tried first:
+
+```yaml
+lobby:
+  type: server
+  command: /lobby
+  server: [lobby-1, lobby-2, lobby-3]
+  pick: fewest        # first (default), fewest or random
+```
+
+| `pick` | Tried first |
+|---|---|
+| `first` | the first in the list, then the others in order |
+| `fewest` | the server with the fewest players, counting those on their way to it |
+| `random` | any of them |
+
+When a server does not take the player (down, full, refused), the next one is tried. Only when none does is it a failure, with the names in the message. A player who is on one of the servers already stays there. A name the proxy does not know is passed over while another is known.
 
 ### Command arguments: `arguments: true` (M17F.2)
 
@@ -889,7 +935,7 @@ A preset is one YAML file: a `preset:` header with questions, and ordinary defin
 | Save one | **Save as preset** on a definition or a file | `editor presets save <id> from command\|trigger <name>` |
 | Take one in | **Import YAML**: keep it, or use it now | put the file in `imports/`, then `editor presets keep <file>` |
 
-Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 50). Limits (constants): 12 inputs, 50 definitions, 256 KB, 1000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
+Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `servers` (several, with a comma between them; written as a list), `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 50). Limits (constants): 12 inputs, 50 definitions, 256 KB, 1000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
 
 One definition gets the chosen name; several get `<name>-<their own name>`, and `then`, `run_trigger`, `run_random` and the failure lists follow. The result is one new file `<name>.yml` for each kind, written all or nothing through the import's plan, so validation, confirmation, reload and rollback are the same. A preset that is replaced or deleted is copied to `presets/.editor-backups/` first, with the same `editor.backups.max-per-file`. See the Wiki's [Preset files](wiki/en/import-export.md#preset-files) for an example, and [M38](M38_PRESETS_AND_DEFAULTS_SCOPE.md).
 

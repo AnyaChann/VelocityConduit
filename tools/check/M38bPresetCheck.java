@@ -312,10 +312,12 @@ public class M38bPresetCheck {
       PresetFile file = read(SMALL);
       Map<PresetFile.InputType, List<String>> good = Map.of(
          PresetFile.InputType.NUMBER, List.of("1", "42"), PresetFile.InputType.DURATION, List.of("30s", "1.5m", "2h"),
-         PresetFile.InputType.TIME, List.of("03:55", "23:59", "7:05"), PresetFile.InputType.SERVER, List.of("lobby", "eu-1.main"), PresetFile.InputType.PERMISSION, List.of("network.staff"));
+         PresetFile.InputType.TIME, List.of("03:55", "23:59", "7:05"), PresetFile.InputType.SERVER, List.of("lobby", "eu-1.main"),
+         PresetFile.InputType.SERVERS, List.of("lobby", "lobby-1, lobby-2", "a,b,", "a, a"), PresetFile.InputType.PERMISSION, List.of("network.staff"));
       Map<PresetFile.InputType, List<String>> bad = Map.of(
          PresetFile.InputType.NUMBER, List.of("0", "-1", "3.5", "many"), PresetFile.InputType.DURATION, List.of("30", "soon"),
-         PresetFile.InputType.TIME, List.of("24:00", "7", "12:60"), PresetFile.InputType.SERVER, List.of("two words"), PresetFile.InputType.PERMISSION, List.of("a b"));
+         PresetFile.InputType.TIME, List.of("24:00", "7", "12:60"), PresetFile.InputType.SERVER, List.of("two words"),
+         PresetFile.InputType.SERVERS, List.of(",", "a, two words", "a, ${b}", String.join(",", java.util.stream.IntStream.range(0, 51).mapToObj(n -> "s" + n).toList())), PresetFile.InputType.PERMISSION, List.of("a b"));
       good.forEach((type, values) -> values.forEach(value -> check(PresetFile.problem(input(type), value) == null, type + " takes " + value)));
       bad.forEach((type, values) -> values.forEach(value -> check(PresetFile.problem(input(type), value) != null, type + " refuses " + value)));
       check(PresetFile.problem(file.input("how"), "server_switch") != null, "a choice takes only its own options");
@@ -329,6 +331,10 @@ public class M38bPresetCheck {
          check(actions.size() == 1 && ((Map<?, ?>) actions.get(0)).get("message").equals(hostile + " (small) %player_name%"),
             "an answer stays one text, in one action: " + hostile.replace("\n", "\\n"));
       }
+      // M40e: several servers become a list, one stays one, and in a text the answer is what was typed
+      PresetFile lobbies = read("preset:\n  format: 1\n  name: L\n  inputs:\n    to: {type: servers, default: lobby}\ncommands:\n  l:\n    type: server\n    command: /l\n    server: ${to}\n    message: to ${to}\n");
+      Map<String, Object> two = lobbies.fill(Map.of("to", "a , b,a"), "l").get(0).body(), one = lobbies.fill(Map.of("to", "a,"), "l").get(0).body();
+      check(two.get("server").equals(List.of("a", "b")) && one.get("server").equals("a") && two.get("message").equals("to a , b,a"), "several servers are written as a list, one as one");
       PresetFile alone = read("preset:\n  format: 1\n  name: Alone\n  inputs:\n    words: {label: W}\ntriggers:\n  a:\n    on: join\n    actions:\n      - type: message\n        message: ${words}\n");
       for (String text : List.of("true", "5", "null", "~", "03:55")) {
          YamlDocument written = DraftDocuments.load(PresetFile.yaml(DraftTarget.Kind.TRIGGER, alone.fill(Map.of("words", text), "a"), true));
@@ -385,7 +391,7 @@ public class M38bPresetCheck {
    private static void bundled() throws Exception {
       Env env = new Env(null, null);
       List<PresetService.Preset> english = env.presets.list("en");
-      check(english.size() == 23 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 23 presets");
+      check(english.size() == 25 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 25 presets");
       for (String language : List.of("en", "vi")) {
          for (PresetService.Preset preset : env.presets.list(language)) {
             PresetService.Result result = env.presets.preview(ADMIN, use(preset, preset.base(), Map.of()));
@@ -515,6 +521,13 @@ public class M38bPresetCheck {
       check(spawn.id().equals("di-ve-spawn") && !env.read("presets/di-ve-spawn.yml").contains("hub"), "a command keeps no other names; accents do not reach the file name");
       check(env.presets.source(EDITOR, DraftTarget.Kind.COMMAND, "spawn", null).pieces().get(0).aliases().equals(List.of("hub", "l")), "and the page can say which ones are left out");
       check(env.presets.check(use(spawn, spawn.base(), Map.of())).name() != null && env.presets.plan(EDITOR, use(spawn, "spawn2", Map.of())).plan().canReview(), "its copy needs a new name and nothing else");
+
+      Files.writeString(env.dir.resolve("commands/many.yml"), "commands:\n  many:\n    type: server\n    command: /many\n    server: [lobby, survival]\n    pick: random\n");
+      List<PresetMaker.Candidate> asked = env.presets.source(EDITOR, DraftTarget.Kind.COMMAND, "many", null).candidates();
+      check(asked.size() == 1 && asked.get(0).type() == PresetFile.InputType.SERVERS && asked.get(0).value().equals("lobby, survival"), "several servers in one place are one question " + asked);
+      env.presets.save(EDITOR, request(DraftTarget.Kind.COMMAND, "many", null, null, List.of(new PresetMaker.Ask(PresetFile.InputType.SERVERS, "lobby, survival", "Where to?")), "Many", null), "en");
+      String many = env.read("presets/many.yml");
+      check(many.contains("server: '${servers}'") && many.contains("type: servers") && many.contains("default: lobby, survival") && many.contains("pick: random"), "and the preset asks for them together");
 
       PresetService.Preset whole = env.presets.save(EDITOR, request(DraftTarget.Kind.COMMAND, null, "commands/base.yml", null, List.of(new PresetMaker.Ask(PresetFile.InputType.PERMISSION, "network.travel", "")), "All of it", null), "en");
       check(whole.file().parts().size() == 2 && whole.base().equals("base"), "a whole file can be a preset");

@@ -158,6 +158,9 @@ function rawGet(address) {
   check(await page.locator("#wiki-article .help-card").count() >= 3, "the step-by-step page shows the plugin's guides");
 
   // search across pages
+  await page.goto(base + "/#how-do-i");
+  await page.waitForFunction(function () { return /Lobby command/.test(document.getElementById("wiki-article").textContent); });
+  check(await page.locator("#wiki-article strong", { hasText: "Lobby command" }).count() === 1 && !await page.locator(".wiki-preset").count(), "the names of presets are plain words: there is no Weditor here to open them in");
   await page.goto(base + "/#overview");
   await waitHeading(/First steps/);
   await page.keyboard.press("/");

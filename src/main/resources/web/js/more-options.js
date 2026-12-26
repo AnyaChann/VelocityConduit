@@ -81,7 +81,7 @@ function optionalCommandParts(form) {
   (form.fields || []).forEach(function (spec) {
     var control = spec.required ? null : document.getElementById("field-" + spec.key);
     var box = control && control.closest(".field-control");
-    if (!box) return;
+    if (!box || spec.several) return; // which one first: it comes and goes with the list it is about (watchSeveral)
     parts.push({ id: spec.key, name: fieldLabel(spec), why: partWhy(spec.key, spec.help), nodes: [box, box.previousElementSibling], used: holdsValue(spec.value) || control.value !== "", open: function () { } });
   });
   var stage = document.getElementById("sub-fold");

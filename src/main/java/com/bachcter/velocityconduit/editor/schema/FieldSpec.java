@@ -10,8 +10,13 @@ package com.bachcter.velocityconduit.editor.schema;
  * @param help     a short explanation shown with the input
  * @param kind     M13F F3: what the stored value means, which decides how text is decoded and encoded for it
  * @param formatted M40c: a text players see, with colours and placeholders: the page puts its text tools above it
+ * @param offer    M40e: what the editors offer to put into it
  */
-public record FieldSpec(String key, boolean required, String help, FieldKind kind, boolean formatted) {
+public record FieldSpec(String key, boolean required, String help, FieldKind kind, boolean formatted, FieldOffer offer) {
+   public FieldSpec(String key, boolean required, String help, FieldKind kind, boolean formatted) {
+      this(key, required, help, kind, formatted, FieldOffer.NONE);
+   }
+
    public FieldSpec(String key, boolean required, String help, FieldKind kind) {
       this(key, required, help, kind, false);
    }
@@ -30,11 +35,16 @@ public record FieldSpec(String key, boolean required, String help, FieldKind kin
 
    /** The same field with a different value kind. */
    public FieldSpec of(FieldKind kind) {
-      return new FieldSpec(this.key, this.required, this.help, kind, this.formatted);
+      return new FieldSpec(this.key, this.required, this.help, kind, this.formatted, this.offer);
    }
 
    /** The same field, marked as a text players see. */
    public FieldSpec playerText() {
-      return new FieldSpec(this.key, this.required, this.help, this.kind, true);
+      return new FieldSpec(this.key, this.required, this.help, this.kind, true, this.offer);
+   }
+
+   /** The same field with something to choose from. */
+   public FieldSpec offering(FieldOffer offer) {
+      return new FieldSpec(this.key, this.required, this.help, this.kind, this.formatted, offer);
    }
 }

@@ -17,14 +17,12 @@ import net.kyori.adventure.text.format.NamedTextColor;
  */
 public final class ServerShortcutAction implements OutcomeAction {
    private final ConnectAction connect;
-   private final String server;
    private final String message;
    private final List<CommandParameter> parameters;
 
    /** @param message shown after the player arrives; null for none */
-   public ServerShortcutAction(ConnectAction connect, String server, String message, List<CommandParameter> parameters) {
+   public ServerShortcutAction(ConnectAction connect, String message, List<CommandParameter> parameters) {
       this.connect = connect;
-      this.server = server;
       this.message = message;
       this.parameters = List.copyOf(parameters);
    }
@@ -41,10 +39,9 @@ public final class ServerShortcutAction implements OutcomeAction {
          return CompletableFuture.completedFuture(ActionOutcome.failure(Text.of("runtime.connect.noPlayer")));
       }
 
-      String name = context.fill(this.server, this.parameters).trim();
-      boolean there = player.getCurrentServer().map(current -> current.getServerInfo().getName().equalsIgnoreCase(name)).orElse(false);
-      if (there) {
-         tell(player, Text.of("chat.server.alreadyThere", "server", name));
+      String here = this.connect.here(context);
+      if (here != null) {
+         tell(player, Text.of("chat.server.alreadyThere", "server", here));
          return CompletableFuture.completedFuture(ActionOutcome.success());
       }
 
@@ -54,7 +51,7 @@ public final class ServerShortcutAction implements OutcomeAction {
                player.sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
             }
          } else {
-            tell(player, outcome.text() == null ? Text.of("runtime.connect.failed", "server", name) : outcome.text());
+            tell(player, outcome.text() == null ? Text.of("runtime.connect.failed", "server", String.join(", ", this.connect.names(context))) : outcome.text());
          }
 
          return outcome;
