@@ -1542,7 +1542,8 @@ async function overviewScenario(plugin, procs) {
     check(quiet.title === 'Nothing needs attention' && quiet.numbers === '0,1,5,0' && quiet.servers === 'arena0,lobby0' && !quiet.ran, 'before anyone comes: nothing to do, nobody on, five triggers, no runs', JSON.stringify(quiet));
     check(quiet.facts.startsWith(`VelocityConduit ${plugin.version} on Velocity 3.`), 'the version and the proxy', quiet.facts);
     // eight in the evening in New York is the next morning in Vietnam: 7 AM in summer, 8 AM in winter
-    check(/^ov-quiz ?(\w{3} )?[78]:00 AM, in \d+ (hours?|minutes?)$/.test(quiet.next[0]) && /^ov-news ?every 30 minutes$/.test(quiet.next[1]) && quiet.zone === '8:00 PM America/New_York,', 'what comes next, by the clock of whoever reads it', JSON.stringify([quiet.next, quiet.zone]));
+    // (just after that hour the next one is a day away)
+    check(/^ov-quiz ?(\w{3} )?[78]:00 AM, in (1 day|\d+ (hours?|minutes?))$/.test(quiet.next[0]) && /^ov-news ?every 30 minutes$/.test(quiet.next[1]) && quiet.zone === '8:00 PM America/New_York,', 'what comes next, by the clock of whoever reads it', JSON.stringify([quiet.next, quiet.zone]));
 
     let during;
     const guest = await visit('a player, while the page is open', { script: async () => {
