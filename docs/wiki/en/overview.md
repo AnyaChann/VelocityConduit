@@ -20,7 +20,7 @@ Every normal change follows the same steps:
 
 1. **Edit** — change fields, actions or settings. The change is stored in a detached draft. Nothing runs and no file is written.
 2. **Save** — press **Save** in the draft bar, or `Ctrl+S` (`⌘S` on a Mac). The server checks the draft, creates a backup, writes the file, reloads the configuration and rolls back if the reload fails. The draft bar says how many changes are waiting, and its one button says what it will do: **Save**; **Get the console code** when the definition has a console or backend action and must be confirmed in the console; or a disabled **Save** with **Fix N problems first** beside it, which opens the list. A draft with errors is not saved. Warnings do not stop a save; the message names them.
-3. **Review** (optional) — **Review changes** shows the validation, the list of changes and the exact diff, with **Confirm & apply** to save from there.
+3. **Review** (optional) — **Review changes** shows the validation, the list of changes and the exact diff. **Save** in the bar below saves what you see.
 
 Commands and triggers each have their own draft, open side by side: a change to a trigger never touches the draft of a command. The draft bar shows the draft of the tab you are on, and the other tab carries a dot while its draft has unsaved changes. If you edit another command while the command draft has unsaved changes (or another trigger while the trigger draft has), Weditor asks: **Save and continue**, **Discard and continue** or **Stay**.
 

@@ -1,6 +1,6 @@
 "use strict";
 
-// Drafts: the draft bar, the Review & apply panel, line diffs, confirmation and unsaved-input guards.
+// Drafts: the draft bar, the Review changes panel, line diffs, confirmation and unsaved-input guards.
 
 // M10d: the pending-changes banner. It is shown whenever the server reports an open detached draft, so the operator can
 // always review and apply it. The browser never writes a file; Review and Confirm invoke the server-side shared apply pipeline.
@@ -57,7 +57,8 @@ function currentDraftStatus() {
 
 // The draft bar: what is waiting, then one primary button that says what it will do. Save when the change can be
 // written from here; Get the console code when the plugin will ask for a code in the console; disabled, with the
-// reason beside it, while the draft has errors. Review changes stays a secondary link, for reading the diff first.
+// reason beside it, while the draft has errors. Review changes opens and closes the panel with the diff; this bar stays below
+// it and is the one place with buttons for the draft.
 function drawDraftBar(panel) {
   panel.textContent = "";
   var status = currentDraftStatus();
@@ -99,8 +100,7 @@ function drawDraftBar(panel) {
 }
 
 // M19c: a persistent, collapsible right-hand panel showing the pending draft's diff beside the still-interactive
-// Explorer/Detail columns, instead of only the full-page Review & apply view (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md).
-// Validation and the apply/confirm step stay on the full page only — this panel's own "Review & apply" opens it.
+// Explorer/Detail columns (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md).
 function toggleDraftDiffPanel() {
   if (state.draftDiffOpen) closeDraftDiffPanel();
   else openDraftDiffPanel();
@@ -226,10 +226,7 @@ function review(quiet) {
 }
 
 // The review step: the semantic diff, the exact text diff and the validation, each parser message linked to the
-// definition/field it came from. Confirm & apply sends only an acknowledgement; the server mints/consumes its one-time code internally and uses the shared save/backup/reload/rollback path.
-// M19c: the head (title, source, revision) and the diff (semantic changes + exact text diff) are shared between
-// the full Review & apply page and the persistent draft diff panel, so the two can never disagree — not a second
-// implementation of either.
+// definition/field it came from. It has no buttons: Save in the draft bar below it saves what is shown here (saveDraftNow).
 function renderReviewHead(review) {
   return el("div", { class: "detail-head" }, [
     el("h2", { text: t("ui.renderReview.review", { name: review.name }) }),
@@ -394,6 +391,7 @@ function renderReview(review, quiet) {
   if (!quiet) leavePanelsForReview();
   state.reviewOpen = true;
   state.reviewMode = "review";
+  state.reviewed = { name: review.name, revision: review.revision };
   showReviewPanel();
   saveWorkspace();
   var host = document.getElementById("review-host");
@@ -422,14 +420,7 @@ function renderReview(review, quiet) {
       text: t("ui.renderReview.noChangesDetectedConfirm")
     }));
   }
-  var confirmButton = withIcon(el("button", { type: "button", class: "primary apply-commit", text: t("ui.renderReview.confirmApply"), onclick: function () { confirmApply(review); } }), "check");
-  if (!validation.ok || !hasEffectiveChanges) confirmButton.disabled = true;
   host.appendChild(el("p", { class: "muted small", text: t("ui.renderReview.confirmApplyWritesEdits") }));
-  // the actions come last so they can stick to the bottom of the panel while the diff scrolls above them
-  host.appendChild(el("div", { class: "apply-actions" }, [
-    withIcon(el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: hideReview }), "close"),
-    confirmButton
-  ]));
   if (scroller) scroller.scrollTop = keepScroll;
 }
 
@@ -675,22 +666,6 @@ function reviewHasEffectiveChanges(reviewData) {
   return Number(diff.added || 0) + Number(diff.removed || 0) + Number(diff.changed || 0) > 0;
 }
 
-function confirmApply(reviewData) {
-  if (!reviewData || !reviewData.validation || !reviewData.validation.ok) {
-    toast(t("ui.confirmApply.fixValidationErrorsBefore"), "error");
-    return;
-  }
-  if (!reviewHasEffectiveChanges(reviewData)) {
-    toast(t("ui.confirmApply.thereNoConfigurationChanges"), "info");
-    return;
-  }
-  if (reviewData.needsConfirmation) {
-    showApplyConfirmation(function () { submitApplyRequest(reviewData); });
-    return;
-  }
-  submitApplyRequest(reviewData);
-}
-
 // Resolves to "applied", "console" (a one-time code is shown) or "failed", so a caller can go on after a save.
 function submitApplyRequest(reviewData) {
   if (!reviewHasEffectiveChanges(reviewData)) {
@@ -780,6 +755,14 @@ function saveDraftNow() {
   return api("/api/draft/review").then(function (reviewData) {
     if (reviewData.message && !reviewData.name) { toast(serverMessage(reviewData), "error"); return "failed"; }
     noteDraftReview(reviewData);
+    // With the review open, what is shown is what is saved: a change made elsewhere since (in another tab) is shown first.
+    var seen = state.reviewOpen && state.reviewMode === "review" ? state.reviewed : null;
+    if (seen && (seen.name !== reviewData.name || seen.revision !== reviewData.revision)
+        && (state.draft.name !== reviewData.name || state.draft.revision !== reviewData.revision)) {
+      renderReview(reviewData, true);
+      toast(t("ui.submitApplyRequest.draftChangedSinceReview"), "error");
+      return "failed";
+    }
     if (!reviewData.validation || !reviewData.validation.ok) {
       renderReview(reviewData, true);
       toast(t("ui.quickSave.fixErrors"), "error");
@@ -865,18 +848,14 @@ function renderConsoleConfirm(body) {
   host.appendChild(el("h2", { text: t("ui.renderConsoleConfirm.consoleConfirmationRequired") }));
   host.appendChild(el("p", { class: "muted", text: serverMessage(body, t("ui.apply.needsConsole")) }));
   var command = str(body.command, "/velocityconduit weditor apply " + str(body.code, "") + " confirm");
-  host.appendChild(el("pre", { class: "mono", text: command }));
+  host.appendChild(consoleCommandBox(command));
   if (body && body.restored === true) host.appendChild(el("p", { class: "muted small", text: t("ui.renderConsoleConfirm.restored") }));
-  var actions = [
-    withIcon(el("button", { type: "button", class: "primary", text: t("ui.renderConsoleConfirm.copyCommand"), onclick: function () { copyText(command); } }), "copy"),
-    copyWithoutSlashButton(command),
-    withIcon(el("button", { type: "button", class: "link", text: (deletingFile ? t("ui.renderConsoleConfirm.refreshFileList") : t("ui.renderReview.close")), onclick: function () {
-      hideReview();
-      if (deletingFile) loadList();
-    } }), deletingFile ? "refresh" : "close")
-  ];
   host.appendChild(el("p", { class: "muted small", text: (deletingFile ? t("ui.renderConsoleConfirm.fileRemainsUnchangedUntil") : t("ui.renderConsoleConfirm.draftStaysOpenUntil")) }));
-  host.appendChild(el("div", { class: "apply-actions" }, actions.reverse()));
+  if (deletingFile) {
+    host.appendChild(el("div", { class: "apply-actions" }, [
+      withIcon(el("button", { type: "button", class: "link", text: t("ui.renderConsoleConfirm.refreshFileList"), onclick: function () { hideReview(); loadList(); } }), "refresh")
+    ]));
+  }
   var consoleScroller = document.getElementById("draft-diff-panel-body");
   if (consoleScroller) consoleScroller.scrollTop = 0;
 }

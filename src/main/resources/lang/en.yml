@@ -120,7 +120,7 @@ help:
     quick2: "Open the link to start a short browser session. A link works once."
     quick3: "Choose **Commands** or **Triggers**, then select a definition in the list, or press **+** on a file to add a new one to it."
     quick4: "Its page opens on **What it does**: the settings and the actions. A change goes into a draft; nothing runs and no file is written."
-    quick5: "Press **Save** in the bar at the top, or **Ctrl+S**. The server checks the draft, keeps a backup, writes the file and reloads; if the reload fails, the file is put back as it was."
+    quick5: "Press **Save** in the bar at the bottom, or **Ctrl+S**. The server checks the draft, keeps a backup, writes the file and reloads; if the reload fails, the file is put back as it was."
     quick6: "A definition with console or backend actions is saved from the console: press **Get the console code**, then run the command it shows in the proxy console or in chat."
     source1: "Weditor"
     source2: "default"
@@ -169,16 +169,16 @@ help:
     workflow35: "Files made in Weditor, the plugin's default file and files written by hand are all edited the same way."
     workflow36: "The **⋯** menu beside the **Enabled** switch renames, exports or deletes the definition. Renaming and deleting go into the draft, so nothing changes until you save."
     workflow37: "To make a copy, export the definition and import it again under a new name."
-    workflow38: "Review & apply changes"
+    workflow38: "Review changes before saving"
     workflow39: "A closer look before saving. It is optional: **Save** makes the same checks."
-    workflow40: "Press **Review changes** in the bar at the top."
+    workflow40: "Press **Review changes** in the bar at the bottom."
     workflow41: "Read the problems first. An error blocks the save, a warning does not. Select a problem to go to its field."
     workflow42: "Look through the list of changes and the exact difference in the file."
-    workflow43: "Press **Confirm & apply**. The server keeps a backup, writes the file and reloads the configuration."
+    workflow43: "Press **Save** in the same bar. The server keeps a backup, writes the file and reloads the configuration."
     workflow44: "With console or backend actions, a one-time command is shown instead: run it in the proxy console or in chat."
     workflow45: "Discard a draft"
     workflow46: "Discarding drops every unsaved change in the current draft."
-    workflow47: "Press **Discard** in the bar at the top, only when you need none of its changes."
+    workflow47: "Press **Discard** in the bar at the bottom, only when you need none of its changes."
     workflow48: "Confirm the question. The saved configuration does not change."
     workflow49: "Commands and triggers have a draft each: discarding one leaves the other as it is."
     issue1: "The buttons to add or edit are missing"
@@ -1193,7 +1193,7 @@ chat:
     flow: "show the stages and chain links of a definition"
     form: "the type-specific field form"
     new: "create a disabled placeholder"
-    note1: "All YAML files under commands/ and triggers/ are editable. Enable/Disable applies immediately; other edits use Review & apply, and privileged console/backend actions still require the one-time apply token. Whole-file deletion of default/manual YAML requires the one-time console delete token; backups and reload checks remain enabled."
+    note1: "All YAML files under commands/ and triggers/ are editable. Enable/Disable applies immediately; other edits wait in a draft until you save it, and privileged console/backend actions still require the one-time apply token. Whole-file deletion of default/manual YAML requires the one-time console delete token; backups and reload checks remain enabled."
     note2: "Drafted edits are not written until you confirm; each admin's drafts (one for commands, one for triggers) are discarded after 10 idle minutes or on disconnect. Hot toggles save immediately. A failed reload rolls the file back from .editor-backups/."
     permissions: "Permissions: {browse} to browse, {edit} to edit and save, {privileged} for console/backend privileged actions."
     review: "check the open draft and offer Apply or Discard"
@@ -2641,7 +2641,6 @@ ui:
     discard: "Discard"
     reviewChanges: "Review changes"
   draftDiffPanel:
-    title: "Review & apply"
     close: "Close the review panel"
     couldNotLoad: "The diff could not be loaded."
   discard:
@@ -2651,7 +2650,7 @@ ui:
     keepDraft: "Keep draft"
   renderReview:
     review: "Review — {name}"
-    draftContainsPrivilegedConsole: "This draft runs commands as the console or on a backend server, so the browser does not save it: Confirm & apply gives you a one-time code to run as {command} in the console or in chat."
+    draftContainsPrivilegedConsole: "This draft runs commands as the console or on a backend server, so the browser does not save it: the button in the bar below gives you a one-time code to run as {command} in the console or in chat."
     validation: "Validation"
     noProblems: "No problems found."
     changes: "Changes: {counts}"
@@ -2665,8 +2664,7 @@ ui:
     unchangedLines:
       one: "{count} unchanged line"
       other: "{count} unchanged lines"
-    noChangesDetectedConfirm: "This draft changes nothing yet, so there is nothing to apply."
-    confirmApply: "Confirm & apply"
+    noChangesDetectedConfirm: "This draft changes nothing yet, so there is nothing to save."
     close: "Close"
     confirmApplyWritesEdits: "Saving backs up the file, writes it and reloads; a failed reload is rolled back. Console or backend actions are confirmed in the console with a one-time code."
     count:
@@ -2912,10 +2910,9 @@ ui:
   showValidationToasts:
     validationFailedOpenReview: "The draft has problems. Review changes lists them."
   confirmApply:
-    fixValidationErrorsBefore: "Fix the errors before saving this draft."
     thereNoConfigurationChanges: "Nothing has changed yet. Edit a field, or discard the draft."
   submitApplyRequest:
-    draftChangedSinceReview: "The draft changed since Review. The latest review is shown; confirm again."
+    draftChangedSinceReview: "The draft changed since Review. The latest one is shown; press Save again."
   quickSave:
     save: "Save"
     hint: "Save the draft now (Ctrl+S). It is checked, backed up and reloaded; a failed reload is rolled back."

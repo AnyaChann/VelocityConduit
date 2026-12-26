@@ -118,7 +118,7 @@ help:
     quick2: "Mở liên kết để bắt đầu một phiên ngắn trên trình duyệt. Mỗi liên kết chỉ dùng được một lần."
     quick3: "Chọn **Lệnh** hoặc **Trigger**, rồi chọn một định nghĩa trong danh sách, hoặc nhấn **+** ở một file để thêm định nghĩa mới vào file đó."
     quick4: "Trang của nó mở ở thẻ **Nó làm gì**: các thiết lập và hành động. Thay đổi được giữ trong bản nháp; không có gì được chạy và chưa có file nào bị ghi."
-    quick5: "Nhấn **Lưu** trên thanh ở đầu trang, hoặc **Ctrl+S**. Máy chủ kiểm tra bản nháp, giữ một bản sao lưu, ghi file rồi tải lại; nếu tải lại thất bại, file được trả về như trước."
+    quick5: "Nhấn **Lưu** trên thanh ở cuối trang, hoặc **Ctrl+S**. Máy chủ kiểm tra bản nháp, giữ một bản sao lưu, ghi file rồi tải lại; nếu tải lại thất bại, file được trả về như trước."
     quick6: "Định nghĩa có hành động console hoặc backend được lưu từ console: nhấn **Lấy mã console**, rồi chạy lệnh hiện ra trong console của proxy hoặc trong chat."
     source1: "Weditor"
     source2: "mặc định"
@@ -167,16 +167,16 @@ help:
     workflow35: "File tạo trong Weditor, file mặc định đi kèm plugin và file viết tay đều sửa theo cùng một cách."
     workflow36: "Menu **⋯** cạnh công tắc **Bật** dùng để đổi tên, xuất hoặc xoá định nghĩa. Việc đổi tên và xoá nằm trong bản nháp, nên chưa có gì thay đổi cho tới khi bạn lưu."
     workflow37: "Muốn có một bản sao, hãy xuất định nghĩa rồi nhập lại dưới một tên mới."
-    workflow38: "Xem lại & áp dụng thay đổi"
+    workflow38: "Xem thay đổi trước khi lưu"
     workflow39: "Xem kỹ hơn trước khi lưu. Bước này không bắt buộc: nút **Lưu** cũng kiểm tra y như vậy."
-    workflow40: "Nhấn **Xem thay đổi** trên thanh ở đầu trang."
+    workflow40: "Nhấn **Xem thay đổi** trên thanh ở cuối trang."
     workflow41: "Đọc các vấn đề trước. Lỗi chặn việc lưu, cảnh báo thì không. Nhấn vào một vấn đề để tới đúng trường."
     workflow42: "Xem danh sách thay đổi và khác biệt chính xác trong file."
-    workflow43: "Nhấn **Xác nhận & áp dụng**. Máy chủ giữ một bản sao lưu, ghi file rồi tải lại cấu hình."
+    workflow43: "Nhấn **Lưu** trên cùng thanh đó. Máy chủ giữ một bản sao lưu, ghi file rồi tải lại cấu hình."
     workflow44: "Nếu có hành động console hoặc backend, một lệnh dùng một lần hiện ra: hãy chạy nó trong console của proxy hoặc trong chat."
     workflow45: "Bỏ một bản nháp"
     workflow46: "Bỏ bản nháp là bỏ mọi thay đổi chưa lưu trong đó."
-    workflow47: "Nhấn **Bỏ** trên thanh ở đầu trang, chỉ khi bạn không cần thay đổi nào trong đó."
+    workflow47: "Nhấn **Bỏ** trên thanh ở cuối trang, chỉ khi bạn không cần thay đổi nào trong đó."
     workflow48: "Xác nhận câu hỏi hiện ra. Cấu hình đã lưu không thay đổi."
     workflow49: "Lệnh và trigger có bản nháp riêng: bỏ bản này không động tới bản kia."
     issue1: "Không thấy nút thêm hoặc sửa"
@@ -1191,7 +1191,7 @@ chat:
     flow: "xem các bước và liên kết chuỗi của một định nghĩa"
     form: "biểu mẫu trường theo loại lệnh"
     new: "tạo một định nghĩa giữ chỗ đang tắt"
-    note1: "Mọi file YAML trong commands/ và triggers/ đều sửa được. Bật/Tắt có hiệu lực ngay; các chỉnh sửa khác dùng Xem lại & áp dụng, và hành động console/backend đặc quyền vẫn cần mã áp dụng dùng một lần. Xoá cả file YAML default/manual cần mã xoá dùng một lần trên console; sao lưu và kiểm tra khi tải lại vẫn bật."
+    note1: "Mọi file YAML trong commands/ và triggers/ đều sửa được. Bật/Tắt có hiệu lực ngay; các chỉnh sửa khác nằm trong bản nháp cho tới khi bạn lưu, và hành động console/backend đặc quyền vẫn cần mã áp dụng dùng một lần. Xoá cả file YAML default/manual cần mã xoá dùng một lần trên console; sao lưu và kiểm tra khi tải lại vẫn bật."
     note2: "Chỉnh sửa trong bản nháp chưa được ghi cho tới khi bạn xác nhận; mỗi admin có hai bản nháp (một cho lệnh, một cho trigger), bị bỏ sau 10 phút không hoạt động hoặc khi thoát. Bật/tắt nhanh được lưu ngay. Tải lại thất bại sẽ khôi phục file từ .editor-backups/."
     permissions: "Quyền: {browse} để duyệt, {edit} để sửa và lưu, {privileged} cho hành động console/backend đặc quyền."
     review: "kiểm tra bản nháp đang mở và đề nghị Áp dụng hoặc Bỏ"
@@ -2639,7 +2639,6 @@ ui:
     discard: "Bỏ"
     reviewChanges: "Xem thay đổi"
   draftDiffPanel:
-    title: "Xem lại & áp dụng"
     close: "Đóng bảng xem lại"
     couldNotLoad: "Không thể tải nội dung thay đổi."
   discard:
@@ -2649,7 +2648,7 @@ ui:
     keepDraft: "Giữ bản nháp"
   renderReview:
     review: "Xem lại — {name}"
-    draftContainsPrivilegedConsole: "Bản nháp này chạy lệnh với tư cách console hoặc trên server backend, nên trình duyệt không tự lưu: Xác nhận & áp dụng sẽ đưa bạn một mã dùng một lần để chạy dưới dạng {command} trong console hoặc trong chat."
+    draftContainsPrivilegedConsole: "Bản nháp này chạy lệnh với tư cách console hoặc trên server backend, nên trình duyệt không tự lưu: nút trên thanh bên dưới sẽ đưa bạn một mã dùng một lần để chạy dưới dạng {command} trong console hoặc trong chat."
     validation: "Kiểm tra"
     noProblems: "Không có vấn đề nào."
     changes: "Thay đổi: {counts}"
@@ -2663,8 +2662,7 @@ ui:
     unchangedLines:
       one: "{count} dòng không đổi"
       other: "{count} dòng không đổi"
-    noChangesDetectedConfirm: "Bản nháp này chưa thay đổi gì, nên chưa có gì để áp dụng."
-    confirmApply: "Xác nhận & áp dụng"
+    noChangesDetectedConfirm: "Bản nháp này chưa thay đổi gì, nên chưa có gì để lưu."
     close: "Đóng"
     confirmApplyWritesEdits: "Khi lưu, file được sao lưu, ghi rồi tải lại; tải lại lỗi thì được hoàn tác. Hành động console hoặc backend được xác nhận trong console bằng mã dùng một lần."
     count:
@@ -2910,10 +2908,9 @@ ui:
   showValidationToasts:
     validationFailedOpenReview: "Bản nháp có lỗi. Xem thay đổi liệt kê các lỗi."
   confirmApply:
-    fixValidationErrorsBefore: "Hãy sửa các lỗi trước khi lưu bản nháp này."
     thereNoConfigurationChanges: "Chưa có gì thay đổi. Hãy sửa một trường, hoặc bỏ bản nháp."
   submitApplyRequest:
-    draftChangedSinceReview: "Bản nháp đã thay đổi từ lúc xem lại. Đang hiển thị phần xem lại mới nhất; hãy xác nhận lại."
+    draftChangedSinceReview: "Bản nháp đã thay đổi từ lúc xem lại. Trang đang hiện bản mới nhất; hãy nhấn Lưu lần nữa."
   quickSave:
     save: "Lưu"
     hint: "Lưu bản nháp ngay (Ctrl+S). Bản nháp được kiểm tra, sao lưu rồi tải lại; tải lại lỗi thì được hoàn tác."

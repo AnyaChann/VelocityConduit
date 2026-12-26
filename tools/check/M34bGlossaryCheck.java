@@ -104,7 +104,7 @@ public final class M34bGlossaryCheck {
 
       System.out.println("-- English: one word for one thing");
       forbid("no \"(s)\" plural is left in a language file or a Wiki page (http(s) is an address)", english, "(?<!http)(?<=\\w)\\(s\\)");
-      forbid("the panel is \"Review & apply\", never \"Review and apply\"", english, "Review and apply");
+      forbid("the button is \"Review & apply\", never \"Review and apply\"", english, "Review and apply");
       forbid("a subcommand is one word", english, "(?i)sub-command|sub command");
       forbid("an addon is \"addon\", never \"add-on\"", english, "(?i)\\badd-on");
       forbid("no line of the English language file ends in whitespace", en, "[ \\t]$");
@@ -113,7 +113,7 @@ public final class M34bGlossaryCheck {
       forbid("a file is \"file\", never \"tệp\" or \"tập tin\"", vietnamese, "(?i)\\btệp\\b|tập tin");
       forbid("a definition is \"định nghĩa\", never \"mục cấu hình\"", vietnamese, "(?i)mục cấu hình");
       forbid("reloading is \"tải lại\", never \"nạp lại\"", vietnamese, "(?i)nạp lại");
-      forbid("the panel is \"Xem lại & áp dụng\" when it is named", vietnamese, "Xem lại và áp dụng");
+      forbid("the button is \"Xem lại & áp dụng\" when it is named", vietnamese, "Xem lại và áp dụng");
       forbid("a Minecraft server is \"server\", and \"máy chủ\" is the host machine (\"máy chủ backend\", \"chuyển máy chủ\" are the wrong way round)", vietnamese,
          "(?i)máy chủ (backend|lobby|đích)|(chuyển|sang|đến) máy chủ (khác|đích)|chuyển máy chủ|\\bserver web\\b");
       forbid("a count of runs is \"lần chạy\", never \"lượt chạy\"", vietnamese, "lượt chạy");

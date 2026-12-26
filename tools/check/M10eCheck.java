@@ -817,7 +817,7 @@ public class M10eCheck {
                && app.contains("velocityconduit weditor apply ") && uiText(app, "Copy command")
                && app.contains("body.needsConfirmation"),
             "a privileged-action web apply surface shows the console apply code instead of applying from the browser");
-         int applyPromptStart = app.indexOf("function confirmApply(reviewData)");
+         int applyPromptStart = app.indexOf("function saveDraftNow()");
          int consolePromptStart = app.indexOf("// A draft with privileged console/backend actions is never applied from the browser.", applyPromptStart);
          String applyPrompt = applyPromptStart >= 0 && consolePromptStart > applyPromptStart
             ? app.substring(applyPromptStart, consolePromptStart) : "";
@@ -827,7 +827,7 @@ public class M10eCheck {
                && app.contains("\"aria-modal\": \"true\"")
                && app.contains("\"aria-labelledby\": \"confirm-dialog-title\"")
                && uiText(app, "This draft runs commands as the console or on a backend server, so it is saved from the proxy console. You get a one-time code to run there; the file is backed up first.")
-               && applyPrompt.contains("showApplyConfirmation(function () { submitApplyRequest(reviewData); })")
+               && applyPrompt.contains("showApplyConfirmation(function () { submitApplyRequest(reviewData).then(resolve); }")
                && !applyPrompt.contains("window.confirm(reason)")
                && css.contains(".confirm-overlay") && css.contains(".confirm-dialog"),
             "sensitive apply uses an accessible in-page confirmation dialog instead of the browser-native confirm");
@@ -849,7 +849,7 @@ public class M10eCheck {
                && css.contains(".validation-target") && css.contains(".validation-error-target")
                && css.contains(".validation-warning-target") && css.contains("input[aria-invalid=\"true\"]"),
             "toast levels, immediate invalid fields, and Locate focus have visible styles");
-         check(app.contains("function confirmApply(reviewData)") && app.contains("if (!reviewData ||")
+         check(app.contains("function submitApplyRequest(reviewData)")
                && app.contains("review();"),
             "an apply conflict can reload Review without shadowing the review function");
 
@@ -933,7 +933,7 @@ public class M10eCheck {
          check(help.body().contains("Handle failures in a trigger") && help.body().contains("on_failure"), "the help explains the action list slots");
          check(help.body().contains("Build a console command with steps and subcommands"), "the help explains steps and subcommands");
          check(help.body().contains("Create a Trigger"), "the help explains how to create a trigger");
-         check(help.body().contains("Review & apply changes"), "the help explains review and apply");
+         check(help.body().contains("Review changes before saving"), "the help explains review and apply");
          check(help.body().contains("troubleshooting"), "the help carries common troubleshooting guidance");
          check(help.body().contains("safety"), "the help carries safety and recovery notes");
          check(help.body().contains("command"), "the help mentions the built-in commands");

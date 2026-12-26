@@ -1099,11 +1099,11 @@ waitForServer(function () { (async () => {
     check(axeDraftDiff.violations.length === 0, 'axe: no WCAG A/AA violation with the diff panel open',
       axeDraftDiff.violations.map(v => v.id + ' (' + v.impact + ') ' + v.nodes[0].target.join(' ')).join(' ; '));
 
-    // The review is the panel: the diff, the validation and Confirm & apply all render into #review-host inside it,
+    // The review is the panel: the diff and the validation render into #review-host inside it,
     // so there is no second, full-page review that could disagree with it.
     check(await dp.locator('#draft-diff-panel #review-host:not(.hidden) .changes').count() === 1
-      && await dp.locator('#draft-diff-panel #review-host .apply-commit').count() === 1,
-      'the review panel holds the changes list and Confirm & apply');
+      && await dp.locator('#review-host button').count() === 0 && await dp.locator('#draft-panel .draft-save').isVisible(),
+      'the review panel holds the changes list and no buttons of its own: Save is in the bar below it');
     check(await dp.locator('#draft-diff-panel #review-host .validation').count() === 1, 'the review panel shows the validation');
     // A multi-line value is diffed line by line, in the Backups diff style: unchanged lines as context, the new line "+ ".
     const lineDiff = await dp.evaluate(() => {
@@ -1125,13 +1125,17 @@ waitForServer(function () { (async () => {
     check(await dp.locator('#draft-diff-panel #review-host pre.diff .diff-line').count() > 0
       && await dp.locator('#draft-diff-panel #review-host .backup-changes-head .backup-diff-stat').count() === 1,
       'the review panel shows the line diff under a +added/−removed count, as a Backups snapshot does');
-    const confirmBox = await dp.locator('#review-host .apply-commit').boundingBox();
+    const barBox = await dp.locator('#draft-panel').boundingBox();
     const panelBox = await dp.locator('#draft-diff-panel').boundingBox();
-    check(!!confirmBox && !!panelBox && confirmBox.y + confirmBox.height <= panelBox.y + panelBox.height && confirmBox.y > panelBox.y + panelBox.height - 90,
-      'Confirm & apply sits on the bottom edge of the review panel', JSON.stringify([confirmBox, panelBox]));
-    await dp.click('#review-host .link:has-text("Close")');
+    check(!!barBox && !!panelBox && Math.abs(panelBox.y + panelBox.height - barBox.y) < 1,
+      'the panel ends where the bar with Save begins', JSON.stringify([barBox, panelBox]));
+    // another tab of the same person changed the draft meanwhile: Save shows that first, and saves on the second press
+    await dp.evaluate(() => { state.reviewed.revision -= 1; state.draft.revision -= 1; return quickSave(); });
+    check(await dp.evaluate(() => !!state.draft && state.reviewOpen) && /press Save again/.test(await dp.locator('#toasts').innerText()), 'Save with the review open saves only what is shown there');
+    await dp.evaluate(() => { document.getElementById('toasts').textContent = ''; return loadSession(); });
+    await dp.click('#draft-panel .draft-review-toggle');
     await dp.waitForSelector('#review-host.hidden', { state: 'attached' });
-    check(!(await dp.locator('#draft-diff-panel.open').count()), 'Close in the review collapses the panel');
+    check(!(await dp.locator('#draft-diff-panel.open').count()), 'Review changes closes the panel as it opened it');
 
     // Decision 2: fetched on open and on each draft save while open; never while collapsed, never on a timer.
     reviewFetches = 0;
@@ -2449,12 +2453,12 @@ waitForServer(function () { (async () => {
     const chipRows = await gp.evaluate(() => { const tops = new Set(Array.from(document.querySelectorAll('#trigger-event-chips .event-chip')).map(c => Math.round(c.getBoundingClientRect().top))); return tops.size; });
     check(chipRows === 1, 'M17g: two chosen events fit on one row', String(chipRows));
 
-    // follow-up: Review & apply opened while the Wiki is shown replaces the Wiki instead of sharing the screen with it
+    // follow-up: Review changes opened while the Wiki is shown replaces the Wiki instead of sharing the screen with it
     await gp.click('#help-tab');
     await gp.waitForSelector('#help-host:not(.hidden)');
     await gp.locator('#draft-panel .draft-review-toggle').click();
     await gp.waitForSelector('#review-host:not(.hidden) h2');
-    check(await gp.locator('#help-host').isHidden() && await gp.locator('#help-tab.active').count() === 0, 'M17g: Review & apply from the Wiki closes the Wiki first');
+    check(await gp.locator('#help-host').isHidden() && await gp.locator('#help-tab.active').count() === 0, 'M17g: Review changes from the Wiki closes the Wiki first');
     await gp.locator('#draft-panel button[aria-label="Discard"]').click();
     const confirmDiscard = gp.locator('.confirm-dialog button:has-text("Discard"), dialog button:has-text("Discard")');
     if (await confirmDiscard.count()) await confirmDiscard.first().click();

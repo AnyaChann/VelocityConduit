@@ -269,7 +269,7 @@ check(linked.length === 5
   && linked[4].name === "welcome-chain",
   "22. linked references preserve action order and distinguish run_trigger from then");
  
-// 23. renderReview disables the real button for a valid but empty semantic diff.
+// 23. renderReview says so when a valid draft changes nothing.
 T.state.session = null;
 T.renderReview({
   kind: "command", name: "noop", file: "commands/noop.yml", origin: "editor",
@@ -277,12 +277,8 @@ T.renderReview({
   validation: { ok: true, errors: 0, warnings: 0, feedback: [] },
   diff: { summary: "no changes", changes: [], added: 0, removed: 0, changed: 0, lines: [] }
 });
-var noOpButton = Array.prototype.slice.call(d.querySelectorAll("#review-host button")).filter(function (button) {
-  return button.textContent === "Confirm & apply";
-})[0];
-check(!!noOpButton && noOpButton.disabled
-  && !!d.querySelector("#review-host .no-changes-notice"),
-  "23. rendered Review disables Confirm & apply and explains an empty diff");
+check(!d.querySelector("#review-host button") && !!d.querySelector("#review-host .no-changes-notice"),
+  "23. rendered Review explains an empty diff");
 
 // 24. Explorer folders collapse and expand without losing unrelated source groups.
 var commandFolder = d.querySelector("#list > .explorer-folder");

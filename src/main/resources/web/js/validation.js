@@ -3,7 +3,7 @@
 // Server validation shown on the page: field marks, locations and toasts.
 
 // Field marks come from server responses, so any redraw (switching definitions, re-rendering a form) used to drop them
-// until the next Review & apply. Re-apply them silently from the draft's current validation: no toasts, no scrolling,
+// until the next review. Re-apply them silently from the draft's current validation: no toasts, no scrolling,
 // and only for the definition that owns the draft.
 function restoreValidationMarks() {
   if (!state.draft || !state.detail || !state.canEdit) return;

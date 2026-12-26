@@ -629,12 +629,12 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .draft-diff-panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .draft-diff-panel-body[aria-busy="true"] { opacity: .6; }
 .draft-diff-panel-body .detail-head { margin-bottom: 10px; }
-/* The review (head, validation, diff, Confirm & apply) renders into this panel: #review-host lives in its body.
-   The page-level .review spacing and its own scroll box are dropped here; the panel body is the one scroller, and
-   the actions stick to its bottom edge so Confirm & apply stays in reach while a long diff scrolls. */
+/* The review (head, validation, diff) renders into this panel: #review-host lives in its body.
+   The page-level .review spacing and its own scroll box are dropped here; the panel body is the one scroller. What can be
+   done with the draft is in the draft bar below the panel. */
 .draft-diff-panel-body { display: flex; flex-direction: column; }
 .draft-diff-panel .review { margin: 0; padding: 0; max-height: none; overflow: visible; animation: none; }
-/* the review fills the panel so its actions sit on the bottom edge even when the diff is short */
+/* what waits for the console and is no draft (a file to delete) has its button on the bottom edge */
 .draft-diff-panel .review:not(.hidden) { display: flex; flex-direction: column; flex: 1 0 auto; }
 .draft-diff-panel .review > * { flex: none; }
 .draft-diff-panel .review h2 { font-size: 16px; }

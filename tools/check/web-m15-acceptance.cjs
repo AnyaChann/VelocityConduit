@@ -710,8 +710,8 @@ waitForServer(function () { (async function () {
   await drop();
   await makeDraft();
   await page.click("#draft-panel .draft-review-toggle");
-  await page.waitForSelector("#review-host .apply-commit", { timeout: 6000 });
-  await page.click("#review-host .apply-commit");
+  await page.waitForSelector("#review-host .validation", { timeout: 6000 });
+  await page.click("#draft-panel .draft-save");
   await page.waitForSelector("#confirm-overlay-host button.primary", { timeout: 4000 });
   await page.click("#confirm-overlay-host button.primary");
   await page.waitForSelector("#review-host h2:has-text('Console confirmation required')", { timeout: 6000 });
@@ -721,7 +721,7 @@ waitForServer(function () { (async function () {
   await page.waitForSelector("#review-host h2:has-text('Console confirmation required')", { timeout: 8000 }).catch(function () {});
   check((await page.locator("#review-host pre.mono").count()) === 1 && (await page.locator("#review-host pre.mono").innerText()) === firstCommand, "after a reload the page shows the same command again, not a stale Review");
   check(/before the page was reloaded/.test(await page.locator("#review-host").innerText()), "and says where it comes from");
-  check((await page.locator("#review-host .apply-commit").count()) === 0, "there is no Apply button that would mint a second code");
+  check((await page.locator("#review-host .validation").count()) === 0, "the review is not shown beside it");
   check(await page.evaluate(function () { return state.awaitingConsoleApply === true; }), "the page knows it is waiting for the console");
   var axePending = await violations("pending-apply");
   check(axePending.length === 0, "axe: no WCAG A/AA violation on the restored console screen", axePending.join(" ; "));
@@ -734,10 +734,10 @@ waitForServer(function () { (async function () {
   // no code was given: the saved Review simply reopens
   await makeDraft();
   await page.click("#draft-panel .draft-review-toggle");
-  await page.waitForSelector("#review-host .apply-commit", { timeout: 6000 });
+  await page.waitForSelector("#review-host .validation", { timeout: 6000 });
   await page.reload();
-  await page.waitForSelector("#review-host .apply-commit", { timeout: 8000 }).catch(function () {});
-  check((await page.locator("#review-host .apply-commit").count()) === 1 && !/before the page was reloaded/.test(await page.locator("#review-host").innerText()), "without a pending code a reload reopens the ordinary Review");
+  await page.waitForSelector("#review-host .validation", { timeout: 8000 }).catch(function () {});
+  check((await page.locator("#review-host .validation").count()) === 1 && !/before the page was reloaded/.test(await page.locator("#review-host").innerText()), "without a pending code a reload reopens the ordinary Review");
   await drop();
   await page.evaluate(function () { return loadSession(); });
   await page.waitForTimeout(400);

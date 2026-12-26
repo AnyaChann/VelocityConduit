@@ -21,8 +21,8 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | server | server | a Minecraft server behind the proxy (lobby, backend); a filter, a switch, a name | máy chủ backend, chuyển máy chủ |
 | host machine | máy chủ | the machine that runs the proxy and the web editor: "máy chủ web", "trên máy chủ", "lỗi máy chủ" | server web |
 | draft | bản nháp | every edit waits in one until saved | |
-| Review & apply | Xem lại & áp dụng | the panel that shows the validation and the exact diff | Review and apply |
-| Review changes | Xem thay đổi | the draft bar's button that opens that panel | |
+| Review & apply | Xem lại & áp dụng | the button in Configs that shows the changed values before they are saved | Review and apply |
+| Review changes | Xem thay đổi | the draft bar's button and the panel it opens: the validation and the exact diff | |
 | Save | Lưu | the draft bar's button that writes the file | |
 | discard | bỏ | the draft bar's button that drops the draft | |
 | apply | áp dụng | writing the reviewed draft (backup, then reload) | |

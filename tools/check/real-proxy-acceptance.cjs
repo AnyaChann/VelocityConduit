@@ -2029,7 +2029,7 @@ async function picturesScenario(plugin, procs) {
       await cooldown.fill('12h');
       await cooldown.press('Tab');
       await page.click('.draft-review-toggle');
-      await page.waitForSelector('#review-host:not(.hidden) .apply-commit');
+      await page.waitForSelector('#review-host:not(.hidden) .validation');
     });
     await shoot('weditor-phone', { width: 390, height: 844, touch: true }, async (page) => {
       await page.click('.tab[data-kind="triggers"]');

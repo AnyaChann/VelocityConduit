@@ -65,7 +65,7 @@ Menu **⋯** của một mẫu của bạn dùng để tải xuống hoặc xoá
 | **Lần chạy gần đây** | Với trigger: [những gì vừa xảy ra với nó](#lan-chay-gan-day). |
 | **Liên kết** | Các định nghĩa mà nó khởi động; với trigger thì có thêm các định nghĩa khởi động nó, kèm sơ đồ của cả chuỗi. Xem [Chuỗi Trigger](chains). |
 
-Thay đổi vào bản nháp ngay khi bạn nhấn **Enter** hoặc rời khỏi ô. Khi đó thanh ở đầu trang có các nút **Lưu** (hoặc **Ctrl+S**), **Xem thay đổi** và **Bỏ**. Lệnh và trigger có bản nháp riêng, và mỗi bản nháp chứa một định nghĩa tại một thời điểm.
+Thay đổi vào bản nháp ngay khi bạn nhấn **Enter** hoặc rời khỏi ô. Khi đó thanh ở cuối trang có các nút **Lưu** (hoặc **Ctrl+S**), **Xem thay đổi** và **Bỏ**. Lệnh và trigger có bản nháp riêng, và mỗi bản nháp chứa một định nghĩa tại một thời điểm.
 
 Danh sách dài hơn một tá mục, chẳng hạn người chơi, server hay sự kiện, có thể tìm được: mở ra rồi gõ một phần của tên. Chữ hoa và dấu không ảnh hưởng. Danh sách hiện 50 mục đầu và cho biết còn bao nhiêu mục nữa; phím mũi tên, **Enter** và **Esc** dùng như mọi danh sách khác.
 

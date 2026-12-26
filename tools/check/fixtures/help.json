@@ -4,7 +4,7 @@
     "Open the link to start a short browser session. A link works once.",
     "Choose **Commands** or **Triggers**, then select a definition in the list, or press **+** on a file to add a new one to it.",
     "Its page opens on **What it does**: the settings and the actions. A change goes into a draft; nothing runs and no file is written.",
-    "Press **Save** in the bar at the top, or **Ctrl+S**. The server checks the draft, keeps a backup, writes the file and reloads; if the reload fails, the file is put back as it was.",
+    "Press **Save** in the bar at the bottom, or **Ctrl+S**. The server checks the draft, keeps a backup, writes the file and reloads; if the reload fails, the file is put back as it was.",
     "A definition with console or backend actions is saved from the console: press **Get the console code**, then run the command it shows in the proxy console or in chat."
   ],
   "sourceLegend": [
@@ -94,13 +94,13 @@
       ]
     },
     {
-      "title": "Review & apply changes",
+      "title": "Review changes before saving",
       "description": "A closer look before saving. It is optional: **Save** makes the same checks.",
       "steps": [
-        "Press **Review changes** in the bar at the top.",
+        "Press **Review changes** in the bar at the bottom.",
         "Read the problems first. An error blocks the save, a warning does not. Select a problem to go to its field.",
         "Look through the list of changes and the exact difference in the file.",
-        "Press **Confirm & apply**. The server keeps a backup, writes the file and reloads the configuration.",
+        "Press **Save** in the same bar. The server keeps a backup, writes the file and reloads the configuration.",
         "With console or backend actions, a one-time command is shown instead: run it in the proxy console or in chat."
       ]
     },
@@ -108,7 +108,7 @@
       "title": "Discard a draft",
       "description": "Discarding drops every unsaved change in the current draft.",
       "steps": [
-        "Press **Discard** in the bar at the top, only when you need none of its changes.",
+        "Press **Discard** in the bar at the bottom, only when you need none of its changes.",
         "Confirm the question. The saved configuration does not change.",
         "Commands and triggers have a draft each: discarding one leaves the other as it is."
       ]
