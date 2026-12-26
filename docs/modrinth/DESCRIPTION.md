@@ -8,13 +8,13 @@
 
 ![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
-**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. The *Overview* names what failed and what cannot work, such as a server name with a typo.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds in game, for you alone. Colours, links and placeholders are buttons, so nobody has to learn codes first. The *Overview* names what failed and what cannot work, such as a server name with a typo.
 
 ![The Recent runs of a VIP greeting: it ran for Alex, was skipped for Steve because the permission was missing, and was skipped for Alex again because of the cooldown](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-runs.png)
 
 **3. You can change it while players are online.** Edit in your browser, on your phone or with buttons in chat. A change stays a draft until you save it, and you can read the exact difference first. Saving backs up the file. A file with an error never replaces what is running, and if the reload fails the old one is put back.
 
-![Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and the button Confirm and apply](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-review.png)
+![Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and Save in the bar below](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-review.png)
 
 ## Is it for you?
 

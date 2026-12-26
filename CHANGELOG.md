@@ -1,5 +1,76 @@
 # Changelog
 
+## 1.11.0 — Easy to start, deep to explore (Release, 2026-12-26)
+
+M40. Something of your own runs within five minutes of installing, without learning a colour code or a YAML key first, and
+everything for people who like to dig is still there. Nothing to change in your files. Still an open beta.
+
+**The first five minutes**
+- Weditor asks a new server **What do you want to do?**: welcome new players, send them to a server, share a link, announce
+  something, warn before a restart, or give staff a private chat. Each opens the questions of one preset. The page is also
+  beside the list while nothing is open.
+- After **Save**, a panel says what happens from now on: who gets the welcome, when a trigger runs next, or which permission
+  a player needs.
+- The console ends its start with one sentence that says where to begin, until the server has something of its own.
+- **A new server** gets one command, `/showcase`, and no trigger. The switched-off examples of before are presets now. Your
+  files are not touched.
+
+**The Overview**
+- Weditor opens with an **Overview**: what needs attention, how many players are on which server, what the clock starts next,
+  and which triggers ran or failed. It follows by itself while it is open, and takes the place of *Check-up*.
+- A trigger whose runs failed is named with the reason, there and by `/vc check`, until you change it or it has run well for
+  a day. A file that could not be read is named there too, not only in the console.
+
+**See it at once**
+- **Show me** on every command and trigger plays what a player would see and hear, in game, for you alone: messages, titles,
+  action bars, boss bars, sounds and the waits between them. It also plays changes you have not saved.
+- Nothing else happens. Commands, moves and other triggers are left out and listed, and nothing is counted.
+- From a console link you choose which online player sees it. In chat: `/vc editor play <command|trigger> <name>`.
+
+**Text without codes**
+- Every message field in Weditor has tools: colours, blends, bold and the like, links, a text on hover, and **Insert** for
+  placeholders, named by what they mean and with an example. They work on the words you select, or on the whole text, and
+  Undo takes a change back.
+- A text with & codes can be changed to tags with one press. It looks the same.
+
+**Simple first**
+- A command or a trigger shows the parts it uses. The others wait under **More options** at the end, each with one line that
+  says when you would want it. *Always show every part* keeps the page as it was before.
+- **Form | YAML**, at the top of *What it does*, shows the text of a command or a trigger as it stands in its file, with your
+  unsaved changes. **Edit** lets you type it there: your comments and layout are kept, a mistake is shown with its line, and
+  it goes through your draft like any other change.
+- **Review changes** has no buttons of its own any more. **Save** in the bar below it saves what you see.
+
+**Everyday jobs**
+- **More than one lobby:** a server shortcut and the *Send to a server* action take several servers. Choose which one is tried
+  first: the first in the list, the one with the fewest players, or any of them. One that is down or full is passed over.
+- **When a server stops** or crashes, its players can move to a lobby with a message instead of being disconnected. A kick or
+  a ban is left alone. For those who write YAML: the event `server_stopped` and `%stopped_server%`.
+- Two new presets do both: **Lobby command** and **When a server stops**.
+- Wherever a server is asked for, the names of your servers stand under the field, one click to add.
+- A new Wiki page, **How do I...?**, lists everyday jobs. Click the name of a preset there and answer its questions.
+
+**Fixed**
+- A placeholder inside `<gradient>`, `<rainbow>` or `<transition>` was shown to players as `%player_name%`.
+- A link whose address holds something like `&b=2` was refused as a mix of codes and tags.
+- A text whose only tag was a switched-off style, such as `<!bold>`, was shown with the tag in it.
+- A `schedule` with several times in the hour that comes twice when summer time ends ran twice at each of them.
+- Four presets told players to use `/rules`, `/vote` or `/lobby`, commands that nobody had made.
+- Adding or removing something in a form wrote the whole YAML file anew. Only the definition you changed is touched now.
+- On Windows, every new file came with the warning that editing it would need a confirmation. It does not.
+- `/vc weditor` did not work in the proxy console when it was typed with its slash.
+- After a reload, a page of a certain length did not go back to the place where you were.
+
+**For developers**
+- `VisibleAction` marks an action that only shows something. `FieldSpec.playerText()` marks a command field that players read.
+  `PlaceholderRegistry.Entry.called(label, sample)` names a placeholder for the **Insert** list.
+- Weditor's own addresses: `GET /api/overview` and `/api/overview/live` take the place of `GET /api/checkup`; new are
+  `GET /api/show`, `POST /api/{kind}/{name}/show`, `POST /api/show/stop`, and `GET` and `POST /api/{kind}/{name}/yaml`.
+  `/api/reference` has `label`, `sample`, `topic`, `formatted`, `suggest`, `options` and `several`.
+- In a preset file, a question can ask for `servers`, and `base: ${id}` offers the name of the chosen server.
+- New checks: `M40OverviewCheck`, `M40StartCheck`, `M40ShowCheck`, `M40TextCheck`, `M40SimpleCheck`, `M40JobsCheck`, a browser
+  check for each part, and the scenarios `overview`, `show` and `stop` of `real-proxy-acceptance.cjs`.
+
 ## 1.10.2 — Steady with many players (Release, 2026-12-25)
 
 The first part of M40. VelocityConduit stays steady with a thousand players online and hundreds of thousands who have ever

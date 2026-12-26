@@ -270,7 +270,7 @@ function renderDetail(d) {
     headSide
   ]));
   var tabs = detailTabs(state.kind);
-  detail.appendChild(el("div", { class: "detail-tabs-row" }, [tabs.bar, doesViews()]));
+  detail.appendChild(el("div", { class: "detail-tabs-row" }, [el("div", { class: "detail-tabs-line" }, [tabs.bar, doesViews()])]));
   Object.keys(tabs.panels).forEach(function (key) { detail.appendChild(tabs.panels[key]); });
   var doesPanel = el("div", { id: "does-form" });
   tabs.panels.does.appendChild(doesPanel);
