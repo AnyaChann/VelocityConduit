@@ -60,11 +60,10 @@ The **⋯** menu of one of your presets downloads or deletes it. Deleting or rep
 
 | Tab | What it holds |
 |---|---|
-| **What it does** | The settings and the actions. This is where you edit. |
+| **What it does** | The settings and the actions, as a form or as [YAML](#yaml). This is where you edit. |
 | **Try it** | A [dry run](#dry-run) for a player you describe. |
 | **Recent runs** | For a trigger: [what happened to it lately](#recent-runs). |
 | **Links** | The definitions it starts; for a trigger also those that start it, with a map of the whole chain. See [Trigger chains](chains). |
-| **YAML** | The same definition as text, to read, copy and [edit](#yaml). |
 
 A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the top then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
 
@@ -82,7 +81,7 @@ A page shows the parts that a definition uses. Those that are optional and empty
 
 ### YAML
 
-The **YAML** tab shows the definition with its comments, and with the changes of your draft before you save them. **Copy** takes all of it.
+**Form** and **YAML**, at the top of **What it does**, are two views of the same definition. **YAML** shows it as text with its comments, and with the changes of your draft before you save them. **Copy** takes all of it.
 
 **Edit** lets you type it. **Put in the draft** checks the text and adds it to your draft, and the form shows it as well. Nothing is saved until you save the draft, as with every other change.
 

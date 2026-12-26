@@ -3,7 +3,7 @@
 // Simple first browser acceptance (optional tool, like web-text-acceptance.cjs): drives the real Weditor page in a real
 // Chromium against the dev mock server. Covers M40d: a command or a trigger shows the parts it uses, the empty ones wait under
 // More options with a line that says when they are wanted; one that holds a value, unsaved text or an error is never out
-// of sight; what is brought out stays for the visit; "Always show every part"; and the YAML tab, of what is saved and of the
+// of sight; what is brought out stays for the visit; "Always show every part"; and the YAML view, of what is saved and of the
 // open draft, and typing there: the keys, slips with their line, and that no text is lost. At a laptop's 150% scale, on a wide screen, on a phone and on a very small one with a wide font, in both
 // languages and themes.
 //
@@ -159,7 +159,7 @@ async function run(id, port) {
       return { count: all.length, fits: bar.scrollWidth <= bar.clientWidth + 1, line: all.every(function (r) { return Math.abs(r.top - all[0].top) < 2; }), high: Math.max.apply(null, all.map(function (r) { return r.height; })),
         name: document.getElementById("detail-tab-runs").getAttribute("aria-label") };
     });
-    say(tabs.count === 5 && tabs.fits && tabs.line && (tabs.high < 50 || id === "small"), "five tabs fit in one line", tabs);
+    say(tabs.count === 4 && tabs.fits && tabs.line && (tabs.high < 50 || id === "small"), "four tabs fit in one line", tabs);
     say(tabs.name === await words("ui.detailTabs.runs"), "a short name is read aloud in full", tabs);
 
     await unfold(true);
@@ -258,15 +258,16 @@ async function run(id, port) {
 
     // ---- YAML ----
     await open("triggers", "on-first-join");
-    await press("#detail-tab-yaml");
+    await press("#does-view-yaml");
     await page.waitForSelector("#definition-yaml");
     var yaml = await page.locator("#definition-yaml").textContent(), hint = await page.locator("#yaml-hint").textContent();
-    say(/^triggers:\n  on-first-join:\n    on:\n/.test(yaml) && yaml.indexOf("title: First time?") > 0, "the tab shows the definition as YAML", yaml);
+    say(/^triggers:\n  on-first-join:\n    on:\n/.test(yaml) && yaml.indexOf("title: First time?") > 0, "What it does shows the definition as YAML", yaml);
+    say(!await page.locator("#does-form").isVisible() && await page.getAttribute("#does-view-yaml", "aria-pressed") === "true" && await page.getAttribute("#does-view-form", "aria-pressed") === "false", "in place of the form");
     say(hint === await words("ui.yaml.saved", { file: "triggers/on-first-join.yml" }), "and says where it is saved", hint);
     var keys = await page.locator("#definition-yaml .yaml-key").allTextContents();
     say(keys.join().indexOf("triggers,on-first-join,on,actions,type,title") === 0, "its keys are marked", keys);
     bad = await faults("#detail", true);
-    say(!bad.length, "the YAML tab has no fault", bad);
+    say(!bad.length, "the YAML view has no fault", bad);
     await picture("yaml");
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
     await press("#yaml-copy");
@@ -277,7 +278,14 @@ async function run(id, port) {
     say(await page.locator("#yaml-hint").textContent() === await words("ui.yaml.draft", { file: "triggers/on-first-join.yml" }), "a change is in it at once, and it says that this is the draft");
     await open("commands", "reload_all");
     await page.waitForFunction(function () { var box = document.getElementById("definition-yaml"); return box && /subcommands:/.test(box.textContent); });
-    say(/^commands:\n  reload_all:/.test(await page.locator("#definition-yaml").textContent()), "the tab stays open for the next definition");
+    say(/^commands:\n  reload_all:/.test(await page.locator("#definition-yaml").textContent()), "the view stays for the next definition");
+    await press("#detail-tab-links");
+    say(!await page.locator("#does-views").isVisible(), "the other tabs have no switch");
+    await press("#detail-tab-does");
+    say(await page.locator("#definition-yaml").isVisible(), "and it is still the YAML on the way back");
+    await page.evaluate(function () { flowJump("#stages", null); });
+    say(await page.locator("#stages").isVisible() && !await page.locator("#definition-yaml").isVisible(), "a jump to a part of the form shows the form");
+    await press("#does-view-yaml");
     var long = "commands:\n  # a note: here\n  talk:\n    message: |\n      hello: you\n\n      # not a note\n    'to-run':\n      1:\n        command: say <click:run_command:/a>x\n      - 'a: b'\n      - \"q\": " + "word".repeat(120) + "\n";
     await page.route("**/api/commands/info/yaml", function (route) { return route.fulfill({ json: { file: "commands/default.yaml", yaml: long, comments: false, fromDraft: false } }); });
     await open("commands", "info");
@@ -289,11 +297,11 @@ async function run(id, port) {
     say(!bad.length, "a very long line stays on the page", bad);
     await page.route("**/api/commands/spawn/yaml", function (route) { return route.fulfill({ status: 422, json: { message: "It cannot be shown." } }); });
     await open("commands", "spawn");
-    await page.waitForSelector("#detail-panel-yaml > p");
+    await page.waitForSelector("#does-yaml > p");
     say(!await page.locator("#yaml-copy").count(), "what cannot be shown is said in its place");
     await page.unroute("**/api/commands/spawn/yaml");
-    await press("#detail-tab-does");
-    await press("#detail-tab-yaml");
+    await press("#does-view-form");
+    await press("#does-view-yaml");
     await page.waitForSelector("#definition-yaml");
     say(true, "the next look asks again");
 
@@ -310,7 +318,7 @@ async function run(id, port) {
     }
     async function typing(name) {
       await open("commands", name);
-      if (!await page.locator("#detail-panel-yaml").isVisible()) await press("#detail-tab-yaml");
+      if (!await page.locator("#does-yaml").isVisible()) await press("#does-view-yaml");
       await page.waitForSelector("#yaml-edit");
       await press("#yaml-edit");
     }
@@ -320,7 +328,7 @@ async function run(id, port) {
     await typing("broadcast");
     var was = await text();
     say(await focus() === "yaml-text" && /^commands:\n  broadcast:\n/.test(was) && await page.locator("#yaml-hint").textContent() === await words("ui.yaml.typing", { name: "broadcast" }), "Edit opens the same text to type in", was);
-    bad = await faults("#detail-panel-yaml", true);
+    bad = await faults("#does-yaml", true);
     say(!bad.length, "it fits, and the accessibility rules hold", bad);
     await picture("typing");
     await press("#yaml-cancel");
@@ -362,7 +370,7 @@ async function run(id, port) {
     await page.waitForSelector(".yaml-line.is-wrong");
     var said = await page.locator("#yaml-error").textContent(), row = await page.evaluate(function () { return Array.from(document.querySelectorAll(".yaml-line")).findIndex(function (line) { return line.classList.contains("is-wrong"); }) + 1; });
     say(said === await words("ui.yaml.atLine", { line: row, message: await words("diag.yamlEdit.colon") }) && row === 7 && await page.getAttribute("#yaml-text", "aria-invalid") === "true" && await focus() === "yaml-text", "a slip is said with its line, and the caret is there", [said, row]);
-    bad = await faults("#detail-panel-yaml", true);
+    bad = await faults("#does-yaml", true);
     say(!bad.length, "that fits too", bad);
     var seen = await page.evaluate(function () { var e = document.getElementById("yaml-error").getBoundingClientRect(), b = document.getElementById("yaml-put").getBoundingClientRect(), top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return [e.top > 0, b.bottom <= innerHeight, !!top && !!top.closest("#yaml-put")]; });
     say(seen.every(Boolean), "the message and the buttons are in sight", seen);
@@ -396,11 +404,12 @@ async function run(id, port) {
     say(await page.locator("#definition-yaml").textContent() === mine.trim() && await page.locator("#yaml-hint").textContent() === await words("ui.yaml.draft", { file: "commands/broadcast.yml" }), "it goes into the draft as it was typed", await page.locator("#definition-yaml").textContent());
     await page.waitForFunction(function () { return !document.getElementById("draft-panel").classList.contains("hidden") && !state.busy; });
     say(!await page.evaluate(function () { return hasUnsavedInput(); }), "and nothing is left unsaved in the page");
-    await press("#detail-tab-does");
+    await press("#does-view-form");
     say(/9 minutes/.test(await page.locator("#detail-panel-does").textContent()), "the form shows it as well");
+    say(await page.locator("#does-form").isVisible() && !await page.locator("#definition-yaml").isVisible(), "and the YAML is away");
 
     // somebody else, or another tab, was faster
-    await press("#detail-tab-yaml");
+    await press("#does-view-yaml");
     await page.waitForSelector("#yaml-edit");
     await press("#yaml-edit");
     await page.evaluate(function () { return api("/api/commands/broadcast/field", { method: "POST", body: { field: "command", value: "/broadcast [text]" } }); });
@@ -416,7 +425,7 @@ async function run(id, port) {
     // a long one stays quick to type in
     var pace = await page.evaluate(async function (big) {
       yamlTyping = null;
-      var panel = document.getElementById("detail-panel-yaml");
+      var panel = document.getElementById("does-yaml");
       yamlTyping = { owner: yamlOwner(), got: { yaml: big, stamp: "" }, text: big };
       drawYamlEditor(panel);
       var area = document.getElementById("yaml-text"), worst = 0;
@@ -443,7 +452,7 @@ async function run(id, port) {
     await viewer.evaluate(function () { navShowDefinitions("triggers", "on-join"); loadList(); });
     await viewer.waitForSelector("#detail-tabs");
     say(!await viewer.locator("#stage-more").count(), "somebody who may only look is offered nothing to add");
-    await viewer.click("#detail-tab-yaml");
+    await viewer.click("#does-view-yaml");
     await viewer.waitForSelector("#definition-yaml");
     say(/after-welcome/.test(await viewer.locator("#definition-yaml").textContent()) && !await viewer.locator("#yaml-edit").count(), "and can read the YAML, not type in it");
     await viewer.close();

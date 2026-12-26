@@ -1734,7 +1734,7 @@ async function showScenario(plugin, procs) {
         await page.waitForSelector('#definition-show'); // it opens again where it was
         await page.evaluate(() => { navShowDefinitions('triggers', 'sm-next'); loadList(); });
         await page.waitForFunction(() => state.detail && state.detail.name === 'sm-next');
-        await page.click('#detail-tab-yaml');
+        await page.click('#does-view-yaml');
         await page.click('#yaml-edit');
         const lines = await page.inputValue('#yaml-text');
         await page.fill('#yaml-text', lines.replace('"sm next"', '"sm next, typed" # by hand'));

@@ -444,7 +444,7 @@ public final class ExportService {
       return body;
    }
 
-   /** The same without a note: what an export writes, and what Weditor shows on the YAML tab. */
+   /** The same without a note: what an export writes, and what Weditor shows as YAML. */
    static Body bodyOf(DraftTarget.Kind kind, String name, String text) {
       java.util.Optional<String> extracted = YamlSourcePatcher.extractDefinition(text, kind.directory(), name);
       if (extracted.isPresent()) return new Body(extracted.get(), true);

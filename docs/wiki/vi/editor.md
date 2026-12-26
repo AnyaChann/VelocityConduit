@@ -60,11 +60,10 @@ Menu **⋯** của một mẫu của bạn dùng để tải xuống hoặc xoá
 
 | Thẻ | Nội dung |
 |---|---|
-| **Nó làm gì** | Các thiết lập và hành động. Đây là nơi bạn chỉnh sửa. |
+| **Nó làm gì** | Các thiết lập và hành động, dưới dạng biểu mẫu hoặc [YAML](#yaml). Đây là nơi bạn chỉnh sửa. |
 | **Chạy thử** | [Chạy thử](#chay-thu) với một người chơi do bạn mô tả. |
 | **Lần chạy gần đây** | Với trigger: [những gì vừa xảy ra với nó](#lan-chay-gan-day). |
 | **Liên kết** | Các định nghĩa mà nó khởi động; với trigger thì có thêm các định nghĩa khởi động nó, kèm sơ đồ của cả chuỗi. Xem [Chuỗi Trigger](chains). |
-| **YAML** | Chính định nghĩa đó dưới dạng chữ, để đọc, sao chép và [sửa](#yaml). |
 
 Thay đổi vào bản nháp ngay khi bạn nhấn **Enter** hoặc rời khỏi ô. Khi đó thanh ở đầu trang có các nút **Lưu** (hoặc **Ctrl+S**), **Xem thay đổi** và **Bỏ**. Lệnh và trigger có bản nháp riêng, và mỗi bản nháp chứa một định nghĩa tại một thời điểm.
 
@@ -82,7 +81,7 @@ Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần kh
 
 ### YAML
 
-Thẻ **YAML** hiện định nghĩa cùng các ghi chú trong file, và có cả những thay đổi trong bản nháp trước khi bạn lưu. Nút **Sao chép** lấy toàn bộ.
+**Biểu mẫu** và **YAML**, ở đầu thẻ **Nó làm gì**, là hai cách xem cùng một định nghĩa. **YAML** hiện nó dưới dạng chữ cùng các ghi chú trong file, và có cả những thay đổi trong bản nháp trước khi bạn lưu. Nút **Sao chép** lấy toàn bộ.
 
 Nút **Sửa** cho bạn gõ thẳng vào đó. **Đưa vào bản nháp** kiểm tra nội dung rồi thêm vào bản nháp của bạn, và biểu mẫu cũng cập nhật theo. Chưa có gì được lưu cho tới khi bạn lưu bản nháp, như với mọi thay đổi khác.
 

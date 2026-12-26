@@ -1,5 +1,5 @@
 "use strict";
-// M40d: a definition of the local mock (mock-server.js) as YAML, for the YAML tab, in the shape of
+// M40d: a definition of the local mock (mock-server.js) as YAML, in the shape of
 // DefinitionRoutes.handleSource, and what is typed there, in the shape of handleSourceEdit. Typed text is read with
 // tools/check/example-yaml.cjs, which knows less of YAML than the plugin does, and only the commonest slips are told apart.
 // Development only: the build leaves this file out of the JAR.

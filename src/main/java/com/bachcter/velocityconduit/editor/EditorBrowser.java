@@ -678,7 +678,7 @@ public final class EditorBrowser {
    }
 
    /**
-    * M40d: takes a definition as a person typed it on the YAML tab, as one edit of their draft. Only its own lines change;
+    * M40d: takes a definition as a person typed it as YAML in Weditor, as one edit of their draft. Only its own lines change;
     * the rest of the file stays as it is. What cannot be read is refused with its line and the draft stays as it was.
     *
     * @param stamp {@link Source#stamp} of the text it was typed over

@@ -41,7 +41,7 @@ public final class DraftSession {
    private final boolean restored;
    private final int restoredRevision;
    private final String originalSourceText;
-   /** M40d: the file's text as last typed on the YAML tab, in the person's own layout; null until then. */
+   /** M40d: the file's text as last typed as YAML in Weditor, in the person's own layout; null until then. */
    private String typedText;
    /** {@link #typedText} as the serializer writes it: while the draft reads the same, that text is saved as it is. */
    private String typedDump;
@@ -265,7 +265,7 @@ public final class DraftSession {
    }
 
    /**
-    * The text a save writes. It keeps the layout of the file, or the one typed on the YAML tab: changed values are put in
+    * The text a save writes. It keeps the layout of the file, or the one typed in Weditor: changed values are put in
     * place; after a change of structure only the definitions that changed are written anew; the last resort is the whole
     * document as the serializer writes it.
     */
@@ -279,7 +279,7 @@ public final class DraftSession {
          .orElse(serialized);
    }
 
-   /** M40d: whether text of this draft was typed on the YAML tab. */
+   /** M40d: whether text of this draft was typed as YAML. */
    public synchronized boolean typed() {
       return this.typedText != null;
    }

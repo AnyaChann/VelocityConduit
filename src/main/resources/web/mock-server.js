@@ -1146,7 +1146,7 @@ function api(req, res, url, session, body) {
     }
   }
 
-  // M40d: a definition typed anew on the YAML tab
+  // M40d: a definition typed anew as YAML
   if (parts[2] === "yaml") {
     var before = yaml.show(kind, name, e, false, true);
     if (body.stamp && body.stamp !== before.stamp) return send(res, 409, Object.assign(presets.words("diag.yamlEdit.changed", {}), { code: "SOURCE_CHANGED" }));

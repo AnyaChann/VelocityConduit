@@ -190,14 +190,15 @@ waitForServer(function () { (async () => {
   await page.locator('#stage-when .stage-head').click();
   check(await page.locator('#stage-body-when').evaluate(n => n.hidden), 'the first stage can be folded too', await page.evaluate(() => window.vcClicks.slice(0, 3).join(' | ')));
   await page.locator('#stage-when .stage-head').click();
-  // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs, Links and YAML, and the first is shown
-  check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allInnerTexts()) === '["What it does","Try it","Recent runs","Links","YAML"]'
+  // M36: the detail pane has tabs; a trigger's are What it does, Try it, Recent runs and Links, and the first is shown
+  check(JSON.stringify(await page.locator('#detail-tabs [role=tab]').allInnerTexts()) === '["What it does","Try it","Recent runs","Links"]'
     && await page.locator('#detail-tab-does').getAttribute('aria-selected') === 'true' && !(await page.locator('#detail-panel-does').evaluate(n => n.hidden))
-    && await page.locator('#detail-panel-links').evaluate(n => n.hidden), 'a trigger opens on What it does, with Try it, Recent runs, Links and YAML beside it');
+    && await page.locator('#detail-panel-links').evaluate(n => n.hidden), 'a trigger opens on What it does, with Try it, Recent runs and Links beside it');
   await page.locator('#detail-tab-does').focus();
   await page.keyboard.press('End');
-  check(await page.locator('#detail-tab-yaml').getAttribute('aria-selected') === 'true', 'the last tab is the YAML');
+  check(await page.locator('#detail-tab-links').getAttribute('aria-selected') === 'true', 'the last tab is Links');
   await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
   check(await page.locator('#detail-tab-links').getAttribute('aria-selected') === 'true' && await page.evaluate(() => document.activeElement.id) === 'detail-tab-links'
     && await page.locator('#detail-panel-does').evaluate(n => n.hidden), 'the tabs follow the keyboard (End and the arrows select one and move the focus to it)');
   // Chain map: the links between triggers, from the ones that start this one to the ones it starts. It is on the Links tab.
@@ -3001,7 +3002,7 @@ waitForServer(function () { (async () => {
         return { width: w, wide: !!font, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
       }, [width, font]));
     }
-    check(tabRows.every(r => r.tabs === 5 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
+    check(tabRows.every(r => r.tabs === 4 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
       'M36e: on a phone the page tabs and the action list tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
     await tctx.close();
 

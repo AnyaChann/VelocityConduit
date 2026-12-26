@@ -32,7 +32,7 @@ public record FieldOffer(String live, Map<String, String> options, String severa
          field.put("suggest", this.live);
       }
       if (!this.options.isEmpty()) {
-         field.put("options", this.options.entrySet().stream().map(option -> Map.of("value", option.getKey(), "label", option.getValue())).toList());
+         field.put("options", this.options.entrySet().stream().map(option -> ordered("value", option.getKey(), "label", option.getValue())).toList());
       }
       if (!this.several.isEmpty()) {
          field.put("several", this.several);

@@ -1,7 +1,7 @@
 "use strict";
 
-// M40d: a definition as YAML, beside its form: the person's open draft of it, else what is saved. It is read when its tab is
-// opened and again whenever the draft changed. Who may edit can type it anew here: the text goes into the draft, as an edit of
+// M40d: a definition as YAML, in place of its form: the person's open draft of it, else what is saved. It is read when it is
+// looked at and again whenever the draft changed. Who may edit can type it anew here: the text goes into the draft, as an edit of
 // the form does, and the server says which line it cannot take. Nothing is saved from here.
 
 // YAML in lines: [{text, inBlock, parts}], its keys and comments marked. The text inside a block ("message: |") is no YAML,
@@ -34,13 +34,13 @@ function yamlBox(id, text) {
   return el("pre", { class: "yaml-view mono", id: id, tabindex: "0", role: "region", "aria-label": t("ui.detailTabs.yaml") }, nodes);
 }
 
-// What the tab shows depends on the definition and on the draft as it is now.
+// What is shown depends on the definition and on the draft as it is now.
 function yamlKey() {
   var d = state.detail, draft = state.draft;
   return [state.kind, d.name, d.file, d.enabled, I18N.locale, draft ? [draft.kind, draft.name, draft.revision].join("/") : ""].join("|");
 }
 
-var yamlAsked = 0, yamlLast = null; // the last answer: the tab is drawn from it at once while the next one is on its way
+var yamlAsked = 0, yamlLast = null; // the last answer: the view is drawn from it at once while the next one is on its way
 var yamlTyping = null; // {owner, got, text}: a text is being typed; kept here, as the page may draw the whole definition again
 
 function drawYaml(panel, got) {
@@ -69,14 +69,14 @@ function drawYaml(panel, got) {
 function yamlOwner() { return state.kind + "/" + state.detail.name; }
 
 function syncYaml() {
-  var panel = document.getElementById("detail-panel-yaml"), d = state.detail;
+  var panel = document.getElementById("does-yaml"), d = state.detail;
   if (yamlTyping && d && yamlTyping.owner !== yamlOwner()) yamlTyping = null;
   if (!panel || !d) return;
   if (yamlTyping) {
     if (!panel.querySelector("#yaml-text")) drawYamlEditor(panel);
     return;
   }
-  if (panel.hidden) return;
+  if (panel.hidden || panel.parentNode.hidden) return;
   var key = yamlKey();
   if (panel.getAttribute("data-yaml") === key) return;
   panel.setAttribute("data-yaml", key);
@@ -90,7 +90,7 @@ function syncYaml() {
     if (!same) drawYaml(panel, got);
   }).catch(function (error) {
     if (asked !== yamlAsked || !panel.isConnected || yamlTyping) return;
-    panel.removeAttribute("data-yaml"); // the next look at the tab asks again
+    panel.removeAttribute("data-yaml"); // the next look asks again
     if (error && error.status === 401) { fail(error); return; }
     panel.textContent = "";
     panel.appendChild(el("p", { class: "muted", text: serverMessage(error && error.body, t("ui.yaml.unreadable")) }));

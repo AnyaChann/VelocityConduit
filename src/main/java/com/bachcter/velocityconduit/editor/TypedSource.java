@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * M40d: one definition as a person typed it on the YAML tab, under its {@code commands:} or {@code triggers:}. It is read
+ * M40d: one definition as a person typed it as YAML in Weditor, under its {@code commands:} or {@code triggers:}. It is read
  * strictly: what cannot be put back into the file exactly as typed is refused with the line it is on, never repaired or left
  * out in silence. Whether its values make sense is not asked here: the draft's own validation says that, as for a form.
  */

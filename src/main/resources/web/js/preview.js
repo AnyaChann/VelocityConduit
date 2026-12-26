@@ -272,7 +272,7 @@ function renderDependencyTree(definition, kind, host) {
   if (!refs.length && kind !== "triggers") {
     // M36: the Links tab is always there, so a command that starts nothing says so instead of showing an empty tab.
     var empty = emptyBox(t("ui.renderDependencyTree.noLinksTitle"), t("ui.renderDependencyTree.noLinksHint"),
-      function () { showDetailTab("does", true); var tab = document.getElementById("detail-tab-does"); if (tab) tab.focus(); }, t("ui.renderDependencyTree.noLinksAction"));
+      function () { showDetailTab("does", true); showDoesView(false, true); var tab = document.getElementById("detail-tab-does"); if (tab) tab.focus(); }, t("ui.renderDependencyTree.noLinksAction"));
     empty.classList.add("dependency-empty");
     host.appendChild(empty);
     return;

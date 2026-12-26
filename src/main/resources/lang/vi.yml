@@ -1395,7 +1395,7 @@ diag:
     applied: "Đã nhập: {created} file mới và {replaced} file được thay đổi."
     provenanceWarning: "Weditor không ghi lại được rằng file mới là của mình. File vẫn hoạt động, nhưng được tính là viết tay: đổi tên hoặc xoá nó sẽ cần bạn xác nhận."
     noPermission: "Bạn không có quyền {edit} cần để nhập."
-  # M40d: a definition typed anew on the YAML tab
+  # M40d: a definition typed anew as YAML
   yamlEdit:
     tooLong: "Nội dung này dài hơn {limit} KB. Hãy sửa thẳng trong file."
     firstLine: "Giữ \"{wrapper}:\" đứng riêng ở dòng đầu, và \"{name}\" nằm dưới nó."
@@ -2503,8 +2503,8 @@ ui:
     runEndsAfterActions: "lần chạy kết thúc sau các hành động"
     triggersStartOne: "Các trigger khởi động trigger này"
     startsOneSeeWhere:
-      one: "khởi động trigger này; tab Liên kết cho thấy cả chuỗi"
-      other: "khởi động trigger này; tab Liên kết cho thấy cả chuỗi"
+      one: "khởi động trigger này; thẻ Liên kết cho thấy cả chuỗi"
+      other: "khởi động trigger này; thẻ Liên kết cho thấy cả chuỗi"
   flowCommandStages:
     playersType: "Người chơi gõ /{invoked}"
     more: "+{list} nữa"
@@ -3026,6 +3026,8 @@ ui:
     runs: "Lần chạy gần đây"
     runsShort: "Lần chạy"
     links: "Liên kết"
+    view: "Cách hiện"
+    form: "Biểu mẫu"
     yaml: "YAML"
   more:
     title: "Tuỳ chọn khác"

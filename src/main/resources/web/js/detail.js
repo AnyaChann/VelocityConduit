@@ -270,10 +270,11 @@ function renderDetail(d) {
     headSide
   ]));
   var tabs = detailTabs(state.kind);
-  detail.appendChild(tabs.bar);
+  detail.appendChild(el("div", { class: "detail-tabs-row" }, [tabs.bar, doesViews()]));
   Object.keys(tabs.panels).forEach(function (key) { detail.appendChild(tabs.panels[key]); });
-  var doesPanel = tabs.panels.does;
-
+  var doesPanel = el("div", { id: "does-form" });
+  tabs.panels.does.appendChild(doesPanel);
+  tabs.panels.does.appendChild(el("div", { id: "does-yaml", hidden: true }));
 
   // Keep editable values in the same visual section as the definition preview instead of duplicating
   // them in a separate bordered editor card.
@@ -431,13 +432,13 @@ function renderDetail(d) {
   }
 }
 
-// M36: the detail pane's tabs. "What it does" holds the editor; "Try it" the dry run; "Recent runs" (triggers only) the run
-// history; "Links" what this starts and what starts it; "YAML" the definition as its file holds it (yaml-view.js). A third entry
-// is the tab's name where five tabs share the width of a phone. The chosen tab is kept while moving between definitions of the
-// same kind. Arrow keys, Home and End move between tabs (one tab stop, as in the WAI-ARIA tabs pattern).
+// M36: the detail pane's tabs. "What it does" holds the editor, as a form or as YAML (doesViews); "Try it" the dry run; "Recent
+// runs" (triggers only) the run history; "Links" what this starts and what starts it. A third entry is the tab's name where the
+// tabs share the width of a phone. The chosen tab is kept while moving between definitions of the same kind. Arrow keys, Home
+// and End move between tabs (one tab stop, as in the WAI-ARIA tabs pattern).
 var DETAIL_TABS = {
-  commands: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["links", "ui.detailTabs.links"], ["yaml", "ui.detailTabs.yaml"]],
-  triggers: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["runs", "ui.detailTabs.runs", "ui.detailTabs.runsShort"], ["links", "ui.detailTabs.links"], ["yaml", "ui.detailTabs.yaml"]]
+  commands: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["links", "ui.detailTabs.links"]],
+  triggers: [["does", "ui.detailTabs.does"], ["try", "ui.detailTabs.try"], ["runs", "ui.detailTabs.runs", "ui.detailTabs.runsShort"], ["links", "ui.detailTabs.links"]]
 };
 
 function detailTabs(kind) {
@@ -488,13 +489,39 @@ function showDetailTab(key, chosen) {
   var panel = document.getElementById("detail-panel-" + key);
   var fold = panel && panel.querySelector(":scope > details");
   if (fold && !fold.open) fold.open = true;
+  var views = document.getElementById("does-views");
+  if (views) views.hidden = key !== "does";
+  showDoesView(state.doesYaml, false);
+}
+
+// M40d: What it does, as a form or as YAML (yaml-view.js): two views of one thing. The choice is kept from one definition to
+// the next, as the tab is.
+function doesViews() {
+  return el("div", { id: "does-views", class: "does-views" }, [
+    el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.detailTabs.view") }, [
+      el("button", { type: "button", id: "does-view-form", class: "link", text: t("ui.detailTabs.form"), onclick: function () { showDoesView(false, true); } }),
+      el("button", { type: "button", id: "does-view-yaml", class: "link", text: t("ui.detailTabs.yaml"), onclick: function () { showDoesView(true, true); } })
+    ])
+  ]);
+}
+
+function showDoesView(yaml, chosen) {
+  var form = document.getElementById("does-form");
+  if (!form) return;
+  yaml = !!yaml;
+  if (chosen) state.doesYaml = yaml;
+  form.hidden = yaml;
+  document.getElementById("does-yaml").hidden = !yaml;
+  document.getElementById("does-view-form").setAttribute("aria-pressed", String(!yaml));
+  document.getElementById("does-view-yaml").setAttribute("aria-pressed", String(yaml));
   syncYaml();
 }
 
-// The tab and the part that hold a node are shown before the page scrolls to it (a jump from the flow, a validation mark).
+// The tab, the view and the part that hold a node are shown before the page scrolls to it (a jump from the flow, a validation mark).
 function revealDetailNode(node) {
   var panel = node && node.closest ? node.closest(".detail-panel") : null;
   if (panel && panel.hidden) showDetailTab(panel.id.replace("detail-panel-", ""), true);
+  if (node && node.closest && node.closest("#does-form[hidden]")) showDoesView(false, true);
   bringOutPartOf(node);
 }
 

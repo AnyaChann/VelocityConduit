@@ -1397,7 +1397,7 @@ diag:
     applied: "Imported: {created} new {created:file|files} and {replaced} {replaced:file|files} changed."
     provenanceWarning: "Weditor could not note that the new file is its own. The file works, but counts as written by hand: renaming or deleting it asks you to confirm."
     noPermission: "You do not have the {edit} permission needed to import."
-  # M40d: a definition typed anew on the YAML tab
+  # M40d: a definition typed anew as YAML
   yamlEdit:
     tooLong: "This is longer than {limit} KB. Edit the file itself."
     firstLine: "Keep \"{wrapper}:\" alone on the first line, with \"{name}\" under it."
@@ -3028,6 +3028,8 @@ ui:
     runs: "Recent runs"
     runsShort: "Runs"
     links: "Links"
+    view: "How it is shown"
+    form: "Form"
     yaml: "YAML"
   more:
     title: "More options"

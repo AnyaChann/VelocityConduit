@@ -457,8 +457,9 @@ function prepareRecoveredActionForm(action) {
 function applyRecoveredItem(item, offer) {
   if (item.host === "configs") return applyRecoveredConfig(item);
   var root = document.getElementById(item.host);
-  if (!root && item.host === "yaml-editor") { // its tab is opened, and the field with it
-    showDetailTab("yaml", true);
+  if (!root && item.host === "yaml-editor") { // its view is opened, and the field with it
+    showDetailTab("does", true);
+    showDoesView(true, true);
     var edit = document.getElementById("yaml-edit");
     if (edit) edit.click();
     return "wait";

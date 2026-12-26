@@ -217,9 +217,10 @@ Built on 2026-12-26:
 - **Always show every part** gives back the page of before. The browser remembers that, and whether the card is open.
 - **The page knows no list of optional parts.** They come from the server's field specs, so the parts of an add-on's command
   type are there as well.
-- **YAML is a tab** for commands and triggers. It shows the lines of the file with their comments, and with an open draft what
+- **Form | YAML** at the top of *What it does* are two views of one definition, for commands and triggers (first a tab of its
+  own; the owner's wish to have them together). YAML shows the lines of the file with their comments, and with an open draft what
   saving it writes. Who may look around may read it.
-- **It can be typed there as well** (the owner's wish on seeing the tab). *Edit* turns the text into a field with line numbers
+- **It can be typed there as well** (the owner's wish on seeing it). *Edit* turns the text into a field with line numbers
   and colours; *Put in the draft* hands it to the same draft, review, checks, permissions and backup as a form's change.
   - Only the definition's own lines are replaced, comments and layout as typed. The rest of the file stays letter by letter.
     This now holds for changes of structure made in a form too, where the whole file used to be written anew.
@@ -228,7 +229,7 @@ Built on 2026-12-26:
   - What can be read but makes no sense goes into the draft with its errors, as from a form.
   - A text typed over an older one is refused, not merged. Typed text survives a redraw and a reload of the page.
   - Not in this version: renaming there, and suggestions while typing.
-- **On a phone** the tab *Recent runs* is called *Runs*, so five tabs keep one line.
+- **On a phone** the tab *Recent runs* is called *Runs*, so the tabs keep one line, and the switch stands under them.
 - **Proof:** `M40SimpleCheck` compares the YAML with the file, letter by letter, and with what a save writes. It types some
   2,800 odd definitions and opens every view of each.
   `web-simple-acceptance.cjs` uses the page from a small phone to a wide screen.
