@@ -4195,16 +4195,17 @@ textarea.yaml-text, textarea.yaml-text.unsaved-input, textarea.yaml-text[aria-in
 .game-canvas.is-whole { image-rendering: pixelated; }
 
 /* The time: the ruler, and under it a row for each line. A track begins and ends where the middle of the ruler's knob does. */
-.anim-time { display: grid; flex: none; grid-template-columns: 132px minmax(0, 1fr) auto; grid-auto-rows: 26px; align-items: center; column-gap: 10px; padding: 9px 10px 9px 8px; border-top: 1px solid var(--line); --at: 0; }
+.anim-time { display: grid; flex: none; grid-template-columns: minmax(132px, max-content) minmax(0, 1fr) auto; grid-auto-rows: 26px; align-items: center; column-gap: 10px; padding: 9px 10px 9px 8px; border-top: 1px solid var(--line); --at: 0; }
 .anim-time-head, .anim-time-tools { display: flex; align-items: center; height: 26px; }
 .anim-time-head { gap: 4px; }
 .anim-dialog .anim-time .link.icon-btn { width: 32px; height: 32px; margin-block: -3px; }
 .anim-time .link.icon-btn[aria-busy="true"] { color: var(--accent-fg); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.anim-where { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.anim-where { min-width: 13ch; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .anim-ruler { position: relative; display: flex; }
 .anim-mark { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: var(--line-strong); pointer-events: none; }
 .anim-line-name { overflow: hidden; height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: 12.5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .anim-line-name[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.anim-line-name[data-name]::after { content: attr(data-name); display: block; height: 0; font-weight: 600; visibility: hidden; } /* room for its bold letters, so that nothing moves when it is chosen */
 .anim-line-name.is-add { display: flex; grid-column: 1 / 3; align-items: center; justify-self: start; gap: 8px; }
 .anim-track { position: relative; height: 26px; margin: 0 6px; }
 .anim-track::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 1%); width: 1px; background: var(--accent); pointer-events: none; }
@@ -4308,7 +4309,6 @@ textarea.anim-lines-text { white-space: pre; overflow-x: auto; field-sizing: fix
 
 .ps-overlay .ps-dialog.show-dialog { --high: calc(100dvh - 40px - 57px); --widest: min(854px, calc(100vw - 412px), calc((var(--high) - var(--time)) * 427 / 240)); }
 .show-dialog .anim-time { grid-template-columns: auto minmax(0, 1fr) auto; }
-.show-dialog .anim-where { min-width: 88px; }
 .show-dialog .ps-title > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .show-name { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .show-steps { position: relative; display: grid; max-height: 310px; margin: 0 -8px 0 -10px; padding: 0; overflow-y: auto; overscroll-behavior: contain; color: var(--muted); list-style: none; }
@@ -4333,9 +4333,10 @@ textarea.anim-lines-text { white-space: pre; overflow-x: auto; field-sizing: fix
   .anim-tabs { padding: 0 6px; }
   .anim-tabs .detail-tab { flex: 1 0 auto; padding: 11px 6px 12px; text-align: center; }
   .anim-panel { padding: 0 16px 16px; scrollbar-gutter: auto; }
-  .anim-time { grid-template-columns: 110px minmax(0, 1fr) auto; column-gap: 4px; padding: 8px 8px 8px 4px; }
+  .anim-time { grid-template-columns: minmax(110px, max-content) minmax(0, 1fr) auto; column-gap: 4px; padding: 8px 8px 8px 4px; }
   .anim-line-name { padding: 0 2px 0 8px; font-size: 12px; }
   .anim-unit { display: none; }
+  .anim-where { min-width: 9ch; }
   .anim-dialog .ps-head { padding: 10px 8px 10px 16px; }
   .anim-dialog .ps-foot { flex-wrap: wrap; padding: 10px 16px; }
   .anim-dialog .ps-foot > button { flex: 1 1 auto; }

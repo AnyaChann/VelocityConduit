@@ -77,6 +77,8 @@ async function run(id, port) {
   // A dialog has to hold its own content: nothing cut, nothing beside it, no page that scrolls sideways.
   async function look(name, scan) {
     await page.waitForTimeout(60);
+    // what still fades in has other colours for the moment
+    await page.waitForFunction(function () { return document.getAnimations().every(function (a) { return a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity; }); }, null, { timeout: 3000 }).catch(function () {});
     var faults = await page.evaluate(function () {
       var dialogs = document.querySelectorAll(".confirm-dialog"), dialog = dialogs[dialogs.length - 1], out = [];
       if (!dialog) return ["no dialog"];

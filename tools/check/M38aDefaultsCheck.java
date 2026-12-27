@@ -164,6 +164,8 @@ public final class M38aDefaultsCheck {
       check(problems.size() == 0 && places.size() == LineSettings.Place.values().length && lines.size() == places.size(), "/showcase has an animation at every place a text can have " + places + " " + problems.entries());
       check(starts.equals(lines.subList(lines.size() - 1, lines.size())), "all of them play together: typed again, the show begins again as a whole");
       check(lines.stream().noneMatch(AnimationAction::forOthers), "and only who types it sees them");
+      List<Map<?, ?>> written = commands.getMapList("showcase.actions");
+      check("message".equals(written.get(written.size() - 1).get("type")) && !written.get(written.size() - 2).containsKey("wait"), "its lines in chat come when they are over: the game draws chat over the train");
    }
 
    private static void gather(DraftTarget.Kind kind, Map<String, ?> definitions) {

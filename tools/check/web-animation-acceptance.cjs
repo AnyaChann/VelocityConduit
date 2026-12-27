@@ -5,7 +5,8 @@
 // play together opened and saved as one, a text that stood still and gets moving, times and counts that are typed, pulled or
 // stepped, frames by hand, undo and redo, a kind that is tried out under the mouse, the picture that is saved, playing it in
 // the game while it is made, a draft that refuses it, and leaving without keeping it. At a laptop's 150% scale, on a wide
-// screen, on a phone and on a very small one with a wide font, in both languages and themes, with motion and without.
+// screen, on a phone, on a very small one and, like the last, on a laptop with a wide font (Linux has one: what fits there
+// fits everywhere), in both languages and themes, with motion and without.
 //
 // What an animation looks like at every moment is for animation-runtime.cjs and M41AnimationCheck, and that a player really
 // sees it for the "animation" scenario of real-proxy-acceptance.cjs.
@@ -36,7 +37,8 @@ var RUNS = {
   laptop: { width: 1280, height: 720, locale: "vi", theme: "light", scaled: true, moves: true, env: ENV },
   desk: { width: 1920, height: 1000, locale: "en", theme: "dark", moves: true, mouse: true, env: ENV },
   phone: { width: 390, height: 844, locale: "en", theme: "dark", touch: true, moves: true, env: ENV },
-  small: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana", env: ENV }
+  small: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana", env: ENV },
+  wide: { width: 1280, height: 720, locale: "vi", theme: "dark", font: "Verdana, 'DejaVu Sans'", env: ENV }
 };
 var wanted = (process.env.VC_ANIMATION_RUNS || Object.keys(RUNS).join(",")).split(",");
 var results = [];
@@ -81,6 +83,8 @@ async function run(id, port) {
   // what a person would see as broken in the panel, and what the accessibility rules find
   async function faults(where, scan) {
     await page.waitForTimeout(60);
+    // what still fades in has other colours for the moment
+    await page.waitForFunction(function () { return document.getAnimations().every(function (a) { return a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity; }); }, null, { timeout: 3000 }).catch(function () {});
     var found = await page.evaluate(function (where) {
       var out = [], box = document.querySelector(where).getBoundingClientRect();
       if (document.documentElement.scrollWidth > innerWidth + 1) out.push("the page scrolls sideways");
@@ -224,6 +228,18 @@ async function run(id, port) {
     await press("#action-block-2 .block-open");
     await page.waitForSelector("#anim-overlay");
     say((await maker()).lines.length === 2, "opened again it is the same");
+    var beside = [];
+    for (var row = 0; row < 2; row++) {
+      await page.locator("#anim-overlay .anim-line-name:not(.is-add)").nth(row)[how.touch ? "tap" : "click"]();
+      beside.push(await page.evaluate(function () {
+        var at = document.getElementById("anim-at"), clock = document.querySelector("#anim-overlay .anim-where"), ruler = document.querySelector("#anim-overlay .anim-ruler");
+        return { cut: Array.from(document.querySelectorAll("#anim-overlay .anim-line-name")).filter(function (e) { return e.scrollWidth > e.clientWidth + 1; }).map(function (e) { return e.textContent; }), begins: [0, .5, .97, 1].map(function (part) {
+          at.value = String(at.max * part); at.dispatchEvent(new Event("input", { bubbles: true }));
+          return clock.getBoundingClientRect().right > ruler.getBoundingClientRect().left ? "the clock is over it" : Math.round(ruler.getBoundingClientRect().left * 10) / 10;
+        }) };
+      }));
+    }
+    say(!beside[0].cut.length && !beside[1].cut.length && beside[0].begins.concat(beside[1].begins).every(function (left) { return left === beside[0].begins[0] && typeof left === "number"; }), "the names beside the time are whole, chosen or not, and the ruler stays where it is", beside);
     await page.keyboard.press("Escape");
     say(await maker() === null, "without a change it closes without a question");
 

@@ -68,6 +68,7 @@ Tiêu đề hoặc thanh hành động thường luôn chiếm chỗ. Các plugi
 ## Game làm được gì
 
 - Chữ thay đổi nhiều nhất 20 lần một giây.
+- Chat nằm đè lên thanh hành động: ở cửa sổ mặc định của game, tin nhắn nhiều dòng che chỗ đó trong mười giây. Hãy để tin nhắn như vậy sau hoạt ảnh, như trong `/showcase`.
 - Màu như `#ff8800` cần Minecraft 1.16; bản cũ hơn hiện màu gần nhất trong 16 màu. Thanh boss cần 1.9.
 - Chữ chớp hơn ba lần một giây có thể gây hại cho người bị động kinh nhạy cảm ánh sáng. Không mẫu nào như vậy, và plugin cảnh báo khi **Nhấp nháy** quá nhanh.
 - Không giới hạn số hoạt ảnh đang chạy hay số người xem. Khi vài trăm người cùng xem một dòng mà chữ nào cũng đổi màu, plugin gửi ít khoảnh khắc hơn để proxy vẫn nhanh. Nội dung và thời gian không đổi.

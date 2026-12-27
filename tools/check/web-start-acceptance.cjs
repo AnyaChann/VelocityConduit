@@ -81,6 +81,8 @@ async function run(id, port) {
   // what a person would see as broken in the start page or in the front dialog, and what the accessibility rules find
   async function faults(where, scan) {
     await page.waitForTimeout(60);
+    // what still fades in has other colours for the moment
+    await page.waitForFunction(function () { return document.getAnimations().every(function (a) { return a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity; }); }, null, { timeout: 3000 }).catch(function () {});
     var found = await page.evaluate(function (where) {
       var out = [], box = document.querySelector(where).getBoundingClientRect();
       if (document.documentElement.scrollWidth > innerWidth + 1) out.push("the page scrolls sideways");

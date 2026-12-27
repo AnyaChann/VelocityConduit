@@ -331,7 +331,7 @@ function openAnimation(stored, how) {
     ui.dialog.style.setProperty("--rows", String(Math.min(4, lines.length + 1)));
     lines.forEach(function (v, at) {
       var one = scene.lines[at], track = el("div", { class: "anim-track" + (at === cur ? " is-on" : "") });
-      deck.time.appendChild(el("button", { type: "button", class: "anim-line-name", "data-key": "line" + at, "aria-pressed": String(at === cur), text: animPlaceName(one.s.show), onclick: function () { choose(at, tab === "starts" ? "text" : tab); } }));
+      deck.time.appendChild(el("button", { type: "button", class: "anim-line-name", "data-key": "line" + at, "data-name": animPlaceName(one.s.show), "aria-pressed": String(at === cur), text: animPlaceName(one.s.show), onclick: function () { choose(at, tab === "starts" ? "text" : tab); } }));
       if (one.own && deckWide() * one.round / total / one.phases.length < 9) { // too many frames for a block each
         track.appendChild(put(el("button", { type: "button", class: "anim-block is-frame" + (at === cur ? " is-on" : ""), title: animMoves(v), "data-key": "frames" + at, text: fits(animMoves(v), one.lasts, total) ? animMoves(v) : "", onclick: function (event) {
           var box = event.currentTarget.getBoundingClientRect(), when = (event.clientX - box.left) / box.width * one.round;

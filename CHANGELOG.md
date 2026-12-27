@@ -38,13 +38,15 @@ in Weditor. Nothing to change in your files. Still an open beta.
   announcement** shines. What you have made from them stays as it is.
 
 **A new installation**
-- `/showcase` is a short show now: lines in chat, big letters, a bar that counts down and a train above the hotbar. Only the
-  player who types it sees it. The files of a server that has some already stay as they are.
+- `/showcase` is a short show now: big letters, a bar that counts down, a train above the hotbar, and lines in chat at the
+  end. Only the player who types it sees it. The files of a server that has some already stay as they are.
 
 **Text tools**
 - **Insert** has 32 signs that every player's game can draw, such as stars, arrows and hearts.
 
 **Fixed**
+- Now and then Weditor said that the console had confirmed a change just as it showed the code for it, and the code was gone.
+  Nothing had been saved.
 - After actions were added or removed, the number beside the heading stayed at the old count.
 - In chat, an action with many fields filled the whole screen with lines that said *unset*. What is not set is one row of
   buttons now.

@@ -378,6 +378,7 @@ function restoreReviewOrPendingApply() {
       return;
     }
     state.awaitingConsoleApply = true;
+    state.consoleCodes++;
     if (wantsReview) {
       state.reviewOpen = true;
       body.restored = true;

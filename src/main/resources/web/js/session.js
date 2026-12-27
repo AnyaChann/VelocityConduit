@@ -30,12 +30,14 @@ function activityHeartbeat() {
   lastActivityPingAt = now;
   // M15c.4: with a draft open, the same bounded ping (visible tab, input in the last minute) also keeps that draft alive.
   // The answer carries the draft, so a console-confirmed apply is still noticed. An idle or hidden tab never gets here.
+  // An answer from before a code was shown has no draft yet: it says nothing about that code.
+  var code = state.awaitingConsoleApply ? state.consoleCodes : 0;
   var ping = (state.draftsByKind.commands || state.draftsByKind.triggers) ? api("/api/draft/touch", { method: "POST", body: {} }) : api("/api/session");
   ping.then(function (body) {
     if (body.csrfToken) state.csrf = body.csrfToken;
     // A console-confirmed apply closes the server-side draft but deliberately keeps this browser session alive.
     // Reconcile the visible editor when the operator returns from chat/console and the heartbeat sees draft=null.
-    if (reconcileConsoleApplyStatus(body)) {
+    if (code && code === state.consoleCodes && reconcileConsoleApplyStatus(body)) {
       hideReview();
       renderDraftPanel();
       loadList();

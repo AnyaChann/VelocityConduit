@@ -15,18 +15,13 @@
 # All types, fields and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md
 commands:
-  # Shows what messages and animations can do: some lines in chat, then big letters, a bar that counts down and a train
-  # above the hotbar. Only the player who types it sees it. 'enabled: false' switches it off.
+  # Shows what animations and messages can do: big letters, a bar that counts down and a train above the hotbar, all at
+  # once ('wait: false'), and some lines in chat when they are over. Only the player who types it sees it.
+  # 'enabled: false' switches it off.
   showcase:
     type: sequence
     command: /showcase
     actions:
-    - type: message
-      message: |
-        <gradient:#55ffff:#0088ff><bold>VelocityConduit</bold></gradient> <dark_gray>·</dark_gray> <white>Hello <aqua>%player_name%</aqua>!
-        <gray>You are on <white>%server_name%</white> with <white>%server_online_players%</white> online; the network has <white>%proxy_total_players%</white>.
-        <gray>Your ping is <green>%player_ping% ms</green>.
-        <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
     - type: animation
       show: title
       text: <gradient:#55ffff:#0088ff><bold>WELCOME</bold></gradient>
@@ -62,4 +57,10 @@ commands:
       stay: 2s
       out: slide
       out-time: 1500ms
+    - type: message
+      message: |
+        <gradient:#55ffff:#0088ff><bold>VelocityConduit</bold></gradient> <dark_gray>·</dark_gray> <white>Hello <aqua>%player_name%</aqua>!
+        <gray>You are on <white>%server_name%</white> with <white>%server_online_players%</white> online; the network has <white>%proxy_total_players%</white>.
+        <gray>Your ping is <green>%player_ping% ms</green>.
+        <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
     enabled: true

@@ -34,7 +34,7 @@ Có hai loại thao tác được áp dụng ngay, không cần qua quy trình b
 
 ## Bản cài mới có sẵn gì
 
-Một lệnh: `/showcase` cho thấy tin nhắn và [hoạt ảnh](animations) làm được những gì: vài dòng trong chat, chữ lớn, một thanh đếm ngược và một đoàn tàu phía trên thanh vật phẩm. Chỉ người gõ lệnh nhìn thấy. Hãy mở lệnh này trong Weditor để thay bằng chữ của bạn. Chưa có trigger nào.
+Một lệnh: `/showcase` cho thấy tin nhắn và [hoạt ảnh](animations) làm được những gì: chữ lớn, một thanh đếm ngược, một đoàn tàu phía trên thanh vật phẩm, cuối cùng là vài dòng trong chat. Chỉ người gõ lệnh nhìn thấy. Hãy mở lệnh này trong Weditor để thay bằng chữ của bạn. Chưa có trigger nào.
 
 Weditor hỏi **Bạn muốn làm gì?** Hãy chọn một trong sáu việc, hoặc **Tất cả các mẫu**. Trả lời hai, ba câu hỏi rồi nhấn **Lưu**. Sau đó một khung nhỏ cho biết điều gì sẽ xảy ra, ví dụ ai sẽ nhận được lời chào. **Chỉnh thêm** mở mục bạn vừa tạo.
 

@@ -68,6 +68,7 @@ An ordinary title or action bar always takes the place. The plugins on your game
 ## What the game can do
 
 - A text changes 20 times a second at most.
+- Chat lies over the action bar: in the game's usual window, a message of several lines covers it for ten seconds. Let such a message come after the animation, as in `/showcase`.
 - Colours such as `#ff8800` need Minecraft 1.16; older games show the nearest of the 16 colours. Boss bars need 1.9.
 - Text that flashes more than three times a second can harm people with photosensitive epilepsy. None of the examples does, and the plugin warns about a **Blink** that is too fast.
 - There is no limit on how many play, or on how many players see them. When several hundred players see a text whose letters all change colour, the plugin sends fewer moments of it, so that the proxy stays quick. The words and the times stay the same.

@@ -731,6 +731,21 @@ waitForServer(function () { (async function () {
   check(await page.evaluate(function () { return document.getElementById("draft-panel").classList.contains("hidden") && state.draft === null; }), "when the console confirms, the reloaded page notices and clears the draft");
   check(!(await visible("#review-host")) || (await page.locator("#review-host pre.mono").count()) === 0, "and the waiting screen is gone");
 
+  // the page asks regularly whether the console has confirmed; what it asked before there was a code says nothing about it
+  await page.evaluate(function () { navShowDefinitions("commands", "reload_all"); });
+  await page.waitForSelector("#detail h2:has-text('reload_all')", { timeout: 6000 });
+  var letGo, held = new Promise(function (go) { letGo = go; }), answered = page.waitForResponse(function (r) { return /\/api\/session$/.test(r.url()); });
+  await page.route("**/api/session", async function (route) { var answer = await route.fetch(); await held; await route.fulfill({ response: answer }); });
+  check((await beat()).join() === "GET /api/session", "without a draft the page asks for the session", beatCalls.join());
+  await page.click("#enabled-toggle");
+  await page.waitForSelector("#review-host pre.mono", { timeout: 6000 });
+  letGo();
+  await answered;
+  await page.waitForTimeout(200);
+  check((await page.locator("#review-host pre.mono").count()) === 1 && await page.evaluate(function () { return state.awaitingConsoleApply && !!state.draft; }), "an answer from before the code was shown does not pass for the console's confirmation");
+  await page.unroute("**/api/session");
+  await drop();
+
   // no code was given: the saved Review simply reopens
   await makeDraft();
   await page.click("#draft-panel .draft-review-toggle");

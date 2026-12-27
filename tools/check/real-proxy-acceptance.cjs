@@ -1962,9 +1962,12 @@ async function animationScenario(plugin, procs) {
   // ---- the show of a new server, which began 15 seconds ago
   const show = newcomer.screen, bar = show.said('bar').filter((text) => /^The show ends in|^Thank you/.test(text)), counted = [...new Set(bar.map((text) => (text.match(/ends in (\d+)/) || [])[1]).filter(Boolean))];
   const train = show.said('actionbar'), whole = train.indexOf('\u2584\u2588\u2584\u2584\u2588\u2584\u2588=[NEXT]=[STATION]=\u2588\u2584\u2588');
-  check(show.chat.some((one) => one[1].includes(`Hello ${newcomer.name}!`)) && show.said('title').includes('WELCOME') && show.said('subtitle').includes(`Only you can see this, ${newcomer.name}`), '/showcase of a new server: lines in chat, big letters and one below them that types itself', JSON.stringify([show.chat.map((one) => one[1]), show.said('title'), show.said('subtitle').slice(-3)]));
+  check(show.said('title').includes('WELCOME') && show.said('subtitle').includes(`Only you can see this, ${newcomer.name}`), '/showcase of a new server: big letters, and a line below them that types itself', JSON.stringify([show.said('title'), show.said('subtitle').slice(-3)]));
   check(counted.join() === '10,9,8,7,6,5,4,3,2,1' && bar.some((text) => text.startsWith('Thank you for watching!')) && ![...show.bars.values()].some((one) => /^The show|^Thank you/.test(one.name)), 'a bar counts down from ten, says thank you and goes', JSON.stringify([counted, bar.slice(-2)]));
   check(whole > 3 && train.length > whole + 3 && !show.actionbar.trim(), 'and the train comes, stops and leaves', JSON.stringify([whole, train.length, train.slice(0, 4), show.actionbar]));
+  const lines = show.chat.filter((one) => one[1].includes(`Hello ${newcomer.name}!`)).map((one) => one[0] - show.first('title'));
+  const over = Math.max(...show.changes.filter((one) => one[1] === 'actionbar' || one[1] === 'bar').map((one) => one[0])) - show.first('title'); // a title of another command is there by then
+  check(lines.length === 1 && lines[0] >= over - 100 && lines[0] <= over + 1000 && over > 9000, 'then its lines in chat, which would cover the train before', JSON.stringify([lines, over, show.chat]));
   check(alone, 'nobody else sees any of it');
   const online = [newcomer, first, second, away, late];
   online.forEach((one) => one.screen.forget());

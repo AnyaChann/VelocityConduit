@@ -853,7 +853,7 @@ public class M10eCheck {
                && app.contains("state.awaitingConsoleApply = !deletingFile;")
                && app.contains("function reconcileConsoleApplyStatus(body)")
                && app.contains("body.draft != null) return false;")
-               && app.contains("if (reconcileConsoleApplyStatus(body))")
+               && app.contains("if (code && code === state.consoleCodes && reconcileConsoleApplyStatus(body))")
                && app.contains("lastActivityPingAt = 0;")
                && uiText(app, "Console confirmation succeeded. Your browser session remains active")
                && app.contains("state.draft = null;") && app.contains("refreshDetail();"),

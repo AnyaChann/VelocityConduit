@@ -51,10 +51,12 @@ Taken while building:
   noticed.
 - An animation has 28 fields. In chat, those that are not set are one row of buttons; as lines they would fill the screen.
 - Plain titles and action bars know about animations: one of them takes the place of an animation, as it does in the game.
-- **A new server's `/showcase` moves**, asked for by the owner after trying the test build: big letters, a line below them,
-  a bar that counts down, and the train. It is still one command. A `/train` on the proxy would take that command away from
-  a plugin on a backend that has it, and a new server would have more to clear away. The four lines are one animation, so
-  whoever opens it in Weditor sees what the creator can do. Servers that have their files already keep them.
+- **A new server's `/showcase` moves**, asked for by the owner after trying the test build: big letters, a line below
+  them, a bar that counts down, and the train. Its lines in chat come when these are over: the game draws chat over the
+  action bar for ten seconds, and the train would pass behind it. It is still one command. A `/train` on the proxy would
+  take that command away from a plugin on a backend that has it, and a new server would have more to clear away. The
+  four lines are one animation, so whoever opens it in Weditor sees what the creator can do. Servers that have their
+  files already keep them.
 
 ## 3. One look, written twice
 
@@ -126,10 +128,10 @@ less motion: the screen shows the text when it is all there.
 |---|---|
 | `animation-runtime.cjs` | the page's drawing against the fixtures; every example fits on the screen, has a picture for each sign and does not flash; what *Show me* has on its screen |
 | `M41AnimationCheck` | the plugin's drawing against the same fixtures; what is sent, when and to whom; busy places; many viewers; reading and refusing the YAML |
-| `web-animation-acceptance.cjs` | the creator in a real browser: laptop, desktop, phone and 320 px, both languages and themes |
+| `web-animation-acceptance.cjs` | the creator in a real browser: laptop, desktop, phone and 320 px, both languages and themes, and with letters as wide as those of Linux |
 | `web-show-acceptance.cjs` | *Show me* on the game screen, for oneself and for another player |
 | `real-proxy-acceptance.cjs animation` | five versions of the game from 1.8 to 1.21 on a real Velocity: what arrives, when, and that a title never goes out in between; and `/showcase` as a new server has it |
-| `M38aDefaultsCheck` | `/showcase` has an animation at every place, all of them play together, and only who types it sees them |
+| `M38aDefaultsCheck` | `/showcase` has an animation at every place, all of them play together, only who types it sees them, and its lines in chat come last |
 | `real-proxy-acceptance.cjs audience` | 300 players and more who see the same animation: that each gets the same moments, and what it costs |
 | `real-proxy-acceptance.cjs show`, `presets`, `pictures` | *Show me* in the game, the presets that move with a player who joins, and the pictures of the README |
 
@@ -141,10 +143,11 @@ On 2026-12-27, on Windows 11 with Java 25:
 |---|---|
 | The Java checks | 133 programs, more than 8,000 checks, all passed |
 | `animation-runtime.cjs` | 876 checks passed |
-| The browser checks (Chromium) | 16 programs, 2,979 checks, all passed. One of them makes an animation through the relay |
+| The browser checks (Chromium) | 16 programs, 3,028 checks, all passed. One of them makes an animation through the relay |
 | The same with Linux line ends, in UTC and on a processor half as fast | all passed, after one check that measured too narrowly was corrected |
-| Real Velocity 3.5.1 | `animation` 51 checks, `show` 26, `presets` 22, `pictures` 12, `audience` 10 with 300 players and 10 with 1,000: all passed |
-| Real Velocity 4.4.1 | `animation` 51 checks, all passed |
+| The first run on GitHub, whose Linux has wider letters | a name beside the time was cut in the creator. Its column now grows with the name, and the check has a run with such letters |
+| Real Velocity 3.5.1 | `animation` 52 checks, `show` 26, `presets` 22, `pictures` 12, `audience` 10 with 300 players and 10 with 1,000: all passed |
+| Real Velocity 4.4.1 | `animation` 52 checks, all passed |
 | The real game | the owner tried a test build on a proxy of their own and found it in order. The sizes, the times and the widths of the letters on Weditor's screen were taken from the game before |
 | From 1.11.1 to this version and back, in one folder | nothing is lost. 1.11.1 leaves out a definition that has an animation, names it in the log, and loads the others |
 

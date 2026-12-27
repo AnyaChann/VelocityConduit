@@ -842,6 +842,7 @@ function renderConsoleConfirm(body) {
   showReviewPanel();
   var deletingFile = body && body.needsConsoleConfirmation === true;
   state.awaitingConsoleApply = !deletingFile;
+  state.consoleCodes++;
   var host = document.getElementById("review-host");
   host.textContent = "";
   host.classList.remove("hidden");
