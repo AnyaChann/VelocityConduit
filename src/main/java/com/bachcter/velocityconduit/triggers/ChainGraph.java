@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -107,40 +108,64 @@ final class ChainGraph {
       }
    }
 
-   /** Tarjan's strongly connected components. Recursion depth is at most the number of triggers. */
-   private void connect(String name) {
+   /** A trigger on the way down, with the calls of it that are still to be followed. */
+   private record Visit(String name, Iterator<String> calls) {
+   }
+
+   /** Tarjan's strongly connected components, with its own way back: thousands of triggers may call one another in a row. */
+   private void connect(String first) {
+      Deque<Visit> way = new ArrayDeque<>();
+      way.push(this.enter(first));
+
+      while (!way.isEmpty()) {
+         Visit at = way.peek();
+         if (at.calls().hasNext()) {
+            String target = at.calls().next();
+            if (!this.index.containsKey(target)) {
+               way.push(this.enter(target));
+            } else if (this.onStack.contains(target)) {
+               this.low.merge(at.name(), this.index.get(target), Math::min);
+            }
+            continue;
+         }
+
+         way.pop();
+         if (this.low.get(at.name()).equals(this.index.get(at.name()))) {
+            this.close(at.name());
+         }
+
+         if (!way.isEmpty()) {
+            this.low.merge(way.peek().name(), this.low.get(at.name()), Math::min);
+         }
+      }
+   }
+
+   private Visit enter(String name) {
       this.index.put(name, this.counter);
       this.low.put(name, this.counter);
       this.counter++;
       this.stack.push(name);
       this.onStack.add(name);
+      return new Visit(name, this.called.get(name).iterator());
+   }
 
-      for (String target : this.called.get(name)) {
-         if (!this.index.containsKey(target)) {
-            this.connect(target);
-            this.low.put(name, Math.min(this.low.get(name), this.low.get(target)));
-         } else if (this.onStack.contains(target)) {
-            this.low.put(name, Math.min(this.low.get(name), this.index.get(target)));
-         }
-      }
+   /** Everything on the stack down to the trigger calls it and is called by it: one group. */
+   private void close(String name) {
+      int id = this.members.size();
+      List<String> group = new ArrayList<>();
+      String member;
 
-      if (this.low.get(name).equals(this.index.get(name))) {
-         int id = this.members.size();
-         List<String> group = new ArrayList<>();
-         String member;
+      do {
+         member = this.stack.pop();
+         this.onStack.remove(member);
+         this.groupOf.put(member, id);
+         group.add(this.byName.get(member).name());
+      } while (!member.equals(name));
 
-         do {
-            member = this.stack.pop();
-            this.onStack.remove(member);
-            this.groupOf.put(member, id);
-            group.add(this.byName.get(member).name());
-         } while (!member.equals(name));
-
-         Collections.reverse(group);
-         this.members.add(Collections.unmodifiableList(group));
-         if (group.size() > 1 || this.called.get(name).contains(name)) {
-            this.loops.add(id);
-         }
+      Collections.reverse(group);
+      this.members.add(Collections.unmodifiableList(group));
+      if (group.size() > 1 || this.called.get(name).contains(name)) {
+         this.loops.add(id);
       }
    }
 
@@ -183,7 +208,7 @@ final class ChainGraph {
 
    /**
     * The levels of the longest chain starting at the trigger, one label per level: the trigger name, or
-    * "loop(a, b)" for a group of triggers that call each other.
+    * "loop(a, b)" for a group of triggers that call each other (a large one by its first few).
     */
    List<String> longestPath(String name) {
       List<String> labels = new ArrayList<>();
@@ -191,7 +216,8 @@ final class ChainGraph {
 
       while (group >= 0) {
          List<String> names = this.members.get(group);
-         labels.add(this.loops.contains(group) ? "loop(" + String.join(", ", names) + ")" : names.get(0));
+         labels.add(!this.loops.contains(group) ? names.get(0)
+            : "loop(" + String.join(", ", names.subList(0, Math.min(names.size(), 8))) + (names.size() > 8 ? ", ..." : "") + ")");
          group = this.deepest[group];
       }
 

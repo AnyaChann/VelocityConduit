@@ -111,7 +111,7 @@ api.triggers(this).run("daily-reward", player).thenAccept(result -> {
    switch (result.status()) {
       case RAN -> { /* it started */ }
       case SKIPPED -> { /* its conditions, once, max_times or cooldown said no: result.reason() */ }
-      case REFUSED -> { /* not loaded, not callable, the player offline, or more than 20 runs a second */ }
+      case REFUSED -> { /* not loaded, not callable, the player offline, or more than 5,000 runs a second */ }
    }
 });
 api.triggers(this).resetCounters(player.getUniqueId(), "daily-reward");   // only a callable trigger
@@ -119,9 +119,9 @@ api.triggers(this).resetCounters(player.getUniqueId(), "daily-reward");   // onl
 
 The run happens on the proxy's scheduler; its conditions and limits apply; the run history names your plugin.
 
-**Player variables.** You read every variable and write the ones named after your plugin (`<namespace>_…`), 16 per
+**Player variables.** You read every variable and write the ones named after your plugin (`<namespace>_…`), 200 per
 player, apart from the admin's 32. They live in VelocityConduit's state file and the admin's triggers read them
-(`var` condition, `%var:<name>%`). Values are plain text, 256 characters at most.
+(`var` condition, `%var:<name>%`). Values are plain text, 1,000 characters at most.
 
 ```java
 PlayerVariables vars = api.variables(this);
@@ -167,7 +167,7 @@ questDone.fire(player, Map.of("quest", "dragon", "reward", "100 coins"));   // t
 ```
 
 `.forProxy()` makes an event whose triggers run once for the proxy (`fire(values)`). Values are plain text; one you
-leave out is empty. A plugin fires at most 50 events a second.
+leave out is empty. A plugin fires at most 5,000 events a second.
 
 **A placeholder**, `%quests_plus_level%`, or with `.withArgument()` `%quests_plus_level:<argument>%`:
 
@@ -178,7 +178,7 @@ r.placeholder("level", (context, argument) -> String.valueOf(levels.cached(conte
    .register();
 ```
 
-Its value is plain text, cut at 256 characters. Inside a `console_command` a value that holds a space is refused (the
+Its value is plain text, cut at 1,000 characters. Inside a `console_command` a value that holds a space is refused (the
 command is not run), as a value the player typed is: it may not add arguments to the console's command.
 
 **A condition**, `- quests_plus_has_quest: dragon` (`TEXT`), `[dragon, goblin]` (`TEXT_OR_LIST`: any of them), or
@@ -213,10 +213,10 @@ commands and player triggers; `.withoutPlayer()` adds triggers that run for the 
 
 | Limit per plugin | |
 |---|---|
-| events / values per event | 16 / 8 |
-| placeholders | 32 |
-| conditions | 16 |
-| actions / fields per action | 8 / 8 |
+| events / values per event | 100 / 32 (500 events for all plugins together) |
+| placeholders | 500 |
+| conditions | 100 |
+| actions / fields per action | 100 / 32 |
 | full name | 64 characters |
 
 ## 7. Threads and speed

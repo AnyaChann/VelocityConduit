@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public interface ConduitEvent {
    /** How many events one plugin may fire in any one second; more are dropped. */
-   int MAX_FIRES_PER_SECOND = 50;
+   int MAX_FIRES_PER_SECOND = 5_000;
 
    /** The id an admin writes after {@code on:}: {@code <namespace>_<name>}. */
    String id();
@@ -27,7 +27,7 @@ public interface ConduitEvent {
     * Fires a player event.
     *
     * @param values the values by the names given to {@link EventBuilder#values}; one left out is empty. Shown as plain
-    *               text, 256 characters at most each.
+    *               text, 1,000 characters at most each.
     * @return true when it was handed to the triggers; false when your plugin is switched off or failing, the player is
     *         offline, or your plugin fired more than {@value #MAX_FIRES_PER_SECOND} events in the last second
     * @throws IllegalArgumentException for a value name that was not declared or a value that is too long, or when

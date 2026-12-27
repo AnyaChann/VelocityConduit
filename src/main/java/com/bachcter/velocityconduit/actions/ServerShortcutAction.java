@@ -48,7 +48,7 @@ public final class ServerShortcutAction implements OutcomeAction {
       return this.connect.runWithOutcome(context).thenApply(outcome -> {
          if (outcome.kind() == ActionOutcome.Kind.SUCCESS) {
             if (this.message != null) {
-               player.sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+               Usefuls.chat(player, context.format(this.message, this.parameters));
             }
          } else {
             tell(player, outcome.text() == null ? Text.of("runtime.connect.failed", "server", String.join(", ", this.connect.names(context))) : outcome.text());

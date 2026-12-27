@@ -15,7 +15,7 @@ public final class ActionBarAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      context.player().sendActionBar(context.format(this.message, this.parameters));
+      context.player().sendActionBar(context.shown(this.message, this.parameters));
    }
 
    @Override

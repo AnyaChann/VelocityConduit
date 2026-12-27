@@ -36,7 +36,7 @@ public final class MessageFormatParser {
       }
 
       public boolean valid() {
-         return this.format != Format.MIXED;
+         return this.text == null;
       }
    }
 
@@ -82,61 +82,150 @@ public final class MessageFormatParser {
 
    /** Detects one template without rendering or executing anything. */
    public static Detection detect(String source) {
-      return detect(source, null);
+      return known(source == null ? "" : source).read().detection();
    }
 
-   /** As {@link #detect(String)}, also counting a tag the given resolver knows as MiniMessage. */
-   private static Detection detect(String source, TagResolver extra) {
-      String input = source == null ? "" : source;
-      ProtectedText protectedText = protectEscapes(input);
-      boolean legacyCandidate = LEGACY_CODE.matcher(VALUE_TAG.matcher(protectedText.value()).replaceAll("")).find();
+   /** What a text is, and the component that shows it; null when it cannot be shown (see {@link Detection#text()}). */
+   private record Read(Detection detection, Component component) {
+   }
+
+   /**
+    * A text that was read: it is the same for every player, unless another plugin has a tag in it.
+    *
+    * @param tags the names of the tags in it, for the plugins that bring some
+    */
+   private record Known(Read read, boolean spreads, java.util.Set<String> tags, int weight) {
+   }
+
+   /**
+    * The texts read last. The same few are read again for every player and every time they are sent, and an animation
+    * repeats its frames all day; reading takes far longer than sending. Bounded by what they hold, about 10 MB.
+    */
+   private static final int MOST_KNOWN = 60_000;
+   private static final java.util.LinkedHashMap<String, Known> KNOWN = new java.util.LinkedHashMap<>(256, 0.75F, true);
+   private static int knownWeight;
+
+   private static Known known(String source) {
+      synchronized (KNOWN) {
+         Known known = KNOWN.get(source);
+         if (known != null) {
+            return known;
+         }
+      }
+
+      Read read = read(source, null, null, Map.of());
+      java.util.Set<String> tags = new java.util.HashSet<>();
+      java.util.regex.Matcher tag = TAG_NAME.matcher(source);
+      while (tag.find()) {
+         tags.add(tag.group(1));
+      }
+
+      int weight = 1 + source.length() / 50 + (read.component() == null ? 0 : SafeText.size(read.component()).nodes());
+      Known known = new Known(read, spreadsLetters(source), java.util.Set.copyOf(tags), weight);
+      if (weight <= MOST_KNOWN / 4) {
+         synchronized (KNOWN) {
+            Known before = KNOWN.put(source, known);
+            knownWeight += weight - (before == null ? 0 : before.weight());
+            java.util.Iterator<Known> oldest = KNOWN.values().iterator();
+            while (knownWeight > MOST_KNOWN && oldest.hasNext()) {
+               knownWeight -= oldest.next().weight();
+               oldest.remove();
+            }
+         }
+      }
+
+      return known;
+   }
+
+   /**
+    * Reads one text. {@code extra} are the tags of another plugin, resolved for {@code receiver}, or null; {@code values}
+    * see {@link #deserialize(String, Pointered, Map)}.
+    */
+   private static Read read(String input, Pointered receiver, TagResolver extra, Map<String, String> values) {
+      ProtectedText source = protectEscapes(input);
+      String text = source.value();
+      boolean legacy = LEGACY_CODE.matcher(VALUE_TAG.matcher(text).replaceAll("")).find();
       // another plugin's tag makes a text MiniMessage only when it has no legacy codes: a legacy text that happens to
       // hold <something> stays what it was
-      boolean miniCandidate = MINI_MESSAGE_TAG.matcher(protectedText.value()).find()
-         || MINI_HEX_COLOR.matcher(protectedText.value()).find()
-         || extra != null && !legacyCandidate && knowsATag(protectedText.value(), extra);
-
-      boolean validMini = false;
-      if (miniCandidate) {
-         try {
-            if (extra == null) {
-               MiniMessage.miniMessage().deserialize(protectedText.value());
-            } else {
-               MiniMessage.miniMessage().deserialize(protectedText.value(), extra);
-            }
-            validMini = true;
-         } catch (RuntimeException ignored) {
-            // Invalid tags remain literal text. A separate valid legacy code may still select Legacy.
+      boolean mini = MINI_MESSAGE_TAG.matcher(text).find() || MINI_HEX_COLOR.matcher(text).find() || extra != null && !legacy;
+      Component component = null;
+      try {
+         if (mini) {
+            component = miniMessage(text, receiver, extra, null);
          }
+      } catch (StackOverflowError e) {
+         return new Read(new Detection(Format.MINIMESSAGE, com.bachcter.velocityconduit.i18n.Text.of("diag.messageFormat.tooDeep")), null);
+      } catch (RuntimeException ignored) {
+         // Invalid tags remain literal text. A separate valid legacy code may still select Legacy.
       }
 
-      if (validMini && legacyCandidate) {
-         return new Detection(Format.MIXED,
-            com.bachcter.velocityconduit.i18n.Text.of("diag.messageFormat.mixed"));
+      if (component != null && legacy) {
+         return new Read(new Detection(Format.MIXED, com.bachcter.velocityconduit.i18n.Text.of("diag.messageFormat.mixed")), null);
       }
-      if (validMini) return new Detection(Format.MINIMESSAGE, null);
-      if (legacyCandidate) return new Detection(Format.LEGACY, null);
-      return new Detection(Format.RAW, null);
+
+      Format format = component != null ? Format.MINIMESSAGE : legacy ? Format.LEGACY : Format.RAW;
+      if (format == Format.MINIMESSAGE) {
+         Spread spread = spreadsLetters(text) ? spread(source, values) : null;
+         if (spread != null) {
+            component = miniMessage(spread.text(), receiver, extra, spread.tags());
+         }
+      } else if (format == Format.LEGACY) {
+         boolean section = SECTION_LEGACY_CODE.matcher(text).find();
+         if (section && AMPERSAND_LEGACY_CODE.matcher(text).find()) {
+            // Both marker spellings are the same Legacy format, not a format conflict.
+            text = text.replaceAll("(?i)§(?=[0-9a-fk-or])", "&");
+            section = false;
+         }
+
+         component = (section ? LegacyComponentSerializer.legacySection() : LegacyComponentSerializer.legacyAmpersand()).deserialize(text);
+      } else {
+         component = Component.text(text);
+      }
+
+      return new Read(new Detection(format, null), SafeText.flat(unprotect(component, source)));
    }
 
-   private static boolean knowsATag(String text, TagResolver extra) {
-      java.util.regex.Matcher tag = TAG_NAME.matcher(text);
-      while (tag.find()) {
-         try {
-            if (extra.has(tag.group(1))) {
-               return true;
-            }
-         } catch (RuntimeException e) {
-            return false;
-         }
-      }
+   /** More tags than this may be nested deeper than a usual thread's stack can hold. */
+   private static final int MANY_TAGS = 200;
+   private static final long LARGE_STACK = 128L << 20;
 
-      return false;
+   /**
+    * The MiniMessage parser calls itself once for every tag inside another, and a picture drawn letter by letter opens
+    * thousands without closing one: a text with many tags is read on a thread of its own, which has the stack for it.
+    */
+   private static Component miniMessage(String text, Pointered receiver, TagResolver extra, TagResolver more) {
+      TagResolver tags = extra == null && more == null ? null : TagResolver.resolver(java.util.stream.Stream.of(extra, more).filter(java.util.Objects::nonNull).toList());
+      java.util.concurrent.Callable<Component> work = () -> SafeText.flat(tags == null ? MiniMessage.miniMessage().deserialize(text)
+         : extra == null ? MiniMessage.miniMessage().deserialize(text, tags) : MiniMessage.miniMessage().deserialize(text, receiver, tags));
+      try {
+         if (text.chars().filter(c -> c == '<').limit(MANY_TAGS + 1L).count() <= MANY_TAGS) {
+            return work.call();
+         }
+
+         java.util.concurrent.FutureTask<Component> task = new java.util.concurrent.FutureTask<>(work);
+         Thread thread = new Thread(null, task, "VelocityConduit long text", LARGE_STACK);
+         thread.setDaemon(true);
+         thread.start();
+         return task.get();
+      } catch (java.util.concurrent.ExecutionException e) {
+         if (e.getCause() instanceof StackOverflowError deep) {
+            throw deep;
+         }
+
+         throw e.getCause() instanceof RuntimeException failed ? failed : new IllegalStateException(e.getCause());
+      } catch (InterruptedException e) {
+         Thread.currentThread().interrupt();
+         throw new IllegalStateException(e);
+      } catch (RuntimeException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new IllegalStateException(e);
+      }
    }
 
    /** Converts a template to a Component; mixed syntax is rejected with an actionable diagnostic. */
    public static Component deserialize(String source) {
-      return deserialize(source, null, null, Map.of());
+      return deserialize(source, null, Map.of());
    }
 
    /** M40c: whether the text has a gradient or the like, whose placeholders need {@link #deserialize(String, Pointered, Map)}. */
@@ -160,55 +249,46 @@ public final class MessageFormatParser {
     * for the caller to fill in.
     */
    public static Component deserialize(String source, Pointered receiver, Map<String, String> values) {
-      TagResolver extra = receiver == null ? null : extraTags.get();
-      if (extra == null) {
-         return deserialize(source, null, null, values);
+      String input = source == null ? "" : source;
+      Known known = known(input);
+      Read read = known.read();
+      TagResolver extra = receiver == null || known.tags().isEmpty() ? null : extraTags.get();
+      if (extra != null && read.detection().valid()) {
+         try {
+            // read for this player where the other plugin has a tag in it
+            read = known.tags().stream().anyMatch(extra::has) ? read(input, receiver, extra, values) : read;
+         } catch (RuntimeException e) {
+            // the other plugin's tag failed: the text as if it were not there, never a failed message
+            read = known.read();
+         }
       }
 
-      try {
-         return deserialize(source, receiver, extra, values);
-      } catch (com.bachcter.velocityconduit.i18n.Text.Refusal refusal) {
-         throw refusal;
-      } catch (RuntimeException e) {
-         // the other plugin's tag failed: the text as if it were not there, never a failed message
-         return deserialize(source, null, null, values);
+      if (read == known.read() && known.spreads() && read.detection().valid() && values.keySet().stream().anyMatch(input::contains)) {
+         read = read(input, null, null, values);
       }
+
+      if (!read.detection().valid()) {
+         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(read.detection().text());
+      }
+
+      return read.component();
    }
 
-   private static Component deserialize(String source, Pointered receiver, TagResolver extra, Map<String, String> values) {
-      String input = source == null ? "" : source;
-      ProtectedText protectedText = protectEscapes(input);
-      Detection detection = detect(input, extra);
-      if (detection.format() == Format.MIXED) {
-         throw new com.bachcter.velocityconduit.i18n.Text.Refusal(detection.text());
+   /** The text with the tokens in it filled: each value goes in as literal text and is not searched for tokens again. */
+   public static Component filled(Component text, Map<String, String> values) {
+      if (values.isEmpty()) {
+         return text;
       }
 
-      Component component;
-      switch (detection.format()) {
-         case MINIMESSAGE -> {
-            Spread spread = spreadsLetters(protectedText.value()) ? spread(protectedText, values) : new Spread(protectedText.value(), TagResolver.empty());
-            component = extra == null
-               ? MiniMessage.miniMessage().deserialize(spread.text(), spread.tags())
-               : MiniMessage.miniMessage().deserialize(spread.text(), receiver, extra, spread.tags());
-         }
-         case LEGACY -> {
-            String legacyText = protectedText.value();
-            boolean hasAmpersand = AMPERSAND_LEGACY_CODE.matcher(legacyText).find();
-            boolean hasSection = SECTION_LEGACY_CODE.matcher(legacyText).find();
-            if (hasAmpersand && hasSection) {
-               // Both marker spellings are the same Legacy format, not a format conflict.
-               legacyText = legacyText.replaceAll("(?i)§(?=[0-9a-fk-or])", "&");
-               component = LegacyComponentSerializer.legacyAmpersand().deserialize(legacyText);
-            } else if (hasSection) {
-               component = LegacyComponentSerializer.legacySection().deserialize(legacyText);
-            } else {
-               component = LegacyComponentSerializer.legacyAmpersand().deserialize(legacyText);
-            }
-         }
-         case RAW -> component = Component.text(protectedText.value());
-         default -> throw new IllegalStateException("unexpected detected format: " + detection.format());
-      }
-      return unprotect(component, protectedText);
+      Pattern tokens = Pattern.compile(anyOf(values.keySet()));
+      return text.replaceText(TextReplacementConfig.builder().match(tokens)
+         .replacement((found, builder) -> Component.text(values.get(found.group()))).build());
+   }
+
+   /** One of these, as a pattern; a longer one before a shorter one it starts with. */
+   private static String anyOf(java.util.Collection<String> tokens) {
+      return tokens.stream().filter(token -> !token.isEmpty()).sorted((a, b) -> b.length() - a.length()).map(Pattern::quote)
+         .collect(java.util.stream.Collectors.joining("|"));
    }
 
    private record Spread(String text, TagResolver tags) {
@@ -216,17 +296,19 @@ public final class MessageFormatParser {
 
    /**
     * M40c: the values and the escaped signs as tags that put a literal text in, so that a gradient runs over them. Where a
-    * value stands inside another tag without quotes, or in an address, it stays a token.
+    * value stands inside another tag without quotes, or in an address, it stays a token. Null when there is none to put in.
     */
    private static Spread spread(ProtectedText source, Map<String, String> values) {
       Map<String, String> all = new java.util.LinkedHashMap<>(values);
       source.escapes().forEach(escape -> all.put(escape.token(), escape.literal()));
-      StringBuilder tokens = new StringBuilder();
-      all.keySet().stream().filter(token -> !token.isEmpty()).sorted((a, b) -> b.length() - a.length())
-         .forEach(token -> tokens.append(tokens.isEmpty() ? "" : "|").append(Pattern.quote(token)));
+      String tokens = anyOf(all.keySet());
+      if (tokens.isEmpty()) {
+         return null;
+      }
+
       // a quoted value of a tag is read as a text of its own (hover), so only what stands bare in a tag is left alone
       java.util.regex.Matcher parts = Pattern.compile(VALUE_TAG.pattern() + "|(?<quoted><hover(?::(?:'(?:[^'\\\\]++|\\\\.)*+'|\"(?:[^\"\\\\]++|\\\\.)*+\"|[a-z_]++))++>)|<[/a-z#!][^<>]*+>|(?<token>" + tokens + ")").matcher(source.value());
-      java.util.regex.Matcher inside = Pattern.compile(tokens.toString()).matcher("");
+      java.util.regex.Matcher inside = Pattern.compile(tokens).matcher("");
       TagResolver.Builder tags = TagResolver.builder();
       Map<String, String> names = new java.util.HashMap<>();
       java.util.function.Function<String, String> tag = token -> names.computeIfAbsent(token, one -> {
@@ -240,6 +322,10 @@ public final class MessageFormatParser {
    }
 
    private static ProtectedText protectEscapes(String source) {
+      if (source.indexOf('\\') < 0) {
+         return new ProtectedText(source, List.of());
+      }
+
       // in the value of such a tag nothing needs an escape, and one that is there anyway must not reach the address
       String text = VALUE_TAG.matcher(source).replaceAll(tag -> java.util.regex.Matcher.quoteReplacement(
          tag.group().replace("\\&", "&").replace("\\§", "§").replace("\\<", "<")));

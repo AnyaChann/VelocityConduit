@@ -113,17 +113,33 @@ async function run(id, port) {
     // the page allows no inline style, so the rule goes into its own stylesheet
     if (how.font) await page.evaluate(function (font) { document.styleSheets[0].insertRule("* { font-family: " + font + " !important; }", 0); }, how.font);
 
-    var bar = await page.evaluate(function () {
-      var input = document.getElementById("query"), add = document.getElementById("preset-add").getBoundingClientRect(), field = input.getBoundingClientRect();
-      var probe = document.createElement("span"); probe.textContent = input.placeholder; probe.style.cssText = "position:absolute;white-space:nowrap;font:" + getComputedStyle(input).font; document.body.appendChild(probe);
-      var width = probe.getBoundingClientRect().width; probe.remove();
-      return { sameRow: Math.abs((add.top + add.bottom) / 2 - (field.top + field.bottom) / 2) < 1, height: Math.abs(add.height - field.height) < 1, fits: width <= field.width - 40, apart: add.left > field.right };
+    // the row over the list: Preset, the other tools, the glass of the search and what is at its end, whole in any language and font
+    var bar = await page.evaluate(async function () {
+      fitListTools(); // the font above came after the page
+      function box(id) { return document.getElementById(id).getBoundingClientRect(); }
+      function middle(b) { return (b.top + b.bottom) / 2; }
+      var head = document.getElementById("list-head"), tools = document.getElementById("list-tools"), count = document.getElementById("count"), input = document.getElementById("query"), add = box("preset-add"), glass = box("list-find");
+      var told = { row: Math.abs(middle(add) - middle(glass)) < 0.6, beside: add.right <= glass.left + 0.5 && glass.right <= document.getElementById("list-ends").getBoundingClientRect().left + 0.5, inside: document.getElementById("list-ends").getBoundingClientRect().right <= head.getBoundingClientRect().right + 0.5,
+        tools: !tools.offsetWidth || tools.scrollWidth <= tools.clientWidth, number: count.scrollWidth <= count.clientWidth, name: document.getElementById("preset-add").title === t("ui.buildAddDialog.addCommand") };
+      input.focus();
+      await new Promise(function (done) { setTimeout(done, 700); });
+      var probe = document.createElement("canvas").getContext("2d"), style = getComputedStyle(input);
+      probe.font = style.font;
+      told.hint = probe.measureText(input.placeholder).width <= input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      told.free = box("query").right <= box("list-end").left + 0.5 && box("list-end").right <= document.getElementById("list-ends").getBoundingClientRect().left + 0.5; // the field ends before the cross, so it can be pressed
+      input.blur();
+      return told;
     });
-    say(bar.sameRow && bar.height && bar.fits && bar.apart, "Add stands beside the search, as high as it, and the search's hint is whole", bar);
+    say(Object.keys(bar).every(function (k) { return bar[k]; }), "Preset stands first in the row over the list and says what it adds, the search after it; the tools, the number and the search's words are whole", bar);
 
     // choose
     await openAdd();
     var faults = await look("choose", true);
+    var lines = await page.evaluate(function () {
+      var side = document.querySelector(".ps-side"), a = side.getBoundingClientRect(), b = side.querySelector(".search-field").getBoundingClientRect(), wide = getComputedStyle(side.querySelector(".ps-groups")).display !== "none";
+      return Math.abs(a.top - b.top) < 1 && a.right - b.right < 1.5 && (wide || a.bottom - b.bottom < 0.5);
+    });
+    if (!lines) faults.push("the search does not fill its place: two lines near each other");
     say(!faults.length, "the list of presets fits and has no WCAG violation", faults);
     var list = await page.evaluate(async function () { return api("/api/presets?lang=" + I18N.locale); });
     var bundled = list.presets.filter(function (p) { return !p.own; });

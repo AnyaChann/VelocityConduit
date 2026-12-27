@@ -287,7 +287,7 @@ var DRY_RUN_SILENT = {
   "preview.dry.noteConditions": 1, "preview.dry.noteServerSwitch": 1, "preview.dry.noteEventMissing": 1, "preview.dry.noteEventUnknown": 1,
   "preview.dry.noteEventChain": 1, "preview.dry.noteEventNoMatch": 1, "preview.dry.noteUnresolved": 1, "preview.dry.noteDepth": 1,
   "preview.dry.noteCycle": 1, "preview.chain.warnRuns": 1, "preview.dry.cmd.noteLineMissing": 1, "preview.dry.cmd.noteOtherCommand": 1,
-  "preview.dry.cmd.notePermission": 1
+  "preview.dry.cmd.notePermission": 1, "preview.chain.warnNotFollowed": 1
 };
 
 // What a check says; p(name) is a value of its line, block the trigger it belongs to.
@@ -333,6 +333,7 @@ var DRY_RUN_OUTCOMES = {
       ? t("ui.dryRun.after.notChain", { name: p("target") }) : t("ui.dryRun.after.missing", { name: p("target") });
   },
   "preview.chain.beyondDepth": function (p) { return t("ui.dryRun.after.depth", { max: p("maxDepth") }); },
+  "preview.chain.notFollowed": function (p) { return t("ui.dryRun.after.notFollowed", { name: p("target") }); },
   "preview.chain.stoppedRuns": function (p) { return t("ui.dryRun.after.runs", { max: p("maxRuns") }); },
   "preview.dry.cycle": function (p) { return t("ui.dryRun.after.loop", { name: p("target") }); },
   "preview.dry.remainingStopped": function () { return t("ui.dryRun.after.stopped"); },
@@ -422,10 +423,17 @@ function dryRunChecks(block) {
   return rows.length ? el("ul", { class: "dryrun-checks" }, rows) : null;
 }
 
-function dryRunSteps(block) {
+// How many steps of all lists together are still drawn: a long run is shown from its start until the rest is asked for.
+var DRY_RUN_FIRST = 100, dryRunRoom = 0;
+// Lists inside one another are set in further only this deep, or a long chain would run out of the window.
+var DRY_RUN_INDENTS = 6;
+
+function dryRunSteps(block, level) {
+  level = level || 0;
   if (!block.acting) return null;
   if (!block.steps.length) return el("p", { class: "dryrun-empty", text: t("ui.dryRun.doesNothing") });
-  return el("ol", { class: "dryrun-steps" }, block.steps.map(function (step, index) {
+  return numberColumn(el("ol", { class: "dryrun-steps" }, block.steps.map(function (step, index) {
+    if (dryRunRoom-- <= 0) return null;
     if (DRY_RUN_OUTCOMES[step.key]) return dryRunCheckRow(step.line.state, dryRunWords(DRY_RUN_OUTCOMES, step, block));
     var action = step.line.action;
     var target = step.key === "preview.flow.stepRunTrigger" ? dryRunParam(step.line, "target") : "";
@@ -443,21 +451,32 @@ function dryRunSteps(block) {
       step.line.state === "NOT_SIMULATED" ? el("span", { class: "dryrun-step-tag", title: t("ui.dryRun.notSimulatedHint"), text: t("ui.dryRun.state.notSimulated") }) : null
     ]);
     var under = step.after.map(function (outcome) { return dryRunCheckRow(outcome.line.state, dryRunWords(DRY_RUN_OUTCOMES, outcome, block)); });
-    var called = under.length ? [el("ul", { class: "dryrun-checks" }, under)] : step.called ? [dryRunChecks(step.called), dryRunSteps(step.called)].filter(Boolean) : [];
-    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" }, called) : null]);
-  }));
+    var called = under.length ? [el("ul", { class: "dryrun-checks" }, under)] : step.called ? [dryRunChecks(step.called), dryRunSteps(step.called, level + 1)].filter(Boolean) : [];
+    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" + (level >= DRY_RUN_INDENTS ? " is-deep" : "") }, called) : null]);
+  }).filter(Boolean)), block.steps.length);
 }
 
 // isCommand: the source line names a command instead of a trigger (M31).
-function renderDryRunResult(result, resp, isCommand) {
+function renderDryRunResult(result, resp, isCommand, whole) {
   result.textContent = "";
   var match = String(resp.match || "");
   var look = match === "PASS" ? "pass" : match === "FAIL" ? "fail" : "unsure";
   var verdict = look === "pass" ? t("ui.dryRun.verdict.runs") : look === "fail" ? t("ui.dryRun.verdict.notRun") : t("ui.dryRun.verdict.cannotTell");
   var root = dryRunBlocks(resp.lines);
   var body = [dryRunChecks(root)];
+  var count = 0;
+  (function add(block) { block.steps.forEach(function (step) { count++; if (step.called) add(step.called); }); })(root);
+  dryRunRoom = whole || count <= DRY_RUN_FIRST * 1.5 ? count : DRY_RUN_FIRST;
   var steps = dryRunSteps(root);
   if (steps) body.push(el("h4", { text: t("ui.dryRun.does") }), steps);
+  if (steps && !whole && count > DRY_RUN_FIRST * 1.5) {
+    body.push(el("button", { type: "button", class: "link dryrun-all", text: t("ui.preview.all", { count: count }), onclick: function () {
+      renderDryRunResult(result, resp, isCommand, true);
+      var list = result.querySelector(".dryrun-steps");
+      list.setAttribute("tabindex", "-1");
+      list.focus({ preventScroll: true });
+    } }));
+  }
   var notes = (Array.isArray(resp.notes) ? resp.notes : []).filter(function (note) { return !(note.text && DRY_RUN_SILENT[note.text.key]); }).map(dryRunServerWords);
   if (root.limits && look !== "fail") notes.push(t("ui.dryRun.limits"));
   if (root.cooldown && look !== "fail") notes.push(t("ui.dryRun.cooldown", { cooldown: root.cooldown }));
@@ -477,5 +496,5 @@ function renderDryRunResult(result, resp, isCommand) {
     el("div", { class: "dryrun-body-lines" }, body.filter(Boolean))
   ]));
   // the form is long enough to leave its answer below the window, on a phone nearly always
-  if (result.scrollIntoView) result.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  if (!whole && result.scrollIntoView) result.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
 }

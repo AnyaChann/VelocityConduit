@@ -48,8 +48,8 @@ public final class TriggerFactory {
    private static final Pattern TIME = Pattern.compile("(\\d{1,2}):(\\d{2})");
    /** Longest cooldown accepted: ten years, which is "practically never again" and stays far from overflow. */
    public static final int MAX_TIMES_LIMIT = 1_000_000;
-   /** Shortest and longest 'every' of an interval trigger. */
-   public static final long MIN_EVERY_MILLIS = 5_000L;
+   /** Shortest and longest 'every' of an interval trigger. The clock that starts them ticks once a second. */
+   public static final long MIN_EVERY_MILLIS = 1_000L;
    public static final long MAX_EVERY_MILLIS = 7L * 24 * 60 * 60 * 1000;
 
    private TriggerFactory() {
@@ -115,7 +115,14 @@ public final class TriggerFactory {
                disabled++;
                disabledNames.add(lower);
             } else {
-               Trigger trigger = create(key, source.file(), section, where, problems, registries);
+               Trigger trigger = null;
+               try {
+                  trigger = create(key, source.file(), section, where, problems, registries);
+               } catch (StackOverflowError e) {
+                  // this one is left out, the others load
+                  problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.nestedTooDeep"));
+               }
+
                if (trigger == null) {
                   skipped++;
                   skippedNames.add(lower);
@@ -135,7 +142,7 @@ public final class TriggerFactory {
          if (startsFromEvent(trigger) && graph.depth(trigger.name()) > chain.maxDepth()) {
             problems.error(
                trigger.file() + " > " + trigger.name(),
-               com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.chainLevelsDeepMoreThan", "depth", graph.depth(trigger.name()), "maxDepth", chain.maxDepth(), "path", String.join(" -> ", graph.longestPath(trigger.name()))));
+               com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.chainLevelsDeepMoreThan", "depth", graph.depth(trigger.name()), "maxDepth", chain.maxDepth(), "path", way(graph.longestPath(trigger.name()))));
             skipped++;
             skippedNames.add(ChainGraph.key(trigger.name()));
          } else {
@@ -145,6 +152,13 @@ public final class TriggerFactory {
 
       warnAboutCalls(kept, disabledNames, skippedNames, problems);
       return new TriggerSet(kept, disabled, skipped);
+   }
+
+   /** The levels of a chain for a message: a long one by its beginning and its end. */
+   private static String way(List<String> levels) {
+      int count = levels.size();
+      return count <= 12 ? String.join(" -> ", levels)
+         : String.join(" -> ", levels.subList(0, 8)) + " -> ... -> " + String.join(" -> ", levels.subList(count - 3, count));
    }
 
    private static boolean startsFromEvent(Trigger trigger) {
@@ -788,7 +802,7 @@ public final class TriggerFactory {
       }
    }
    /**
-    * The 'every' field of an interval trigger, in milliseconds: required for it, 5s to 7d. 0 for any other trigger
+    * The 'every' field of an interval trigger, in milliseconds: required for it, 1s to 7d. 0 for any other trigger
     * (where the field only earns a warning) and after reporting an error.
     */
    private static long readEvery(Section section, Set<TriggerType> on, TriggerEventRegistry events, String where, Problems problems) {
@@ -815,7 +829,7 @@ public final class TriggerFactory {
       }
 
       if (duration.toMillis() < MIN_EVERY_MILLIS || duration.toMillis() > MAX_EVERY_MILLIS) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.everyBetweenSDGot", "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EVERY_RANGE, "every"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.everyBetweenGot", "min", DurationParser.write(MIN_EVERY_MILLIS), "max", DurationParser.write(MAX_EVERY_MILLIS), "raw", raw), Diagnostic.trigger(Diagnostic.Codes.TRIGGER_EVERY_RANGE, "every"));
          return 0L;
       }
 

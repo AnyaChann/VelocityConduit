@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public interface Triggers {
    /** How many triggers one plugin may start in any one second; more are {@link RunResult.Status#REFUSED}. */
-   int MAX_RUNS_PER_SECOND = 20;
+   int MAX_RUNS_PER_SECOND = 5_000;
 
    /**
     * Starts a callable trigger for an online player. Its conditions, {@code once}, {@code max_times} and cooldown apply

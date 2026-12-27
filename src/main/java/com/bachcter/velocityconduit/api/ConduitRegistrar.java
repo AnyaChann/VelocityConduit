@@ -17,17 +17,17 @@ package com.bachcter.velocityconduit.api;
  */
 public interface ConduitRegistrar {
    /** How many events one plugin may declare. */
-   int MAX_EVENTS = 16;
+   int MAX_EVENTS = 100;
    /** How many values one event may fill. */
-   int MAX_VALUES_PER_EVENT = 8;
+   int MAX_VALUES_PER_EVENT = 32;
    /** How many placeholders one plugin may declare. */
-   int MAX_PLACEHOLDERS = 32;
+   int MAX_PLACEHOLDERS = 500;
    /** How many conditions one plugin may declare. */
-   int MAX_CONDITIONS = 16;
+   int MAX_CONDITIONS = 100;
    /** How many actions one plugin may declare. */
-   int MAX_ACTIONS = 8;
+   int MAX_ACTIONS = 100;
    /** How many fields one action may have. */
-   int MAX_FIELDS_PER_ACTION = 8;
+   int MAX_FIELDS_PER_ACTION = 32;
 
    /** The plugin's id, as Velocity knows it. */
    String pluginId();

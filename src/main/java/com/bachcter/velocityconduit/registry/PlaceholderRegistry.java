@@ -22,9 +22,9 @@ import java.util.regex.Pattern;
  * message. Callers insert values as literal text, never as formatting.
  */
 public final class PlaceholderRegistry {
-   public static final int MAX_VALUE_LENGTH = 256;
+   public static final int MAX_VALUE_LENGTH = 1_000;
    /** {@code MAX_TOKENS} bounds how many distinct tokens one text can make the registry resolve. */
-   public static final int MAX_TOKENS = 50;
+   public static final int MAX_TOKENS = 1_000;
    public static final int MAX_ARGUMENT_LENGTH = 64;
    private static final Pattern TOKEN = Pattern.compile("%([A-Za-z0-9_]+)(?::([A-Za-z0-9_.-]{1," + MAX_ARGUMENT_LENGTH + "}))?%");
    private static final Pattern NAME = Pattern.compile("[a-z0-9_]{1,64}");
@@ -134,11 +134,20 @@ public final class PlaceholderRegistry {
                return "";
             }
 
-            return value.length() > MAX_VALUE_LENGTH ? value.substring(0, MAX_VALUE_LENGTH) : value;
+            return cut(value);
          } catch (Exception | LinkageError e) {
             return "";
          }
       }
+   }
+
+   /** The text as far as {@link #MAX_VALUE_LENGTH}, for every value that comes from outside. A pair that makes one sign is not torn apart. */
+   public static String cut(String text) {
+      if (text.length() <= MAX_VALUE_LENGTH) {
+         return text;
+      }
+
+      return text.substring(0, Character.isHighSurrogate(text.charAt(MAX_VALUE_LENGTH - 1)) ? MAX_VALUE_LENGTH - 1 : MAX_VALUE_LENGTH);
    }
 
    private final Map<String, Entry> entries;

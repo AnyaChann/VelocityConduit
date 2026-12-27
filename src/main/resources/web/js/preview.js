@@ -5,6 +5,7 @@
 // The preview of an editable list reads as what the player gets, step by step: chat lines, titles, sounds and waits are
 // drawn the way they appear (supported formats only, approximately); a command or a trigger is only described, never run.
 // "Rendered / Raw" switches every text between the drawn form and the exact configured text.
+var PREVIEW_FIRST = 100;
 function actionPreviewFromList(alist) {
   var items = ((alist && alist.items) || []).map(function (item, i) {
     return {
@@ -64,8 +65,8 @@ function actionPreviewFromList(alist) {
     return both;
   }
 
-  var steps = el("ol", { class: "preview-sim-steps" });
-  items.forEach(function (item) {
+  var steps = el("ol", { class: "preview-sim-steps", tabindex: "-1" });
+  function draw(item) {
     var effect = item.effect;
     var fields = item.fields;
     var isStatic = item.result === "STATIC";
@@ -105,8 +106,20 @@ function actionPreviewFromList(alist) {
     }
     step.appendChild(content);
     steps.appendChild(step);
-  });
+  }
+  // The start of a long list says how it looks; the rest is drawn when it is asked for.
+  var first = items.length > PREVIEW_FIRST * 1.5 ? PREVIEW_FIRST : items.length;
+  items.slice(0, first).forEach(draw);
   wrap.appendChild(steps);
+  if (first < items.length) {
+    var all = el("button", { type: "button", class: "link preview-sim-all", text: t("ui.preview.all", { count: items.length }) });
+    all.addEventListener("click", function () {
+      items.slice(first).forEach(draw);
+      wrap.removeChild(all);
+      steps.focus({ preventScroll: true });
+    });
+    wrap.appendChild(all);
+  }
   return wrap;
 }
 
@@ -125,7 +138,7 @@ function mixedFormatNote(formats) {
 function actionTimeline(actions) {
   var items = Array.isArray(actions) ? actions : [];
   var wrap = el("section", { class: "timeline" }, [el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) })]);
-  wrap.appendChild(el("ol", { class: "blocks" }, items.map(function (item, i) {
+  wrap.appendChild(numberColumn(el("ol", { class: "blocks" }, items.map(function (item, i) {
     return el("li", { class: "block card effect-" + cls(item.effect || "other"), "data-action-type": item.type }, [
       el("div", { class: "card-head" }, [
         stepBadge((typeof item.index === "number" ? item.index : i) + 1, {}),
@@ -137,7 +150,7 @@ function actionTimeline(actions) {
         otherKeysFlag(item.foreignFields)
       ])
     ]);
-  })));
+  })), items.length));
   wrap.appendChild(el("details", { class: "preview-fold" }, [
     el("summary", { text: t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) }), actionPreviewFromList({ items: items })
   ]));

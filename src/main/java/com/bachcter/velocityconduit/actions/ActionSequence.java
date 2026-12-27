@@ -154,8 +154,10 @@ public final class ActionSequence implements Action {
          Step step = this.steps.get(index);
          if (step.isDelay()) {
             int next = index + 1;
-            if (next < this.steps.size()) {
-               this.scheduler.schedule(step.delayMillis(), () -> this.resume(context, next, onFailure, onError));
+            if (next < this.steps.size()
+               && !WaitingRuns.all().start(this, context.player(), step.delayMillis(), this.scheduler, () -> this.resume(context, next, onFailure, onError))
+               && WaitingRuns.all().say(System.currentTimeMillis())) {
+               this.onError.accept(Messages.server("log.action.noRoomToWait", "label", this.label, "index", index + 1, "count", WaitingRuns.all().size()), null);
             }
             return;
          }

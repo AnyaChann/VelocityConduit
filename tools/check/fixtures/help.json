@@ -36,7 +36,7 @@
       "title": "Create a Command",
       "description": "A new command starts in your draft and switched off, so the running proxy does not change until you save it and switch it on.",
       "steps": [
-        "Open the **Commands** tab and press **+** on the file it should go in. With no file there yet, the **+** above the list makes one.",
+        "Open the **Commands** tab and press **+** on the file it should go in. With no file there yet, press **Create YAML file** in the empty list first.",
         "Enter a name that is not used yet: letters, digits, `_` or `-`, at most 64 characters.",
         "On its page, choose the type and fill in the fields it shows. A required field is marked with an asterisk.",
         "For the type **Sequence**, add what it does under **Actions**; the actions run from top to bottom.",

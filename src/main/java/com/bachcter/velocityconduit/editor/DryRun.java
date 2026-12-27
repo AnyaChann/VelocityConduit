@@ -174,6 +174,12 @@ public final class DryRun {
    }
 
    private static final Object UNAVAILABLE = new Object();
+   /**
+    * A chain may go on for as long as {@code chain.max-runs} says, a view of it may not: it follows no further call once it
+    * has this many lines, or is this many calls deep.
+    */
+   static final int MOST_LINES = 5_000;
+   private static final int MOST_LEVELS = 200;
 
    /** M31: the facts a dry run can be told (the rest, such as the clock or a variable, it cannot assume). */
    private static final Set<com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact> ASKED = java.util.EnumSet.of(
@@ -195,7 +201,7 @@ public final class DryRun {
    public static Trace run(TriggerSet set, ChainSettings chain, Trigger root, DryRunContext context, Conditions conditions) {
       Walk walk = new Walk(set, chain, context, conditions);
       walk.trigger(root, 0, 1);
-      return new Trace(root.name(), walk.rootMatch, walk.lines, walk.notes);
+      return new Trace(root.name(), walk.rootMatch, walk.lines, List.copyOf(walk.notes));
    }
 
    /**
@@ -249,7 +255,7 @@ public final class DryRun {
       private final DryRunContext context;
       private final Conditions conditions;
       private final List<Line> lines = new ArrayList<>();
-      private final List<Text> notes = new ArrayList<>();
+      private final Set<Text> notes = new LinkedHashSet<>();
       /** The triggers on the current recursion path only (added on entry, removed on exit), so a real cycle is told
        * apart from two separate calls that converge on the same trigger. */
       private final Set<String> onPath = new LinkedHashSet<>();
@@ -493,6 +499,12 @@ public final class DryRun {
                Text.of("preview.dry.cycle", "target", targetName)));
             this.notes.add(Text.of("preview.dry.noteCycle", "target", targetName));
             return PathOutcome.NOT_PREDICTED;
+         }
+
+         if (this.lines.size() >= MOST_LINES || level > MOST_LEVELS) {
+            this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.chain.notFollowed", "target", targetName)));
+            this.notes.add(Text.of("preview.chain.warnNotFollowed"));
+            return PathOutcome.CONTINUE;
          }
 
          // P1: the run budget is managed separately from the cycle set and the depth bound.

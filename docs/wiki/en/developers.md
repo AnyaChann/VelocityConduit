@@ -9,7 +9,7 @@ owner of the proxy; the guide for plugin developers is [docs/API.md](https://git
 - **Start a trigger you made callable**: one that listens to `chain` and says `external: true` (**Other plugins may
   start it** in the editor, see [Trigger chains](chains)). Its conditions, cooldown, `once` and `max_times` still apply,
   and **Recent runs** and `/velocityconduit history` name the plugin. Nothing else can be started from outside.
-- **Keep player variables** named after it (for example `quests_plus_stage`), up to 16 per player, beside the 32 your
+- **Keep player variables** named after it (for example `quests_plus_stage`), up to 200 per player, beside the 200 your
   `set_var` actions use. Your triggers read them with the `var` condition and `%var:<name>%`.
 - **Add vocabulary** while the proxy starts: trigger events, `%placeholders%`, conditions and actions, all named after
   the plugin (`on: quests_plus_quest_done`, `%quests_plus_level%`). They appear in the editors under the plugin's name

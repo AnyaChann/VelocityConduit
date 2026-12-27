@@ -337,10 +337,11 @@ public class M15bCheck {
       check(manyZip.length < ImportArchive.MAX_ZIP_BYTES && refusal(() -> ImportArchive.read(manyZip, null)) != null, "too many entries are refused");
       byte[] oneBig = zip("commands/a.yml", "k: " + "x".repeat(ImportArchive.MAX_ENTRY_BYTES));
       check(refusal(() -> ImportArchive.read(oneBig, null)) != null, "an entry over the per-entry limit is refused");
-      Object[] spread = new Object[18];
-      for (int i = 0; i < 9; i++) {
+      int parts = ImportArchive.MAX_TOTAL_BYTES / (ImportArchive.MAX_ENTRY_BYTES - 8) + 1;
+      Object[] spread = new Object[parts * 2];
+      for (int i = 0; i < parts; i++) {
          spread[i * 2] = "commands/s" + i + ".yml";
-         spread[i * 2 + 1] = ("k: " + "y".repeat(ImportArchive.MAX_ENTRY_BYTES - 8)).getBytes(StandardCharsets.UTF_8);
+         spread[i * 2 + 1] = ("k: " + "word ".repeat(ImportArchive.MAX_ENTRY_BYTES / 5 - 2)).getBytes(StandardCharsets.UTF_8);
       }
       byte[] spreadZip = zip(spread);
       check(spreadZip.length < ImportArchive.MAX_ZIP_BYTES && refusal(() -> ImportArchive.read(spreadZip, null)) != null, "entries that together exceed the total limit are refused");
@@ -439,8 +440,9 @@ public class M15bCheck {
       StringBuilder big = new StringBuilder();
       for (int i = 0; i < ImportService.MAX_DEFINITIONS + 1; i++) big.append("c").append(i).append(":\n  type: sequence\n  command: c").append(i).append("\n  actions: []\n");
       check(refusal(() -> plan(env, editor, big.toString())) != null, "more than the definition limit is refused");
-      String longBody = "huge:\n  type: sequence\n  command: huge\n  actions:\n" + "    - type: message\n      message: \"" + "z".repeat(ImportService.MAX_DEFINITION_BYTES) + "\"\n";
-      check(item(plan(env, editor, longBody), "huge").status() == ImportService.Status.INVALID, "an oversize definition is invalid");
+      String longBody = "huge:\n  type: sequence\n  command: huge\n  actions:\n" + "    - type: message\n      message: \"" + "word ".repeat(200_000) + "\"\n";
+      check(item(plan(env, editor, longBody), "huge").status() == ImportService.Status.NEW, "a definition of 1 MB is one like any other");
+      check(refusal(() -> plan(env, editor, "a:\n  type: sequence\n  command: a\n  note: " + "z".repeat(300_000) + "\n")).contains("without a single space"), "300 KB without a space, which would take seconds to read, is refused at once");
    }
 
    // ---- patcher ------------------------------------------------------------------------------------

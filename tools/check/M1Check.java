@@ -188,8 +188,7 @@ public class M1Check {
       sequence = new ActionSequence("t", List.of(Step.of(c -> log.add("A")), Step.delay(1000), Step.of(c -> log.add("B"))), scheduler, (m, e) -> errors.add(m));
       sequence.run(ExecutionContext.of(player(presence)));
       check(log.equals(List.of("A")), "runner: first segment runs even if the player is already gone " + log);
-      scheduler.fireNext();
-      check(log.equals(List.of("A")), "runner: ... and nothing after the delay " + log);
+      check(scheduler.tasks.isEmpty(), "runner: ... and nothing waits for them at the delay");
 
       // trailing delay schedules nothing
       log.clear();
@@ -270,7 +269,7 @@ public class M1Check {
       expectError("delay with wrong unit", list(msg, m("delay", "3x"), msg), "invalid delay");
       expectError("negative delay", list(msg, m("delay", "-1s"), msg), "invalid delay");
       expectError("zero delay", list(msg, m("delay", "0s"), msg), "above 0");
-      expectError("delay above the maximum", list(msg, m("delay", "11m"), msg), "at most");
+      expectError("delay above the maximum", list(msg, m("delay", "169h"), msg), "at most 7d");
       expectError("only delays", list(m("delay", "3s")), "only contains delays");
       expectError("message without text", list(m("type", "message")), "missing required field 'message'");
       expectError("message is blank", list(m("type", "message", "message", "  ")), "is empty");
@@ -278,7 +277,7 @@ public class M1Check {
       expectError("title without title or subtitle", list(m("type", "title")), "needs a 'title'");
       expectError("fade-in not a number", list(m("type", "title", "title", "T", "fade-in", "abc")), "fade-in");
       expectError("fade-in negative", list(m("type", "title", "title", "T", "fade-in", -1)), "fade-in");
-      expectError("fade-in too large", list(m("type", "title", "title", "T", "stay", 72001)), "stay");
+      expectError("fade-in too large", list(m("type", "title", "title", "T", "stay", 12_096_001)), "stay");
       expectError("fade-out fractional", list(m("type", "title", "title", "T", "fade-out", 1.5)), "fade-out");
       expectError("actionbar message is a list", list(m("type", "actionbar", "message", list("a", "b"))), "single line");
       expectError("actionbar without message", list(m("type", "actionbar")), "missing required field 'message'");
@@ -288,7 +287,7 @@ public class M1Check {
       expectError("bossbar progress above 1", list(m("type", "bossbar", "message", "x", "progress", 2)), "progress");
       expectError("bossbar progress not a number", list(m("type", "bossbar", "message", "x", "progress", "abc")), "progress");
       expectError("bossbar invalid duration", list(m("type", "bossbar", "message", "x", "duration", "soon")), "invalid duration");
-      expectError("bossbar duration above the maximum", list(m("type", "bossbar", "message", "x", "duration", "1h")), "at most");
+      expectError("bossbar duration above the maximum", list(m("type", "bossbar", "message", "x", "duration", "8d")), "at most 7d");
       expectError("sound without id", list(m("type", "sound")), "missing required field 'sound'");
       expectError("sound with an invalid id", list(m("type", "sound", "sound", "Bad Sound!")), "invalid sound");
       expectError("sound volume too high", list(m("type", "sound", "sound", "ui.toast.in", "volume", 11)), "volume");

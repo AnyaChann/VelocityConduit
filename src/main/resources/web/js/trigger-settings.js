@@ -189,6 +189,14 @@ function valueChips(input, offer) {
   return chips;
 }
 
+// The words of a list, joined. A long one is told by its start and how many more there are: a sentence of a thousand
+// conditions tells nobody anything, and the rows above it hold them all.
+var TOLD_IN_WORDS = 20;
+function joinedWords(list, wordsOf, joiner) {
+  if (list.length <= TOLD_IN_WORDS + 5) return list.map(wordsOf).join(joiner);
+  return list.slice(0, TOLD_IN_WORDS).map(wordsOf).join(joiner) + t("ui.conditions.more", { count: list.length - TOLD_IN_WORDS });
+}
+
 // Conditions read as words, for the builder's sentence and for the result of a dry run.
 function conditionReader(schema) {
   var groups = schema.groups || [];
@@ -204,7 +212,7 @@ function conditionReader(schema) {
   function valueWords(id, value) {
     var leaf = triggerConditionLeaf(schema, id);
     if (leaf && leaf.kind === "boolean") return "";
-    if (Array.isArray(value)) return value.length ? value.join(t("ui.conditions.or")) : "…";
+    if (Array.isArray(value)) return value.length ? joinedWords(value, String, t("ui.conditions.or")) : "…";
     if (value && typeof value === "object") {
       var bound = function (side) { return value[side] === "" ? "…" : value[side]; };
       if (hasBound(value, "min") && hasBound(value, "max")) return t("ui.createTriggerConditionEditor.between", { value: bound("min"), value2: bound("max") });
@@ -230,7 +238,7 @@ function conditionReader(schema) {
     return { id: id, negated: false, value: value };
   }
   function sentence(list, joiner) {
-    return list.map(function (node) {
+    return joinedWords(list, function (node) {
       var row = asRow(node);
       if (row) {
         var words = valueWords(row.id, row.value);
@@ -241,7 +249,7 @@ function conditionReader(schema) {
       if (type === "any") return "(" + sentence(children, t("ui.conditions.or")) + ")";
       if (type === "not") return t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
       return "(" + sentence(children, t("ui.flow.and")) + ")";
-    }).join(joiner);
+    }, joiner);
   }
   // The root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows.
   function rootLevel(tree) {
@@ -508,6 +516,9 @@ function createTriggerConditionEditor(trigger, key) {
     }
     return actions;
   }
+  // In a very long list a condition brings the checks it could be only when its list is opened: together they would be
+  // most of the page.
+  var many = false;
   function renderRow(row, list, index, path) {
     var at = path + index + "-";
     var head = el("div", { class: "trigger-condition-node-head" });
@@ -515,12 +526,22 @@ function createTriggerConditionEditor(trigger, key) {
     function write() { list[index] = rowNode(row); root._conditionValue = tree; }
     // One select names the check and whether it must hold: "is on server" / "is not on server".
     var what = el("select", { id: partId(at, "kind"), class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
+    var choices = [];
     (schema.leaves || []).forEach(function (leaf) {
       var needs = integrationNeedsText(leaf);
-      what.appendChild(el("option", { value: leaf.id + ":yes", text: leafPhrase(leaf.id, false) + (needs ? " (" + needs + ")" : "") }));
-      what.appendChild(el("option", { value: leaf.id + ":no", text: leafPhrase(leaf.id, true) + (needs ? " (" + needs + ")" : "") }));
+      choices.push({ value: leaf.id + ":yes", text: leafPhrase(leaf.id, false) + (needs ? " (" + needs + ")" : "") });
+      choices.push({ value: leaf.id + ":no", text: leafPhrase(leaf.id, true) + (needs ? " (" + needs + ")" : "") });
     });
-    what.value = row.id + (row.negated ? ":no" : ":yes");
+    var chosen = row.id + (row.negated ? ":no" : ":yes");
+    function offer(list) { list.forEach(function (choice) { what.appendChild(el("option", choice)); }); }
+    var alone = many ? choices.filter(function (choice) { return choice.value === chosen; }) : [];
+    if (alone.length) {
+      offer(alone);
+      what._later = { count: choices.length, fill: function () { var value = what.value; what.textContent = ""; offer(choices); what.value = value; } };
+    } else {
+      offer(choices);
+    }
+    what.value = chosen;
     what.addEventListener("change", function () {
       var parts = what.value.split(":");
       var changedLeaf = parts[0] !== row.id;
@@ -707,6 +728,7 @@ function createTriggerConditionEditor(trigger, key) {
     var restoreFocus = rememberFocus();
     root.textContent = "";
     root._conditionValue = tree;
+    many = countNodes(tree) > LONG_LIST;
     var level = rootLevel();
     root.appendChild(renderLevel(level.list, level.mode, groups.indexOf("any") >= 0 ? setRootMode : null, 0, true, ""));
     var actions = levelActions(level.list, level.mode, 0, "");
@@ -718,7 +740,7 @@ function createTriggerConditionEditor(trigger, key) {
     if (maxNodes && countNodes(tree) >= maxNodes * 0.8) root.appendChild(el("p", { class: "muted small trigger-condition-count", text: t("ui.createTriggerConditionEditor.count", { count: countNodes(tree), max: maxNodes }) }));
     lastTest = null;
     if (tree.length) root.appendChild(renderTest());
-    Array.prototype.forEach.call(root.querySelectorAll("select"), decorateSelect);
+    decorateSelects(root.querySelectorAll("select"));
     markRows();
     restoreFocus();
     if (painted) scheduleSave();

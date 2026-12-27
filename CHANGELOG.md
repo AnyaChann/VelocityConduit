@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.11.1 — Room to create (Release, 2026-12-27)
+
+Most limits were chosen early on and never measured. They are measured now: most are three to a hundred times higher, and what
+could really harm a proxy or throw a player out is guarded where it happens. Nothing to change in your files. Still an open beta.
+
+**Far higher limits**
+
+| | before | now |
+|---|---|---|
+| actions in one list | 100 | 10,000 |
+| steps of a console or backend command | 50 | 1,000 |
+| one `delay` | 10 minutes | 7 days |
+| `every` | from 5 seconds | from 1 second |
+| conditions in one tree, values in one condition | 100, 50 | 1,000, 1,000 |
+| servers to choose from, triggers of `run_random` | 50, 20 | 1,000, 1,000 |
+| variables per player, characters in a value | 32, 256 | 200, 1,000 |
+| lines in the run history | 5,000 | 20,000 |
+| your own presets, questions in one, definitions in one | 100, 12, 50 | 1,000, 50, 500 |
+| one import: definitions, YAML, zip | 200, 512 KB, 2 MB | 5,000, 3 MB, 8 MB |
+
+- `chain.max-depth` goes up to 1,000 and `chain.max-runs` up to 100,000. A new `config.yaml` starts with 100 for both; **yours
+  keeps the values it has** (8 and 32 unless you changed them). Raise them there or under **Configs**.
+- What is left is the size of a file, 3 MB. Split a larger one: any number of files is read.
+
+**Steady with large contents**
+- Weditor stays quick with long lists: 1,000 actions open in half a second, and adding one condition to 1,000 takes under a
+  second instead of most of a minute. A long list shows the rows on screen, with a button to add at either end.
+- A large import or save goes to the plugin in parts. Before, a save of more than 64 KB was refused, and a large import over
+  the relay was lost without a word.
+- Text that a player's game cannot take (too long, or colours nested too deep) is split, cut or flattened before it is sent. It threw
+  the player out before.
+- Triggers and commands that wait in a `delay` are counted for the whole proxy, so that a mistake cannot fill its memory.
+- A file that is damaged, too large or built to be slow is named with its reason, and the others load.
+
+**A tidier list in Weditor**
+- One row over the list holds its tools: **Preset**, which adds a command or a trigger, new file, import, export and
+  the search, with the button that folds all files at its end. They have their names where there is room and are icons in a
+  narrow list; only a very small screen puts them into a menu. On a phone the row stays in view while you scroll.
+- The search is a magnifier after the tools. Press it, or `/`, and it slides out to the right; in a narrow list it takes the row.
+  Backups have the same one.
+- The bar at the bottom of a phone or a narrow window is quieter: only the open page is marked. A window with room has the names
+  beside the icons.
+- How many commands or triggers there are, or how many a search found, stands at the bottom of the list.
+- A small tab on the edge of the list hides it, as **Ctrl+B** does.
+- The icons of the navigation move when you point at them, each in its own way: the cursor blinks, the bolt strikes, the clock
+  turns back. The buttons that add, import, export, copy, refresh and fold answer when they are pressed. Nothing moves when your
+  system asks for less motion.
+
+**Fixed**
+- At exactly 100 actions, the actions of a list could not be edited any more, only removed.
+- On a page without a scrollbar, Weditor showed a bare strip at the right edge of the window.
+- In a list that was dragged narrow, the search's hint and the path over the list were cut off.
+- **Configs** was narrower than the Overview. Both have the same margin now.
+- An import could write a file that was too large to be read back.
+- Exporting a long chain read every trigger again for each of its members.
+
+**For developers**
+- Per plugin: 100 events with 32 values each, 500 placeholders, 100 conditions, 100 actions with 32 fields, 200 variables per
+  player, and 5,000 events and 5,000 trigger starts a second.
+- `POST /api/upload` takes a request body in parts of 512 KB; the request it belongs to names it in `X-VC-Upload`.
+- New checks: `GuardsCheck` and the browser check `web-long-acceptance.cjs`.
+
 ## 1.11.0 — Easy to start, deep to explore (Release, 2026-12-26)
 
 M40. Something of your own runs within five minutes of installing, without learning a colour code or a YAML key first, and

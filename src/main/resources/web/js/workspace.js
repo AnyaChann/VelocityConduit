@@ -447,8 +447,7 @@ function prepareRecoveredActionForm(action) {
     formState.currentSpecs = formState.schemas[action.type];
     renderFieldInputs(formState.currentSpecs);
   }
-  var fold = document.getElementById("action-add-fold");
-  if (fold) fold.open = true;
+  openAddFold("action-add-fold");
   return "ok";
 }
 

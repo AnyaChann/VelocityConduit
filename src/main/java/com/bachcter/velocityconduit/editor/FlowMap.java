@@ -5,6 +5,7 @@ import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -150,9 +151,14 @@ public final class FlowMap {
 
    /** The triggers this one starts: its {@code then} names and its {@code run_trigger} actions. */
    private static List<Link> outgoing(Section section, Definitions definitions) {
+      return named(section).stream().map(link -> new Link(link.name(), link.relation(), link.actionIndex(), block(link.name(), definitions))).toList();
+   }
+
+   /** The same links as they are written, without a look at the triggers they name. */
+   static List<Link> named(Section section) {
       List<Link> links = new ArrayList<>();
       for (String target : listOf(section.get("then"))) {
-         links.add(new Link(target, "then", 0, block(target, definitions)));
+         links.add(new Link(target, "then", 0, Block.NONE));
       }
 
       List<Map<String, Object>> entries = entries(section.get("actions"));
@@ -161,7 +167,7 @@ public final class FlowMap {
          if ("run_trigger".equals(ActionLists.typeOf(entry))) {
             String target = text(entry.get("trigger"));
             if (!target.isEmpty()) {
-               links.add(new Link(target, "action", index + 1, block(target, definitions)));
+               links.add(new Link(target, "action", index + 1, Block.NONE));
             }
          }
       }
@@ -231,7 +237,7 @@ public final class FlowMap {
             continue;
          }
 
-         for (Link link : outgoing(section, definitions)) {
+         for (Link link : named(section)) {
             if (link.name().equalsIgnoreCase(name)) {
                links.add(new Link(other, link.relation(), link.actionIndex(), Block.NONE));
             }
@@ -239,6 +245,31 @@ public final class FlowMap {
       }
 
       return links;
+   }
+
+   /** The triggers one trigger starts and those that start it, by the names in the file; names that are no trigger are left out. */
+   record Neighbours(List<String> starts, List<String> startedBy) {
+   }
+
+   /** M15a: every trigger's neighbours by its name in lower case, from one look at each: to follow a long chain. */
+   static Map<String, Neighbours> neighbours(Definitions definitions) {
+      Map<String, String> names = new LinkedHashMap<>();
+      Map<String, Neighbours> out = new LinkedHashMap<>();
+      for (String name : definitions.names(DraftTarget.Kind.TRIGGER)) {
+         String key = name.toLowerCase(Locale.ROOT);
+         if (names.putIfAbsent(key, name) == null) out.put(key, new Neighbours(new ArrayList<>(), new ArrayList<>()));
+      }
+      names.forEach((key, name) -> {
+         Section section = definitions.section(DraftTarget.Kind.TRIGGER, name);
+         if (section == null) return;
+         for (Link link : named(section)) {
+            String target = link.name().toLowerCase(Locale.ROOT);
+            if (!names.containsKey(target)) continue;
+            out.get(key).starts().add(names.get(target));
+            if (!target.equals(key)) out.get(target).startedBy().add(name);
+         }
+      });
+      return out;
    }
 
    private static Block block(String target, Definitions definitions) {

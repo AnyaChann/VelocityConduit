@@ -703,7 +703,7 @@
           "key": "triggers",
           "required": true,
           "kind": "string_list",
-          "help": "2 to 20 trigger names; one of them is started",
+          "help": "two or more trigger names; one of them is started",
           "formatted": false
         },
         {

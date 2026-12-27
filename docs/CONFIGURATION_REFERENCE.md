@@ -32,7 +32,7 @@ Available placeholders: `%player_name%`, `%player_id%`, `%player_ping%`, `%serve
 
 ### `type: sequence` and the `actions` list
 
-Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h`; each `delay` is limited to 10 minutes) and then continues without blocking the proxy. If the player leaves while waiting, the remaining steps are dropped.
+Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h`, `d`; each `delay` is limited to 7 days) and then continues without blocking the proxy. If the player leaves while waiting, the remaining steps are dropped.
 
 | `type` | Fields |
 |---|---|
@@ -158,8 +158,8 @@ triggers:
 - **If the target does not exist, is disabled, was discarded because of an error, or does not include `chain` in `on`**: the entire chain stops and a warning is written to the console (also warned about during load).
 - **If the target is rejected** because of a condition or cooldown: retry it `chain.retries` times, waiting `chain.retry-delay` between attempts; when retries are exhausted, the chain stops. If the target has already exhausted `once` / `max_times`, stop immediately without retrying. Therefore, place `once` / `max_times` on the root trigger or on the first trigger of a loop, not on a target in the middle of a chain.
 - **Loops are allowed** (a trigger may call itself or create a cycle). When a trigger in the loop is fully rejected, the loop returns to the first trigger; when that first trigger refuses to run again (for example, because `max_times` is exhausted), the loop ends silently. A loop with nothing to stop it runs until `chain.max-runs`; add a `delay` inside the loop if you want a slower pace.
-- Safe size limits, fixed in the plugin (not configurable): 100 conditions and groups per `conditions` / `proxy_conditions` tree, 50 values per list-valued condition, 256 characters per condition value, 8 levels of condition nesting, 100 actions per action list, 50 steps per `to-run`. A definition over a limit is a load error that names the limit.
-- Limits in `config.yaml`, under `chain`: `max-depth` (1-32, default 8; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-500, default 32), `retries` (0-10, default 3), `retry-delay` (100ms-5m, default 1s).
+- Size limits, fixed in the plugin (not configurable), far above what a definition needs: 1,000 conditions and groups per `conditions` / `proxy_conditions` tree, 1,000 values per list-valued condition, 1,000 characters per condition value, 8 levels of condition nesting, 10,000 actions per action list, 1,000 steps per `to-run`, 3 MB per file. A definition over a limit is a load error that names the limit.
+- Limits in `config.yaml`, under `chain`: `max-depth` (1-1000, default 100; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-100000, default 100), `retries` (0-100, default 3), `retry-delay` (100ms-1h, default 1s). A `config.yaml` written by a version before 1.11.1 keeps the values it has (8 and 32).
 
 #### Started by another plugin: `external: true` (M32b)
 
@@ -180,7 +180,7 @@ daily-reward:
 Its conditions, `once`, `max_times` and cooldown apply as for an event, and it starts a chain of its own. The run
 history records the run on `chain` and names the plugin ("started by the plugin quests-plus"); a plugin that asks for a
 trigger without `external: true` is recorded as skipped. A plugin may also clear a player's counters of such a trigger,
-as `/velocityconduit state reset` does, but of no other trigger. One plugin may start at most 20 triggers a second.
+as `/velocityconduit state reset` does, but of no other trigger. One plugin may start at most 5,000 triggers a second.
 
 ### Action failure/error handlers: `on_failure` and `on_error`
 
@@ -234,7 +234,7 @@ Write proxy commands **without** a leading `/` (it is stripped and a warning is 
 triggers:
   reminder:
     on: interval
-    every: 10m                     # 5s to 7d; runs for EVERY online player
+    every: 10m                     # 1s to 7d; runs for EVERY online player
     start: after                   # after (default) | join
     conditions:
       - server: lobby
@@ -287,7 +287,7 @@ triggers:
   announcement:
     on: interval
     scope: proxy                   # default is player
-    every: 30m                     # 5s to 7d
+    every: 30m                     # 1s to 7d
     actions:
       - type: broadcast
         message: "<aqua>%proxy_total_players% players online. Type /rules"
@@ -361,7 +361,7 @@ conditions:
 ```
 
 - Kept with the player ([Where players are kept](#where-players-are-kept-m40f)), across restarts; removed with them when pruned or forgotten.
-- Up to 32 variables per player and 256 characters per value. A change that breaks a limit, or `add` on a text, is a *failure* outcome (`on_failure`).
+- Up to 200 variables per player and 1,000 characters per value. A change that breaks a limit, or `add` on a text, is a *failure* outcome (`on_failure`).
 - `%var:<name>%` is empty while the variable is unset. Available in commands and player triggers; not in proxy-wide triggers.
 
 ### `on: command`: react to, or stop, a player's command (M17F)
@@ -576,7 +576,7 @@ conditions:
 
 ### `on: kicked` (M17F)
 
-Runs when a backend server kicks a player or refuses their connection. `%kicked_from%` is that server and `%kick_reason%` its message as plain text on one line (at most 256 characters). The trigger only observes: Velocity still decides whether the player is sent to another server or disconnected, so a message action reaches them only if they stay connected.
+Runs when a backend server kicks a player or refuses their connection. `%kicked_from%` is that server and `%kick_reason%` its message as plain text on one line (at most 1,000 characters). The trigger only observes: Velocity still decides whether the player is sent to another server or disconnected, so a message action reaches them only if they stay connected.
 
 ### `on: server_stopped`: when a server stops (M40e)
 
@@ -618,7 +618,7 @@ A player already on that server is told so; if the move fails, the player is tol
 
 ### Several servers: a list and `pick` (M40e)
 
-`server` in `type: server` and in the `connect` action takes one name or a list of up to 50. `pick` says which one is tried first:
+`server` in `type: server` and in the `connect` action takes one name or a list of up to 1,000. `pick` says which one is tried first:
 
 ```yaml
 lobby:
@@ -638,7 +638,7 @@ When a server does not take the player (down, full, refused), the next one is tr
 
 ### Command arguments: `arguments: true` (M17F.2)
 
-On an `on: command` trigger, `arguments: true` passes everything after the command's name as `%command_args%` (plain text, at most 256 characters). Without it the actions see only `%command%`.
+On an `on: command` trigger, `arguments: true` passes everything after the command's name as `%command_args%` (plain text, at most 1,000 characters). Without it the actions see only `%command%`.
 
 ### Resource packs: `resource_pack` action and `on: resource_pack` (M17F.2)
 
@@ -703,7 +703,7 @@ triggers:
       - last_seen: "> 7d"          # since the previous visit; > >= < <=; a first visit matches none
     actions:
       - type: run_random
-        triggers: [gift-coins, gift-key, gift-title]   # 2-20 triggers with on: chain
+        triggers: [gift-coins, gift-key, gift-title]   # two or more triggers with on: chain
         weights: [6, 3, 1]                             # optional, one per trigger
   language-hint:
     on: locale_change              # only a new language, not other setting changes
@@ -771,7 +771,7 @@ Permission: `velocityconduit.admin`. In the proxy console these commands work wi
 
 - `/velocityconduit reload`: reload configuration, commands, and triggers
 - `/velocityconduit triggers`: list active triggers
-- `/velocityconduit history [trigger <name> | player <name | UUID> | clear]` (M20): the newest 15 decisions the trigger runtime made, newest first: a trigger **ran**, was **skipped** (and why: the condition that did not hold, as written, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried), **failed** (the action, by its `type:`, and its reason) or had its chain **stopped** (a missing target, a chain limit). Identical decisions are merged into one line with a count (`×12`); hover a line's time for the first and last occurrence. With `trigger <name>` and nothing recorded, it says whether that trigger is loaded and which events it waits for. The history holds at most 5,000 lines for all triggers together; when it is full, the trigger with the most lines gives up its oldest, so one that runs for every player cannot push out a quiet one (M40f). It lives in memory only (it survives `reload`, not a proxy restart), and `clear` empties it. A `command` trigger whose pattern did not match the typed command is not recorded.
+- `/velocityconduit history [trigger <name> | player <name | UUID> | clear]` (M20): the newest 15 decisions the trigger runtime made, newest first: a trigger **ran**, was **skipped** (and why: the condition that did not hold, as written, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried), **failed** (the action, by its `type:`, and its reason) or had its chain **stopped** (a missing target, a chain limit). Identical decisions are merged into one line with a count (`×12`); hover a line's time for the first and last occurrence. With `trigger <name>` and nothing recorded, it says whether that trigger is loaded and which events it waits for. The history holds at most 20,000 lines for all triggers together; when it is full, the trigger with the most lines gives up its oldest, so one that runs for every player cannot push out a quiet one (M40f). It lives in memory only (it survives `reload`, not a proxy restart), and `clear` empties it. A `command` trigger whose pattern did not match the typed command is not recorded.
 - `/velocityconduit check` (M38d): look through the commands and triggers that are switched on for what cannot work as written: a server name the proxy does not know (with the nearest one it does), an event or condition of a plugin that is missing, off or incompatible, a chain whose next trigger is off or that nothing calls. Files that could not be read are named too (M40a). The triggers whose runs failed come first, with the reason of the last failure, until they are changed or have run well for a day (M40a). Suggestions are listed after the problems: two `first_join` triggers that both greet a new player, and every other warning loading gave. A player who may open the editor can click a finding to open the definition. The same list is at the top of Weditor's **Overview** page. It is read-only and never runs by itself, because servers can be registered later
 - `/velocityconduit state reset <player | UUID> [trigger]`: reset `once` / `cooldown` / `max_times` counters for one or all triggers
 - `/velocityconduit state forget <player | UUID>`: treat the player as never seen (`first_join` runs again). Best used after they have disconnected, because an online player is recorded again when they leave
@@ -919,23 +919,23 @@ Both move only Commands and Triggers YAML; no new setting and no new permission.
 | | Export | Import |
 |---|---|---|
 | Permission | `velocityconduit.editor` (browse); the chat/console form writes a file and needs `velocityconduit.editor.edit` | `velocityconduit.editor.edit`; privileged content also needs `velocityconduit.editor.privileged` and is applied only with a console code |
-| Weditor | **Export** in the ⋯ menu of a definition (a trigger also with its chain) or of a file; **Export everything as a bundle** above the list (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import YAML** above the list: file, pasted YAML or `.zip` |
+| Weditor | **Export** in the ⋯ menu of a definition (a trigger also with its chain) or of a file; **Export** over the list takes everything as a bundle (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import** over the list: file, pasted YAML or `.zip` |
 | Chat / console | `/velocityconduit editor export definition|file|chain|all …` writes into `plugins/velocityconduit/exports/` (newest 20 kept) | put the file in `plugins/velocityconduit/imports/`, then `editor import <file>`, `show [n]`, `resolve <n> skip|import|replace|rename [name]`, `review`, `confirm <token>`, `cancel` |
 | Reads / writes | stored files only; never changes them | nothing is written before Review and Apply |
 
-Import limits (constants): YAML 512 KiB; zip 2 MiB, 400 entries, 1 MiB per entry, 8 MiB expanded; 200 definitions of at most 64 KiB each; nesting depth 64. A hostile archive (a name that leaves its folder, an encrypted or damaged zip, a bomb, bad UTF-8, control characters) is refused whole. Every definition is classified (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip. New definitions go to a new `_imported-<date>-<time>.yml` per kind, a replacement patches the file that holds the definition. The combined result is validated, then written all-or-nothing through the backup/reload/rollback path. The write is not atomic if the proxy dies between two file writes; the backups remain. See [M15a](M15A_EXPORT_DESIGN.md) and [M15b](M15B_IMPORT_DESIGN.md).
+Import limits (constants): YAML 3 MB; zip 8 MB, 5,000 entries, 3 MB per entry, 8 to 32 MB expanded (more with more memory for the proxy: 16 MB with 512 MB); 5,000 definitions; nesting depth 64; no more than 256 KB without a space or a line break, which takes the YAML reader minutes. What is larger than 512 KB is sent to the plugin in parts. A hostile archive (a name that leaves its folder, an encrypted or damaged zip, a bomb, bad UTF-8, control characters) is refused whole. Every definition is classified (new, identical, conflict, invalid, reserved, bad name, blocked); conflicts default to skip. New definitions go to a new `_imported-<date>-<time>.yml` per kind (several when they are more than one 3 MB file can hold), a replacement patches the file that holds the definition. The combined result is validated, then written all-or-nothing through the backup/reload/rollback path. The write is not atomic if the proxy dies between two file writes; the backups remain. See [M15a](M15A_EXPORT_DESIGN.md) and [M15b](M15B_IMPORT_DESIGN.md).
 
 ### Presets (M38b)
 
-A preset is one YAML file: a `preset:` header with questions, and ordinary definitions with `${question}` marks. The bundled ones are in the jar; your own are `plugins/velocityconduit/presets/<id>.yml` (at most 100). That folder is never loaded as definitions. No new setting and no new permission: presets need `velocityconduit.editor.edit`, and one that holds console or backend actions also needs `velocityconduit.editor.privileged` to be used.
+A preset is one YAML file: a `preset:` header with questions, and ordinary definitions with `${question}` marks. The bundled ones are in the jar; your own are `plugins/velocityconduit/presets/<id>.yml` (at most 1,000). That folder is never loaded as definitions. No new setting and no new permission: presets need `velocityconduit.editor.edit`, and one that holds console or backend actions also needs `velocityconduit.editor.privileged` to be used.
 
 | | Weditor | Chat / console |
 |---|---|---|
-| Use one | **Add** beside the search | `editor presets`, then `editor presets use <id> [input=value …]` (also `name=` and `enabled=no`; an answer with spaces in double quotes), `editor import review`, `confirm <token>` |
+| Use one | **Preset** over the list | `editor presets`, then `editor presets use <id> [input=value …]` (also `name=` and `enabled=no`; an answer with spaces in double quotes), `editor import review`, `confirm <token>` |
 | Save one | **Save as preset** on a definition or a file | `editor presets save <id> from command\|trigger <name>` |
-| Take one in | **Import YAML**: keep it, or use it now | put the file in `imports/`, then `editor presets keep <file>` |
+| Take one in | **Import** over the list: keep it, or use it now | put the file in `imports/`, then `editor presets keep <file>` |
 
-Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `servers` (several, with a comma between them; written as a list), `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 50). Limits (constants): 12 inputs, 50 definitions, 256 KB, 1000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
+Header: `format: 1` and `name` (60 characters) are required; `description` (200), `base` (the name offered for what it makes), `needs` (integration ids) and `inputs` are optional. An input has a `type` (`text`, `number`, `duration`, `time`, `server`, `servers` (several, with a comma between them; written as a list), `permission`, `choice`), `label` (80), `help` (200), `default` and, for `choice`, `options` (1 to 500). Limits (constants): 50 inputs, 500 definitions, 3 MB, 1,000 characters in an answer. A mark is refused in a key, in `type` and in the header, and `${name}` is the chosen name. Answers are put into the parsed values, never into the text of the file.
 
 One definition gets the chosen name; several get `<name>-<their own name>`, and `then`, `run_trigger`, `run_random` and the failure lists follow. The result is one new file `<name>.yml` for each kind, written all or nothing through the import's plan, so validation, confirmation, reload and rollback are the same. A preset that is replaced or deleted is copied to `presets/.editor-backups/` first, with the same `editor.backups.max-per-file`. See the Wiki's [Preset files](wiki/en/import-export.md#preset-files) for an example, and [M38](M38_PRESETS_AND_DEFAULTS_SCOPE.md).
 

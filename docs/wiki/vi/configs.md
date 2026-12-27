@@ -9,10 +9,10 @@ Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thi
 | Ngôn ngữ mặc định | `language.default` | một ngôn ngữ plugin có sẵn: `en`, `vi`, hoặc ngôn ngữ bạn đã thêm | `en` |
 | Theo ngôn ngữ client của người chơi | `language.follow-client` | bật hoặc tắt | bật |
 | Dọn trạng thái người chơi | `state.prune-after` | `off`, hoặc một khoảng thời gian tối thiểu `1d` | `off` |
-| Độ sâu chuỗi tối đa | `chain.max-depth` | 1–32 | 8 |
-| Số lần chạy tối đa mỗi chuỗi | `chain.max-runs` | 1–500 | 32 |
-| Số lần thử lại của chuỗi | `chain.retries` | 0–10 | 3 |
-| Độ trễ thử lại | `chain.retry-delay` | 100ms–5m | 1s |
+| Độ sâu chuỗi tối đa | `chain.max-depth` | 1–1000 | 100 |
+| Số lần chạy tối đa mỗi chuỗi | `chain.max-runs` | 1–100000 | 100 |
+| Số lần thử lại của chuỗi | `chain.retries` | 0–100 | 3 |
+| Độ trễ thử lại | `chain.retry-delay` | 100ms–1h | 1s |
 | Số bản sao lưu mỗi file | `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |
 
 Với mỗi thiết lập, Weditor hiển thị mô tả, giá trị hiện tại, giá trị mặc định và phạm vi giá trị được chấp nhận. Nếu một khoá chưa có trong file, plugin vẫn sử dụng giá trị mặc định. Weditor sẽ ghi rõ trường hợp này để bạn không nhầm rằng giá trị mặc định đã được lưu trong file.

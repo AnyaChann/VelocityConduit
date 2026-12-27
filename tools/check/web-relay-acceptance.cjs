@@ -127,6 +127,18 @@ function startHost(relayUrl) {
   await page.waitForSelector("#wiki-article h2", { timeout: 15000 });
   check(true, "the Wiki loads through the tunnel");
 
+  // the relay lets no message through that is over 1 MiB, so what is larger travels in parts
+  var large = await page.evaluate(function () {
+    var text = "";
+    for (var i = 0; i < 1000; i++) {
+      text += "relay-large-" + i + ":\n  on: join\n  actions:\n    - type: message\n      message: \"" + "a line of words ".repeat(95) + "\"\n";
+    }
+    return uploadImport(text, "large.yml", "application/x-yaml").then(function (plan) {
+      return { bytes: text.length, items: plan.items.length, added: plan.counts && plan.counts.new };
+    }, function (error) { return { bytes: text.length, error: error.message || String(error) }; });
+  });
+  check(large.bytes > 1024 * 1024 && large.items === 1000, "an import of more than 1 MiB reaches the plugin, in parts, and its answer comes back", JSON.stringify(large));
+
   if (!relay.external) {
   relay.tamper(true);
   var tampered = await page.evaluate(function () {

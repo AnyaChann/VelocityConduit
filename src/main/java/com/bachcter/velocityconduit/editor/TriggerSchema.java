@@ -281,7 +281,7 @@ public final class TriggerSchema {
             "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.",
             "Per-player limits", true, false, when);
          case EVERY -> view(key, "Run interval", "text", "10m",
-            "How often it runs, from 5 seconds to 7 days, such as 30s, 10m or 1d.",
+            "How often it runs, from 1 second to 7 days, such as 30s, 10m or 1d.",
             "Timing", false, true, when);
          case START -> view(key, "First run", "select", null,
             "When the first run for a player comes.",

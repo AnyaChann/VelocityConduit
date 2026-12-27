@@ -305,7 +305,7 @@ public final class M40SimpleCheck {
          {"a sign", good.replace("message: hi", "message: @all"), 5, "sign"}, {"a percent sign", good.replace("message: hi", "message: %player%"), 5, "sign"},
          {"a key twice", good + "    message: again\n", 6, "twice"}, {"a key twice, deeper", good + "    subcommands:\n      a: {type: x, type: y}\n", 7, "twice"},
          {"an anchor", good.replace("message: hi", "message: &a hi"), 5, "anchor"}, {"an alias", good.replace("message: hi", "message: &a hi\n    note: *a"), 5, "anchor"},
-         {"two documents", good + "---\na: 1\n", 0, null}, {"a control sign", good.replace("hi", "h\u0007i"), 0, null}, {"too long", good.replace("hi", "h".repeat(50_000)), 0, "tooLong"},
+         {"two documents", good + "---\na: 1\n", 0, null}, {"a control sign", good.replace("hi", "h\u0007i"), 0, null}, {"too long", good.replace("hi", "hh ".repeat(1_100_000)), 0, "tooLong"}, {"a word without an end", good.replace("hi", "h".repeat(300_000)), 0, null},
          {"too deep", good.replace("hi", "[".repeat(200) + "]".repeat(200)), 5, "tooDeep"}, {"an unknown tag", good.replace("hi", "!mine hi"), 0, null},
       };
       try (Editor it = new Editor(COMMANDS, TRIGGERS)) {

@@ -117,6 +117,23 @@ function setupBackToTop() {
   update();
 }
 
+// The room a scrollbar takes beside the page: published while the page has none, so that nothing at the right edge moves
+// when one comes (style.css, --free-lane). It is 0 where scrollbars lie over the page. Zooming changes it, so it is asked
+// again with every size. What is measured does not depend on what is published: with the room or with the scrollbar the
+// content is equally wide, so neither can bring the other back.
+function initScrollbarLane() {
+  var root = document.documentElement, probe = el("div", { class: "scrollbar-probe", "aria-hidden": "true" }, [el("div")]);
+  document.body.appendChild(probe);
+  function publish() {
+    var lane = probe.getBoundingClientRect().width - probe.firstChild.getBoundingClientRect().width;
+    root.style.setProperty("--free-lane", (window.innerWidth - root.clientWidth >= 1 ? 0 : lane) + "px");
+  }
+  // before the next picture is drawn, so the change is never seen
+  if (window.ResizeObserver) new ResizeObserver(publish).observe(root);
+  window.addEventListener("resize", publish);
+  publish();
+}
+
 // The height of a bar that is shown (0 when it is not), with its fraction. offsetHeight rounds to whole CSS pixels, and
 // on a scaled screen (Windows at 125, 150 or 175 %) a bar is rarely a whole number of them: the top bar is 52.67px high
 // at 150 %. Published as 53, whatever sticks under it sat half a screen pixel lower on a long page than on a short one,
@@ -138,6 +155,7 @@ function syncBannerOffset() {
   var topbar = document.querySelector(".topbar");
   var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? barHeight(topbar) : 0;
   root.setProperty("--topbar-h", topbarHeight + "px");
+  root.setProperty("--topbar-full-h", barHeight(topbar) + "px"); // also where it scrolls away with the page
   // M19a: below 820px the nav rail folds into a fixed bottom tab bar (position: fixed only in that tier); its real
   // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
   // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.

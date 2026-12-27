@@ -313,14 +313,14 @@ public final class M40PlayersCheck {
       List<Player> online = world.join(PLAYERS);
       RunHistory history = world.manager.history();
       history.record("restart-warning", null, null, "schedule", RunHistory.Outcome.FAILED, null);
-      List<Player> others = players(PLAYERS, 6 * PLAYERS);
-      for (int round = 0; round < 6; round++) {
+      List<Player> others = players(PLAYERS, 21 * PLAYERS);
+      for (int round = 0; round < 22; round++) {
          List<Player> crowd = round == 0 ? online : others.subList((round - 1) * PLAYERS, round * PLAYERS);
          for (Player player : crowd) world.manager.connected(player, null);
          world.now.addAndGet(600_000L);
          world.manager.tick(crowd);
       }
-      check(history.count(RunHistory.forTrigger("tip")) > 4 * PLAYERS, "one reminder ran for " + 6 * PLAYERS + " players; the last " + history.count(RunHistory.forTrigger("tip")) + " are kept");
+      check(history.count(RunHistory.forTrigger("tip")) > 4 * PLAYERS, "one reminder ran for " + 22 * PLAYERS + " players; the last " + history.count(RunHistory.forTrigger("tip")) + " are kept");
       check(history.count(RunHistory.forTrigger("restart-warning")) == 1, "the warning that failed before all of them is still there");
       check(history.count(RunHistory.all()) == RunHistory.CAPACITY, "the whole history keeps its limit of " + RunHistory.CAPACITY);
    }

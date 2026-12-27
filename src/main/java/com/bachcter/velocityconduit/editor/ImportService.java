@@ -41,8 +41,8 @@ import java.util.function.Supplier;
  * with rollback) is the one {@link BackupService} uses for a restore.
  */
 public final class ImportService {
-   public static final int MAX_DEFINITIONS = 200;
-   public static final int MAX_DEFINITION_BYTES = 64 * 1024;
+   public static final int MAX_DEFINITIONS = 5_000;
+   public static final int MAX_DEFINITION_BYTES = FileSize.MAX_BYTES;
    public static final long PLAN_IDLE_MILLIS = 15L * 60 * 1000;
    public static final long TOKEN_TTL_MILLIS = 2L * 60 * 1000;
    public static final int MAX_DIFF_LINES = 200;
@@ -283,6 +283,7 @@ public final class ImportService {
             continue;
          }
 
+         YamlSourcePatcher.Source source = new YamlSourcePatcher.Source(file.text());
          for (Map.Entry<String, List<String>> group : layout.get().entrySet()) {
             for (String name : group.getValue()) {
                DraftTarget.Kind kind = this.kindOf(group.getKey(), file, forced, document, name);
@@ -293,14 +294,14 @@ public final class ImportService {
                   bad = Text.of("diag.import.cannotTellKind");
                } else if (!group.getKey().isEmpty() && file.folderKind() != null && !kind.directory().equals(file.folderKind().directory())) {
                   bad = Text.of("diag.import.wrongFolder", "kind", kind.directory(), "folder", file.folderKind().directory());
-               } else if (!YamlSourcePatcher.isDefinitionMapping(file.text(), kind.directory(), name)) {
+               } else if (!YamlSourcePatcher.isDefinitionMapping(source, kind.directory(), name)) {
                   bad = Text.of("diag.import.notADefinition");
                } else {
-                  Optional<String> extracted = YamlSourcePatcher.extractDefinition(file.text(), kind.directory(), name);
+                  Optional<String> extracted = YamlSourcePatcher.extractDefinition(source, kind.directory(), name);
                   if (extracted.isEmpty()) {
                      bad = Text.of("diag.import.cannotRead");
                   } else if (extracted.get().getBytes(StandardCharsets.UTF_8).length > MAX_DEFINITION_BYTES) {
-                     bad = Text.of("diag.import.definitionTooLarge", "limit", MAX_DEFINITION_BYTES);
+                     bad = Text.of("diag.import.definitionTooLarge", "limit", FileSize.MAX_MB);
                   } else {
                      body = extracted.get();
                      try {
@@ -469,23 +470,16 @@ public final class ImportService {
       List<Text> planWarnings = new ArrayList<>();
       Text block = null;
 
-      // New and renamed definitions: one new file per kind.
+      // New and renamed definitions: one new file per kind, and another one whenever a file would grow past what can be read.
       for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         ZonedDateTime read = Instant.ofEpochMilli(p.created).atZone(this.clock.withZone(ZoneId.systemDefault()).getZone());
+         String head = (p.made == null ? "# Imported on " : "# Made on ") + read.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            + (p.made == null ? " from " : " from the preset ") + p.label.replaceAll("[\\p{Cntrl}]", " ") + '\n' + kind.directory() + ":\n";
+         StringBuilder text = new StringBuilder();
+         int size = 0;
          List<MutableItem> fresh = new ArrayList<>();
          for (MutableItem item : items) {
-            if (item.accepted && item.in.kind() == kind && (item.action == Action.IMPORT || item.action == Action.RENAME)) {
-               fresh.add(item);
-            }
-         }
-         if (fresh.isEmpty()) continue;
-
-         StringBuilder text = new StringBuilder();
-         ZonedDateTime read = Instant.ofEpochMilli(p.created).atZone(this.clock.withZone(ZoneId.systemDefault()).getZone());
-         text.append(p.made == null ? "# Imported on " : "# Made on ").append(read.format(DateTimeFormatter.ISO_LOCAL_DATE))
-            .append(p.made == null ? " from " : " from the preset ").append(p.label.replaceAll("[\\p{Cntrl}]", " ")).append('\n');
-         text.append(kind.directory()).append(":\n");
-         int written = 0;
-         for (MutableItem item : fresh) {
+            if (!item.accepted || item.in.kind() != kind || item.action != Action.IMPORT && item.action != Action.RENAME) continue;
             String body = item.in.body();
             if (item.action == Action.RENAME) {
                Optional<String> renamed = YamlSourcePatcher.renameKey(body, kind.directory(), item.in.name(), item.target);
@@ -495,20 +489,20 @@ public final class ImportService {
                }
                body = renamed.get();
             }
-            text.append(body.replace("\r\n", "\n"));
-            if (!body.endsWith("\n")) text.append('\n');
-            written++;
+            body = body.replace("\r\n", "\n");
+            if (!body.endsWith("\n")) body += '\n';
+            int bytes = body.getBytes(StandardCharsets.UTF_8).length;
+            if (p.made == null && !fresh.isEmpty() && size + bytes > FileSize.MAX_BYTES) {
+               this.addFresh(p, kind, read, head + text, fresh, changes, files, sources, planWarnings);
+               fresh = new ArrayList<>();
+               text.setLength(0);
+            }
+            if (fresh.isEmpty()) size = head.getBytes(StandardCharsets.UTF_8).length;
+            text.append(body);
+            size += bytes;
+            fresh.add(item);
          }
-         if (written == 0) continue;
-
-         Path path = p.made == null ? this.freshFile(kind, read, changes) : this.dataDirectory.resolve(kind.directory()).resolve(p.made.fileName() + ".yml");
-         if (p.made != null && fileTaken(path)) {
-            for (MutableItem item : fresh) item.errors.add(Text.of("diag.preset.clash.file", "file", kind.directory() + "/" + path.getFileName()));
-         }
-         byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
-         changes.add(new ManagedFileWriter.Change(path, bytes, null));
-         files.add(new FileChange(kind.directory() + "/" + path.getFileName(), true, written));
-         this.addSource(sources, path, kind, bytes, planWarnings);
+         if (!fresh.isEmpty()) this.addFresh(p, kind, read, head + text, fresh, changes, files, sources, planWarnings);
       }
 
       // Replaced definitions: edit the file that holds the stored one, in place.
@@ -533,15 +527,10 @@ public final class ImportService {
             continue;
          }
 
-         int replaced = 0;
+         text = replaceAll(text, kind.directory(), group.getValue());
+         int replaced = (int) group.getValue().stream().filter(item -> item.placed).count();
          for (MutableItem item : group.getValue()) {
-            Optional<String> next = YamlSourcePatcher.replaceDefinition(text, kind.directory(), item.in.name(), item.in.body());
-            if (next.isEmpty()) {
-               item.errors.add(Text.of("diag.import.cannotReplaceInPlace", "name", item.in.name()));
-            } else {
-               text = next.get();
-               replaced++;
-            }
+            if (!item.placed) item.errors.add(Text.of("diag.import.cannotReplaceInPlace", "name", item.in.name()));
          }
          if (replaced == 0) continue;
          byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
@@ -556,6 +545,12 @@ public final class ImportService {
          DraftValidator.SourceChange source = sources.get(change.path());
          if (source != null && this.sessions.findBySource(source.kind(), source.sourceName()).filter(DraftSession::changed).isPresent()) {
             block = Text.of("diag.import.draftOpen", "file", source.sourceName());
+         }
+      }
+
+      for (ManagedFileWriter.Change change : changes) {
+         if (change.bytes().length > FileSize.MAX_BYTES) {
+            block = Text.of("diag.import.resultTooLarge", "file", change.path().getParent().getFileName() + "/" + change.path().getFileName(), "limit", FileSize.MAX_MB);
          }
       }
 
@@ -619,6 +614,23 @@ public final class ImportService {
       return new Built(plan, List.copyOf(changes), sources);
    }
 
+   /**
+    * The text with every item's definition in place of the stored one; {@code placed} says which could be. All at once, as
+    * each try reads the whole file: only when that fails are they tried in halves, down to the one that cannot be placed.
+    */
+   private static String replaceAll(String text, String wrapper, List<MutableItem> items) {
+      Map<String, String> bodies = new LinkedHashMap<>();
+      for (MutableItem item : items) bodies.put(item.in.name(), item.in.body());
+      Optional<String> all = YamlSourcePatcher.replaceDefinitions(text, wrapper, bodies);
+      if (all.isPresent()) {
+         for (MutableItem item : items) item.placed = true;
+         return all.get();
+      }
+      if (items.size() == 1) return text;
+      int half = items.size() / 2;
+      return replaceAll(replaceAll(text, wrapper, items.subList(0, half)), wrapper, items.subList(half, items.size()));
+   }
+
    private static final class MutableItem {
       final Incoming in;
       Status status;
@@ -626,6 +638,7 @@ public final class ImportService {
       String target;
       boolean accepted;
       boolean privileged;
+      boolean placed;
       DefinitionEntry entry;
       final List<Text> reasons = new ArrayList<>();
       final List<Text> errors = new ArrayList<>();
@@ -701,6 +714,21 @@ public final class ImportService {
       return directory.resolve("_imported-" + stamp + "-" + UUID.randomUUID().toString().substring(0, 8) + ".yml");
    }
 
+   /** Plans one new file. A preset's file has the name it was given; an upload's is named after the time it was read. */
+   private void addFresh(
+      Pending p, DraftTarget.Kind kind, ZonedDateTime read, String text, List<MutableItem> items, List<ManagedFileWriter.Change> changes,
+      List<FileChange> files, Map<Path, DraftValidator.SourceChange> sources, List<Text> notes
+   ) {
+      Path path = p.made == null ? this.freshFile(kind, read, changes) : this.dataDirectory.resolve(kind.directory()).resolve(p.made.fileName() + ".yml");
+      if (p.made != null && fileTaken(path)) {
+         for (MutableItem item : items) item.errors.add(Text.of("diag.preset.clash.file", "file", kind.directory() + "/" + path.getFileName()));
+      }
+      byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+      changes.add(new ManagedFileWriter.Change(path, bytes, null));
+      files.add(new FileChange(kind.directory() + "/" + path.getFileName(), true, items.size()));
+      this.addSource(sources, path, kind, bytes, notes);
+   }
+
    private void addSource(Map<Path, DraftValidator.SourceChange> sources, Path path, DraftTarget.Kind kind, byte[] bytes, List<Text> notes) {
       try {
          sources.put(path, new DraftValidator.SourceChange(kind, kind.directory() + "/" + path.getFileName(), DraftDocuments.load(bytes)));
@@ -746,30 +774,12 @@ public final class ImportService {
       return List.of(text.replace("\r\n", "\n").split("\n", -1));
    }
 
+   /** What a replacement changes, at most {@link #MAX_DIFF_LINES} lines. Of texts too different to compare, their first lines. */
    static List<DiffLine> diffLines(List<String> before, List<String> after) {
-      int n = Math.min(before.size(), 400);
-      int m = Math.min(after.size(), 400);
-      int[][] lcs = new int[n + 1][m + 1];
-      for (int i = n - 1; i >= 0; i--) {
-         for (int j = m - 1; j >= 0; j--) {
-            lcs[i][j] = before.get(i).equals(after.get(j)) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
-         }
-      }
-      List<DiffLine> out = new ArrayList<>();
-      int i = 0, j = 0;
-      while (i < n && j < m) {
-         if (before.get(i).equals(after.get(j))) {
-            i++;
-            j++;
-         } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-            out.add(new DiffLine('-', before.get(i++)));
-         } else {
-            out.add(new DiffLine('+', after.get(j++)));
-         }
-      }
-      while (i < n) out.add(new DiffLine('-', before.get(i++)));
-      while (j < m) out.add(new DiffLine('+', after.get(j++)));
-      return out.size() > MAX_DIFF_LINES ? List.copyOf(out.subList(0, MAX_DIFF_LINES)) : List.copyOf(out);
+      int most = (int) Math.sqrt(LineDiff.MAX_CELLS);
+      return LineDiff.rows(before, after)
+         .orElseGet(() -> LineDiff.rows(before.subList(0, Math.min(before.size(), most)), after.subList(0, Math.min(after.size(), most))).orElse(List.of()))
+         .stream().filter(row -> row.op() != ' ').limit(MAX_DIFF_LINES).map(row -> new DiffLine(row.op(), row.text())).toList();
    }
 
    // ---- review, confirm, apply -----------------------------------------------------------------------

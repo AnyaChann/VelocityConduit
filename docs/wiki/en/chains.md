@@ -65,10 +65,10 @@ A trigger may start itself or a trigger that leads back to it. When a trigger in
 
 | Setting | Default | Range | What it limits |
 |---|---|---|---|
-| `chain.max-depth` | 8 | 1–32 | Levels in a chain; a whole loop counts as one. A deeper chain is a load error. |
-| `chain.max-runs` | 32 | 1–500 | Trigger runs in one chain, every call and every turn of a loop counted. |
-| `chain.retries` | 3 | 0–10 | Retries of a target that refused. |
-| `chain.retry-delay` | 1s | 100ms–5m | Time between two retries. |
+| `chain.max-depth` | 100 | 1–1000 | Levels in a chain; a whole loop counts as one. A deeper chain is a load error. |
+| `chain.max-runs` | 100 | 1–100000 | Trigger runs in one chain, every call and every turn of a loop counted. |
+| `chain.retries` | 3 | 0–100 | Retries of a target that refused. |
+| `chain.retry-delay` | 1s | 100ms–1h | Time between two retries. |
 
 All four can be changed in the [Configs tab](configs).
 

@@ -174,7 +174,7 @@ public final class M17FCheck {
       check(!PlayerVars.apply(Map.of(), "coins", PlayerVars.Op.ADD, "lots").ok(), "only a number is added");
       check(PlayerVars.apply(Map.of("rank", "vip"), "rank", PlayerVars.Op.REMOVE, null).vars().isEmpty(), "remove deletes it");
       check(!PlayerVars.apply(Map.of(), "Rank", PlayerVars.Op.SET, "x").ok() && !PlayerVars.apply(Map.of(), "a-b", PlayerVars.Op.SET, "x").ok(), "names are lower case letters, digits and _");
-      check(!PlayerVars.apply(Map.of(), "note", PlayerVars.Op.SET, "x".repeat(257)).ok(), "a value longer than 256 characters is refused");
+      check(!PlayerVars.apply(Map.of(), "note", PlayerVars.Op.SET, "x".repeat(1_001)).ok(), "a value longer than 1,000 characters is refused");
       Map<String, String> full = new java.util.HashMap<>();
       for (int i = 0; i < PlayerVars.MAX_PER_PLAYER; i++) full.put("v" + i, "1");
       check(!PlayerVars.apply(full, "one_more", PlayerVars.Op.SET, "x").ok() && PlayerVars.apply(full, "v3", PlayerVars.Op.SET, "2").ok(),

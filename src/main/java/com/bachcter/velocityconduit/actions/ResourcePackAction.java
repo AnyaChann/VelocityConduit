@@ -65,7 +65,7 @@ public final class ResourcePackAction implements OutcomeAction {
          }
 
          if (this.prompt != null) {
-            builder.setPrompt(context.format(this.prompt, this.parameters));
+            builder.setPrompt(context.shown(this.prompt, this.parameters));
          }
 
          player.sendResourcePackOffer(builder.build());

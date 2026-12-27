@@ -110,7 +110,7 @@ public record Trigger(
       String name = text.contains(" ") ? text.substring(0, text.indexOf(' ')) : text;
       for (String pattern : this.commands) {
          String subject = pattern.contains(" ") ? text : name;
-         if (glob(pattern).matcher(subject).matches()) {
+         if (fits(pattern, subject)) {
             return true;
          }
       }
@@ -118,9 +118,31 @@ public record Trigger(
       return false;
    }
 
-   private static java.util.regex.Pattern glob(String pattern) {
-      return java.util.regex.Pattern.compile(String.join(".*",
-         java.util.Arrays.stream(pattern.split("\\*", -1)).map(java.util.regex.Pattern::quote).toList()));
+   /** Whether the text is written like the pattern, in which '*' stands for any letters, or none. */
+   static boolean fits(String pattern, String text) {
+      int at = 0;
+      int star = -1;
+      int taken = 0;
+      for (int i = 0; i < text.length(); ) {
+         if (at < pattern.length() && pattern.charAt(at) == '*') {
+            star = at++;
+            taken = i;
+         } else if (at < pattern.length() && pattern.charAt(at) == text.charAt(i)) {
+            at++;
+            i++;
+         } else if (star >= 0) {
+            at = star + 1; // the last star takes one letter more
+            i = ++taken;
+         } else {
+            return false;
+         }
+      }
+
+      while (at < pattern.length() && pattern.charAt(at) == '*') {
+         at++;
+      }
+
+      return at == pattern.length();
    }
 
    /** A trigger that runs for players (not for the proxy). */

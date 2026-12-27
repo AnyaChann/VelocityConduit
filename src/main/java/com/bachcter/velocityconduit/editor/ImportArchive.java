@@ -35,15 +35,21 @@ import java.util.zip.ZipInputStream;
  * bomb is stopped before it is held in memory. A hostile archive is refused as a whole, never partly accepted.
  */
 public final class ImportArchive {
-   public static final int MAX_YAML_BYTES = 512 * 1024;
-   public static final int MAX_ZIP_BYTES = 2 * 1024 * 1024;
-   public static final int MAX_ENTRIES = 400;
-   public static final int MAX_ENTRY_BYTES = 1024 * 1024;
-   public static final int MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+   public static final int MAX_YAML_BYTES = FileSize.MAX_BYTES;
+   public static final int MAX_ZIP_BYTES = 8 * 1024 * 1024;
+   public static final int MAX_ENTRIES = 5_000;
+   public static final int MAX_ENTRY_BYTES = FileSize.MAX_BYTES;
+   /** What a plan keeps of it takes about ten times as much memory: 16 MB of a proxy with 512 MB, never more than 32 MB. */
+   public static final int MAX_TOTAL_BYTES = (int) Math.max(8L * FileSize.MB, Math.min(32L * FileSize.MB, Runtime.getRuntime().maxMemory() / 32));
    public static final int MAX_NESTING = 64;
    /** How many values a text may hold once its aliases stand for what they repeat. */
-   private static final int MAX_VALUES = 200_000;
-   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
+   /**
+    * The longest text without a space or a line break. The YAML reader copies what it has read of one at every step, so 3 MB of
+    * it takes seconds each time the file is read; no message to a player holds more than 65,535 characters.
+    */
+   static final int MAX_RUN = 256 * 1024;
+   private static final int MAX_VALUES = 2_000_000;
+   static final int MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
    private static final Pattern ENTRY = Pattern.compile("(commands|triggers)/([A-Za-z0-9_-]{1,64}\\.(?i:yml|yaml))");
 
@@ -68,11 +74,11 @@ public final class ImportArchive {
 
       boolean zip = bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
       if (zip) {
-         if (bytes.length > MAX_ZIP_BYTES) throw refusal("diag.import.tooLarge", "limit", MAX_ZIP_BYTES);
+         if (bytes.length > MAX_ZIP_BYTES) throw refusal("diag.import.tooLarge", "limit", MAX_ZIP_BYTES / FileSize.MB);
          return readZip(bytes);
       }
 
-      if (bytes.length > MAX_YAML_BYTES) throw refusal("diag.import.tooLarge", "limit", MAX_YAML_BYTES);
+      if (bytes.length > MAX_YAML_BYTES) throw refusal("diag.import.tooLarge", "limit", MAX_YAML_BYTES / FileSize.MB);
       String text = decode(bytes, "upload");
       checkNesting(text, "upload");
       return new Result(List.of(new File("upload", forcedKind, text)), List.of(), List.of());
@@ -109,8 +115,8 @@ public final class ImportArchive {
             while ((read = zip.read(chunk)) != -1) {
                entryBytes += read;
                total += read;
-               if (entryBytes > MAX_ENTRY_BYTES) throw refusal("diag.import.entryTooLarge", "name", name, "limit", MAX_ENTRY_BYTES);
-               if (total > MAX_TOTAL_BYTES) throw refusal("diag.import.archiveTooLarge", "limit", MAX_TOTAL_BYTES);
+               if (entryBytes > MAX_ENTRY_BYTES) throw refusal("diag.import.entryTooLarge", "name", name, "limit", MAX_ENTRY_BYTES / FileSize.MB);
+               if (total > MAX_TOTAL_BYTES) throw refusal("diag.import.archiveTooLarge", "limit", MAX_TOTAL_BYTES / FileSize.MB);
                if (keep != null) keep.write(chunk, 0, read);
             }
 
@@ -122,7 +128,7 @@ public final class ImportArchive {
 
             byte[] data = keep.toByteArray();
             if (name.equals("vc-export.yml")) {
-               if (data.length > MAX_MANIFEST_BYTES) throw refusal("diag.import.entryTooLarge", "name", name, "limit", MAX_MANIFEST_BYTES);
+               if (data.length > MAX_MANIFEST_BYTES) throw refusal("diag.import.entryTooLarge", "name", name, "limit", MAX_MANIFEST_BYTES / FileSize.MB);
                manifest = data;
             } else {
                DraftTarget.Kind kind = match.group(1).equals("commands") ? DraftTarget.Kind.COMMAND : DraftTarget.Kind.TRIGGER;
@@ -215,6 +221,7 @@ public final class ImportArchive {
       int maxDepth = 0;
       int lineSpaces = 0;
       boolean lineStart = true;
+      if (longRun(text)) throw refusal("diag.import.longRun", "file", label, "limit", MAX_RUN / 1024);
       for (int i = 0; i < text.length(); i++) {
          char c = text.charAt(i);
          if (c == '\n' || c == '\r') {
@@ -236,6 +243,15 @@ public final class ImportArchive {
          }
       }
       if (text.indexOf('&') >= 0 && text.indexOf('*') >= 0) checkRepeats(text, label);
+   }
+
+   static boolean longRun(String text) {
+      int run = 0;
+      for (int i = 0; i < text.length(); i++) {
+         run = text.charAt(i) <= ' ' ? 0 : run + 1;
+         if (run > MAX_RUN) return true;
+      }
+      return false;
    }
 
    /**

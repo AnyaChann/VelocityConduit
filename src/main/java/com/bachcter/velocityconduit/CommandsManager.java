@@ -237,7 +237,14 @@ public class CommandsManager {
             }
 
             Section section = root.getSection(key);
-            BaseCommand command = CommandFactory.create(registries, key, section, where, problems);
+            BaseCommand command = null;
+            try {
+               command = CommandFactory.create(registries, key, section, where, problems);
+            } catch (StackOverflowError e) {
+               // this one is left out, the others load
+               problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.nestedTooDeep"));
+            }
+
             if (command == null) {
                skipped++;
             } else if (!command.isEnabled()) {

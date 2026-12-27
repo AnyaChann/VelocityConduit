@@ -17,9 +17,9 @@ import java.util.UUID;
  */
 public interface PlayerVariables {
    /** How many variables one plugin may keep per player. */
-   int MAX_PER_PLUGIN = 16;
+   int MAX_PER_PLUGIN = 200;
    /** The longest value, in characters. */
-   int MAX_VALUE_LENGTH = 256;
+   int MAX_VALUE_LENGTH = 1_000;
 
    /** The prefix of the names your plugin may write: its id with every {@code -} turned into {@code _}. */
    String namespace();

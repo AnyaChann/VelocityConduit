@@ -45,11 +45,11 @@ import java.util.zip.ZipOutputStream;
  * comments were not kept. The actor's open draft is never exported: this reads what is stored.
  */
 public final class ExportService {
-   public static final long MAX_FILE_BYTES = 1L << 20;
-   public static final int MAX_FILES_PER_KIND = 200;
-   public static final long MAX_BUNDLE_BYTES = 8L << 20;
-   public static final int MAX_CHAIN_MEMBERS = 50;
-   public static final int MAX_CHAIN_DEPTH = 16;
+   public static final long MAX_FILE_BYTES = FileSize.MAX_BYTES;
+   public static final int MAX_FILES_PER_KIND = 2_000;
+   public static final long MAX_BUNDLE_BYTES = ImportArchive.MAX_TOTAL_BYTES - (long) ImportArchive.MAX_MANIFEST_BYTES;
+   public static final int MAX_CHAIN_MEMBERS = 1_000;
+   public static final int MAX_CHAIN_DEPTH = 1_000;
    public static final int KEEP_EXPORTS = 20;
    public static final String EXPORT_DIRECTORY = "exports";
 
@@ -172,7 +172,7 @@ public final class ExportService {
       String fileName = baseName(entry.file());
       String text = this.readText(kind, fileName);
       List<Text> notes = new ArrayList<>();
-      Body body = this.body(kind, name, fileName, text, notes);
+      Body body = this.body(kind, name, new YamlSourcePatcher.Source(text), text, notes);
       String eol = lineEnding(text);
       String out = this.header(kind, name, entry.file(), eol) + kind.directory() + ":" + eol + body.text();
       byte[] bytes = out.getBytes(StandardCharsets.UTF_8);
@@ -188,7 +188,9 @@ public final class ExportService {
       DefinitionEntry start = this.entry(DraftTarget.Kind.TRIGGER, name);
       List<Text> notes = new ArrayList<>();
       Map<String, YamlDocument> docs = new HashMap<>();
-      FlowMap.Definitions definitions = this.definitions(docs);
+      DefinitionCatalog known = this.catalog.get();
+      FlowMap.Definitions definitions = this.definitions(known, docs);
+      Map<String, FlowMap.Neighbours> neighbours = FlowMap.neighbours(definitions);
 
       Map<String, Integer> depth = new LinkedHashMap<>();
       Deque<String> queue = new ArrayDeque<>();
@@ -200,22 +202,21 @@ public final class ExportService {
       while (!queue.isEmpty()) {
          String current = queue.poll();
          int level = depth.get(current.toLowerCase(Locale.ROOT));
-         FlowMap.Flow flow = FlowMap.build(DraftTarget.Kind.TRIGGER, current, definitions);
-         List<FlowMap.Link> links = new ArrayList<>();
-         if (direction != Direction.UP) links.addAll(flow.starts());
-         if (direction != Direction.DOWN) links.addAll(flow.startedBy());
-         for (FlowMap.Link link : links) {
-            if (link.block() == FlowMap.Block.MISSING) continue;
-            String key = link.name().toLowerCase(Locale.ROOT);
+         FlowMap.Neighbours near = neighbours.get(current.toLowerCase(Locale.ROOT));
+         if (near == null) continue;
+         List<String> links = new ArrayList<>();
+         if (direction != Direction.UP) links.addAll(near.starts());
+         if (direction != Direction.DOWN) links.addAll(near.startedBy());
+         for (String link : links) {
+            String key = link.toLowerCase(Locale.ROOT);
             if (depth.containsKey(key)) continue;
             if (level + 1 > MAX_CHAIN_DEPTH || order.size() >= MAX_CHAIN_MEMBERS) {
                capped = true;
                continue;
             }
-            if (this.catalog.get().find(DraftTarget.Kind.TRIGGER, link.name()).isEmpty()) continue;
             depth.put(key, level + 1);
-            order.add(this.entry(DraftTarget.Kind.TRIGGER, link.name()).name());
-            queue.add(link.name());
+            order.add(link);
+            queue.add(link);
          }
       }
 
@@ -240,19 +241,24 @@ public final class ExportService {
       boolean commentsKept = true;
       String eol = "\n";
       int privileged = 0;
+      Set<String> inside = new java.util.HashSet<>();
+      for (String member : kept) inside.add(member.toLowerCase(Locale.ROOT));
+      Map<String, String> texts = new HashMap<>();
+      Map<String, YamlSourcePatcher.Source> sources = new HashMap<>();
       for (String member : kept) {
-         DefinitionEntry entry = this.entry(DraftTarget.Kind.TRIGGER, member);
+         DefinitionEntry entry = known.find(DraftTarget.Kind.TRIGGER, member)
+            .orElseThrow(() -> refusal("diag.export.noDefinition", "kind", "trigger", "name", member));
          String fileName = baseName(entry.file());
-         String text = this.readText(DraftTarget.Kind.TRIGGER, fileName);
-         Body body = this.body(DraftTarget.Kind.TRIGGER, member, fileName, text, notes);
+         String text = texts.computeIfAbsent(fileName, file -> this.readText(DraftTarget.Kind.TRIGGER, file));
+         Body body = this.body(DraftTarget.Kind.TRIGGER, member, sources.computeIfAbsent(fileName, file -> new YamlSourcePatcher.Source(text)), text, notes);
          if (!body.commentsKept()) commentsKept = false;
          joined.append(body.text().replace("\r\n", "\n"));
-         boolean isPrivileged = this.privileged(DraftTarget.Kind.TRIGGER, fileName, text, member);
+         Section section = definitions.section(DraftTarget.Kind.TRIGGER, member);
+         boolean isPrivileged = section != null && DraftInspector.hasPrivilegedActions(section);
          if (isPrivileged) privileged++;
          members.add(new Member(DraftTarget.Kind.TRIGGER, entry.name(), entry.file(), entry.enabled(), isPrivileged));
-         for (FlowMap.Link link : FlowMap.build(DraftTarget.Kind.TRIGGER, member, definitions).starts()) {
-            boolean present = kept.stream().anyMatch(other -> other.equalsIgnoreCase(link.name()));
-            if (!present) dangling.add(member + " -> " + link.name());
+         for (String target : section == null ? List.<String>of() : FlowMap.named(section).stream().map(FlowMap.Link::name).toList()) {
+            if (!inside.contains(target.toLowerCase(Locale.ROOT))) dangling.add(member + " -> " + target);
          }
       }
 
@@ -264,16 +270,16 @@ public final class ExportService {
       return new Export(summary, bytes);
    }
 
-   private FlowMap.Definitions definitions(Map<String, YamlDocument> docs) {
+   private FlowMap.Definitions definitions(DefinitionCatalog known, Map<String, YamlDocument> docs) {
       return new FlowMap.Definitions() {
          @Override
          public List<String> names(DraftTarget.Kind of) {
-            return catalog.get().all(of).stream().map(DefinitionEntry::name).distinct().toList();
+            return known.all(of).stream().map(DefinitionEntry::name).distinct().toList();
          }
 
          @Override
          public Section section(DraftTarget.Kind of, String named) {
-            DefinitionEntry found = catalog.get().find(of, named).orElse(null);
+            DefinitionEntry found = known.find(of, named).orElse(null);
             if (found == null) return null;
             try {
                String fileName = baseName(found.file());
@@ -311,7 +317,7 @@ public final class ExportService {
          for (String fileName : files) {
             byte[] bytes = this.readFile(kind, fileName);
             total += bytes.length;
-            if (total > MAX_BUNDLE_BYTES) throw refusal("diag.export.bundleTooLarge", "limit", MAX_BUNDLE_BYTES);
+            if (total > MAX_BUNDLE_BYTES) throw refusal("diag.export.bundleTooLarge", "limit", MAX_BUNDLE_BYTES / FileSize.MB);
             FileFacts facts = this.facts(kind, fileName, bytes, notes);
             members.addAll(facts.members);
             privileged += facts.privileged();
@@ -436,8 +442,8 @@ public final class ExportService {
    }
 
    /** One definition's body block (indented under its wrapper), with comments when they can be kept. */
-   private Body body(DraftTarget.Kind kind, String name, String fileName, String text, List<Text> notes) {
-      Body body = bodyOf(kind, name, text);
+   private Body body(DraftTarget.Kind kind, String name, YamlSourcePatcher.Source from, String text, List<Text> notes) {
+      Body body = bodyOf(kind, name, from, text);
       if (!body.commentsKept()) {
          notes.add(Text.of("diag.export.noteCommentsDropped", "kind", kind.name().toLowerCase(Locale.ROOT), "name", name));
       }
@@ -446,7 +452,11 @@ public final class ExportService {
 
    /** The same without a note: what an export writes, and what Weditor shows as YAML. */
    static Body bodyOf(DraftTarget.Kind kind, String name, String text) {
-      java.util.Optional<String> extracted = YamlSourcePatcher.extractDefinition(text, kind.directory(), name);
+      return bodyOf(kind, name, new YamlSourcePatcher.Source(text), text);
+   }
+
+   private static Body bodyOf(DraftTarget.Kind kind, String name, YamlSourcePatcher.Source from, String text) {
+      java.util.Optional<String> extracted = YamlSourcePatcher.extractDefinition(from, kind.directory(), name);
       if (extracted.isPresent()) return new Body(extracted.get(), true);
       try {
          YamlDocument source = DraftDocuments.load(text);
@@ -556,7 +566,7 @@ public final class ExportService {
       }
 
       try {
-         if (Files.size(path) > MAX_FILE_BYTES) throw refusal("diag.export.fileTooLarge", "file", fileName, "limit", MAX_FILE_BYTES);
+         if (Files.size(path) > MAX_FILE_BYTES) throw refusal("diag.export.fileTooLarge", "file", fileName, "limit", FileSize.MAX_MB);
          return Files.readAllBytes(path);
       } catch (IOException e) {
          throw refusal("diag.export.unreadableFile", "file", fileName);

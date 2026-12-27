@@ -21,7 +21,7 @@ public class ConsoleCommandType {
    }
 
    /** Steps in one 'to-run' section. Public so the editor enforces the same limit. */
-   public static final int MAX_STEPS = 50;
+   public static final int MAX_STEPS = 1_000;
 
    /**
     * Parses the numbered steps of a 'to-run' section. Returns null (with errors reported) if any step is invalid or

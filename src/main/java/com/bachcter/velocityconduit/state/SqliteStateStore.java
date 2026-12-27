@@ -24,6 +24,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -46,6 +47,8 @@ import java.util.function.UnaryOperator;
 public final class SqliteStateStore extends AbstractStateStore {
    /** How many players stay in memory: more than are on one proxy at a time, at about 500 bytes each. */
    static final int IN_MEMORY = 10_000;
+   /** And fewer when they have many variables: together they take an eighth of the proxy's memory at most, 64 MB of 512. */
+   private static final long ROOM = Math.max(32L << 20, Math.min(256L << 20, Runtime.getRuntime().maxMemory() / 8L));
    private static final int SCHEMA = 1;
    private static final int PAGE = 500;
    private static final int BUSY_MILLIS = 5000;
@@ -61,11 +64,13 @@ public final class SqliteStateStore extends AbstractStateStore {
    private static final class Kept {
       final PlayerState state;
       final boolean saved;
+      final int bytes;
       volatile boolean used = true;
 
       Kept(PlayerState state, boolean saved) {
          this.state = state;
          this.saved = saved;
+         this.bytes = state == null ? 0 : state.bytes();
       }
    }
 
@@ -101,7 +106,10 @@ public final class SqliteStateStore extends AbstractStateStore {
    private final Path json;
    private final StateFiles.Report report;
    private final int inMemory;
+   private final long room;
    private final ConcurrentHashMap<UUID, Kept> players = new ConcurrentHashMap<>();
+   /** What {@link #players} take together, by {@link PlayerState#bytes}. */
+   private final AtomicLong bytes = new AtomicLong();
    private final AtomicInteger known = new AtomicInteger();
    /** Also the lock of everything that uses it. Never touch {@link #players} while holding it. */
    private final Connection db;
@@ -119,6 +127,7 @@ public final class SqliteStateStore extends AbstractStateStore {
       this.db = db;
       this.report = report;
       this.inMemory = inMemory;
+      this.room = ROOM / IN_MEMORY * inMemory;
    }
 
    // ---------------------------------------------------------------- opening
@@ -557,7 +566,7 @@ public final class SqliteStateStore extends AbstractStateStore {
       if (kept == null) {
          kept = this.players.computeIfAbsent(id, key -> {
             PlayerState state = this.read(key);
-            return state == null ? null : new Kept(state, true);
+            return state == null ? null : this.keep(null, new Kept(state, true));
          });
          if (kept == null) {
             return null;
@@ -581,7 +590,7 @@ public final class SqliteStateStore extends AbstractStateStore {
                kept.used = true;
             }
 
-            return kept != null || before == null ? kept : new Kept(before, true);
+            return kept != null || before == null ? kept : this.keep(null, new Kept(before, true));
          }
 
          changed[0] = true;
@@ -591,31 +600,37 @@ public final class SqliteStateStore extends AbstractStateStore {
             this.known.decrementAndGet();
          }
 
-         return new Kept(after, false);
+         return this.keep(kept, new Kept(after, false));
       });
       if (changed[0]) {
          this.changed();
       }
    }
 
+   /** Counts what the new one takes more or less than the one in its place (null: none). */
+   private Kept keep(Kept before, Kept now) {
+      this.bytes.addAndGet((now == null ? 0 : now.bytes) - (before == null ? 0 : before.bytes));
+      return now;
+   }
+
    /** Lets go of saved players nobody has asked about since the last time, once there are more than planned. */
    private void trim() {
-      if (this.players.size() <= this.inMemory) {
+      if (this.players.size() <= this.inMemory && this.bytes.get() <= this.room) {
          return;
       }
 
       int enough = this.inMemory * 3 / 4;
       for (boolean evenIfUsed : new boolean[] {false, true}) {
          for (Map.Entry<UUID, Kept> entry : this.players.entrySet()) {
-            if (this.players.size() <= enough) {
+            if (this.players.size() <= enough && this.bytes.get() <= this.room * 3 / 4) {
                return;
             }
 
             Kept kept = entry.getValue();
             if (kept.used && !evenIfUsed) {
                kept.used = false;
-            } else if (kept.saved) {
-               this.players.remove(entry.getKey(), kept); // only this very object: never one that changed meanwhile
+            } else if (kept.saved && this.players.remove(entry.getKey(), kept)) { // only this very object: never one that changed meanwhile
+               this.keep(kept, null);
             }
          }
       }
@@ -719,7 +734,7 @@ public final class SqliteStateStore extends AbstractStateStore {
       changes.forEach((id, saved) -> {
          removed[0] |= saved.state == null;
          // one that changed again while it was written stays as it is, for the next save
-         this.players.computeIfPresent(id, (key, now) -> now != saved ? now : saved.state == null ? null : new Kept(saved.state, true));
+         this.players.computeIfPresent(id, (key, now) -> now != saved ? now : this.keep(saved, saved.state == null ? null : new Kept(saved.state, true)));
       });
       this.trim();
 

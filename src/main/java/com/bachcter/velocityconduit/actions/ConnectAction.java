@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.bachcter.velocityconduit.VelocityConduit;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -157,11 +158,7 @@ public final class ConnectAction implements OutcomeAction {
          return ActionOutcome.success();
       }
 
-      String reason = result.getReasonComponent().map(PlainTextComponentSerializer.plainText()::serialize).orElse("").trim();
-      if (reason.length() > 256) {
-         reason = reason.substring(0, 256);
-      }
-
+      String reason = PlaceholderRegistry.cut(result.getReasonComponent().map(PlainTextComponentSerializer.plainText()::serialize).orElse("").trim());
       return switch (status) {
          case "CONNECTION_IN_PROGRESS" -> ActionOutcome.failure(Text.of("runtime.connect.inProgress", "server", server));
          case "CONNECTION_CANCELLED" -> ActionOutcome.failure(Text.of("runtime.connect.cancelled", "server", server));

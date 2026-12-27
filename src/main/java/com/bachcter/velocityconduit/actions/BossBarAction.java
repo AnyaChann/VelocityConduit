@@ -35,14 +35,17 @@ public final class BossBarAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      this.scheduler.schedule(this.durationMillis, this.show(context));
+      Runnable takeAway = this.show(context);
+      if (!WaitingRuns.all().start(this, context.player(), this.durationMillis, this.scheduler, takeAway)) {
+         takeAway.run(); // nobody would be there to do it later
+      }
    }
 
    /** Whoever shows it takes it away: after {@link #shownMillis}, or sooner. */
    @Override
    public Runnable show(ExecutionContext context) {
       Player player = context.player();
-      BossBar bar = BossBar.bossBar(context.format(this.message, this.parameters), this.progress, this.color, this.overlay);
+      BossBar bar = BossBar.bossBar(context.shown(this.message, this.parameters), this.progress, this.color, this.overlay);
       player.showBossBar(bar);
       return () -> {
          try {

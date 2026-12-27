@@ -4,9 +4,7 @@
 
 function hideColumns(hidden) {
    var columns = document.querySelector(".columns");
-   var searchbar = document.querySelector(".searchbar");
    if (columns) columns.classList.toggle("hidden", hidden);
-   if (searchbar) searchbar.classList.toggle("hidden", hidden);
    // M19c: Wiki/Backups/Configs take over this area; the draft diff panel floats over it too, so close it first.
    if (hidden && state.draftDiffOpen) closeDraftDiffPanel();
 }
@@ -17,9 +15,9 @@ var CONFIG_FIELD_DEFS = [
   { key: "language.default", label: "configs.field.languageDefault", group: "language", type: "language", help: "configs.field.languageDefaultHelp" },
   { key: "language.follow-client", label: "configs.field.followClient", group: "language", type: "boolean", help: "configs.field.followClientHelp" },
   { key: "state.prune-after", label: "configs.field.pruneAfter", group: "state", type: "text", placeholder: "off / 365d", help: "configs.field.pruneAfterHelp" },
-  { key: "chain.max-depth", label: "configs.field.maxDepth", group: "chains", type: "number", min: 1, max: 32, step: 1, help: "configs.field.maxDepthHelp" },
-  { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 1, max: 500, step: 1, help: "configs.field.maxRunsHelp" },
-  { key: "chain.retries", label: "configs.field.retries", group: "chains", type: "number", min: 0, max: 10, step: 1, help: "configs.field.retriesHelp" },
+  { key: "chain.max-depth", label: "configs.field.maxDepth", group: "chains", type: "number", min: 1, max: 1000, step: 1, help: "configs.field.maxDepthHelp" },
+  { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 1, max: 100000, step: 1, help: "configs.field.maxRunsHelp" },
+  { key: "chain.retries", label: "configs.field.retries", group: "chains", type: "number", min: 0, max: 100, step: 1, help: "configs.field.retriesHelp" },
   { key: "chain.retry-delay", label: "configs.field.retryDelay", group: "chains", type: "text", placeholder: "1s", help: "configs.field.retryDelayHelp" },
   { key: "editor.backups.max-per-file", label: "configs.field.backupsPerFile", group: "backups", type: "number", min: 1, max: 100, step: 1, help: "configs.field.backupsPerFileHelp" }
 ];

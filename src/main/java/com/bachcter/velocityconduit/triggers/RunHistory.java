@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -29,8 +30,8 @@ import java.util.function.Predicate;
  * <p>M40a: beside the entries, each trigger has its {@link Tally}: how often it ran and failed. Nothing is dropped from it.
  */
 public final class RunHistory {
-   /** The most entries kept, for all triggers together: 1.5 to 3 MB when it is full. */
-   public static final int CAPACITY = 5000;
+   /** The most entries kept, for all triggers together: 5 to 10 MB when it is full. */
+   public static final int CAPACITY = 20_000;
 
    /** What happened to a trigger. */
    public enum Outcome {
@@ -108,6 +109,14 @@ public final class RunHistory {
    private record Kept(long place, Entry entry) {
    }
 
+   /** The entries of one trigger, the oldest first. */
+   private static final class Own {
+      private final Map<Key, Kept> entries = new LinkedHashMap<>();
+      /** As it stands in {@link #longest}: how many entries there are, and the place of the oldest. */
+      private int size;
+      private long oldest;
+   }
+
    private final LongSupplier clock;
    /** Told of every decision as it is recorded (/velocityconduit debug); null when nobody listens. */
    private volatile Listener listener;
@@ -122,8 +131,10 @@ public final class RunHistory {
       this.listener = listener;
    }
 
-   /** The entries of each trigger (by its name in lower case), the oldest first. */
-   private final Map<String, LinkedHashMap<Key, Kept>> entries = new HashMap<>();
+   /** The entries of each trigger, by its name in lower case. */
+   private final Map<String, Own> entries = new HashMap<>();
+   /** Those that have entries, the one with the most first; between two with equally many, the one with the older entry. */
+   private final TreeSet<Own> longest = new TreeSet<>(Comparator.<Own>comparingInt(own -> -own.size).thenComparingLong(own -> own.oldest));
    private int size;
    private long places;
    private long since;
@@ -165,13 +176,14 @@ public final class RunHistory {
       String on = event == null ? "" : event;
       Key key = new Key(playerId, on, outcome, detail);
       synchronized (this) {
-         LinkedHashMap<Key, Kept> own = this.entries.computeIfAbsent(trigger.toLowerCase(Locale.ROOT), name -> new LinkedHashMap<>());
-         Kept kept = own.remove(key);
+         Own own = this.entries.computeIfAbsent(trigger.toLowerCase(Locale.ROOT), name -> new Own());
+         Kept kept = own.entries.remove(key);
          Entry before = kept == null ? null : kept.entry();
          Entry entry = before == null
             ? new Entry(now, now, 1, trigger, playerId, player, on, outcome, detail)
             : new Entry(before.first(), now, before.count() + 1, trigger, playerId, player == null ? before.player() : player, on, outcome, detail);
-         own.put(key, new Kept(++this.places, entry));
+         own.entries.put(key, new Kept(++this.places, entry));
+         this.rank(own);
          if (before == null && ++this.size > CAPACITY) {
             this.dropOne();
          }
@@ -215,43 +227,48 @@ public final class RunHistory {
       }
    }
 
-   /** The trigger with the most entries gives up its oldest; between two with equally many, the one that is older. */
+   /** The trigger with the most entries gives up its oldest. */
    private void dropOne() {
-      LinkedHashMap<Key, Kept> most = null;
-      for (LinkedHashMap<Key, Kept> own : this.entries.values()) {
-         if (most == null || own.size() > most.size() || own.size() == most.size() && oldest(own) < oldest(most)) {
-            most = own;
-         }
-      }
-
-      Iterator<Kept> first = most.values().iterator();
-      first.next();
+      Own most = this.longest.first();
+      Iterator<Kept> first = most.entries.values().iterator();
+      Kept oldest = first.next();
       first.remove();
       this.size--;
-      if (most.isEmpty()) {
-         this.entries.values().removeIf(Map::isEmpty);
+      this.rank(most);
+      if (most.entries.isEmpty()) {
+         this.entries.remove(oldest.entry().trigger().toLowerCase(Locale.ROOT));
       }
    }
 
-   private static long oldest(LinkedHashMap<Key, Kept> own) {
-      return own.values().iterator().next().place();
+   /** Puts a trigger in its new place after its entries changed. */
+   private void rank(Own own) {
+      if (own.size > 0) {
+         this.longest.remove(own);
+      }
+
+      own.size = own.entries.size();
+      if (own.size > 0) {
+         own.oldest = own.entries.values().iterator().next().place();
+         this.longest.add(own);
+      }
    }
 
    /** The newest entries that match, newest first, at most {@code limit}. */
    public synchronized List<Entry> newest(Predicate<Entry> filter, int limit) {
-      return this.entries.values().stream().flatMap(own -> own.values().stream()).filter(kept -> filter.test(kept.entry()))
+      return this.entries.values().stream().flatMap(own -> own.entries.values().stream()).filter(kept -> filter.test(kept.entry()))
          .sorted(Comparator.comparingLong(Kept::place).reversed()).limit(limit).map(Kept::entry).toList();
    }
 
    /** How many entries match. */
    public synchronized int count(Predicate<Entry> filter) {
-      return (int) this.entries.values().stream().flatMap(own -> own.values().stream()).filter(kept -> filter.test(kept.entry())).count();
+      return (int) this.entries.values().stream().flatMap(own -> own.entries.values().stream()).filter(kept -> filter.test(kept.entry())).count();
    }
 
    /** Empties the history and starts counting anew. @return how many entries there were */
    public synchronized int clear() {
       int before = this.size;
       this.entries.clear();
+      this.longest.clear();
       this.counters.clear();
       this.size = 0;
       this.since = this.clock.getAsLong();

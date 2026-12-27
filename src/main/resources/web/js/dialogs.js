@@ -442,7 +442,8 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
 
 // M36: a short menu of actions behind one button (the "more" button beside a definition's switch). The button says
 // whether the menu is open; the arrow keys, Home and End move between items, Esc closes it and gives focus back, and a
-// click outside closes it. Each item is { id, icon, label, hint, danger, onSelect }; a null item is skipped.
+// click outside closes it. Each item is { id, icon, label, hint, keys, danger, onSelect }; a null item is skipped, and
+// "line" divides what stands before it from what follows. items can be a function: it is asked each time the menu opens.
 // floating: the list is drawn over the page, at the button's place. A button in a box that scrolls (a file's row in the
 // list pane) needs it, as the box would cut a list inside it off.
 var openFloatingMenu = null; // closes the one that is open; the box can be rebuilt while its menu shows
@@ -454,16 +455,25 @@ function actionMenu(id, label, items, floating) {
     "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id + "-list"
   }, [explorerActionIcon("more")]);
   var menu = el("div", { id: id + "-list", class: "action-menu-list", role: "menu", "aria-label": label, hidden: true });
-  items.forEach(function (item) {
-    if (!item) return;
-    var entry = el("button", {
-      type: "button", role: "menuitem", id: item.id || null, tabindex: "-1", title: item.hint || null,
-      class: "action-menu-item" + (item.danger ? " danger" : "")
-    }, [explorerActionIcon(item.icon), el("span", { text: item.label })]);
-    // focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes
-    entry.addEventListener("click", function () { close(true); item.onSelect(); });
-    menu.appendChild(entry);
-  });
+  function fill() {
+    var divided = false;
+    menu.textContent = "";
+    (typeof items === "function" ? items() : items).forEach(function (item) {
+      if (item === "line") { divided = !!menu.firstChild; return; }
+      if (!item) return;
+      if (divided) menu.appendChild(el("div", { class: "action-menu-line", role: "separator" }));
+      divided = false;
+      var entry = el("button", {
+        type: "button", role: "menuitem", id: item.id || null, tabindex: "-1", title: item.hint || null,
+        "aria-keyshortcuts": item.keys ? item.keys.replace("Ctrl", "Control") : null,
+        class: "action-menu-item" + (item.danger ? " danger" : "")
+      }, [explorerActionIcon(item.icon), el("span", { text: item.label }), item.keys ? el("kbd", { "aria-hidden": "true", text: item.keys }) : null]);
+      // focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes
+      entry.addEventListener("click", function () { close(true); item.onSelect(); });
+      menu.appendChild(entry);
+    });
+  }
+  fill();
   function entries() { return Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]:not(:disabled)")); }
   function outside(event) { if (!wrap.contains(event.target) && !menu.contains(event.target)) close(false); }
   function dismiss() { close(true); }
@@ -475,6 +485,7 @@ function actionMenu(id, label, items, floating) {
     menu.style.left = Math.max(8, Math.min(box.right, document.body.clientWidth - 8) - menu.offsetWidth) + "px";
   }
   function open(focusIndex) {
+    if (typeof items === "function") fill();
     if (floating) {
       if (openFloatingMenu) openFloatingMenu();
       document.body.appendChild(menu);

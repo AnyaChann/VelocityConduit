@@ -65,6 +65,16 @@ record PlayerState(long first, long last, String name, Map<String, Run> runs, Ma
       return new PlayerState(this.first, this.last, this.name, Map.copyOf(runs), this.vars);
    }
 
+   /** About how much memory this takes: a player with 200 variables takes sixty times that of one with none. */
+   int bytes() {
+      int bytes = 500 + 120 * this.runs.size();
+      for (Map.Entry<String, String> variable : this.vars.entrySet()) {
+         bytes += 120 + variable.getKey().length() + variable.getValue().length();
+      }
+
+      return bytes;
+   }
+
    /** The latest moment that anything here speaks of. */
    private long latest() {
       long latest = this.last;

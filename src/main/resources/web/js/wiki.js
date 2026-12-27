@@ -340,9 +340,11 @@ function renderWikiShell(host) {
     event.preventDefault();
     if (search.value) { search.value = ""; wiki.query = ""; renderWikiArticle(); } else search.blur();
   });
-  // The same search field as the Explorer's and the Backups': a magnifier, and a "/" hint until it is focused or filled.
+  if (!wiki.floating) search.classList.add("has-hint");
+  // The same search field as the list's and the Backups'. In the floating window / can also lead to the search of the page
+  // behind it (main.js), so there the field only says what it looks for.
   nav.appendChild(el("div", { class: "wiki-search searchbar", role: "search" }, [
-    el("div", { class: "search-field" }, [search, el("kbd", { "aria-hidden": "true", text: "/" })])
+    el("div", { class: "search-field" }, [search, wiki.floating ? null : searchHint()])
   ]));
   // M17b: on a narrow screen the page list folds behind one button that names the open page, so the article starts on
   // the first screen. On a wide screen the button is hidden (style.css) and the list is always shown.

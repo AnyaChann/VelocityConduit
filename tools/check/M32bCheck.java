@@ -99,7 +99,7 @@ public final class M32bCheck {
    private static final ActionSequence.Scheduler QUEUED = (delay, task) -> QUEUE.add(task);
 
    private static void drain() {
-      for (int guard = 0; !QUEUE.isEmpty() && guard < 1000; guard++) {
+      for (int guard = 0; !QUEUE.isEmpty() && guard < 100_000; guard++) {
          QUEUE.poll().run();
       }
    }
@@ -308,7 +308,7 @@ public final class M32bCheck {
 
       CompletableFuture<RunResult> tooMany = busy.run("nope", alex);
       check(burst.stream().noneMatch(CompletableFuture::isDone) && tooMany.isDone()
-         && tooMany.getNow(null).reasonCode().equals(Optional.of("runtime.api.rateLimit")), "the 21st run in one second is refused at once");
+         && tooMany.getNow(null).reasonCode().equals(Optional.of("runtime.api.rateLimit")), "one run more than 5,000 in one second is refused at once");
       check(!api.run("nope", alex).isDone(), "the limit is per plugin");
       now.addAndGet(1000);
       check(!busy.run("nope", alex).isDone(), "a second later it may run again");
@@ -325,10 +325,10 @@ public final class M32bCheck {
          full.put("shared_v" + index, "1");
       }
 
-      check(PlayerVars.apply(full, "shared_last", PlayerVars.Op.SET, "1").ok(), "a plugin's variables do not use the 32 shared ones");
+      check(PlayerVars.apply(full, "shared_last", PlayerVars.Op.SET, "1").ok(), "a plugin's variables do not use the 200 shared ones");
       Map<String, String> sharedFull = PlayerVars.apply(full, "shared_last", PlayerVars.Op.SET, "1").vars();
-      check(!PlayerVars.apply(sharedFull, "shared_more", PlayerVars.Op.SET, "1").ok(), "the shared pool still holds 32 (set_var)");
-      check(!PlayerVars.apply(sharedFull, "quests_plus_more", PlayerVars.Op.SET, "1").ok(), "a plugin's pool holds 16, whoever writes");
+      check(!PlayerVars.apply(sharedFull, "shared_more", PlayerVars.Op.SET, "1").ok(), "the shared pool holds 200 (set_var)");
+      check(!PlayerVars.apply(sharedFull, "quests_plus_more", PlayerVars.Op.SET, "1").ok(), "a plugin's pool holds 200, whoever writes");
       check(PlayerVars.apply(sharedFull, "quests_plus_v0", PlayerVars.Op.SET, "2").ok(), "changing an existing variable needs no room");
       service.variables(quests);
       check("quests_plus".equals(PlayerVars.poolOf("quests_plus_a")) && "quests".equals(PlayerVars.poolOf("quests_a"))
@@ -349,8 +349,8 @@ public final class M32bCheck {
       check(throwsWith(() -> vars.set(id, "quests_plus_Bad", "x"), IllegalArgumentException.class, "not a variable name")
          && throwsWith(() -> vars.set(id, "quests_plus_" + "x".repeat(30), "x"), IllegalArgumentException.class, "not a variable name"),
          "an invalid name is refused");
-      check(throwsWith(() -> vars.set(id, "quests_plus_long", "x".repeat(257)), IllegalArgumentException.class, "at most 256"),
-         "a value over 256 characters is refused");
+      check(throwsWith(() -> vars.set(id, "quests_plus_long", "x".repeat(1_001)), IllegalArgumentException.class, "at most 1000"),
+         "a value over 1,000 characters is refused");
       vars.set(id, "quests_plus_tag", "<red>x &c");
       alexHeard.clear();
       result(api.run("show-tag", alex));

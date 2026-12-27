@@ -49,12 +49,10 @@ import java.util.stream.Stream;
  */
 public final class BackupService {
    /** Largest snapshot the service will read, diff or restore. */
-   public static final long MAX_SNAPSHOT_BYTES = 1L << 20;
+   public static final long MAX_SNAPSHOT_BYTES = FileSize.MAX_BYTES;
    public static final int DEFAULT_PAGE_SIZE = Page.DEFAULT_PAGE_SIZE;
    /** Lines of diff returned by a preview. */
    public static final int MAX_DIFF_LINES = 200;
-   /** Above this many lines on either side no line diff is computed. */
-   public static final int MAX_DIFF_INPUT_LINES = 2000;
    public static final Duration DEFAULT_TOKEN_TTL = Duration.ofMinutes(2);
 
    private static final Pattern BACKUP_NAME = Pattern.compile("^(.+\\.(?i:yml|yaml))\\.(\\d{8}T\\d{9})\\.bak$");
@@ -373,7 +371,7 @@ public final class BackupService {
          if (targetExists && !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
             reason = com.bachcter.velocityconduit.i18n.Text.of("diag.backupService.targetNotFile");
          } else if (size > MAX_SNAPSHOT_BYTES) {
-            reason = com.bachcter.velocityconduit.i18n.Text.of("diag.backupService.snapshotTooLargeBytes", "bytes", MAX_SNAPSHOT_BYTES);
+            reason = com.bachcter.velocityconduit.i18n.Text.of("diag.backupService.snapshotTooLargeBytes", "limit", FileSize.MAX_MB);
          }
 
          return new Backup(
@@ -434,10 +432,11 @@ public final class BackupService {
          byte[] current = Files.readAllBytes(target);
          List<String> before = lines(current);
          List<String> after = lines(snapshot);
-         if (before.size() > MAX_DIFF_INPUT_LINES || after.size() > MAX_DIFF_INPUT_LINES) {
+         Optional<List<LineDiff.Row>> rows = LineDiff.rows(before, after);
+         if (rows.isEmpty()) {
             unavailable = true;
          } else {
-            List<DiffLine> full = diffLines(before, after);
+            List<DiffLine> full = rows.get().stream().map(row -> new DiffLine(row.op(), row.text())).toList();
             for (DiffLine line : full) {
                if (line.op() == '+') {
                   added++;
@@ -504,43 +503,6 @@ public final class BackupService {
       }
 
       return List.of(text.split("\r?\n", -1));
-   }
-
-   /** Plain LCS line diff, current -> snapshot. Inputs are pre-capped by {@link #MAX_DIFF_INPUT_LINES}. */
-   static List<DiffLine> diffLines(List<String> before, List<String> after) {
-      int n = before.size();
-      int m = after.size();
-      int[][] lcs = new int[n + 1][m + 1];
-      for (int i = n - 1; i >= 0; i--) {
-         for (int j = m - 1; j >= 0; j--) {
-            lcs[i][j] = before.get(i).equals(after.get(j)) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
-         }
-      }
-
-      List<DiffLine> out = new ArrayList<>();
-      int i = 0;
-      int j = 0;
-      while (i < n && j < m) {
-         if (before.get(i).equals(after.get(j))) {
-            out.add(new DiffLine(' ', before.get(i)));
-            i++;
-            j++;
-         } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-            out.add(new DiffLine('-', before.get(i++)));
-         } else {
-            out.add(new DiffLine('+', after.get(j++)));
-         }
-      }
-
-      while (i < n) {
-         out.add(new DiffLine('-', before.get(i++)));
-      }
-
-      while (j < m) {
-         out.add(new DiffLine('+', after.get(j++)));
-      }
-
-      return out;
    }
 
    /** Keeps changed lines with one line of context either side; identical regions collapse out. */

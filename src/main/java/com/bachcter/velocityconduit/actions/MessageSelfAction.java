@@ -16,7 +16,7 @@ public final class MessageSelfAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      context.player().sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+      Usefuls.chat(context.player(), context.format(this.message, this.parameters));
    }
 
    @Override

@@ -133,9 +133,9 @@ public final class M13ConfigsCheck {
          && css.contains("box-shadow: inset 2px 0 0 var(--accent)"),
          "Configs shares the existing tab colors, active indicator, and spacing rules");
       int genericInputStyle = css.indexOf("input:not([type=");
-      int searchInputStyle = css.indexOf(".search-field input[type=");
+      int searchInputStyle = css.indexOf(".search-field > input:is([type=");
       check(genericInputStyle >= 0 && searchInputStyle > genericInputStyle
-         && css.indexOf("padding-left: 36px; padding-right: 36px;", searchInputStyle) > searchInputStyle,
+         && css.indexOf("calc(var(--search-inset) + 26px)", searchInputStyle) > searchInputStyle,
          "search padding overrides generic input padding so the magnifier never overlaps the placeholder");
       check(app.contains("function renderConfigs()")
          && app.contains("var configsTab = document.getElementById(\"configs-tab\")")
@@ -207,7 +207,7 @@ public final class M13ConfigsCheck {
 
       boolean rangeDenied = false;
       try {
-         service.openConfigDraft(actor, String.valueOf(snapshot.get("fingerprint")), change("chain.max-depth", 999));
+         service.openConfigDraft(actor, String.valueOf(snapshot.get("fingerprint")), change("chain.max-depth", ChainSettings.MAX_DEPTH_LIMIT + 1));
       } catch (IllegalArgumentException expected) {
          rangeDenied = expected.getMessage().contains("between 1 and " + ChainSettings.MAX_DEPTH_LIMIT);
       }

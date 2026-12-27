@@ -23,7 +23,7 @@ import java.util.Set;
  * out in silence. Whether its values make sense is not asked here: the draft's own validation says that, as for a form.
  */
 final class TypedSource {
-   static final int MAX_CHARS = 48 * 1024;
+   static final int MAX_CHARS = FileSize.MAX_BYTES;
    private static final int MAX_DEPTH = 64;
 
    /** Why the text was not taken. {@code line} counts from 1; 0 when the problem is not on one line. */
@@ -50,7 +50,8 @@ final class TypedSource {
    static String body(DraftTarget.Kind kind, String name, String typed) {
       String wrapper = kind.directory();
       String text = typed == null ? "" : typed.replace("\uFEFF", "").replace("\r\n", "\n").replace('\r', '\n');
-      if (text.length() > MAX_CHARS) throw new Refused(0, Text.of("diag.yamlEdit.tooLong", "limit", MAX_CHARS / 1024));
+      if (text.length() > MAX_CHARS) throw new Refused(0, Text.of("diag.yamlEdit.tooLong", "limit", FileSize.MAX_MB));
+      if (ImportArchive.longRun(text)) throw new Refused(0, Text.of("diag.import.longRun", "file", name, "limit", ImportArchive.MAX_RUN / 1024));
       List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
       Node root = compose(text, lines);
       if (!(root instanceof MappingNode top) || top.getValue().isEmpty() || !wrapper.equals(key(top.getValue().get(0)))) {

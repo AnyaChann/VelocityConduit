@@ -10,10 +10,11 @@ package com.bachcter.velocityconduit.actions;
  * @param retryDelayMillis the wait before each retry
  */
 public record ChainSettings(int maxDepth, int maxRuns, int retries, long retryDelayMillis) {
-   public static final ChainSettings DEFAULTS = new ChainSettings(8, 32, 3, 1000L);
-   public static final int MAX_DEPTH_LIMIT = 32;
-   public static final int MAX_RUNS_LIMIT = 500;
-   public static final int MAX_RETRIES_LIMIT = 10;
+   /** Room for a story of a hundred steps, and an end to a loop that nothing else stops. */
+   public static final ChainSettings DEFAULTS = new ChainSettings(100, 100, 3, 1000L);
+   public static final int MAX_DEPTH_LIMIT = 1_000;
+   public static final int MAX_RUNS_LIMIT = 100_000;
+   public static final int MAX_RETRIES_LIMIT = 100;
    public static final long MIN_RETRY_DELAY_MILLIS = 100L;
-   public static final long MAX_RETRY_DELAY_MILLIS = 5 * 60_000L;
+   public static final long MAX_RETRY_DELAY_MILLIS = 60 * 60_000L;
 }

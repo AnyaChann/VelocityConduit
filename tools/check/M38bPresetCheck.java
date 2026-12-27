@@ -293,8 +293,8 @@ public class M38bPresetCheck {
       wrong.put("'small' is not a definition", SMALL.substring(0, SMALL.indexOf("triggers:")) + "triggers:\n  small: 5\n");
       wrong.forEach((reason, text) -> check(refusal(() -> read(text)).contains(reason), "refused: " + reason + " <- " + refusal(() -> read(text))));
       StringBuilder many = new StringBuilder("preset:\n  format: 1\n  name: Many\n  inputs:\n");
-      for (int n = 0; n < 13; n++) many.append("    q").append(n).append(": {label: Q}\n");
-      check(refusal(() -> read(many + "triggers:\n  a:\n    on: join\n")).contains("at most 12"), "more than 12 questions are refused");
+      for (int n = 0; n <= PresetFile.MAX_INPUTS; n++) many.append("    q").append(n).append(": {label: Q}\n");
+      check(refusal(() -> read(many + "triggers:\n  a:\n    on: join\n")).contains("at most " + PresetFile.MAX_INPUTS), "more than 50 questions are refused");
       check(!refusal(() -> read("preset:\n  format: 1\n  name: x\ntriggers: " + "[".repeat(200))).isEmpty(), "a deeply nested file is refused before it is parsed");
       for (boolean lists : new boolean[] {true, false}) {
          StringBuilder bomb = new StringBuilder("preset:\n  format: 1\n  name: Bomb\ntriggers:\n  a:\n    on: join\n    x0: &x0 " + (lists ? "[a, a]" : "{a: 1, b: 1}") + "\n");
@@ -303,7 +303,7 @@ public class M38bPresetCheck {
          check(refusal(() -> com.bachcter.velocityconduit.editor.ImportArchive.read(utf8(bomb.substring(bomb.indexOf("triggers:"))), null)).contains("too many times"), "in an ordinary import too");
       }
       check(read("preset:\n  format: 1\n  name: Shared\ntriggers:\n  a: {on: join, actions: &do [{type: message, message: hi}]}\n  b: {on: join, actions: *do }\n").parts().get(1).body().toString().contains("message=hi"), "ordinary anchors are read");
-      check(refusal(() -> PresetFile.read(new byte[PresetFile.MAX_BYTES + 1], "big.yml")).contains("256 KB"), "so is one that is too large");
+      check(refusal(() -> PresetFile.read(new byte[PresetFile.MAX_BYTES + 1], "big.yml")).contains("3 MB"), "so is one that is too large");
    }
 
    // ---- answers --------------------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ public class M38bPresetCheck {
       Map<PresetFile.InputType, List<String>> bad = Map.of(
          PresetFile.InputType.NUMBER, List.of("0", "-1", "3.5", "many"), PresetFile.InputType.DURATION, List.of("30", "soon"),
          PresetFile.InputType.TIME, List.of("24:00", "7", "12:60"), PresetFile.InputType.SERVER, List.of("two words"),
-         PresetFile.InputType.SERVERS, List.of(",", "a, two words", "a, ${b}", String.join(",", java.util.stream.IntStream.range(0, 51).mapToObj(n -> "s" + n).toList())), PresetFile.InputType.PERMISSION, List.of("a b"));
+         PresetFile.InputType.SERVERS, List.of(",", "a, two words", "a, ${b}", String.join(",", java.util.stream.IntStream.range(0, 1_001).mapToObj(n -> "s" + n).toList())), PresetFile.InputType.PERMISSION, List.of("a b"));
       good.forEach((type, values) -> values.forEach(value -> check(PresetFile.problem(input(type), value) == null, type + " takes " + value)));
       bad.forEach((type, values) -> values.forEach(value -> check(PresetFile.problem(input(type), value) != null, type + " refuses " + value)));
       check(PresetFile.problem(file.input("how"), "server_switch") != null, "a choice takes only its own options");

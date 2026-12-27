@@ -4,7 +4,7 @@ Weditor can move YAML between servers: export what you have, import what someone
 
 ## Export
 
-**Export** in the **⋯** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋯** menu of a file gives the file exactly as stored. **Export everything as a bundle**, above the list, makes a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
+**Export** in the **⋯** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋯** menu of a file gives the file exactly as stored. **Export** over the list takes everything as one bundle: a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
 
 Export reads what is **stored**. Changes in your open draft are not included, and the dialog says so. A definition with console or backend actions is flagged: exporting it is allowed, but importing it somewhere else will need the privileged permission.
 
@@ -12,7 +12,7 @@ In chat or the console, `/velocityconduit editor export definition|file|chain|al
 
 ## Import
 
-**Import YAML**, above the list, needs the edit permission. It takes one `.yml` file, pasted YAML, or an export `.zip`. (A [preset file](#share-and-import-a-preset) is recognised and handled on its own.) **Continue** shows the plan, with a status for every definition. Nothing is written yet.
+**Import**, over the list, needs the edit permission. It takes one `.yml` file, pasted YAML, or an export `.zip`. (A [preset file](#share-and-import-a-preset) is recognised and handled on its own.) **Continue** shows the plan, with a status for every definition. Nothing is written yet.
 
 | Status | Meaning | What happens |
 |---|---|---|
@@ -28,13 +28,13 @@ The whole result is validated together. **Review** then **Apply** are two steps 
 
 A plan with console or backend actions is not applied from the browser. **Get the console code** then takes the place of **Apply** and shows a one-time command, `/velocityconduit weditor import <code> confirm`, to run in the proxy console or in chat. Whoever runs it needs the privileged permission.
 
-Limits: 512 KiB per YAML, 2 MiB per zip (at most 400 entries, 1 MiB per entry, 8 MiB expanded), 200 definitions of at most 64 KiB each. A hostile archive (a name that leaves its folder, a bomb, bad UTF-8, control characters) is refused as a whole.
+Limits: 3 MB per YAML, 8 MB per zip (at most 5,000 entries, 3 MB per entry, 16 MB expanded when the proxy has 512 MB of memory, up to 32 MB with more), 5,000 definitions. What is more than one file can hold is written to several. A hostile archive (a name that leaves its folder, a bomb, bad UTF-8, control characters) is refused as a whole.
 
 In chat or the console, put the file in `plugins/velocityconduit/imports/` and run `/velocityconduit editor import <file>`, then `editor import show [n]`, `resolve <n> skip|import|replace|rename [name]`, `review` and `confirm <token>` (or `cancel`). Items are numbered from 1. Only a plain file directly inside `imports/` is read; symbolic links are refused. Uploading from the browser has no chat equivalent.
 
 ## Preset files
 
-[Presets](editor#presets) of your own are files in `plugins/velocityconduit/presets/`, at most 100, one preset in each. They are read when someone looks at the presets, so a file you put there appears without a reload. This folder is never loaded as commands or triggers. A file that cannot be used is listed with the reason and stops nothing else.
+[Presets](editor#presets) of your own are files in `plugins/velocityconduit/presets/`, at most 1,000, one preset in each. They are read when someone looks at the presets, so a file you put there appears without a reload. This folder is never loaded as commands or triggers. A file that cannot be used is listed with the reason and stops nothing else.
 
 ### Write a preset
 
@@ -87,7 +87,7 @@ Used with the name `event`, it makes the command `/event-join` and the trigger `
 | `description` | one line on what it does, up to 200 characters |
 | `base` | the name offered for what it makes. With the mark of a `server` question, such as `${server}`, it is the name of the chosen server. Without `base`: the definition's own name, or the file's name when there are several |
 | `needs` | the ids of the [integrations](integrations) it uses, for example `[luckperms]` |
-| `inputs` | the questions, by id: small letters, digits and `_`. Up to 12; `name` and `enabled` are taken |
+| `inputs` | the questions, by id: small letters, digits and `_`. Up to 50; `name` and `enabled` are taken |
 
 Each question has a `type`, and can have a `label` (the question itself), a `help` line and a `default`:
 
@@ -106,11 +106,11 @@ Each question has a `type`, and can have a `label` (the question itself), a `hel
 - A mark can stand in any value of a definition except its `type`. It cannot be part of a key, and in the header only `base` can be one. An answer only fills in a value: it can never add a line, an action or a setting.
 - Names that the definitions use for each other (`then`, `run_trigger`, `run_random`) follow the new name, so a chain can be added twice without the copies touching each other.
 - Leave `enabled` out: the person who uses the preset decides.
-- Limits: 256 KB and 50 definitions in one preset.
+- Limits: 3 MB and 500 definitions in one preset.
 
 ### Share and import a preset
 
-**Download**, in the **⋯** menu of one of your presets, gives you its file. To take one in, drop it into **Import YAML** or put it in the `presets` folder. The import sees that it is a preset and asks: **Keep as a preset**, or **Use it now** without keeping it. When a preset with that name is there already, it is not overwritten unless you choose to replace your own.
+**Download**, in the **⋯** menu of one of your presets, gives you its file. To take one in, drop it into **Import** or put it in the `presets` folder. The import sees that it is a preset and asks: **Keep as a preset**, or **Use it now** without keeping it. When a preset with that name is there already, it is not overwritten unless you choose to replace your own.
 
 In chat or the console, put the file in `plugins/velocityconduit/imports/` and run `/velocityconduit editor presets keep <file>`. A kept preset is written anew, so comments in the file are lost; a file you put in the folder yourself stays as you wrote it.
 
@@ -118,5 +118,5 @@ In chat or the console, put the file in `plugins/velocityconduit/imports/` and r
 
 ## Related
 
-- [Commands and Triggers](editor) — the Explorer, where the buttons and menus are.
+- [Commands and Triggers](editor) — the list, with the buttons and menus.
 - [Backups and recovery](backups) — each replaced file is backed up before an import writes it.

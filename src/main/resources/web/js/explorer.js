@@ -1,10 +1,11 @@
 "use strict";
 
-// The Explorer: icons, folding, its width and resizer, the tree, the breadcrumb and selection.
+// The Explorer: icons, folding, its width and resizer, its menu, the tree and selection.
 
 function explorerActionIcon(name) {
   var ns = "http://www.w3.org/2000/svg";
   var svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "i i-" + name); // style.css moves some, by the order of their paths, when their control is pressed
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", "16");
   svg.setAttribute("height", "16");
@@ -72,6 +73,7 @@ function explorerActionIcon(name) {
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
     path.setAttribute("d", d);
+    path.setAttribute("pathLength", "1");
     svg.appendChild(path);
   });
   return svg;
@@ -122,13 +124,19 @@ function explorerActionButton(iconName, title, onClick, danger) {
   return button;
 }
 
-// The numbered circle in front of an action. A list can hold 100 actions, and "100" does not sit comfortably in a
-// 22px circle at the usual size, so a three-digit number gets the small style.
+// The numbered circle in front of an action. "100" does not sit comfortably in a circle of this size, so a number of
+// three digits gets the small style, and a longer one makes the circle a pill.
 function stepBadge(number, attrs) {
   var label = String(number);
   var props = { class: "step" + (label.length > 2 ? " step-wide" : ""), text: label };
   Object.keys(attrs || {}).forEach(function (key) { props[key] = attrs[key]; });
   return el("span", props);
+}
+
+// The numbers of a list stand in one column, as wide as its last number (a digit is at most 8 px wide there).
+function numberColumn(list, count) {
+  if (count > 99) list.style.setProperty("--no-w", String(count).length * 8 + "px");
+  return list;
 }
 
 // Compact icon-only button for toolbars. The label is both the tooltip and the accessible name.
@@ -159,9 +167,9 @@ function setExplorerCollapsed(collapsed, keepFocus) {
   state.explorerCollapsed = collapsed === true;
   try { if (window.localStorage) window.localStorage.setItem(EXPLORER_COLLAPSED_KEY, state.explorerCollapsed ? "1" : "0"); } catch (ignored) {}
   applyExplorerCollapsed();
-  renderList(state.listBody);
-  var toggle = document.querySelector("#list .explorer-collapse-toggle");
-  if (toggle && !keepFocus) toggle.focus();
+  // what was pressed is gone with the list, or came with it: the keyboard goes on from its counterpart
+  var next = document.getElementById(state.explorerCollapsed ? "list-show" : "list-hide");
+  if (next && !keepFocus) next.focus({ preventScroll: true });
 }
 state.explorerCollapsed = readExplorerCollapsed();
 
@@ -186,12 +194,8 @@ function applyExplorerWidth() {
   var resizer = document.getElementById("explorer-resizer");
   if (!columns) return;
   var width = state.explorerWidth ? clampExplorerWidth(state.explorerWidth) : null;
-  // M19a: --explorer-w is set on .workspace-main, not .columns, so the search field (a sibling of .columns, not a
-  // descendant of it) can read the real, possibly-dragged width too (bug found from a screenshot: the search field
-  // was a fixed guess at 310px-wide Explorer and never tracked an actual drag, which can be 220-560px).
-  var widthHost = document.querySelector(".workspace-main") || columns;
-  if (width) widthHost.style.setProperty("--explorer-w", width + "px");
-  else widthHost.style.removeProperty("--explorer-w");
+  if (width) columns.style.setProperty("--explorer-w", width + "px");
+  else columns.style.removeProperty("--explorer-w");
   if (resizer) {
     resizer.setAttribute("aria-valuemin", String(EXPLORER_WIDTH.min));
     resizer.setAttribute("aria-valuemax", String(EXPLORER_WIDTH.max));
@@ -208,19 +212,138 @@ function setExplorerWidth(width, persist) {
     else window.localStorage.setItem(EXPLORER_WIDTH_KEY, String(state.explorerWidth));
   } catch (ignored) { /* the width is a convenience; the page works without storage */ }
 }
-// The handle is built once, before the language file may have loaded, so setLocale labels it again.
-function labelExplorerResizer() {
+
+// ───────── Over and under the list ─────────
+// Over it one row: what adds to it and moves its files, then the search; folding all of it at the end. Under it stands how
+// much it holds. What hides the list is on its edge, where the strip that brings it back will be.
+var listSearch = null; // the glass over the list: slidingSearch()
+function listTools() {
+  var unfold = !!listFolding && listFolding.next() === "expand";
+  return [
+    { id: "list-fold", icon: unfold ? "expand" : "collapse", label: unfold ? t("ui.renderList.expandAllFiles") : t("ui.renderList.collapseAllFiles"), disabled: !listFolding || !listFolding.next(), onSelect: function () { if (listFolding && listFolding.next()) listFolding.press(); } },
+    state.canEdit ? { id: "list-new-file", icon: "fileAdd", word: t("ui.list.newFile"), label: t("ui.openCreateFileDialog.createYamlFile"), onSelect: openCreateFileDialog } : null,
+    state.canEdit ? { id: "list-import", icon: "upload", word: t("ui.list.import"), label: t("ui.import.open"), onSelect: function () { openImportDialog(); } } : null,
+    { id: "list-export", icon: "download", word: t("ui.list.export"), label: t("ui.export.all"), onSelect: function () { openExportDialog({ scope: "all", kind: "both" }); } }
+  ];
+}
+// Folding is a sign only: it stands over the arrows of the files, and does to all what each of them does to one.
+function listTool(tool) {
+  var button = el("button", { type: "button", id: tool.id, class: "link list-tool" + (tool.word ? "" : " is-sign"), title: tool.label, "aria-label": tool.word ? null : tool.label, disabled: !!tool.disabled, onclick: tool.onSelect }, [explorerActionIcon(tool.icon)]);
+  if (tool.word) button.appendChild(el("span", { class: "tool-word", text: tool.word }));
+  return button;
+}
+// They are built once, before the language file may have loaded, so setLocale builds them again.
+function labelListPane() {
   var resizer = document.getElementById("explorer-resizer");
   if (!resizer) return;
   resizer.setAttribute("aria-label", t("ui.renderList.resizeExplorer"));
   resizer.setAttribute("title", t("ui.renderList.resizeExplorer"));
+  document.getElementById("list-show").title = t("ui.renderList.showExplorer") + " (Ctrl+B)";
+  document.getElementById("list-hide").title = t("ui.renderList.hideExplorer") + " (Ctrl+B)";
+  if (openFloatingMenu) openFloatingMenu();
+  var ends = document.getElementById("list-ends");
+  if (!listSearch) listSearch = slidingSearch("list-find", document.getElementById("query"), clearSearch);
+  listSearch.sync();
+  // the tools again, by name in one menu, where the row is too narrow for them (fitListTools)
+  ends.textContent = "";
+  ends.appendChild(listTool(listTools()[0]));
+  ends.appendChild(actionMenu("list-menu", t("ui.list.menu"), function () {
+    return listTools().map(function (tool) { return tool && !tool.disabled ? { icon: tool.icon, label: tool.label, onSelect: tool.onSelect } : null; });
+  }, true));
+  drawListTools();
 }
+function drawListTools() {
+  var tools = document.getElementById("list-tools");
+  if (!tools) return;
+  tools.dataset.edit = String(!!state.canEdit);
+  Array.prototype.slice.call(tools.children, 1).forEach(function (old) { old.remove(); });
+  listTools().slice(1).forEach(function (tool) { if (tool) tools.appendChild(listTool(tool)); });
+  if (listSearch) tools.appendChild(listSearch.button); // made with the pane (labelListPane)
+  fitListTools();
+}
+// The tools have their names as long as the row has room for them. Then only the first has, and then none: they are signs,
+// whose names a mouse shows, or on a touch screen names without a sign. One menu holds them only where not even that fits.
+function fitListTools() {
+  var head = document.getElementById("list-head"), tools = document.getElementById("list-tools");
+  if (!head || !head.offsetWidth) return;
+  ["full", "lead", "short", "menu"].some(function (fit) {
+    head.dataset.fit = fit;
+    return fit === "menu" || tools.scrollWidth <= tools.clientWidth;
+  });
+  placeSearch(head);
+}
+// Where the search opens: from its glass to the end of the row, or over the tools where less room is left than it needs.
+var SEARCH_BESIDE = 165;
+// For style.css: whether the search in this row is open, by the field's focus ("typing") or by its text ("kept").
+function markSearch(head) {
+  var input = head && head.querySelector(".list-search input"), typing = !!input && document.activeElement === input;
+  if (!input) return;
+  if (typing || input.value) head.setAttribute("data-finding", typing ? "typing" : "kept"); else head.removeAttribute("data-finding");
+}
+function placeSearch(head) {
+  markSearch(head); // a row that is drawn anew with a search in it
+  var glass = head.querySelector(".list-find"), ends = head.querySelector(".list-ends");
+  if (!glass || !head.offsetWidth) return;
+  var row = head.getBoundingClientRect(), at = glass.getBoundingClientRect(), end = row.right - ends.getBoundingClientRect().left;
+  var from = at.left - row.left + (at.width - 16) / 2, beside = row.width - end - from >= SEARCH_BESIDE;
+  head.classList.add("is-placing"); // a new place is no movement
+  head.dataset.search = beside ? "beside" : "over";
+  head.style.setProperty("--from", from + "px");
+  head.style.setProperty("--to", (beside ? from : 18) + "px");
+  head.style.setProperty("--end", end + "px");
+  void head.offsetWidth;
+  head.classList.remove("is-placing");
+}
+
+// One switch folds or unfolds every file, whichever is next.
+var listFolding = null; // renderList: { next(): "collapse", "expand" or null; press() }, or null while the list is empty
+function syncListFold() {
+  var button = document.getElementById("list-fold");
+  if (!button) return;
+  var held = document.activeElement === button, fresh = listTool(listTools()[0]);
+  button.replaceWith(fresh);
+  if (held) fresh.focus({ preventScroll: true });
+}
+
+// The search of a side pane is a glass in the row over its list. Pressed, it slides out over the free part of the row, with a
+// cross at its end. The movement is style.css's, by markSearch: the field's own focus and text, so "/" and a search that is still there
+// after a reload open it as well.
+function slidingSearch(id, input, onClear) {
+  var button = el("button", { type: "button", id: id, class: "link list-tool list-find", "aria-controls": input.id });
+  var cross = el("button", { type: "button", id: id.replace("find", "end"), class: "link icon-btn list-end" }, [explorerActionIcon("close")]);
+  input.parentNode.appendChild(cross);
+  function isOpen() { return document.activeElement === input || !!input.value; }
+  function sync() {
+    var open = isOpen();
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-label", open ? t("ui.list.endSearch") : t("ui.list.search"));
+    button.title = open ? t("ui.list.endSearch") : t("search.shortcut");
+    cross.title = t("ui.list.endSearch");
+    cross.setAttribute("aria-label", cross.title);
+    input.tabIndex = open ? 0 : -1; // closed, the glass is the way in
+    markSearch(input.closest(".list-head"));
+  }
+  function end() {
+    if (input.value) onClear();
+    input.blur();
+    sync();
+  }
+  // the field keeps the keyboard while a button is pressed; it would close at once, and the click open it again
+  [button, cross].forEach(function (one) { one.addEventListener("mousedown", function (event) { event.preventDefault(); }); });
+  button.addEventListener("click", function () { if (isOpen()) end(); else input.focus(); });
+  cross.addEventListener("click", function () { end(); if (document.activeElement === cross) button.focus({ preventScroll: true }); });
+  ["focus", "blur", "input"].forEach(function (type) { input.addEventListener(type, sync); });
+  sync();
+  return { button: button, sync: sync };
+}
+// On a narrow screen the list is a screen of its own.
+function explorerCanFold() { return !!window.matchMedia && window.matchMedia("(min-width: 821px)").matches; }
 function initExplorerResizer() {
   var columns = document.querySelector(".columns");
   var resizer = document.getElementById("explorer-resizer");
   if (!columns || !resizer || resizer.getAttribute("data-ready")) return;
   resizer.setAttribute("data-ready", "true");
-  labelExplorerResizer();
+  labelListPane();
   applyExplorerWidth();
   var dragging = false;
   var raw = 0;
@@ -280,18 +403,17 @@ function initExplorerResizer() {
     setExplorerWidth(next, true);
   });
   window.addEventListener("resize", applyExplorerWidth);
-  // the empty part of the slim rail brings the Explorer back
-  var rail = document.getElementById("list");
-  if (rail) rail.addEventListener("click", function (event) {
-    if (state.explorerCollapsed && !(event.target.closest && event.target.closest("button"))) setExplorerCollapsed(false);
-  });
+  if (window.ResizeObserver) new ResizeObserver(fitListTools).observe(document.getElementById("list-head"));
+  document.getElementById("list-show").addEventListener("click", function () { setExplorerCollapsed(false); });
+  document.getElementById("list-hide").addEventListener("click", function () { setExplorerCollapsed(true); });
   // Ctrl/Cmd+B hides or shows the Explorer on a wide screen, but never takes the key away from a text field.
   document.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || String(event.key).toLowerCase() !== "b") return;
-    if (dialogIsOpen() || !window.matchMedia || !window.matchMedia("(min-width: 821px)").matches) return;
+    if (dialogIsOpen() || !explorerCanFold()) return;
     var target = event.target;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || ""))) return;
-    if (!document.querySelector("#list .explorer-collapse-toggle")) return;
+    if (!document.querySelector(".explorer-pane").offsetParent) return; // another page is open
+    if (openFloatingMenu) openFloatingMenu();
     event.preventDefault();
     setExplorerCollapsed(!state.explorerCollapsed);
   });
@@ -304,12 +426,14 @@ function renderList(body) {
   var signature = null;
   try {
     signature = JSON.stringify([state.kind, state.query, state.items, state.files, state.skipped, state.draft && [state.draft.kind, state.draft.name, state.draft.file],
-      state.enabledOverrides, state.collapsedFiles, state.targetFileName, state.selected, state.canEdit, state.helpOpen, state.explorerCollapsed,
-      I18N.locale]); // a language switch must rebuild the header/row tooltips too
+      state.enabledOverrides, state.collapsedFiles, state.targetFileName, state.selected, state.canEdit, state.helpOpen,
+      I18N.locale]); // a language switch must rebuild the row tooltips too
   } catch (ignored) { signature = null; }
   applyExplorerCollapsed();
   placePresetAdd();
-  if (signature !== null && signature === lastListSignature && list.querySelector(".explorer-header")) return;
+  if (listSearch) listSearch.sync();
+  if (document.getElementById("list-tools").dataset.edit !== String(!!state.canEdit)) drawListTools();
+  if (signature !== null && signature === lastListSignature && !list.querySelector(".skeleton")) return;
   lastListSignature = signature;
   if (openFloatingMenu) openFloatingMenu(); // the row its button is in is about to be replaced
   var previousScrollTop = list.scrollTop;
@@ -333,10 +457,13 @@ function renderList(body) {
     displayItems.push(draftOnlyItem);
   }
 
-  var countText = state.query ? tn("ui.list.countMatching", total) : tn("ui.list.count", total);
-  if (draftOnlyItem) countText += t("ui.renderList.unappliedDraft");
-  if (state.skipped) countText += t("ui.renderList.unreadableSkipped", { skipped: state.skipped });
-  document.getElementById("count").textContent = countText;
+  var count = document.getElementById("count");
+  var countText = state.query ? tn("ui.list.results", total) : state.kind === "triggers" ? tn("ui.list.triggers", total) : tn("ui.list.commands", total);
+  // the tooltip has all of it, also in a pane too narrow for these words; what only it says is read out with them
+  var countMore = (draftOnlyItem ? t("ui.renderList.unappliedDraft") : "") + (state.skipped ? t("ui.renderList.unreadableSkipped", { skipped: state.skipped }) : "");
+  count.textContent = countText;
+  count.title = countText + countMore;
+  if (countMore) count.appendChild(el("span", { class: "offscreen", text: countMore }));
   list.removeAttribute("role");
   list.setAttribute("aria-label", (state.kind === "triggers" ? t("ui.renderList.triggerFileExplorer") : t("ui.renderList.commandFileExplorer")));
 
@@ -347,8 +474,10 @@ function renderList(body) {
         return item.file === file.path && (!queryNeedle || item.name.toLowerCase().indexOf(queryNeedle) >= 0 || state.items.indexOf(item) >= 0);
       });
   });
+  listFolding = null;
   if (!displayItems.length && !visibleFiles.length) {
-    // Without a file there is no row, and no header with its "+", to start from: the way to the first file is here.
+    syncListFold();
+    // Without a file there is no row, with its "+", to start from: the way to the first file is here.
     var canStart = state.canEdit && !state.helpOpen;
     list.appendChild(el("li", { class: "explorer-empty" }, [state.query
       ? emptyBox(t("ui.renderList.noMatch", { query: clipQuery(state.query) }), t("ui.list.tryShorter"), clearSearch, t("ui.list.clearSearch"))
@@ -408,43 +537,19 @@ function renderList(body) {
       return !(state.selected && itemsByFile[key].some(function (item) { return item.name === state.selected; }));
     });
   }
-  var anyFileOpen = foldableFileKeys().some(function (key) { return !state.collapsedFiles[key]; });
-  var foldLabel = state.explorerCollapsed ? t("ui.renderList.showExplorer") : t("ui.renderList.hideExplorer");
-  var foldToggle = explorerActionButton(state.explorerCollapsed ? "sidebarOpen" : "sidebarClose", foldLabel + " (Ctrl+B)", function () {
-    setExplorerCollapsed(!state.explorerCollapsed);
-  }, false);
-  foldToggle.classList.add("explorer-collapse-toggle");
-  foldToggle.setAttribute("aria-expanded", String(!state.explorerCollapsed));
-  foldToggle.setAttribute("aria-controls", "list");
-  foldToggle.setAttribute("aria-keyshortcuts", "Control+B Meta+B");
-  foldToggle.setAttribute("aria-label", foldLabel);
-  // One button folds or unfolds every file, whichever is next; unfolding also reopens collapsed folders.
-  var foldAll = explorerActionButton(anyFileOpen ? "collapse" : "expand",
-    anyFileOpen ? t("ui.renderList.collapseAllFiles") : t("ui.renderList.expandAllFiles"), function () {
-      var foldNow = foldableFileKeys().some(function (key) { return !state.collapsedFiles[key]; });
-      if (foldNow) foldableFileKeys().forEach(function (key) { state.collapsedFiles[key] = true; });
+  // One action folds or unfolds every file, whichever is next; unfolding also reopens collapsed folders.
+  listFolding = {
+    next: function () {
+      if (foldableFileKeys().some(function (key) { return !state.collapsedFiles[key]; })) return "collapse";
+      return fileKeys.concat(folderKeys).some(function (key) { return state.collapsedFiles[key]; }) ? "expand" : null;
+    },
+    press: function () {
+      if (listFolding.next() === "collapse") foldableFileKeys().forEach(function (key) { state.collapsedFiles[key] = true; });
       else fileKeys.concat(folderKeys).forEach(function (key) { delete state.collapsedFiles[key]; });
       renderList(state.listBody);
-    }, false);
-  foldAll.classList.add("explorer-fold-all");
-  if (!fileKeys.length && !folderKeys.length) foldAll = null; // every file is a one-definition row: nothing to fold
-  // New YAML files are created in the kind's own folder; its button lives in the header now that that folder is not
-  // drawn as a row of its own (it only repeated the section the rail already shows).
-  var addFileButton = null;
-  if (state.canEdit && !state.helpOpen) {
-    addFileButton = explorerActionButton("fileAdd", t("ui.renderList.addYamlFile", { path: state.kind }), openCreateFileDialog, false);
-    addFileButton.classList.add("explorer-header-add");
-  }
-  list.appendChild(el("li", { class: "explorer-header" }, [
-    el("span", { class: "explorer-heading", id: "explorer-breadcrumb" }),
-    el("div", { class: "explorer-header-actions" }, [
-      foldToggle,
-      foldAll,
-      explorerActionButton("download", t("ui.export.all"), function () { openExportDialog({ scope: "all", kind: "both" }); }, false),
-      state.canEdit ? explorerActionButton("upload", t("ui.import.open"), function () { openImportDialog(); }, false) : null,
-      addFileButton
-    ])
-  ]));
+    }
+  };
+  syncListFold();
 
   function folderCount(folder) {
     var count = 0;
@@ -570,52 +675,6 @@ function renderList(body) {
   topFolders.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (folder) { appendFolder(folder, list); });
   topFiles.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) { appendFile(file, list); });
   list.scrollTop = previousScrollTop;
-  updateExplorerBreadcrumb();
-}
-
-// M19b: the Explorer header names where you are instead of saying the static, kind-less "Explorer" it used to.
-// Kind, then any real sub-folders (the single folder matching the kind's own root — see renderList's ensureFile —
-// is skipped, since showing "Commands / commands" would just repeat the rail section you're already on), the open
-// file and the selected definition. Plain text, not links: this is current-location context, not new navigation.
-function explorerBreadcrumbSegments() {
-  var segments = [t(state.kind === "triggers" ? "nav.triggers" : "nav.commands")];
-  var item = openDefinitionItem();
-  var filePath = item && typeof item.file === "string" ? item.file : (!state.selected && state.targetFileName ? state.targetFileName : null);
-  var fileName = null;
-  if (filePath) {
-    var parts = filePath.replace(/\\/g, "/").split("/").filter(function (part) { return !!part && part !== "."; });
-    fileName = parts.pop();
-    if (parts[0] === state.kind) parts.shift();
-    parts.forEach(function (part) { segments.push(part); });
-    if (fileName) segments.push(fileName);
-  }
-  // M36: the definition is always named, also when its file has the same name ("test.yml / test"): leaving it out
-  // made the header read as if the file itself were open
-  if (state.selected) segments.push(state.selected);
-  return segments;
-}
-
-// Called after a full Explorer rebuild (renderList) and from markSelected, which updates selection without one
-// (choosing a definition only marks its row for performance — see the comment above foldableFileKeys).
-function updateExplorerBreadcrumb() {
-  var host = document.getElementById("explorer-breadcrumb");
-  if (!host) return;
-  // The section name itself is already in the rail and the top bar, so it is not repeated here; with nothing open the
-  // header shows the definition count instead.
-  var segments = explorerBreadcrumbSegments().slice(1);
-  if (!segments.length) {
-    var count = document.getElementById("count");
-    segments = [count && count.textContent ? count.textContent : t(state.kind === "triggers" ? "nav.triggers" : "nav.commands")];
-  }
-  host.textContent = "";
-  host.title = segments.join(" / ");
-  segments.forEach(function (segment, index) {
-    if (index > 0) host.appendChild(el("span", { class: "explorer-breadcrumb-sep", "aria-hidden": "true", text: "/" }));
-    host.appendChild(el("span", {
-      class: "explorer-breadcrumb-seg" + (index === segments.length - 1 ? " explorer-breadcrumb-current" : ""),
-      text: segment
-    }));
-  });
 }
 
 // The open definition as the list knows it, or the draft when it is new and not in the list yet.
@@ -709,7 +768,7 @@ function markSelected() {
   Array.prototype.forEach.call(document.querySelectorAll("#list .explorer-file-toggle"), function (toggle) {
     toggle.classList.toggle("target-selected", isMarkedTargetFile(toggle.dataset.file, toggle.getAttribute("aria-expanded") === "false"));
   });
-  updateExplorerBreadcrumb();
+  syncListFold(); // the file of the open definition is not folded
   syncDetailScreen();
 }
 
@@ -750,11 +809,9 @@ function revealInList(name) {
   var list = document.getElementById("list");
   var row = Array.prototype.filter.call(list.querySelectorAll(".row"), function (one) { return one.dataset.name === name; })[0];
   if (!row) return null;
-  var header = list.querySelector(".explorer-header");
-  var headerHeight = header ? header.offsetHeight : 0;
   var listRect = list.getBoundingClientRect();
   var rowRect = row.getBoundingClientRect();
-  if (rowRect.top < listRect.top + headerHeight) list.scrollTop -= (listRect.top + headerHeight - rowRect.top) + 8;
+  if (rowRect.top < listRect.top) list.scrollTop -= (listRect.top - rowRect.top) + 8;
   else if (rowRect.bottom > listRect.bottom) list.scrollTop += (rowRect.bottom - listRect.bottom) + 8;
   return row;
 }

@@ -41,7 +41,7 @@ import java.util.stream.Stream;
  */
 public final class PresetService {
    public static final String FOLDER = "presets";
-   public static final int MAX_OWN = 100;
+   public static final int MAX_OWN = 1_000;
    private static final Pattern OWN_FILE = Pattern.compile("([A-Za-z0-9_-]{1,64})\\.(?i:yml|yaml)");
    /** Names Windows keeps for devices, with any ending. */
    private static final Pattern DEVICE = Pattern.compile("con|prn|aux|nul|com\\d|lpt\\d");
@@ -160,7 +160,7 @@ public final class PresetService {
       for (Path path : this.ownFiles()) {
          String id = path.getFileName().toString().replaceFirst("\\.[^.]+$", "");
          try {
-            if (Files.size(path) > PresetFile.MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", PresetFile.MAX_BYTES / 1024);
+            if (Files.size(path) > PresetFile.MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", FileSize.MAX_MB);
             out.add(this.preset(id, true, "", PresetFile.read(Files.readAllBytes(path), path.getFileName().toString())));
          } catch (Text.Refusal refusal) {
             out.add(new Preset(id, true, "", null, "", List.of(), false, refusal.text()));
@@ -530,7 +530,7 @@ public final class PresetService {
       requireEdit(actor);
       Path path = this.ownFile(id);
       try {
-         if (Files.size(path) > PresetFile.MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", PresetFile.MAX_BYTES / 1024);
+         if (Files.size(path) > PresetFile.MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", FileSize.MAX_MB);
          return Files.readAllBytes(path);
       } catch (IOException e) {
          throw refusal("diag.export.unreadableFile", "file", FOLDER + "/" + path.getFileName());

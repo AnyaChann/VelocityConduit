@@ -112,7 +112,10 @@ async function run(id, port) {
       facts.servers.sort(function (a, b) { return b.players - a.players || (a.name < b.name ? -1 : 1); });
       return { facts: facts, tiles: [facts.players, facts.commands.on, facts.triggers.on, facts.runs.total].map(formatNumber),
         servers: facts.servers.slice(0, few).map(function (one) { return [one.name, formatNumber(one.players), Math.round(one.players / Math.max(1, facts.servers[0].players) * 1000) / 10]; }),
-        ran: facts.runs.triggers.slice(0, 8).map(function (one) { return [one.name, formatNumber(one.runs), new Date(one.last).toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" })]; }) };
+        ran: facts.runs.triggers.slice(0, 8).map(function (one) {
+          var last = new Date(one.last), today = last.toDateString() === new Date().toDateString(); // shortly after midnight some of them ran yesterday
+          return [one.name, formatNumber(one.runs), today ? last.toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" }) : last.toLocaleDateString(dateLocale(), { day: "numeric", month: "numeric" })];
+        }) };
     });
   }
   // what a person would see as broken, and what the accessibility rules find

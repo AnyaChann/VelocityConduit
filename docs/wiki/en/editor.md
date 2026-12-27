@@ -1,14 +1,17 @@
 # Commands and Triggers
 
-The **Commands** and **Triggers** tabs share one layout: the Explorer with your files on the left, the page of the selected definition on the right.
+The **Commands** and **Triggers** tabs share one layout: the list of your files on the left, the page of the selected definition on the right.
 
 On a phone or in a narrow window (up to 820 px) the list and the page are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens the buttons that move, copy and remove an action, a step or a subcommand are in the **⋯** menu at the end of its row.
 
-## Explorer
+## The list
 
-- Definitions are grouped by YAML file. The search box (press `/`) filters by name, type, summary or file; a type is found by its name on the page or by its id in the YAML.
-- **Add**, beside the search box, starts a command or a trigger from a [preset](#presets) or from nothing.
-- The buttons above the list hide the Explorer, fold all files, export everything, import YAML and add a YAML file.
+- Definitions are grouped by YAML file. At the bottom of the list stands how many there are, or how many a search found.
+- **Preset**, first in the row over the list, starts a command or a trigger from a [preset](#presets) or from nothing.
+- **New file**, **Import** and **Export** beside it create a YAML file, import YAML and export everything. In a narrow list they are icons without a name; on a very small screen a **⋮** menu holds them.
+- The magnifier after them, or the `/` key, opens the search. It filters by name, type, summary or file; a type is found by its name on the page or by its id in the YAML. **Esc** clears what you typed, and then closes the search.
+- The button at the end of the row folds or unfolds all files.
+- The small tab on the edge of the list hides it, and so does **Ctrl+B**. Press Ctrl+B again, or click the narrow strip that is left, to bring it back.
 - On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file, opens its backups and saves the whole file as a preset.
 - To rename or delete **one definition**, select it and use the **⋯** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
 - The tag on a file says where the file comes from: **Weditor** (made in this editor), **default** (the file that comes with the plugin) or **by hand** (written outside the editor). All three are edited the same way. Renaming a default or hand-written file asks you to confirm first. Deleting one also needs a one-time command in the proxy console, and a deleted default file is not made again.
@@ -20,7 +23,7 @@ A preset is a ready-made command, trigger or group of them that asks a few quest
 
 ### Add from a preset
 
-1. Choose a preset. **What do you want to do?** has the six that most people begin with: it is on the [Overview](#overview) of a new server and, on a wide screen, beside the list while nothing is open. **Add** has all of them: search by name, or pick a group. **Blank command** and **Blank trigger** start from nothing instead.
+1. Choose a preset. **What do you want to do?** has the six that most people begin with: it is on the [Overview](#overview) of a new server and, on a wide screen, beside the list while nothing is open. **Preset** over the list has all of them: search by name, or pick a group. **Blank command** and **Blank trigger** start from nothing instead.
 2. Give it a **name** and answer the questions. For a single command the name is what players type; a server shortcut is called like the server you choose, until you type another name. When a preset makes several definitions, the name goes in front of each one: `tour` gives `tour-start`, `tour-rules` and so on.
 3. Look at the result beside the form: a **Preview**, the **YAML**, and the files that will be written.
 4. Press **Save**. A panel says what happens from now on: who can type the command, or when the trigger runs next. **Change more** opens what you made.
@@ -38,8 +41,8 @@ Any command or trigger can become a preset, in any file, whoever wrote it. Choos
 
 1. **Preset name**: it must differ from your other presets and from the built-in ones. Capitals, accents and spaces make no difference. You can replace one of your own.
 2. **What goes in**: the definition and the triggers it starts. Untick what you do not want.
-3. **What to ask each time**: the servers, permissions, times and texts that were found. Tick those that change from one use to the next (12 at most) and write the question for each. The rest stays as it is now.
-4. Press **Save preset**. It is under **Your presets** the next time you press **Add**.
+3. **What to ask each time**: the servers, permissions, times and texts that were found. Tick those that change from one use to the next (50 at most) and write the question for each. The rest stays as it is now.
+4. Press **Save preset**. It is under **Your presets** the next time you press **Preset**.
 
 A preset leaves out the aliases of a command, because two commands cannot share one. Saving a preset does not change the definition it was made from.
 
@@ -201,7 +204,7 @@ The **Recent runs** tab of a trigger shows what happened to it lately, newest fi
 
 A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
-It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 5,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. From chat or the console, `/velocityconduit history` shows the same.
+It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 20,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. From chat or the console, `/velocityconduit history` shows the same.
 
 ## Overview
 
@@ -231,7 +234,7 @@ The book button in the top bar, or **F1**, opens the Wiki in a window over Wedit
 
 ## Export and import
 
-Definitions, files and whole sets move between servers as YAML: **Export** is in the **⋯** menu of a definition and of a file, **Export everything as a bundle** and **Import YAML** are above the list. See [Export and import](import-export).
+Definitions, files and whole sets move between servers as YAML: **Export** is in the **⋯** menu of a definition and of a file. Over the list, **Export** takes everything as one bundle, and **Import** takes YAML in. See [Export and import](import-export).
 
 ## Recovered text
 

@@ -413,7 +413,7 @@ public final class ActionTypeRegistry {
          .withExample("- type: run_trigger\n  trigger: show-rules"));
       builder.add(new Type("run_random", EnumSet.of(Scope.TRIGGER),
          List.of(
-            Field.required("triggers", "2 to 20 trigger names; one of them is started").of(FieldKind.STRING_LIST).inSummary("-> one of "),
+            Field.required("triggers", "two or more trigger names; one of them is started").of(FieldKind.STRING_LIST).inSummary("-> one of "),
             Field.optional("weights", "one whole number per trigger: how likely each is (default: all equal)").of(FieldKind.STRING_LIST)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseRunRandom(fields, at, problems)).withPreview("trigger", false)

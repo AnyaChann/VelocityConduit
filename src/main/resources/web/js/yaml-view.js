@@ -4,20 +4,35 @@
 // looked at and again whenever the draft changed. Who may edit can type it anew here: the text goes into the draft, as an edit of
 // the form does, and the server says which line it cannot take. Nothing is saved from here.
 
-// YAML in lines: [{text, inBlock, parts}], its keys and comments marked. The text inside a block ("message: |") is no YAML,
-// whatever it looks like.
-function yamlMarks(text) {
-  var block = -1;
-  return text.split("\n").map(function (line) {
-    var indent = /^ */.exec(line)[0].length;
-    if (block >= 0 && (indent > block || !line.trim())) return { id: "b" + line, parts: [line] };
-    block = -1;
-    if (/^\s*#/.test(line)) return { id: "l" + line, parts: [["yaml-note", line]] };
+// One line of YAML, its key or comment marked. The text inside a block ("message: |") is no YAML, whatever it looks like:
+// `block` is the indentation of the key whose block the line may be in, else -1; `after` is the same for the next line.
+function yamlMark(line, block) {
+  var indent = /^ */.exec(line)[0].length;
+  if (block >= 0 && (indent > block || !line.trim())) return { line: line, block: block, after: block, parts: [line] };
+  var after = -1, parts;
+  if (/^\s*#/.test(line)) parts = [["yaml-note", line]];
+  else {
     var found = /^(\s*(?:- +)*)("[^"]*"|'[^']*'|[^\s:#"'\[{&*!|>%@`-][^:#]*|-[^\s:#][^:#]*)(:)(?= |$)(.*)$/.exec(line);
     var rest = found ? found[4] : line;
-    if (/(^|\s)[|>][+\-\d]*\s*(#.*)?$/.test(rest)) block = found ? found[1].length : indent;
-    return { id: "l" + line, parts: found ? [found[1], ["yaml-key", found[2]], ":" + rest] : [line] };
-  });
+    if (/(^|\s)[|>][+\-\d]*\s*(#.*)?$/.test(rest)) after = found ? found[1].length : indent;
+    parts = found ? [found[1], ["yaml-key", found[2]], ":" + rest] : [line];
+  }
+  return { line: line, block: block, after: after, parts: parts };
+}
+
+// The lines of a text. `old` are those of the text before it: what is as it was is taken from there, so a letter typed into
+// a very long definition costs only its own line.
+function yamlMarks(text, old) {
+  var lines = text.split("\n"), marks = [], from = 0, end = 0;
+  old = old || [];
+  while (from < lines.length && from < old.length && lines[from] === old[from].line) marks.push(old[from++]);
+  while (end < lines.length - from && end < old.length - from && lines[lines.length - 1 - end] === old[old.length - 1 - end].line) end++;
+  for (var at = from; at < lines.length; at++) {
+    var block = at > 0 ? marks[at - 1].after : -1, was = at >= lines.length - end ? old[at - lines.length + old.length] : null;
+    if (was && was.block === block) return marks.concat(old.slice(at - lines.length + old.length));
+    marks.push(yamlMark(lines[at], block));
+  }
+  return marks;
 }
 
 function yamlParts(mark, end) {
@@ -30,7 +45,7 @@ function yamlParts(mark, end) {
 
 function yamlBox(id, text) {
   var marks = yamlMarks(String(text).replace(/\n$/, "")), nodes = [];
-  marks.forEach(function (mark, at) { nodes = nodes.concat(yamlParts(mark, at < marks.length - 1 ? "\n" : "")); });
+  marks.forEach(function (mark, at) { yamlParts(mark, at < marks.length - 1 ? "\n" : "").forEach(function (node) { nodes.push(node); }); });
   return el("pre", { class: "yaml-view mono", id: id, tabindex: "0", role: "region", "aria-label": t("ui.detailTabs.yaml") }, nodes);
 }
 
@@ -129,9 +144,9 @@ function drawYamlEditor(panel) {
 
   // Only the lines that changed are drawn anew: a long definition stays quick to type in.
   function draw() {
-    var marks = yamlMarks(area.value), from = 0, end = 0;
-    while (from < marks.length && from < drawn.length && marks[from].id === drawn[from].id) from++;
-    while (end < marks.length - from && end < drawn.length - from && marks[marks.length - 1 - end].id === drawn[drawn.length - 1 - end].id) end++;
+    var marks = yamlMarks(area.value, drawn), from = 0, end = 0;
+    while (from < marks.length && from < drawn.length && marks[from] === drawn[from]) from++;
+    while (end < marks.length - from && end < drawn.length - from && marks[marks.length - 1 - end] === drawn[drawn.length - 1 - end]) end++;
     var after = paint.children[drawn.length - end] || null;
     for (var gone = from; gone < drawn.length - end; gone++) paint.removeChild(paint.children[from]);
     var fresh = document.createDocumentFragment();

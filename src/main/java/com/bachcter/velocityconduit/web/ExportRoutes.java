@@ -62,7 +62,7 @@ final class ExportRoutes {
             if (list != null && !list.isBlank()) {
                include = new LinkedHashSet<>();
                for (String item : list.split(",")) {
-                  if (!item.isBlank() && include.size() < 100) include.add(item.trim());
+                  if (!item.isBlank() && include.size() < ExportService.MAX_CHAIN_MEMBERS) include.add(item.trim());
                }
             }
             request = ExportService.Request.chain(query.get("name"), ExportService.Direction.parse(query.get("direction")), include);

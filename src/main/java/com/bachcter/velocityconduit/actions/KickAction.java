@@ -38,7 +38,7 @@ public final class KickAction implements OutcomeAction {
          return CompletableFuture.completedFuture(ActionOutcome.failure(Text.of("runtime.kick.noPlayer")));
       }
 
-      Component reason = this.message == null ? Component.translatable(DEFAULT_KEY) : context.format(this.message, this.parameters);
+      Component reason = this.message == null ? Component.translatable(DEFAULT_KEY) : context.shown(this.message, this.parameters);
       player.disconnect(reason);
       return CompletableFuture.completedFuture(ActionOutcome.success());
    }

@@ -100,7 +100,7 @@ public final class M32cCheck {
    private static final ActionSequence.Scheduler QUEUED = (delay, task) -> QUEUE.add(task);
 
    private static void drain() {
-      for (int guard = 0; !QUEUE.isEmpty() && guard < 1000; guard++) {
+      for (int guard = 0; !QUEUE.isEmpty() && guard < 100_000; guard++) {
          QUEUE.poll().run();
       }
    }
@@ -182,8 +182,8 @@ public final class M32cCheck {
          "an event needs its example");
       check(throwsWith(() -> quests.event("half").example("x").register(), IllegalArgumentException.class, "needs its text"),
          "an event needs its label and sentence");
-      check(throwsWith(() -> quests.event("many").values("a", "b", "c", "d", "e", "f", "g", "h", "i"), IllegalArgumentException.class, "at most 8"),
-         "an event fills at most 8 values");
+      check(throwsWith(() -> quests.event("many").values(java.util.stream.IntStream.rangeClosed(0, 32).mapToObj(index -> "v" + index).toArray(String[]::new)), IllegalArgumentException.class, "at most 32"),
+         "an event fills at most 32 values");
       check(throwsWith(() -> quests.event("odd").values("Bad"), IllegalArgumentException.class, "not a value name"), "a value name is checked too");
       check(throwsWith(() -> service.registrar(reserved), IllegalArgumentException.class, "belongs to one of VelocityConduit's own integrations"),
          "a plugin whose namespace is a built-in integration's cannot use the API");
@@ -219,7 +219,7 @@ public final class M32cCheck {
       AtomicBoolean boom = new AtomicBoolean(false);
       quests.placeholder("level", (context, argument) -> String.valueOf(levels.getOrDefault(context.playerId().orElse(null), 0)))
          .shown("The player's quest level.").example("message: \"Level %quests_plus_level%\"").register();
-      quests.placeholder("tag", (context, argument) -> "<red>" + argument + "&c" + "x".repeat(300))
+      quests.placeholder("tag", (context, argument) -> "<red>" + argument + "&c" + "x".repeat(1_100))
          .withArgument().shown("A tag.").example("message: \"%quests_plus_tag:gold%\"").register();
       quests.placeholder("slow", (context, argument) -> {
          nanos.addAndGet(60_000_000L);
@@ -246,20 +246,20 @@ public final class M32cCheck {
          bulk.placeholder("p" + index, (context, argument) -> "").shown("x").example("message: \"%limits_p" + index + "%\"").register();
       }
 
-      check(throwsWith(() -> bulk.placeholder("one_more", (context, argument) -> "").shown("x").example("x").register(), IllegalArgumentException.class, "at most 32"),
-         "a plugin declares at most 32 placeholders");
+      check(throwsWith(() -> bulk.placeholder("one_more", (context, argument) -> "").shown("x").example("x").register(), IllegalArgumentException.class, "at most 500"),
+         "a plugin declares at most 500 placeholders");
       for (int index = 0; index < ConduitRegistrar.MAX_CONDITIONS; index++) {
          bulk.condition("c" + index, ConditionValue.TEXT, (context, value) -> true).labels("is", "is not").shown("x").example("conditions:\n  - limits_c" + index + ": x").register();
       }
 
       check(throwsWith(() -> bulk.condition("one_more", ConditionValue.TEXT, (context, value) -> true).labels("a", "b").shown("x").example("x").register(),
-         IllegalArgumentException.class, "at most 16"), "a plugin declares at most 16 conditions");
+         IllegalArgumentException.class, "at most 100"), "a plugin declares at most 100 conditions");
       for (int index = 0; index < ConduitRegistrar.MAX_EVENTS; index++) {
          bulk.event("e" + index).shown("E", "An event.").example("e:\n  on: limits_e" + index + "\n  actions:\n    - type: message\n      message: x").register();
       }
 
-      check(throwsWith(() -> bulk.event("one_more").shown("E", "x").example("x").register(), IllegalArgumentException.class, "at most 16"),
-         "a plugin declares at most 16 events");
+      check(throwsWith(() -> bulk.event("one_more").shown("E", "x").example("x").register(), IllegalArgumentException.class, "at most 100"),
+         "a plugin declares at most 100 events");
 
       // a second plugin whose namespace is a prefix of the first's: its placeholder plus_level is quests_plus_level too
       ConduitRegistrar clashing = service.registrar(clash);
@@ -396,8 +396,8 @@ public final class M32cCheck {
          "firing hands the event to the scheduler");
       drain();
       check(heard.contains("Done <b>dragon</b> for 100 &6coins at level 3"), "its triggers run with its values and the plugin's placeholder, as plain text " + heard);
-      check(heard.stream().anyMatch(line -> line.startsWith("Tag <red>gold&cxxx") && line.length() == "Tag ".length() + 256),
-         "a placeholder with an argument; its value is plain text cut to 256 characters");
+      check(heard.stream().anyMatch(line -> line.startsWith("Tag <red>gold&cxxx") && line.length() == "Tag ".length() + 1_000),
+         "a placeholder with an argument; its value is plain text cut to 1,000 characters");
       RunHistory.Entry ran = latest(runtime, "quest-done");
       check(ran != null && ran.outcome() == RunHistory.Outcome.RAN && "quests_plus_quest_done".equals(ran.event()), "the history names the event by its id");
       RunHistory.Entry party = latest(runtime, "party");
@@ -422,7 +422,7 @@ public final class M32cCheck {
       check(info.events().equals(List.of("quests_plus_quest_done")), "the API lists the trigger's event by its id");
 
       check(throwsWith(() -> questDone.fire(alex, Map.of("level", "1")), IllegalArgumentException.class, "is not a value of")
-         && throwsWith(() -> questDone.fire(alex, Map.of("quest", "x".repeat(257))), IllegalArgumentException.class, "longer than 256")
+         && throwsWith(() -> questDone.fire(alex, Map.of("quest", "x".repeat(1_001))), IllegalArgumentException.class, "longer than 1000")
          && throwsWith(() -> questDone.fire(Map.of()), IllegalArgumentException.class, "runs for a player")
          && throwsWith(() -> season.fire(alex, Map.of()), IllegalArgumentException.class, "runs for the proxy"),
          "an undeclared value, one too long and the wrong kind of firing are refused");
@@ -443,7 +443,7 @@ public final class M32cCheck {
       }
 
       drain();
-      check(accepted == ConduitEvent.MAX_FIRES_PER_SECOND, "a plugin fires at most 50 events a second (" + accepted + ")");
+      check(accepted == ConduitEvent.MAX_FIRES_PER_SECOND, "a plugin fires at most 5,000 events a second (" + accepted + ")");
       now.addAndGet(1000);
       check(questDone.fire(alex, Map.of()), "and again the next second");
       drain();

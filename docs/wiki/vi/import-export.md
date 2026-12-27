@@ -6,7 +6,7 @@ Hai chức năng Xuất và Nhập chỉ tác động đến các file Lệnh v�
 
 ## Xuất
 
-**Xuất** trong menu **⋯** của một định nghĩa tải định nghĩa đó về dưới dạng YAML (kèm các chú thích) hoặc sao chép nội dung. Với trigger, **Xuất kèm chuỗi…** lấy thêm các trigger mà nó khởi động (hoặc các trigger khởi động nó); bạn có thể bỏ chọn những trigger không cần. **Xuất** trong menu **⋯** của một file tải xuống đúng nội dung đang được lưu. Nút **Xuất tất cả thành một gói** phía trên danh sách tạo một file `.zip`, bên trong có manifest `vc-export.yml` và mã checksum để kiểm tra tính toàn vẹn của từng file.
+**Xuất** trong menu **⋯** của một định nghĩa tải định nghĩa đó về dưới dạng YAML (kèm các chú thích) hoặc sao chép nội dung. Với trigger, **Xuất kèm chuỗi…** lấy thêm các trigger mà nó khởi động (hoặc các trigger khởi động nó); bạn có thể bỏ chọn những trigger không cần. **Xuất** trong menu **⋯** của một file tải xuống đúng nội dung đang được lưu. Nút **Xuất** phía trên danh sách lấy tất cả thành một gói: một file `.zip`, bên trong có manifest `vc-export.yml` và mã checksum để kiểm tra tính toàn vẹn của từng file.
 
 Chức năng xuất chỉ đọc những gì **đã lưu**. Các thay đổi trong bản nháp đang mở không được đưa vào, và hộp thoại có ghi rõ điều này. Định nghĩa có hành động console hoặc backend sẽ được đánh dấu: bạn vẫn xuất được, nhưng muốn nhập nó ở máy chủ khác thì người nhập cần quyền đặc quyền.
 
@@ -14,7 +14,7 @@ Trong chat hoặc console, lệnh `/velocityconduit editor export definition|fil
 
 ## Nhập
 
-Nút **Nhập YAML** phía trên danh sách cần quyền chỉnh sửa. Nó nhận một file `.yml`, nội dung YAML được dán vào, hoặc một file `.zip` đã xuất trước đó. ([File mẫu](#chia-se-va-nhap-mau) được nhận ra và xử lý riêng.) Nhấn **Tiếp tục** để xem kế hoạch nhập, trong đó mỗi định nghĩa có một trạng thái. Lúc này chưa có gì được ghi.
+Nút **Nhập** phía trên danh sách cần quyền chỉnh sửa. Nó nhận một file `.yml`, nội dung YAML được dán vào, hoặc một file `.zip` đã xuất trước đó. ([File mẫu](#chia-se-va-nhap-mau) được nhận ra và xử lý riêng.) Nhấn **Tiếp tục** để xem kế hoạch nhập, trong đó mỗi định nghĩa có một trạng thái. Lúc này chưa có gì được ghi.
 
 | Trạng thái | Ý nghĩa | Cách xử lý |
 |---|---|---|
@@ -30,13 +30,13 @@ Sau khi bạn chọn các mục cần nhập, plugin kiểm tra toàn bộ kết
 
 Kế hoạch có hành động console hoặc backend không được áp dụng từ trình duyệt. Khi đó nút **Lấy mã console** thay cho **Áp dụng** và hiện một lệnh dùng một lần, `/velocityconduit weditor import <mã> confirm`, để chạy trong console của proxy hoặc trong chat. Người chạy lệnh cần quyền đặc quyền.
 
-Giới hạn: 512 KiB cho mỗi nội dung YAML; 2 MiB cho mỗi file zip (tối đa 400 mục, mỗi mục 1 MiB, tổng 8 MiB sau khi giải nén); tối đa 200 định nghĩa, mỗi định nghĩa tối đa 64 KiB. Plugin sẽ từ chối toàn bộ file ZIP nếu phát hiện nội dung nguy hiểm, chẳng hạn đường dẫn file cố ghi ra ngoài thư mục đích (path traversal), ZIP bomb, văn bản UTF-8 không hợp lệ hoặc ký tự điều khiển.
+Giới hạn: 3 MB cho mỗi nội dung YAML; 8 MB cho mỗi file zip (tối đa 5.000 mục, mỗi mục 3 MB, tổng 16 MB sau khi giải nén nếu proxy có 512 MB bộ nhớ, nhiều bộ nhớ hơn thì tới 32 MB); tối đa 5.000 định nghĩa. Nội dung vượt quá sức chứa của một file được chia ra nhiều file. Plugin sẽ từ chối toàn bộ file ZIP nếu phát hiện nội dung nguy hiểm, chẳng hạn đường dẫn file cố ghi ra ngoài thư mục đích (path traversal), ZIP bomb, văn bản UTF-8 không hợp lệ hoặc ký tự điều khiển.
 
 Trong chat hoặc console, hãy đặt file vào `plugins/velocityconduit/imports/` rồi chạy `/velocityconduit editor import <file>`, sau đó dùng `editor import show [n]`, `resolve <n> skip|import|replace|rename [tên]`, `review` và `confirm <token>` (hoặc `cancel`). Các mục được đánh số từ 1. Plugin chỉ đọc file thường nằm trực tiếp trong `imports/`; liên kết tượng trưng (symlink) bị từ chối. Việc tải file lên từ trình duyệt không có lệnh tương đương trong chat.
 
 ## File mẫu
 
-[Mẫu](editor#mau) của riêng bạn là các file trong `plugins/velocityconduit/presets/`, tối đa 100 file, mỗi file một mẫu. Plugin đọc chúng khi có người xem danh sách mẫu, nên file bạn đặt vào đó xuất hiện mà không cần tải lại. Thư mục này không bao giờ được nạp như lệnh hay trigger. File không dùng được sẽ hiện trong danh sách kèm lý do và không ảnh hưởng đến gì khác.
+[Mẫu](editor#mau) của riêng bạn là các file trong `plugins/velocityconduit/presets/`, tối đa 1.000 file, mỗi file một mẫu. Plugin đọc chúng khi có người xem danh sách mẫu, nên file bạn đặt vào đó xuất hiện mà không cần tải lại. Thư mục này không bao giờ được nạp như lệnh hay trigger. File không dùng được sẽ hiện trong danh sách kèm lý do và không ảnh hưởng đến gì khác.
 
 ### Viết một mẫu
 
@@ -89,7 +89,7 @@ Khi dùng với tên `event`, mẫu tạo ra lệnh `/event-join` và trigger `e
 | `description` | một dòng nói mẫu làm gì, tối đa 200 ký tự |
 | `base` | tên được gợi ý cho những gì mẫu tạo ra. Nếu ghi dấu của một câu hỏi loại `server`, ví dụ `${server}`, thì đó là tên server được chọn. Nếu không có `base`: tên của chính định nghĩa đó, hoặc tên file khi có nhiều định nghĩa |
 | `needs` | id của các [tích hợp](integrations) mà mẫu sử dụng, ví dụ `[luckperms]` |
-| `inputs` | các câu hỏi, theo id: chữ thường không dấu, chữ số và `_`. Tối đa 12; không dùng được `name` và `enabled` |
+| `inputs` | các câu hỏi, theo id: chữ thường không dấu, chữ số và `_`. Tối đa 50; không dùng được `name` và `enabled` |
 
 Mỗi câu hỏi có một `type`, và có thể có `label` (chính câu hỏi), một dòng `help` và một `default`:
 
@@ -108,11 +108,11 @@ Mỗi câu hỏi có một `type`, và có thể có `label` (chính câu hỏi)
 - Dấu có thể nằm trong mọi giá trị của một định nghĩa, trừ `type`. Dấu không được nằm trong tên khoá, và ở phần đầu chỉ `base` có thể là một dấu. Câu trả lời chỉ điền vào một giá trị: nó không bao giờ thêm được một dòng, một hành động hay một thiết lập.
 - Tên mà các định nghĩa dùng để gọi nhau (`then`, `run_trigger`, `run_random`) đổi theo tên mới, nên có thể thêm một chuỗi hai lần mà hai bản không đụng nhau.
 - Đừng ghi `enabled`: người dùng mẫu sẽ quyết định.
-- Giới hạn: 256 KB và 50 định nghĩa trong một mẫu.
+- Giới hạn: 3 MB và 500 định nghĩa trong một mẫu.
 
 ### Chia sẻ và nhập mẫu
 
-**Tải xuống**, trong menu **⋯** của một mẫu của bạn, cho bạn file của mẫu đó. Để nhận một mẫu, hãy thả file vào **Nhập YAML** hoặc đặt nó vào thư mục `presets`. Chức năng nhập nhận ra đó là một mẫu và hỏi: **Giữ làm mẫu**, hoặc **Dùng ngay** mà không giữ lại. Nếu đã có mẫu trùng tên, mẫu đó không bị ghi đè, trừ khi bạn chọn thay mẫu của chính mình.
+**Tải xuống**, trong menu **⋯** của một mẫu của bạn, cho bạn file của mẫu đó. Để nhận một mẫu, hãy thả file vào cửa sổ **Nhập** hoặc đặt nó vào thư mục `presets`. Chức năng nhập nhận ra đó là một mẫu và hỏi: **Giữ làm mẫu**, hoặc **Dùng ngay** mà không giữ lại. Nếu đã có mẫu trùng tên, mẫu đó không bị ghi đè, trừ khi bạn chọn thay mẫu của chính mình.
 
 Trong chat hoặc console, hãy đặt file vào `plugins/velocityconduit/imports/` rồi chạy `/velocityconduit editor presets keep <file>`. Mẫu được giữ lại sẽ được ghi mới, nên các chú thích trong file bị mất; file do bạn tự đặt vào thư mục thì giữ nguyên như bạn đã viết.
 
@@ -120,5 +120,5 @@ Trong chat hoặc console, hãy đặt file vào `plugins/velocityconduit/import
 
 ## Liên quan
 
-- [Lệnh và Trigger](editor): Explorer, nơi có các nút và menu xuất, nhập.
+- [Lệnh và Trigger](editor): danh sách, nơi có các nút và menu xuất, nhập.
 - [Sao lưu và khôi phục](backups): mỗi file bị thay thế đều được sao lưu trước khi lần nhập ghi vào nó.

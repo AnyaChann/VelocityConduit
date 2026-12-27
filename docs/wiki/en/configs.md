@@ -9,10 +9,10 @@ The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`
 | Default language | `language.default` | a language the plugin has: `en`, `vi`, or one you added | `en` |
 | Follow the player's client language | `language.follow-client` | on or off | on |
 | Player-state pruning | `state.prune-after` | `off`, or a duration of at least `1d` | `off` |
-| Maximum chain depth | `chain.max-depth` | 1–32 | 8 |
-| Maximum runs per chain | `chain.max-runs` | 1–500 | 32 |
-| Chain retries | `chain.retries` | 0–10 | 3 |
-| Retry delay | `chain.retry-delay` | 100ms–5m | 1s |
+| Maximum chain depth | `chain.max-depth` | 1–1000 | 100 |
+| Maximum runs per chain | `chain.max-runs` | 1–100000 | 100 |
+| Chain retries | `chain.retries` | 0–100 | 3 |
+| Retry delay | `chain.retry-delay` | 100ms–1h | 1s |
 | Backups per file | `editor.backups.max-per-file` | 1–100 (zero is not allowed) | 20 |
 
 Each field shows its description, the current value, the default and the allowed range. A key that is absent from the file uses its default; the tab says so instead of pretending the default is written in the file.

@@ -43,7 +43,8 @@ nav:
 search:
   label: "Tìm định nghĩa"
   shortcut: "Nhấn / để tìm kiếm"
-  placeholder: "Tên, loại, tóm tắt hoặc file…"
+  hint: "Gõ {key} để tìm"
+  placeholder: "Tên, loại, file"
 
 list:
   label: "Định nghĩa"
@@ -132,7 +133,7 @@ help:
     legend5: "Bước có tác động lên máy chủ, như lệnh console hoặc trigger khác. Nó chỉ được nêu tên, không có gì được chạy."
     workflow1: "Tạo một lệnh"
     workflow2: "Lệnh mới nằm trong bản nháp của bạn và đang tắt, nên proxy đang chạy không thay đổi cho tới khi bạn lưu và bật nó."
-    workflow3: "Mở thẻ **Lệnh** và nhấn **+** ở file sẽ chứa lệnh. Nếu chưa có file nào, dấu **+** phía trên danh sách sẽ tạo một file."
+    workflow3: "Mở thẻ **Lệnh** và nhấn **+** ở file sẽ chứa lệnh. Nếu chưa có file nào, trước tiên hãy nhấn **Tạo file YAML** trong danh sách trống."
     workflow4: "Nhập một tên chưa được dùng: chữ cái, chữ số, `_` hoặc `-`, tối đa 64 ký tự."
     workflow5: "Trên trang của lệnh, chọn loại rồi điền các trường hiện ra. Trường bắt buộc có dấu sao."
     workflow6: "Với loại **Chuỗi hành động**, thêm những việc lệnh làm ở phần **Hành động**; các hành động chạy từ trên xuống dưới."
@@ -319,7 +320,7 @@ wiki:
       summary: "Chuyển Lệnh và Trigger giữa các máy chủ dưới dạng YAML, có kế hoạch trước khi ghi."
     editor:
       title: "Lệnh và Trigger"
-      summary: "Vị trí của Explorer, biểu mẫu, danh sách hành động và bản xem trước."
+      summary: "Vị trí của danh sách file, biểu mẫu, danh sách hành động và bản xem trước."
     workflows:
       title: "Quy trình từng bước"
       summary: "Hướng dẫn chi tiết từng tác vụ do plugin cung cấp (tiếng Anh)."
@@ -363,7 +364,7 @@ wiki:
     placeholders:
       title: "Placeholder và giới hạn"
       summary: "Mọi placeholder và giới hạn khi chạy."
-      lead: "Placeholder được thay thế trong nội dung tin nhắn khi hành động chạy. Mỗi giá trị bị cắt còn tối đa 256 ký tự; mỗi tin nhắn điền tối đa 50 placeholder. Tên placeholder mà plugin không nhận diện sẽ được giữ nguyên. Placeholder thuộc về một tích hợp không hoạt động sẽ để trống."
+      lead: "Placeholder được thay thế trong nội dung tin nhắn khi hành động chạy. Mỗi giá trị bị cắt còn tối đa 1.000 ký tự; mỗi tin nhắn điền tối đa 1.000 placeholder. Tên placeholder mà plugin không nhận diện sẽ được giữ nguyên. Placeholder thuộc về một tích hợp không hoạt động sẽ để trống."
     examples:
       title: "Ví dụ chi tiết"
       summary: "Cấu hình mẫu đầy đủ có chú thích."
@@ -377,13 +378,13 @@ configs:
     pruneAfter: "Dọn trạng thái người chơi"
     pruneAfterHelp: "Xoá trạng thái của người chơi không hoạt động sau ít nhất một ngày. Dùng off để giữ vĩnh viễn."
     maxDepth: "Độ sâu chuỗi tối đa"
-    maxDepthHelp: "Độ sâu lồng nhau tối đa của chuỗi trigger (1–32)."
+    maxDepthHelp: "Độ sâu lồng nhau tối đa của chuỗi trigger (1–1.000)."
     maxRuns: "Số lần chạy tối đa mỗi chuỗi"
-    maxRunsHelp: "Dừng chuỗi hoặc vòng lặp sau số lần chạy trigger này (1–500)."
+    maxRunsHelp: "Dừng chuỗi hoặc vòng lặp sau số lần chạy trigger này (1–100.000)."
     retries: "Số lần thử lại của chuỗi"
-    retriesHelp: "Số lần thử lại khi trigger được gọi tạm thời bị từ chối (0–10)."
+    retriesHelp: "Số lần thử lại khi trigger được gọi tạm thời bị từ chối (0–100)."
     retryDelay: "Độ trễ thử lại"
-    retryDelayHelp: "Khoảng chờ giữa các lần thử lại; cho phép từ 100ms đến 5m."
+    retryDelayHelp: "Khoảng chờ giữa các lần thử lại; cho phép từ 100ms đến 1h."
     backupsPerFile: "Số bản sao lưu mỗi file"
     backupsPerFileHelp: "Số phiên bản đã lưu được giữ cho mỗi file YAML (1–100). Vượt quá số này, các phiên bản cũ nhất chưa ghim sẽ bị xoá."
   web:
@@ -710,7 +711,7 @@ chat:
       noPermission: "Nhập cần quyền {permission}."
       badFile: "'{file}' không phải tên file hợp lệ."
       noFile: "Không có file '{file}' trong {folder}"
-      fileTooLarge: "{file} lớn hơn {limit} byte."
+      fileTooLarge: "{file} lớn hơn {limit} MB."
       noPlan: "Chưa có kế hoạch nhập. Hãy chạy lệnh import kèm tên file trước."
       noItem: "Kế hoạch không có mục {n}."
       badAction: "'{action}' không phải hành động (skip, import, replace, rename)."
@@ -1289,7 +1290,7 @@ diag:
     badCondition: "'var: {value}' phải là tên biến, hoặc tên, một phép so sánh (= != > >= < <=) và một giá trị"
     compareNeedsNumber: "'var: {value}' so sánh bằng > >= < hoặc <=, nên cần một con số"
   preset:
-    tooLarge: "Một file mẫu lớn nhất là {limit} KB."
+    tooLarge: "Một file mẫu lớn nhất là {limit} MB."
     noHeader: "File này không có phần đầu preset:."
     badFormat: "Phần đầu preset: cần có format: 1."
     newerFormat: "Mẫu này do phiên bản plugin mới hơn tạo ra."
@@ -1343,14 +1344,14 @@ diag:
     badRequest: "Yêu cầu chưa đầy đủ."
   import:
     empty: "Không có gì để nhập: file tải lên trống."
-    tooLarge: "File tải lên lớn hơn {limit} byte."
+    tooLarge: "File tải lên lớn hơn {limit} MB."
     notUtf8: "{file} không phải văn bản UTF-8 hợp lệ."
     controlCharacter: "{file} chứa ký tự điều khiển nên không phải YAML dạng văn bản."
     tooDeep: "{file} lồng quá sâu nên không thể đọc an toàn."
     repeats: "{file} lặp lại các phần của chính nó quá nhiều lần nên không thể đọc an toàn."
     tooManyEntries: "Gói có hơn {limit} mục."
-    entryTooLarge: "Mục {name} trong gói lớn hơn {limit} byte."
-    archiveTooLarge: "Gói giải nén ra lớn hơn {limit} byte."
+    entryTooLarge: "Mục {name} trong gói lớn hơn {limit} MB."
+    archiveTooLarge: "Gói giải nén ra lớn hơn {limit} MB."
     duplicateEntry: "Gói liệt kê {name} nhiều hơn một lần."
     hostileName: "Gói chứa tên mục không được phép ('{name}') nên không đọc gì cả."
     badArchive: "Không đọc được gói: {reason}"
@@ -1367,7 +1368,7 @@ diag:
     wrongFolder: "Định nghĩa {kind} này nằm trong thư mục {folder}/ của gói."
     notADefinition: "Mục này không phải định nghĩa (không phải mapping)."
     cannotRead: "Không thể đọc riêng định nghĩa này (có thể định nghĩa sử dụng anchor hoặc bí danh của YAML)."
-    definitionTooLarge: "Định nghĩa này lớn hơn {limit} byte."
+    definitionTooLarge: "Định nghĩa này lớn hơn {limit} MB."
     duplicateInUpload: "'{name}' xuất hiện nhiều hơn một lần trong file tải lên."
     badName: "'{name}' không phải tên hợp lệ (chữ, số, '_' hoặc '-', tối đa 64 ký tự)."
     reservedName: "'{name}' được dành riêng cho chính plugin."
@@ -1379,6 +1380,8 @@ diag:
     choiceNotAllowed: "Lựa chọn đó không dùng được cho mục {item} (trạng thái {status})."
     cannotRename: "Không đổi tên riêng được '{name}'."
     cannotReplaceInPlace: "Không thay thế tại chỗ được '{name}'; hãy đổi tên hoặc bỏ qua."
+    longRun: "{file} có hơn {limit} KB chữ liền nhau không có dấu cách nào, quá dài để đọc. Hãy tách ra."
+    resultTooLarge: "{file} sẽ lớn hơn {limit} MB nên không đọc lại được. Hãy bỏ bớt một phần."
     draftOpen: "{file} đang có bản nháp chưa lưu. Hãy áp dụng hoặc bỏ bản nháp trước."
     validationFailed: "Không kiểm tra được kết quả: {message}"
     noPlan: "Không có kế hoạch nhập (có thể đã hết hạn). Hãy tải file lên lại."
@@ -1397,9 +1400,9 @@ diag:
     noPermission: "Bạn không có quyền {edit} cần để nhập."
   # M40d: a definition typed anew as YAML
   yamlEdit:
-    tooLong: "Nội dung này dài hơn {limit} KB. Hãy sửa thẳng trong file."
+    tooLong: "Nội dung này dài hơn {limit} MB, mức tối đa của một file. Hãy chia thành nhiều định nghĩa, mỗi định nghĩa một file."
     firstLine: "Giữ \"{wrapper}:\" đứng riêng ở dòng đầu, và \"{name}\" nằm dưới nó."
-    onlyThis: "Ở đây chỉ có \"{name}\". Muốn thêm mục khác, hãy dùng nút Thêm."
+    onlyThis: "Ở đây chỉ có \"{name}\". Muốn thêm mục khác, hãy dùng nút Mẫu phía trên danh sách."
     sameName: "Tên phải giữ là \"{name}\". Muốn đổi tên, hãy dùng mục Đổi tên trong menu cạnh công tắc."
     noFields: "\"{name}\" đang trống. Hãy viết các dòng của nó ở dưới, lùi vào thêm hai dấu cách."
     tab: "Dòng này bắt đầu bằng dấu tab. Ở đó YAML chỉ nhận dấu cách."
@@ -1421,9 +1424,9 @@ diag:
     noDefinition: "Không có {kind} nào tên '{name}'."
     badFileName: "'{file}' không phải tên file YAML hợp lệ (chữ, số, '_' hoặc '-', đuôi .yml hoặc .yaml)."
     noFile: "Không có file '{file}' trong {kind}."
-    fileTooLarge: "{file} lớn hơn {limit} byte nên không thể xuất."
+    fileTooLarge: "{file} lớn hơn {limit} MB nên không thể xuất."
     tooManyFiles: "Có hơn {limit} file trong {kind}; hãy xuất thành các phần nhỏ hơn."
-    bundleTooLarge: "Gói xuất sẽ lớn hơn {limit} byte."
+    bundleTooLarge: "Gói xuất sẽ lớn hơn {limit} MB."
     nothing: "Không có gì để xuất."
     cannotExtract: "Không thể xuất riêng '{name}'. Hãy xuất cả file."
     cannotShow: "Không thể hiện riêng '{name}'. Hãy mở file để xem."
@@ -1509,7 +1512,7 @@ diag:
     youDoHavePermissionBrowse: "bạn không có quyền duyệt bản sao lưu ({browse})"
     youDoHavePermissionRestore: "bạn không có quyền khôi phục bản sao lưu ({edit})"
     targetNotFile: "đích hiện tại không phải là file thông thường"
-    snapshotTooLargeBytes: "phiên bản đã lưu lớn hơn {bytes} byte"
+    snapshotTooLargeBytes: "phiên bản đã lưu lớn hơn {limit} MB"
     gone: "bản sao lưu đó không còn nữa; hãy tải lại danh sách sao lưu"
     notRestorable: "không thể khôi phục bản sao lưu đó: {reason}"
     unreadable: "không đọc được bản sao lưu: {error}"
@@ -1588,7 +1591,7 @@ diag:
     fieldNumberBetweenGot: "trường '{key}' phải là số từ {min} đến {max}, nhận được '{raw}'"
     invalidValidValues: "{key} không hợp lệ '{raw}' (giá trị hợp lệ: {valid})"
     invalidWriteNumberUnit: "{key} không hợp lệ '{raw}' (viết một số kèm đơn vị: {examples})"
-    aboveAtMostMinutesGot: "{key} phải lớn hơn 0 và tối đa {maxMinutes} phút, nhận được '{raw}'"
+    aboveAtMostGot: "{key} phải lớn hơn 0 và tối đa {max}, nhận được '{raw}'"
     unknownFieldIgnored: "trường không xác định '{key}' đã bị bỏ qua"
     unknownFieldNear: "trường không xác định '{key}' đã bị bỏ qua; có phải bạn muốn gõ '{near}'?"
     connectBadServer: "connect: '{server}' không phải tên server (chữ, số, _ . - ; hoặc một placeholder)"
@@ -1628,6 +1631,8 @@ diag:
     couldListDirectory: "không liệt kê được thư mục {directoryName}: {reason}"
     sectionDefinitions: "'{wrapperKey}' phải là một section chứa các định nghĩa; khi không có định nghĩa nào, hãy viết '{wrapperKey}: {}'"
     failedReadYamlSyntaxError: "không đọc được (lỗi cú pháp YAML?): {reason}"
+    tooLarge: "nó lớn hơn {limit} MB; hãy chia thành nhiều file"
+    nestedTooDeep: "có quá nhiều tầng lồng vào nhau"
     configUnreadable: "không đọc được ({reason}); các giá trị mặc định có sẵn được dùng cho đến khi sửa xong, và file được giữ nguyên. Hãy sửa rồi chạy /vc reload"
     languageDefaultAvailableLanguageEnglish: "language.default '{raw}' không phải ngôn ngữ có sẵn ({languages}); dùng tiếng Anh"
     languageFollowClientTrueFalse: "language.follow-client phải là true hoặc false; dùng true"
@@ -1638,7 +1643,7 @@ diag:
     chainSectionMaxDepthMax: "'chain' phải là một section có max-depth, max-runs, retries và retry-delay"
     unknownSettingChainIgnored: "thiết lập không xác định 'chain.{key}' đã bị bỏ qua"
     invalidChainRetryDelayWrite: "'chain.retry-delay' không hợp lệ '{rawDelay}' (viết một số kèm đơn vị: {examples})"
-    chainRetryDelayBetweenMs: "'chain.retry-delay' phải từ 100ms đến 5m (nhận được '{rawDelay}')"
+    chainRetryDelayBetween: "'chain.retry-delay' phải từ {min} đến {max} (nhận được '{rawDelay}')"
     chainWholeNumberFromGot: "'chain.{key}' phải là số nguyên từ {min} đến {max} (nhận được '{raw}')"
     couldCreatePluginDataDirectory: "Không tạo được thư mục dữ liệu của plugin: {dataDirectory}"
     couldCreateCommandDirectory: "Không tạo được thư mục lệnh: {commandsDirectory}"
@@ -1757,7 +1762,7 @@ diag:
     everyOnlyAppliesIntervalTriggers: "'every' chỉ áp dụng cho trigger interval; nó bị bỏ qua ở trigger này"
     intervalTriggerNeedsEveryHow: "trigger 'interval' cần 'every', tần suất chạy (ví dụ every: 10m)"
     invalidEveryWriteNumberUnit: "'every' không hợp lệ '{raw}' (viết một số kèm đơn vị: {examples})"
-    everyBetweenSDGot: "'every' phải từ 5s đến 7d, nhận được '{raw}'"
+    everyBetweenGot: "'every' phải từ {min} đến {max}, nhận được '{raw}'"
     startOnlyAppliesIntervalTriggers: "'start' chỉ áp dụng cho trigger interval chạy cho từng người chơi; với scope: proxy lần chạy đầu là một 'every' sau khi trigger được tải, nên nó bị bỏ qua"
     startOnlyAppliesIntervalTriggers2: "'start' chỉ áp dụng cho trigger interval; nó bị bỏ qua ở trigger này"
     invalidStartValidValuesAfter: "'start' không hợp lệ '{raw}' (giá trị hợp lệ: after, join)"
@@ -1800,7 +1805,7 @@ diag:
     containOnlyActionObjects: "'{field}' chỉ được chứa đối tượng hành động"
     actionKeysStrings: "khoá hành động trong '{field}' phải là chuỗi"
     maxTimesFromGot: "'max_times' phải từ 1 đến {maxTimesLimit}, nhận được {max}"
-    everyBetweenSDGot: "'every' phải từ 5s đến 7d, nhận được '{duration}'"
+    everyBetweenGot: "'every' phải từ {min} đến {max}, nhận được '{duration}'"
     startAfterJoinGot: "'start' phải là 'after' hoặc 'join', nhận được '{start}'"
     scheduleTriggerNeedsAtLeast: "trigger schedule cần ít nhất một giờ trong ngày, ví dụ \"21:30\""
     knownDayValid: "'{day}' không phải ngày đã biết (hợp lệ: {scheduleDays})"
@@ -1824,7 +1829,7 @@ diag:
     draftChangedYouSawRevision: "bản nháp đã thay đổi (bạn thấy bản sửa {expectedRevision}, giờ là bản sửa {currentRevision}); hãy làm mới trước khi sửa tiếp"
     youHaveUnsavedChangesApply: "bạn có thay đổi chưa lưu ở {currentKind} '{currentName}'; hãy áp dụng hoặc bỏ chúng trước khi mở {requestedKind} '{requestedName}'"
     backupBrowsingUnavailableEditorContext: "không thể duyệt bản sao lưu trong ngữ cảnh trình chỉnh sửa này"
-    selectedYamlFileNoLonger: "file YAML đã chọn không còn tồn tại; hãy làm mới Explorer và chọn lại file"
+    selectedYamlFileNoLonger: "file YAML đã chọn không còn tồn tại; hãy tải lại trang và chọn lại file"
     couldResolveSelectedYamlFile: "không xác định được file YAML đã chọn: {error}"
     noNamed: "không có {kind} nào tên '{source}'"
     couldReadCopy: "không đọc được '{source}' để sao chép"
@@ -2008,7 +2013,9 @@ diag:
     crossOriginRequestRefused: "yêu cầu khác nguồn gốc bị từ chối"
     missingInvalidCsrfToken: "thiếu hoặc sai mã CSRF"
     methodAllowed: "phương thức không được phép"
-    requestBodyTooLarge: "phần thân yêu cầu quá lớn"
+    requestBodyTooLarge: "Nội dung này quá lớn để gửi tới máy chủ."
+    uploadIncomplete: "Nội dung chưa tới máy chủ đầy đủ. Hãy gửi lại."
+    uploadBusy: "Máy chủ đang nhận quá nhiều nội dung. Hãy thử lại sau hai phút."
     internalError: "lỗi nội bộ"
     historyTrigger: "hãy nêu một trigger: ?trigger= rồi đến tên của nó (tối đa 128 ký tự)"
     youDoHavePermissionUse: "bạn không có quyền dùng trình chỉnh sửa cấu hình"
@@ -2153,6 +2160,7 @@ diag:
     unknownFact: "dữ kiện không rõ '{key}' (dùng {usage})"
   messageFormat:
     mixed: "Tin nhắn này trộn thẻ MiniMessage với mã màu Legacy. Hãy dùng một định dạng, hoặc thoát ký tự đánh dấu dạng chữ."
+    tooDeep: "Văn bản này có quá nhiều thẻ lồng vào nhau. Hãy đóng một màu trước khi bắt đầu màu tiếp theo."
   triggerEvents:
     proxyOneEvent: "trigger chạy cho proxy chỉ nghe đúng một sự kiện, không phải {events}"
     alwaysProxy: "trigger này luôn chạy cho proxy; hãy bỏ 'scope: player'"
@@ -2270,6 +2278,7 @@ ui:
     after:
       missing: "“{name}” không tồn tại hoặc đang tắt."
       notChain: "“{name}” không được đặt để khởi động từ trigger khác."
+      notFollowed: "“{name}” cũng khởi động, nhưng chuỗi này dài hơn mức phần chạy thử hiển thị."
       depth: "Không khởi động: một chuỗi chỉ sâu tối đa {max} tầng."
       runs: "Không khởi động: một chuỗi chỉ khởi động tối đa {max} trigger."
       loop: "“{name}” đang chạy trong chính chuỗi này: đây là một vòng lặp."
@@ -2352,19 +2361,18 @@ ui:
   renderList:
     clickFilenameChooseWhere: "{path} · bấm vào tên để thêm định nghĩa mới vào file này"
     newDefinitionsWillAdded: "Định nghĩa mới sẽ được thêm vào {path}."
-    triggerFileExplorer: "Trình duyệt file trigger"
-    commandFileExplorer: "Trình duyệt file lệnh"
+    triggerFileExplorer: "Các file trigger"
+    commandFileExplorer: "Các file lệnh"
     noMatch: "Không có kết quả cho \"{query}\""
     noCommandsYet: "Chưa có lệnh nào"
     noTriggersYet: "Chưa có trigger nào"
     unappliedDraft: " · 1 bản nháp chưa lưu"
     unreadableSkipped: " · bỏ qua {skipped} file không đọc được"
-    hideExplorer: "Ẩn Explorer"
-    showExplorer: "Hiện Explorer"
+    hideExplorer: "Ẩn danh sách"
+    showExplorer: "Hiện danh sách"
     collapseAllFiles: "Thu gọn tất cả file"
     expandAllFiles: "Mở rộng tất cả file"
-    resizeExplorer: "Đổi độ rộng Explorer (kéo, phím mũi tên; nhấp đúp để đặt lại)"
-    addYamlFile: "Thêm file YAML vào {path}"
+    resizeExplorer: "Đổi độ rộng danh sách (kéo, phím mũi tên; nhấp đúp để đặt lại)"
   listItem:
     commandType: "Loại: {list}"
     startsOn: "Chạy khi: {list}"
@@ -2701,7 +2709,6 @@ ui:
     restoreSeparateStepNeeds: "Khôi phục là một bước riêng, được xác nhận bằng mã dùng một lần trong console của proxy hoặc trong chat."
   backupsListHeader:
     searchFileNames: "Tìm tên file…"
-    pressFocusSearch: "Nhấn / để tìm kiếm"
     definitionType: "Loại định nghĩa"
     searchBackupFileNames: "Tìm tên file sao lưu"
   loadBackupGroups:
@@ -2992,12 +2999,22 @@ ui:
   error:
     unexpected: "Lỗi không mong muốn."
   list:
-    count:
-      one: "{count} định nghĩa"
-      other: "{count} định nghĩa"
-    countMatching:
-      one: "{count} định nghĩa khớp"
-      other: "{count} định nghĩa khớp"
+    commands:
+      one: "{count} lệnh"
+      other: "{count} lệnh"
+    triggers:
+      one: "{count} trigger"
+      other: "{count} trigger"
+    results:
+      one: "{count} kết quả"
+      other: "{count} kết quả"
+    menu: "Thao tác khác với danh sách"
+    preset: "Mẫu"
+    newFile: "File mới"
+    import: "Nhập"
+    export: "Xuất"
+    search: "Tìm kiếm"
+    endSearch: "Đóng tìm kiếm"
     tryShorter: "Hãy thử từ khoá ngắn hơn hoặc khác."
     firstFile: "Các định nghĩa nằm trong file YAML. Hãy tạo file đầu tiên rồi thêm vào đó."
     clearSearch: "Xoá tìm kiếm"
@@ -3140,6 +3157,7 @@ ui:
     noTitle: "(không có tiêu đề)"
     noText: "(không có chữ)"
     mixed: "Văn bản này trộn mã legacy và thẻ MiniMessage."
+    all: "Hiện tất cả {count} bước"
     volume: "âm lượng {value}"
     pitch: "cao độ {value}"
   actions:
@@ -3214,7 +3232,6 @@ ui:
     failed: "Xuất thất bại: {message}"
   presets:
     add: "Thêm"
-    find: "Tìm kiếm"
     title: "Thêm mới"
     hint: "Bắt đầu từ một mẫu và trả lời vài câu, hoặc bắt đầu trống."
     search: "Tìm mẫu"
@@ -3578,6 +3595,7 @@ ui:
     switchToOr: "Đổi thành hoặc"
     switchToAnd: "Đổi thành và"
     notGroup: "không ({inner})"
+    more: ", … (còn {count} nữa)"
     anyOption: "{phrase}: không có"
     notPhrase: "không {phrase}"
   test:
@@ -3981,7 +3999,7 @@ registry:
       help: "Các server mà người chơi đi vào. Để trống: server nào cũng được."
     every:
       label: "Chu kỳ chạy"
-      help: "Bao lâu chạy một lần, từ 5 giây đến 7 ngày, ví dụ 30s, 10m hoặc 1d."
+      help: "Bao lâu chạy một lần, từ 1 giây đến 7 ngày, ví dụ 30s, 10m hoặc 1d."
     start:
       label: "Lần chạy đầu"
       help: "Lần chạy đầu tiên cho một người chơi vào lúc nào."
@@ -4140,7 +4158,7 @@ registry:
         help: "port của nó (mặc định 25565)"
     run_random:
       triggers:
-        help: "2 đến 20 tên trigger; một trong số đó được khởi động"
+        help: "từ hai tên trigger trở lên; một trong số đó được khởi động"
       weights:
         help: "mỗi trigger một số nguyên: khả năng được chọn (mặc định: như nhau)"
   slot:
@@ -4769,6 +4787,8 @@ preview:
     beyondDepth: "-> '{target}' (vượt chain.max-depth {maxDepth}; sẽ không chạy)"
     stoppedRuns: "-> '{target}' (dừng mở rộng chuỗi ở max-runs {maxRuns})"
     warnRuns: "dừng mở rộng chuỗi ở chain.max-runs ({maxRuns})"
+    notFollowed: "-> '{target}' (không xem tiếp ở đây: chuỗi dài hơn phần hiển thị này)"
+    warnNotFollowed: "chuỗi dài hơn phần hiển thị này; khi chạy thật nó vẫn chạy tiếp"
     call: "-> '{target}'"
   notes: "ghi chú:"
   dry:
@@ -5110,6 +5130,7 @@ log:
     stuck: "Trigger '{trigger}' ({file}) chạy {seconds} giây vẫn chưa xong ({player}). Các trigger khác chạy tiếp mà không đợi nó; khi nào xong thì nó mới chạy lại. Nó đang chờ một thứ gì đó, thường là một plugin khác; các dòng dưới đây cho biết nó chờ gì."
     chainCallFailed: "Gọi chuỗi tới trigger '{targetName}' bị lỗi"
     chainRetryFailed: "Thử lại chuỗi cho trigger '{targetName}' bị lỗi"
+    noRoomToRetry: "Trigger '{target}' ({file}) không được thử lại: đã có {count} lần chạy đang chờ, bộ nhớ của proxy không còn chỗ cho thêm. Có gì đó khởi động các chuỗi nhanh hơn thời gian chờ chain.retry-delay"
     failedTarget: "Trigger '{target}' ({file}) bị lỗi"
     chainStopped: "Chuỗi của trigger {rootLabel} đã dừng: {reason}"
     chainLimit: "Chuỗi của trigger {rootLabel} chạm {limit}; phần còn lại của nhánh đó không được chạy"
@@ -5129,6 +5150,7 @@ log:
     eventUnavailable: "Bản Velocity này không phát sự kiện cho {events}: các trigger đó sẽ không chạy."
   action:
     callbackFailed: "Chuỗi hành động '{label}': callback failure/error bị lỗi ở hành động {index}"
+    noRoomToWait: "Chuỗi hành động '{label}' dừng tại chỗ chờ (hành động {index}): đã có {count} chuỗi đang chờ, bộ nhớ của proxy không còn chỗ cho thêm. Có gì đó khởi động chúng nhanh hơn thời gian chờ: hãy tìm trigger chạy thường xuyên mà có chỗ chờ dài"
     handlerFailed: "Chuỗi hành động '{label}': phần xử lý on_error bị lỗi ở hành động {index}"
     failed: "Chuỗi hành động '{label}': hành động {index} ({action}) bị lỗi"
     failedReason: "Chuỗi hành động '{label}': hành động {index} ({action}): {reason}"

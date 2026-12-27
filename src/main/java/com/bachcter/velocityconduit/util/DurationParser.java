@@ -36,4 +36,22 @@ public final class DurationParser {
       double millis = Double.parseDouble(matcher.group(1)) * unit;
       return millis > 1.0E12 ? null : Duration.ofMillis(Math.round(millis));
    }
+
+   /** The shortest way to write a length of time in the form {@link #parse} reads: 1500ms, 90s, 2m, 7d. */
+   public static String write(long millis) {
+      long seconds = millis / 1000L;
+      if (millis % 1000L != 0L || seconds == 0L) {
+         return millis + "ms";
+      }
+
+      if (seconds % 86_400L == 0L) {
+         return seconds / 86_400L + "d";
+      }
+
+      if (seconds % 3_600L == 0L) {
+         return seconds / 3_600L + "h";
+      }
+
+      return seconds % 60L == 0L ? seconds / 60L + "m" : seconds + "s";
+   }
 }

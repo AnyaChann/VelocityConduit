@@ -293,7 +293,7 @@ function openPresets(upload, job) {
     if (preset.privileged && !refused) form.appendChild(note("", t("ui.presets.consoleNote")));
 
     show();
-    Array.prototype.forEach.call(form.querySelectorAll("select"), decorateSelect);
+    decorateSelects(form.querySelectorAll("select"));
     ask(0).then(function () { if (ui.isOpen() && presetWide() && document.activeElement === fields.name.input) fields.name.input.select(); });
     if (presetWide()) fields.name.input.focus(); else ui.dialog.querySelector(back ? ".ps-back" : ".ps-close").focus();
 
@@ -662,12 +662,11 @@ function askReplacePreset(preset, proceed) {
   });
 }
 
-// The button beside the search. The list draws it again with every change of tab, language or permission.
+// The button above the list. The list places it again with every change of tab, language or permission.
 function placePresetAdd() {
   var button = document.getElementById("preset-add");
   if (!button) return;
   button.classList.toggle("hidden", !state.canEdit);
-  // the button takes the room of the longer hint
-  document.getElementById("query").placeholder = t(state.canEdit ? "ui.presets.find" : "search.placeholder");
+  button.title = state.kind === "triggers" ? t("ui.buildAddDialog.addTrigger") : t("ui.buildAddDialog.addCommand");
   startSync();
 }

@@ -357,13 +357,14 @@ public class M15aCheck {
 
       // a long chain is capped, and the cap is reported
       StringBuilder many = new StringBuilder();
-      for (int i = 0; i < 60; i++) {
+      int last = ExportService.MAX_CHAIN_MEMBERS + 10;
+      for (int i = 0; i < last; i++) {
          many.append("t").append(i).append(":\n  on: ").append(i == 0 ? "join" : "chain").append("\n  then: [t").append(i + 1).append("]\n  actions:\n    - type: message\n      message: x\n");
       }
-      many.append("t60:\n  on: chain\n  actions:\n    - type: message\n      message: x\n");
+      many.append("t" + last + ":\n  on: chain\n  actions:\n    - type: message\n      message: x\n");
       Files.writeString(dir.resolve("triggers/long.yml"), many.toString(), StandardCharsets.UTF_8);
       ExportService.Export capped = service.export(ExportService.Request.chain("t0", ExportService.Direction.DOWN, null));
-      check(capped.summary().definitions() <= ExportService.MAX_CHAIN_DEPTH + 1 || capped.summary().definitions() <= ExportService.MAX_CHAIN_MEMBERS, "a long chain is bounded");
+      check(capped.summary().definitions() == ExportService.MAX_CHAIN_MEMBERS, "a chain is followed up to the limit, however long (" + capped.summary().definitions() + ")");
       check(capped.summary().notes().stream().anyMatch(note -> note.english().contains("cut at")), "the cut is reported, not silent");
    }
 
@@ -426,8 +427,8 @@ public class M15aCheck {
       Files.createDirectories(empty.resolve("triggers"));
       check(refusalKey(() -> service(empty).export(ExportService.Request.all(true, true))) != null, "an empty data directory has nothing to export");
 
-      byte[] filler = ("k: " + "x".repeat((int) ExportService.MAX_FILE_BYTES - 4) + "\n").getBytes(StandardCharsets.UTF_8);
-      for (int i = 1; i <= 9; i++) Files.write(dir.resolve("commands/huge" + i + ".yml"), filler);
+      byte[] filler = ("k: " + "word ".repeat((int) ExportService.MAX_FILE_BYTES / 5 - 1) + "\n").getBytes(StandardCharsets.UTF_8);
+      for (int i = 0; i <= ExportService.MAX_BUNDLE_BYTES / filler.length; i++) Files.write(dir.resolve("commands/huge" + i + ".yml"), filler);
       check(refusalKey(() -> service.export(ExportService.Request.all(true, false))) != null, "a bundle over the total size limit is refused");
    }
 

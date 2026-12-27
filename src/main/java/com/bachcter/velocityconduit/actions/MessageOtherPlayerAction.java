@@ -28,13 +28,13 @@ public final class MessageOtherPlayerAction implements VisibleAction {
          return;
       }
 
-      target.sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+      Usefuls.chat(target, context.format(this.message, this.parameters));
    }
 
    /** The viewer reads what the other player would get. */
    @Override
    public Runnable show(ExecutionContext context) {
-      context.player().sendMessage(Usefuls.linkifyComponent(context.format(this.message, this.parameters)));
+      Usefuls.chat(context.player(), context.format(this.message, this.parameters));
       return null;
    }
 }

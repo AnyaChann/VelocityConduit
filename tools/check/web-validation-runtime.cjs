@@ -60,7 +60,7 @@ var html = [
   "<!doctype html><body>",
   '<div id="toasts"></div><div id="validation"></div><span id="count"></span>',
   '<nav class="tabs" aria-label="Definition type"><button class="tab active" data-kind="commands" type="button">Commands</button><button class="tab" data-kind="triggers" type="button">Triggers</button><button id="backups-tab" class="tab-recovery" type="button">Backups</button><button id="help-tab" class="tab-help" type="button">Help</button></nav>',
-  '<div class="searchbar"><input id="query"></div>',
+  '<div id="list-head" class="list-head"><div id="list-tools"><button id="preset-add" type="button"></button></div><div class="search-field"><input id="query"></div><div id="list-ends"></div></div>',
   '<div class="columns"><ul id="list"></ul><div id="detail">',
   '  <div id="form-fields"><input id="field-command" value=""><input id="field-message" value=""></div>',
   '  <div id="action-editor"><div id="action-fields"></div>',
@@ -452,7 +452,6 @@ setTimeout(function () {
   T.state.backupsOpen = true;
   d.getElementById("backups-host").classList.remove("hidden");
   d.querySelector(".columns").classList.add("hidden");
-  d.querySelector(".searchbar").classList.add("hidden");
   T.bind();
   d.querySelector('.tab[data-kind="triggers"]').click();
   check(!T.state.backupsOpen && d.getElementById("backups-host").classList.contains("hidden")

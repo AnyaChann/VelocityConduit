@@ -325,6 +325,13 @@ function t(key, params) {
   return interpolateText(template, params);
 }
 
+// "Type / to search", with the / drawn as a key, over a search that / leads to (main.js). The field's own placeholder says
+// what it looks for; it takes over once the field has the keyboard, and where there is no keyboard (style.css).
+function searchHint() {
+  var words = t("search.hint").split("{key}");
+  return el("span", { class: "search-hint", "aria-hidden": "true" }, [words[0], el("kbd", { text: "/" }), words[1] || ""]);
+}
+
 // Registry display text (event labels, condition phrases, field help, action-list names, trigger settings) arrives from
 // the server in English, because the same text also drives logic such as grouping settings. tx() shows it in the active
 // language at the moment it is displayed: the English catalog lists every registry text under a registry.* key, and the
@@ -466,7 +473,7 @@ function setLocale(locale) {
     // M19d: applyStaticTranslations just reset the top bar's section breadcrumb to its static fallback text;
     // syncWorkspaceTabs is what redraws it (and the rail's active state) from the current, language-independent state.
     if (state.session) syncWorkspaceTabs();
-    labelExplorerResizer();
+    labelListPane();
     // The session clock pill (and its "+ 15 minutes") is built once and then only ticks; rebuild it in the new language.
     var clockHost = document.getElementById("session-clock-host");
     if (clockHost) { clockHost.remove(); paintSessionClock(); }
@@ -497,7 +504,7 @@ function initI18n() {
   return fetchLanguageList().then(function () { return loadLocale(preferredLocale()); }).then(function () {
     applyStaticTranslations();
     renderLocalePicker();
-    labelExplorerResizer();
+    labelListPane();
   }, function () {
     applyStaticTranslations();
     renderLocalePicker();
@@ -868,8 +875,34 @@ function openSearchList(anchor, how) {
 // Keep native select values as the source of truth, but render the menu in <body> so scrolling
 // panes cannot clip it. Every option remains available in a bounded, independently scrollable list.
 var selectUiSequence = 0;
-function decorateSelect(select) {
+// M25: a select laid out by its parent's flexbox keeps that size: its wrapper takes the select's flex.
+function selectFlex(select) {
+  if (!/flex/.test(window.getComputedStyle(select.parentNode).display)) return "";
+  var flex = window.getComputedStyle(select).flex;
+  return flex && flex !== "0 1 auto" ? flex : "";
+}
+
+// The labels around a select, by the id each one names.
+function labelsAround(select) {
+  var named = Object.create(null);
+  Array.prototype.forEach.call(select.getRootNode().querySelectorAll("label[for]"), function (label) {
+    (named[label.getAttribute("for")] = named[label.getAttribute("for")] || []).push(label);
+  });
+  return named;
+}
+
+// All of them at once: their styles and labels are read before the first one is changed. A look at either after a change
+// goes through the whole page again, and a trigger with a thousand conditions has a thousand selects.
+function decorateSelects(selects) {
+  var plain = Array.prototype.filter.call(selects, function (select) { return !select._selectUiSync; });
+  if (!plain.length) return;
+  var sizes = plain.map(selectFlex), labels = labelsAround(plain[0]);
+  plain.forEach(function (select, i) { decorateSelect(select, sizes[i], labels); });
+}
+
+function decorateSelect(select, size, labels) {
   if (!select || select._selectUiSync) return select;
+  if (size === undefined) size = selectFlex(select);
   var id = select.id || ("vc-select-" + (++selectUiSequence));
   var triggerId = id + "-control";
   var menuId = triggerId + "-listbox";
@@ -889,15 +922,8 @@ function decorateSelect(select) {
 
   // Keep the visible label associated with the actual, keyboard-accessible control. In a form the label stands beside
   // the control's own box, not inside it, so the labels the browser knows of are looked at too.
-  Array.prototype.slice.call(parent.querySelectorAll("label[for]")).concat(Array.prototype.slice.call(select.labels || [])).forEach(function (label) {
-    if (label.getAttribute("for") === select.id) label.setAttribute("for", triggerId);
-  });
-  // M25: a select laid out by its parent's flexbox keeps that size: the wrapper takes the select's flex
-  var parentDisplay = window.getComputedStyle(parent).display;
-  if (/flex/.test(parentDisplay)) {
-    var flex = window.getComputedStyle(select).flex;
-    if (flex && flex !== "0 1 auto") wrapper.style.flex = flex;
-  }
+  ((labels || labelsAround(select))[select.id] || []).forEach(function (label) { label.setAttribute("for", triggerId); });
+  if (size) wrapper.style.flex = size;
   parent.insertBefore(wrapper, select);
   wrapper.appendChild(trigger);
   wrapper.appendChild(select);
@@ -909,7 +935,13 @@ function decorateSelect(select) {
   var search = null; // the open list with a field to type in, instead of the menu
   var optionButtons = [];
 
-  function isLong() { return select.options.length >= SEARCH_FROM; }
+  function isLong() { return (select._later ? select._later.count : select.options.length) >= SEARCH_FROM; }
+  // select._later: { count, fill } of a select that holds only its chosen option until its list is opened.
+  function fillOptions() {
+    var later = select._later;
+    select._later = null;
+    if (later) later.fill();
+  }
 
   function sync() {
     var selected = select.options[select.selectedIndex];
@@ -1001,6 +1033,7 @@ function decorateSelect(select) {
   }
 
   function openSearch(typed) {
+    fillOptions();
     var options = Array.prototype.slice.call(select.options);
     search = openSearchList(trigger, {
       label: trigger.getAttribute("aria-label") || labelText() || t("ui.decorateSelect.chooseOption"),
@@ -1022,6 +1055,7 @@ function decorateSelect(select) {
     if (search) { search.close(true); return; }
     if (menu) { closeMenu(false); return; }
     if (isLong()) { openSearch(""); return; }
+    fillOptions();
     menu = el("div", { id: menuId, class: "select-menu", role: "listbox", "aria-label": trigger.getAttribute("aria-label") || id });
     optionButtons = [];
     Array.prototype.forEach.call(select.options, function (option, index) {
@@ -1214,11 +1248,10 @@ function keepTabInside(dialog, event) {
 // M25: every <select> on the page is drawn by decorateSelect, so all dropdowns look and open the same way. A select
 // that is deliberately hidden (aria-hidden, .visually-hidden) is left alone. New selects are picked up as they appear.
 function decorateAllSelects(scope) {
-  Array.prototype.forEach.call((scope || document).querySelectorAll("select"), function (select) {
-    if (select._selectUiSync || !select.parentNode || select.getAttribute("aria-hidden") === "true"
-        || select.classList.contains("visually-hidden") || select.classList.contains("select-native-source")) return;
-    decorateSelect(select);
-  });
+  decorateSelects(Array.prototype.filter.call((scope || document).querySelectorAll("select"), function (select) {
+    return select.parentNode && select.getAttribute("aria-hidden") !== "true"
+        && !select.classList.contains("visually-hidden") && !select.classList.contains("select-native-source");
+  }));
 }
 
 function watchSelects() {
@@ -1251,25 +1284,51 @@ function statusText(s) {
   return t("ui.statusText.requestFailed", { s: s });
 }
 
-// Every failure is normalised: kind "network" (status 0, unreachable or timeout) or "http". Anything without a kind is a
-// bug or malformed data on this side and is reported generically by handle().
+// What is larger than this goes to the server in parts: the relay lets no message through that is over 1 MiB.
+var PART_BYTES = 512 * 1024;
+
+// The parts one after another; ends with the id that the request they belong to names.
+function sendInParts(bytes) {
+  function part(at, id) {
+    var next = Math.min(at + PART_BYTES, bytes.byteLength);
+    return askServer("/api/upload?" + (id === null ? "size=" + bytes.byteLength : "id=" + encodeURIComponent(id) + "&at=" + at), {
+      method: "POST", type: "application/octet-stream", patient: true
+    }, bytes.slice(at, next), null).then(function (answer) { return next < bytes.byteLength ? part(next, answer.id) : answer.id; });
+  }
+  return part(0, null);
+}
+
+// options: method, and body (sent as JSON) or bytes (sent as they are, with their type).
 function rawApi(path, options) {
   options = options || {};
+  var sent = options.bytes || (options.body ? JSON.stringify(options.body) : null);
+  // a character takes at most three bytes
+  if (typeof sent === "string" && sent.length * 3 > PART_BYTES) sent = new TextEncoder().encode(sent);
+  var large = sent && typeof sent !== "string" && sent.byteLength > PART_BYTES;
+  var answer = large ? sendInParts(sent).then(function (id) { return askServer(path, options, null, id); }) : askServer(path, options, sent, null);
+  if (options.method && options.method !== "GET") noteWrite(answer);
+  return answer;
+}
+
+// Every failure is normalised: kind "network" (status 0, unreachable or timeout) or "http". Anything without a kind is a
+// bug or malformed data on this side and is reported generically by handle().
+function askServer(path, options, sent, upload) {
   var startedAt = nowMs();
   var headers = { "Accept": "application/json" };
-  if (options.body) headers["Content-Type"] = "application/json";
+  if (options.type || options.body) headers["Content-Type"] = options.type || "application/json";
+  if (upload) headers["X-VC-Upload"] = upload;
   if (state.csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = state.csrf;
   // M36: which of the person's two drafts a draft route means
   if (state.kind === "commands" || state.kind === "triggers") headers["X-VC-Kind"] = state.kind;
   var ctrl = window.AbortController ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
-  var answer = fetch(path, {
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, upload || options.bytes || options.patient ? 60000 : 15000) : null;
+  return fetch(path, {
     method: options.method || "GET",
     headers: headers,
     credentials: "same-origin",
     // Browsing data is live filesystem state; bypass cached empty listings from older editor sessions.
     cache: "no-store",
-    body: options.body ? JSON.stringify(options.body) : undefined,
+    body: sent || undefined,
     signal: ctrl ? ctrl.signal : undefined
   }).then(function (response) {
     clearTimeout(timer);
@@ -1283,8 +1342,6 @@ function rawApi(path, options) {
     clearTimeout(timer);
     throw apiError((err && err.name === "AbortError" ? t("ui.rawApi.serverTookTooLong") : t("ui.rawApi.cannotReachServerCheck")), 0, "network");
   });
-  if (options.method && options.method !== "GET") noteWrite(answer);
-  return answer;
 }
 
 // M13F F2: Draft-mutating requests carry the Draft revision this page last saw. The server answers

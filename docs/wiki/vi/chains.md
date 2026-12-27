@@ -63,10 +63,10 @@ Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một tri
 
 | Thiết lập | Mặc định | Khoảng cho phép | Giới hạn điều gì |
 |---|---|---|---|
-| `chain.max-depth` | 8 | 1–32 | Số cấp của chuỗi; cả một vòng lặp chỉ tính là một cấp. Chuỗi sâu hơn giới hạn này bị báo lỗi khi nạp. |
-| `chain.max-runs` | 32 | 1–500 | Tổng số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. |
-| `chain.retries` | 3 | 0–10 | Số lần thử lại một trigger đích đã từ chối chạy. |
-| `chain.retry-delay` | 1s | 100ms–5m | Khoảng thời gian giữa hai lần thử lại. |
+| `chain.max-depth` | 100 | 1–1000 | Số cấp của chuỗi; cả một vòng lặp chỉ tính là một cấp. Chuỗi sâu hơn giới hạn này bị báo lỗi khi nạp. |
+| `chain.max-runs` | 100 | 1–100000 | Tổng số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. |
+| `chain.retries` | 3 | 0–100 | Số lần thử lại một trigger đích đã từ chối chạy. |
+| `chain.retry-delay` | 1s | 100ms–1h | Khoảng thời gian giữa hai lần thử lại. |
 
 Bạn có thể thay đổi cả bốn thiết lập này trong [thẻ Cấu hình](configs).
 

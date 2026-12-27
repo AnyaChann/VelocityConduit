@@ -9,7 +9,7 @@
 // M17a adds layout checks at 390 and 1440px: no page wider than the window, Configs controls below their description on
 // a phone and beside it on a desktop, and the draft bar docked to the bottom edge and fully on screen.
 // M17b adds: a static top bar and fully visible tabs on a phone, the folded Wiki page list, the styled Import picker,
-// the search box within the Explorer, 980px Configs rows, no pane shadows, translated Review change kinds, and axe-core
+// the search box within the Explorer, 1080px Configs rows, no pane shadows, translated Review change kinds, and axe-core
 // on the folded Wiki and the Import dialog.
 //
 // It is NOT a substitute for a run against the real plugin on a real Velocity proxy (see docs/M13F_ACCEPTANCE.md).
@@ -617,7 +617,6 @@ waitForServer(function () { (async () => {
       const info = document.querySelector('#draft-panel .draft-info').getBoundingClientRect();
       const rail = document.querySelector('.nav-rail').getBoundingClientRect();
       const railFixed = getComputedStyle(document.querySelector('.nav-rail')).position === 'fixed';
-      // w: up to the scrollbar's lane, which stays free on every tab (M36)
       return { left: r.left, right: r.right, bottom: r.bottom, top: r.top, infoLeft: info.left, w: document.body.clientWidth, h: window.innerHeight, railTop: rail.top, railFixed };
     });
     // M19a: below 820px the nav rail folds into a fixed bottom bar and the draft bar docks immediately above it
@@ -685,12 +684,12 @@ waitForServer(function () { (async () => {
           const cut = items.filter(x => x.r.left < -0.5 || x.r.right > window.innerWidth + 0.5).map(x => x.b.textContent.trim());
           let overlap = false;
           for (let i = 1; i < rects.length; i++) if (rects[i].left < rects[i - 1].right - 0.5) overlap = true;
-          // Commands and Triggers carry a tile behind the icon (their ::after); it must clear the label under it.
+          // The open page carries a pill behind its icon (its ::after), and no other item does; it must clear the label under it.
           const tiles = items.map(x => {
             const s = getComputedStyle(x.b, '::after');
-            if (s.content === 'none' || s.content === 'normal') return null;
+            if (s.content === 'none' || s.opacity === '0') return null;
             const tileBottom = x.r.top + parseFloat(s.top) + parseFloat(s.height);
-            return { id: x.b.dataset.kind || x.b.id, clear: tileBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
+            return { open: x.b.classList.contains('active'), id: x.b.dataset.kind || x.b.id, clear: tileBottom <= x.b.querySelector('.tab-label').getBoundingClientRect().top + 0.5 };
           }).filter(Boolean);
           return { count: rects.length, // even columns; only one whose word needs more room (a wide font, the bold names) may be wider, and by no more
             even: (() => {
@@ -700,13 +699,23 @@ waitForServer(function () { (async () => {
             })(),
             widths: rects.map(r => Math.round(r.width)), cut, overlap, order: items.map(x => x.b.dataset.kind || x.b.id), tiles };
         });
-        check(row.tiles.map(r => r.id).join() === 'commands,triggers' && row.tiles.every(r => r.clear),
-          'on a phone only Commands and Triggers are highlighted, and the tile clears their label (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.tiles));
+        check(row.tiles.length === 1 && row.tiles.every(r => r.open && r.clear),
+          'on a phone only the open page is marked in the bottom bar, and the mark clears its label (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.tiles));
         check(row.count === 6 && row.even && row.cut.length === 0 && !row.overlap, 'on a phone every bottom nav item is fully visible and none overlaps (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row));
         check(row.order.join() === 'overview-tab,configs-tab,commands,triggers,backups-tab,help-tab',
           'on a phone Commands and Triggers sit in the middle of the bottom bar (' + locale + (wide ? ', a wide font' : '') + ')', JSON.stringify(row.order));
       }
       await lp.evaluate(() => document.styleSheets[0].deleteRule(0));
+      // a window with room for it has the names beside the icons, in one line in the middle, and one mark around both
+      await lp.setViewportSize({ width: 740, height: 844 });
+      const line = await lp.evaluate(() => {
+        const items = Array.from(document.querySelectorAll('.nav-rail > button')).filter(b => b.offsetWidth).map(b => ({ r: b.getBoundingClientRect(), i: b.querySelector('.tab-icon').getBoundingClientRect(), l: b.querySelector('.tab-label').getBoundingClientRect() })).sort((x, y) => x.r.left - y.r.left);
+        const mark = getComputedStyle(document.querySelector('.nav-rail > .active'), '::after'), open = document.querySelector('.nav-rail > .active').getBoundingClientRect(), last = items[items.length - 1].r;
+        return { count: items.length, beside: items.every(x => x.l.left >= x.i.right + 4 && Math.abs((x.l.top + x.l.bottom) / 2 - (x.i.top + x.i.bottom) / 2) < 1), icons: items.every(x => x.i.width === 16), whole: items.every((x, i) => x.l.right <= x.r.right && (!i || x.r.left >= items[i - 1].r.right)),
+          middle: Math.abs(items[0].r.left - (document.documentElement.clientWidth - last.right)) < 1.5, mark: Math.abs(parseFloat(mark.width) - open.width) < 0.6 && mark.opacity === '1' };
+      });
+      check(line.count === 6 && line.beside && line.icons && line.whole && line.middle && line.mark, 'in a narrow window the bottom bar has its names beside the icons, in the middle', JSON.stringify(line));
+      await lp.setViewportSize({ width: 390, height: 844 });
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
 
@@ -748,7 +757,10 @@ waitForServer(function () { (async () => {
 
       await lp.click('.tab[data-kind="commands"]');
       await toList(lp);
-      await lp.click('.explorer-header-actions button[aria-label="Import YAML"]');
+      const phoneTools = await lp.locator('#list-tools > .list-tool').evaluateAll(all => all.map(b => b.title).join(' | '));
+      check(phoneTools === 'Add command | Create YAML file | Import YAML | Export everything as a bundle | Press / to focus search' && await lp.locator('#list-ends > #list-fold').isVisible() && await lp.locator('#list-menu').isHidden() && await lp.locator('#list-hide').isHidden(),
+        'on a phone the tools of the list are in the row over it, and nothing offers to hide the list, which is a screen of its own', phoneTools);
+      await lp.click('#list-import');
       await lp.waitForSelector('#import-paste');
       const fileButton = await lp.evaluate(() => {
         const button = document.querySelector('.import-drop-button'), like = document.querySelector('.import-dialog .apply-actions .link'), native = document.getElementById('import-file'), box = native.getBoundingClientRect();
@@ -762,11 +774,11 @@ waitForServer(function () { (async () => {
     } else {
       await lp.click('.tab[data-kind="commands"]');
       const edges = await lp.evaluate(() => {
-        const search = document.querySelector('.explorer-pane > .searchbar .search-field').getBoundingClientRect();
+        const search = document.querySelector('#list-head .search-field').getBoundingClientRect();
         const list = document.getElementById('list').getBoundingClientRect();
         return { searchRight: search.right, listRight: list.right };
       });
-      check(edges.searchRight <= edges.listRight, 'on a desktop the search box stays within the Explorer it filters', JSON.stringify(edges));
+      check(edges.searchRight <= edges.listRight, 'on a desktop the search stays within the list it filters', JSON.stringify(edges));
       // M17c: the editors link to the reference and show the same registry text.
       await toList(lp);
       await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
@@ -792,7 +804,7 @@ waitForServer(function () { (async () => {
       await lp.click('#configs-tab');
       await lp.waitForSelector('.config-field');
       const widest = await lp.evaluate(() => Math.max.apply(null, Array.from(document.querySelectorAll('.config-field')).map(f => f.getBoundingClientRect().width)));
-      check(widest <= 980, 'on a wide screen a Configs row stays within 980px', String(widest));
+      check(widest <= 1080, 'on a wide screen a Configs row stays within 1080px, as wide as the Overview', String(widest));
       check(await lp.evaluate(() => { const shadow = el => getComputedStyle(el).boxShadow; return shadow(document.getElementById('list')) === 'none' && shadow(document.getElementById('detail')) === 'none'; }), 'the Explorer and detail panes are split by a hairline, without a card shadow');
     }
     await lp.selectOption('#locale-select', 'vi');
@@ -808,21 +820,28 @@ waitForServer(function () { (async () => {
     const tp = await tctx.newPage();
     tp.on('pageerror', e => errors.push(String(e)));
     await tp.goto(base + '/dev-login' + COMMANDS);
-    await tp.waitForSelector('#workspace:not(.hidden) .explorer-collapse-toggle');
+    await tp.waitForSelector('#workspace:not(.hidden) #list-tools .list-tool');
     const tips = () => tp.evaluate(() => ({
       resizer: document.getElementById('explorer-resizer').title,
       clockAdd: (document.getElementById('session-clock-add') || {}).title || '',
-      hide: document.querySelector('.explorer-collapse-toggle').title
+      menu: document.getElementById('list-menu').title,
+      tools: Array.from(document.querySelectorAll('#list-tools > .list-tool')).map(b => b.textContent + '/' + b.title).join(),
+      fold: document.getElementById('list-fold').title,
+      search: document.getElementById('list-find').title,
+      hide: document.getElementById('list-hide').title,
+      show: document.getElementById('list-show').title
     }));
     const english = await tips();
     await tp.selectOption('#locale-select', 'vi');
     await tp.waitForFunction(() => document.documentElement.lang === 'vi');
     await tp.waitForTimeout(300);
     const vietnamese = await tips();
-    const expected = await tp.evaluate(() => ({ resizer: t('ui.renderList.resizeExplorer'), clockAdd: t('ui.expiry.clockAdd'), hide: t('ui.renderList.hideExplorer') + ' (Ctrl+B)' }));
-    check(vietnamese.resizer === expected.resizer && vietnamese.clockAdd === expected.clockAdd && vietnamese.hide === expected.hide
-      && vietnamese.resizer !== english.resizer && vietnamese.clockAdd !== english.clockAdd && vietnamese.hide !== english.hide,
-      'switching language re-labels the Explorer resize handle, the session clock + and the Explorer header tooltips', JSON.stringify({ english, vietnamese }));
+    const expected = await tp.evaluate(() => ({ resizer: t('ui.renderList.resizeExplorer'), clockAdd: t('ui.expiry.clockAdd'), menu: t('ui.list.menu'),
+      fold: t('ui.renderList.collapseAllFiles'),
+      tools: [t('ui.list.preset') + '/' + t('ui.buildAddDialog.addCommand'), t('ui.list.newFile') + '/' + t('ui.openCreateFileDialog.createYamlFile'), t('ui.list.import') + '/' + t('ui.import.open'), t('ui.list.export') + '/' + t('ui.export.all'), '/' + t('search.shortcut')].join(),
+      search: t('search.shortcut'), hide: t('ui.renderList.hideExplorer') + ' (Ctrl+B)', show: t('ui.renderList.showExplorer') + ' (Ctrl+B)' }));
+    check(Object.keys(expected).every(k => vietnamese[k] === expected[k] && vietnamese[k] !== english[k]),
+      "switching language re-labels everything around the list and the session clock's +", JSON.stringify({ english, vietnamese }));
     await tp.reload();
     await tp.waitForSelector('#workspace:not(.hidden)');
     await tp.waitForFunction(() => document.documentElement.lang === 'vi');
@@ -1196,7 +1215,7 @@ waitForServer(function () { (async () => {
     check(rows[1].detail === 'condition not met: server: [survival]' && rows[1].count === '×3' && /\b3 times\b/.test(rows[1].title) && /warn/.test(rows[1].badge),
       'a skip shows its reason, the merge count and, on hover, how often and when', JSON.stringify(rows[1]));
     check(rows[2].detail === "action connect failed: the server 'lobby' is offline" && /err/.test(rows[2].badge)
-      && rows[4].detail.indexOf('chain.max-runs (32) reached') === 0 && rows[4].event === 'Chained',
+      && rows[4].detail.indexOf('chain.max-runs (100) reached') === 0 && rows[4].event === 'Chained',
       'a failed action and a stopped chain show what and why', JSON.stringify([rows[2], rows[4]]));
     check(rows[0].detail === '' && rows[0].player === 'Alex' && rows[0].event === 'Joins' && /ok/.test(rows[0].badge), 'a run has no reason line, and its event is in words', JSON.stringify(rows[0]));
 
@@ -1990,6 +2009,10 @@ waitForServer(function () { (async () => {
     check(/Trigger chains/.test(await fp.locator('#wiki-float #wiki-article h2').first().innerText().catch(() => '')) && await fp.locator('.wiki-float-close').getAttribute('aria-label') === 'Close the Wiki (Esc)'
       && await fp.locator('#wiki-float-title').innerText() === 'Wiki',
       'M29: switching the language while it is open redraws the page and relabels its title bar');
+    await fp.evaluate(() => document.getElementById('configs-tab').click()); // the window was moved over it
+    await fp.waitForSelector('.config-field');
+    if (!(await fp.locator('#wiki-float .wiki-nav.open').count())) await fp.locator('#wiki-float .wiki-pages-toggle').click();
+    check(await fp.locator('#wiki-float #wiki-query').isVisible(), 'another tab behind the open window takes nothing from it: its search stays');
     await fctx.close();
 
     // a phone: a full-screen sheet with its own close button, nothing to drag
@@ -2159,13 +2182,41 @@ waitForServer(function () { (async () => {
     await ep.waitForSelector('#workspace:not(.hidden)');
     await ep.waitForSelector('#list .explorer-file-toggle');
     const openFiles = () => ep.locator('#list .explorer-file-toggle[aria-expanded="true"]').count();
-    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: one button folds every file while some are open');
-    await toList(ep);
-    await ep.click('#list .explorer-fold-all');
-    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Expand all files' && (await openFiles()) === 0, 'Explorer: after folding, the same button offers to unfold all');
-    await toList(ep);
-    await ep.click('#list .explorer-fold-all');
-    check(await ep.locator('#list .explorer-fold-all').getAttribute('aria-label') === 'Collapse all files' && (await openFiles()) > 0, 'Explorer: unfolding opens the files again');
+    // the tools over the list by the names a mouse and a screen reader get
+    const tools = (pg = ep) => pg.locator('#list-tools > .list-tool, #list-fold').evaluateAll(all => all.filter(b => b.offsetWidth).map(b => b.title).join(' | '));
+    const whole = await tools();
+    check(whole === 'Add command | Create YAML file | Import YAML | Export everything as a bundle | Press / to focus search | Collapse all files' && (await openFiles()) > 0, 'the row over the list has what is done with all of it', whole);
+    await ep.click('#list-fold');
+    const foldedAll = await tools();
+    check(foldedAll.endsWith(' | Expand all files') && (await openFiles()) === 0, 'Explorer: after folding, the same button offers to unfold all', foldedAll);
+    await ep.focus('#list-fold');
+    await ep.keyboard.press('Enter');
+    check(await tools() === whole && (await openFiles()) > 0 && await ep.evaluate(() => document.activeElement.id) === 'list-fold', 'Explorer: unfolding opens the files again and leaves the keyboard on the button');
+    // what hides the list is on its edge: seen while the pointer is in the list, and when the keyboard gets there
+    const tab = () => ep.evaluate(() => { const b = document.getElementById('list-hide'), r = b.getBoundingClientRect(), c = getComputedStyle(b); return { seen: c.opacity === '1' && c.pointerEvents === 'auto', edge: Math.round(r.left - document.querySelector('.explorer-pane').getBoundingClientRect().right), wide: r.width }; });
+    await ep.mouse.move(1000, 500);
+    await ep.waitForTimeout(100);
+    const away = await tab();
+    await ep.hover('#list .explorer-file-toggle');
+    await ep.waitForTimeout(100);
+    const near = await tab();
+    check(!away.seen && near.seen && Math.abs(near.edge) <= 2 && near.wide >= 14, 'the tab that hides the list stands on its edge while the pointer is in the list', JSON.stringify([away, near]));
+    await ep.click('#list-hide');
+    const hidden = () => ep.evaluate(() => [document.activeElement.id, document.querySelector('.columns').classList.contains('explorer-collapsed')].join());
+    const onStrip = await hidden();
+    await ep.keyboard.press('Enter');
+    const onTab = await hidden();
+    check(onStrip === 'list-show,true' && onTab === 'list-hide,false' && (await tab()).seen, 'hidden, the list leaves the keyboard on its strip; Enter there brings it back, and the keyboard to the tab', onStrip + ' ' + onTab);
+    {
+      const vctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+      const reader = await vctx.newPage();
+      reader.on('pageerror', e => errors.push(String(e)));
+      await reader.goto(base + '/dev-login?role=viewer' + COMMANDS);
+      await reader.waitForSelector('#list .explorer-file-toggle');
+      const words = await tools(reader);
+      check(words === 'Export everything as a bundle | Press / to focus search | Collapse all files' && await reader.locator('#preset-add').isHidden(), 'a read-only session is offered neither Add nor what writes files', words);
+      await vctx.close();
+    }
     // a file with one definition is a file row like any other: its name and origin, its definition under it
     const fileRows = await ep.locator('#list .explorer-file').count();
     const originBadges = await ep.locator('#list .explorer-file > .explorer-file-row > .explorer-file-origin').count();
@@ -2212,8 +2263,7 @@ waitForServer(function () { (async () => {
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     await ep.waitForTimeout(300);
-    await toList(ep);
-    await ep.click('#list .explorer-fold-all');
+    await ep.click('#list-fold');
     check((await openFiles()) === 1, 'Explorer: folding keeps the file of the open definition unfolded', String(await openFiles()));
 
     // The Explorer pane (search + tree) carries the column's width and its border; #list sits inside it. Mouse targets
@@ -2242,7 +2292,7 @@ waitForServer(function () { (async () => {
     await ep.waitForTimeout(250);
     check((await listWidth()) <= 310 && (await listWidth()) >= 260, 'Explorer: Enter on the separator restores the default width', String(await listWidth()));
 
-    // dragging it shut folds it into the rail: only its unfold button, since Commands / Triggers stay in the navigation rail
+    // dragging it shut folds it into the rail: only the strip that brings it back, since Commands / Triggers stay in the navigation rail
     const box2 = await ep.locator('#explorer-resizer').boundingBox();
     await ep.mouse.move(box2.x + box2.width / 2, box2.y + 200);
     await ep.mouse.down();
@@ -2250,9 +2300,8 @@ waitForServer(function () { (async () => {
     await ep.mouse.up();
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 16, 'Explorer: dragging it narrow folds it into the 14px strip (M36)', String(await listWidth()));
-    check(await ep.locator('#list .explorer-header-actions > *:visible').count() === 1 && await ep.locator('#list .explorer-collapse-toggle').isVisible()
-          && await ep.locator('#list .explorer-fold-all').isHidden() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
-      'Explorer: the rail keeps only its unfold button; Commands / Triggers stay in the navigation rail');
+    check(await ep.locator('.explorer-pane > *:visible').count() === 1 && await ep.locator('#list-show').isVisible() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
+      'Explorer: folded, only the strip that brings it back is left; Commands / Triggers stay in the navigation rail');
     const railBox = await ep.locator('#explorer-resizer').boundingBox();
     check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 14) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
     await ep.mouse.move(railBox.x + railBox.width / 2, railBox.y + 200);
@@ -2274,10 +2323,136 @@ waitForServer(function () { (async () => {
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1, 'Explorer: Ctrl+B hides it');
     await toList(ep);
-    await ep.locator('#list').click({ position: { x: 7, y: 400 } });
+    await ep.locator('#list-show').click({ position: { x: 7, y: 400 } });
     await ep.waitForTimeout(300);
-    check(await ep.locator('.columns.explorer-collapsed').count() === 0, 'Explorer: the empty part of the rail brings it back');
+    check(await ep.locator('.columns.explorer-collapsed').count() === 0, 'Explorer: a click anywhere on the strip brings it back');
     await ectx.close();
+  }
+
+  // ---- the row over the list: the search slides out of its glass, a menu only where nothing else fits, icons that move ----
+  {
+    const open = async (options) => {
+      const pg = await (await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'reduce', ...options })).newPage();
+      pg.on('pageerror', e => errors.push(String(e)));
+      await pg.goto(base + '/dev-login' + COMMANDS);
+      await pg.waitForSelector('#list .row-name');
+      return pg;
+    };
+    // where the search is: closed, or open beside the tools that stay, or over them
+    const search = pg => pg.evaluate(async () => {
+      await new Promise(done => setTimeout(done, 60));
+      const input = document.getElementById('query'), glass = document.getElementById('list-find'), cross = document.getElementById('list-end'), head = document.getElementById('list-head'), way = head.dataset.search;
+      const lens = new DOMMatrix(getComputedStyle(input.parentElement, '::before').transform).e, seen = q => getComputedStyle(document.querySelector(q)).visibility !== 'hidden', stands = name => Math.abs(lens - parseFloat(head.style.getPropertyValue(name))) < 1;
+      const words = getComputedStyle(input).opacity, free = input.getBoundingClientRect().right <= cross.getBoundingClientRect().left + 0.5 && cross.getBoundingClientRect().right <= document.getElementById('list-ends').getBoundingClientRect().left + 0.5;
+      const is = words === '1' && seen('#list-end') && seen('#list-tools') === (way === 'beside') && stands('--to') && free ? way : words === '0' && !seen('#list-end') && seen('#list-tools') && stands('--from') ? 'closed' : 'between';
+      return [is, glass.getAttribute('aria-label'), glass.getAttribute('aria-expanded'), document.activeElement.id || '-', input.value || '-', document.querySelectorAll('#list .row-name').length].join('|');
+    });
+    for (const [way, width] of [['over', 310], ['beside', 600]]) {
+      const rp = await open({ viewport: { width: 1280, height: 720 } });
+      await rp.evaluate(async w => { setExplorerWidth(w, false); await new Promise(done => setTimeout(done, 400)); }, width);
+      const all = await rp.locator('#list .row-name').count(), closed = 'closed|Search|false|-|-|' + all, empty = way + '|End the search|true|query|-|' + all;
+      const steps = [await search(rp)];
+      const then = async act => { await act(); steps.push(await search(rp)); };
+      await then(() => rp.click('#list-find'));
+      await then(() => rp.keyboard.press('Escape'));
+      await then(() => rp.keyboard.press('/'));
+      await then(() => rp.click('#list-end'));
+      check(steps.join(' ') === [closed, empty, closed, empty, closed].join(' '), 'the search opens to the right of its glass by a press or /, ' + way + ' the tools, and goes back by Esc or its cross', steps.join(' '));
+      steps.length = 0;
+      await rp.keyboard.press('/');
+      await rp.keyboard.type('welcome');
+      await rp.waitForFunction(() => / results?$/.test(document.getElementById('count').textContent));
+      await then(async () => {});
+      await then(() => rp.click('#detail', { position: { x: 5, y: 5 } }));
+      const found = Number(steps[0].split('|')[5]);
+      check(found > 0 && found < all && steps[0] === way + '|End the search|true|query|welcome|' + found && steps[1] === way + '|End the search|true|-|welcome|' + found, 'a search with something in it stays open when the keyboard goes elsewhere (' + way + ' the tools)', steps.join(' '));
+      if (way === 'beside') {
+        await rp.click('#preset-add');
+        await rp.waitForSelector('#preset-search');
+        await rp.keyboard.press('Escape');
+        await rp.waitForSelector('#preset-search', { state: 'detached' });
+      }
+      steps.length = 0;
+      await then(async () => { await rp.click('#list-end'); await rp.waitForFunction(n => document.querySelectorAll('#list .row-name').length === n, all); });
+      check(/^closed\|Search\|false\|[^|]*\|-\|/.test(steps[0]) && steps[0].endsWith('|' + all), 'the cross clears and ends the search' + (way === 'beside' ? '; Preset beside an open one still adds' : ''), steps[0]);
+      await rp.context().close();
+    }
+
+    // touch: names, with or without their signs, as long as they fit; one menu on the smallest screens only
+    const narrow = {};
+    for (const width of [390, 360, 320, 280]) {
+      const tp = await open({ viewport: { width, height: 720 }, isMobile: true, hasTouch: true });
+      narrow[width] = await tp.evaluate(() => {
+        const head = document.getElementById('list-head'), all = Array.from(document.querySelectorAll('#list-tools > .list-tool, .list-ends button')).filter(b => b.offsetWidth), boxes = all.map(b => b.getBoundingClientRect());
+        const faults = [document.documentElement.scrollWidth > innerWidth && 'wider than the screen', boxes.some((b, i) => i && b.left < boxes[i - 1].right - 0.5) && 'overlap', boxes.some(b => b.right > innerWidth || b.left < 0) && 'cut', boxes.some(b => b.width < 36 || b.height < 36) && 'small target',
+          all.some(b => b.querySelector('.tool-word') && b.querySelector('.tool-word').getBoundingClientRect().width < 20) && 'no name',
+          all.some(b => !b.querySelector('.tool-word') && b.id !== 'list-find' && !(b.querySelector('svg') && b.querySelector('svg').getBoundingClientRect().width)) && 'neither name nor sign'].filter(Boolean);
+        return faults.join() || (head.dataset.fit === 'menu' ? 'menu' : 'names');
+      });
+      if (width === 280) {
+        await tp.click('#list-menu');
+        const menu = await tp.evaluate(() => { const list = document.getElementById('list-menu-list'), r = list.getBoundingClientRect(); return { words: Array.from(list.querySelectorAll('span')).map(s => s.textContent).join(' | '), fits: r.left >= 0 && r.right <= innerWidth && list.scrollWidth <= list.clientWidth, dots: getComputedStyle(document.querySelector('#list-menu svg')).transform }; });
+        check(menu.words === 'Collapse all files | Create YAML file | Import YAML | Export everything as a bundle' && menu.fits && menu.dots === 'matrix(0, 1, -1, 0, 0, 0)', 'on the smallest screens the tools are in one menu, behind three upright dots', JSON.stringify(menu));
+        await tp.click('#list-menu-list [role="menuitem"]:first-child');
+        check(await tp.locator('#list .explorer-file-toggle[aria-expanded="true"]').count() === 0, 'and do there what they do in the row');
+      }
+      await tp.context().close();
+    }
+    check(JSON.stringify(narrow) === '{"280":"menu","320":"names","360":"names","390":"names"}', 'on a phone the tools have their names; only the smallest screens have a menu instead', JSON.stringify(narrow));
+
+    // what moves: the glass on its way, and the icon of the tab that is pointed at. Nothing for who asks for less motion.
+    const moving = async reducedMotion => {
+      const mp = await open({ viewport: { width: 1280, height: 720 }, reducedMotion });
+      const seen = {};
+      for (const id of ['overview-tab', 'configs-tab', 'commands', 'triggers', 'backups-tab', 'help-tab', 'about-tab']) {
+        await mp.hover(/-tab$/.test(id) ? '#' + id : '.tab[data-kind="' + id + '"]');
+        await mp.waitForTimeout(40);
+        seen[id] = await mp.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && /^ic-/.test(a.animationName || '') && a.effect.target.closest('button:hover')).map(a => a.animationName).sort().join('+'));
+      }
+      await mp.hover('.tab[data-kind="commands"]');
+      await mp.waitForTimeout(40);
+      seen.blinks = await mp.evaluate(() => document.getAnimations().some(a => a.animationName === 'ic-caret' && a.playState === 'running' && a.effect.getTiming().iterations === Infinity));
+      // the icons of buttons: still while they are pointed at; those that do something to the list answer the press, once
+      const runs = q => mp.evaluate(s => document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime > 50 && /^ic-/.test(a.animationName || '') && a.effect.target.closest(s)), q);
+      seen.pointed = [];
+      for (const q of ['#list-fold', '#list-new-file', '#list-import', '#list-export', '#preset-add', '#list-find', '#session-clock-add', '#theme-toggle', '#wiki-float-toggle', '.locale-picker', '#list .explorer-file-toggle']) {
+        await mp.hover(q);
+        await mp.waitForTimeout(40);
+        if (await runs(q)) seen.pointed.push(q);
+      }
+      seen.pressed = [];
+      for (const q of ['#list-fold', '#list-fold', '#list-new-file', '#list-import', '#list-export', '#preset-add', '#theme-toggle']) {
+        await mp.evaluate(s => document.querySelector(s).click(), q);
+        if (await runs(q)) seen.pressed.push(q);
+        await mp.waitForTimeout(250);
+        await mp.keyboard.press('Escape');
+        await mp.waitForTimeout(150);
+      }
+      seen.after = await mp.waitForFunction(() => !document.querySelector('[data-pressed]'), null, { timeout: 3000 }).then(() => true, () => false);
+      await mp.click('#list-find');
+      seen.glass = await mp.evaluate(() => document.getAnimations().some(a => a.transitionProperty === 'transform' && a.playState === 'running' && a.effect.pseudoElement === '::before' && a.effect.target.matches('#list-head .search-field')));
+      await mp.context().close();
+      return seen;
+    };
+    const lively = await moving('no-preference'), still = await moving('reduce');
+    const answers = [lively, still].map(seen => { const said = [seen.pointed.join(), seen.pressed.join(), seen.after].join('|'); delete seen.pointed; delete seen.pressed; delete seen.after; return said; });
+    check(answers[0] === '|#list-fold,#list-fold,#list-new-file,#list-import,#list-export,#preset-add|true' && answers[1] === '||true', 'the icons of buttons are still while they are pointed at; what adds, moves files or folds answers the press, once', JSON.stringify(answers));
+    const styled = fs.readFileSync(path.join(root, 'src/main/resources/web/style.css'), 'utf8');
+    // "a:has(b) > *" makes the browser look at the whole page again after every change of it; so do a bare :nth-child and a bare ::part
+    const wide = [];
+    for (const one of styled.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*:has\([^{}]*)\{/g)) {
+      let depth = 0, part = '', parts = [];
+      for (const c of one[1]) { if (c === '(') depth++; if (c === ')') depth--; if (c === ',' && !depth) { parts.push(part); part = ''; } else part += c; }
+      for (const selector of parts.concat(part)) { let last = '', level = 0; for (const c of selector.trim()) { if (c === '(') level++; if (c === ')') level--; if (!level && /[\s>+~]/.test(c)) last = ''; else last += c; } if (/:has\(/.test(selector) && !/^(?:[a-z][\w-]*|:is\()?[.#[]|^:is\(|^html|^body/.test(last) && !/^(?:h4|label|svg|summary|button)/.test(last)) wide.push(selector.trim()); }
+    }
+    check(!wide.length, 'no rule asks :has and then for any element: on a large network that costs every change 8 times the work', wide.join(' ; '));
+    const moves = Array.from(styled.matchAll(/^\.i-(\w+) \{ --i/gm)).map(m => m[1]).sort().join();
+    const names = {}, twice = [];
+    for (const file of fs.readdirSync(path.join(root, 'src/main/resources/web/js'))) for (const m of fs.readFileSync(path.join(root, 'src/main/resources/web/js', file), 'utf8').matchAll(/^(?:var|let|const|function) (\w+)/gm)) { if (names[m[1]] && names[m[1]] !== file) twice.push(m[1] + ' in ' + names[m[1]] + ' and ' + file); names[m[1]] = file; }
+    check(Object.keys(names).length > 500 && !twice.length, 'no two scripts of the page use one global name for two things', twice.join('; '));
+    check(moves === 'collapse,copy,download,expand,fileAdd,plus,refresh,upload', 'only the icons of actions move when they are pressed; bins, pencils, menus and the tools of the top bar are still', moves);
+    check(['overview-tab', 'configs-tab', 'commands', 'triggers', 'backups-tab', 'help-tab', 'about-tab'].every(id => lively[id]) && new Set(Object.values(lively).filter(v => typeof v === 'string')).size === 7 && lively.blinks && lively.glass, 'each icon of the navigation moves in its own way when it is pointed at, the cursor blinks, and the glass rolls out', JSON.stringify(lively));
+    check(Object.values(still).every(v => !v), 'nothing of that moves for who asks for less motion', JSON.stringify(still));
   }
 
   // ---- M17g: "When it runs" — chips, a searchable list, hidden locked events, values, the event's own settings ----
@@ -2592,11 +2767,15 @@ waitForServer(function () { (async () => {
     await mp.waitForSelector('#detail h2:has-text("messageself")', { timeout: 6000 }).catch(() => {});
     check(await mp.locator('#detail h2:has-text("messageself")').count() === 1 && await mp.locator('#list .row.selected .row-name', { hasText: /^messageself$/ }).count() === 1,
       'M36: the command chosen before going to Triggers is still chosen on coming back');
+    // under the list: how many there are, or how many a search finds
     await toList(mp);
-    await mp.locator('#list .row-name', { hasText: /^broadcast$/ }).first().click();
-    await mp.waitForSelector('#detail h2:has-text("broadcast")');
-    const crumb = (await mp.locator('#explorer-breadcrumb').innerText()).replace(/\s+/g, '');
-    check(crumb === 'broadcast.yml/broadcast', 'M36: a definition named like its file shows "file / name" in the breadcrumb', crumb);
+    const total = await mp.locator('#count').innerText(), rows = await mp.locator('#list .row-name').count();
+    await mp.fill('#query', 'broadcast');
+    await mp.waitForFunction(() => / results?$/.test(document.getElementById('count').textContent));
+    const hits = await mp.locator('#count').innerText(), found = await mp.locator('#list .row-name').count();
+    await mp.fill('#query', '');
+    await mp.waitForFunction(words => document.getElementById('count').textContent === words, total);
+    check(total === rows + ' commands' && hits === found + (found === 1 ? ' result' : ' results') && found > 0 && found < rows, 'the list says how many commands there are, and how many a search finds', total + ', ' + hits);
 
     // M36: Only when is one builder of sentences: "If", then the list's "and" / "or", which switches with a click; a group
     // is a block titled in words, and the sentence under the rows follows every change
@@ -2767,7 +2946,7 @@ waitForServer(function () { (async () => {
     const scenes = [
       ['a question', () => ep.evaluate(() => { showConfirmDialog({ title: 'One', message: 'Two', onConfirm() {} }); }), '.confirm-dialog'],
       ['Add', () => ep.evaluate(() => openAddDialog()), '.add-dialog'],
-      ['Export', () => ep.evaluate(() => document.querySelector('.explorer-header-actions button[aria-label="Export everything as a bundle"]').click()), '.export-dialog'],
+      ['Export', () => ep.evaluate(() => openExportDialog({ scope: 'all', kind: 'both' })), '.export-dialog'],
       ['Import', () => ep.evaluate(() => openImportDialog()), '#import-paste'],
       ['a saved version', async () => { await ep.locator('.backup-timeline-row').first().click(); }, '#backup-overlay-host .backup-dialog']
     ];
@@ -3070,7 +3249,7 @@ waitForServer(function () { (async () => {
     const frame = () => sp.evaluate(() => {
       const px = v => Math.round(v * devicePixelRatio * 100) / 100, box = q => document.querySelector(q).getBoundingClientRect();
       return { scale: devicePixelRatio, bar: px(box('.topbar').bottom), rail: px(box('.nav-rail').top), tab: px(box('.tab[data-kind="commands"]').top), wiki: px(box('#help-tab').top),
-        tools: px(box('#session-account').right), scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
+        tools: px(box('#session-account').right), edge: innerWidth - box('.topbar').right, scrolls: document.documentElement.scrollHeight > innerHeight + 1 };
     });
     await openRow('reload_all');
     await sp.click('#detail-tab-links');
@@ -3083,6 +3262,30 @@ waitForServer(function () { (async () => {
     check(short.scale === 1.5 && !short.scrolls && long.scrolls && !Number.isInteger(short.bar / 1.5), 'M36: the scaled run shows a page with and one without a scrollbar, under a top bar that is not a whole number of px', JSON.stringify([short, long]));
     check([short, long].every(f => Math.abs(f.rail - f.bar) < 0.1), 'M36: at 150% the rail starts exactly where the top bar ends', JSON.stringify([short, long]));
     check(['rail', 'tab', 'wiki', 'tools'].every(k => Math.abs(short[k] - long[k]) < 0.1), 'M36: at 150% nothing in the rail or the top bar moves when the scrollbar comes and goes', JSON.stringify([short, long]));
+    check(Math.abs(short.edge) < 0.1 && long.edge > 1, 'without a scrollbar the top bar reaches the edge of the window: no bare strip beside the page', JSON.stringify([short, long]));
+    // The row over the list stands on the line of "Overview" in the rail, the number under it on the line of "About", in the
+    // middle of the list. The tools have their names where there is room and are signs without; none is cut, none is in a menu.
+    const head = await sp.evaluate(async () => {
+      const seen = {}, box = q => document.querySelector(q).getBoundingClientRect(), mid = q => { const b = box(q); return (b.top + b.bottom) / 2; }, across = q => { const b = box(q); return (b.left + b.right) / 2; };
+      for (const width of [220, 253, 278, 310, 400, 560]) {
+        setExplorerWidth(width, false);
+        await new Promise(done => setTimeout(done, 350));
+        const pane = box('.explorer-pane'), all = Array.from(document.querySelectorAll('#list-tools > .list-tool')), glass = box('#list-find'), fold = box('#list-fold'), count = document.getElementById('count'), words = document.createRange();
+        words.selectNodeContents(count);
+        const number = words.getBoundingClientRect(), fit = document.getElementById('list-head').dataset.fit, named = all.filter(b => b.querySelector('.tool-word') && b.querySelector('.tool-word').getBoundingClientRect().width > 20).length, order = all.map(b => b.id).join();
+        const faults = [fit === 'menu' && 'a menu', order !== 'preset-add,list-new-file,list-import,list-export,list-find' && order, all.some((b, i) => i && b.getBoundingClientRect().left < all[i - 1].getBoundingClientRect().right - 0.1) && 'overlap', all[0].getBoundingClientRect().left < pane.left && 'left', fold.right > pane.right && 'right',
+          fold.left < glass.right - 0.1 && 'fold over the glass', named !== { full: 4, lead: 1, short: 0 }[fit] && 'names', count.scrollWidth > count.clientWidth && 'number cut',
+          Math.abs((number.left + number.right) / 2 - (pane.left + pane.right) / 2) > 0.7 && 'number off the middle', Math.abs((number.top + number.bottom) / 2 - mid('#about-tab')) > 0.7 && 'number off the row',
+          Math.abs(across('#preset-add svg') - across('#list .explorer-caret svg')) > 0.7 && 'Preset off the arrows', ...['#list-fold', '#list-import', '#list-find', '#preset-add'].map(q => Math.abs(mid(q) - mid('.tab-overview')) > 0.5 && q + ' off the row'),
+          Math.abs(box('#list-head').bottom - box('#list').top) > 0.1 && 'row off the list'].filter(Boolean);
+        seen[width] = faults.join() || fit;
+      }
+      setExplorerWidth(null, false);
+      const field = getComputedStyle(document.getElementById('query'));
+      return { seen, flat: field.borderTopWidth === '0px' && field.borderTopLeftRadius === '0px' && field.backgroundColor === 'rgba(0, 0, 0, 0)' };
+    });
+    check(Object.values(head.seen).every(one => /^(full|lead|short)$/.test(one)) && head.seen[220] !== 'full' && head.seen[310] === 'lead' && head.seen[560] === 'full' && head.flat,
+      'however narrow the list is dragged, its tools are all in one row, by name or as signs, and the number stands in its middle', JSON.stringify(head));
     const lane = await sp.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.querySelector('.topbar')).backgroundColor]);
     check(lane[0] === lane[1], "M36: the scrollbar's lane has the colour of the top bar", JSON.stringify(lane));
     // 1.9.1: a screenshot showed a black strip above the page; the drawing tool had added it, and the page must never have one
@@ -3144,6 +3347,14 @@ waitForServer(function () { (async () => {
     await audit('configs');
     await sp.click('#backups-tab');
     await sp.waitForSelector('.backup-file');
+    const twin = await sp.evaluate(() => {
+      const box = q => document.querySelector(q).getBoundingClientRect(), mid = q => { const b = box(q); return (b.top + b.bottom) / 2; }, pane = box('.backups-pane'), words = document.createRange();
+      words.selectNodeContents(document.getElementById('backups-count'));
+      const number = words.getBoundingClientRect();
+      return { list: Math.abs(box('.backups-pane > .list-head').bottom - box('#backups-groups').top) < 0.1, row: Math.abs(mid('.backups-kind svg') - mid('.tab-overview')) < 0.7, glass: Math.abs(mid('#backups-find') - mid('.tab-overview')) < 0.5 && box('#backups-find').left >= box('.backups-kind:last-of-type').right - 0.1,
+        number: Math.abs((number.top + number.bottom) / 2 - mid('#about-tab')) < 0.7, middle: Math.abs((number.left + number.right) / 2 - (pane.left + pane.right) / 2) < 0.7 };
+    });
+    check(Object.values(twin).every(Boolean), 'Backups has the same row, its two kinds and the search, and its number at the same place', JSON.stringify(twin));
     await sp.locator('.backup-file').first().click();
     await sp.waitForSelector('.backup-timeline-row');
     await audit('backups');
@@ -3171,16 +3382,16 @@ waitForServer(function () { (async () => {
       'M36: the tree marks the open definition, or its file while that is folded, and a file picked for new definitions', JSON.stringify([picked, followed, folded]));
 
     // the folded Explorer's grip: three whole dots, in the exact middle of the strip
-    await sp.click('.explorer-collapse-toggle');
+    await sp.hover('#list .explorer-file-toggle'); await sp.click('#list-hide');
     await sp.waitForTimeout(350);
     const grip = await sp.evaluate(() => {
-      const b = document.querySelector('.explorer-collapse-toggle'), r = b.getBoundingClientRect(), c = getComputedStyle(b, '::before');
+      const b = document.getElementById('list-show'), r = b.getBoundingClientRect(), c = getComputedStyle(b, '::before');
       return { size: c.width + ' ' + c.height, dots: (decodeURIComponent(c.maskImage || c.webkitMaskImage || '').match(/<circle/g) || []).length, repeat: c.maskRepeat || c.webkitMaskRepeat,
         display: getComputedStyle(b).display, centred: getComputedStyle(b).placeItems, width: Math.round(r.width) };
     });
     check(grip.size === '4px 16px' && grip.dots === 3 && grip.repeat === 'no-repeat' && grip.display === 'grid' && grip.centred === 'center' && grip.width <= 14,
       'M36: the folded Explorer shows three whole dots in the middle of its strip', JSON.stringify(grip));
-    await sp.click('.explorer-collapse-toggle');
+    await sp.click('#list-show');
     await scaled.close();
   }
 

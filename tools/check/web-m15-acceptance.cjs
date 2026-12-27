@@ -360,7 +360,7 @@ waitForServer(function () { (async function () {
   await page.reload();
   await page.waitForSelector("#config-chain-max-depth", { timeout: 8000 });
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
-  check(await visible("#recovery-banner") && (await page.inputValue("#config-chain-max-depth")) === "8", "Configs edits are offered back after a reload, not applied");
+  check(await visible("#recovery-banner") && (await page.inputValue("#config-chain-max-depth")) === "100", "Configs edits are offered back after a reload, not applied");
   await page.click("#recovery-restore");
   await page.waitForFunction(function () { return document.getElementById("config-chain-max-depth").value === "12"; }, null, { timeout: 4000 }).catch(function () {});
   check((await page.inputValue("#config-chain-max-depth")) === "12", "Restore puts the Configs value back");
@@ -462,7 +462,7 @@ waitForServer(function () { (async function () {
   await page.click("#confirm-overlay-host button.primary");
   var fileResult = await fileDownload.catch(function () { return null; });
   check(!!fileResult && /\.ya?ml$/.test(fileResult.suggestedFilename()), "a file row exports that YAML file", fileResult ? fileResult.suggestedFilename() : "no download");
-  await page.click('.explorer-header-actions button[aria-label="Export everything as a bundle"]');
+  await page.click("#list-export");
   await page.waitForSelector(".export-dialog .export-line", { timeout: 6000 });
   check(await page.locator("#export-copy").count() === 0, "a bundle offers a download but no copy");
   var allDownload = page.waitForEvent("download", { timeout: 6000 });
@@ -511,10 +511,10 @@ waitForServer(function () { (async function () {
   await signIn();
   await page.click('.tab[data-kind="commands"]');
   await page.waitForTimeout(250);
-  const importButton = '.explorer-header-actions button[aria-label="Import YAML"]';
+  async function openImport() { await page.click("#list-import"); }
 
   // ---- 27. the dialog and the refusals ----
-  await page.click(importButton);
+  await openImport();
   await page.waitForSelector("#import-paste", { timeout: 6000 });
   check(await page.locator('#import-overlay-host [role="dialog"]').count() === 1, "Import opens a dialog");
   var tabbed = [];
@@ -584,7 +584,7 @@ waitForServer(function () { (async function () {
   check(await page.locator("#list").getByText("freshtwo", { exact: true }).count() > 0, "the imported definition is in the list without a reload");
 
   // ---- 30. a privileged plan is confirmed from the console, not the browser ----
-  await page.click(importButton);
+  await openImport();
   await page.waitForSelector("#import-paste", { timeout: 6000 });
   await page.fill("#import-paste", "danger:\n  type: sequence\n  actions:\n    - type: console_command\n");
   await page.click("#import-read");
@@ -604,14 +604,14 @@ waitForServer(function () { (async function () {
   await page.click("#import-done");
 
   // ---- 31. file upload, a plan that survives closing the dialog, Escape ----
-  await page.click(importButton);
+  await openImport();
   await page.waitForSelector("#import-file", { state: "attached", timeout: 6000 });
   await page.setInputFiles("#import-file", { name: "up.yml", mimeType: "application/x-yaml", buffer: Buffer.from("commands:\n  fromfile:\n    type: sequence\n") });
   await page.waitForSelector("#import-item-1", { timeout: 6000 });
   check(/fromfile/.test(await page.locator("#import-item-1").innerText()), "a chosen file becomes a plan");
   await page.keyboard.press("Escape");
   check((await page.locator("#import-overlay-host").count()) === 0, "Escape closes the dialog");
-  await page.click(importButton);
+  await openImport();
   await page.waitForSelector("#import-item-1", { timeout: 6000 });
   check(/fromfile/.test(await page.locator("#import-item-1").innerText()), "reopening shows the plan that is already waiting on the server");
   await page.click("#import-discard");

@@ -343,7 +343,7 @@ public class M6bCheck {
       check(proxyInterval(missing) == null && has(missing, Problems.Level.ERROR, "needs 'every'"), "it still needs 'every' " + describe(missing));
 
       Problems tooShort = new Problems();
-      check(proxyInterval(tooShort, "every: 4s") == null && has(tooShort, Problems.Level.ERROR, "between 5s and 7d"), "and 'every' keeps its limits " + describe(tooShort));
+      check(proxyInterval(tooShort, "every: 999ms") == null && has(tooShort, Problems.Level.ERROR, "between 1s and 7d"), "and 'every' keeps its limits " + describe(tooShort));
 
       Problems start = new Problems();
       Trigger started = proxyInterval(start, "every: 1m", "start: join");

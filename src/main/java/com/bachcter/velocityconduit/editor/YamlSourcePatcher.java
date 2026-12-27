@@ -89,6 +89,29 @@ public final class YamlSourcePatcher {
       }
    }
 
+   /** A text that is read once, for whoever asks about many of its definitions. */
+   public static final class Source {
+      private final String text;
+      /** Whether every character stands for itself, so the reader's marks are offsets into the text. */
+      private final boolean plain;
+      private Optional<Node> root;
+
+      public Source(String text) {
+         this.text = text == null ? "" : text;
+         this.plain = this.text.codePointCount(0, this.text.length()) == this.text.length();
+      }
+
+      private Optional<Node> root() {
+         if (this.root == null) this.root = this.text.isEmpty() ? Optional.empty() : compose(this.text);
+         return this.root;
+      }
+
+      private int charOffset(int codePointIndex) {
+         if (!this.plain) return YamlSourcePatcher.charOffset(this.text, codePointIndex);
+         return codePointIndex < 0 || codePointIndex > this.text.length() ? -1 : codePointIndex;
+      }
+   }
+
    private static Optional<Node> compose(String text) {
       return new Compose(LoadSettings.builder().build()).composeString(text);
    }
@@ -130,7 +153,7 @@ public final class YamlSourcePatcher {
 
          // Use the last actual content node rather than the enclosing mapping end mark. The latter may point at
          // the next sibling key, which could move comments belonging to that sibling into this definition.
-         int insertion = contentEnd(originalSource, definitionMap);
+         int insertion = contentEnd(new Source(originalSource), definitionMap);
          if (insertion < mapStart || insertion > originalSource.length()) return Optional.empty();
 
          String eol = lineEnding(originalSource);
@@ -168,19 +191,24 @@ public final class YamlSourcePatcher {
     * <p>The check composes the result under the wrapper and requires that the definition's node tree equals the original.
     */
    public static Optional<String> extractDefinition(String originalSource, String wrapperKey, String definitionName) {
-      if (originalSource == null || originalSource.isEmpty() || wrapperKey == null || definitionName == null) {
+      return extractDefinition(new Source(originalSource), wrapperKey, definitionName);
+   }
+
+   /** As {@link #extractDefinition(String, String, String)}, from a text that is asked about more than once. */
+   public static Optional<String> extractDefinition(Source source, String wrapperKey, String definitionName) {
+      if (source.text.isEmpty() || wrapperKey == null || definitionName == null) {
          return Optional.empty();
       }
 
       try {
-         Optional<Located> found = locate(originalSource, wrapperKey, definitionName);
+         Optional<Located> found = locate(source, wrapperKey, definitionName);
          if (found.isEmpty()) return Optional.empty();
          Located at = found.get();
          NodeTuple tuple = at.tuple();
          Node valueNode = tuple.getValueNode();
          String indent = at.indent();
          String eol = at.eol();
-         String slice = originalSource.substring(at.start(), at.end());
+         String slice = source.text.substring(at.start(), at.end());
          StringBuilder body = new StringBuilder();
          int cursor = 0;
          while (cursor < slice.length()) {
@@ -276,9 +304,9 @@ public final class YamlSourcePatcher {
    }
 
    /** Whether the definition's value is a mapping (a definition) rather than a scalar or a list. */
-   public static boolean isDefinitionMapping(String source, String wrapperKey, String name) {
+   public static boolean isDefinitionMapping(Source source, String wrapperKey, String name) {
       try {
-         Optional<Node> root = compose(source);
+         Optional<Node> root = source.root();
          if (root.isEmpty() || !(root.get() instanceof MappingNode rootMap)) return false;
          MappingNode definitions = definitionsMapping(rootMap, wrapperKey, name);
          return definitions != null && mappingValue(definitions, name) instanceof MappingNode;
@@ -291,8 +319,9 @@ public final class YamlSourcePatcher {
    }
 
    /** The text range of one definition (its leading comment block included), shared by extraction and replacement. */
-   private static Optional<Located> locate(String source, String wrapperKey, String name) {
-      Optional<Node> root = compose(source);
+   private static Optional<Located> locate(Source from, String wrapperKey, String name) {
+      String source = from.text;
+      Optional<Node> root = from.root();
       if (root.isEmpty() || !(root.get() instanceof MappingNode rootMap)) return Optional.empty();
       MappingNode definitions = definitionsMapping(rootMap, wrapperKey, name);
       if (definitions == null) return Optional.empty();
@@ -301,12 +330,12 @@ public final class YamlSourcePatcher {
       NodeTuple tuple = definitions.getValue().get(index);
       Node valueNode = tuple.getValueNode();
       if (!(valueNode instanceof MappingNode) || hasAnchor(valueNode, new java.util.IdentityHashMap<>(), 0)) return Optional.empty();
-      int keyStart = charOffset(source, tuple.getKeyNode().getStartMark().map(mark -> mark.getIndex()).orElse(-1));
+      int keyStart = from.charOffset(tuple.getKeyNode().getStartMark().map(mark -> mark.getIndex()).orElse(-1));
       int keyLine = lineStart(source, keyStart);
       if (keyStart < 0 || keyLine < 0) return Optional.empty();
       String indent = source.substring(keyLine, keyStart);
       if (!indent.matches(" *")) return Optional.empty();
-      int contentEnd = contentEnd(source, valueNode);
+      int contentEnd = contentEnd(from, valueNode);
       if (contentEnd < keyStart || contentEnd > source.length()) return Optional.empty();
       int end = withNotes(source, contentEnd, indent.length());
       int start = keyLine;
@@ -326,53 +355,64 @@ public final class YamlSourcePatcher {
     * keep an identical node tree, and the replaced definition must equal the incoming tree. Anything else refuses.
     */
    public static Optional<String> replaceDefinition(String source, String wrapperKey, String name, String incomingBody) {
-      if (source == null || wrapperKey == null || name == null || incomingBody == null || incomingBody.isBlank()) return Optional.empty();
-      try {
-         Optional<Located> found = locate(source, wrapperKey, name);
-         if (found.isEmpty()) return Optional.empty();
-         Located at = found.get();
-         String eol = at.eol();
+      if (name == null || incomingBody == null) return Optional.empty();
+      return replaceDefinitions(source, wrapperKey, java.util.Map.of(name, incomingBody));
+   }
 
-         StringBuilder block = new StringBuilder();
-         int cursor = 0;
-         while (cursor < incomingBody.length()) {
-            int lineEnd = cursor;
-            while (lineEnd < incomingBody.length() && incomingBody.charAt(lineEnd) != '\n' && incomingBody.charAt(lineEnd) != '\r') lineEnd++;
-            String line = incomingBody.substring(cursor, lineEnd);
-            int strip = 0;
-            while (strip < 2 && strip < line.length() && line.charAt(strip) == ' ') strip++;
-            String rest = line.substring(strip);
-            block.append(rest.isEmpty() ? "" : at.indent() + rest).append(eol);
-            if (lineEnd < incomingBody.length() && incomingBody.charAt(lineEnd) == '\r' && lineEnd + 1 < incomingBody.length() && incomingBody.charAt(lineEnd + 1) == '\n') lineEnd++;
-            cursor = lineEnd + 1;
+   /** As {@link #replaceDefinition}, for several definitions of the text at once: all of them, or nothing. */
+   public static Optional<String> replaceDefinitions(String source, String wrapperKey, java.util.Map<String, String> incomingBodies) {
+      if (source == null || wrapperKey == null || incomingBodies.isEmpty() || incomingBodies.values().stream().anyMatch(String::isBlank)) return Optional.empty();
+      try {
+         Source from = new Source(source);
+         java.util.Map<String, Located> places = new java.util.HashMap<>();
+         MappingNode definitions = null;
+         for (String name : incomingBodies.keySet()) {
+            Optional<Located> found = locate(from, wrapperKey, name);
+            // The tree is read once, so "the definitions mapping" can be recognised by identity.
+            if (found.isEmpty() || definitions != null && definitions != found.get().definitions()) return Optional.empty();
+            definitions = found.get().definitions();
+            places.put(name, found.get());
          }
 
-         String patched = source.substring(0, at.start()) + block + source.substring(at.end());
-         // The original tree is the one that was located, so "the definitions mapping" can be recognised by identity.
-         MappingNode beforeRoot = at.rootMap();
+         List<String> lastFirst = new ArrayList<>(places.keySet());
+         lastFirst.sort(Comparator.comparingInt((String name) -> places.get(name).start()).reversed());
+         List<String> pieces = new ArrayList<>();
+         int until = source.length();
+         for (String name : lastFirst) {
+            Located at = places.get(name);
+            if (at.end() > until) return Optional.empty();
+            pieces.add(source.substring(at.end(), until));
+            pieces.add(placed(incomingBodies.get(name), at));
+            until = at.start();
+         }
+         pieces.add(source.substring(0, until));
+         java.util.Collections.reverse(pieces);
+         String patched = String.join("", pieces);
+
          Optional<Node> after = compose(patched);
-         Optional<Node> incoming = compose(wrapperKey + ":" + eol + incomingBody);
-         if (after.isEmpty() || incoming.isEmpty()) return Optional.empty();
-         if (!(after.get() instanceof MappingNode afterRoot) || !(incoming.get() instanceof MappingNode incomingRoot)) return Optional.empty();
-
-         MappingNode incomingDefinitions = (MappingNode) mappingValue(incomingRoot, wrapperKey);
-         if (incomingDefinitions == null || incomingDefinitions.getValue().size() != 1) return Optional.empty();
-         Node incomingValue = incomingDefinitions.getValue().get(0).getValueNode();
-
-         MappingNode afterDefinitions = definitionsMapping(afterRoot, wrapperKey, name);
-         if (afterDefinitions == null || afterDefinitions.getValue().size() != at.definitions().getValue().size()) return Optional.empty();
-         Node replaced = mappingValue(afterDefinitions, name);
-         if (replaced == null || !sameTree(replaced, incomingValue, 0)) return Optional.empty();
-         for (NodeTuple tuple : at.definitions().getValue()) {
-            if (!(tuple.getKeyNode() instanceof ScalarNode key) || key.getValue().equals(name)) continue;
-            Node counterpart = mappingValue(afterDefinitions, key.getValue());
+         if (after.isEmpty() || !(after.get() instanceof MappingNode afterRoot)) return Optional.empty();
+         MappingNode afterDefinitions = definitionsMapping(afterRoot, wrapperKey, lastFirst.get(0));
+         if (afterDefinitions == null || afterDefinitions.getValue().size() != definitions.getValue().size()) return Optional.empty();
+         java.util.Map<String, Node> now = values(afterDefinitions);
+         for (java.util.Map.Entry<String, String> incoming : incomingBodies.entrySet()) {
+            Optional<Node> read = compose(wrapperKey + ":" + places.get(incoming.getKey()).eol() + incoming.getValue());
+            if (read.isEmpty() || !(read.get() instanceof MappingNode incomingRoot)) return Optional.empty();
+            MappingNode incomingDefinitions = (MappingNode) mappingValue(incomingRoot, wrapperKey);
+            if (incomingDefinitions == null || incomingDefinitions.getValue().size() != 1) return Optional.empty();
+            Node replaced = now.get(incoming.getKey());
+            if (replaced == null || !sameTree(replaced, incomingDefinitions.getValue().get(0).getValueNode(), 0)) return Optional.empty();
+         }
+         for (NodeTuple tuple : definitions.getValue()) {
+            if (!(tuple.getKeyNode() instanceof ScalarNode key) || incomingBodies.containsKey(key.getValue())) continue;
+            Node counterpart = now.get(key.getValue());
             if (counterpart == null || !sameTree(tuple.getValueNode(), counterpart, 0)) return Optional.empty();
          }
          // Everything outside the definitions mapping must be untouched as well.
+         MappingNode beforeRoot = places.get(lastFirst.get(0)).rootMap();
          if (beforeRoot.getValue().size() != afterRoot.getValue().size()) return Optional.empty();
-         if (at.definitions() != beforeRoot) {
+         if (definitions != beforeRoot) {
             for (NodeTuple tuple : beforeRoot.getValue()) {
-               if (tuple.getValueNode() == at.definitions()) continue;
+               if (tuple.getValueNode() == definitions) continue;
                if (!(tuple.getKeyNode() instanceof ScalarNode key)) return Optional.empty();
                Node counterpart = mappingValue(afterRoot, key.getValue());
                if (counterpart == null || !sameTree(tuple.getValueNode(), counterpart, 0)) return Optional.empty();
@@ -382,6 +422,33 @@ public final class YamlSourcePatcher {
       } catch (RuntimeException | LinkageError ignored) {
          return Optional.empty();
       }
+   }
+
+   /** The values of a mapping by their keys; of a key that stands twice, the first, as {@link #mappingValue} finds it. */
+   private static java.util.Map<String, Node> values(MappingNode mapping) {
+      java.util.Map<String, Node> out = new java.util.HashMap<>();
+      for (NodeTuple tuple : mapping.getValue()) {
+         if (tuple.getKeyNode() instanceof ScalarNode key) out.putIfAbsent(key.getValue(), tuple.getValueNode());
+      }
+      return out;
+   }
+
+   /** A definition's text (its key at two spaces) as it stands at the place of the one it replaces. */
+   private static String placed(String body, Located at) {
+      StringBuilder block = new StringBuilder();
+      int cursor = 0;
+      while (cursor < body.length()) {
+         int lineEnd = cursor;
+         while (lineEnd < body.length() && body.charAt(lineEnd) != '\n' && body.charAt(lineEnd) != '\r') lineEnd++;
+         String line = body.substring(cursor, lineEnd);
+         int strip = 0;
+         while (strip < 2 && strip < line.length() && line.charAt(strip) == ' ') strip++;
+         String rest = line.substring(strip);
+         block.append(rest.isEmpty() ? "" : at.indent() + rest).append(at.eol());
+         if (lineEnd < body.length() && body.charAt(lineEnd) == '\r' && lineEnd + 1 < body.length() && body.charAt(lineEnd + 1) == '\n') lineEnd++;
+         cursor = lineEnd + 1;
+      }
+      return block.toString();
    }
 
    /**
@@ -418,8 +485,9 @@ public final class YamlSourcePatcher {
    }
 
    /** The offset after the last line of a node's own text. */
-   private static int contentEnd(String source, Node node) {
-      int end = charOffset(source, lastContentEndIndex(node));
+   private static int contentEnd(Source from, Node node) {
+      String source = from.text;
+      int end = from.charOffset(lastContentEndIndex(node));
       if (end < 0) return -1;
       // the end of a text block ("message: |") is marked at the start of what follows it, or within that line's indentation
       int start = lineStart(source, end);
@@ -437,7 +505,7 @@ public final class YamlSourcePatcher {
 
    /** Counts from 1: the last line of a node's own text. */
    static int lastLine(String source, Node node) {
-      int end = contentEnd(source, node);
+      int end = contentEnd(new Source(source), node);
       return (int) source.substring(0, Math.max(0, end)).stripTrailing().chars().filter(sign -> sign == '\n').count() + 1;
    }
 

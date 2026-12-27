@@ -70,7 +70,9 @@ import java.util.function.LongSupplier;
 public final class WebServer {
    private static final String API_PREFIX = "/api";
    private static final String WEB_ROOT = "/web";
-   private static final int MAX_BODY_BYTES = 64 * 1024;
+   /** The largest body before anybody has signed in, and after it. */
+   private static final int MAX_OPEN_BODY_BYTES = 64 * 1024;
+   private static final int MAX_BODY_BYTES = Uploads.MAX_BYTES;
    /** Bound on how much of an oversized request body is consumed before the 413 (see {@link #discardBody}). */
    static final int MAX_DRAIN_BYTES = 1024 * 1024;
 
@@ -104,6 +106,8 @@ public final class WebServer {
    final PresetRoutes presetRoutes = new PresetRoutes(this);
    private final OverviewRoutes overviewRoutes = new OverviewRoutes(this);
    private final ShowRoutes showRoutes = new ShowRoutes(this);
+   /** Contents that are sent in parts. */
+   private final Uploads uploads;
    /** Identifies this proxy run, so an apply/delete code minted before a reload cannot be redeemed after it. */
    final String instanceId = java.util.UUID.randomUUID().toString();
    static final char[] DELETE_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
@@ -169,6 +173,7 @@ public final class WebServer {
       this.info = info;
       this.warn = warn;
       this.clock = clock;
+      this.uploads = new Uploads(clock);
       this.redeemLimiter = new RateLimiter(10, 60_000L, clock);
       this.shortCodeLimiter = new RateLimiter(5, 60_000L, clock);
       this.applyLimiter = new RateLimiter(30, 60_000L, clock);
@@ -451,6 +456,7 @@ public final class WebServer {
       this.sessions.clear();
       this.applyCodes.clear();
       this.importRoutes.clear();
+      this.uploads.clear();
       this.presetRoutes.clear();
       synchronized (this.pendingFileDeletes) { this.pendingFileDeletes.clear(); }
       this.backupRoutes.clear();
@@ -815,6 +821,24 @@ public final class WebServer {
             this.touchActivity();
          }
 
+         if (path.equals(Uploads.PATH)) {
+            this.requireMethod(exchange, method, "POST");
+            this.handleUpload(exchange, session, actor);
+            return;
+         }
+
+         String sentBefore = firstHeader(exchange.getRequestHeaders(), Uploads.HEADER);
+         if (sentBefore != null && isStateChanging(method)) {
+            Optional<byte[]> content = this.uploads.take(session.id(), sentBefore.trim());
+            if (content.isEmpty()) {
+               this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.uploadIncomplete"));
+               return;
+            }
+            // the exchange's own (empty) body is read to its end first: the server closes the connection of an unread one
+            this.discardBody(exchange.getRequestBody());
+            exchange.setStreams(new java.io.ByteArrayInputStream(content.get()), null);
+         }
+
          // M36: an admin has a draft of each kind; the request works on the one its path or the page names
          try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(requestKind(exchange, path))) {
             this.route(exchange, method, path, session, actor);
@@ -849,6 +873,45 @@ public final class WebServer {
       } finally {
          exchange.close();
       }
+   }
+
+   /**
+    * One part of a content that is too large for one message (see {@link Uploads}): {@code ?size=} with the first part,
+    * {@code ?id=&at=} with each later one. Answers the id the content is named by.
+    */
+   private void handleUpload(HttpExchange exchange, WebSessions.Session session, EditorActor actor) throws IOException {
+      if (!EditorPermission.canEdit(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
+      int size = parseInt(query.get("size"), -1);
+      if (size > Uploads.MAX_BYTES) {
+         this.discardBody(exchange.getRequestBody());
+         throw new BodyTooLargeException();
+      }
+
+      byte[] part = this.readBytes(exchange, Uploads.PART_BYTES);
+      String id = query.get("id");
+      int at = parseInt(query.get("at"), -1);
+      if (id == null) {
+         Optional<String> begun = size > 0 ? this.uploads.begin(session.id(), size) : Optional.empty();
+         if (begun.isEmpty()) {
+            this.error(exchange, 429, com.bachcter.velocityconduit.i18n.Text.of("diag.web.uploadBusy"));
+            return;
+         }
+         id = begun.get();
+         at = 0;
+      }
+
+      if (!this.uploads.add(session.id(), id, at, part)) {
+         this.error(exchange, 409, com.bachcter.velocityconduit.i18n.Text.of("diag.web.uploadIncomplete"));
+         return;
+      }
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("id", id);
+      this.send(exchange, 200, out, null);
    }
 
    /** Registered servers and online players, for value suggestions and the condition test. Read-only. */
@@ -1413,7 +1476,7 @@ public final class WebServer {
          return;
       }
 
-      String body = this.readBody(exchange);
+      String body = new String(this.readBytes(exchange, MAX_OPEN_BODY_BYTES), StandardCharsets.UTF_8);
       String token = flatJsonString(body, "pairingToken");
       String shortCode = flatJsonString(body, "shortCode");
       Optional<WebSessions.Session> redeemed;
@@ -1449,6 +1512,7 @@ public final class WebServer {
       EditorActor actor = this.actors.resolve(session.actorId());
       if (actor == null) {
          this.sessions.logout(session.id());
+         this.uploads.forget(session.id());
          this.error(exchange, 401, com.bachcter.velocityconduit.i18n.Text.of("diag.web.invalidExpiredPairingLink"));
          return;
       }
@@ -1487,6 +1551,7 @@ public final class WebServer {
       if (path.equals("/api/session/logout")) {
          this.requireMethod(exchange, method, "POST");
          this.sessions.logout(session.id());
+         this.uploads.forget(session.id());
          this.send(exchange, 200, new LinkedHashMap<>(), this.expireCookieHeader());
          return;
       }
@@ -2677,7 +2742,7 @@ public final class WebServer {
    }
 
    Map<String, Object> objectBody(HttpExchange exchange) throws IOException {
-      Object parsed = Json.read(this.readBody(exchange));
+      Object parsed = Json.read(new String(this.readBytes(exchange, MAX_BODY_BYTES), StandardCharsets.UTF_8));
       if (!(parsed instanceof Map<?, ?> map)) {
          throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.jsonObjectBodyRequired"));
       }
@@ -2694,16 +2759,17 @@ public final class WebServer {
       return value == null ? null : String.valueOf(value);
    }
 
-   private String readBody(HttpExchange exchange) throws IOException {
+   /** A request's body of at most {@code limit} bytes. */
+   byte[] readBytes(HttpExchange exchange, int limit) throws IOException {
       String length = firstHeader(exchange.getRequestHeaders(), "Content-Length");
       if (length != null) {
          try {
-            if (Long.parseLong(length.trim()) > MAX_BODY_BYTES) {
+            if (Long.parseLong(length.trim()) > limit) {
                // Refuse without buffering, but consume the announced body first: the JDK server resets the
                // connection when a handler returns with the request body still unread, and the client's upload may
                // still be in flight, so it would see "Connection reset" instead of the 413. Draining lets the client
                // finish writing and read the response. Bounded so a hostile client cannot pin the handler forever.
-               discardBody(exchange.getRequestBody());
+               discardBody(exchange.getRequestBody(), (long) limit + MAX_DRAIN_BYTES);
                throw new BodyTooLargeException();
             }
          } catch (NumberFormatException ignored) {
@@ -2711,20 +2777,20 @@ public final class WebServer {
       }
 
       try (InputStream in = exchange.getRequestBody(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
-         byte[] chunk = new byte[4096];
+         byte[] chunk = new byte[8192];
          int total = 0;
          int read;
          while ((read = in.read(chunk)) != -1) {
             total += read;
-            if (total > MAX_BODY_BYTES) {
-               discardBody(in);
+            if (total > limit) {
+               discardBody(in, (long) limit + MAX_DRAIN_BYTES);
                throw new BodyTooLargeException();
             }
 
             buffer.write(chunk, 0, read);
          }
 
-         return buffer.toString(StandardCharsets.UTF_8);
+         return buffer.toByteArray();
       }
    }
 

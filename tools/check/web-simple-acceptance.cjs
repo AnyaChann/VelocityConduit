@@ -42,7 +42,7 @@ function check(ok, name, extra) {
 }
 
 function startServer(port, env) {
-  var server = cp.spawn(process.execPath, [path.join(root, "src", "main", "resources", "web", "mock-server.js"), String(port)], { stdio: "ignore", env: Object.assign({}, process.env, env || {}) });
+  var server = cp.spawn(process.execPath, [path.join(root, "src", "main", "resources", "web", "mock-server.js"), String(port)], { stdio: "ignore", env: Object.assign({}, process.env, { VC_MOCK_MAX_ACTIONS: "100" }, env || {}) });
   process.on("exit", function () { try { server.kill(); } catch (e) { /* already gone */ } });
   return new Promise(function (resolve, reject) {
     (function wait(left) {
@@ -255,6 +255,47 @@ async function run(id, port) {
     say(await focus() === "trigger-field-then" && await inView("#trigger-field-then"), "they come out with the focus in the field", await focus());
     await page.evaluate(function () { flowJump("#action-editor", "on_error"); });
     await until(function (p) { return p.tabs === "actions,on_error"; }, "a jump to a list brings it out");
+
+    // ---- a full list ----
+    await discard();
+    await open("triggers", "on-leave");
+    await page.evaluate(async function () {
+      for (var i = 1; i < 99; i++) await api("/api/triggers/on-leave/actions", { method: "POST", body: { op: "copy", index: 0, slot: "actions" } });
+    });
+    await page.reload();
+    await page.waitForSelector("#action-block-99");
+    var adder = "#action-add-fold > summary", typed = "#action-fields #action-field-message", full = await words("ui.actionEditor.limitReached", { count: 100, max: 100 });
+    say(await page.isVisible(adder) && (await page.textContent("#action-editor")).indexOf(full) < 0, "99 of 100 actions: one more can be added");
+    await press(adder);
+    await page.fill(typed, "the one too many");
+    await page.evaluate(function () { mutate({ op: "copy", index: 0 }); });
+    await page.waitForSelector("#action-block-100");
+    await page.waitForFunction(function () { return !state.busy; });
+    say(await page.isVisible(typed) && await page.inputValue(typed) === "the one too many", "text that was typed when the list became full stays in sight");
+    await press("#action-add-fold .action-submit");
+    var refused = await words("diag.actionParser.tooManyActions", { count: 101, max: 100 });
+    await page.waitForFunction(function (text) { return document.body.textContent.indexOf(text) >= 0; }, refused).catch(function () { });
+    say((await page.textContent("body")).indexOf(refused) >= 0 && await page.locator("#action-editor .blocks > li").count() === 100, "adding it is refused, with the reason");
+    await page.locator("#action-add-fold .form-actions button").last().click();
+    say(!await page.isVisible("#action-add-fold") && (await page.textContent("#action-editor")).indexOf(full) >= 0, "a full list says so and offers no other one");
+    await page.locator("#action-block-100 .block-open").scrollIntoViewIfNeeded();
+    await press("#action-block-100 .block-open");
+    var form = await page.waitForSelector("#action-block-100 #action-field-message", { timeout: 2500 }).catch(function () { return null; });
+    say(form && await form.isVisible(), "an action of a full list opens for editing");
+    if (form) {
+      bad = await faults("#action-block-100");
+      say(!bad.length, "its form fits", bad);
+      await form.fill("changed at the limit");
+      await picture("full-list");
+      await press("#action-block-100 .action-submit");
+      await page.waitForFunction(function () { return !state.busy && document.querySelector("#action-block-100 .preview").textContent.indexOf("changed at the limit") >= 0; }).catch(function () { });
+      say((await page.textContent("#action-block-100 .preview")).indexOf("changed at the limit") >= 0 && await page.locator("#action-editor .blocks > li").count() === 100, "it is saved, and there are still 100");
+      say(!await page.isVisible(".add-form") && await page.evaluate(function () { return document.activeElement === document.querySelector("#action-block-100 .block-open"); }), "the form closes and its line has the focus", await focus());
+    }
+    await page.evaluate(function () { mutate({ op: "remove", index: 0 }); });
+    await page.waitForFunction(function () { return !state.busy && !document.getElementById("action-block-100"); });
+    say(await page.isVisible(adder), "with room again, one can be added");
+    await discard();
 
     // ---- YAML ----
     await open("triggers", "on-first-join");

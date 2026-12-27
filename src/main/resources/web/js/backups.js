@@ -81,7 +81,9 @@ function renderBackups() {
    var columns = el("div", { class: "backups-columns" });
    var groupsList = el("ul", { class: "list backups-groups", id: "backups-groups", "aria-label": t("ui.renderBackups.filesBackups") });
    enableArrowNav(groupsList, ".backup-file");
-   columns.appendChild(groupsList);
+   columns.appendChild(el("div", { class: "backups-pane" }, [backupsPaneHead(), groupsList, el("div", { class: "list-foot" }, [
+      el("span", { id: "backups-count", class: "list-count", "aria-live": "polite" })
+   ])]));
    columns.appendChild(el("article", { class: "detail backups-detail", id: "backups-body" }));
    host.appendChild(columns);
    backupsEnterNext = true;
@@ -122,7 +124,8 @@ function backupsErrorMessage(error, what) {
    return error && error.status === 403 ? t("ui.backups.noPermission") : t("ui.backups.couldNotDisplay", { what: what, reason: str(error && error.message) });
 }
 
-function backupsListHeader(list) {
+// The same row as over the list of commands: which list on the left, the search on the right. How much it holds is under it.
+function backupsPaneHead() {
     var segmented = el("div", { class: "backups-kinds", role: "group", "aria-label": t("ui.backupsListHeader.definitionType") });
     [["commands", t("nav.commands")], ["triggers", t("nav.triggers")]].forEach(function (pair) {
        var on = state.backupsKind === pair[0];
@@ -144,16 +147,10 @@ function backupsListHeader(list) {
           }
        }), pair[0] === "commands" ? "command" : "trigger"));
     });
-    // Laid out like the Explorer pane: search on top, then the header. The header holds only the Commands / Triggers
-    // switch; a "Backups" heading would repeat the top bar's section name.
-    var headerItem = el("li", { class: "explorer-header backups-list-header" }, [segmented]);
-    list.appendChild(headerItem);
-
     var search = el("input", {
        id: "backups-file-query", type: "search", maxlength: String(SEARCH_MAX_LENGTH),
        placeholder: t("ui.backupsListHeader.searchFileNames"), "aria-label": t("ui.backupsListHeader.searchBackupFileNames"),
-       "aria-keyshortcuts": "/", title: t("ui.backupsListHeader.pressFocusSearch"),
-       autocomplete: "off", spellcheck: "false"
+       "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false"
     });
     search.value = state.backupsQuery || "";
     search.addEventListener("input", function () {
@@ -177,15 +174,19 @@ function backupsListHeader(list) {
           search.blur();
        }
     });
-    var searchField = el("div", { class: "search-field" }, [
-       search,
-       el("kbd", { "aria-hidden": "true", text: "/" })
+    var field = el("div", { class: "search-field" }, [search]);
+    var glass = slidingSearch("backups-find", search, function () {
+       search.value = "";
+       search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    var head = el("div", { class: "list-head" }, [
+       el("div", { class: "list-tools" }, [segmented, glass.button]),
+       el("div", { class: "list-search", role: "search" }, [field]),
+       el("div", { class: "list-ends" })
     ]);
-    list.insertBefore(el("li", { class: "backups-search-item" }, [
-       el("div", { class: "searchbar backups-searchbar", role: "search" }, [searchField])
-    ]), headerItem);
+    if (window.ResizeObserver) new ResizeObserver(function () { placeSearch(head); }).observe(head);
+    return head;
 }
-
 
 function requestBackupGroupPage(kind, page) {
     return api("/api/backups?kind=" + encodeURIComponent(kind) + "&page=" + page + "&pageSize=20");
@@ -225,11 +226,6 @@ function loadAllBackupGroups(kind) {
     });
 }
 
-function clearBackupGroupResults(list) {
-    // The first two rows are the type header and search field. Keep them mounted during typing so focus is preserved.
-    while (list.children.length > 2) list.removeChild(list.lastChild);
-}
-
 function loadBackupGroups(preserveSearch) {
     var list = document.getElementById("backups-groups");
     if (!list) return;
@@ -237,13 +233,8 @@ function loadBackupGroups(preserveSearch) {
     var kind = state.backupsKind;
     var query = String(state.backupsQuery || "").trim().toLocaleLowerCase();
 
-    if (!preserveSearch) {
-       delete state.backupsGroupsCache[kind];
-       list.textContent = "";
-       backupsListHeader(list);
-    } else {
-       clearBackupGroupResults(list);
-    }
+    if (!preserveSearch) delete state.backupsGroupsCache[kind];
+    list.textContent = "";
     list.appendChild(el("li", { class: "offscreen", role: "status", text: t("ui.loadBackupGroups.loadingBackups") }));
     for (var i = 0; i < 4; i++) list.appendChild(el("li", { class: "skeleton backup-skeleton", "aria-hidden": "true" }));
 
@@ -253,7 +244,7 @@ function loadBackupGroups(preserveSearch) {
     }
     function showMatches(groups) {
        if (!stillCurrent()) return;
-       clearBackupGroupResults(list);
+       list.textContent = "";
        var matches = groups.filter(function (group) {
           return String(group.targetName || "").toLocaleLowerCase().indexOf(query) >= 0;
        });
@@ -263,7 +254,7 @@ function loadBackupGroups(preserveSearch) {
     }
     function showError(error) {
        if (seq !== backupsGroupsSeq) return;
-       clearBackupGroupResults(list);
+       list.textContent = "";
        var item = el("li", { class: "backups-list-error" });
        item.appendChild(errorBox(backupsErrorMessage(error, t("ui.backups.what.list")), function () {
           loadBackupGroups(!!state.backupsQuery);
@@ -298,7 +289,7 @@ function loadBackupGroups(preserveSearch) {
     delete state.backupsGroupsCache[kind];
     requestBackupGroupPage(kind, state.backupsGroupsPage).then(function (payload) {
        if (seq !== backupsGroupsSeq || !state.backupsOpen || state.backupsKind !== kind) return;
-       clearBackupGroupResults(list);
+       list.textContent = "";
        renderBackupGroups(list, payload);
        // With no file in the list there is none to choose: the heading beside it says so.
        var emptyTitle = document.getElementById("backups-empty-title");
@@ -363,24 +354,14 @@ function markBackupGroupSelection() {
 function renderBackupGroups(list, payload, options) {
     options = options || {};
     var groups = payload.groups || [];
+    var count = document.getElementById("backups-count");
+    if (count) count.textContent = !groups.length ? "" : options.search ? tn("ui.backups.matchingFiles", groups.length) : tn("ui.backups.filesWithVersions", Number(payload.total) || groups.length);
     if (!groups.length) {
        var emptyText = options.search
           ? t("ui.backups.noMatch", { query: clipQuery(options.query) })
           : t("ui.backups.none");
        list.appendChild(el("li", { class: "explorer-empty muted small backups-list-note", text: emptyText }));
        return;
-    }
-    if (options.search) {
-       list.appendChild(el("li", {
-          class: "backups-list-note muted small",
-          text: tn("ui.backups.matchingFiles", groups.length)
-       }));
-    }
-    if (!options.search && Number(payload.total) > 0) {
-       list.appendChild(el("li", {
-          class: "backups-list-note muted small",
-          text: tn("ui.backups.filesWithVersions", Number(payload.total) || 0)
-       }));
     }
     groups.forEach(function (group) {
        var selected = !!state.backupsGroup && state.backupsGroup.targetName === group.targetName;

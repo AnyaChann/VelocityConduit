@@ -37,8 +37,25 @@ public class Usefuls {
       return MessageFormatParser.deserialize(message, receiver, values);
    }
 
+   private static final Pattern URL_PATTERN = Pattern.compile("(?i)\\b((?:https?://)?(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/\\S*)?)");
+
+   /** Sends a chat text: the addresses in it can be clicked, and one too long for the player's client comes in parts. */
+   public static void chat(Player player, Component text) {
+      chat(java.util.List.of(player), text);
+   }
+
+   public static void chat(Iterable<Player> players, Component text) {
+      SafeText.Chat chat = new SafeText.Chat(linkifyComponent(text));
+      for (Player player : players) {
+         chat.forPlayer(player).forEach(player::sendMessage);
+      }
+   }
+
    public static Component linkifyComponent(Component component) {
-      Pattern URL_PATTERN = Pattern.compile("(?i)\\b((?:https?://)?(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:/\\S*)?)");
+      if (!SafeText.has(component, '.')) {
+         return component;
+      }
+
       return component.replaceText(
          (TextReplacementConfig)TextReplacementConfig.builder()
             .match(URL_PATTERN)

@@ -11,7 +11,7 @@ package com.bachcter.velocityconduit.api;
 public interface PlaceholderResolver {
    /**
     * @param argument what was written after the colon ({@code %ns_name:argument%}), or null for a placeholder without one
-    * @return the value, shown as plain text (cut to 256 characters); null counts as empty
+    * @return the value, shown as plain text (cut to 1,000 characters); null counts as empty
     */
    String resolve(PlayerContext context, String argument) throws Exception;
 }

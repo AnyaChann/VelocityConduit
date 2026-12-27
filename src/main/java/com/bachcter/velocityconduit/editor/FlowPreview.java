@@ -6,6 +6,7 @@ import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
 import com.bachcter.velocityconduit.actions.RunTriggerAction;
+import com.bachcter.velocityconduit.util.DurationParser;
 import com.bachcter.velocityconduit.i18n.LanguageCatalog;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.i18n.Text;
@@ -393,6 +394,12 @@ public final class FlowPreview {
             continue;
          }
 
+         if (lines.size() >= DryRun.MOST_LINES) {
+            lines.add(new Line(depth, Text.of("preview.chain.notFollowed", "target", targetName), Result.UNKNOWN));
+            warnings.add(Text.of("preview.chain.warnNotFollowed"));
+            return;
+         }
+
          if (budget[0] <= 0) {
             lines.add(new Line(depth, Text.of("preview.chain.stoppedRuns", "target", targetName, "maxRuns", chain.maxRuns()), Result.UNKNOWN));
             warnings.add(Text.of("preview.chain.warnRuns", "maxRuns", chain.maxRuns()));
@@ -471,11 +478,7 @@ public final class FlowPreview {
    }
 
    static String formatDelay(long millis) {
-      if (millis > 0 && millis % 1000 == 0) {
-         return (millis / 1000) + "s";
-      }
-
-      return millis + "ms";
+      return DurationParser.write(millis);
    }
 
    private static String scalar(Object raw) {

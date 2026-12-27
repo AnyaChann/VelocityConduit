@@ -6,9 +6,7 @@ import com.bachcter.velocityconduit.editor.EditorActor;
 import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.editor.ImportService;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -56,7 +54,7 @@ final class ImportRoutes {
          if (query.get("kind") != null && !query.get("kind").isBlank() && forced == null) {
             throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.export.unknownKind", "kind", query.get("kind")));
          }
-         byte[] body = this.readBytes(exchange, ImportService_MAX_BODY);
+         byte[] body = this.owner.readBytes(exchange, com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES);
          String label = query.get("name") == null ? "upload" : query.get("name").replaceAll("[^A-Za-z0-9._ -]", "_");
          if (label.length() > 100) label = label.substring(0, 100);
          if (com.bachcter.velocityconduit.editor.PresetFile.isPreset(body)) {
@@ -301,39 +299,6 @@ final class ImportRoutes {
          this.importOutcomes.put(pending.code(), new ImportOutcome(applied, text, created, replaced, this.owner.clock.getAsLong()));
       }
       return new WebServer.ImportConfirmResult(applied, text, created, replaced);
-   }
-
-   private static final int ImportService_MAX_BODY = com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES;
-
-   /** A raw request body up to {@code limit} bytes (the import route's own limit; the global JSON limit stays 64 KiB). */
-   private byte[] readBytes(HttpExchange exchange, int limit) throws IOException {
-      String length = WebServer.firstHeader(exchange.getRequestHeaders(), "Content-Length");
-      if (length != null) {
-         try {
-            if (Long.parseLong(length.trim()) > limit) {
-               // Drain past this route's own limit (2 MiB for imports), not only the JSON routes' bound: a body just
-               // over the limit must be read to the end, or the client is reset mid-upload and never sees the 413.
-               this.owner.discardBody(exchange.getRequestBody(), (long) limit + WebServer.MAX_DRAIN_BYTES);
-               throw new WebServer.BodyTooLargeException();
-            }
-         } catch (NumberFormatException ignored) {
-         }
-      }
-
-      try (InputStream in = exchange.getRequestBody(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
-         byte[] chunk = new byte[8192];
-         int total = 0;
-         int read;
-         while ((read = in.read(chunk)) != -1) {
-            total += read;
-            if (total > limit) {
-               this.owner.discardBody(in, (long) limit + WebServer.MAX_DRAIN_BYTES);
-               throw new WebServer.BodyTooLargeException();
-            }
-            buffer.write(chunk, 0, read);
-         }
-         return buffer.toByteArray();
-      }
    }
 
    void clear() {

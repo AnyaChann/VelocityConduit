@@ -28,7 +28,7 @@ import java.util.function.Function;
  */
 public record ServerChoice(List<String> servers, Pick pick) {
    /** More than any network has lobbies, and few enough to look at one by one. */
-   public static final int MAX_SERVERS = 50;
+   public static final int MAX_SERVERS = 1_000;
    public static final String PICK = "pick";
 
    /** Which of several servers comes first. */

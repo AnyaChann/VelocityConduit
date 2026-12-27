@@ -252,6 +252,7 @@ async function run(id, port) {
     // a command made from the triggers: the list goes over to the commands, a search does not hide it
     await page.fill("#query", "restart");
     await page.waitForFunction(function () { return state.query === "restart"; });
+    if (how.touch) await press("#list-end"); // on a phone an open search lies over Preset: its cross gives the row back
     await open("staff-chat");
     made = await save();
     say(made.title === (vi ? "/sc đang bật" : "/sc is on") && made.lines[0].join() === await words("ui.saved.permission", { permission: "network.staff" }), "a command for some people names the permission they need", made);

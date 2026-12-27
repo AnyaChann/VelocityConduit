@@ -219,13 +219,16 @@
 /* ───────── Base ───────── */
 * { box-sizing: border-box; }
 /* M36: html carries the colour of the bars. It shows only where no element can paint: past the ends of an overscroll, and
-   in the scrollbar's lane, which then reads as a part of the top bar and the frame instead of as a dark strip beside them.
-   The page's own colour is on body::before, under its wash. */
+   under a scrollbar. The page's own colour is on body::before, under its wash. */
 html { scrollbar-color: var(--line-strong) transparent; background-color: var(--panel); }
-/* The lane is kept while the editor is open: a tab is short while it loads and long afterwards, so the scrollbar went and
-   came back on every change of tab, and the top bar's tools and the detail jumped sideways by its width. The sign-in page
-   has no tabs, so it keeps its full width; a phone's scrollbar takes no room, so its screens do too. */
-@media (min-width: 821px) { html:has(#workspace:not(.hidden)) { scrollbar-gutter: stable; } }
+/* A tab is short while it loads and long afterwards, so the scrollbar goes and comes back on every change of tab, and the
+   top bar's tools and the detail would jump sideways by its width. So what stands at the right edge keeps that room free
+   itself while there is no scrollbar: --free-lane (layout.js) is the scrollbar's width then, and 0 beside a scrollbar. The
+   bars and the page's wash still reach the edge of the window; a scrollbar-gutter here left a bare strip beside them. */
+@media (min-width: 821px) {
+  html:has(#workspace:not(.hidden)) :is(.topbar, .draft-panel) { padding-right: calc(20px + var(--free-lane, 0px)); }
+  .workspace-body { padding-right: var(--free-lane, 0px); }
+}
 body {
   margin: 0;
   /* the colour is on body::before, so the fixed wash and grain behind the body stay visible */
@@ -243,6 +246,7 @@ input, textarea, select { accent-color: var(--accent); }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }
+.scrollbar-probe { position: fixed; left: -200px; top: 0; width: 100px; height: 40px; overflow-y: scroll; visibility: hidden; }
 code { font-family: var(--mono); font-size: .92em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 
 h2, h3, h4 { margin: 0; }
@@ -475,26 +479,25 @@ main { padding: 0; }
   .tab-recovery { order: 5; }
   #help-tab { order: 6; }
   #about-tab { display: none; }
-  /* The leading-edge accent bar reads as a vertical rail's "currently open" cue; at this size and orientation the
-     icon/label colour change already says it, so the bar is dropped rather than rotated to an edge with no room. */
   .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-overview.active { box-shadow: none; }
   .tab-label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 11px; max-width: 100%; text-overflow: ellipsis; }
   /* The room this fixed bar needs at the end of the page is reserved after the base .workspace-main rule below. */
 }
 
 /* Search */
-.searchbar { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
-/* The definition search sits at the top of the Explorer pane, like a code browser's "Go to file" box, instead of a
-   full-width row of its own above both panes; the definition count moved into the Explorer header. */
-.explorer-pane > .searchbar { flex: 0 0 auto; padding: 10px 8px 8px 14px; border-bottom: 0; background: transparent; }
-.explorer-pane > .searchbar .search-field { max-width: none; }
-/* the list under it keeps a lane for its scrollbar; the search keeps the same one, so both end on one line */
-@media (min-width: 821px) { .explorer-pane > .searchbar { overflow: hidden; scrollbar-gutter: stable; scrollbar-width: thin; } }
-.search-field { position: relative; flex: 1; min-width: 0; max-width: 560px; }
+/* A search stands at the top of the list it looks through, and it is flat: a glyph, the words, and the line that divides
+   it from the list. That line takes the accent colour while the field has the keyboard. */
+.searchbar, .ps-side > .search-field, .select-menu.is-search > .search-field { position: relative; border-bottom: 1px solid var(--line); }
+.searchbar::after, .ps-side > .search-field::after, .select-menu.is-search > .search-field::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); opacity: 0; pointer-events: none; transition: opacity .12s ease;
+}
+:is(.searchbar, .ps-side > .search-field, .select-menu.is-search > .search-field):has(input:focus)::after { opacity: 1; }
+.searchbar { flex: none; height: 48px; padding: 10px 8px 0 14px; background: var(--panel); }
+.search-field { position: relative; --search-inset: 4px; }
 .search-field::before {
   content: "";
   position: absolute;
-  left: 12px;
+  left: var(--search-inset);
   top: 50%;
   width: var(--icon);
   height: var(--icon);
@@ -505,24 +508,110 @@ main { padding: 0; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.search-field input { width: 100%; padding-left: 36px; padding-right: 36px; }
-.search-field kbd {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 0 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  color: var(--muted);
-  font: 11px/18px var(--mono);
-  pointer-events: none;
+.search-field:has(input:focus)::before { opacity: 1; background: var(--accent-fg); }
+/* "Type / to search", until the field has the keyboard or a text; then, and without a keyboard, its own placeholder shows */
+.search-hint { position: absolute; inset: 0 0 0 calc(var(--search-inset) + 26px); display: none; align-items: center; overflow: hidden; color: var(--faint); font-size: 13px; white-space: pre; pointer-events: none; }
+.search-hint kbd { margin: 0 2px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); font: 11px/16px var(--mono); }
+@media (hover: hover), (pointer: fine) {
+  .search-field > input:not(:focus):placeholder-shown ~ .search-hint { display: flex; }
+  .search-field > .has-hint:not(:focus)::placeholder { color: transparent; }
 }
-.search-field input:focus ~ kbd, .search-field input:not(:placeholder-shown) ~ kbd { display: none; }
-@media (hover: none) and (pointer: coarse) { .search-field kbd { display: none; } }
-.search-field input::-webkit-search-cancel-button { filter: invert(.7); }
-#count { font-size: 12.5px; white-space: nowrap; }
-.search-field input { text-overflow: ellipsis; }
+.search-field input::-webkit-search-cancel-button {
+  -webkit-appearance: none; width: var(--icon); height: var(--icon); margin: 0 0 0 6px; background: var(--muted); cursor: pointer;
+  -webkit-mask: var(--ic-clear) center / contain no-repeat; mask: var(--ic-clear) center / contain no-repeat;
+}
+.search-field input::-webkit-search-cancel-button:hover { background: var(--text); }
+
+/* The side panes (commands, triggers, backups). Over the list one row: what adds to it and moves its files, then the search,
+   and at the end folding. Under it how much it holds, in the middle; the list fades out behind it.
+   The two stand on the lines of the first and the last entry of the navigation rail beside them. */
+.list-head { position: relative; flex: none; display: flex; align-items: center; height: 56px; background: var(--panel); --btn: 28px; --edge: 4px; border: solid var(--line); border-width: 1px 0; border-top-color: transparent; } /* a line above as well: the words are in the exact middle */
+.list-tools { display: flex; flex: 1 1 0; align-items: center; min-width: 0; height: 100%; padding: 0 4px 0 10px; overflow: hidden; }
+.link.list-tool { flex: none; gap: 6px; min-height: 0; height: var(--btn); padding: 0 8px; border-color: transparent; border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.link.list-tool:hover:not(:disabled) { border-color: transparent; background: var(--panel-3); color: var(--text); }
+.list-tool svg { flex: none; width: var(--icon); height: var(--icon); }
+.tool-word { white-space: nowrap; }
+.link.list-tool:is(.is-sign, .list-find) { width: var(--btn); padding: 0; }
+.list-add { color: var(--text); }
+.list-add > svg { color: var(--accent-fg); }
+@media (hover: hover) {
+  .list-head[data-fit="short"] .list-tools { padding-left: 13px; } /* the sign stays over the arrows of the files */
+  :is(.list-head[data-fit="short"] .list-tool, .list-head[data-fit="lead"] .list-tool:not(.list-add)) { width: var(--btn); padding: 0; }
+  :is(.list-head[data-fit="short"] .tool-word, .list-head[data-fit="lead"] .list-tool:not(.list-add) .tool-word) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.list-ends { display: flex; flex: none; align-items: center; height: 100%; margin-left: auto; padding: 0 var(--edge) 0 6px; }
+.list-ends .link.icon-btn { width: var(--btn); height: var(--btn); }
+.list-head:not([data-fit="menu"]) .action-menu { display: none; }
+.list-head .action-menu-button svg { transform: rotate(90deg); } /* upright: a file's own menu is right under it */
+.list-head[data-fit="menu"] .list-tool:not(.list-add, .list-find) { display: none; }
+@media (hover: none) {
+  .list-head { --btn: 36px; --edge: 11px; }
+  .list-head[data-fit="short"] .list-tools { padding: 0 2px 0 12px; }
+  .list-head[data-fit="short"] .list-tool:not(.list-find) { padding: 0 6px; }
+  :is(.list-head[data-fit="lead"] .list-tools > .list-tool:not(.list-add), .list-head[data-fit="short"] .list-tools > .list-tool) > svg { display: none; }
+}
+@media (min-width: 821px) {
+  /* the list between them keeps a lane for its scrollbar; they keep the same one, so all of it ends on one line */
+  .list-ends, .list-foot { overflow: hidden; scrollbar-gutter: stable; scrollbar-width: thin; }
+  .list-foot { scrollbar-gutter: stable both-edges; } /* in the middle of the pane, not of what the lane leaves of it */
+}
+.list-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 68px; padding: 31px 12px 19px; text-align: center; pointer-events: none; }
+.list-foot::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--panel) 28px); }
+.list-foot:has(.list-count:empty) { display: none; }
+.list-count { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; line-height: 18px; }
+:is(.explorer-pane, .backups-pane) > .list { padding-bottom: 48px; scroll-padding-bottom: 48px; }
+/* What hides the list: a tab on its edge, half way down the screen, while the pointer is in the list or on the edge */
+.list-edge { display: none; }
+@media (min-width: 821px) {
+  .list-edge { display: block; position: absolute; z-index: 6; top: 0; bottom: 0; left: var(--explorer-w, 310px); width: 0; pointer-events: none; transition: left .18s ease; }
+  .columns.explorer-resizing > .list-edge { transition: none; }
+  .columns.explorer-collapsed > .list-edge { display: none; }
+  .list-hide {
+    position: sticky; top: calc(50vh + (var(--topbar-h, 56px) + var(--banner-h, 0px) - var(--draft-bar-h, 0px)) / 2 - 22px);
+    display: grid; place-items: center; width: 16px; height: 44px; margin: 0; padding: 0;
+    border: 1px solid var(--line-strong); border-left: 0; border-radius: 0 8px 8px 0; background: var(--panel-2); color: var(--muted); cursor: pointer;
+    opacity: 0; transform: translateX(-6px); transition: opacity .14s ease, transform .2s cubic-bezier(.2, .8, .2, 1), color .12s ease, background-color .12s ease;
+  }
+  :is(.explorer-pane:hover, .explorer-resizer:hover) ~ .list-edge > .list-hide, .list-hide:is(:hover, :focus-visible) { opacity: 1; transform: none; pointer-events: auto; }
+  .list-hide:hover { background: var(--panel-3); color: var(--text); }
+}
+@media (min-width: 821px) and (hover: none) { .list-hide { opacity: 1; transform: none; pointer-events: auto; } }
+
+/* The search slides out of its glass to the end of the row. The glass is drawn by the field, over its button: pressed, it
+   turns once while the line under it runs to the end, the words follow and the cross comes last. Where the row has no room for
+   it, the glass rolls to the start and each tool it passes gives way. Empty and left alone the search goes back in by itself;
+   with a text in it, it stays. placeSearch (explorer.js) says where: --from the glass, --to where it goes, --end what is kept free.
+   data-finding (markSearch) says that it is open. By :has(input:focus) it would cost every page 8 times the work on a large
+   network: with "any child" behind a :has, each change makes the browser look at all of the page again. */
+.list-search { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.list-search > .search-field { height: 100%; --search-inset: 0px; }
+.list-head { --roll: cubic-bezier(.3, .3, .1, 1); --lead: -14px; }
+.list-head[data-search="over"] { --lead: calc(var(--from) - var(--to)); }
+.list-search > .search-field::before { transform: translateX(var(--from, 0px)); transition: transform .4s var(--roll), background-color .14s ease, opacity .14s ease; }
+.list-head:not([data-finding]):has(.list-find:hover) .search-field::before { background: var(--text); opacity: 1; }
+.list-head .list-search > .search-field > input { position: absolute; left: var(--to); right: calc(var(--end) + var(--btn)); width: auto; height: 100%; padding: 0 8px .75px 26px; opacity: 0; text-indent: var(--lead); transition: opacity .14s ease, text-indent .4s var(--roll); }
+.list-search input::-webkit-search-cancel-button { display: none; }
+.link.icon-btn.list-end { position: absolute; top: 50%; right: var(--end); width: var(--btn); height: var(--btn); margin-top: calc(var(--btn) / -2); visibility: hidden; opacity: 0; transition: opacity .1s ease, visibility 0s .1s; }
+.list-end > svg { transform: rotate(-90deg) scale(.4); transition: transform .16s ease; }
+.list-head::after { content: ""; position: absolute; left: calc(var(--to) - 6px); right: var(--end); bottom: -1px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; transform: scaleX(0); transform-origin: 0 50%; transition: transform .34s var(--roll); }
+.list-head[data-search="over"]::after { left: 0; right: 0; transform-origin: calc(var(--from) + 8px) 50%; }
+.list-tools > * { --late: .03s; transition: opacity .18s ease var(--late), transform .26s cubic-bezier(.3, 1.4, .5, 1) var(--late), background-color .14s ease, color .14s ease; }
+.list-tools > :nth-child(2) { --late: .07s; }
+.list-tools > :nth-child(3) { --late: .11s; }
+.list-tools > :nth-child(4) { --late: .15s; }
+.list-head.is-placing input, .list-head.is-placing .search-field::before, .list-head.is-placing::after { transition: none; }
+
+.list-head[data-finding="typing"]::after { transform: none; transition: transform .5s var(--roll); }
+.list-head[data-finding] .search-field::before { transform: translateX(var(--to)) rotate(-1turn); transition: transform .5s var(--roll), background-color .2s ease; }
+.list-head[data-search="beside"][data-finding] .search-field::before { transform: translateX(var(--to)) rotate(1turn); } /* the way it goes */
+.list-head .list-search > .search-field > input:is(:focus, :not(:placeholder-shown)) { opacity: 1; text-indent: 0; transition: opacity .24s ease .08s, text-indent .45s var(--roll); pointer-events: auto; }
+.list-head[data-finding] .list-end { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .16s ease .22s; }
+.list-head[data-finding] .list-end > svg { transform: none; transition: transform .32s cubic-bezier(.3, 1.5, .5, 1) .22s; }
+.list-head[data-search="over"][data-finding] .list-tools { visibility: hidden; transition: visibility 0s .42s; }
+.list-head[data-search="over"][data-finding] .list-tools > :is(.list-tool, .backups-kinds) { --late: .18s; opacity: 0; transform: translateX(-6px) scale(.6); transition: opacity .13s ease var(--late), transform .13s ease var(--late); }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(2) { --late: .12s; }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(3) { --late: .08s; }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(4) { --late: .04s; }
 
 /* Pending-draft bar: a status bar docked to the bottom edge */
 .draft-panel {
@@ -689,7 +778,7 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   min-height: 0;
   list-style: none;
   margin: 0;
-  padding: 0 8px 8px 14px;
+  padding: 6px 8px 8px 14px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -699,63 +788,32 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
 .list ul { list-style: none; margin: 0; padding: 0; }
 .list li { min-width: 0; }
 
-.explorer-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 -6px 6px;
-  padding: 7px 8px 7px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-/* M19b: #explorer-breadcrumb replaced a static "Explorer" label here; it needs room to truncate without pushing
-   the action icons (fold/rail-kinds/fold-all/export/import) off the sticky header's single row. */
-.explorer-heading { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: var(--muted); }
-.explorer-breadcrumb-sep { margin: 0 5px; color: var(--faint); }
-.explorer-breadcrumb-current { color: var(--text); }
-.explorer-header-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
 .explorer-empty { padding: 6px 0; }
 
-/* Fold the Explorer to a slim rail on a wide screen (button, Ctrl+B, or dragging it narrow); the same button in the rail
-   brings it back. Commands / Triggers stay in the navigation rail beside it, so the slim rail does not repeat them. On a
-   narrow screen the Explorer already stacks above the editor, so none of this is offered there. */
-.explorer-header .link.explorer-collapse-toggle, .explorer-resizer { display: none; }
+/* Fold the list to a slim strip on a wide screen (its menu, Ctrl+B, or dragging it narrow); the strip brings it back.
+   Commands / Triggers stay in the navigation rail beside it. On a narrow screen the list is a screen of its own, so
+   none of this is offered there. */
+.list-show, .explorer-resizer { display: none; }
 @media (min-width: 821px) {
-  .explorer-header .link.explorer-collapse-toggle { display: inline-flex; }
   .columns { transition: grid-template-columns .18s ease; }
   .columns.explorer-resizing { transition: none; cursor: col-resize; user-select: none; }
   .columns.explorer-collapsed { grid-template-columns: 14px minmax(0, 1fr); }
-  /* The collapsed slim rail (the Commands/Triggers switch kept within reach) is chrome, not a file list — it should
-     still read as a full-height sidebar strip, so it keeps the stretch .list gave up above. */
-  .columns.explorer-collapsed .list { padding: 0; overflow: hidden; scrollbar-gutter: auto; } /* no reserved scrollbar lane: the icons centre in the 44px strip */
-  .columns.explorer-collapsed .list > :not(.explorer-header),
-  .columns.explorer-collapsed .explorer-pane > .searchbar { display: none; }
-  .columns.explorer-collapsed .explorer-header { flex-direction: column; justify-content: flex-start; gap: 6px; margin: 0; padding: 8px 0; border-bottom: 0; background: transparent; cursor: e-resize; }
-  .columns.explorer-collapsed .explorer-header-actions { flex-direction: column; gap: 6px; cursor: default; }
-  .columns.explorer-collapsed .explorer-heading,
-  .columns.explorer-collapsed .explorer-header-actions > :not(.explorer-collapse-toggle) { display: none; }
-  .columns.explorer-collapsed .explorer-header-add { display: none; }
+  .columns.explorer-collapsed .explorer-pane > :not(.list-show) { display: none; }
   /* the drag handle straddles the Explorer's right edge */
   .explorer-resizer { display: block; position: absolute; z-index: 5; top: 0; bottom: 0; left: calc(var(--explorer-w, 310px) - 3px); width: 7px; cursor: col-resize; touch-action: none; transition: left .18s ease, background .12s ease; }
   /* on the rail the handle sits on the rail's edge, so it can be dragged back out */
   .columns.explorer-collapsed > .explorer-resizer { left: calc(14px - 3px); }
   .columns.explorer-resizing > .explorer-resizer { transition: none; }
-  /* M36: folded, the Explorer is a 14px strip with a grip (three dots) in its middle, as an editor's folded side bar.
-     The unfold button is the whole strip, so a click anywhere on it, Enter or Space brings the Explorer back. */
-  .columns.explorer-collapsed .explorer-header, .columns.explorer-collapsed .list { position: static; padding: 0; }
-  .columns.explorer-collapsed .explorer-header .link.explorer-collapse-toggle {
-    position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; width: auto; height: auto; min-height: 0; margin: 0; padding: 0;
-    border: 0; border-radius: 0; background: transparent; color: var(--faint); cursor: pointer; }
-  .columns.explorer-collapsed .explorer-collapse-toggle > svg { display: none; }
+  /* M36: folded, the list is a 14px strip with a grip (three dots) in its middle, as an editor's folded side bar. The
+     whole strip is the button, so a click anywhere on it, Enter or Space brings the list back. */
+  .columns.explorer-collapsed .list-show {
+    position: absolute; inset: 0; display: grid; place-items: center; width: 100%; margin: 0; padding: 0;
+    border: 0; background: transparent; color: var(--faint); cursor: pointer; }
   /* three whole dots in the exact middle (a repeated gradient cut the third one in half, so the grip looked off centre) */
-  .columns.explorer-collapsed .explorer-collapse-toggle::before {
+  .list-show::before {
     content: ""; width: 4px; height: 16px; background: currentColor; -webkit-mask: var(--ic-grip) center / contain no-repeat; mask: var(--ic-grip) center / contain no-repeat; }
-  .columns.explorer-collapsed .explorer-collapse-toggle:hover { background: var(--panel-2); color: var(--text); }
-  .columns.explorer-collapsed .explorer-collapse-toggle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); color: var(--text); }
+  .list-show:hover { background: var(--panel-2); color: var(--text); }
+  .list-show:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); color: var(--text); }
   /* the strip is the button; the drag handle keeps only the outer edge, so it never covers the dots */
   .columns.explorer-collapsed > .explorer-resizer { width: 5px; left: calc(14px - 2px); }
   .explorer-resizer:hover, .explorer-resizer:focus-visible, .columns.explorer-resizing > .explorer-resizer { background: var(--accent-soft); box-shadow: inset -2px 0 0 var(--accent); }
@@ -989,6 +1047,9 @@ body:has(#workspace:not(.hidden)) > .foot { display: none; }
   border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; font-weight: 500;
 }
 .action-menu-item svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.action-menu-item span { white-space: nowrap; }
+.action-menu-item kbd { margin-left: auto; padding-left: 14px; color: var(--muted); font: 500 12px var(--mono); }
+.action-menu-line { margin: 4px 6px; border-top: 1px solid var(--line); }
 .action-menu-item:hover, .action-menu-item:focus-visible { background: var(--panel-3); outline: none; }
 .action-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring); }
 .action-menu-item.danger, .action-menu-item.danger svg { color: var(--danger-text); }
@@ -1143,9 +1204,10 @@ input:not([type="checkbox"]):not([type="radio"])::placeholder { color: var(--fai
 input:placeholder-shown { text-overflow: ellipsis; }
 input:not([type="checkbox"]):not([type="radio"]):hover:not(:focus) { border-color: var(--border-hover); }
 input:not([type="checkbox"]):not([type="radio"]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
-/* Keep the decorative search glyph clear of the placeholder; this must override the generic form-input padding. */
-.search-field input[type="search"] { padding-left: 36px; padding-right: 36px; }
-.search-field input[type="search"]:focus { padding-right: 12px; }
+/* A search is no box: this overrides the form fields' border and padding, and keeps the glyph clear of the words. */
+.search-field > input:is([type="search"], [type="text"]) { width: 100%; padding: 0 30px .75px calc(var(--search-inset) + 26px); /* .75px: without it the words stand a screen pixel lower than the ones beside them */ border: 0; border-radius: 0; background: none; font-size: 13px; text-overflow: ellipsis; }
+.search-field > input:is([type="search"], [type="text"]):focus { box-shadow: none; }
+.search-field > input:is(:focus, :not(:placeholder-shown)) { padding-right: 2px; }
 input:disabled { opacity: .55; }
 
 /* Free-text fields (messages, titles, MOTD, MiniMessage): wrapping, auto-growing, resizable */
@@ -1351,9 +1413,8 @@ textarea.field-textarea:disabled { opacity: .55; }
 .select-option:disabled, .select-option[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 /* M40f: a list too long to look through has a field to type in. Its height is set once, when it opens, so nothing moves
    while someone types. The arrow keys and the pointer move the same mark. */
-.select-menu.is-search { display: flex; flex-direction: column; gap: 6px; max-height: none; padding: 8px 4px 4px; overflow: hidden; }
-.select-menu.is-search > .search-field { flex: none; max-width: none; margin: 0 4px; }
-.select-menu.is-search > .search-field input { width: 100%; min-height: var(--control-h-sm); padding-left: 36px; }
+.select-menu.is-search { display: flex; flex-direction: column; gap: 4px; max-height: none; padding: 2px 4px 4px; overflow: hidden; }
+.select-menu.is-search > .search-field { flex: none; margin: 0 -4px; --search-inset: 12px; }
 .select-options { position: relative; flex: 0 1 auto; height: 255px; /* seven rows and a half: there is more below */ min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none; }
 .select-options > .select-option > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-options > .select-option:not(.is-active):not(.is-selected):hover { background: transparent; }
@@ -1609,7 +1670,7 @@ input.validation-target[aria-invalid="true"], textarea.validation-target[aria-in
   font-size: 11px;
   color: var(--muted);
 }
-.step.step-wide { font-size: 9px; letter-spacing: -.02em; }
+.step.step-wide { flex-basis: auto; width: auto; min-width: 24px; padding: 0 2px; border-radius: 999px; font-size: 9px; letter-spacing: -.02em; }
 .block { scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 16px); }
 /* Inside the seamless detail pane, action blocks and help panels keep square corners. */
 .detail .block.card, .detail .help-panel { border-radius: 0; }
@@ -1875,11 +1936,12 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed va
   .columns { grid-template-columns: minmax(0, 1fr); }
   .columns { min-height: 0; }
   .explorer-pane { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
-  .explorer-pane > .searchbar { padding: 10px 12px 6px; }
-  .list { flex: none; max-height: 46vh; min-height: 120px; padding: 0 12px 8px; }
+  .searchbar { height: 48px; padding: 6px 12px 0; }
+  .list-head { height: 48px; }
+  .list-foot { position: static; flex: none; height: auto; padding: 7px 12px; }
+  .list-foot::before { content: none; }
+  .list { flex: none; max-height: 46vh; min-height: 120px; padding: 6px 12px 8px; }
   .detail { padding: 16px 14px; }
-  .searchbar { flex-wrap: wrap; gap: 8px; padding-left: 14px; padding-right: 14px; }
-  .search-field { flex: 1 1 100%; max-width: none; }
   .field-inputs { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .field-inputs > label { margin-top: 8px; }
   .type-panel { grid-template-columns: minmax(0, 1fr); }
@@ -1960,13 +2022,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
-  /* M19a: the searchbar is hidden while Backups is open and the tabs row that used to sit above it is now the left
-     rail, so the top bar is the only thing left above this — the same var syncBannerOffset already publishes. */
+  /* only the top bar is above this: the same var syncBannerOffset already publishes */
   min-height: calc(100vh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px));
 }
 .backups-columns > * { min-width: 0; }
-/* The Backups file list is the same full-height sidebar as the Explorer pane (search, header, rows). */
-.backups-columns > .backups-groups {
+/* The Backups file list is the same full-height sidebar as the list of commands: search, one row, the files. */
+.backups-pane {
+  display: flex;
+  flex-direction: column;
   position: sticky;
   top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px));
   align-self: start;
@@ -1977,23 +2040,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .backups-columns > .backups-detail { padding-top: 22px; }
 @media (max-width: 820px) {
   .backups-columns { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .backups-columns > .backups-groups { position: static; height: auto; max-height: 46vh; min-height: 120px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .backups-pane { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
 }
 .backups h3 { margin: 20px 0 8px; font-size: 14px; }
 
-/* Segmented type switch inside the Explorer-style header */
-.backups-list-header { padding-left: 6px; padding-right: 6px; } /* in line with the search field above it */
-.backups-list-header .backups-kinds { flex: 1 1 auto; }
-.backups-list-header .backups-kind { flex: 1 1 0; }
-.backups-search-item + .explorer-header { margin-top: 0; }
-.backups-kinds { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.backups-kind { background: none; border: 0; border-radius: 4px; padding: 2px 10px; font-size: 12px; line-height: 20px; color: var(--muted); cursor: pointer; }
+/* Which files: two tabs in the row over the list, with the same mark as the tabs of a definition */
+.backups-kinds { display: flex; flex: 0 1 auto; min-width: 0; height: 100%; padding-left: 8px; }
+.backups-kind { position: relative; flex: 0 1 auto; min-width: 0; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; cursor: pointer; }
 .backups-kind:hover { color: var(--text); }
-.backups-kind.active { color: var(--text); background: var(--panel-3); box-shadow: inset 0 0 0 1px var(--line-strong); }
-
-.backups-search-item { padding: 10px 0 8px; }
-.backups-searchbar { margin: 0; gap: 0; padding: 0; border: 0; background: transparent; }
-.backups-searchbar .search-field { max-width: none; flex: 1; }
+.backups-kind.active { color: var(--text); }
+.backups-kind.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.backups-kind:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
 
 .explorer-toggle.backup-file { min-height: 44px; padding: 5px 6px; align-items: center; } /* two lines, so more than a row of the Explorer */
 .backup-file-copy { display: grid; flex: 1 1 0; min-width: 0; gap: 1px; }
@@ -2137,11 +2194,13 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     /* 0s, not .01ms: a .01ms transition on every property (visibility included) left an element that inherits
        visibility hidden for one frame after its container appeared, e.g. the label of a button with an icon in the
        review panel, and axe could find that button without a name. Nothing waits for transitionend. */
     transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
   /* The entrance animations (rise, pop, fade, the draft bar sliding in) end on the element's own style, so with
@@ -2199,7 +2258,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes vc-blink { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 
 /* ───────── Configs ───────── */
-.configs { --configs-w: 980px; padding: 20px; animation: vc-rise .24s cubic-bezier(.2, .7, .3, 1) both; }
+.configs { --configs-w: 1080px; padding: 20px; animation: vc-rise .24s cubic-bezier(.2, .7, .3, 1) both; }
 /* M36e: the head, the notices, the settings and the bar's buttons share one column, so every line ends where the fields do */
 .configs-head, .configs > .config-banner, .configs-grid, .configs-review, .configs-footnote, .configs-loading { max-width: var(--configs-w); }
 /* The About tab (about.js): one readable column, the name and version first, then the facts a bug report needs */
@@ -2407,11 +2466,11 @@ button.ov-tile:hover { border-color: var(--accent); }
 .configs-review .configs-actions { margin-top: 14px; }
 
 /* Dock: stays in view while scrolling the form, docked to the bottom edge like the draft bar */
-.configs-dock { position: sticky; bottom: calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px)); z-index: 44; display: grid; gap: 8px; margin: 24px -20px -20px; background: var(--panel); border-top: 1px solid var(--line-strong); }
+.configs-dock { position: sticky; bottom: calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px)); z-index: 44; display: grid; gap: 8px; margin: 24px calc(-20px - var(--free-lane, 0px)) -20px -20px; background: var(--panel); border-top: 1px solid var(--line-strong); }
 .configs-dock .config-banner { margin: 0; border-radius: 0; border-width: 1px 0; box-shadow: 0 8px 24px rgba(var(--shadow-rgb), .35); }
 .configs-bar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
-  max-width: calc(var(--configs-w, 980px) + 40px); padding: 10px 20px;
+  max-width: calc(var(--configs-w, 1080px) + 40px); padding: 10px 20px;
 }
 .configs-bar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .configs-bar-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
@@ -2620,7 +2679,8 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 .preview-sim-toggle .btn-icon svg { width: 14px; height: 14px; }
 .preview-sim-toggle .link + .link { border-left: 1px solid var(--line-strong); }
 .preview-sim-toggle .link[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
-.preview-sim-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.preview-sim-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; outline: none; }
+.preview-sim-all, .dryrun-all { margin-top: 10px; }
 .sim-step { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; position: relative; }
 /* One rail behind the numbers, however tall a step is: each step draws its part from edge to edge, the first and the last
    only from or to a height every number covers (27px), and the ring round a number, in the card's colour, parts the two. */
@@ -2672,46 +2732,114 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
   --ic-user: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%2021v-2a4%204%200%200%200-4-4H8a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='12'%20cy='7'%20r='4'/%3E%3C/svg%3E");
   --ic-layers: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='12%202%202%207%2012%2012%2022%207%2012%202'/%3E%3Cpolyline%20points='2%2017%2012%2022%2022%2017'/%3E%3Cpolyline%20points='2%2012%2012%2017%2022%2012'/%3E%3C/svg%3E");
 }
-.tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before, .brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.brand-mark::after, .event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 /* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; }
 .brand-mark { position: relative; flex: 0 0 auto; width: 24px; height: 24px; }
 /* The logo (docs/images/logo.svg), on its own navy ground in both themes */
 .brand-mark { --vc-logo: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20xmlns:xlink='http://www.w3.org/1999/xlink'%20viewBox='0%200%201024%201024'%3E%3Cdefs%3E%3ClinearGradient%20id='vcg'%20x1='150'%20y1='260'%20x2='900'%20y2='780'%20gradientUnits='userSpaceOnUse'%3E%3Cstop%20offset='0'%20stop-color='%2300c4fa'/%3E%3Cstop%20offset='0.45'%20stop-color='%230bd2c8'/%3E%3Cstop%20offset='1'%20stop-color='%230fe47d'/%3E%3C/linearGradient%3E%3Cfilter%20id='vcglow'%20x='-10%25'%20y='-10%25'%20width='120%25'%20height='120%25'%3E%3CfeGaussianBlur%20stdDeviation='6'/%3E%3C/filter%3E%3Cg%20id='vcink'%3E%3Cg%20fill='none'%20stroke='url(%23vcg)'%20stroke-linejoin='miter'%3E%3Cpath%20d='M176%20345L301%20680'%20stroke-width='38'/%3E%3Cpath%20d='M344%20690L459%20454L562%20405'%20stroke-width='38'/%3E%3Cpath%20d='M585%20380V325L635%20275H808L860%20327V378'%20stroke-width='37'/%3E%3Cpath%20d='M585%20470V700L635%20750H808L860%20698V648'%20stroke-width='37'/%3E%3Cpath%20d='M792%20335.5H669L645%20359.5V663.5L669%20687.5H792'%20stroke-width='21'/%3E%3C/g%3E%3Cg%20fill='url(%23vcg)'%3E%3Cpath%20d='M435.2%20331.2%20L307.1%20576.1%20L324.9%20623.9%20L468.8%20348.8Z'/%3E%3Cpath%20d='M786.0%20346.0%20L816.5%20346.0%20L795.5%20325.0%20L786.0%20325.0Z'/%3E%3Cpath%20d='M786.0%20698.0%20L795.5%20698.0%20L816.5%20677.0%20L786.0%20677.0Z'/%3E%3C/g%3E%3Cg%20fill='%230c1421'%20stroke='url(%23vcg)'%3E%3Ccircle%20cx='165'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='470'%20cy='302'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='318'%20cy='718'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='582'%20cy='402'%20r='27'%20stroke-width='21'/%3E%3Ccircle%20cx='858'%20cy='410'%20r='35.5'%20stroke-width='27'/%3E%3Ccircle%20cx='858'%20cy='613'%20r='35.5'%20stroke-width='27'/%3E%3C/g%3E%3C/g%3E%3C/defs%3E%3Crect%20width='1024'%20height='1024'%20rx='100'%20fill='%230c1421'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'%20filter='url(%23vcglow)'%20opacity='.3'/%3E%3Cuse%20href='%23vcink'%20xlink:href='%23vcink'/%3E%3C/svg%3E"); background: var(--vc-logo) center / contain no-repeat; border-radius: 0; }
 .brand-mark::after { display: none; }
-.tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before { width: var(--icon); height: var(--icon); opacity: .8; flex: 0 0 var(--icon); }
-.tab.active::before, .tab-help.active::before, .tab-recovery.active::before, .tab-configs.active::before, .tab-overview.active::before { opacity: 1; color: var(--accent-fg); }
-.tab[data-kind="commands"]::before { --ic: var(--ic-terminal); }
-.tab[data-kind="triggers"]::before { --ic: var(--ic-bolt); }
-.tab-configs::before { --ic: var(--ic-sliders); }
-.tab-recovery::before { --ic: var(--ic-history); }
-.tab-overview::before { --ic: var(--ic-overview); }
-.tab-help::before { --ic: var(--ic-help); }
+.tab-icon { flex: 0 0 var(--icon); width: var(--icon); height: var(--icon); overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.active > .tab-icon { opacity: 1; color: var(--accent-fg); }
+/* The icons of the navigation move, each in its own way and once, when they are pointed at or chosen (index.html has their
+   parts): the cursor blinks, lightning strikes, the sliders slide, the clock turns back, the tiles change places, the question
+   is written, the i hops. */
+.ic-rail-a { stroke-dasharray: 7 4 7; }
+.ic-rail-b { stroke-dasharray: 9 4 5; }
+.ic-rail-c { stroke-dasharray: 5 4 9; }
+.ic-back, .ic-hand { transform-origin: 12px 12px; }
+:is(button:hover, .active) > .tab-icon > .ic-prompt { animation: ic-prompt .4s ease-out; }
+:is(button:hover, .active) > .tab-icon > .ic-caret { animation: ic-caret .8s steps(1) 3; }
+@media (hover: hover) { button:hover > .tab-icon > .ic-caret { animation-iteration-count: infinite; } } /* as long as it is pointed at */
+:is(button:hover, .active) > .tab-icon > .ic-bolt { animation: ic-strike .9s ease-out; }
+:is(button:hover, .active) > .tab-icon > .ic-rail-a { animation: ic-rail-a 1s cubic-bezier(.5, 0, .3, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-rail-b { animation: ic-rail-b 1s cubic-bezier(.5, 0, .3, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-rail-c { animation: ic-rail-c 1s cubic-bezier(.5, 0, .3, 1); }
+:is(button:hover, .active) > .tab-icon > :is(.ic-knob-a, .ic-knob-c) { animation: ic-knob-up 1s cubic-bezier(.5, 0, .3, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-knob-b { animation: ic-knob-down 1s cubic-bezier(.5, 0, .3, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-back { animation: ic-turn-back .9s cubic-bezier(.5, 0, .2, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-hand { animation: ic-turn-back .9s cubic-bezier(.5, 0, .2, 1); }
+:is(button:hover, .active) > .tab-icon > .ic-tile-a { animation: ic-tile-a 1.1s ease-in-out; }
+:is(button:hover, .active) > .tab-icon > .ic-tile-b { animation: ic-tile-b 1.1s ease-in-out; }
+:is(button:hover, .active) > .tab-icon > .ic-tile-c { animation: ic-tile-c 1.1s ease-in-out; }
+:is(button:hover, .active) > .tab-icon > .ic-tile-d { animation: ic-tile-d 1.1s ease-in-out; }
+:is(button:hover, .active) > .tab-icon > .ic-ask { animation: ic-write .5s ease-out; }
+:is(button:hover, .active) > .tab-icon > .ic-stem { animation: ic-write-stem .5s ease-out; }
+:is(button:hover, .active) > .tab-icon > .ic-dot { animation: ic-hop .8s ease-out; }
+@keyframes ic-prompt { 40% { transform: translateX(3px); } }
+@keyframes ic-caret { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes ic-strike {
+  0% { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  35% { stroke-dasharray: 1; stroke-dashoffset: 0; fill: transparent; }
+  42% { fill: currentColor; } 52% { fill: transparent; } 62% { fill: currentColor; } 100% { fill: transparent; }
+}
+@keyframes ic-rail-a { 40%, 60% { stroke-dasharray: 11 4 3; } }
+@keyframes ic-rail-b { 40%, 60% { stroke-dasharray: 5 4 9; } }
+@keyframes ic-rail-c { 40%, 60% { stroke-dasharray: 9 4 5; } }
+@keyframes ic-knob-up { 40%, 60% { transform: translateY(-4px); } }
+@keyframes ic-knob-down { 40%, 60% { transform: translateY(4px); } }
+@keyframes ic-turn-back { to { transform: rotate(-1turn); } }
+@keyframes ic-tile-a { 35%, 65% { height: 5px; } }
+@keyframes ic-tile-b { 35%, 65% { height: 9px; } }
+@keyframes ic-tile-c { 35%, 65% { y: 16px; height: 5px; } }
+@keyframes ic-tile-d { 35%, 65% { y: 12px; height: 9px; } }
+@keyframes ic-write { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes ic-write-stem { from { stroke-dasharray: 5; stroke-dashoffset: 5; } to { stroke-dasharray: 5; stroke-dashoffset: 0; } }
+@keyframes ic-hop { 0%, 40% { transform: translateY(-3px); opacity: 0; } 60% { transform: none; opacity: 1; } 75% { transform: translateY(-2px); } 100% { transform: none; } }
+/* The icons of buttons (explorerActionIcon) are still, and those of what a person does to the list or the page answer the press,
+   once (pressedIcons in main.js sets data-pressed). --i is the movement of the whole icon, --i1 to --i4 of its paths in their
+   order. They use translate and rotate, so a transform an icon already has stays. Everything else keeps still. */
+.i { overflow: visible; }
+.i > path { transform-origin: 12px 12px; }
+[data-pressed] > .i,
+[data-pressed] > .btn-icon > .i { animation: var(--i, none); }
+[data-pressed] > .i > path:nth-child(1),
+[data-pressed] > .btn-icon > .i > path:nth-child(1) { animation: var(--i1, none); }
+[data-pressed] > .i > path:nth-child(2),
+[data-pressed] > .btn-icon > .i > path:nth-child(2) { animation: var(--i2, none); }
+[data-pressed] > .i > path:nth-child(3),
+[data-pressed] > .btn-icon > .i > path:nth-child(3) { animation: var(--i3, none); }
+[data-pressed] > .i > path:nth-child(4),
+[data-pressed] > .btn-icon > .i > path:nth-child(4) { animation: var(--i4, none); }
+.i-plus { --i: ic-quarter .4s cubic-bezier(.3, 1.5, .5, 1); }
+.i-refresh { --i: ic-spin .8s cubic-bezier(.5, 0, .2, 1); }
+.i-upload { --i1: ic-up .5s ease-in-out; --i2: ic-up .5s ease-in-out; }
+.i-download { --i1: ic-down .5s ease-in-out; --i2: ic-down .5s ease-in-out; }
+.i-collapse { --i1: ic-down .5s ease-in-out; --i2: ic-up .5s ease-in-out; }
+.i-expand { --i1: ic-up .5s ease-in-out; --i2: ic-down .5s ease-in-out; }
+.i-copy { --i1: ic-out .45s cubic-bezier(.3, 1.3, .5, 1); }
+.i-fileAdd { --i3: ic-write .3s ease-out; --i4: ic-write .3s ease-out .2s backwards; }
+@keyframes ic-quarter { to { rotate: 90deg; } }
+@keyframes ic-spin { to { rotate: 1turn; } }
+@keyframes ic-up { 45% { translate: 0 -3px; } }
+@keyframes ic-down { 45% { translate: 0 3px; } }
+@keyframes ic-out { 0% { translate: -5px -5px; } }
 /* About sits under the Wiki at the foot of the rail: it shares the Wiki tab's look, not its push to the bottom */
 :root { --ic-grip: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%204%2016'%3E%3Ccircle%20cx='2'%20cy='2'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='8'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='14'%20r='1.5'/%3E%3C/svg%3E"); }
 :root { --ic-info: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%2016v-5'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E"); }
 :root { --ic-overview: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='3'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='14'%20y='3'%20width='7'%20height='5'%20rx='1'/%3E%3Crect%20x='14'%20y='12'%20width='7'%20height='9'%20rx='1'/%3E%3Crect%20x='3'%20y='16'%20width='7'%20height='5'%20rx='1'/%3E%3C/svg%3E"); }
 .tab-help.tab-about { margin-top: 0; }
-.tab-help.tab-about::before { --ic: var(--ic-info); }
 @media (max-width: 820px) {
-  /* On a phone Commands and Triggers, in the middle of the bottom bar (the tab bar's media block orders them), stand
-     out the way a phone app marks its main action in the middle of its bar: the icon sits on a rounded tile, filled
-     with the accent while that list is open. Every item's icon gets the same 30px box (the glyph keeps its size) and the
-     items start at the top, so the tile has room without pushing either label out of line. Placed after the icon rules
-     above, whose flex-basis would otherwise keep the box at the glyph's size. */
-  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { justify-content: flex-start; gap: 2px; }
-  .tab::before, .tab-configs::before, .tab-overview::before, .tab-recovery::before, .tab-help::before { flex-basis: 30px; height: 30px; -webkit-mask-size: var(--icon); mask-size: var(--icon); }
-  .tab[data-kind] { position: relative; color: var(--text); font-weight: 600; }
-  .tab[data-kind]::before { position: relative; z-index: 1; -webkit-mask-size: var(--icon-lg); mask-size: var(--icon-lg); opacity: 1; }
-  .tab[data-kind]::after {
-    content: ""; position: absolute; top: 5px; left: 50%; width: 44px; height: 32px; transform: translateX(-50%);
-    border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--panel-3);
-    transition: background-color .12s ease, border-color .12s ease;
+  /* The bottom bar is the rail laid down: quiet entries, and the open one on the same tint of the accent. On a phone that is
+     a pill behind the icon, which grows from its middle; in a wider window, with room beside the icon, one around both. */
+  .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { position: relative; justify-content: flex-start; gap: 2px; padding: 5px 2px 6px; }
+  .tab-icon { position: relative; z-index: 1; flex-basis: 28px; height: 28px; }
+  .tab-label { position: relative; z-index: 1; }
+  .nav-rail > button::after {
+    content: ""; position: absolute; top: 5px; left: 50%; width: 52px; height: 28px; margin-left: -26px; border-radius: 14px;
+    background: var(--accent-soft); opacity: 0; transform: scaleX(.4); transition: transform .28s cubic-bezier(.2, 1.2, .4, 1), opacity .16s ease;
   }
-  .tab[data-kind]:hover, .tab[data-kind].active { background: none; }
-  .tab[data-kind]:hover::after { border-color: var(--accent-fg); }
-  .tab[data-kind].active::after { border-color: var(--accent); background: var(--accent); }
-  .tab[data-kind].active::before { color: var(--on-accent); }
+  .nav-rail > button:is(:hover, .active) { background: none; }
+  .nav-rail > button.active { color: var(--text); font-weight: 600; }
+  .nav-rail > button.active::after { opacity: 1; transform: none; }
+  @media (hover: hover) { .nav-rail > button:hover:not(.active)::after { background: var(--panel-hover); opacity: 1; transform: none; } }
+}
+@media (min-width: 680px) and (max-width: 820px) {
+  .nav-rail { justify-content: center; gap: 4px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .nav-rail > button { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; height: 36px; padding: 0 14px; }
+  .nav-rail > button .tab-icon { flex-basis: var(--icon); height: var(--icon); }
+  .nav-rail > button .tab-label { font-size: 13px; }
+  .nav-rail > button::after { top: 0; left: 0; width: 100%; height: 100%; margin: 0; border-radius: 18px; transform: scaleX(.7); }
 }
 .event-card { align-items: center; gap: 12px; padding: 10px 12px; }
 .event-card-icon { order: 0; display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: var(--radius-md); background: var(--panel-3); color: var(--muted); }
@@ -2777,7 +2905,6 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
    toward the bottom right. The grain on top of it is body::after. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(155deg, rgba(var(--accent-rgb), var(--wash-accent)) 0%, transparent 38%, transparent 62%, rgba(var(--flow-rgb), var(--wash-flow)) 100%), var(--bg); }
-.search-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
 .detail-head .badge.ok::before, .detail-head .badge.off::before, .detail-head .badge.warn::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; }
 .detail-head .badge.ok, .detail-head .badge.off, .detail-head .badge.warn { display: inline-flex; align-items: center; }
 .event-card:hover { border-color: var(--line-strong); background: var(--panel-3); }
@@ -3010,7 +3137,7 @@ a.has-icon { display: inline-flex; gap: 4px; }
 .dryrun-check-words .dryrun-detail { font-size: 12.5px; color: var(--muted); }
 .dryrun-steps > li + li { border-top: 1px solid var(--line); }
 .dryrun-step { display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 10px; min-height: 36px; padding: 4px 0; font-size: 13.5px; }
-.dryrun-step > .step { flex: 0 0 20px; width: 20px; height: auto; border: 0; background: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dryrun-step > .step { flex: 0 0 auto; width: var(--no-w, 20px); min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dryrun-step > .dryrun-mark { margin: 0 1px; }
 .dryrun-step > .block-icon { align-self: center; margin-block: -2px; }
 .dryrun-step-words { flex: none; max-width: 100%; font-weight: 550; }
@@ -3020,15 +3147,16 @@ a.has-icon { display: inline-flex; gap: 4px; }
 .dryrun-step-tag[title] { cursor: help; }
 .dryrun-step-tag + .dryrun-step-tag::before { content: "\B7"; margin-right: 10px; }
 .dryrun-called { margin: 0 0 8px 40px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
-.dryrun-steps > .dryrun-check { padding-left: 30px; }
+.dryrun-called.is-deep { margin-left: 0; padding-left: 0; border-left: 0; }
+.dryrun-steps > .dryrun-check { padding-left: calc(10px + var(--no-w, 20px)); }
 .dryrun-empty { margin: 4px 0; font-size: 13.5px; color: var(--muted); }
 .dryrun-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .dryrun-notes li { padding: 2px 0; }
 .dryrun-nothing { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
 @media (max-width: 820px) {
   .dryrun-step-words { max-width: calc(100% - 62px); }
-  .dryrun-step-line { flex: 1 1 100%; padding-left: 62px; font-size: 12.5px; }
-  .dryrun-step-line + .dryrun-step-tag { padding-left: 62px; }
+  .dryrun-step-line { flex: 1 1 100%; padding-left: calc(42px + var(--no-w, 20px)); font-size: 12.5px; }
+  .dryrun-step-line + .dryrun-step-tag { padding-left: calc(42px + var(--no-w, 20px)); }
   .dryrun-called { margin-left: 10px; }
 }
 .flow-chips, .flow-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; }
@@ -3099,9 +3227,6 @@ span.flow-more { cursor: default; }
   overflow: auto; scrollbar-width: thin; padding: 0 16px 24px 0; border-right: 1px solid var(--line);
 }
 @supports (height: 100dvh) { .wiki-nav { max-height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px)); } }
-.wiki-search { margin-bottom: 12px; }
-.wiki-search.searchbar { display: block; border-bottom: 0; }
-.wiki-search .search-field { max-width: none; }
 .wiki-nav-group { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .wiki-toc { list-style: none; margin: 0; padding: 0; }
 .wiki-nav-item {
@@ -3128,14 +3253,14 @@ span.flow-more { cursor: default; }
   padding: 0 8px 16px 14px;
   background: var(--panel);
 }
-.wiki-search { position: sticky; top: 0; z-index: 1; margin: 0 -8px 4px -14px; padding: 10px 8px 8px 14px; background: var(--panel); }
+.wiki-search { position: sticky; top: 0; z-index: 1; margin: 0 -8px 10px -14px; }
 .wiki-nav-group:first-of-type { margin-top: 10px; }
 .wiki-article { padding: 22px 28px 32px; }
 @media (max-width: 820px) {
   .help.wiki-host { padding: 0 14px; }
   .wiki { min-height: 0; }
   .wiki-nav { height: auto; padding: 0 0 12px; background: transparent; }
-  .wiki-search { position: static; margin: 0 0 8px; padding: 12px 0 0; background: transparent; }
+  .wiki-search { position: relative; margin: 0 -14px 12px; padding: 6px 14px 0; }
   .wiki-article { padding: 0 0 24px; }
 }
 .wiki-article h2 { margin: 4px 0 12px; font-size: 22px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
@@ -3250,7 +3375,7 @@ span.flow-more { cursor: default; }
 .wiki-float-body:focus { outline: none; }
 .wiki-float .wiki { display: block; min-height: 0; }
 .wiki-float .wiki-nav { position: sticky; top: 0; z-index: 2; height: auto; max-height: none; overflow: visible; padding: 8px 10px 6px; border-right: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
-.wiki-float .wiki-search { position: static; margin: 0 0 6px; padding: 0; background: transparent; }
+.wiki-float .wiki-search { position: relative; height: 40px; margin: -8px -10px 8px; padding: 2px 10px 0; }
 .wiki-float .wiki-pages-toggle { display: flex; min-height: 34px; margin: 0; }
 .wiki-float .wiki-nav:not(.open) .wiki-pages { display: none; }
 .wiki-float .wiki-nav.open .wiki-pages { max-height: min(50vh, 360px); overflow: auto; }
@@ -3533,7 +3658,7 @@ html, body { overflow-x: clip; }
 .detail .blocks > li.block.card:hover { border-color: var(--line); background: var(--panel-2); position: relative; z-index: 1; }
 .detail .block.card .card-head { align-items: center; flex-wrap: nowrap; gap: 8px; min-height: 46px; padding: 3px 8px 3px 12px; }
 .detail .block.card .card-head > :is(.step, .block-open) { align-self: baseline; }
-.detail .block.card .card-head .step { flex: 0 0 20px; width: 20px; height: auto; border: 0; background: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.detail .block.card .card-head .step { flex: 0 0 auto; width: var(--no-w, 20px); min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; letter-spacing: normal; font-variant-numeric: tabular-nums; }
 /* The words, the code beside them and the notes stand on one baseline (their fonts differ in height); the wrapping
    container keeps that line in the middle of the row, and the code takes what is left of it. */
 .block-open { display: flex; flex-wrap: wrap; align-content: center; align-items: baseline; gap: 0 10px; flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 6px; margin-left: -6px;
@@ -3551,7 +3676,7 @@ html, body { overflow-x: clip; }
 .detail .block .link.icon-btn.danger:hover:not(:disabled) { color: var(--danger-text); }
 .detail .block .link.icon-btn:disabled { opacity: .3; }
 .detail .block.editing, .detail .blocks > li.block.card.editing { border-color: var(--line); background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); z-index: 2; position: relative; }
-.detail .block.editing > .add-form { margin: 0; padding: 14px 16px 16px 40px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+.detail .block.editing > .add-form { margin: 0; padding: 14px 16px 16px calc(20px + var(--no-w, 20px)); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 .detail .block.editing > .add-form > .form-title { display: none; }
 .add-fold.is-lent { display: none; }
 .detail .blocks + .add-fold, .detail .blocks + p { margin-top: 12px; }
@@ -3579,7 +3704,7 @@ html, body { overflow-x: clip; }
 .block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--faint); white-space: nowrap; }
 .block-open.is-static { cursor: default; }
 .detail .block.card .card-head .step-key { flex: 0 0 auto; min-width: max(20px, calc(var(--key-ch, 2) * 1ch)); width: auto; font-family: var(--mono); }
-.block-note { margin: -6px 0 0; padding: 0 16px 10px 72px; font-size: 12.5px; color: var(--faint); }
+.block-note { margin: -6px 0 0; padding: 0 16px 10px calc(52px + var(--no-w, 20px)); font-size: 12.5px; color: var(--faint); }
 .block-editor > .validation:empty { display: none; }
 .state-box.dependency-empty { padding: 36px 24px; }
 .dependency-empty .muted.small { max-width: 52ch; }
@@ -3680,7 +3805,8 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 .tab { position: relative; }
 .tab-draft-dot { flex: 0 0 auto; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--warn-fg); box-shadow: 0 0 0 2px var(--panel); }
 @media (max-width: 1279px) { .tab-draft-dot { position: absolute; top: 4px; right: 4px; margin: 0; } }
-@media (max-width: 820px) { .tab-draft-dot { top: 4px; right: calc(50% - 16px); } }
+@media (max-width: 820px) { .tab-draft-dot { z-index: 2; top: 6px; right: calc(50% - 16px); } }
+@media (min-width: 680px) and (max-width: 820px) { .tab-draft-dot { top: 4px; right: 6px; } }
 
 /* ───────── M36d: the list and the open definition as two screens (up to 820px, with the bottom bar) ─────────
    The definition opens over the list; the bar at its top goes back to the list (layout.js backToList). The list is
@@ -3695,7 +3821,12 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   body:has(#workspace:not(.hidden) .columns:not(.has-open, .hidden))::before,
   body:has(#workspace:not(.hidden) .backups:not(.hidden))::before { background: var(--panel); }
   .columns:not(.has-open) .list { max-height: none; overflow: visible; }
-  .columns:not(.has-open) .explorer-header { top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); background: var(--panel); }
+  .columns:not(.has-open) .list-head { position: sticky; z-index: 2; top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); }
+  .columns:not(.has-open) > .explorer-pane { min-height: calc(100vh - var(--topbar-full-h, 56px) - var(--banner-h, 0px) - var(--nav-bar-h, 0px) - var(--draft-bar-h, 0px)); }
+  @supports (height: 100dvh) { .columns:not(.has-open) > .explorer-pane { min-height: calc(100dvh - var(--topbar-full-h, 56px) - var(--banner-h, 0px) - var(--nav-bar-h, 0px) - var(--draft-bar-h, 0px)); } }
+  .columns:not(.has-open) .list { flex: 1 0 auto; padding-bottom: 30px; }
+  .columns:not(.has-open) .list-foot { position: sticky; z-index: 2; bottom: calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px)); margin-top: -26px; padding-top: 33px; }
+  .columns:not(.has-open) .list-foot::before { content: ""; }
   .columns.has-open > .detail-back {
     display: flex; align-items: center; gap: 2px;
     position: sticky; top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); z-index: 6;
@@ -3718,7 +3849,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 @media (max-width: 720px) {
   /* the top bar scrolls away here, so the bar and the list's header stick to the very top */
   .columns.has-open > .detail-back,
-  .columns:not(.has-open) .explorer-header { top: var(--banner-h, 0px); }
+  .columns:not(.has-open) .list-head { top: var(--banner-h, 0px); }
 }
 
 /* M38b: Add from a preset and Save as preset */
@@ -3746,7 +3877,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 /* choose */
 .ps-choose { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .ps-side { display: flex; flex-direction: column; gap: 12px; padding: 16px 12px 16px 16px; border-right: 1px solid var(--line); overflow-y: auto; }
-.ps-side .search-field { flex: none; max-width: none; }
+.ps-side > .search-field { flex: none; margin: -16px -12px 0 -16px; padding: 6px 12px 5px 0; --search-inset: 24px; }
 .ps-groups { display: flex; flex-direction: column; gap: 2px; }
 .ps-group { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .ps-group:hover { background: var(--panel-3); }
@@ -3847,17 +3978,14 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
 .saved-body p { display: grid; gap: 2px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; text-wrap: pretty; }
 .saved-body strong { color: var(--text); font-size: 13px; }
 
-.explorer-pane > .searchbar { flex-wrap: nowrap; gap: 8px; }
-.explorer-pane > .searchbar .search-field { flex: 1 1 0; }
-.explorer-pane > .searchbar #preset-add { flex: none; min-height: var(--control-h); }
-
 /* phone: the dialog is a screen, and the result follows the questions */
 @media (max-width: 820px) {
   .ps-overlay { padding: 0; }
   .ps-overlay .ps-dialog, #save-preset-overlay .ps-dialog { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   .ps-head { padding: 14px 12px 12px 16px; }
   .ps-choose { display: flex; flex-direction: column; }
-  .ps-side { flex: none; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .ps-side { flex: none; padding: 0; border-right: 0; overflow: visible; } /* only its search is left, with its own line under it */
+  .ps-side > .search-field { margin: 0; --search-inset: 16px; }
   .ps-groups { display: none; }
   .ps-results { flex: 1 1 auto; min-height: 0; padding: 14px 16px 24px; }
   .ps-dialog .link.icon-btn { width: 36px; height: 36px; }

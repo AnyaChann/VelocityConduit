@@ -124,7 +124,7 @@ final class ImportRoutes {
                return java.nio.file.Files.readAllBytes(path);
             }
 
-            this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES));
+            this.owner.error(source, EditorCommand.tr(source, "chat.editor.import.fileTooLarge", "file", file, "limit", com.bachcter.velocityconduit.editor.ImportArchive.MAX_ZIP_BYTES / com.bachcter.velocityconduit.editor.FileSize.MB));
             return null;
          }
       } catch (java.io.IOException ignored) {

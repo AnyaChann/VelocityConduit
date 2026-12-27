@@ -19,13 +19,13 @@ public final class PlayerVars {
    /** Variable names: lower case letters, digits and '_', 1 to 32 characters. */
    public static final Pattern NAME = Pattern.compile("[a-z0-9_]{1,32}");
    /** The longest value kept, in characters. */
-   public static final int MAX_VALUE = 256;
+   public static final int MAX_VALUE = 1_000;
    /** How many variables one player may have in the shared pool (every variable no plugin claims). */
-   public static final int MAX_PER_PLAYER = 32;
+   public static final int MAX_PER_PLAYER = 200;
    /** M32b: how many variables one player may have in one plugin's pool, on top of the shared ones. */
-   public static final int MAX_PER_PLUGIN = 16;
+   public static final int MAX_PER_PLUGIN = 200;
    /** The most variables read back for one player: far more than all pools together, a guard against a file made by hand. */
-   static final int MAX_KEPT = 1000;
+   static final int MAX_KEPT = 10_000;
    /**
     * M32b: the namespaces plugins claimed through the API this run. A variable whose name starts with one of them and an
     * underscore belongs to that plugin's pool (the longest when two match); every other one to the shared pool.

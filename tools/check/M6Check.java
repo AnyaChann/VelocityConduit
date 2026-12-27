@@ -248,10 +248,10 @@ public class M6Check {
       check(interval(missing) == null && has(missing, Problems.Level.ERROR, "needs 'every'"), "an interval trigger needs 'every' " + describe(missing));
 
       Problems tooShort = new Problems();
-      check(interval(tooShort, "every: 4s") == null && has(tooShort, Problems.Level.ERROR, "between 5s and 7d"), "4s is too short " + describe(tooShort));
+      check(interval(tooShort, "every: 999ms") == null && has(tooShort, Problems.Level.ERROR, "between 1s and 7d"), "999ms is too short " + describe(tooShort));
 
       Problems tooLong = new Problems();
-      check(interval(tooLong, "every: 8d") == null && has(tooLong, Problems.Level.ERROR, "between 5s and 7d"), "8d is too long " + describe(tooLong));
+      check(interval(tooLong, "every: 8d") == null && has(tooLong, Problems.Level.ERROR, "between 1s and 7d"), "8d is too long " + describe(tooLong));
 
       Problems noUnit = new Problems();
       check(interval(noUnit, "every: 10") == null && has(noUnit, Problems.Level.ERROR, "with a unit"), "a bare number has no unit " + describe(noUnit));

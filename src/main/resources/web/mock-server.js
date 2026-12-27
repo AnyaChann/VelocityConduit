@@ -18,6 +18,7 @@ var crypto = require("crypto");
 
 var PORT = Number(process.argv[2]) || 8080;
 var MODE = "ok";
+var MAX_ACTIONS = Number(process.env.VC_MOCK_MAX_ACTIONS) || 10000; // a check that fills a list sets a smaller one
 var sessions = {}; // sid -> { csrf, role }
 var draft = null;
 // M36: one draft per kind, like DraftSessionManager; `draft` is the one of the request in hand (its path, else the
@@ -296,7 +297,7 @@ function alist(entry, slot) {
   var key = slot || "actions";
   return {
     slot: entry.actions && entry.on ? "trigger_" + (key === "actions" ? "actions" : key) : "command_actions",
-    maxActions: 100, types: actionTypes(entry.on ? "trigger" : "command"), schemas: SCHEMAS, typeInfo: TYPE_INFO,
+    maxActions: MAX_ACTIONS, types: actionTypes(entry.on ? "trigger" : "command"), schemas: SCHEMAS, typeInfo: TYPE_INFO,
     items: list.map(function (a, i) {
       var effect = EFFECT[a.type] || "other";
       var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0;
@@ -480,7 +481,7 @@ function triggerForm(name, e) {
     cancel: ["Stop it from happening", "boolean", "When the trigger runs, the command or the server move does not happen. Commands with signed arguments (such as /msg) cannot be stopped and still run.", "Event details"],
     arguments: ["Pass the arguments", "boolean", "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.", "Event details"],
     to: ["To servers", "list", "The servers the player enters. Empty: any server.", "Event details", "survival, minigames"],
-    every: ["Run interval", "text", "How often it runs, from 5 seconds to 7 days, such as 30s, 10m or 1d.", "Timing", "10m"],
+    every: ["Run interval", "text", "How often it runs, from 1 second to 7 days, such as 30s, 10m or 1d.", "Timing", "10m"],
     start: ["First run", "select", "When the first run for a player comes.", "Timing"],
     at: ["Times of day", "list", "One or more times of day, such as 09:00, 18:30.", "Timing", "09:00, 18:30"],
     days: ["Days", "list", "The days it runs on: mon to sun, weekdays or weekend. Empty: every day.", "Timing", "mon, tue, wed"],
@@ -513,7 +514,7 @@ function triggerForm(name, e) {
     fieldSpecs: fieldSpecs,
     scopeWhen: "capability:scope",
     conditionSchema: {
-      player: { groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [
+      player: { groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 1000, maxValues: 1000, maxTextLength: 1000 }, leaves: [
         { id: "first_join", kind: "boolean", default: true, help: "", label: "is joining for the first time", negLabel: "is not joining for the first time" },
         { id: "server", kind: "text_or_list", default: "", help: "Server name", label: "is on server", negLabel: "is not on server", suggest: "servers" },
         { id: "permission", kind: "text_or_list", default: "", help: "Permission node", label: "has permission", negLabel: "does not have permission" },
@@ -521,7 +522,7 @@ function triggerForm(name, e) {
         { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" },
         { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" },
         mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
-      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 100, maxValues: 50, maxTextLength: 256 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }] }
+      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 1000, maxValues: 1000, maxTextLength: 1000 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }] }
     },
     eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], server_stopped: ["event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
     eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", server_stopped: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
@@ -618,7 +619,18 @@ function mockConditionTest(res, body) {
 function readBody(req, cb) {
   var chunks = [];
   req.on("data", function (c) { chunks.push(c); });
-  req.on("end", function () { var t = Buffer.concat(chunks).toString(); try { cb(t ? JSON.parse(t) : {}, t); } catch (e) { cb({}, t); } });
+  req.on("end", function () { readText(Buffer.concat(chunks), cb); });
+}
+function readText(bytes, cb) { var t = bytes.toString(), parsed = {}; try { parsed = t ? JSON.parse(t) : {}; } catch (e) { /* not JSON */ } cb(parsed, t, bytes); }
+// A stand-in for Uploads.java: what is too large for one message comes in parts of 512 KB, and the request it belongs to names it.
+var uploads = {}, uploadCount = 0;
+function mockUpload(res, url, sid, part) {
+  var id = url.searchParams.get("id"), size = Number(url.searchParams.get("size")), up = uploads[sid];
+  if (part.length > 512 * 1024 || size > 12 * 1024 * 1024) return send(res, 413, presets.words("diag.web.requestBodyTooLarge"));
+  if (!id) up = uploads[sid] = { id: "upload" + (++uploadCount), size: size, data: Buffer.alloc(0) };
+  if (!up || id && (id !== up.id || Number(url.searchParams.get("at")) !== up.data.length)) return send(res, 409, presets.words("diag.web.uploadIncomplete"));
+  up.data = Buffer.concat([up.data, part]);
+  return send(res, 200, { id: up.id });
 }
 // M15d: relative lifetimes like WebServer.handleSessionView. Modes: "warn" (125 s window, so the banner appears after ~5 s),
 // "limit" (the sign-in cap is 90 s away), "short" (20 s window), "notiming" (an older server that sends none).
@@ -902,7 +914,7 @@ function mockHistory(res, name, player) {
     row(45000, 3, "skipped", "Bea", "join", "runtime.history.skipped.conditions", { condition: "server: [survival]" }, "condition not met: server: [survival]"),
     row(90000, 1, "failed", "Alex", "join", "runtime.history.failed.action", { action: "connect", reason: { key: "raw", params: { text: "the server 'lobby' is offline" } } }, "action connect failed: the server 'lobby' is offline"),
     row(120000, 2, "skipped", "Cy", "join", "runtime.history.skipped.cooldown", { cooldown: "10m" }, "on cooldown (10m between runs)"),
-    row(300000, 1, "stopped", "Alex", "chain", "runtime.history.stopped.limit", { limit: { key: "log.trigger.limitRuns", params: { count: "32" } }, caller: "on-join" }, "chain.max-runs (32) reached (called by 'on-join'); the rest of this branch did not run"),
+    row(300000, 1, "stopped", "Alex", "chain", "runtime.history.stopped.limit", { limit: { key: "log.trigger.limitRuns", params: { count: "100" } }, caller: "on-join" }, "chain.max-runs (100) reached (called by 'on-join'); the rest of this branch did not run"),
     row(600000, 1, "ran", "Bea", "join", null, null, null)
   ];
   return send(res, 200, { trigger: name, available: true, loaded: loaded, events: loaded ? (entry.on || []).slice().sort() : [], capacity: 5000,
@@ -1235,6 +1247,8 @@ function api(req, res, url, session, body) {
     if (method === "GET") return send(res, 200, { actions: alist(e, slot) });
     var b = body, i = b.index;
     var built = null;
+    if ((b.op === "add" || b.op === "copy") && list.length >= MAX_ACTIONS) return send(res, 400, { message: "this action list has " + (list.length + 1) + " actions, more than the limit of " + MAX_ACTIONS,
+      text: { key: "diag.actionParser.tooManyActions", params: { count: list.length + 1, max: MAX_ACTIONS } } });
     if (b.op === "add" || (b.op === "edit" && list[i])) {
       var builtType = b.type || (list[i] && list[i].type);
       var specs = SCHEMAS[builtType];
@@ -1262,7 +1276,7 @@ function api(req, res, url, session, body) {
   if (kind === "commands" && parts[2] === "steps") {
     if (e.type !== "console_command") return send(res, 404, { message: "'" + name + "' is not a console_command, so it has no steps" });
     var stepsView = function () {
-      return { canEdit: session.role === "editor", steps: e.steps, maxSteps: 50, fieldKeys: ["executes-on", "runs-on", "command"], executesOn: ["console", "player"], runsOn: ["velocity", "backend"] };
+      return { canEdit: session.role === "editor", steps: e.steps, maxSteps: 1000, fieldKeys: ["executes-on", "runs-on", "command"], executesOn: ["console", "player"], runsOn: ["velocity", "backend"] };
     };
     if (method === "GET") return send(res, 200, { draft: pub(draft), steps: stepsView() });
     var sb = body;
@@ -1473,7 +1487,7 @@ http.createServer(function (req, res) {
   }
   if (p.indexOf("/api/") !== 0) return send(res, 404, "not found");
 
-  readBody(req, function (body, raw) {
+  readBody(req, function handle(body, raw, bytes) {
     var go = function () {
       if (MODE === "offline") return req.socket.destroy();
       if (MODE === "html") return send(res, 502, "<html><body>Bad Gateway</body></html>", { "Content-Type": "text/html" });
@@ -1507,6 +1521,14 @@ http.createServer(function (req, res) {
       if (!session) return send(res, 401, { message: "not signed in" });
 
       if (req.method !== "GET" && req.headers["x-csrf-token"] !== session.csrf) return send(res, 403, { message: "bad CSRF token" });
+      if (p === "/api/upload" && req.method === "POST") return mockUpload(res, url, sid, bytes);
+      if (req.headers["x-vc-upload"] && req.method !== "GET") {
+        var sent = uploads[sid];
+        delete uploads[sid];
+        if (!sent || sent.id !== req.headers["x-vc-upload"] || sent.data.length !== sent.size) return send(res, 409, presets.words("diag.web.uploadIncomplete"));
+        delete req.headers["x-vc-upload"];
+        return readText(sent.data, handle);
+      }
       draftKind = /^\/api\/triggers(\/|$)/.test(p) ? "triggers" : /^\/api\/commands(\/|$)/.test(p) ? "commands"
         : (req.headers["x-vc-kind"] === "triggers" ? "triggers" : "commands");
       draft = drafts[draftKind];
@@ -1573,7 +1595,7 @@ http.createServer(function (req, res) {
       }
       if (p === "/api/configs" && req.method === "GET") {
         // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
-        var cfg = { "state.prune-after": "off", "chain.max-depth": 8, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true };
+        var cfg = { "state.prune-after": "off", "chain.max-depth": 100, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true };
         var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
         return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor" && !draft, canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: !!draft, hasErrors: false, diagnostics: [],
           fields: cfg, defaults: cfg, effective: cfg, explicit: all, editable: all, draft: null, web: {},

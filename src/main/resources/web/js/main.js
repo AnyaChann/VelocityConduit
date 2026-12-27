@@ -2,7 +2,24 @@
 
 // Start-up: bind() wires the page, then everything starts on DOMContentLoaded.
 
+// The icon of a pressed button answers once (style.css, data-pressed: a class would make it another button to rememberFocus). A button that is drawn anew by its own press, such as the
+// one that folds the files, is found again by its id.
+function pressedIcons() {
+  document.addEventListener("click", function (event) {
+    var control = event.target && event.target.closest && event.target.closest("button, summary, a");
+    if (control && !control.isConnected) control = control.id ? document.getElementById(control.id) : null;
+    if (!control || !control.querySelector(".i")) return;
+    control.removeAttribute("data-pressed");
+    void control.offsetWidth; // pressed again before it ended, it starts again
+    control.setAttribute("data-pressed", "");
+    clearTimeout(control.pressedTimer);
+    control.pressedTimer = setTimeout(function () { control.removeAttribute("data-pressed"); }, 900);
+  });
+}
+
 function bind() {
+  pressedIcons();
+  initScrollbarLane();
   initExplorerResizer();
   bindNavigation();
   // M36d: the bar over an open definition on a phone goes back to the list
@@ -152,7 +169,12 @@ function bind() {
     clearTimeout(timer);
     timer = setTimeout(function () { loadList(); }, 150);
   });
-  query.addEventListener("keydown", function (e) { if (e.key === "Escape" && query.value) { e.preventDefault(); clearSearch(); } });
+  // Esc empties the search; an empty one gives the keyboard back to the page, as in Backups and the Wiki.
+  query.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    if (query.value) clearSearch(); else query.blur();
+  });
   document.addEventListener("keydown", function (e) {
     var tag = (e.target && e.target.tagName) || "";
     var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);

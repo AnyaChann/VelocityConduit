@@ -149,14 +149,14 @@ public final class M40OverviewCheck {
 
       AtomicLong clock = new AtomicLong(START);
       RunHistory history = new RunHistory(clock::get);
-      for (int i = 0; i < 12_000; i++) {
+      for (int i = 0; i < 24_000; i++) {
          history.record("reminder", id(i), "Player_" + i, "interval", RunHistory.Outcome.RAN, null);
       }
 
       clock.addAndGet(1000L);
       history.record("Morning", null, null, "schedule", RunHistory.Outcome.RAN, null);
       List<RunHistory.Tally> tallies = history.tallies();
-      check(history.count(entry -> true) == RunHistory.CAPACITY && tallies.get(1).runs() == 12_000L, "12,000 runs are counted, though the history keeps " + RunHistory.CAPACITY + " of them");
+      check(history.count(entry -> true) == RunHistory.CAPACITY && tallies.get(1).runs() == 24_000L, "24,000 runs are counted, though the history keeps " + RunHistory.CAPACITY + " of them");
       check(tallies.get(0).trigger().equals("Morning") && tallies.get(0).last() == START + 1000L, "the one that ran last comes first, under its own name");
       history.record("strange", null, null, "schedule", RunHistory.Outcome.FAILED, Text.raw("it broke at once"));
       check(history.tallies().stream().anyMatch(one -> one.trigger().equals("strange") && one.runs() == 1L && one.failed() == 1L && one.last() == clock.get()), "a run that broke before its first action was a run too");

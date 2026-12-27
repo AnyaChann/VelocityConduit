@@ -151,7 +151,7 @@ public class M4Check {
    // ---------------------------------------------------------------- the settings record
 
    private static void settingsRecord() {
-      check(DEFAULTS.maxDepth() == 8 && DEFAULTS.maxRuns() == 32 && DEFAULTS.retries() == 3 && DEFAULTS.retryDelayMillis() == 1000L, "defaults: depth 8, 32 runs, 3 retries, 1s apart");
+      check(DEFAULTS.maxDepth() == 100 && DEFAULTS.maxRuns() == 100 && DEFAULTS.retries() == 3 && DEFAULTS.retryDelayMillis() == 1000L, "defaults: depth 100, 100 runs, 3 retries, 1s apart");
       check(TriggerType.parse("chain") == TriggerType.CHAIN && TriggerType.parse("Chain") == TriggerType.CHAIN, "TriggerType parses 'chain'");
       check(TriggerType.validValues().contains("chain"), "validValues lists chain (" + TriggerType.validValues() + ")");
    }
@@ -280,9 +280,10 @@ public class M4Check {
 
       // the limit of the load is the one passed in
       Problems defaults = new Problems();
-      TriggerSet deepDefault = load(defaults, chainOf(9));
-      check(deepDefault.find("t1") == null && has(defaults, Problems.Level.ERROR, "chain.max-depth (8)"), "without settings the default limit of 8 applies " + describe(defaults));
-      expectClean("the default limit allows eight levels", 8, DEFAULTS, chainOf(8));
+      TriggerSet deepDefault = load(defaults, chainOf(101));
+      check(deepDefault.find("t1") == null && has(defaults, Problems.Level.ERROR, "chain.max-depth (100)"), "without settings the default limit of 100 applies " + describe(defaults));
+      check(has(defaults, Problems.Level.ERROR, "t1 -> t2 -> t3 -> t4 -> t5 -> t6 -> t7 -> t8 -> ... -> t99 -> t100 -> t101 "), "a long way is told by its beginning and its end");
+      expectClean("the default limit allows a hundred levels", 100, DEFAULTS, chainOf(100));
    }
 
    // ---------------------------------------------------------------- warnings
@@ -333,35 +334,35 @@ public class M4Check {
       expectSetting("no chain section means the defaults", "settings:\n  useLegacyColours: false\n", DEFAULTS);
       expectSetting("an empty chain section means the defaults", "chain: {}\n", DEFAULTS);
       expectSetting("everything set", "chain:\n  max-depth: 4\n  max-runs: 100\n  retries: 5\n  retry-delay: 2s\n", new ChainSettings(4, 100, 5, 2000L));
-      expectSetting("one setting set, the rest default", "chain:\n  max-runs: 10\n", new ChainSettings(8, 10, 3, 1000L));
+      expectSetting("one setting set, the rest default", "chain:\n  max-runs: 10\n", new ChainSettings(100, 10, 3, 1000L));
       expectSetting("lowest values", "chain:\n  max-depth: 1\n  max-runs: 1\n  retries: 0\n  retry-delay: 100ms\n", new ChainSettings(1, 1, 0, 100L));
-      expectSetting("highest values", "chain:\n  max-depth: 32\n  max-runs: 500\n  retries: 10\n  retry-delay: 5m\n", new ChainSettings(32, 500, 10, 300_000L));
-      expectSetting("numbers written as text", "chain:\n  max-depth: \"6\"\n", new ChainSettings(6, 32, 3, 1000L));
-      expectSetting("retry-delay in milliseconds", "chain:\n  retry-delay: 250ms\n", new ChainSettings(8, 32, 3, 250L));
+      expectSetting("highest values", "chain:\n  max-depth: 1000\n  max-runs: 100000\n  retries: 100\n  retry-delay: 1h\n", new ChainSettings(1_000, 100_000, 100, 3_600_000L));
+      expectSetting("numbers written as text", "chain:\n  max-depth: \"6\"\n", new ChainSettings(6, 100, 3, 1000L));
+      expectSetting("retry-delay in milliseconds", "chain:\n  retry-delay: 250ms\n", new ChainSettings(100, 100, 3, 250L));
 
       expectBad("max-depth 0", "chain:\n  max-depth: 0\n", "chain.max-depth", DEFAULTS);
-      expectBad("max-depth 33", "chain:\n  max-depth: 33\n", "chain.max-depth", DEFAULTS);
+      expectBad("max-depth 1001", "chain:\n  max-depth: 1001\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth as a word", "chain:\n  max-depth: deep\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth with a fraction", "chain:\n  max-depth: 2.5\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth true", "chain:\n  max-depth: true\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth as a list", "chain:\n  max-depth: [1, 2]\n", "chain.max-depth", DEFAULTS);
       expectBad("max-runs 0", "chain:\n  max-runs: 0\n", "chain.max-runs", DEFAULTS);
-      expectBad("max-runs 501", "chain:\n  max-runs: 501\n", "chain.max-runs", DEFAULTS);
+      expectBad("max-runs 100001", "chain:\n  max-runs: 100001\n", "chain.max-runs", DEFAULTS);
       expectBad("retries -1", "chain:\n  retries: -1\n", "chain.retries", DEFAULTS);
-      expectBad("retries 11", "chain:\n  retries: 11\n", "chain.retries", DEFAULTS);
+      expectBad("retries 101", "chain:\n  retries: 101\n", "chain.retries", DEFAULTS);
       expectBad("retry-delay without a unit", "chain:\n  retry-delay: 1\n", "chain.retry-delay", DEFAULTS);
       expectBad("retry-delay below 100ms", "chain:\n  retry-delay: 50ms\n", "chain.retry-delay", DEFAULTS);
-      expectBad("retry-delay above 5m", "chain:\n  retry-delay: 6m\n", "chain.retry-delay", DEFAULTS);
+      expectBad("retry-delay above 1h", "chain:\n  retry-delay: 61m\n", "between 100ms and 1h", DEFAULTS);
       expectBad("retry-delay true", "chain:\n  retry-delay: true\n", "chain.retry-delay", DEFAULTS);
       expectBad("chain is not a section", "chain: 5\n", "'chain' must be a section", DEFAULTS);
 
       // a wrong value only replaces itself with the default; the other settings are kept
       Problems partial = new Problems();
       ChainSettings kept = parse("chain:\n  max-depth: 0\n  max-runs: 50\n  retries: 1\n  retry-delay: 3s\n", partial);
-      check(kept.equals(new ChainSettings(8, 50, 1, 3000L)) && partial.errors() == 1, "a wrong value does not spoil the others " + kept + " " + describe(partial));
+      check(kept.equals(new ChainSettings(100, 50, 1, 3000L)) && partial.errors() == 1, "a wrong value does not spoil the others " + kept + " " + describe(partial));
 
       Problems several = new Problems();
-      parse("chain:\n  max-depth: 0\n  max-runs: 0\n  retries: 99\n  retry-delay: x\n", several);
+      parse("chain:\n  max-depth: 0\n  max-runs: 0\n  retries: 999\n  retry-delay: x\n", several);
       check(several.errors() == 4, "every wrong value is reported (4) " + describe(several));
 
       Problems unknownKey = new Problems();

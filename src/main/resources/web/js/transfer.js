@@ -173,18 +173,9 @@ var IMPORT_ACTION_KEYS = { skip: "ui.import.action.skip", "import": "ui.import.a
 var IMPORT_ALLOWED = { "new": ["import", "skip", "rename"], conflict: ["skip", "replace", "rename"], reserved: ["skip", "rename"], badname: ["skip", "rename"] };
 var IMPORT_COUNT_KEYS = { imported: "ui.import.count.imported", replaced: "ui.import.count.replaced", skipped: "ui.import.count.skipped", privileged: "ui.import.count.privileged" };
 
-function uploadImport(body, name, type) {
-  var startedAt = nowMs();
-  return fetch("/api/import/plan?name=" + encodeURIComponent(name || "upload"), {
-    method: "POST", credentials: "same-origin", cache: "no-store",
-    headers: { "Content-Type": type, "X-CSRF-Token": state.csrf || "", "Accept": "application/json" }, body: body
-  }).then(function (response) {
-    return response.json().catch(function () { return null; }).then(function (parsed) {
-      if (!response.ok) throw apiError(diagText(parsed && parsed.text, parsed && parsed.message) || statusText(response.status), response.status, "http", parsed);
-      noteSessionRenewed(startedAt);
-      return parsed || {};
-    });
-  }, function () { throw apiError(t("ui.rawApi.cannotReachServerCheck"), 0, "network"); });
+function uploadImport(content, name, type) {
+  var bytes = typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content);
+  return rawApi("/api/import/plan?name=" + encodeURIComponent(name || "upload"), { method: "POST", bytes: bytes, type: type });
 }
 
 // "1 to import · 2 skipped": what there is none of is left out.
@@ -228,6 +219,7 @@ function openImportDialog() {
   var codeTimer = null;
   var choosing = null; // a choice on its way to the server: Review waits for its answer
   var diffs = Object.create(null); // the differences the person has opened, by item
+  var drawnItems = Object.create(null); // what is on screen of each item: one that did not change is not drawn again
   // The body scrolls and is drawn again at every step and choice. The buttons stay below it, so they are always in view
   // and the click that ends a change (a new name, then Review) is not lost with a button that was just replaced.
   var body = el("div", { class: "import-body" });
@@ -285,6 +277,7 @@ function openImportDialog() {
     plan = null;
     token = null;
     diffs = Object.create(null);
+    drawnItems = Object.create(null);
     stopWaiting();
     // The browser's own file button cannot be translated or styled: the input stays for the keyboard and the click, the
     // page draws the button, and a file can be dropped on the whole box.
@@ -365,6 +358,7 @@ function openImportDialog() {
       return true;
     }, function (error) {
       choosing = null;
+      drawnItems = Object.create(null);
       if (error && error.status === 401) drawPlan(); // the choice has not reached the server: show what it still has
       fail(error);
       return false;
@@ -395,6 +389,12 @@ function openImportDialog() {
     });
     show(diffs[item.id]);
     return { button: button, host: host };
+  }
+
+  function keptItem(item) {
+    var key = JSON.stringify(item), kept = drawnItems[item.id];
+    if (!kept || kept.key !== key) kept = drawnItems[item.id] = { key: key, node: itemNode(item) };
+    return kept.node;
   }
 
   function itemNode(item) {
@@ -441,7 +441,7 @@ function openImportDialog() {
     plan.notes.forEach(function (note) { body.appendChild(el("p", { class: "muted small", text: diagText(note.text, note.message) })); });
     if (plan.block) body.appendChild(el("p", { class: "export-warn", role: "alert", text: diagText(plan.block.text, plan.block.message) }));
     plan.problems.forEach(function (row) { body.appendChild(problemRow(row, [row.definition, placeWords(row.where)])); });
-    body.appendChild(el("ul", { class: "import-items", "aria-label": t("ui.import.itemsLabel") }, plan.items.map(itemNode)));
+    body.appendChild(el("ul", { class: "import-items", "aria-label": t("ui.import.itemsLabel") }, plan.items.map(keptItem)));
     if (plan.files.length) body.appendChild(importFiles(plan.files));
     review.disabled = !plan.canReview;
     if (!foot.contains(review)) setFoot([discard, closeButton(), review]);

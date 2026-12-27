@@ -46,8 +46,8 @@ public final class DraftJournal implements DraftSessionManager.Journal {
    public static final String OLD_DIRECTORY = ".editor-drafts";
    public static final int VERSION = 1;
    public static final long MAX_AGE_MILLIS = 24L * 60 * 60 * 1000;
-   public static final int MAX_CHARS = 4 * 1024 * 1024;
-   private static final int MAX_TEXT_CHARS = 1024 * 1024;
+   public static final int MAX_CHARS = 16 * 1024 * 1024;
+   private static final int MAX_TEXT_CHARS = FileSize.MAX_BYTES;
 
    private static final Pattern SLOT = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.(?:commands|triggers))?");
    private static final Pattern SOURCE_FILE = Pattern.compile("[A-Za-z0-9_-]{1,64}\\.(?i:yml|yaml)");

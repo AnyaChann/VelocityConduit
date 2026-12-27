@@ -81,6 +81,7 @@ public class M10eCheck {
       section("M34d: renaming or deleting one definition stages a draft and applies through the same path", M10eCheck::definitionRenameDelete);
       section("origin: cross-origin is refused, same-origin and non-browser allowed", M10eCheck::origin);
       section("body size: an oversized body is refused with 413", M10eCheck::bodySize);
+      section("large contents: sent in parts, complete or not at all", M10eCheck::uploads);
       section("rate limit: redeem and apply-code are bounded per host", M10eCheck::rateLimits);
       section("headers: restrictive CSP and no CORS", M10eCheck::securityHeaders);
       section("static: assets served, traversal and unknown refused", M10eCheck::staticAssets);
@@ -578,12 +579,59 @@ public class M10eCheck {
    private static void bodySize() throws Exception {
       Harness harness = harness();
       try {
+         check(harness.postJson("/api/session/redeem", "{\"pairingToken\":\"" + "a".repeat(70 * 1024) + "\"}").statusCode() == 413, "before anybody has signed in, 64 KB is the most");
          harness.login();
-         String huge = "{\"op\":\"add\",\"type\":\"delay\",\"fields\":{\"delay\":\"" + "a".repeat(70 * 1024) + "\"}}";
-         HttpResponse<String> response = harness.postJson("/api/commands/builtin/actions", huge);
-         check(response.statusCode() == 413, "a body over the limit is refused with 413");
+         check(harness.postJson("/api/commands/builtin/actions", message("word ".repeat(14 * 1024))).statusCode() == 200, "a signed-in admin may send a long text");
+         check(harness.postJson("/api/commands/builtin/actions", message("word ".repeat(2_600_000))).statusCode() == 413, "a body over the limit is refused with 413");
       } finally {
          harness.close();
+      }
+   }
+
+   private static String message(String text) {
+      return "{\"op\":\"add\",\"type\":\"message\",\"fields\":{\"message\":\"" + text + "\"}}";
+   }
+
+   private static void uploads() throws Exception {
+      Harness harness = harness();
+      try {
+         harness.login();
+         String route = "/api/commands/builtin/actions";
+         String body = message("word ".repeat(240_000));
+         int part = 512 * 1024;
+         java.util.function.Function<String, String> begin = text -> {
+            try {
+               return field(harness.postJson("/api/upload?size=" + text.length(), text.substring(0, Math.min(part, text.length()))).body(), "id");
+            } catch (Exception e) {
+               throw new RuntimeException(e);
+            }
+         };
+         String id = begin.apply(body);
+         check(id != null && harness.named(route, id).statusCode() == 409, "a content whose parts are not all there is refused, not used as it is");
+         check(harness.postJson("/api/upload?id=" + id + "&at=" + 2 * part, body.substring(2 * part)).statusCode() == 409, "a part out of turn is refused");
+         check(harness.postJson("/api/upload?id=" + id + "&at=" + part, body.substring(part, 2 * part)).statusCode() == 200, "the next part is taken");
+         check(harness.postJson("/api/upload?id=" + id + "&at=" + part, body.substring(part, 2 * part)).statusCode() == 200, "and once more, when its answer was lost");
+         check(harness.postJson("/api/upload?id=" + id + "&at=" + 2 * part, body.substring(2 * part)).statusCode() == 200, "and the last one");
+         check(harness.named(route, "another").statusCode() == 409, "another name than the one it was given is refused");
+         HttpResponse<String> used = harness.named(route, id);
+         check(used.statusCode() == 200 && used.body().contains("\"draft\""), "the request that names it is handled as if it had carried it (" + used.statusCode() + ")");
+         check(harness.named(route, id).statusCode() == 409, "it is used once");
+         check(harness.postJson("/api/upload?size=" + 13 * 1024 * 1024, "a").statusCode() == 413, "more than 12 MB is refused before it is sent");
+         check(harness.postJson("/api/upload?size=" + 2 * part, "a".repeat(part + 1)).statusCode() == 413, "so is a part that is too large");
+         check(harness.send("POST", "/api/upload?size=5", "hello", null, true).statusCode() == 403, "it needs the CSRF token");
+         check(harness.send("POST", "/api/upload?size=5", "hello", harness.csrf, false).statusCode() == 401, "and a session");
+         String first = begin.apply(body);
+         String second = begin.apply("{}");
+         check(harness.named(route, first).statusCode() == 409 && second != null, "a session has one at a time: a new one takes the place of the last");
+      } finally {
+         harness.close();
+      }
+      Harness reader = harness(EditorPermission.BROWSE);
+      try {
+         reader.login();
+         check(reader.postJson("/api/upload?size=5", "hello").statusCode() == 403, "who may only look can send nothing");
+      } finally {
+         reader.close();
       }
    }
 
@@ -737,13 +785,13 @@ public class M10eCheck {
                 && css.contains(".yaml-icon-command") && css.contains(".yaml-icon-trigger")
                 && app.contains("explorerActionButton(")
                 && app.contains("plus: [") && app.contains("pencil: [") && app.contains("trash: [")
-                && uiText(app, "Add YAML file to ") && app.contains("state.targetFileName = file.name"),
+                && uiText(app, "Create YAML file") && app.contains("state.targetFileName = file.name"),
              "the Explorer uses distinct command/trigger SVG icons and accessible contextual actions");
          check(!app.contains("add-definition") && !app.contains("add-file"),
             "contextual Explorer actions replace the top-bar Add YAML / Add command buttons");
           check(app.split("placeholder: fieldPlaceholder\\(spec\\)", -1).length - 1 == 3 && !app.contains("field-help"),
              "the command, subcommand and action forms take their placeholder from one helper, without duplicate helper text");
-          check(app.contains("function decorateSelect(select)")
+          check(app.contains("function decorateSelect(select, size, labels)")
                 && app.contains("select._selectUiSync = sync")
                 && app.contains("Array.prototype.forEach.call(select.options, function (option, index)")
                 && app.contains("document.body.appendChild(menu)")
@@ -1303,6 +1351,12 @@ public class M10eCheck {
 
       private HttpResponse<String> postJson(String path, String body) throws Exception {
          return this.send("POST", path, body, this.csrf, true);
+      }
+
+      /** A request whose body was sent before, in parts. */
+      private HttpResponse<String> named(String path, String upload) throws Exception {
+         return this.client.send(HttpRequest.newBuilder(URI.create(this.base() + path)).header("X-CSRF-Token", this.csrf).header("Cookie", this.cookie)
+            .header("X-VC-Upload", upload).POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
       }
 
       private HttpResponse<String> getWithOrigin(String path, String origin) throws Exception {

@@ -39,8 +39,8 @@ public final class TablistAction implements Action {
          return;
       }
 
-      Component top = this.header == null ? orEmpty(player.getPlayerListHeader()) : context.format(this.header, this.parameters);
-      Component bottom = this.footer == null ? orEmpty(player.getPlayerListFooter()) : context.format(this.footer, this.parameters);
+      Component top = this.header == null ? orEmpty(player.getPlayerListHeader()) : context.shown(this.header, this.parameters);
+      Component bottom = this.footer == null ? orEmpty(player.getPlayerListFooter()) : context.shown(this.footer, this.parameters);
       player.sendPlayerListHeaderAndFooter(top, bottom);
    }
 

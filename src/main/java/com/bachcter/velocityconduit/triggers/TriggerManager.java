@@ -4,12 +4,15 @@ import com.velocitypowered.api.proxy.Player;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.actions.WaitingRuns;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.state.StateStore;
+import com.bachcter.velocityconduit.util.DurationParser;
 import com.bachcter.velocityconduit.util.Problems;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -260,24 +263,6 @@ public final class TriggerManager {
       }
    }
 
-   /** M20: a duration the way it is written in the YAML: 30s, 5m, 2h, 1d (or ms when it is not whole seconds). */
-   static String duration(long millis) {
-      long seconds = millis / 1000L;
-      if (millis % 1000L != 0L || seconds == 0L) {
-         return millis + "ms";
-      }
-
-      if (seconds % 86_400L == 0L) {
-         return seconds / 86_400L + "d";
-      }
-
-      if (seconds % 3_600L == 0L) {
-         return seconds / 3_600L + "h";
-      }
-
-      return seconds % 60L == 0L ? seconds / 60L + "m" : seconds + "s";
-   }
-
    /** M20: an exception as the history shows it: its type, and its message in the reader's language when it has one. */
    private static Text errorText(Throwable error) {
       if (error == null) {
@@ -457,6 +442,7 @@ public final class TriggerManager {
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
+         com.bachcter.velocityconduit.actions.WaitingRuns.all().left(player);
          com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId());
          this.locales.remove(player.getUniqueId());
       } catch (Exception e) {
@@ -538,15 +524,11 @@ public final class TriggerManager {
 
    /**
     * M17F: a backend server kicked the player or refused them. {@code reason} is the server's message as plain text
-    * (cut to 256 characters); it exists only for this run.
+    * (cut like the value of any placeholder); it exists only for this run.
     */
    public void kicked(Player player, String server, String reason) {
       try {
-         String text = reason == null ? "" : reason.replaceAll("[\\r\\n]+", " ").trim();
-         if (text.length() > 256) {
-            text = text.substring(0, 256);
-         }
-
+         String text = reason == null ? "" : PlaceholderRegistry.cut(reason.replaceAll("[\\r\\n]+", " ").trim());
          this.fire(TriggerType.KICKED, player, null, false, "", Map.of("kicked_from", server == null ? "" : server, "kick_reason", text));
       } catch (Exception e) {
          this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
@@ -853,11 +835,7 @@ public final class TriggerManager {
          player.getUsername(), lower(currentServer), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player)
       );
       // decision 4: the arguments reach the actions only for a trigger that asks for them, as plain text
-      String args = text.contains(" ") ? text.substring(text.indexOf(' ') + 1).trim() : "";
-      if (args.length() > 256) {
-         args = args.substring(0, 256);
-      }
-
+      String args = text.contains(" ") ? PlaceholderRegistry.cut(text.substring(text.indexOf(' ') + 1).trim()) : "";
       ExecutionContext withArguments = context.withValues(Map.of("command_args", args));
       List<String> cancelling = new ArrayList<>();
       String event = TriggerType.COMMAND.id;
@@ -932,7 +910,7 @@ public final class TriggerManager {
             return new Decision(Refusal.MAX_TIMES, Text.of("runtime.history.skipped.maxTimes", "count", runs, "max", trigger.maxTimes()));
          }
 
-         return new Decision(Refusal.COOLDOWN, Text.of("runtime.history.skipped.cooldown", "cooldown", duration(trigger.cooldownMillis())));
+         return new Decision(Refusal.COOLDOWN, Text.of("runtime.history.skipped.cooldown", "cooldown", DurationParser.write(trigger.cooldownMillis())));
       }
 
       return null;
@@ -1151,6 +1129,14 @@ public final class TriggerManager {
       }
    }
 
+   /**
+    * When an interval that was due at {@code due} runs again. It goes on from when it was due, not from when the clock came
+    * by, or an interval of a second would now and then miss one; only one that is far behind starts anew.
+    */
+   static long next(long due, long every, long now) {
+      return now - due < Math.max(every, 1500L) ? due + every : now + every;
+   }
+
    private void tickPlayer(Look mine, Live current, List<Trigger> list, Set<String> keys, Player player, long now) {
       if (!player.isActive()) {
          return;
@@ -1180,7 +1166,7 @@ public final class TriggerManager {
          }
 
          // replaced only while it is still the same timer, so a tick that took over cannot run it a second time
-         if (timers.replace(trigger.stateKey(), timer, new long[]{now + trigger.everyMillis(), trigger.everyMillis()})) {
+         if (timers.replace(trigger.stateKey(), timer, new long[]{next(timer[0], trigger.everyMillis(), now), trigger.everyMillis()})) {
             this.runInterval(current, trigger, player, server);
          }
       }
@@ -1376,7 +1362,7 @@ public final class TriggerManager {
          return;
       }
 
-      if (now >= timer[0] && this.proxyTimers.replace(trigger.stateKey(), timer, new long[]{now + trigger.everyMillis(), trigger.everyMillis()})) {
+      if (now >= timer[0] && this.proxyTimers.replace(trigger.stateKey(), timer, new long[]{next(timer[0], trigger.everyMillis(), now), trigger.everyMillis()})) {
          this.runProxyWide(trigger, TriggerType.INTERVAL, onlinePlayers);
       }
    }
@@ -1589,8 +1575,8 @@ public final class TriggerManager {
          this.start(run, target, path, context);
       } else if (decision.refusal().mayChange && tried < run.settings().retries()) {
          this.record(target.name(), context.player(), chain, RunHistory.Outcome.SKIPPED,
-            Text.of("runtime.history.skipped.retry", "reason", decision.detail(), "delay", duration(run.settings().retryDelayMillis()), "caller", caller));
-         this.scheduler.schedule(run.settings().retryDelayMillis(), () -> {
+            Text.of("runtime.history.skipped.retry", "reason", decision.detail(), "delay", DurationParser.write(run.settings().retryDelayMillis()), "caller", caller));
+         boolean waits = WaitingRuns.all().start(target, context.player(), run.settings().retryDelayMillis(), this.scheduler, () -> {
             try {
                this.attempt(from, targetName, context, tried + 1);
             } catch (StackOverflowError overflow) {
@@ -1599,6 +1585,9 @@ public final class TriggerManager {
                this.onError.accept(Messages.server("log.trigger.chainRetryFailed", "targetName", targetName), e);
             }
          });
+         if (!waits && WaitingRuns.all().say(System.currentTimeMillis())) {
+            this.onError.accept(Messages.server("log.trigger.noRoomToRetry", "target", target.name(), "file", target.file(), "count", WaitingRuns.all().size()), null);
+         }
       } else {
          this.refused(from, target, context, decision);
       }

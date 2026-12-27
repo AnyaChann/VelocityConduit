@@ -175,7 +175,7 @@ public final class M32dCheck {
          for (int index = 0; index <= ConduitRegistrar.MAX_FIELDS_PER_ACTION; index++) {
             builder.field("f" + index, "x");
          }
-      }, IllegalArgumentException.class, "at most 8 fields"), "an action has at most 8 fields");
+      }, IllegalArgumentException.class, "at most 32 fields"), "an action has at most 32 fields");
       check(throwsWith(() -> quests.action("give", context -> null).field("amount", "x").example("x").register(), IllegalArgumentException.class, "needs its text"),
          "an action needs its label and sentence");
 
@@ -221,8 +221,8 @@ public final class M32dCheck {
          bulk.action("a" + index, context -> null).shown("A", "An action.").example("- type: limits_a" + index).register();
       }
 
-      check(throwsWith(() -> bulk.action("one_more", context -> null).shown("A", "x").example("x").register(), IllegalArgumentException.class, "at most 8"),
-         "a plugin declares at most 8 actions");
+      check(throwsWith(() -> bulk.action("one_more", context -> null).shown("A", "x").example("x").register(), IllegalArgumentException.class, "at most 100"),
+         "a plugin declares at most 100 actions");
 
       service.closeRegistrations();
       check(throwsWith(() -> quests.action("late", context -> null).shown("A", "x").example("x").register(), IllegalStateException.class, "window has closed"),

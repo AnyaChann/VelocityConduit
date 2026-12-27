@@ -367,7 +367,8 @@ public final class TriggerEditor {
    public EditorBrowser.Operation setEvery(String duration) {
       Duration parsed = this.requireDuration(duration, "every");
       if (parsed.toMillis() < TriggerSchema.MIN_EVERY_MILLIS || parsed.toMillis() > TriggerSchema.MAX_EVERY_MILLIS) {
-         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.everyBetweenSDGot", "duration", duration));
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.everyBetweenGot",
+            "min", DurationParser.write(TriggerSchema.MIN_EVERY_MILLIS), "max", DurationParser.write(TriggerSchema.MAX_EVERY_MILLIS), "duration", duration));
       }
 
       this.requireField(TriggerSchema.Field.EVERY);

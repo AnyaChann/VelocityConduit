@@ -14,7 +14,7 @@ function hideReview() {}
 function hideColumns() {}
 function syncWorkspaceTabs() {}
 function updateAddButton() {}
-function labelExplorerResizer() {}
+function labelListPane() {}
 function gateT() {}
 function fail(error) { console.warn(error); }
 function saveWorkspace() { writeAddress(); }

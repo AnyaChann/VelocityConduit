@@ -48,7 +48,7 @@ type public interface com.bachcter.velocityconduit.api.ConduitApi
   method public abstract java.lang.String com.bachcter.velocityconduit.api.ConduitApi.pluginVersion()
   method public abstract java.util.List<com.bachcter.velocityconduit.api.IntegrationInfo> com.bachcter.velocityconduit.api.ConduitApi.integrations()
 type public interface com.bachcter.velocityconduit.api.ConduitEvent
-  field public static final int com.bachcter.velocityconduit.api.ConduitEvent.MAX_FIRES_PER_SECOND = 50
+  field public static final int com.bachcter.velocityconduit.api.ConduitEvent.MAX_FIRES_PER_SECOND = 5000
   method public abstract boolean com.bachcter.velocityconduit.api.ConduitEvent.fire(com.velocitypowered.api.proxy.Player,java.util.Map<java.lang.String, java.lang.String>)
   method public abstract boolean com.bachcter.velocityconduit.api.ConduitEvent.fire(java.util.Map<java.lang.String, java.lang.String>)
   method public abstract boolean com.bachcter.velocityconduit.api.ConduitEvent.forProxy()
@@ -60,12 +60,12 @@ type public final class com.bachcter.velocityconduit.api.ConduitProvider
   method public static synchronized void com.bachcter.velocityconduit.api.ConduitProvider.register(com.bachcter.velocityconduit.api.ConduitApi)
   method public static synchronized void com.bachcter.velocityconduit.api.ConduitProvider.unregister(com.bachcter.velocityconduit.api.ConduitApi)
 type public interface com.bachcter.velocityconduit.api.ConduitRegistrar
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_ACTIONS = 8
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_CONDITIONS = 16
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_EVENTS = 16
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_FIELDS_PER_ACTION = 8
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_PLACEHOLDERS = 32
-  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_VALUES_PER_EVENT = 8
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_ACTIONS = 100
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_CONDITIONS = 100
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_EVENTS = 100
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_FIELDS_PER_ACTION = 32
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_PLACEHOLDERS = 500
+  field public static final int com.bachcter.velocityconduit.api.ConduitRegistrar.MAX_VALUES_PER_EVENT = 32
   method public abstract boolean com.bachcter.velocityconduit.api.ConduitRegistrar.isOpen()
   method public abstract com.bachcter.velocityconduit.api.ActionBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.action(java.lang.String,com.bachcter.velocityconduit.api.ActionRunner)
   method public abstract com.bachcter.velocityconduit.api.ConditionBuilder com.bachcter.velocityconduit.api.ConduitRegistrar.condition(java.lang.String,com.bachcter.velocityconduit.api.ConditionValue,com.bachcter.velocityconduit.api.ConditionCheck)
@@ -137,8 +137,8 @@ type public interface com.bachcter.velocityconduit.api.PlayerContext
   method public abstract java.util.Optional<java.lang.String> com.bachcter.velocityconduit.api.PlayerContext.server()
   method public abstract java.util.Optional<java.util.UUID> com.bachcter.velocityconduit.api.PlayerContext.playerId()
 type public interface com.bachcter.velocityconduit.api.PlayerVariables
-  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_PER_PLUGIN = 16
-  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_VALUE_LENGTH = 256
+  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_PER_PLUGIN = 200
+  field public static final int com.bachcter.velocityconduit.api.PlayerVariables.MAX_VALUE_LENGTH = 1000
   method public abstract boolean com.bachcter.velocityconduit.api.PlayerVariables.remove(java.util.UUID,java.lang.String)
   method public abstract java.lang.String com.bachcter.velocityconduit.api.PlayerVariables.namespace()
   method public abstract java.util.Map<java.lang.String, java.lang.String> com.bachcter.velocityconduit.api.PlayerVariables.all(java.util.UUID)
@@ -178,7 +178,7 @@ type public interface com.bachcter.velocityconduit.api.TriggerInfo
   method public abstract java.lang.String com.bachcter.velocityconduit.api.TriggerInfo.name()
   method public abstract java.util.List<java.lang.String> com.bachcter.velocityconduit.api.TriggerInfo.events()
 type public interface com.bachcter.velocityconduit.api.Triggers
-  field public static final int com.bachcter.velocityconduit.api.Triggers.MAX_RUNS_PER_SECOND = 20
+  field public static final int com.bachcter.velocityconduit.api.Triggers.MAX_RUNS_PER_SECOND = 5000
   method public abstract boolean com.bachcter.velocityconduit.api.Triggers.resetCounters(java.util.UUID,java.lang.String)
   method public abstract java.util.concurrent.CompletableFuture<com.bachcter.velocityconduit.api.RunResult> com.bachcter.velocityconduit.api.Triggers.run(java.lang.String,com.velocitypowered.api.proxy.Player)
 type public final class com.bachcter.velocityconduit.api.event.ConduitCommandUseEvent

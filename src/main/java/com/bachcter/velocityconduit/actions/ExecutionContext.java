@@ -4,10 +4,9 @@ import com.mojang.brigadier.context.CommandContext;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.proxy.Player;
 import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.util.MessageFormatParser;
 import com.bachcter.velocityconduit.util.Usefuls;
-import java.util.Map.Entry;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextReplacementConfig;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -91,32 +90,25 @@ public final class ExecutionContext {
     * arguments and names can therefore never activate Legacy/MiniMessage formatting in the value being substituted.
     */
    public Component format(String template, List<CommandParameter> parameters) {
+      Map<String, String> values = new java.util.LinkedHashMap<>();
+      if (template != null && template.indexOf('%') >= 0) {
+         for (CommandParameter parameter : parameters) {
+            String token = "%" + parameter.name + "%";
+            if (template.contains(token)) {
+               values.putIfAbsent(token, this.argument(parameter.name));
+            }
+         }
+
+         Usefuls.placeholders().valuesIn(template, this.player).forEach(values::putIfAbsent);
+      }
+
       // M33d: for the player, another plugin's tags (MiniPlaceholders) are resolved too; values still go in as literal text
-      Map<String, String> known = Usefuls.placeholders().valuesIn(template, this.player);
-      Map<String, String> spread = new java.util.LinkedHashMap<>();
-      if (com.bachcter.velocityconduit.util.MessageFormatParser.spreadsLetters(template)) {
-         spread.putAll(known);
-         parameters.forEach(parameter -> spread.put("%" + parameter.name + "%", this.argument(parameter.name)));
-      }
-
-      Component result = Usefuls.serializeColours(template, this.player, spread);
-      for (CommandParameter parameter : parameters) {
-         result = replaceLiteral(result, "%" + parameter.name + "%", this.argument(parameter.name));
-      }
-
-      for (Entry<String, String> entry : known.entrySet()) {
-         result = replaceLiteral(result, entry.getKey(), entry.getValue());
-      }
-
-      return result;
+      return MessageFormatParser.filled(Usefuls.serializeColours(template, this.player, values), values);
    }
 
-   private static Component replaceLiteral(Component component, String token, String value) {
-      if (token == null || token.isEmpty()) return component;
-      return component.replaceText(TextReplacementConfig.builder()
-         .matchLiteral(token)
-         .replacement(Component.text(value == null ? "" : value))
-         .build());
+   /** As {@link #format}, for a place that shows one text (a title, the action bar): no more of it than the player's client reads. */
+   public Component shown(String template, List<CommandParameter> parameters) {
+      return com.bachcter.velocityconduit.util.SafeText.fit(this.format(template, parameters), this.player);
    }
 
    /**

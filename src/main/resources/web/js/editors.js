@@ -24,6 +24,14 @@ function addFold(id, label, form) {
   return fold;
 }
 
+// Opens it, also one that a full list keeps away: text somebody typed in it is not lost out of sight.
+function openAddFold(id) {
+  var fold = document.getElementById(id);
+  if (!fold) return;
+  fold.hidden = false;
+  fold.open = true;
+}
+
 // The next drawing of the page shows the button of this fold again, not its form.
 function foldAway(id) {
   state.openFolds = state.openFolds || Object.create(null);
@@ -31,7 +39,7 @@ function foldAway(id) {
 }
 
 function focusAddFold(id) {
-  var summary = document.querySelector("#" + id + " > summary");
+  var summary = document.querySelector("#" + id + ":not([hidden]) > summary");
   if (summary) summary.focus({ preventScroll: true });
 }
 
@@ -57,6 +65,31 @@ function rowTools(menuId, label, tools) {
       return tool.off ? null : { icon: tool.icon, label: words[tool.icon], danger: tool.icon === "trash", onSelect: tool.run };
     }))])
   ];
+}
+
+// The tools are most of what a row is made of. A list can hold a thousand actions (an animation, frame by frame), and all
+// their tools together would make the page slow to draw and to type in: in a long list a row gets its own when it comes on
+// the screen, or when the keyboard reaches it.
+var LONG_LIST = 150;
+var rowsOnScreen = typeof IntersectionObserver === "function" ? new IntersectionObserver(function (entries) {
+  entries.forEach(function (entry) { if (entry.isIntersecting) rowReady(entry.target); });
+}, { rootMargin: "300px 0px", scrollMargin: "300px 0px" }) : null;
+
+// make: gives the nodes that go to the end of the row's line.
+function addRowTools(row, count, make) {
+  var add = function () { make().forEach(function (node) { row.querySelector(".card-head").appendChild(node); }); };
+  if (count <= LONG_LIST || !rowsOnScreen) { add(); return; }
+  row._addTools = add;
+  row.addEventListener("focusin", function () { rowReady(row); });
+  rowsOnScreen.observe(row);
+}
+function rowReady(row) {
+  if (!row || !row._addTools) return row;
+  var add = row._addTools;
+  row._addTools = null;
+  rowsOnScreen.unobserve(row);
+  add();
+  return row;
 }
 
 // Asks before something leaves the draft. title: what is removed, as a question.
@@ -124,7 +157,7 @@ function renderNested(which, data, name) {
   var carried = mergeCarriedInputs(captureUnsavedInputs(host), "nested-" + which);
   host.textContent = "";
   host.appendChild(which === "steps" ? stepEditor(data, name) : subcommandEditor(data, name));
-  Array.prototype.forEach.call(host.querySelectorAll("select"), decorateSelect);
+  decorateSelects(host.querySelectorAll("select"));
   reportRestoredInputs(restoreUnsavedInputs(host, carried));
   consumeCarriedInputs("nested-" + which);
   resumeFocus();
@@ -235,16 +268,16 @@ function stepEditor(data, name) {
     ]);
     var row = el("li", { id: "step-row-" + step.key, class: "block card" + (editingThis ? " editing" : ""), tabindex: "-1" }, [head]);
     if (editingThis) editingRow = row;
-    if (data.canEdit) {
-      rowTools("step-menu-" + (i + 1), t("ui.stepEditor.stepTools", { key: step.key }), [
+    if (data.canEdit) addRowTools(row, steps.length, function () {
+      return rowTools("step-menu-" + (i + 1), t("ui.stepEditor.stepTools", { key: step.key }), [
         { icon: "up", label: t("ui.stepEditor.moveStepUp", { key: step.key }), off: i === 0, run: function () { nestedMutate("steps", { op: "move", key: step.key, delta: -1 }); } },
         { icon: "down", label: t("ui.stepEditor.moveStepDown", { key: step.key }), off: i === steps.length - 1, run: function () { nestedMutate("steps", { op: "move", key: step.key, delta: 1 }); } },
         { icon: "copy", label: t("ui.stepEditor.copyStep", { key: step.key }), off: stepsFull, run: function () { nestedMutate("steps", { op: "copy", key: step.key }); } },
         { icon: "trash", label: t("ui.stepEditor.removeStep2", { key: step.key }), run: function () {
           confirmDraftRemoval(t("ui.stepEditor.removeStep", { key: step.key }), function () { nestedMutate("steps", { op: "remove", key: step.key }); });
         } }
-      ]).forEach(function (node) { head.appendChild(node); });
-    }
+      ]);
+    });
     list.appendChild(row);
   });
   wrap.appendChild(list);
@@ -291,7 +324,7 @@ function subcommandEditor(data, name) {
     wrap.appendChild(el("p", { class: "muted", text: t("ui.subcommandEditor.subcommandsFileNotMapping") }));
     return wrap;
   }
-  var list = el("ol", { class: "blocks nested-blocks" });
+  var list = numberColumn(el("ol", { class: "blocks nested-blocks" }), children.length);
   var editingRow = null;
   children.forEach(function (child, i) {
     var editingThis = nestedState.subEdit === child.name;
@@ -314,15 +347,15 @@ function subcommandEditor(data, name) {
     if (child.inactive && child.inactive.length) {
       row.appendChild(el("p", { class: "block-note", title: child.inactive.join(", "), text: t("ui.subcommandEditor.inactiveKeptParserIgnores", { inactive: child.inactive.map(fieldLabel).join(", ") }) }));
     }
-    if (data.canEdit) {
-      rowTools("sub-menu-" + (i + 1), t("ui.subcommandEditor.subcommandTools", { name: child.name }), [
+    if (data.canEdit) addRowTools(row, children.length, function () {
+      return rowTools("sub-menu-" + (i + 1), t("ui.subcommandEditor.subcommandTools", { name: child.name }), [
         { icon: "up", label: t("ui.subcommandEditor.moveUp", { name: child.name }), off: i === 0, run: function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: -1 }); } },
         { icon: "down", label: t("ui.subcommandEditor.moveDown", { name: child.name }), off: i === children.length - 1, run: function () { nestedMutate("subcommands", { op: "move", child: child.name, delta: 1 }); } },
         { icon: "trash", label: t("ui.subcommandEditor.remove", { name: child.name }), run: function () {
           confirmDraftRemoval(t("ui.subcommandEditor.removeSubcommand", { name: child.name }), function () { nestedMutate("subcommands", { op: "remove", child: child.name }); });
         } }
-      ]).forEach(function (node) { head.appendChild(node); });
-    }
+      ]);
+    });
     list.appendChild(row);
   });
   wrap.appendChild(list);
@@ -806,7 +839,7 @@ function actionEditor(alist, name) {
   // M36: the limit is mentioned only when it is near (80 % of it); far from it, it is noise
   if (maxActions && items.length >= Math.ceil(maxActions * 0.8)) wrap.appendChild(el("p", { class: "muted small action-count", text: t("ui.actionEditor.count", { count: items.length, max: maxActions }) }));
   var typeInfo = (alist && alist.typeInfo) || {};
-  var list = el("ol", { class: "blocks" });
+  var list = numberColumn(el("ol", { class: "blocks" }), items.length);
   items.forEach(function (item, i) {
     // M36: one line per action: its number, its kind in words and what it is set to. The line itself opens the action
     // for editing (in place); move, copy and remove sit at its end.
@@ -822,20 +855,26 @@ function actionEditor(alist, name) {
       el("span", { class: "preview mono", text: str(item.line) }),
       otherKeysFlag(item.foreignFields)
     ]);
-    row.appendChild(el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open].concat(rowTools("action-menu-" + (i + 1), t("ui.actionEditor.actionTools", { i: (i + 1) }), [
-      { icon: "up", label: t("ui.actionEditor.moveActionUp", { i: (i + 1) }), off: i === 0, run: function () { mutate({ op: "move", index: i, delta: -1 }); } },
-      { icon: "down", label: t("ui.actionEditor.moveActionDown", { i: (i + 1) }), off: i === items.length - 1, run: function () { mutate({ op: "move", index: i, delta: 1 }); } },
-      { icon: "copy", label: t("ui.actionEditor.copyAction", { i: (i + 1) }), off: actionsFull, run: function () { mutate({ op: "copy", index: i }); } },
-      { icon: "trash", label: t("ui.actionEditor.removeAction2", { i: (i + 1) }), run: function () {
-        confirmDraftRemoval(t("ui.actionEditor.removeAction", { i: (i + 1) }), function () { mutate({ op: "remove", index: i }); });
-      } }
-    ]))));
+    row.appendChild(el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open]));
+    addRowTools(row, items.length, function () {
+      return rowTools("action-menu-" + (i + 1), t("ui.actionEditor.actionTools", { i: (i + 1) }), [
+        { icon: "up", label: t("ui.actionEditor.moveActionUp", { i: (i + 1) }), off: i === 0, run: function () { mutate({ op: "move", index: i, delta: -1 }); } },
+        { icon: "down", label: t("ui.actionEditor.moveActionDown", { i: (i + 1) }), off: i === items.length - 1, run: function () { mutate({ op: "move", index: i, delta: 1 }); } },
+        { icon: "copy", label: t("ui.actionEditor.copyAction", { i: (i + 1) }), off: actionsFull, run: function () { mutate({ op: "copy", index: i }); } },
+        { icon: "trash", label: t("ui.actionEditor.removeAction2", { i: (i + 1) }), run: function () {
+          confirmDraftRemoval(t("ui.actionEditor.removeAction", { i: (i + 1) }), function () { mutate({ op: "remove", index: i }); });
+        } }
+      ]);
+    });
     list.appendChild(row);
   });
   wrap.appendChild(list);
   if (!items.length) wrap.appendChild(el("p", { class: "muted", text: t("ui.actionEditor.noActionsYetAdd") }));
   if (actionsFull) wrap.appendChild(el("p", { class: "muted", role: "status", text: t("ui.actionEditor.limitReached", { count: items.length, max: maxActions }) }));
-  else wrap.appendChild(addFold("action-add-fold", t("ui.actionForm.addAction"), actionForm(alist, name)));
+  // An action is edited in this form too, so a full list has it as well; only "Add action" waits until there is room.
+  var add = addFold("action-add-fold", t("ui.actionForm.addAction"), actionForm(alist, name));
+  if (actionsFull) { add.classList.add("is-full"); add.open = false; add.hidden = true; }
+  wrap.appendChild(add);
   return wrap;
 }
 
@@ -1052,7 +1091,7 @@ function cancelActionForm() {
   var index = formState.editIndex;
   resetForm();
   var fold = document.getElementById("action-add-fold");
-  if (fold) fold.open = false;
+  if (fold) { fold.open = false; fold.hidden = fold.classList.contains("is-full"); }
   var opener = index === null ? null : document.querySelector("#action-block-" + (index + 1) + " .block-open");
   if (opener) opener.focus({ preventScroll: true });
   else focusAddFold("action-add-fold");
@@ -1138,10 +1177,7 @@ function mountActionForm(carry) {
     formState.currentSpecs = formState.schemas[carry.type];
   }
   renderFieldInputs(formState.currentSpecs);
-  if (carry && carry.values && Object.keys(carry.values).length) {
-    var carryFold = document.getElementById("action-add-fold");
-    if (carryFold) carryFold.open = true;
-  }
+  if (carry && carry.values && Object.keys(carry.values).length) openAddFold("action-add-fold");
   if (carry && carry.values) {
     Object.keys(carry.values).forEach(function (id) {
       var input = document.getElementById(id);
@@ -1159,7 +1195,7 @@ function mountActionForm(carry) {
 function focusAfterMutation(body, count) {
   var target = null;
   if (body.op === "move" && typeof body.index === "number") {
-    var block = document.getElementById("action-block-" + (body.index + body.delta + 1));
+    var block = rowReady(document.getElementById("action-block-" + (body.index + body.delta + 1)));
     var buttons = block ? block.querySelectorAll(".block-controls button") : [];
     var preferred = buttons[body.delta < 0 ? 0 : 1];
     var other = buttons[body.delta < 0 ? 1 : 0];
@@ -1167,7 +1203,7 @@ function focusAfterMutation(body, count) {
   } else if (body.op === "remove" && count > 0 && typeof body.index === "number") {
     target = document.getElementById("action-block-" + Math.min(body.index + 1, count));
   } else if (body.op === "add") {
-    target = document.querySelector("#action-add-fold > summary") || document.getElementById("action-block-" + count);
+    target = document.querySelector("#action-add-fold:not([hidden]) > summary") || document.getElementById("action-block-" + count);
   } else if (body.op === "edit" && typeof body.index === "number") {
     target = document.querySelector("#action-block-" + (body.index + 1) + " .block-open");
   }

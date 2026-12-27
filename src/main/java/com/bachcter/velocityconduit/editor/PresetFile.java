@@ -31,9 +31,9 @@ import java.util.regex.Pattern;
  */
 public final class PresetFile {
    public static final int FORMAT = 1;
-   public static final int MAX_INPUTS = 12;
-   public static final int MAX_DEFINITIONS = 50;
-   public static final int MAX_BYTES = 256 * 1024;
+   public static final int MAX_INPUTS = 50;
+   public static final int MAX_DEFINITIONS = 500;
+   public static final int MAX_BYTES = FileSize.MAX_BYTES;
    public static final int MAX_NAME_CHARS = 60;
    public static final int MAX_DESCRIPTION_CHARS = 200;
    public static final int MAX_LABEL_CHARS = 80;
@@ -42,7 +42,7 @@ public final class PresetFile {
    public static final String NAME_MARK = "name";
    /** Kept for the chat command's own answer, {@code enabled=no}. */
    public static final String ENABLED = "enabled";
-   private static final int MAX_OPTIONS = 50;
+   private static final int MAX_OPTIONS = 500;
    private static final Pattern INPUT_ID = Pattern.compile("[a-z][a-z0-9_]{0,31}");
    private static final Pattern MARK = Pattern.compile("\\$\\{([a-z][a-z0-9_]{0,31})\\}");
    private static final Pattern NEED = Pattern.compile("[a-z0-9_-]{1,40}");
@@ -157,7 +157,7 @@ public final class PresetFile {
 
    /** Reads one preset, or refuses it with the reason a person can act on. */
    public static PresetFile read(byte[] bytes, String label) {
-      if (bytes.length > MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", MAX_BYTES / 1024);
+      if (bytes.length > MAX_BYTES) throw refusal("diag.preset.tooLarge", "limit", FileSize.MAX_MB);
       String text = ImportArchive.decode(bytes, label);
       ImportArchive.checkNesting(text, label);
       Map<String, Object> root;

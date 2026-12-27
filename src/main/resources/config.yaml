@@ -26,14 +26,14 @@ state:
 chain:
   # Limits for triggers that start other triggers ('then' and 'type: run_trigger', see Trigger chains in Weditor's Wiki).
   # Everything one real event (a join, a server switch, ...) sets off is one chain.
-  # max-depth: how many levels a chain may have (1-32). Triggers that call each other in a loop count as one level.
+  # max-depth: how many levels a chain may have (1-1000). Triggers that call each other in a loop count as one level.
   #            Checked when triggers load: a trigger whose chain is deeper is an error.
-  max-depth: 8
-  # max-runs: how many trigger runs one chain may make (1-500), counting every call and every turn of a loop.
+  max-depth: 100
+  # max-runs: how many trigger runs one chain may make (1-100000), counting every call and every turn of a loop.
   #           This is what ends a loop that nothing else stops. When it is reached the rest of that branch is skipped.
-  max-runs: 32
+  max-runs: 100
   # retries / retry-delay: a called trigger that is refused because its conditions do not pass or it is on cooldown
-  #                        is tried again this many times (0-10), this long apart (100ms-5m). A trigger that has used up
+  #                        is tried again this many times (0-100), this long apart (100ms-1h). A trigger that has used up
   #                        once / max_times is refused for good straight away. When the retries run out, the whole chain
   #                        stops (inside a loop it starts over at the loop's first trigger instead).
   retries: 3

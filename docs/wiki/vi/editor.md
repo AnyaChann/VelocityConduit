@@ -1,14 +1,17 @@
 # Lệnh và Trigger
 
-Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: Explorer với các file của bạn nằm bên trái, trang của định nghĩa đang chọn nằm bên phải.
+Hai thẻ **Lệnh** và **Trigger** có cùng bố cục: danh sách các file của bạn nằm bên trái, trang của định nghĩa đang chọn nằm bên phải.
 
 Trên điện thoại hoặc cửa sổ hẹp (tới 820 px), danh sách và trang định nghĩa là hai màn hình. Chạm vào một định nghĩa để mở; thanh ở trên cùng (**‹ Lệnh** hoặc **‹ Trigger**) hoặc nút Quay lại của trình duyệt đưa bạn về danh sách, đúng chỗ bạn đã cuộn tới. Mỗi thẻ giữ định nghĩa đang mở của riêng nó. Trên các màn hình này, nút chuyển, sao chép và xoá một hành động, một bước hoặc một lệnh con nằm trong menu **⋯** ở cuối hàng.
 
-## Explorer
+## Danh sách
 
-- Các định nghĩa được nhóm theo từng file YAML. Ô tìm kiếm (nhấn `/`) lọc theo tên, loại, tóm tắt hoặc file; có thể tìm một loại bằng tên hiện trên trang hoặc bằng mã của nó trong YAML.
-- Nút **Thêm** cạnh ô tìm kiếm tạo một lệnh hoặc trigger từ một [mẫu](#mau), hoặc từ đầu.
-- Các nút phía trên danh sách dùng để ẩn Explorer, thu gọn mọi file, xuất tất cả, nhập YAML và thêm một file YAML.
+- Các định nghĩa được nhóm theo từng file YAML. Dòng chữ ở cuối danh sách cho biết có bao nhiêu lệnh hoặc trigger, còn khi tìm kiếm thì cho biết có bao nhiêu kết quả.
+- Nút **Mẫu**, ở đầu hàng phía trên danh sách, tạo một lệnh hoặc trigger từ một [mẫu](#mau), hoặc từ đầu.
+- **File mới**, **Nhập** và **Xuất** bên cạnh dùng để tạo file YAML, nhập YAML và xuất tất cả. Khi danh sách hẹp, chúng chỉ còn biểu tượng; trên màn hình rất nhỏ, chúng nằm trong một menu **⋮**.
+- Nút kính lúp ngay sau đó, hoặc phím `/`, mở ô tìm kiếm. Ô này lọc theo tên, loại, tóm tắt hoặc file; có thể tìm một loại bằng tên hiện trên trang hoặc bằng mã của nó trong YAML. Phím **Esc** xoá những gì bạn đã gõ, sau đó đóng ô tìm kiếm.
+- Nút ở cuối hàng dùng để thu gọn hoặc mở rộng mọi file.
+- Nút nhỏ ở mép danh sách dùng để ẩn danh sách, **Ctrl+B** cũng vậy. Nhấn Ctrl+B lần nữa hoặc nhấp vào dải hẹp còn lại để danh sách hiện ra.
 - Trên mỗi file, nút **+** thêm một lệnh hoặc trigger vào file đó. Menu **⋯** của file dùng để đổi tên, xuất hoặc xoá file, mở các bản sao lưu của nó và lưu cả file thành một mẫu.
 - Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn nó rồi dùng menu **⋯** cạnh công tắc **Bật**. Cả hai việc đều nằm trong bản nháp, và chưa có gì được ghi cho đến khi bạn nhấn **Lưu**. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
 - Nhãn trên mỗi file cho biết file đó từ đâu mà có: **Weditor** (tạo trong trình chỉnh sửa này), **mặc định** (file đi kèm plugin) hoặc **viết tay** (viết bên ngoài trình chỉnh sửa). Cả ba loại đều được sửa theo cùng một cách. Khi đổi tên một file mặc định hoặc viết tay, bạn được hỏi xác nhận trước. Khi xoá, bạn còn phải chạy một lệnh dùng một lần trong console của proxy, và file mặc định đã xoá không được tạo lại.
@@ -20,7 +23,7 @@ Mẫu là một lệnh, một trigger hoặc cả một nhóm đã dựng sẵn,
 
 ### Thêm từ một mẫu
 
-1. Chọn một mẫu. Trang **Bạn muốn làm gì?** có sáu mẫu thường được chọn đầu tiên: trang này nằm ở [Tổng quan](#tong-quan) của một server mới và, trên màn hình rộng, cạnh danh sách khi chưa mở mục nào. Nút **Thêm** có tất cả các mẫu: bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
+1. Chọn một mẫu. Trang **Bạn muốn làm gì?** có sáu mẫu thường được chọn đầu tiên: trang này nằm ở [Tổng quan](#tong-quan) của một server mới và, trên màn hình rộng, cạnh danh sách khi chưa mở mục nào. Nút **Mẫu** phía trên danh sách có tất cả các mẫu: bạn có thể tìm theo tên hoặc chọn một nhóm. **Lệnh trống** và **Trigger trống** thì bắt đầu từ đầu.
 2. Đặt **tên** và trả lời các câu hỏi. Với một lệnh đơn lẻ, tên chính là những gì người chơi gõ; lệnh đưa tới một server thì lấy tên server bạn chọn, cho tới khi bạn gõ tên khác. Khi mẫu tạo ra nhiều định nghĩa, tên được đặt trước từng cái: `tour` cho ra `tour-start`, `tour-rules`, v.v.
 3. Xem kết quả bên cạnh các câu hỏi: phần **Xem trước**, phần **YAML** và những file sẽ được ghi.
 4. Nhấn **Lưu**. Một khung nhỏ cho biết điều gì sẽ xảy ra: ai gõ được lệnh, hoặc lần tới trigger chạy lúc nào. **Chỉnh thêm** mở mục bạn vừa tạo.
@@ -38,8 +41,8 @@ Mọi lệnh và trigger đều có thể trở thành mẫu, dù nằm trong fi
 
 1. **Tên mẫu**: phải khác các mẫu khác của bạn và các mẫu có sẵn. Chữ hoa, dấu và khoảng trắng không tạo ra khác biệt. Bạn có thể thay một mẫu của chính mình.
 2. **Gồm những gì**: định nghĩa đó và các trigger mà nó khởi động. Hãy bỏ chọn những gì bạn không cần.
-3. **Mỗi lần dùng sẽ hỏi gì**: các server, quyền, thời gian và nội dung tìm thấy. Đánh dấu những gì thay đổi giữa các lần dùng (tối đa 12) và viết câu hỏi cho từng mục. Phần còn lại giữ như hiện tại.
-4. Nhấn **Lưu mẫu**. Lần sau khi nhấn **Thêm**, bạn sẽ thấy nó trong **Mẫu của bạn**.
+3. **Mỗi lần dùng sẽ hỏi gì**: các server, quyền, thời gian và nội dung tìm thấy. Đánh dấu những gì thay đổi giữa các lần dùng (tối đa 50) và viết câu hỏi cho từng mục. Phần còn lại giữ như hiện tại.
+4. Nhấn **Lưu mẫu**. Lần sau khi nhấn nút **Mẫu**, bạn sẽ thấy nó trong **Mẫu của bạn**.
 
 Mẫu không gồm bí danh của lệnh, vì hai lệnh không thể dùng chung một tên. Việc lưu mẫu không làm thay đổi định nghĩa ban đầu.
 
@@ -201,7 +204,7 @@ Thẻ **Lần chạy gần đây** của một trigger cho biết những gì v�
 
 Nhấn vào tên một người chơi để xem các lần chạy **của họ** ở mọi trigger, mỗi dòng ghi rõ trigger nào; **Quay lại** để trở về trigger. Nếu có quyền chỉnh sửa, màn hình này còn cho phép xoá bộ đếm của người chơi đó cho trigger này (`once`, `max_times` và thời gian chờ (`cooldown`) được đặt lại cho người chơi đó, giống lệnh `/velocityconduit state reset`); trình chỉnh sửa hỏi lại trước, và bản thân trigger không thay đổi.
 
-Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin giữ tối đa 5.000 dòng cho tất cả trigger. Khi đã đầy, trigger có nhiều dòng nhất bỏ dòng cũ của chính nó, nên một lời nhắc chạy cho mọi người không đẩy mất trigger bị lỗi sáng nay. Các dòng này chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ xoá hết. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
+Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm mới**. Plugin giữ tối đa 20.000 dòng cho tất cả trigger. Khi đã đầy, trigger có nhiều dòng nhất bỏ dòng cũ của chính nó, nên một lời nhắc chạy cho mọi người không đẩy mất trigger bị lỗi sáng nay. Các dòng này chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ xoá hết. Trong chat hoặc console, lệnh `/velocityconduit history` cho xem cùng nội dung.
 
 ## Tổng quan
 
@@ -231,7 +234,7 @@ Nút hình quyển sách trên thanh trên cùng, hoặc phím **F1**, mở Wiki
 
 ## Xuất và nhập
 
-Định nghĩa, file hoặc toàn bộ cấu hình có thể chuyển giữa các máy chủ dưới dạng YAML: **Xuất** nằm trong menu **⋯** của mỗi định nghĩa và mỗi file, còn **Xuất tất cả thành một gói** và **Nhập YAML** nằm phía trên danh sách. Xem [Xuất và nhập YAML](import-export).
+Định nghĩa, file hoặc toàn bộ cấu hình có thể chuyển giữa các máy chủ dưới dạng YAML: **Xuất** nằm trong menu **⋯** của mỗi định nghĩa và mỗi file. Phía trên danh sách, nút **Xuất** lấy tất cả thành một gói, còn nút **Nhập** đưa YAML vào. Xem [Xuất và nhập YAML](import-export).
 
 ## Khôi phục nội dung chưa lưu
 

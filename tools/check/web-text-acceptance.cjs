@@ -223,6 +223,17 @@ async function run(id, port) {
       await page.waitForSelector(".popover");
       await page.keyboard.press("Escape");
       say(await page.evaluate(function () { return document.activeElement.dataset.tool; }) === "insert" && !await page.locator(".popover").count(), "Enter opens a panel, Escape closes it and goes back");
+      // a save that comes back while the panel is open is drawn once it is closed, and the button is another one then
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(".popover");
+      await page.evaluate(function () {
+        window.vcTool = document.activeElement.closest(".popover") ? popover.anchor : document.activeElement;
+        drawAgain("command-form", function () { var back = rememberFocus(), host = document.getElementById("form-fields"), copy = window.vcTool.cloneNode(true); window.vcTool.replaceWith(copy); copy.removeAttribute("data-pressed"); window.vcBack = back() && host.contains(document.activeElement); });
+      });
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(function () { return "vcBack" in window; });
+      say(await page.evaluate(function () { return window.vcBack && !window.vcTool.isConnected && document.activeElement.dataset.tool; }) === "insert", "and stays there when a save that waited behind it is drawn");
+      await page.evaluate(function () { document.activeElement.replaceWith(window.vcTool); }); // the copy does nothing
     }
 
     // ---- links ----

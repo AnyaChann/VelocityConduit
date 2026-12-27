@@ -25,11 +25,14 @@ import net.kyori.adventure.key.Key;
  * it never throws on bad input and never logs; every problem goes into the {@link Problems} collector.
  */
 public final class ActionParser {
-   /** Longest single delay or boss bar duration. */
-   public static final long MAX_DURATION_MILLIS = 10 * 60_000L;
-   /** Actions in one list ({@code actions}, {@code on_failure}, ...). Public so the editor enforces the same limit. */
-   public static final int MAX_ACTIONS = 100;
-   private static final int MAX_TICKS = 72_000;
+   /** Longest single delay or boss bar duration. It may be long: what waits is let go when its player leaves ({@link WaitingRuns}). */
+   public static final long MAX_DURATION_MILLIS = 7L * 24 * 60 * 60 * 1000;
+   /**
+    * Actions in one list ({@code actions}, {@code on_failure}, ...). Public so the editor enforces the same limit. A list of
+    * this length loads and runs in 0.2 s; beyond it, a script that writes files has most likely gone wrong.
+    */
+   public static final int MAX_ACTIONS = 10_000;
+   private static final int MAX_TICKS = (int)(MAX_DURATION_MILLIS / 50L);
    /** Action vocabularies are derived from the registry so parser and editor stay in sync. */
    private static List<String> types(ActionTypeRegistry registry, boolean allowRunTrigger) {
       return registry.types(allowRunTrigger ? ActionTypeRegistry.Scope.TRIGGER : ActionTypeRegistry.Scope.COMMAND);
@@ -549,9 +552,9 @@ public final class ActionParser {
    }
 
    /** M17F.3: the most targets one run_random may draw from. */
-   public static final int MAX_RANDOM_TARGETS = 20;
+   public static final int MAX_RANDOM_TARGETS = 1_000;
 
-   /** M17F.3: {@code run_random}: 2 to 20 trigger names and, optionally, one weight (1 to 1000) per name. */
+   /** M17F.3: {@code run_random}: 2 to 1,000 trigger names and, optionally, one weight (1 to 1000) per name. */
    static Action parseRunRandom(Map<String, Object> fields, ActionLocation at, Problems problems) {
       Object rawTargets = fields.get("triggers");
       List<?> items = rawTargets instanceof List<?> list ? list : rawTargets == null ? List.of() : List.of(rawTargets);
@@ -783,7 +786,7 @@ public final class ActionParser {
       return text;
    }
 
-   /** Whole number of ticks, 0 - 72000. Returns the default when absent, and also after reporting an error. */
+   /** Whole number of ticks, up to {@link #MAX_TICKS}. Returns the default when absent, and also after reporting an error. */
    private static int ticks(Map<String, Object> fields, String key, int fallback, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
@@ -866,7 +869,7 @@ public final class ActionParser {
       }
 
       if (value.isZero() || value.toMillis() > MAX_DURATION_MILLIS) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.aboveAtMostMinutesGot", "key", key, "maxMinutes", MAX_DURATION_MILLIS / 60_000L, "raw", raw), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_DURATION, key));
+         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.aboveAtMostGot", "key", key, "max", DurationParser.write(MAX_DURATION_MILLIS), "raw", raw), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_DURATION, key));
          return null;
       }
 

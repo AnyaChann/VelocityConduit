@@ -386,12 +386,18 @@ public class ConfigManager {
    private static YamlDocument readDocument(File file, String name, Problems problems) {
       try {
          return createYamlDocument(file);
-      } catch (Exception e) {
-         problems.error(name, CONFIG_FILE.equals(name)
-            ? com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.configUnreadable", "reason", describe(e))
-            : com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.failedReadYamlSyntaxError", "reason", describe(e)));
+      } catch (Exception | StackOverflowError e) {
+         com.bachcter.velocityconduit.i18n.Text reason = tooLarge(e) ? com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.tooLarge", "limit", com.bachcter.velocityconduit.editor.FileSize.MAX_MB)
+            : e instanceof Exception wrong ? com.bachcter.velocityconduit.i18n.Text.raw(describe(wrong))
+            : com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.nestedTooDeep");
+         problems.error(name, com.bachcter.velocityconduit.i18n.Text.of(
+            CONFIG_FILE.equals(name) ? "diag.configManager.configUnreadable" : "diag.configManager.failedReadYamlSyntaxError", "reason", reason));
          return null;
       }
+   }
+
+   private static boolean tooLarge(Throwable e) {
+      return e.getMessage() != null && e.getMessage().contains("exceeds the limit");
    }
 
    /** One line for a failed read: the parser's first line and where in the file it stopped. */
@@ -648,7 +654,8 @@ public class ConfigManager {
          if (parsed == null) {
             problems.error(CONFIG_FILE, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.invalidChainRetryDelayWrite", "rawDelay", rawDelay, "examples", DurationParser.EXAMPLES));
          } else if (parsed.toMillis() < ChainSettings.MIN_RETRY_DELAY_MILLIS || parsed.toMillis() > ChainSettings.MAX_RETRY_DELAY_MILLIS) {
-            problems.error(CONFIG_FILE, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.chainRetryDelayBetweenMs", "rawDelay", rawDelay));
+            problems.error(CONFIG_FILE, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.chainRetryDelayBetween",
+               "min", DurationParser.write(ChainSettings.MIN_RETRY_DELAY_MILLIS), "max", DurationParser.write(ChainSettings.MAX_RETRY_DELAY_MILLIS), "rawDelay", rawDelay));
          } else {
             retryDelay = parsed.toMillis();
          }

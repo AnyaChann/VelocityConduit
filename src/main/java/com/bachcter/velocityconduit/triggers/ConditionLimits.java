@@ -13,12 +13,12 @@ import java.util.Map;
  * tree cannot grow without limit by adding conditions or groups side by side.
  */
 public final class ConditionLimits {
-   /** Leaves and groups in one whole tree, at every level. */
-   public static final int MAX_NODES = 100;
+   /** Leaves and groups in one whole tree, at every level. This many are looked at in less than 0.1 ms. */
+   public static final int MAX_NODES = 1_000;
    /** Values in one list-valued condition such as {@code server: [a, b, ...]}. */
-   public static final int MAX_VALUES = 50;
+   public static final int MAX_VALUES = 1_000;
    /** Characters in one text value of a condition (a server name, a permission, a regular expression...). */
-   public static final int MAX_TEXT_LENGTH = 256;
+   public static final int MAX_TEXT_LENGTH = 1_000;
 
    /** The walk never goes deeper than this, so a hostile document cannot exhaust the stack; the depth rule reports it. */
    private static final int WALK_DEPTH = 32;
