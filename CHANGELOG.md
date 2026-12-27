@@ -39,7 +39,7 @@ could really harm a proxy or throw a player out is guarded where it happens. Not
   the search, with the button that folds all files at its end. They have their names where there is room and are icons in a
   narrow list; only a very small screen puts them into a menu. On a phone the row stays in view while you scroll.
 - The search is a magnifier after the tools. Press it, or `/`, and it slides out to the right; in a narrow list it takes the row.
-  Backups have the same one.
+  Backups have the same one. The Wiki's is always open and moves the same way.
 - The bar at the bottom of a phone or a narrow window is quieter: only the open page is marked. A window with room has the names
   beside the icons.
 - How many commands or triggers there are, or how many a search found, stands at the bottom of the list.

@@ -708,6 +708,8 @@ waitForServer(function () { (async () => {
       await lp.evaluate(() => document.styleSheets[0].deleteRule(0));
       // a window with room for it has the names beside the icons, in one line in the middle, and one mark around both
       await lp.setViewportSize({ width: 740, height: 844 });
+      await lp.waitForFunction(() => innerWidth === 740 && getComputedStyle(document.querySelector('.nav-rail > .active')).flexDirection === 'row', null, { timeout: 5000 }).catch(() => {});
+      await lp.waitForTimeout(300);
       const line = await lp.evaluate(() => {
         const items = Array.from(document.querySelectorAll('.nav-rail > button')).filter(b => b.offsetWidth).map(b => ({ r: b.getBoundingClientRect(), i: b.querySelector('.tab-icon').getBoundingClientRect(), l: b.querySelector('.tab-label').getBoundingClientRect() })).sort((x, y) => x.r.left - y.r.left);
         const mark = getComputedStyle(document.querySelector('.nav-rail > .active'), '::after'), open = document.querySelector('.nav-rail > .active').getBoundingClientRect(), last = items[items.length - 1].r;
@@ -716,6 +718,7 @@ waitForServer(function () { (async () => {
       });
       check(line.count === 6 && line.beside && line.icons && line.whole && line.middle && line.mark, 'in a narrow window the bottom bar has its names beside the icons, in the middle', JSON.stringify(line));
       await lp.setViewportSize({ width: 390, height: 844 });
+      await lp.waitForFunction(() => innerWidth === 390 && getComputedStyle(document.querySelector('.nav-rail > .active')).flexDirection === 'column', null, { timeout: 5000 }).catch(() => {});
       await lp.selectOption('#locale-select', 'en');
       await lp.waitForFunction(() => document.documentElement.lang === 'en');
 
@@ -2347,9 +2350,10 @@ waitForServer(function () { (async () => {
       const is = words === '1' && seen('#list-end') && seen('#list-tools') === (way === 'beside') && stands('--to') && free ? way : words === '0' && !seen('#list-end') && seen('#list-tools') && stands('--from') ? 'closed' : 'between';
       return [is, glass.getAttribute('aria-label'), glass.getAttribute('aria-expanded'), document.activeElement.id || '-', input.value || '-', document.querySelectorAll('#list .row-name').length].join('|');
     });
-    for (const [way, width] of [['over', 310], ['beside', 600]]) {
-      const rp = await open({ viewport: { width: 1280, height: 720 } });
-      await rp.evaluate(async w => { setExplorerWidth(w, false); await new Promise(done => setTimeout(done, 400)); }, width);
+    // beside them in a window whose list has all of it, so that the widest font leaves room; over them in a list beside the page
+    for (const [way, width, elsewhere] of [['over', 1280, '#detail'], ['beside', 815, '.brand']]) {
+      const rp = await open({ viewport: { width, height: 720 } });
+      await rp.waitForTimeout(300);
       const all = await rp.locator('#list .row-name').count(), closed = 'closed|Search|false|-|-|' + all, empty = way + '|End the search|true|query|-|' + all;
       const steps = [await search(rp)];
       const then = async act => { await act(); steps.push(await search(rp)); };
@@ -2363,7 +2367,7 @@ waitForServer(function () { (async () => {
       await rp.keyboard.type('welcome');
       await rp.waitForFunction(() => / results?$/.test(document.getElementById('count').textContent));
       await then(async () => {});
-      await then(() => rp.click('#detail', { position: { x: 5, y: 5 } }));
+      await then(() => rp.click(elsewhere, { position: { x: 5, y: 5 } }));
       const found = Number(steps[0].split('|')[5]);
       check(found > 0 && found < all && steps[0] === way + '|End the search|true|query|welcome|' + found && steps[1] === way + '|End the search|true|-|welcome|' + found, 'a search with something in it stays open when the keyboard goes elsewhere (' + way + ' the tools)', steps.join(' '));
       if (way === 'beside') {
@@ -2398,7 +2402,8 @@ waitForServer(function () { (async () => {
       }
       await tp.context().close();
     }
-    check(JSON.stringify(narrow) === '{"280":"menu","320":"names","360":"names","390":"names"}', 'on a phone the tools have their names; only the smallest screens have a menu instead', JSON.stringify(narrow));
+    check(/^\{"280":"menu","320":"(names|menu)","360":"names","390":"names"\}$/.test(JSON.stringify(narrow)), // at 320 a wide font leaves no room
+      'on a phone the tools have their names; only the smallest screens have a menu instead', JSON.stringify(narrow));
 
     // what moves: the glass on its way, and the icon of the tab that is pointed at. Nothing for who asks for less motion.
     const moving = async reducedMotion => {
@@ -2446,6 +2451,26 @@ waitForServer(function () { (async () => {
       for (const selector of parts.concat(part)) { let last = '', level = 0; for (const c of selector.trim()) { if (c === '(') level++; if (c === ')') level--; if (!level && /[\s>+~]/.test(c)) last = ''; else last += c; } if (/:has\(/.test(selector) && !/^(?:[a-z][\w-]*|:is\()?[.#[]|^:is\(|^html|^body/.test(last) && !/^(?:h4|label|svg|summary|button)/.test(last)) wide.push(selector.trim()); }
     }
     check(!wide.length, 'no rule asks :has and then for any element: on a large network that costs every change 8 times the work', wide.join(' ; '));
+    const drawnBy = Array.from(new Set(Array.from(styled.matchAll(/var\((--ic-[\w-]+)\)/g)).map(m => m[1])));
+    const missing = drawnBy.filter(name => !styled.includes(name + ':'));
+    check(drawnBy.length > 20 && !missing.length, 'every icon the styles name is there: one that is missing is drawn as a filled square', missing.join());
+    // the Wiki's search is always open: the glass turns and the line runs to the end when it is entered, and back
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const wp = await open({ viewport: { width: 1280, height: 720 }, reducedMotion });
+      await wp.click('#help-tab');
+      await wp.waitForSelector('#wiki-query');
+      await wp.waitForTimeout(400);
+      const look = () => wp.evaluate(() => { const bar = document.querySelector('.wiki-search.searchbar'), line = new DOMMatrix(getComputedStyle(bar, '::after').transform).a; return { line, moves: document.getAnimations().filter(a => a.transitionProperty === 'transform' && a.playState === 'running' && a.effect.getComputedTiming().endTime > 50 && a.effect.target.closest('.searchbar')).length }; });
+      await wp.evaluate(() => document.activeElement.blur());
+      await wp.waitForTimeout(700);
+      const rest = await look();
+      await wp.keyboard.press('/');
+      const entering = await look();
+      await wp.waitForTimeout(800);
+      const entered = await look();
+      check(rest.line === 0 && entered.line === 1 && entered.moves === 0 && entering.moves === (reducedMotion === 'reduce' ? 0 : 2), 'the search of the Wiki turns its glass and draws its line when it is entered (' + reducedMotion + ')', JSON.stringify([rest, entering, entered]));
+      await wp.context().close();
+    }
     const moves = Array.from(styled.matchAll(/^\.i-(\w+) \{ --i/gm)).map(m => m[1]).sort().join();
     const names = {}, twice = [];
     for (const file of fs.readdirSync(path.join(root, 'src/main/resources/web/js'))) for (const m of fs.readFileSync(path.join(root, 'src/main/resources/web/js', file), 'utf8').matchAll(/^(?:var|let|const|function) (\w+)/gm)) { if (names[m[1]] && names[m[1]] !== file) twice.push(m[1] + ' in ' + names[m[1]] + ' and ' + file); names[m[1]] = file; }

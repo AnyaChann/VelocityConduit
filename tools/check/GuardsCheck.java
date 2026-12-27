@@ -91,11 +91,13 @@ public class GuardsCheck {
          letters.append((char)('a' + i % 26));
       }
 
+      Component drawn = SafeText.flat(MessageFormatParser.deserialize(picture.toString())); // Java is warm after this one
       long at = System.nanoTime();
-      Component drawn = SafeText.flat(MessageFormatParser.deserialize(picture.toString()));
+      SafeText.flat(MessageFormatParser.deserialize(picture + "!"));
+      long took = millis(at);
       check(depth(drawn) <= 60, "8,192 colours that are never closed reach the client nested " + depth(drawn) + " deep, not 8,192");
       check(plain(drawn).contentEquals(letters), "with every letter in its place");
-      check(millis(at) < 3_000, "in " + millis(at) + " ms");
+      check(took < 3_000, "in " + took + " ms");
 
       Component greeting = MessageFormatParser.deserialize("<gold>Hello <bold>Steve</bold></gold>, welcome");
       check(SafeText.flat(greeting) == greeting && SafeText.fit(greeting, player(ProtocolVersion.MINECRAFT_1_8, true)) == greeting, "an ordinary text is sent as it is");
