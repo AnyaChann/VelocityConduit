@@ -443,6 +443,7 @@ public final class TriggerManager {
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
          com.bachcter.velocityconduit.actions.WaitingRuns.all().left(player);
+         com.bachcter.velocityconduit.animation.Animations.all().left(player);
          com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId());
          this.locales.remove(player.getUniqueId());
       } catch (Exception e) {

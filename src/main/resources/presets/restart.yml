@@ -1,7 +1,7 @@
 preset:
   format: 1
   name: Restart warning
-  description: Warns everyone at a set time, then again when it happens.
+  description: Warns everyone at a set time, counts down on a bar, and says when it happens.
   inputs:
     at:
       type: time
@@ -20,6 +20,13 @@ triggers:
     actions:
       - type: broadcast
         message: <red>The network restarts in ${wait}.
-      - delay: ${wait}
+      - type: animation
+        show: bossbar
+        text: <red>Restart in <b><count></b>
+        color: red
+        progress: drain
+        in: none
+        stay: ${wait}
+        out: none
       - type: broadcast
         message: <red>Restarting now.

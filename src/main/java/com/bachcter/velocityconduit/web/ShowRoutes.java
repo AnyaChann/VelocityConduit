@@ -2,7 +2,6 @@ package com.bachcter.velocityconduit.web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.velocitypowered.api.proxy.Player;
-import com.bachcter.velocityconduit.actions.BroadcastAction;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.EditorActor;
 import com.bachcter.velocityconduit.editor.EditorBrowser;
@@ -25,12 +24,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
 /**
  * M40b: <i>Show me</i>. {@code GET /api/show} says who can be shown something: whoever opened Weditor in the game sees it
  * themselves and nobody else; from the console, one of the players online. {@code POST /api/<kind>/<name>/show} plays the
- * part of the definition that can be seen, and answers with its steps so the page can follow them; {@code POST
- * /api/show/stop} ends it. Edit permission; what is played is decided by {@link ShowPlan} alone.
+ * part of the definition that can be seen, and answers with its steps so the page can follow them; with {@code simulate} it
+ * only answers, and the page plays them on a screen it draws. {@code POST /api/show/try} plays {@code actions} that are in
+ * no definition yet, and {@code POST /api/show/stop} ends it. Edit permission; what is played is decided by {@link ShowPlan}
+ * alone.
  */
 final class ShowRoutes {
    static final String WHO = "/api/show";
    static final String STOP = "/api/show/stop";
+   static final String TRY = "/api/show/try";
 
    private final WebServer owner;
    private volatile ShowMe showMe;
@@ -48,15 +50,18 @@ final class ShowRoutes {
          this.owner.error(exchange, 403, Text.of("diag.web.youDoHavePermissionUse"));
          return true;
       }
-      if (this.showMe == null) {
-         this.owner.error(exchange, 409, Text.of("diag.show.nobody"));
-         return true;
-      }
       return false;
    }
 
+   private boolean nobody(HttpExchange exchange, Optional<Player> viewer) throws IOException {
+      if (viewer.isEmpty()) {
+         this.owner.error(exchange, 409, Text.of("diag.show.nobody"));
+      }
+      return viewer.isEmpty();
+   }
+
    void who(HttpExchange exchange, EditorActor actor) throws IOException {
-      if (this.refused(exchange, actor)) {
+      if (this.refused(exchange, actor) || this.showMe == null && this.nobody(exchange, Optional.empty())) {
          return;
       }
 
@@ -80,6 +85,9 @@ final class ShowRoutes {
 
    /** The one who sees it: a player always themselves, whatever the request says; from the console the player it names. */
    private Optional<Player> viewer(EditorActor actor, Map<String, Object> body) {
+      if (this.showMe == null) {
+         return Optional.empty();
+      }
       if (!actor.id().equals(WebActors.CONSOLE_ID)) {
          return this.showMe.player(actor.id());
       }
@@ -97,15 +105,58 @@ final class ShowRoutes {
       this.owner.send(exchange, 200, out, null);
    }
 
-   void show(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
+   /** Someone who did not ask for it is told what they are looking at. */
+   private static void tell(EditorActor actor, Player viewer) {
+      if (actor.id().equals(WebActors.CONSOLE_ID)) {
+         viewer.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(viewer, "chat.show.forYou"), NamedTextColor.GRAY)));
+      }
+   }
+
+   void tryOut(HttpExchange exchange, EditorActor actor) throws IOException {
       if (this.refused(exchange, actor)) {
          return;
       }
 
       Map<String, Object> body = this.owner.objectBody(exchange);
       Optional<Player> viewer = this.viewer(actor, body);
-      if (viewer.isEmpty()) {
-         this.owner.error(exchange, 409, Text.of("diag.show.nobody"));
+      if (this.nobody(exchange, viewer)) {
+         return;
+      }
+      if (!this.showMe.mayTry(actor.id())) {
+         this.owner.error(exchange, 429, Text.of("diag.show.soon"));
+         return;
+      }
+
+      ShowPlan plan;
+      try {
+         plan = this.owner.browser.showing(actor, DefinitionRoutes.entries(body.get("actions")));
+      } catch (ShowPlan.NotShown error) {
+         this.owner.error(exchange, 422, error.text());
+         return;
+      } catch (EditorBrowser.EditorOperationException error) {
+         this.owner.error(exchange, 422, error.text());
+         return;
+      }
+
+      if (!this.showMe.showing(viewer.get().getUniqueId())) {
+         tell(actor, viewer.get()); // not after every change
+      }
+      this.showMe.start(viewer.get(), plan);
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("player", viewer.get().getUsername());
+      out.put("examples", plan.examples());
+      this.owner.send(exchange, 200, out, null);
+   }
+
+   void show(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
+      if (this.refused(exchange, actor)) {
+         return;
+      }
+
+      Map<String, Object> body = this.owner.objectBody(exchange);
+      boolean simulate = Boolean.TRUE.equals(body.get("simulate"));
+      Optional<Player> viewer = simulate ? Optional.empty() : this.viewer(actor, body);
+      if (!simulate && this.nobody(exchange, viewer)) {
          return;
       }
 
@@ -126,21 +177,19 @@ final class ShowRoutes {
       }
 
       ShowPlan plan = showing.plan();
-      if (!plan.steps().isEmpty()) {
+      if (viewer.isPresent() && !plan.steps().isEmpty()) {
          if (!this.showMe.ready(actor.id())) {
             this.owner.error(exchange, 429, Text.of("diag.show.soon"));
             return;
          }
 
-         if (actor.id().equals(WebActors.CONSOLE_ID)) {
-            // someone who did not ask for it is told what they are looking at
-            viewer.get().sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(viewer.get(), "chat.show.forYou"), NamedTextColor.GRAY)));
-         }
+         tell(actor, viewer.get());
          this.showMe.start(viewer.get(), plan);
       }
-      this.owner.send(exchange, 200, answer(viewer.get().getUsername(), showing), null);
+      this.owner.send(exchange, 200, answer(viewer.map(Player::getUsername).orElse(null), showing), null);
    }
 
+   /** With {@code values}, what the run itself puts into its texts: null stands for the player who sees it. */
    private static Map<String, Object> answer(String player, EditorBrowser.Showing showing) {
       ShowPlan plan = showing.plan();
       Map<String, Object> out = new LinkedHashMap<>();
@@ -152,10 +201,13 @@ final class ShowRoutes {
       for (ShowPlan.Step step : plan.steps()) {
          Map<String, Object> row = new LinkedHashMap<>();
          row.put("type", step.type());
-         row.put("everyone", step.action() instanceof BroadcastAction); // a real run shows it to more than this player
+         row.put("everyone", step.forOthers()); // a real run shows it to more than this player
          row.put("wait", step.isWait() ? step.previewMillis() : 0L);
+         row.put("shown", step.isWait() ? 0L : step.previewMillis()); // 0: it does not say, or only its text does
+         row.put("joins", step.joins());
          // how long it takes in a real run, when the preview makes it shorter
          row.put("really", step.cut() ? step.millis() : null);
+         row.put("fields", step.fields());
          steps.add(row);
       }
       out.put("steps", steps);
@@ -168,6 +220,7 @@ final class ShowRoutes {
       }
       out.put("leftOut", leftOut);
       out.put("examples", plan.examples());
+      out.put("values", plan.filled());
       return out;
    }
 }

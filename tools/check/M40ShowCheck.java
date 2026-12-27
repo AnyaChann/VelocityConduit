@@ -2,6 +2,7 @@ import com.bachcter.velocityconduit.LoadReport;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.VisibleAction;
+import com.bachcter.velocityconduit.animation.Animations;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.editor.DefinitionCatalog;
 import com.bachcter.velocityconduit.editor.DraftDocuments;
@@ -62,7 +63,7 @@ public final class M40ShowCheck {
    private static final RegistrySet REGISTRIES = RegistrySet.builtIns().build();
    /** All a viewer may ever be asked or sent. A call that is not in here fails the check. */
    private static final Set<String> ALLOWED = Set.of("getUniqueId", "getUsername", "isActive", "getEffectiveLocale", "getPlayerSettings", "getCurrentServer", "getPing", "getProtocolVersion", "getClientBrand", "getVirtualHost",
-      "getRemoteAddress", "hashCode", "equals", "toString", "sendMessage", "showTitle", "clearTitle", "resetTitle", "sendActionBar", "showBossBar", "hideBossBar", "playSound", "get", "getOrDefault", "pointers", "identity");
+      "getRemoteAddress", "hashCode", "equals", "toString", "sendMessage", "showTitle", "sendTitlePart", "clearTitle", "resetTitle", "sendActionBar", "showBossBar", "hideBossBar", "playSound", "get", "getOrDefault", "pointers", "identity");
    private static int passed;
    private static int failed;
    private static Path directory;
@@ -98,7 +99,7 @@ public final class M40ShowCheck {
             if (VisibleAction.class.isAssignableFrom(type) && !type.isInterface()) visible.add(type.getSimpleName());
          }
       }
-      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "BossBarAction", "BroadcastAction", "ClearTitleAction", "MessageOtherPlayerAction", "MessageSelfAction", "SoundAction", "TitleAction"))), "the visible ones are " + visible);
+      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "AnimationAction", "BossBarAction", "BroadcastAction", "ClearTitleAction", "MessageOtherPlayerAction", "MessageSelfAction", "SoundAction", "TitleAction"))), "the visible ones are " + visible);
    }
 
    private static void everyAction() throws Exception {
@@ -122,7 +123,7 @@ public final class M40ShowCheck {
          if (plan.leftOut().stream().anyMatch(one -> one.type().equals(type.id()))) left.add(type.id());
          if (plan.steps().stream().anyMatch(one -> one.type().equals(type.id()))) shown.add(type.id());
       }
-      check(shown.equals(new TreeSet<>(Set.of("actionbar", "bossbar", "broadcast", "clear_title", "message", "sound", "title"))), "shown: " + shown);
+      check(shown.equals(new TreeSet<>(Set.of("actionbar", "animation", "bossbar", "broadcast", "clear_title", "message", "sound", "title"))), "shown: " + shown);
       Set<String> all = actionTypes().stream().map(ActionTypeRegistry.Type::id).collect(Collectors.toCollection(TreeSet::new));
       all.removeAll(shown);
       check(left.equals(all), "left out: everything else " + left);
@@ -196,6 +197,32 @@ public final class M40ShowCheck {
       check(viewer.calls.equals(List.of("title Hi Alex/from <previous_server>", "bar event " + "first_join, first true", "message <luckperms_changed_group>", "bar gone"))
          || viewer.calls.equals(List.of("title Hi Alex/from <previous_server>", "bar event " + "join, first true", "message <luckperms_changed_group>", "bar gone")), "played with their own name " + viewer.calls);
       check(clock.now == 17_000L, "all of it takes 17 seconds, not more than an hour: " + clock.now);
+
+      ShowPlan moving = plan(DraftTarget.Kind.TRIGGER, """
+         hello:
+           on: first_join
+           actions:
+             - {type: animation, show: title, text: "Hi %player_name%", in: none, stay: 20s, out: none, to: everyone, view_permission: staff}
+             - {type: message, message: now}
+         """, "hello", "");
+      Viewer reader = new Viewer("Alex");
+      Clock time = play(reader, moving);
+      check(moving.steps().get(0).forOthers() && moving.steps().get(0).fields().get("text").equals("Hi %player_name%") && !moving.steps().get(1).forOthers(), "an animation for everyone is known to be one " + moving.steps());
+      check(time.now >= 20_000L && time.now <= 20_050L && reader.calls.stream().anyMatch(call -> call.endsWith("TITLE Hi Alex")) && reader.calls.get(reader.calls.size() - 1).equals("message now") && reader.forbidden.isEmpty(),
+         "it is played whole, to the one who looks at it alone, and the next action waits: " + time.now + " " + reader.calls + reader.forbidden);
+
+      ShowPlan together = plan(DraftTarget.Kind.COMMAND, """
+         poke:
+           type: sequence
+           command: "/poke [who:player] [why:string]"
+           actions:
+             - {type: animation, show: title, text: "%who%", stay: 3s, wait: false}
+             - {type: animation, show: subtitle, text: "%why%", stay: 1s}
+             - {type: animation, show: title, text: "after them", stay: 0s}
+         """, "poke", "");
+      check(together.steps().stream().map(ShowPlan.Step::joins).toList().equals(List.of(true, false, false)), "a page is told which of them begin together " + together.steps());
+      java.util.Map<String, String> filled = together.filled();
+      check(filled.size() == 2 && filled.containsKey("who") && filled.get("who") == null && "<why>".equals(filled.get("why")), "and what the run puts into their texts; the viewer's own name is left open " + filled);
    }
 
    private static void stopping() throws Exception {
@@ -284,12 +311,18 @@ public final class M40ShowCheck {
          check(web.json("POST", "/api/triggers/nobody/show", "{}", 404) != null && web.send("GET", "/api/triggers/hello/show", null).statusCode() == 405, "one that is not there, and a request that only reads");
          web.now.addAndGet(5_000L);
          JsonObject off = web.json("POST", "/api/triggers/off/show", "{}", 200);
-         check(off.toString().contains("\"steps\":[{\"type\":\"title\",\"everyone\":false,\"wait\":0,\"really\":null},{\"type\":\"delay\",\"everyone\":false,\"wait\":5000,\"really\":60000},{\"type\":\"message\",\"everyone\":false,\"wait\":0,\"really\":null}]")
-            && off.toString().contains("\"leftOut\":[{\"type\":\"connect\",\"line\":") && off.get("examples").toString().equals("[\"previous_server\"]"), "the page can follow it " + off);
+         check(off.toString().contains("\"steps\":[{\"type\":\"title\",\"everyone\":false,\"wait\":0,\"shown\":5000,\"joins\":false,\"really\":null,\"fields\":{\"title\":\"%previous_server%\"}},{\"type\":\"delay\",\"everyone\":false,\"wait\":5000,\"shown\":0,\"joins\":false,\"really\":60000,\"fields\":{}},{\"type\":\"message\",\"everyone\":false,\"wait\":0,\"shown\":0,\"joins\":false,\"really\":null,\"fields\":{\"message\":\"bye\"}}]")
+            && off.toString().contains("\"leftOut\":[{\"type\":\"connect\",\"line\":") && off.get("examples").toString().equals("[\"previous_server\"]") && off.get("values").toString().equals("{\"previous_server\":\"<previous_server>\"}"), "the page can follow it " + off);
          check(web.json("POST", "/api/show/stop", "{}", 200).get("stopped").getAsBoolean() && web.viewers.get("Alex").calls.contains("title cleared"), "and end it");
          web.viewers.get("Alex").online = false;
          check(web.json("POST", "/api/triggers/hello/show", "{\"player\":\"Steve\"}", 409).toString().contains("diag.show.nobody") && web.viewers.get("Steve").calls.isEmpty(), "who is not in the game sees nothing, and nobody else does");
+         int sent = web.viewers.get("Alex").calls.size();
+         JsonObject drawn = web.json("POST", "/api/triggers/hello/show", "{\"simulate\":true}", 200);
+         check(drawn.get("player").isJsonNull() && drawn.get("steps").toString().contains("\"fields\":{\"message\":\"hello\"}") && web.json("POST", "/api/triggers/hello/show", "{\"simulate\":true}", 200) != null
+            && web.viewers.get("Alex").calls.size() == sent && web.viewers.get("Steve").calls.isEmpty(), "with nobody in the game a page can still draw it, as often as it likes " + drawn);
       }
+
+      trying();
 
       try (Web console = new Web(null, List.of("Alex", "Steve"), Set.of(EditorPermission.BROWSE, EditorPermission.EDIT))) {
          check(console.json("GET", "/api/show", null, 200).toString().equals("{\"you\":null,\"players\":[{\"name\":\"Alex\",\"server\":\"lobby\"},{\"name\":\"Steve\",\"server\":\"lobby\"}]}"), "the console chooses among those online");
@@ -297,11 +330,48 @@ public final class M40ShowCheck {
          JsonObject answer = console.json("POST", "/api/triggers/hello/show", "{\"player\":\"Steve\"}", 200);
          List<String> steve = console.viewers.get("Steve").calls;
          check(answer.get("player").getAsString().equals("Steve") && steve.size() == 2 && steve.get(0).contains("preview") && steve.get(1).equals("message hello") && console.viewers.get("Alex").calls.isEmpty(), "and that one is told what it is " + steve);
+         for (int i = 0; i < 3; i++) console.json("POST", "/api/show/try", "{\"player\":\"Alex\",\"actions\":[" + moving("Take " + i) + "]}", 200);
+         List<String> alex = console.viewers.get("Alex").calls;
+         check(alex.stream().filter(call -> call.contains("preview")).count() == 1 && alex.stream().filter(call -> call.startsWith("line Take")).count() == 3, "while something is made for them, they are told once " + alex);
       }
 
       try (Web reader = new Web(List.of("Alex"), Set.of(EditorPermission.BROWSE))) {
          check(reader.json("GET", "/api/show", null, 403) != null && reader.json("POST", "/api/triggers/hello/show", "{}", 403) != null && reader.json("POST", "/api/show/stop", "{}", 403) != null
             && reader.viewers.get("Alex").calls.isEmpty(), "someone who may only look around shows nothing");
+      }
+   }
+
+   private static String moving(String text) {
+      return "{\"type\":\"animation\",\"fields\":{\"text\":\"" + text + "\",\"in\":\"none\"}}";
+   }
+
+   /** What is being made in Weditor and is in no definition yet. */
+   private static void trying() throws Exception {
+      try (Web web = new Web(List.of("Alex", "Steve"), Set.of(EditorPermission.BROWSE, EditorPermission.EDIT))) {
+         byte[] before = Files.readAllBytes(web.file);
+         List<String> alex = web.viewers.get("Alex").calls;
+         JsonObject answer = web.json("POST", "/api/show/try", "{\"player\":\"Steve\",\"actions\":[" + moving("Hi %player_name% %kicked_from%") + "]}", 200);
+         check(answer.toString().equals("{\"player\":\"Alex\",\"examples\":[\"kicked_from\"]}") && alex.equals(List.of("line Hi Alex <kicked_from>")) && web.viewers.get("Steve").calls.isEmpty(), "they see what they are making, and nobody else does " + answer + alex);
+         check(web.json("POST", "/api/show/stop", "{}", 200).get("stopped").getAsBoolean() && alex.get(alex.size() - 1).equals("line "), "until they stop it " + alex);
+         int shown = alex.size();
+         check(web.json("POST", "/api/show/try", "{\"actions\":[{\"type\":\"animation\",\"fields\":{}}]}", 422).toString().contains("diag.animation.needsText")
+            && web.json("POST", "/api/show/try", "{\"actions\":[{\"type\":\"animation\",\"fields\":{\"text\":\"x\",\"in\":\"zoom\"}}]}", 422) != null
+            && web.json("POST", "/api/show/try", "{\"actions\":[]}", 422) != null && web.json("POST", "/api/show/try", "{}", 422) != null && alex.size() == shown, "a mistake is told and not shown " + alex);
+         check(web.json("POST", "/api/show/try", "{\"actions\":[{\"type\":\"console_command\",\"fields\":{\"command\":\"stop\"}},{\"type\":\"connect\",\"fields\":{\"server\":\"lobby\"}}]}", 200) != null && alex.size() == shown && web.viewers.get("Alex").forbidden.isEmpty(),
+            "what is not to be seen does not happen " + alex + web.viewers.get("Alex").forbidden);
+         check(java.util.Arrays.equals(before, Files.readAllBytes(web.file)) && web.service.sessions().find(web.actor.id(), DraftTarget.Kind.TRIGGER).isEmpty(), "nothing is written, and no draft is opened");
+         web.now.addAndGet(60_000L);
+         int taken = 0;
+         for (int i = 0; i < 40; i++) taken += web.send("POST", "/api/show/try", "{\"actions\":[" + moving("again") + "]}").statusCode() == 200 ? 1 : 0;
+         web.now.addAndGet(5_000L);
+         check(taken == 20 && web.send("POST", "/api/show/try", "{\"actions\":[" + moving("again") + "]}").statusCode() == 200, "faster than anybody changes it is too fast, for five seconds " + taken);
+         check(web.send("GET", "/api/show/try", null).statusCode() == 405, "and a request that only reads shows nothing");
+         web.viewers.get("Alex").online = false;
+         check(web.json("POST", "/api/show/try", "{\"player\":\"Steve\",\"actions\":[" + moving("x") + "]}", 409) != null && web.viewers.get("Steve").calls.isEmpty(), "with nobody in the game there is nobody to show it to");
+      }
+
+      try (Web reader = new Web(List.of("Alex"), Set.of(EditorPermission.BROWSE))) {
+         check(reader.json("POST", "/api/show/try", "{\"actions\":[" + moving("x") + "]}", 403) != null && reader.json("POST", "/api/triggers/hello/show", "{\"simulate\":true}", 403) != null && reader.viewers.get("Alex").calls.isEmpty(), "someone who may only look around shows nothing");
       }
    }
 
@@ -329,7 +399,31 @@ public final class M40ShowCheck {
       ConfigManager.Source source = new ConfigManager.Source(file, document);
       boolean command = kind == DraftTarget.Kind.COMMAND;
       DraftValidator.Context context = new DraftValidator.Context(command ? List.of(source) : List.of(), command ? List.of() : List.of(source), ChainSettings.DEFAULTS, REGISTRIES);
-      return ShowPlan.of(context, new DraftTarget(kind, name, Path.of(file)), document, text, part, item -> String.valueOf(item.getOrDefault("command", item.getOrDefault("server", ""))));
+      return ShowPlan.of(context, new DraftTarget(kind, name, Path.of(file)), document, text, part, M40ShowCheck::written);
+   }
+
+   private static ShowPlan.Written written(Map<String, Object> item) {
+      Map<String, String> fields = new LinkedHashMap<>();
+      item.forEach((key, value) -> fields.put(key, String.valueOf(value)));
+      return new ShowPlan.Written(String.valueOf(item.getOrDefault("command", item.getOrDefault("server", ""))), fields);
+   }
+
+   /** The animations of the proxy, with this check's time. Whoever asks for everybody who is online has gone wrong. */
+   private static void animate(Viewer viewer, Clock clock) {
+      Animations.use(new Animations(() -> clock.now, tick -> {
+         boolean[] over = {false};
+         Runnable[] again = {null};
+         again[0] = () -> {
+            if (over[0]) return;
+            clock.later(50L, again[0]);
+            tick.run();
+         };
+         clock.later(50L, again[0]);
+         return () -> over[0] = true;
+      }, Runnable::run, () -> {
+         viewer.forbidden.add("everybody");
+         return List.of();
+      }, error -> viewer.forbidden.add(String.valueOf(error))));
    }
 
    private static ShowMe show(Viewer viewer, Clock clock) {
@@ -338,6 +432,7 @@ public final class M40ShowCheck {
 
    private static Clock play(Viewer viewer, ShowPlan plan) {
       Clock clock = new Clock();
+      animate(viewer, clock);
       show(viewer, clock).start(viewer.player, plan);
       clock.run();
       return clock;
@@ -386,6 +481,7 @@ public final class M40ShowCheck {
                case "sendMessage": this.calls.add("message " + plain(args[0])); return null;
                case "sendActionBar": this.calls.add("line " + plain(args[0])); return null;
                case "showTitle": this.calls.add("title " + plain(((Title)args[0]).title()) + "/" + plain(((Title)args[0]).subtitle())); return null;
+               case "sendTitlePart": this.calls.add("part " + args[0] + (args[1] instanceof Component ? " " + plain(args[1]) : "")); return null;
                case "clearTitle", "resetTitle": this.calls.add("title cleared"); return null;
                case "showBossBar": this.calls.add("bar " + plain(((BossBar)args[0]).name())); return null;
                case "hideBossBar": this.calls.add("bar gone"); return null;
@@ -424,6 +520,7 @@ public final class M40ShowCheck {
 
       Web(String who, List<String> players, Set<String> permissions) throws Exception {
          for (String name : players) this.viewers.put(name, new Viewer(name));
+         Animations.use(new Animations(this.now::get, tick -> () -> { }, Runnable::run, () -> { throw new IllegalStateException("everybody"); }, error -> { throw new IllegalStateException(error); }));
          Path folder = Files.createTempDirectory(directory, "web");
          this.file = folder.resolve("triggers/network.yml");
          Files.createDirectories(this.file.getParent());

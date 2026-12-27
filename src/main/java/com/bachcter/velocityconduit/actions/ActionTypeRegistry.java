@@ -343,6 +343,44 @@ public final class ActionTypeRegistry {
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseBossBar(fields, parameters, at, problems)).withPreview("bossbar", true)
          .shown("Boss bar", "Shows a bar with a label at the top of the player's screen for a while.")
          .withExample("- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s"));
+      builder.add(new Type("animation", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
+         List.of(
+            Field.optional("text", "the text that moves; more lines are shown one after another. For a countdown write count (the seconds left) or bar (a bar that empties) between < and >").of(FieldKind.MULTILINE_TEXT).playerText(),
+            Field.optional("show", "where it stands: actionbar (default), title, subtitle or bossbar").offering(FieldOffer.of("actionbar", "Action bar", "title", "Title", "subtitle", "Subtitle", "bossbar", "Boss bar")),
+            Field.optional("in", "how it comes: typewriter (default), words, sweep, scatter, decode, unfold, gather, slide, fade or none").offering(FieldOffer.of(
+               "typewriter", "Typewriter", "words", "Word by word", "sweep", "Sweep in", "scatter", "Fill in", "decode", "Decode", "unfold", "Unfold", "gather", "Gather", "slide", "Slide in", "fade", "Light up", "none", "At once")),
+            Field.optional("in-time", "how long it comes, e.g. 800ms (default: by the length of the text)"),
+            Field.optional("in-sound", "a sound for every letter or word that comes, e.g. block.note_block.hat"),
+            Field.optional("cursor", "a sign after a text that is typed, e.g. _"),
+            Field.optional("while", "what it does while it stays: none (default), shine, colors, wave, sparkle, pulse, blink, lights, fill or glitch").offering(FieldOffer.of(
+               "none", "Still", "shine", "Shine", "colors", "Colours", "wave", "Wave", "sparkle", "Sparkle", "pulse", "Pulse", "blink", "Blink", "lights", "Running lights", "fill", "Fill up", "glitch", "Glitch")),
+            Field.optional("cycle", "how long one round of that takes, e.g. 2s"),
+            Field.optional("colors", "the colours of that, e.g. gold, #ff7a18"),
+            Field.optional("stay", "how long it stays (default 3s); how long a countdown counts").of(FieldKind.NUMBER),
+            Field.optional("end", "shown when a countdown is over"),
+            Field.optional("count-sound", "a sound for every second of a countdown"),
+            Field.optional("out", "how it goes: fade (default), typewriter, words, sweep, scatter, decode, unfold, gather, slide or none").offering(FieldOffer.of(
+               "fade", "Fade out", "typewriter", "Erase", "words", "Word after word", "sweep", "Sweep away", "scatter", "Dissolve", "decode", "Scramble", "unfold", "Fold", "gather", "Spread", "slide", "Slide out", "none", "Gone at once")),
+            Field.optional("out-time", "how long it goes, e.g. 1s"),
+            Field.optional("from", "the side a text slides in from: right (default) or left").offering(FieldOffer.of("right", "From the right", "left", "From the left")),
+            Field.optional("track", "dots: the way of a text that slides is marked with dots"),
+            Field.optional("frames", "drawn by hand instead of a text: a line for each frame, \"300ms | text\" for one that is seen longer").of(FieldKind.MULTILINE_TEXT).playerText(),
+            Field.optional("speed", "how long each frame is seen (default 150ms)"),
+            Field.optional("still", "frames of different width begin at the same place (default true)").of(FieldKind.BOOLEAN),
+            Field.optional("times", "how often it plays (default 1)").of(FieldKind.NUMBER),
+            Field.optional("color", "the colour of a boss bar: yellow (default), pink, blue, red, green, purple or white"),
+            Field.optional("overlay", "progress or notched_6, notched_10, notched_12, notched_20"),
+            Field.optional("progress", "how full a boss bar is: 0.0 to 1.0, drain or fill (default: full; a countdown drains it)").of(FieldKind.NUMBER),
+            Field.optional("after", "how long it waits after the animations it plays together with have begun, e.g. 800ms"),
+            Field.optional("wait", "the next action waits until it is over (default true); false: an animation at another place plays at the same time").of(FieldKind.BOOLEAN),
+            Field.optional("to", "who sees it: player (default), server for everybody on their server, or everyone").offering(FieldOffer.of("player", "Only this player", "server", "Everybody on their server", "everyone", "Everybody")),
+            Field.optional("view_permission", "only players with this permission see it"),
+            Field.optional("if-busy", "when another animation or title is shown there: replace it (default), wait until it is over, or skip this one").offering(FieldOffer.of(
+               "replace", "Take its place", "wait", "Wait for its turn", "skip", "Do not show it"))
+         ),
+         (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseAnimation(fields, parameters, proxyWide, at, problems)).withPreview("animation", true)
+         .shown("Animation", "Moves a text on the action bar, as a title, as a subtitle or on a boss bar.")
+         .withExample("- type: animation\n  show: title\n  text: \"<gold><b>TOURNAMENT</b></gold>\"\n  in: unfold\n  while: shine\n  stay: 4s"));
       builder.add(new Type("sound", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
          List.of(
             Field.required("sound", "Minecraft sound id, e.g. ui.toast.in").inSummary(),

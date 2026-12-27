@@ -274,6 +274,16 @@ public final class MessageFormatParser {
       return read.component();
    }
 
+   /** Whether the text is the same for everyone: no placeholder is in it, and no tag of another plugin. */
+   public static boolean sameForAll(String source) {
+      if (source.indexOf('%') >= 0) {
+         return false;
+      }
+
+      TagResolver extra = extraTags.get();
+      return extra == null || known(source).tags().stream().noneMatch(extra::has);
+   }
+
    /** The text with the tokens in it filled: each value goes in as literal text and is not searched for tokens again. */
    public static Component filled(Component text, Map<String, String> values) {
       if (values.isEmpty()) {

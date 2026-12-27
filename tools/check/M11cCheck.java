@@ -33,12 +33,12 @@ public class M11cCheck {
    private static int passed;
    private static int failed;
 
-   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound.
-   private static final List<String> COMMAND_TYPES = List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", "delay");
+   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound, M41 animation before it.
+   private static final List<String> COMMAND_TYPES = List.of("message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", "delay");
    private static final List<String> TRIGGER_TYPES = List.of(
-      "message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command", "delay"
+      "message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command", "delay"
    );
-   private static final List<String> PROXY_TYPES = List.of("broadcast", "console_command", "delay");
+   private static final List<String> PROXY_TYPES = List.of("broadcast", "animation", "console_command", "delay");
 
    /** The one test-only type registered for the proof. */
    private static final String TEST_TYPE = "tts_note";
@@ -216,7 +216,7 @@ public class M11cCheck {
       check(!mine.allFieldKeys().contains("leak"), "the field key set of a built registry cannot leak a mutation");
 
       // Registration order is deterministic.
-      check(mine.types(Scope.COMMAND).equals(List.of("message", "broadcast", "title", "actionbar", "bossbar", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", TEST_TYPE)),
+      check(mine.types(Scope.COMMAND).equals(List.of("message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", TEST_TYPE)),
          "registration order is kept, the added Type last");
       check(RegistrySet.builtIns().build().actions().types(Scope.TRIGGER).equals(TRIGGER_TYPES.subList(0, TRIGGER_TYPES.size() - 1)),
          "two builds of the built-in set have identical order");

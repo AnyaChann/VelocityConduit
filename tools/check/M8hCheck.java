@@ -501,6 +501,20 @@ public class M8hCheck {
       run(env, source, "velocityconduit editor action show trigger welcome 9");
       check(source.plain().contains("no action number 10"), "an unknown action number is reported");
 
+      // an action with many fields (an animation has 28): what is set has a line each, the others are buttons in one row
+      write(env.dir().resolve("triggers/_editor.yml"),
+         "moving:\n  on: join\n  enabled: true\n  actions:\n    - type: animation\n      show: title\n      text: \"<gold>Hello</gold>\"\n      while: shine\n"
+            + file(env, "triggers/_editor.yml"));
+      source.clear();
+      run(env, source, "velocityconduit editor actions trigger moving");
+      check(source.plain().contains("1  animation: ") && source.plain().contains("Hello"), "the row of an animation says its text: " + source.plain());
+      source.clear();
+      run(env, source, "velocityconduit editor action show trigger moving 0");
+      String moving = source.plain();
+      check(moving.contains("text: <gold>Hello</gold>") && moving.contains("show: title") && moving.contains("while: shine") && !moving.contains("(unset)"), "what an animation has set is shown a line each: " + moving);
+      check(moving.contains("Not set: [in] [in-time]") && moving.contains("[if-busy]") && moving.lines().count() <= 10, "what it has not is one row of buttons: " + moving.lines().count() + " lines");
+      check(clickCommands(source, Clicks.SUGGEST_COMMAND).contains(base + "edit trigger moving 0 if-busy="), "and each of them prefills the edit command");
+
       source.clear();
       run(env, source, "velocityconduit editor action move trigger welcome 2 up");
       check(draft(env).isPresent() && file(env, "triggers/_editor.yml").indexOf("first") < file(env, "triggers/_editor.yml").indexOf("a very long"), "a move button only changes a draft");

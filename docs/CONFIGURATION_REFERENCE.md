@@ -18,7 +18,7 @@ The data directory `plugins/velocityconduit/` contains:
 
 **After an upgrade** (M27a) the plugin brings `config.yaml` up to date when it starts and on `/velocityconduit reload`: every setting the new version adds is written into your file with its comment, after the setting that comes before it in the bundled file, in your file's indentation and line endings; a renamed setting gets its new name, and one the plugin no longer reads gets a `# Not used since config-version <n>` line. Your values, your comments and keys you added are never changed. The old file is kept in `.editor-backups/` first (restorable from Weditor's Backups tab), the console lists what was added, and `config-version` at the top records the version. If the result would not parse, or would change a value, nothing is written and the console says why.
 
-On first run, the plugin creates `commands/default.yaml` with one command, `/showcase`, which only answers the player who types it, and `triggers/default.yaml` with none (`triggers: {}`). Both show an example in a comment. Ready-made commands and triggers are [presets](wiki/en/editor.md#presets), and complete files to copy are on the Wiki's [Worked examples](wiki/en/examples.md) page. Files you already have are never replaced; these two are written only when the folder holds no YAML file.
+On first run, the plugin creates `commands/default.yaml` with one command, `/showcase`, a message and a short animated show for the player who types it alone, and `triggers/default.yaml` with none (`triggers: {}`). Both show an example in a comment. Ready-made commands and triggers are [presets](wiki/en/editor.md#presets), and complete files to copy are on the Wiki's [Worked examples](wiki/en/examples.md) page. Files you already have are never replaced; these two are written only when the folder holds no YAML file.
 Each file can wrap its contents in a `commands:` or `triggers:` section (recommended).
 
 `/velocityconduit reload` reloads everything. **If any file contains an error, the entire reload is aborted** and the currently running commands and triggers are kept unchanged. Startup behaves differently: valid parts are still used, invalid parts are skipped and reported to the console (with `file > name > ...`).
@@ -41,10 +41,58 @@ Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h
 | `title` | `title` and/or `subtitle`, `fade-in` / `stay` / `fade-out` (ticks, 20 ticks = 1 second) |
 | `actionbar` | `message` |
 | `bossbar` | `message`, `color`, `overlay`, `progress`, `duration` (5s by default) |
+| `animation` | a `text` that moves on the action bar, as a title or subtitle, or on a boss bar; see [Animations](#animations-animation-m41) |
 | `sound` | `sound` (Minecraft ID such as `ui.toast.in`), `volume`, `pitch` |
 
 A step that reports a normal failure or an execution error is logged by default; when the enclosing trigger defines `on_failure` or `on_error`, the corresponding handler is run as well. The main sequence still continues with subsequent steps.
 The following actions are only available **inside triggers**: `run_trigger`, `console_command`, `player_command` (see below).
+
+### Animations: `animation` (M41)
+
+```yaml
+- type: animation
+  show: title                     # actionbar (default), title, subtitle or bossbar
+  text: "<gold><b>TOURNAMENT</b></gold>"
+  in: unfold
+  while: shine
+  stay: 5s
+  wait: false                     # the next one plays at the same time
+- type: animation
+  show: subtitle
+  text: "<gray>It begins in <white><count></white>"
+  in: none
+  stay: 5s
+```
+
+| Field | Value | Default |
+|---|---|---|
+| `text` | the text; several lines come one after another. `<count>` is the time left of `stay`, `<bar>` a bar of 20 signs that empties | needed, unless there are `frames` |
+| `show` | `actionbar`, `title`, `subtitle`, `bossbar` | `actionbar` |
+| `in` / `out` | `typewriter`, `words`, `sweep`, `scatter`, `decode`, `unfold`, `gather`, `slide`, `fade`, `none` | `typewriter` / `fade` |
+| `in-time` / `out-time` | a time | by the length of the text; `fade` 500ms / 1s |
+| `while` | `none`, `shine`, `colors`, `wave`, `sparkle`, `pulse`, `blink`, `lights`, `fill`, `glitch` | `none` |
+| `cycle`, `colors` | how long one round of `while` takes, and its colours: names or `#rrggbb` with commas, or a list | by the kind |
+| `stay` | a time, also `0` | `3s` |
+| `end` | shown for two seconds when a countdown is over | nothing |
+| `in-sound`, `count-sound` | a sound id: for every letter or word that comes, and for every second of a countdown | none |
+| `cursor` | a sign after a text that is typed | none |
+| `from`, `track` | for `slide`: `right` or `left`; `dots` marks its way | `right`, `none` |
+| `frames`, `speed`, `still` | drawn by hand instead of a text: a line for each frame, `300ms \| text` for one that is seen longer; how long a frame is seen; whether frames of different width begin at the same place | none, `150ms`, `true` |
+| `times` | how often it plays | `1` |
+| `color`, `overlay`, `progress` | of a boss bar. `progress` is `0.0` to `1.0`, `drain` or `fill` | `yellow`, `progress`, full; a countdown drains it |
+| `after` | how long it waits after the animations it plays together with have begun | `0` |
+| `wait` | whether the next action waits until it is over | `true` |
+| `to` | `player`, `server` (everyone on theirs), `everyone` | `player`; `everyone` where no player is involved |
+| `view_permission` | only players who have it see it | everyone in `to` |
+| `if-busy` | `replace`, `wait` (up to a minute), `skip` | `replace` |
+
+- A time has a unit (`ms`, `s`, `m`, `h`, `d`), goes in steps of 50ms, and is at most 7 days.
+- **Together.** Entries that follow one another play at the same time while each but the last has `wait: false`, `to`, `view_permission` and `if-busy` are the same, and every one has a place of its own. The next action comes when all of them are over, or at once when the last has `wait: false` too.
+- **Everywhere.** Allowed in commands, player triggers and proxy-wide triggers. Without a player `to: player` and `to: server` are load errors, as are `%player_name%` and the like in the text.
+- **Its place.** The title with its subtitle is one place and the action bar another; boss bars stand under each other. `if-busy` looks at other animations. A plain `title` or `actionbar` always takes the place, and `clear_title` ends an animation there. A player who moves to another server keeps seeing it, but with `to: server` it ends as they leave; one who joins or comes to that server while it plays sees it from then on.
+- **Values.** Placeholders in the text are read again every second. `%player_name%`, `%player_id%`, `%random:…%` and typed arguments stay what they were at the start.
+- **What the game can do.** At most 20 changes a second. Before 1.16 a colour becomes the nearest of the 16, and 1.8 has no boss bars. A field that changes nothing where it stands is a load warning; so is `while: blink` with a `cycle` under 334ms, because light that flashes more than three times a second can harm people.
+- **Many viewers.** No limit on animations or viewers. In each 50 ms, sending all of them together gets 1 ms for every core of the machine, 20 ms at most. When that is not enough (several hundred viewers of a text in which every letter changes its colour 20 times a second), everyone sees fewer moments of it. Words and times stay the same. [What it costs](M39_COST.md#an-animation-that-many-players-see).
 
 ### Cooldown
 

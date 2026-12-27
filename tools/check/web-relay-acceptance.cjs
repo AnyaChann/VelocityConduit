@@ -123,6 +123,20 @@ function startHost(relayUrl) {
   });
   check(String(stored) === String(before !== "true"), "a change is saved through the tunnel (Enabled switched, CSRF and cookie included)", "before " + before + ", stored " + stored);
 
+  // M41: here every script is a blob and the page has the relay's own rules for what it may load
+  await page.evaluate(function () { document.getElementById("action-add-fold").open = true; document.getElementById("action-type-control").scrollIntoView({ block: "center" }); });
+  await page.click("#action-type-control");
+  await page.waitForSelector(".select-menu");
+  await page.click(".select-menu .select-option:nth-child(" + (1 + await page.evaluate(function () { return Array.from(document.getElementById("action-type").options).map(function (one) { return one.value; }).indexOf("animation"); })) + ")");
+  await page.waitForSelector("#anim-overlay .game-canvas", { timeout: 15000 });
+  await page.waitForFunction(function () { return Number(document.getElementById("anim-at").value) >= 300; }, null, { timeout: 5000 });
+  var saves = page.waitForEvent("download", { timeout: 30000 });
+  await page.click("#anim-gif");
+  var film = fs.readFileSync(await (await saves).path());
+  check(film.slice(0, 6).toString("latin1") === "GIF89a" && film.length > 20000, "the animation creator plays and saves its moving picture through the tunnel", String(film.length));
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#anim-overlay", { state: "detached", timeout: 5000 });
+
   await page.click("#help-tab");
   await page.waitForSelector("#wiki-article h2", { timeout: 15000 });
   check(true, "the Wiki loads through the tunnel");

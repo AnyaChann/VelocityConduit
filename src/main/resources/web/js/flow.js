@@ -127,7 +127,7 @@ function flowActionChips(items, slotKey) {
     var chip = el("button", { type: "button", class: "flow-chip effect-" + cls(item.effect || "other"), "data-action-type": item.type, title: actionHover(item) }, [
       el("span", { class: "flow-chip-n", "aria-hidden": "true", text: String(index + 1) }),
       el("span", { class: "flow-chip-icon", "aria-hidden": "true" }),
-      el("span", { class: "flow-chip-text", text: flowShort(item.line || actionTypeWords(item.type), 26) })
+      el("span", { class: "flow-chip-text", text: flowShort((item.type === "animation" ? animText(item.fields) : item.line) || actionTypeWords(item.type), 26) })
     ]);
     chip.addEventListener("click", function () { flowJump("#action-block-" + (index + 1), slotKey); });
     list.appendChild(el("li", {}, [chip]));

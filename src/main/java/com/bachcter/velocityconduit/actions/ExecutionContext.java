@@ -90,6 +90,11 @@ public final class ExecutionContext {
     * arguments and names can therefore never activate Legacy/MiniMessage formatting in the value being substituted.
     */
    public Component format(String template, List<CommandParameter> parameters) {
+      return this.format(template, this.valuesIn(template, parameters));
+   }
+
+   /** The arguments and placeholders in the template, each token as it is written there with the value it has now. */
+   public Map<String, String> valuesIn(String template, List<CommandParameter> parameters) {
       Map<String, String> values = new java.util.LinkedHashMap<>();
       if (template != null && template.indexOf('%') >= 0) {
          for (CommandParameter parameter : parameters) {
@@ -102,6 +107,11 @@ public final class ExecutionContext {
          Usefuls.placeholders().valuesIn(template, this.player).forEach(values::putIfAbsent);
       }
 
+      return values;
+   }
+
+   /** As {@link #format(String, List)}, with values that were read before. */
+   public Component format(String template, Map<String, String> values) {
       // M33d: for the player, another plugin's tags (MiniPlaceholders) are resolved too; values still go in as literal text
       return MessageFormatParser.filled(Usefuls.serializeColours(template, this.player, values), values);
    }

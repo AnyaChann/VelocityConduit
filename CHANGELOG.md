@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.12.0 — Text that moves (Release, 2026-12-27)
+
+M41. Titles, action bars and boss bars that type themselves, shine, count down or run across the screen, made on a game screen
+in Weditor. Nothing to change in your files. Still an open beta.
+
+**A new action: Animation**
+- It moves a text on the action bar, as a title, as a subtitle or on a boss bar. How it appears, what it does while it stays
+  and how it leaves are chosen apart from each other: ten kinds each.
+- Several texts play together: a title, its subtitle, a line on the action bar and a boss bar.
+- `<count>` in the text counts down, and `<bar>` empties. Placeholders such as the number of players online are read again
+  every second while the text is there.
+- For one player, everyone on their server, or the whole network, also only for those with a permission. So a trigger at a set
+  time can show a title or a boss bar to everyone; a plain `title` still needs a player.
+- When another animation is there already, the new one takes its place, waits for its turn (up to a minute), or is left out.
+- Any number of players can watch. The plugin measures how long the sending takes: when hundreds of players see a text whose
+  letters all change, everyone gets fewer moments of it, and the proxy stays quick.
+  [Measured](docs/M39_COST.md#an-animation-that-many-players-see) with 1,000 connections.
+
+**The creator in Weditor**
+- A game screen with the letters, places and sizes of the game's default window plays the text while you change it, and says
+  when it is too wide.
+- **79 examples** to begin with: greetings, events, countdowns, news, rewards, warnings and more. Your own words stay when you
+  try another one.
+- A time bar for every line. Pull a block to give it more time or to let it begin later.
+- **Draw it frame by frame** for those who want every moment their own way, also as text.
+- **Show me** plays it in the game while you work on it, and again after every change. A GIF of it can be saved.
+- **Make it move**, on a title, an action bar or a boss bar you have, opens its text in the creator.
+
+**Show me, now on a screen**
+- **Show me** on a command or a trigger plays the whole of it on the same game screen, with chat, sounds and the waits. Nobody
+  has to be online. Playing it in the game for you, or for a player you choose, is one button there.
+
+**Presets**
+- New: **Welcome back**, **Big announcement** (`/headline`) and **Event countdown**. That makes 28.
+- **First-join welcome** shows your network's name unfolding, **Restart warning** counts down on a boss bar, and **Rank-up
+  announcement** shines. What you have made from them stays as it is.
+
+**A new installation**
+- `/showcase` is a short show now: lines in chat, big letters, a bar that counts down and a train above the hotbar. Only the
+  player who types it sees it. The files of a server that has some already stay as they are.
+
+**Text tools**
+- **Insert** has 32 signs that every player's game can draw, such as stars, arrows and hearts.
+
+**Fixed**
+- After actions were added or removed, the number beside the heading stayed at the old count.
+- In chat, an action with many fields filled the whole screen with lines that said *unset*. What is not set is one row of
+  buttons now.
+- Leaving the YAML view asked the server for something that is not there, which showed as an error in the browser's console.
+- The preview in Weditor showed `&x&f&f&8&8&0&0`, `&#ff8800`, `<rainbow>` and emoji differently from the game.
+
+**For developers**
+- `POST /api/show/try` plays actions that are in no definition yet, and `POST /api/<kind>/<name>/show` can answer without
+  playing anything.
+- New checks: `M41AnimationCheck`, `animation-runtime.cjs` and `web-animation-acceptance.cjs`, and the scenarios `animation` and
+  `audience` of `real-proxy-acceptance.cjs`. The page and the plugin draw every moment on their own and are held to the same
+  fixtures.
+
 ## 1.11.1 — Room to create (Release, 2026-12-27)
 
 Most limits were chosen early on and never measured. They are measured now: most are three to a hundred times higher, and what

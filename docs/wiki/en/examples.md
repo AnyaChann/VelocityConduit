@@ -50,6 +50,58 @@ commands:
         duration: 8s
 ```
 
+## A title that moves
+
+A [first_join](trigger-events#first-join) trigger whose title unfolds and shines while a greeting types itself under it. The first line says `wait: false`, so both play together; see [Animations](animations#several-texts-at-once).
+
+```yaml
+triggers:
+  big-welcome:
+    on: first_join
+    actions:
+      - type: animation
+        show: title
+        text: "<gold><b>MY NETWORK</b></gold>"
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 3900ms
+        wait: false
+      - type: animation
+        show: subtitle
+        text: "<gray>Welcome, <white>%player_name%</white>!"
+        in: typewriter
+        in-time: 900ms
+        after: 600ms
+        stay: 3s
+```
+
+## A countdown for everyone
+
+At 19:55 a boss bar counts down for five minutes and runs out. Then a title begins for everyone online. An [animation](action-types#animation) in a trigger at a [set time](trigger-events#schedule) is always for everyone.
+
+```yaml
+triggers:
+  tournament:
+    on: schedule
+    at: "19:55"
+    actions:
+      - type: animation
+        show: bossbar
+        text: "<yellow>The tournament begins in <b><count></b>"
+        color: yellow
+        progress: drain
+        in: none
+        stay: 5m
+        out: none
+      - type: animation
+        show: title
+        text: "<gold><b>TOURNAMENT</b></gold>"
+        in: unfold
+        while: shine
+        stay: 4s
+```
+
 ## A staff command that runs two others
 
 A [console_command](command-types#console-command) runs its steps in order: the first as the console on the proxy, the second as the player on their own server. Console steps run with full trust, so give it a permission that only staff have.

@@ -37,6 +37,13 @@
 //   show      M40b: Show me with two players online: one looks at a trigger in chat and the console shows it to the other in
 //             Weditor; only that one sees it, nobody is moved, no command runs and a once-only trigger is not used up;
 //             also needs playwright
+//   animation  M41: animations as five versions of the game get them (1.8.8 to 1.21.4): typed in its time, never dark in
+//             between, counted, together; for a server, for who comes and goes and moves; and one that is played for a
+//             player while it is made in Weditor, saved, and then run by its command; also needs playwright
+//   audience  M41: an animation that 300 players see at once: that each of them gets every moment of it, and what the
+//             proxy needs for one that is mostly still and for the dearest there is, a title whose letters all change their
+//             colour 20 times a second. With more players (VC_CROWD_PLAYERS): that all of them get as many moments, and
+//             that the proxy does not need more for them. A measurement as well: run it with nothing else busy
 //   stop      M40e: a backend that is killed, one that is stopped, and one that only drops a player: the first two send its
 //             players to a lobby that answers, with a message, the third is left to Velocity; and a command with several
 //             servers, one of them down
@@ -57,7 +64,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|show|pictures|cost|crowd]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|show|animation|audience|stop|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -77,11 +84,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn, spawnSync } = require('child_process');
+const { fork, spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'stop', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'animation', 'audience', 'stop', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
+const GROUP = 'crowd-group'; // not a scenario: some players of a large crowd, in a program of their own (crowdGroup)
 const PROJECT = path.resolve(__dirname, '..', '..');
 const WORK = path.resolve(process.env.VC_REAL_PROXY_DIR || path.join(os.tmpdir(), 'vc-real-proxy'));
 const CACHE = path.join(WORK, 'cache');
@@ -123,11 +131,11 @@ function setupFirst(message) {
   process.exit(2);
 }
 
-if (!SCENARIOS.includes(SCENARIO)) setupFirst(`unknown scenario '${SCENARIO}': use one of ${SCENARIOS.join(', ')}`);
+if (SCENARIO !== GROUP && !SCENARIOS.includes(SCENARIO)) setupFirst(`unknown scenario '${SCENARIO}': use one of ${SCENARIOS.join(', ')}`);
 
 let mineflayer;
 try {
-  mineflayer = require('mineflayer');
+  if (SCENARIO !== GROUP) mineflayer = require('mineflayer');
 } catch (e) {
   setupFirst('mineflayer is not installed: npm install --prefix <tmp>/node-tools mineflayer@4.39.0, then set NODE_PATH=<tmp>/node-tools/node_modules');
 }
@@ -1404,11 +1412,12 @@ async function presetsScenario(plugin, procs) {
   const shipped = fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8');
   const owner = BOT + 'o';
   const greetings = (chat) => chat.filter((m) => m.startsWith('hello from '));
-  // someone who has never been here: what they are greeted with
+  // someone who has never been here: what they are greeted with. The network's name unfolds as the title, and their own
+  // is typed below it: of both, every text that stood there
   const newcomer = async (label, username) => {
-    const titles = [];
-    const seen = await visit(label, { username, script: async (bot) => { bot.on('title', (text) => titles.push(JSON.stringify(text))); await sleep(6000); } });
-    return { chat: greetings(seen.chat).sort().join(), titles: titles.join(' '), problem: seen.problem };
+    let screen;
+    const seen = await visit(label, { username, script: async (bot) => { screen = gameScreen(bot, BOT_VERSION); await sleep(6000); } });
+    return { chat: greetings(seen.chat).sort().join(), titles: screen ? screen.said('title') : [], hello: !!screen && screen.said('subtitle').includes(`Welcome, ${username}!`), problem: seen.problem };
   };
 
   const nobody = await newcomer('the owner, before any preset', owner);
@@ -1441,7 +1450,7 @@ async function presetsScenario(plugin, procs) {
           opened = 0;
           const greeted = await newcomer(`a new player after ${name}`, BOT + name[0]);
           const want = name === 'laptop' ? 'hello from laptop' : 'hello from laptop,hello from phone';
-          check(greeted.chat === want && greeted.titles.includes(`Welcome to ${name}`), `${name}: the next new player is greeted, with the title and the message`, JSON.stringify(greeted));
+          check(greeted.chat === want && greeted.titles.includes(name) && greeted.hello, `${name}: the next new player is greeted, with the title and the message`, JSON.stringify(greeted));
         }
         const plan = await ask('/velocityconduit editor presets use first-join name=chat network=chat message="hello from chat"', /(import review)/);
         const token = await ask('/velocityconduit editor import review', /import confirm ([^"\s]+)/);
@@ -1456,7 +1465,9 @@ async function presetsScenario(plugin, procs) {
     await browser.close();
   }
   const last = await newcomer('a new player after chat', BOT + 'c');
-  check(last.chat === 'hello from chat,hello from laptop,hello from phone' && last.titles.includes('Welcome to chat'), 'chat: the next new player is greeted by all three', JSON.stringify(last));
+  // three titles at one moment: the one that begins last has the place, and it is shown whole
+  const whole = ['chat', 'laptop', 'phone'].filter((name) => last.titles.includes(name));
+  check(last.chat === 'hello from chat,hello from laptop,hello from phone' && whole.length === 1 && last.hello, 'chat: the next new player is greeted by all three, with one title', JSON.stringify(last));
   const again = await newcomer('the same player again', BOT + 'c');
   check(!again.problem && !again.chat, 'and not a second time', JSON.stringify(again));
   check(fs.readFileSync(path.join(triggers, 'default.yaml'), 'utf8') === shipped && fs.readdirSync(triggers).sort().join() === [...before.split(','), 'laptop.yml', 'phone.yml', 'chat.yml'].sort().join(),
@@ -1687,20 +1698,21 @@ async function showScenario(plugin, procs) {
         await page.evaluate(() => { navShowDefinitions('triggers', 'sm-hello'); loadList(); });
         await page.waitForSelector('#definition-show');
         await page.click('#definition-show');
+        await page.click('#show-choose');
         await page.waitForSelector('.show-person');
         const people = await page.locator('.show-person').allInnerTexts();
         check(people.length === 2 && people.every((one) => /lobby/.test(one)), 'the console is asked who sees it: both players, with their server', JSON.stringify(people));
         await page.click(`.show-person[title="${guest}"]`);
-        await page.waitForFunction((name) => { const said = document.querySelector('#show-panel .show-title strong'); return said && said.textContent === `Shown to ${name}`; }, guest);
-        await sleep(700);
+        await page.waitForFunction((name) => { const said = document.querySelector('#show-overlay .anim-hint[role=status]'); return said && said.textContent.includes(name); }, guest);
+        await sleep(2500); // it says so as soon as it begins, and the last message comes a second later
         const chosen = others(), quiet = own();
         await page.screenshot({ path: path.join(RUN, 'weditor-show.png') });
         check(chosen === whole(guest) && !quiet, 'the chosen one sees it, with their own name in it, and the owner does not', JSON.stringify([chosen, quiet]));
-        const left = await page.locator('.show-left li').allInnerTexts();
+        const left = await page.locator('.show-left-list li').allInnerTexts();
         check(left.length === 4 && /velocity plugins/.test(left[0]) && /arena/.test(left.join()) && /sm-next/.test(left.join()), 'the page names the four things left out', JSON.stringify(left));
 
         // M40c: the message written with the text tools: a blend over all of it, the name in it too, and a link on one word
-        await page.click('#show-close');
+        await page.click('#show-overlay .ps-close');
         await page.locator('#action-editor li.block', { hasText: 'sm hello' }).locator('.block-open').click();
         const text = page.locator('#action-field-message');
         await text.waitFor();
@@ -1722,6 +1734,7 @@ async function showScenario(plugin, procs) {
         const raw = [];
         other.on('message', (message) => raw.push(JSON.stringify(message)));
         await page.click('#definition-show');
+        await page.click('#show-choose');
         await page.click(`.show-person[title="${guest}"]`);
         await sleep(3000);
         const hello = raw.filter((one) => /example\.com/.test(one)).join();
@@ -1770,6 +1783,253 @@ async function showScenario(plugin, procs) {
   check(!again.chat.some((line) => /^sm /.test(line)), 'and then no more', JSON.stringify(again.chat));
   const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\]/);
   check(!warned, 'the log is quiet', warned);
+}
+
+// ---- scenario: animations on a real proxy (M41) -------------------------------------------------------------------------
+
+const ANIMATION_COMMANDS = `commands:
+  amhello:
+    type: sequence
+    command: /amhello
+    actions:
+      - type: animation
+        show: title
+        text: "<gold>Welcome"
+        in: typewriter
+        in-time: 700ms
+        while: shine
+        stay: 2s
+        out: none
+        wait: false
+      - type: animation
+        show: subtitle
+        text: "%player_name%"
+        in: fade
+        after: 500ms
+        stay: 1500ms
+        wait: false
+      - type: animation
+        show: actionbar
+        text: "am <count>"
+        in: none
+        stay: 3s
+        out: none
+        wait: false
+      - type: animation
+        show: bossbar
+        text: "<red>am bar"
+        in: none
+        progress: drain
+        stay: 3s
+        out: none
+      - type: message
+        message: "am done"
+  amserver:
+    type: sequence
+    command: /amserver
+    actions:
+      - type: animation
+        show: title
+        text: "for this server"
+        in: none
+        while: colors
+        stay: 6s
+        out: none
+        to: server
+`;
+
+/**
+ * What the game of a bot shows, worked out from the packets as they come: the words at each place now, and every change with
+ * its time. A title is gone when its times have run out, which only its own packet and the one with the times start again.
+ */
+function gameScreen(bot, version) {
+  const ChatMessage = require('prismarine-chat')(version);
+  const words = (text) => ChatMessage.fromNotch(text).toString();
+  const screen = { title: '', subtitle: '', actionbar: '', bars: new Map(), changes: [], ends: 0, gaps: 0, chat: [] };
+  let times = 100 * 50;
+  const put = (place, text) => { screen[place] = text; screen.changes.push([Date.now(), place, text]); };
+  const again = () => { if (screen.ends && Date.now() > screen.ends) screen.gaps++; screen.ends = Date.now() + times; };
+  const does = {
+    title: (text) => { again(); put('title', words(text)); },
+    subtitle: (text) => put('subtitle', words(text)),
+    actionbar: (text) => put('actionbar', words(text)),
+    times: (d) => { times = (d.fadeIn + d.stay + d.fadeOut) * 50; if (screen.ends) again(); },
+    clear: () => { screen.ends = 0; put('title', ''); put('subtitle', ''); },
+  };
+  const old = Number(version.split('.')[1]) < 11 ? ['title', 'subtitle', 'times', 'clear', 'clear'] : ['title', 'subtitle', 'actionbar', 'times', 'clear', 'clear'];
+  const game = bot._client;
+  game.on('title', (d) => { const what = old[d.action]; does[what](what === 'times' ? d : d.text); });
+  game.on('set_title_text', (d) => does.title(d.text));
+  game.on('set_title_subtitle', (d) => does.subtitle(d.text));
+  game.on('set_title_time', does.times);
+  game.on('clear_titles', does.clear);
+  game.on('action_bar', (d) => does.actionbar(d.text));
+  game.on('chat', (d) => { if (d.position === 2) does.actionbar(d.message); });
+  game.on('boss_bar', (d) => {
+    const id = String(d.entityUUID);
+    if (d.action === 1) { screen.bars.delete(id); screen.changes.push([Date.now(), 'bar', '']); return; }
+    const bar = screen.bars.get(id) || {};
+    if (d.title !== undefined) bar.name = words(d.title);
+    if (d.health !== undefined) bar.health = d.health;
+    screen.bars.set(id, bar);
+    screen.changes.push([Date.now(), 'bar', `${bar.name} ${Number(bar.health).toFixed(2)}`]);
+  });
+  bot.on('messagestr', (text) => screen.chat.push([Date.now(), text]));
+  /** The different texts of a place in their order, without the spaces that keep the letters where they are. */
+  screen.said = (place) => screen.changes.filter((one) => one[1] === place).map((one) => one[2].trim()).filter((text, at, all) => text !== all[at - 1]);
+  screen.first = (place, test = () => true) => (screen.changes.find((one) => one[1] === place && test(one[2].trim())) || [0])[0];
+  /** The bars of this file: a NanoLimbo has one of its own. */
+  screen.bar = () => [...screen.bars.values()].filter((bar) => /^am bar/.test(bar.name)).length;
+  screen.forget = () => { screen.changes.length = 0; screen.chat.length = 0; screen.gaps = 0; };
+  return screen;
+}
+
+/** A bot that stays until it is told to go; its game's screen is kept from the first packet on. */
+function player(username, version = BOT_VERSION) {
+  return new Promise((resolve, reject) => {
+    const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version });
+    const one = { bot, version, name: username, screen: gameScreen(bot, version), problem: null, gone: false };
+    bot.on('kicked', (r) => { one.problem = typeof r === 'string' ? r : JSON.stringify(r); });
+    bot.on('error', (e) => { one.problem = one.problem || String(e && e.message || e); });
+    bot.on('end', () => { one.gone = true; });
+    bot.once('login', () => resolve(one));
+    setTimeout(() => reject(new Error(`${username} (${version}) did not join: ${one.problem}`)), 30000).unref();
+  });
+}
+
+async function animationScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7 });
+  const config = path.join(DATA, 'config.yaml'), file = path.join(DATA, 'commands', 'animation.yml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  fs.writeFileSync(file, ANIMATION_COMMANDS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(path.join(RUN, 'limbo-arena'), BACKEND_PORT + 7, 'arena'));
+  const proxy = startProxy('proxy-animation.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+
+  // ---- one game of every kind, all of them at the same time
+  const versions = ['1.8.8', '1.12.2', '1.16.5', '1.20.1', '1.21.4'];
+  const [newcomer, goer, ...all] = await Promise.all([player(`${BOT}n`), player(`${BOT}g`, '1.21.4'), ...versions.map((version, at) => player(`${BOT}${at}`, version))]);
+  await sleep(1500);
+  all.forEach((one) => { one.screen.forget(); one.asked = Date.now(); one.bot.chat('/amhello'); });
+  newcomer.screen.forget();
+  newcomer.bot.chat('/showcase'); // what a new server has; it is looked at when it is over
+  await sleep(5000);
+  const alone = all.every((one) => !one.screen.said('title').includes('WELCOME') && !one.screen.said('bar').some((text) => text.startsWith('The show')));
+  for (const { screen, version, name, problem } of all) {
+    const began = screen.first('title'), typed = screen.said('title'), full = screen.first('title', (text) => text === 'Welcome'), done = (screen.chat.find((one) => one[1] === 'am done') || [0])[0];
+    check(typed.slice(0, 7).join() === 'W,We,Wel,Welc,Welco,Welcom,Welcome' && full - began >= 450 && full - began <= 800, `${version}: the title is typed letter by letter, in its time`, JSON.stringify([typed, full - began, problem]));
+    check(Math.abs(screen.first('subtitle', (text) => text === name) - began - 500) <= 150 && screen.gaps === 0, `${version}: the subtitle comes half a second later, and the title never goes out meanwhile`, JSON.stringify([screen.first('subtitle', (text) => text === name) - began, screen.gaps]));
+    const counts = screen.said('actionbar');
+    const each = ['am 2', 'am 1'].map((text) => screen.first('actionbar', (now) => now === text) - began);
+    check(counts.join().startsWith('am 3,am 2,am 1') && Math.abs(each[0] - 1000) <= 150 && Math.abs(each[1] - 2000) <= 150, `${version}: the action bar counts, a second at a time`, JSON.stringify([counts, each]));
+    const bars = screen.said('bar');
+    check(version === '1.8.8' ? !bars.length : bars[0].startsWith('am bar 1.0') && bars.length > 10 && bars[bars.length - 1] === '' && !screen.bar(), `${version}: ${version === '1.8.8' ? 'there is no boss bar in this game, and nothing is wrong' : 'the boss bar empties and goes'}`, JSON.stringify(bars.slice(0, 3).concat(bars.slice(-2))));
+    check(Math.abs(done - began - 3500) <= 200 && !screen.title.trim() && !screen.subtitle.trim() && !screen.actionbar.trim(), `${version}: the next action comes when the last of them is over, and nothing is left`, JSON.stringify([done - began, screen.title, screen.subtitle, screen.actionbar]));
+  }
+
+  // ---- who sees it, who comes, who goes
+  const [first, second, away, late, leaver] = all;
+  away.bot.chat('/server arena');
+  await sleep(2500);
+  leaver.bot.quit();
+  await sleep(500);
+  all.forEach((one) => one.screen.forget());
+  first.bot.chat('/amserver');
+  await sleep(1000);
+  const there = [first, second, late].map((one) => one.screen.title), other = away.screen.changes.length;
+  check(there.every((text) => text === 'for this server') && !other, 'to: server is for those on that server alone', JSON.stringify([there, other]));
+  away.bot.chat('/server lobby');
+  goer.screen.forget();
+  [second, goer].forEach((one) => one.bot.chat('/server arena'));
+  await sleep(2500);
+  check(away.screen.title === 'for this server', 'who comes there sees it from then on', away.screen.title);
+  // each backend greets those who come with "Welcome!" as a title of its own, at once
+  const left = [second, goer].map((one) => one.screen.said('title').filter(Boolean));
+  check(left[0].join() === 'for this server,Welcome!' && left[1].join().replace('for this server,', '') === 'Welcome!', 'for who goes away it is over, and the greeting of the server they come to stays (1.12.2 and 1.21.4)', JSON.stringify(left));
+  await sleep(3500);
+  check([first, away, late].every((one) => !one.screen.title.trim()), 'and it is over for all of them');
+
+  // ---- the show of a new server, which began 15 seconds ago
+  const show = newcomer.screen, bar = show.said('bar').filter((text) => /^The show ends in|^Thank you/.test(text)), counted = [...new Set(bar.map((text) => (text.match(/ends in (\d+)/) || [])[1]).filter(Boolean))];
+  const train = show.said('actionbar'), whole = train.indexOf('\u2584\u2588\u2584\u2584\u2588\u2584\u2588=[NEXT]=[STATION]=\u2588\u2584\u2588');
+  check(show.chat.some((one) => one[1].includes(`Hello ${newcomer.name}!`)) && show.said('title').includes('WELCOME') && show.said('subtitle').includes(`Only you can see this, ${newcomer.name}`), '/showcase of a new server: lines in chat, big letters and one below them that types itself', JSON.stringify([show.chat.map((one) => one[1]), show.said('title'), show.said('subtitle').slice(-3)]));
+  check(counted.join() === '10,9,8,7,6,5,4,3,2,1' && bar.some((text) => text.startsWith('Thank you for watching!')) && ![...show.bars.values()].some((one) => /^The show|^Thank you/.test(one.name)), 'a bar counts down from ten, says thank you and goes', JSON.stringify([counted, bar.slice(-2)]));
+  check(whole > 3 && train.length > whole + 3 && !show.actionbar.trim(), 'and the train comes, stops and leaves', JSON.stringify([whole, train.length, train.slice(0, 4), show.actionbar]));
+  check(alone, 'nobody else sees any of it');
+  const online = [newcomer, first, second, away, late];
+  online.forEach((one) => one.screen.forget());
+  const answer = await consoleCommand(proxy, 'showcase', 1500);
+  check(/can only be used by players/.test(answer) && online.every((one) => !one.screen.said('title').length && !one.screen.said('bar').some((text) => text.startsWith('The show'))), 'the console is told that it is for players, and nobody sees a thing', answer);
+  all.forEach((one) => one.screen.forget());
+  first.bot.chat('/amhello');
+  late.bot.chat('/amhello');
+  await sleep(900);
+  first.bot.chat('/server arena');
+  late.bot.quit();
+  await sleep(1300);
+  check(first.screen.title.trim() === 'Welcome' && first.screen.subtitle.trim() === first.name, 'it goes on for somebody who changes the server meanwhile', JSON.stringify([first.screen.title, first.screen.subtitle]));
+  await consoleCommand(proxy, 'velocityconduit reload', 2500);
+  check(!first.screen.title.trim() && away.screen.chat.every((one) => one[1] !== 'am done'), 'and ends, whatever is reloaded meanwhile', first.screen.title);
+
+  // ---- made in Weditor: played while it is made, saved, and then it is what the command plays
+  const browser = await chromium.launch();
+  try {
+    const from = proxy.mark();
+    proxy.send('velocityconduit weditor');
+    const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+    if (!link) throw new Error('the console gave no link to Weditor');
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en' })).newPage();
+    const faults = [];
+    page.on('pageerror', (e) => faults.push(String(e)));
+    page.setDefaultTimeout(15000);
+    await page.goto(link[1]);
+    await page.waitForSelector('#overview-host .ov-tiles');
+    await page.evaluate(() => { navShowDefinitions('commands', 'amhello'); loadList(); });
+    await page.click('#action-block-1 .block-open');
+    await page.waitForSelector('#anim-overlay');
+    check(await page.locator('#anim-overlay .anim-line-name:not(.is-add)').count() === 4, 'Weditor opens the four that play together as one');
+    away.screen.forget();
+    await page.click('#anim-live');
+    await page.click(`.show-person[title="${away.name}"]`);
+    await waitUntil(() => away.screen.title.trim() === 'Welcome', 5000);
+    check(away.screen.title.trim() === 'Welcome' && away.screen.subtitle.trim() === away.name && !first.screen.title.trim(), 'the chosen player sees it while it is made, and nobody else does', JSON.stringify([away.screen.title, away.screen.subtitle, first.screen.title]));
+    await page.click('#anim-tab-text');
+    await page.fill('#anim-text', '<aqua>Made here');
+    await waitUntil(() => away.screen.title.trim() === 'Made here', 8000);
+    check(away.screen.title.trim() === 'Made here', 'a change is seen in the game a moment later', away.screen.title);
+    await page.screenshot({ path: path.join(RUN, 'weditor-animation.png') });
+    await page.click('#anim-live');
+    await waitUntil(() => !away.screen.title.trim() && !away.screen.bar(), 5000);
+    check(!away.screen.title.trim() && !away.screen.actionbar.trim() && !away.screen.bar(), 'a second press takes it all away');
+    await page.click('#anim-done');
+    await page.waitForSelector('#anim-overlay', { state: 'detached' });
+    await page.click('.draft-save:not([disabled])');
+    await waitUntil(() => /Made here/.test(fs.readFileSync(file, 'utf8')), 15000);
+    const saved = fs.readFileSync(file, 'utf8');
+    const read = (text) => JSON.stringify(require('./example-yaml.cjs').parseExampleYaml(text)); // the way a list is set in and quoted is the library's
+    check(read(saved) === read(ANIMATION_COMMANDS.replace('<gold>Welcome', '<aqua>Made here')), 'only the changed words are changed in the file', saved.slice(0, 900));
+    await sleep(1500);
+    away.screen.forget();
+    away.bot.chat('/amhello');
+    await waitUntil(() => away.screen.title.trim() === 'Made here', 5000);
+    check(away.screen.title.trim() === 'Made here', 'and the command plays what was made', JSON.stringify(away.screen.said('title')));
+    check(!faults.length, 'no script errors', faults.join('; '));
+  } finally {
+    await browser.close();
+  }
+  await proxy.stop('end');
+  const wrong = linesAbout(proxy.text, /(WARN|ERROR|Exception)/).split('\n').filter((line) => line.trim() && !/velocity\.toml|offline|online-mode|unsafe|WARNING: |native/i.test(line)).join('\n');
+  check(!wrong, 'the log is quiet, also about those who left in the middle and a proxy that stops while one plays', wrong);
 }
 
 // ---- scenario: a backend that stops (M40e) -----------------------------------------------------------------------------
@@ -1900,9 +2160,22 @@ const PICTURE_WELCOME = `triggers:
   first-welcome:
     on: first_join
     actions:
-      - type: title
-        title: "<gold>Welcome to Oakvale"
-        subtitle: "<gray>Good to have you, %player_name%"
+      - type: animation
+        show: title
+        text: "<gold><b>OAKVALE</b></gold>"
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 3900ms
+        wait: false
+      - type: animation
+        show: subtitle
+        text: "<gray>Good to have you, <white>%player_name%</white>!"
+        in: typewriter
+        in-time: 900ms
+        after: 600ms
+        stay: 3s
+        wait: false
       - type: sound
         sound: ui.toast.in
       - delay: 3s
@@ -2022,6 +2295,18 @@ async function picturesScenario(plugin, procs) {
       await open(page, 'vip-greeting');
       await page.click('#detail-tab-runs');
       await page.waitForSelector('.history-list');
+    });
+    await shoot('weditor-animation', { width: 1280, height: 720 }, async (page) => {
+      await open(page, 'first-welcome');
+      // the same moments as a GIF, which the page makes itself out of what it draws: what a new player sees
+      await page.click('#definition-show');
+      await page.waitForSelector('#show-overlay .game-canvas');
+      const [saved] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#show-overlay button[aria-label="Save it as a GIF"]')]);
+      await saved.saveAs(path.join(out, 'first-welcome.gif'));
+      await page.click('#show-overlay .ps-close');
+      await page.emulateMedia({ reducedMotion: 'reduce' }); // so that the screen stands at the moment when all is there
+      await page.locator('#action-editor li.block .block-open').first().click();
+      await page.waitForSelector('#anim-overlay .game-canvas');
     });
     await shoot('weditor-review', { width: 1280, height: 720 }, async (page) => {
       await open(page, 'vip-greeting');
@@ -2204,7 +2489,7 @@ function crowdPlayer(username) {
   const { createClient } = require('minecraft-protocol');
   const { simplify } = require('prismarine-nbt');
   const words = (part) => (typeof part === 'string' ? part : Array.isArray(part) ? part.map(words).join('') : (part.text || part[''] || '') + words(part.extra || ''));
-  const player = { username, joined: false, gone: '', heard: {}, mistaken: 0 };
+  const player = { username, joined: false, gone: '', heard: {}, mistaken: 0, titles: 0 };
   const client = createClient({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version: BOT_VERSION, hideErrors: true });
   client.on('login', () => { player.joined = true; });
   client.on('system_chat', (packet) => {
@@ -2213,12 +2498,34 @@ function crowdPlayer(username) {
     if (line[2] !== username) player.mistaken++;
     (player.heard[line[1]] = player.heard[line[1]] || []).push(Date.now());
   });
+  client.on('set_title_text', () => { player.titles++; });
   const gone = (why) => { player.gone = player.gone || why; };
   for (const packet of ['disconnect', 'kick_disconnect']) client.on(packet, (p) => gone(JSON.stringify(p.reason)));
   client.on('error', (e) => gone(String(e && e.message || e)));
   client.on('end', (why) => gone(String(why || 'closed')));
   player.leave = () => client.end('leaving');
   return player;
+}
+
+/** Players in a program of their own, because one alone cannot read all that many hundreds are sent. Both answer with how each of them is. */
+function crowdGroup(procs) {
+  const child = fork(__filename, [GROUP], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+  const ask = (message) => new Promise((resolve) => { child.once('message', resolve); child.send(message); });
+  procs.push({ stop: async () => child.kill() });
+  return { join: (names) => ask({ names }), players: () => ask({ names: [] }) };
+}
+
+function crowdGroupRuns() {
+  const players = [];
+  process.on('disconnect', () => process.exit());
+  process.on('message', async ({ names }) => {
+    for (const name of names) {
+      players.push(crowdPlayer(name));
+      if (players.length % 50 === 0) await sleep(50); // Windows refuses more than 200 that knock in the same moment
+    }
+    if (names.length) await waitUntil(() => players.every((one) => one.joined || one.gone), 60000);
+    process.send(players.map(({ joined, gone, titles }) => ({ joined, gone, titles })));
+  });
 }
 
 async function crowdScenario(plugin, procs) {
@@ -2378,9 +2685,78 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
   }
 }
 
+// ---- scenario: an animation for everyone (M41) ---------------------------------------------------------------------------
+
+/** Each reload of the proxy plays it for all: 23 seconds of a title that is typed and then stands still, or that never does. */
+const AUDIENCE_TRIGGERS = (look) => `triggers:
+  audience:
+    on: proxy_reload
+    actions:
+      - type: animation
+        show: title
+        text: "GOOD EVENING, EVERYONE"
+        in: ${look === 'still' ? 'typewriter' : 'none'}
+        while: ${look === 'still' ? 'none' : 'colors'}
+        stay: 23s
+        out: none
+`;
+
+async function audienceScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT });
+  const probe = costProbeJar(path.join(PROXY, 'velocity.jar'));
+  fs.copyFileSync(probe, path.join(PROXY, 'plugins', path.basename(probe)));
+  const file = path.join(DATA, 'triggers', 'audience.yml');
+  fs.writeFileSync(file, AUDIENCE_TRIGGERS('still'));
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby', -1));
+  const proxy = startProxy('proxy-audience.log', '512M');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const groups = [];
+  for (let from = 0; from < CROWD; from += 250) {
+    groups.push(crowdGroup(procs));
+    await groups[groups.length - 1].join(Array.from({ length: Math.min(250, CROWD - from) }, (_, at) => `${BOT.slice(0, 8)}_${from + at}`));
+  }
+  const everybody = async () => (await Promise.all(groups.map((group) => group.players()))).flat();
+  const allOn = async (name) => {
+    const players = await everybody();
+    check(players.filter((one) => one.joined && !one.gone).length === CROWD, name, (players.find((one) => one.gone) || {}).gone);
+  };
+  await allOn(`all ${CROWD} are on`);
+  await sleep(5000);
+  const SECONDS = 15;
+  const quiet = await cpuDuring(proxy, SECONDS);
+  for (const look of ['still', 'colours', 'colours']) { // twice: Java has compiled what it needs by then
+    fs.writeFileSync(file, AUDIENCE_TRIGGERS(look));
+    await consoleCommand(proxy, 'velocityconduit reload');
+    proxy.send('velocity reload');
+    await sleep(4000);
+    const before = await everybody(), at = Date.now();
+    const cpu = await cpuDuring(proxy, SECONDS);
+    const after = await everybody(), took = (Date.now() - at) / 1000;
+    const during = after.map((one, i) => (one.titles - before[i].titles) / took);
+    const least = Math.min(...during), most = Math.max(...during), many = during.reduce((sum, one) => sum + one, 0);
+    const all = CROWD <= 300;
+    const right = look === 'still' ? least >= 0.1 && most <= 1 : most <= 21.5 && (all ? least >= 18 : most - least <= 1);
+    check(right, `${look}: each of the ${CROWD} gets ${look === 'still' ? 'the text again only so that it stays' : all ? 'all 20 moments of a second' : 'as many moments as the others'}`,
+      `${least.toFixed(1)} to ${most.toFixed(1)} a second`);
+    const cores = (cpu - quiet) / SECONDS / 1000;
+    console.log(`COST ${look}, for ${CROWD} players: ${(cores * 100).toFixed(1)} % of one core, ${(cores * 100 / os.cpus().length).toFixed(1)} % of all ${os.cpus().length}`
+      + ` (${cpu} ms of CPU in ${SECONDS} seconds, ${quiet} ms with nothing playing), ${many.toFixed(0)} titles a second, ${(cores * 1e6 / many).toFixed(0)} µs for each`);
+    await sleep(6000);
+  }
+  await allOn('and all of them stayed');
+  const memory = await askProbe(proxy, 'memory');
+  console.log(`COST ${memory.heapKb} KB of memory in use afterwards`);
+  const errors = proxy.text.slice(proxy.text.search(DONE)).split('\n')
+    .filter((line) => /Exception|\bERROR\b|\bat com\.bachcter|^\[\S+ WARN\]/.test(line) && !/in offline mode|forwarding is disabled/.test(line)); // Velocity's own, at every reload
+  check(!errors.length, 'nothing to complain about in the log', errors.slice(0, 3).join(' | '));
+}
+
 // ---- the run ------------------------------------------------------------------------------------------------------------
 
 (async () => {
+  if (SCENARIO === GROUP) return crowdGroupRuns();
   const procs = [];
   try {
     const plugin = pluginJar();
@@ -2420,6 +2796,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
       await overviewScenario(plugin, procs);
     } else if (SCENARIO === 'show') {
       await showScenario(plugin, procs);
+    } else if (SCENARIO === 'animation') {
+      await animationScenario(plugin, procs);
     } else if (SCENARIO === 'stop') {
       await stopScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
@@ -2428,6 +2806,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
       await costScenario(plugin, procs);
     } else if (SCENARIO === 'crowd') {
       await crowdScenario(plugin, procs);
+    } else if (SCENARIO === 'audience') {
+      await audienceScenario(plugin, procs);
     } else {
       await exampleScenario(plugin, procs);
     }

@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.triggers;
 
+import com.bachcter.velocityconduit.animation.Animations;
 import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerResourcePackStatusEvent;
 import com.velocitypowered.api.event.player.PlayerSettingsChangedEvent;
+import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
@@ -20,7 +22,7 @@ import net.kyori.adventure.text.TranslatableComponent;
 
 /**
  * The only place that touches Velocity events; it just forwards to {@link TriggerManager}, which holds the logic.
- * Neither event delays the player: ServerPostConnectEvent fires after the connection, and the work is light. Only a player
+ * No event delays the player: ServerPostConnectEvent fires after the connection, and the work is light. Only a player
  * whose server is gone waits, while the proxy asks which server they can go to.
  */
 public final class TriggerListener {
@@ -30,10 +32,17 @@ public final class TriggerListener {
       this.manager = manager;
    }
 
+   /** Velocity tells the player's game about the new server when everybody has heard this. */
+   @Subscribe
+   public void onServerConnected(ServerConnectedEvent event) {
+      Animations.all().goes(event.getPlayer());
+   }
+
    @Subscribe
    public void onServerPostConnect(ServerPostConnectEvent event) {
       // previous server == null means the player just joined the proxy; otherwise they switched servers
       RegisteredServer previous = event.getPreviousServer();
+      Animations.all().arrived(event.getPlayer());
       this.manager.connected(event.getPlayer(), previous == null ? null : previous.getServerInfo().getName());
    }
 

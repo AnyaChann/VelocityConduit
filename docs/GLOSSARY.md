@@ -37,6 +37,8 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | More options | Tuỳ chọn khác | the last card of a definition's page: the optional parts that are empty. One of them is a part, *phần* | advanced settings, cài đặt nâng cao |
 | tag; & code | thẻ; mã & | the two ways to write a colour in a text: `<gold>`, `&6`. The text tools write tags | MiniMessage tag, legacy code (only in *Message formats*) |
 | Show me | Xem trong game | plays what can be seen of a definition for one player; `editor play` in chat. It is not a dry run, which only tells | |
+| animation | hoạt ảnh | the action `animation`: a text that moves. Its parts are *Appears*, *Stays*, *Leaves* (*Xuất hiện*, *Đang hiện*, *Biến mất*) | |
+| example | mẫu | a finished animation in the creator, to begin with. In a file or the Wiki it is a *ví dụ* | |
 | Overview | Tổng quan | Weditor's first page. The Wiki's first page is *First steps* (*Những bước đầu tiên*) | dashboard, bảng điều khiển |
 | start page | trang bắt đầu | *What do you want to do?*, on the Overview of a new server and beside the list while nothing is open. A word for the documents; the page itself only asks | welcome page |
 | check-up | kiểm tra | `/vc check`; in Weditor what it finds is on the Overview | |

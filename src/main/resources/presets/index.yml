@@ -5,10 +5,12 @@ commands:
   - link
   - rules
   - staff-alert
+  - headline
   - staff-chat
   - private-message
 welcome:
   - first-join
+  - welcome-back
   - after-login
   - journey
 daily:
@@ -16,6 +18,7 @@ daily:
   - switch-notice
   - server-reminder
   - announcement
+  - countdown
   - visit-reward
 upkeep:
   - restart

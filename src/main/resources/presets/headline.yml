@@ -1,0 +1,41 @@
+preset:
+  format: 1
+  name: Big announcement
+  description: Staff type one line. Everyone online sees it in big letters, and in chat to read again.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    heading:
+      type: text
+      label: Big letters above it
+      default: Attention
+
+commands:
+  headline:
+    type: sequence
+    command: /headline [message:greedy_string]
+    permission: ${permission}
+    actions:
+      - type: animation
+        to: everyone
+        show: title
+        text: <gold><b>${heading}</b>
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 5900ms
+        wait: false
+      - type: animation
+        to: everyone
+        show: subtitle
+        text: <white>%message%
+        in: typewriter
+        in-time: 1500ms
+        in-sound: block.note_block.hat
+        after: 600ms
+        stay: 4400ms
+        wait: false
+      - type: broadcast
+        message: <gold><b>${heading}</b></gold> <white>%message%

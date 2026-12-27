@@ -46,6 +46,30 @@ function textApply(field, got) {
   field.setSelectionRange(got.a, got.b);
 }
 
+// Signs that every player's game can show, drawn as the game shows them: what they are called stands under ui.text.signs.
+var TEXT_SIGNS = [["★", "star"], ["☆", "hollowStar"], ["✔", "tick"], ["✘", "cross"], ["❤", "heart"], ["♦", "diamond"], ["●", "dot"], ["■", "square"],
+  ["⚔", "swords"], ["☠", "skull"], ["⛏", "pickaxe"], ["⚡", "lightning"], ["☀", "sun"], ["☽", "moon"], ["❄", "snow"], ["⚑", "flag"],
+  ["⌛", "hourglass"], ["♪", "note"], ["✉", "letter"], ["⚠", "warning"], ["✦", "sparkle"], ["✿", "flower"], ["✈", "plane"], ["▶", "play"],
+  ["«", "leftQuote"], ["»", "rightQuote"], ["←", "leftArrow"], ["→", "rightArrow"], ["•", "smallDot"], ["│", "line"], ["➜", "heavyArrow"], ["☁", "cloud"]];
+function textSigns(pick) {
+  var box = el("div", { class: "text-signs", role: "group", "aria-label": t("ui.text.sign") });
+  TEXT_SIGNS.forEach(function (one, at) {
+    var dpr = window.devicePixelRatio || 1, unit = Math.max(1, Math.round(2 * dpr)), canvas = el("canvas", { "aria-hidden": "true" }), pen = canvas.getContext("2d"), words = t("ui.text.signs." + one[1]), wide = GameScreen.wide(one[0]) - 1;
+    canvas.width = canvas.height = 10 * unit; canvas.style.width = canvas.style.height = 10 * unit / dpr + "px";
+    pen.scale(unit, unit);
+    GameScreen.write(pen, [{ c: one[0], x: 0, color: "#ffffff" }], (9 - wide) >> 1, 1, 1);
+    box.appendChild(el("button", { type: "button", class: "text-sign", title: words, "aria-label": words, "data-sign": one[0], tabindex: at ? "-1" : "0", onclick: function () { pick(one[0]); } }, [canvas]));
+  });
+  box.addEventListener("keydown", function (event) {
+    var by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8 }[event.key], all = Array.prototype.slice.call(box.children), to = all[all.indexOf(document.activeElement) + by];
+    if (!by) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!to) return;
+    document.activeElement.tabIndex = -1; to.tabIndex = 0; to.focus();
+  });
+  return box;
+}
+
 // place(): what the text can say about the run it belongs to: {player: whether there is one, own: [{id, typed}] in the order
 // they are shown, run: whether a trigger's own values belong here}.
 function textTools(field, place) {
@@ -194,10 +218,11 @@ function textTools(field, place) {
   function inserts(button) {
     var find = el("input", { type: "search", id: "text-insert-find", placeholder: t("ui.text.find"), "aria-label": t("ui.text.find"), autocomplete: "off", maxlength: "40" });
     var list = el("div", { class: "text-values" }), groups = null;
-    function rows() { return Array.prototype.slice.call(list.querySelectorAll("button")); }
+    function rows() { return Array.prototype.slice.call(list.querySelectorAll(".text-choice")); }
     function draw() {
       var typed = foldText(find.value.trim());
       list.textContent = "";
+      if (!typed) { list.appendChild(el("strong", { text: t("ui.text.sign") })); list.appendChild(textSigns(function (sign) { choose(function (text, a, b) { return textInsert(text, a, b, sign); }); })); }
       groups.forEach(function (group) {
         var found = group.values.filter(function (one) { return foldText(one.label + " " + one.token).indexOf(typed) >= 0; });
         if (!found.length) return;
@@ -297,10 +322,11 @@ function textPlaceHere(slot) {
   var events = (trigger.events || referenceNameList(values.on)).map(function (id) { return (reference.events || []).filter(function (one) { return one.id === id; })[0]; }).filter(Boolean);
   var contexts = Object.create(null);
   events.forEach(function (event) { contexts[event.id] = event.context; });
-  // what only one of several events fills is empty when another one starts the trigger
+  // what only one of several events fills (`some`) is empty when another one starts the trigger
+  var some = [].concat.apply([], events.map(function (event) { return event.provides || []; }));
   var own = events.length ? (events[0].provides || []).filter(function (id) { return events.every(function (event) { return (event.provides || []).indexOf(id) >= 0; }); }) : [];
   if (slot && slot !== "actions") own = (reference.values || []).filter(function (value) { return value.group === "failure"; }).map(function (value) { return value.id; }).concat(own);
-  return { player: triggerExecutionContext(Object.keys(contexts), trigger.scope || values.scope || "", contexts) === "player", own: own.map(function (id) { return { id: id }; }), run: true };
+  return { player: triggerExecutionContext(Object.keys(contexts), trigger.scope || values.scope || "", contexts) === "player", own: own.map(function (id) { return { id: id }; }), some: some, run: true };
 }
 
 function textValues(reference, place) {

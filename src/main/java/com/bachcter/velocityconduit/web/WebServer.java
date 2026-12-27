@@ -1574,6 +1574,12 @@ public final class WebServer {
          return;
       }
 
+      if (path.equals(ShowRoutes.TRY)) {
+         this.requireMethod(exchange, method, "POST");
+         this.showRoutes.tryOut(exchange, actor);
+         return;
+      }
+
       if (path.equals("/api/reference")) {
          this.requireMethod(exchange, method, "GET");
          this.handleReference(exchange, actor);

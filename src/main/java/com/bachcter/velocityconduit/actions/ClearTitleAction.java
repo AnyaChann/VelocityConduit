@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.actions;
 
+import com.bachcter.velocityconduit.animation.Animations;
+import com.bachcter.velocityconduit.animation.LineSettings.Place;
 import com.velocitypowered.api.proxy.Player;
 
 /**
@@ -24,6 +26,7 @@ public final class ClearTitleAction implements VisibleAction {
          return;
       }
 
+      Animations.all().plain(player, Place.TITLE, 0L);
       if (this.reset) {
          player.resetTitle();
       } else {

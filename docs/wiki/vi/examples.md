@@ -52,6 +52,58 @@ commands:
         duration: 8s
 ```
 
+## Một tiêu đề chuyển động
+
+Một trigger [first_join](trigger-events#first-join) có tiêu đề mở ra từ giữa và lấp lánh, trong lúc lời chào tự gõ ở dòng phụ. Dòng đầu ghi `wait: false` nên cả hai chạy cùng lúc; xem [Hoạt ảnh](animations#nhieu-dong-cung-luc).
+
+```yaml
+triggers:
+  big-welcome:
+    on: first_join
+    actions:
+      - type: animation
+        show: title
+        text: "<gold><b>MẠNG CỦA TÔI</b></gold>"
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 3900ms
+        wait: false
+      - type: animation
+        show: subtitle
+        text: "<gray>Chào mừng <white>%player_name%</white>!"
+        in: typewriter
+        in-time: 900ms
+        after: 600ms
+        stay: 3s
+```
+
+## Đếm ngược cho mọi người
+
+Lúc 19:55, một thanh boss đếm ngược năm phút và vơi dần. Sau đó một tiêu đề hiện cho mọi người đang online. [Hoạt ảnh](action-types#animation) trong trigger chạy theo [giờ đã định](trigger-events#schedule) luôn dành cho mọi người.
+
+```yaml
+triggers:
+  tournament:
+    on: schedule
+    at: "19:55"
+    actions:
+      - type: animation
+        show: bossbar
+        text: "<yellow>Giải đấu bắt đầu sau <b><count></b>"
+        color: yellow
+        progress: drain
+        in: none
+        stay: 5m
+        out: none
+      - type: animation
+        show: title
+        text: "<gold><b>GIẢI ĐẤU</b></gold>"
+        in: unfold
+        while: shine
+        stay: 4s
+```
+
 ## Một lệnh cho nhân viên, chạy hai lệnh khác
 
 Lệnh kiểu [console_command](command-types#console-command) chạy các bước theo thứ tự: bước đầu do console chạy trên proxy, bước sau do chính người chơi chạy trên server của họ. Bước của console có toàn quyền, nên hãy đặt một quyền chỉ nhân viên mới có.

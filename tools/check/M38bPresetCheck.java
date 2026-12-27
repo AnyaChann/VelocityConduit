@@ -391,7 +391,7 @@ public class M38bPresetCheck {
    private static void bundled() throws Exception {
       Env env = new Env(null, null);
       List<PresetService.Preset> english = env.presets.list("en");
-      check(english.size() == 25 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 25 presets");
+      check(english.size() == 28 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 28 presets");
       for (String language : List.of("en", "vi")) {
          for (PresetService.Preset preset : env.presets.list(language)) {
             PresetService.Result result = env.presets.preview(ADMIN, use(preset, preset.base(), Map.of()));

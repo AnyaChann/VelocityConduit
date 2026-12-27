@@ -475,7 +475,7 @@ public class M8dCheck {
          """);
       EditorBrowser browser2 = browser(dir2, service(dir2));
       EditorBrowser.ActionList proxyHandler = (EditorBrowser.ActionList)browser2.actionList(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error");
-      check(proxyHandler.types().equals(List.of("broadcast", "console_command", "delay")), "a proxy-wide trigger's handler offers only the player-less actions");
+      check(proxyHandler.types().equals(List.of("broadcast", "animation", "console_command", "delay")), "a proxy-wide trigger's handler offers only the player-less actions");
       check(refusal(() -> browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "message", Map.of("message", "x"))).contains("not a valid action type here"),
          "a player-only action is refused in a proxy-wide handler");
       check(browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "console_command", Map.of("command", "say failed")).validation().ok(), "a player-less action is accepted");

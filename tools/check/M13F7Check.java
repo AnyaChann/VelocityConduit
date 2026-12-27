@@ -110,6 +110,11 @@ public class M13F7Check {
          entry.put("header", "H");
       }
 
+      // M41: an animation needs a text, or frames instead of it.
+      if (type.id().equals("animation")) {
+         entry.put("text", "T");
+      }
+
       // M17F.3: run_random draws from at least two triggers.
       if (type.id().equals("run_random")) {
          entry.put("triggers", List.of("a", "b"));

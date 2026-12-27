@@ -368,6 +368,9 @@ wiki:
     examples:
       title: "Ví dụ chi tiết"
       summary: "Cấu hình mẫu đầy đủ có chú thích."
+    animations:
+      title: "Hoạt ảnh"
+      summary: "Chữ chuyển động: làm trên màn hình game, nhiều dòng cùng lúc, đếm ngược, và ai thấy."
 
 configs:
   field:
@@ -762,6 +765,7 @@ chat:
       deleteHover: "Xoá hành động này"
       downHover: "Chuyển hành động này xuống"
       editHover: "Mở hành động này để sửa các trường"
+      emptyLabel: "Chưa đặt:"
       fieldsHint: "Trường: key=value; đặt khoảng trắng trong dấu nháy (message=\"Welcome to our server\") hoặc thoát chúng (message=Welcome\\ to\\ our\\ server); danh sách là key=[a, \"b c\"]. Chưa lưu gì cho tới khi bạn xác nhận."
       heading: "Hành động của '{name}' ({count} mục)"
       itemHeading: "Hành động {number} của '{name}' ({type})"
@@ -1609,6 +1613,14 @@ diag:
     randomWeight: "run_random: trọng số '{value}' phải là số nguyên từ 1 đến 1000"
     randomWeightCount: "run_random có {weights} trọng số cho {targets} trigger; hãy ghi mỗi trigger một trọng số, hoặc không ghi"
     randomDuplicate: "run_random ghi cùng một trigger hai lần; hãy cho nó trọng số cao hơn"
+  animation:
+    needsText: "hoạt ảnh cần 'text' là chữ sẽ chuyển động, hoặc 'frames' là các khung vẽ tay"
+    nobodyInParticular: "trigger này không chạy cho riêng ai, nên sẽ không ai thấy hoạt ảnh có 'to: {to}'; hãy ghi 'to: everyone' hoặc bỏ 'to'"
+    noEffect: "không làm hoạt ảnh này khác đi: {keys}"
+    flashes: "'cycle' dưới {least} nháy hơn ba lần mỗi giây, có thể gây hại cho người nhạy cảm với ánh sáng nháy"
+    colour: "màu '{value}' trong 'colors' không hợp lệ (ghi #ff7a18, hoặc một tên như gold)"
+    times: "'times' phải là số nguyên từ 1 đến 999999, không phải '{value}'"
+    progress: "'progress' phải là số từ 0.0 đến 1.0, drain hoặc fill, không phải '{value}'"
   webConfig:
     editorWebSectionWebEditor: "'editor.web' phải là một section; trình chỉnh sửa web giữ các giá trị mặc định an toàn"
     editorWebPublicBaseUrl: "'editor.web.public-base-url' '{value}' phải là URL tuyệt đối không có đường dẫn (ví dụ https://mc.example.com); dùng giá trị mặc định"
@@ -2481,6 +2493,29 @@ ui:
     scope: "Chạy cho"
     on_failure: "Khi thất bại"
     on_error: "Khi có lỗi"
+    after: "Bắt đầu sau"
+    colors: "Các màu"
+    count_sound: "Tiếng mỗi giây"
+    cursor: "Con trỏ"
+    cycle: "Một vòng"
+    end: "Hết giờ hiện"
+    frames: "Khung hình"
+    from: "Đi từ"
+    if_busy: "Khi chỗ đó đang bận"
+    in: "Cách xuất hiện"
+    in_sound: "Tiếng mỗi chữ"
+    in_time: "Xuất hiện trong"
+    out: "Cách biến mất"
+    out_time: "Biến mất trong"
+    show: "Hiện ở"
+    speed: "Mỗi khung kéo dài"
+    still: "Giữ dòng chữ đứng yên"
+    text: "Chữ"
+    times: "Số lần chạy"
+    to: "Ai thấy"
+    track: "Đường chấm hai bên"
+    wait: "Hành động sau chờ"
+    while: "Khi đang hiện"
   renderDetail:
     hotEnableDisableSaves: "Bật/Tắt: lưu ngay kèm kiểm tra, sao lưu và tải lại. Nếu có hành động console hoặc backend thì cần xác nhận trong console trước."
     enabled: "Bật"
@@ -3349,31 +3384,224 @@ ui:
     done: "Xong"
   show:
     button: "Xem trong game"
-    title: "Phát cho riêng bạn. Người khác không thấy."
-    seeNow: "Muốn xem trước? Bấm Xem trong game, chỉ mình bạn thấy."
+    title: "Xem trên màn hình game ngay ở đây, và trong game cho riêng bạn."
+    seeNow: "Muốn xem trước? Bấm Xem trong game: phát trên màn hình game ở đây, và trong game cho riêng bạn."
     who: "Ai sẽ xem?"
     whoHint: "Bạn đăng nhập từ console, nên hãy chọn một người đang online."
     find: "Gõ tên để tìm"
     more: "Còn {count} người nữa"
     noneFound: "Không có ai tên như vậy."
-    nobody: "Hãy vào network của bạn trước, rồi bấm lại."
+    nobody: "Chưa có ai trong game. Vào mạng của bạn để xem thật."
     playing: "Đang phát cho {name}"
     playingYou: "Đang phát cho bạn"
     played: "Đã phát cho {name}"
     playedYou: "Đã phát cho bạn"
     stopped: "Đã dừng"
     nothing: "Cái này không có gì để xem."
-    leftOut: "Bỏ qua, vì sẽ xảy ra thật:"
+    leftOut: "Không xem được"
+    leftOutWhy: "Những việc này sẽ xảy ra thật, nên bản xem thử không làm."
     drafted: "Gồm cả những thay đổi chưa lưu."
     examples: "{list} thay cho giá trị chỉ có khi chạy thật."
     stop: "Dừng"
     again: "Phát lại"
-    close: "Đóng"
-    part: "Xem cái nào?"
+    part: "Phần nào"
     really: "(thật ra là {time})"
-    broadcast: "Tin cho mọi người, lần này chỉ bạn thấy"
-    broadcastOther: "Tin cho mọi người, lần này chỉ {name} thấy"
     wait: "Chờ {time}"
+    steps: "Các bước"
+    playsYou: "Đang phát cho bạn trong game. Người khác không thấy."
+    plays: "Đang phát cho {name} trong game. Người khác không thấy."
+    youAreIn: "Bạn đang ở trong game."
+    toOne: "Phát thật cho một người đang chơi. Chỉ người đó thấy."
+    choose: "Chọn người chơi"
+    chooseOther: "Người khác"
+    toMe: "Phát cho tôi"
+    toThis: "Phát cho {name}"
+    inGame: "Trong game"
+    window: "Màn hình mô phỏng theo cửa sổ mặc định của Minecraft. Người chơi đổi cỡ giao diện sẽ thấy chữ to hoặc nhỏ hơn."
+    minute: "Khi xem thử, hoạt ảnh dừng sau một phút."
+  animation:
+    countdown: "Đếm ngược"
+    move: "Thêm chuyển động"
+    moveTitle: "Mở chữ này trong trình tạo hoạt ảnh"
+    open: "Mở trình tạo hoạt ảnh"
+    none: "Không"
+    editTitle: "Sửa hoạt ảnh"
+    newTitle: "Tạo hoạt ảnh"
+    surpriseTitle: "Thử một kiểu khác cho chữ này"
+    surprise: "Ngẫu nhiên"
+    undo: "Hoàn tác (Ctrl+Z)"
+    redo: "Làm lại (Ctrl+Y)"
+    tabs: "Chỉnh gì"
+    save: "Lưu hành động"
+    add: "Thêm hành động"
+    timeUp: "Hết giờ"
+    another: "Thêm chữ ở chỗ khác"
+    anotherWhere: "Thêm chữ cùng lúc ở"
+    liveTitle: "Mỗi lần sửa sẽ phát lại. Bấm để dừng."
+    less: "Bớt"
+    more: "Thêm"
+    place: "Hiện ở"
+    after: "Bắt đầu sau"
+    plays: "Chạy"
+    waits: "Hành động sau chờ đến khi hết"
+    busy: "Khi chỗ đó đang bận"
+    remove: "Bỏ dòng này"
+    linesHint: "Xuống dòng để hiện nhiều câu lần lượt."
+    left: "Bên trái"
+    right: "Bên phải"
+    track: "Đường chấm hai bên"
+    colours: "Màu"
+    colourLess: "Bớt một màu"
+    colourMore: "Thêm một màu"
+    coloursOwn: "Tự chọn"
+    seconds: "{n} giây"
+    together: "cùng lúc với bước trên"
+    sameTime: "cùng lúc, {line}"
+    colourNo: "Màu {n}"
+    sound:
+      hat: "Gõ phím"
+      click: "Nút bấm"
+      bit: "Điện tử"
+      pling: "Nốt cao"
+      bass: "Nốt trầm"
+      bell: "Chuông"
+      orb: "Kinh nghiệm"
+    discard:
+      edited: "Bỏ các thay đổi?"
+      new: "Bỏ hoạt ảnh này?"
+      message: "Bạn chưa lưu. Đóng lại sẽ mất những gì vừa làm."
+      yes: "Bỏ"
+      no: "Làm tiếp"
+    note:
+      empty: "Chưa có chữ để hiện."
+      wide: "Chữ dài hơn cửa sổ mặc định của game."
+      longName: "Người chơi có tên 16 chữ sẽ thấy chữ tràn mép."
+      pass: "Cho chữ chạy ngang"
+      move: "Chuyển xuống {place}"
+    tab:
+      examples: "Mẫu"
+      frames: "Khung hình"
+      whole: "Cả đoạn"
+      text: "Chữ"
+      in: "Xuất hiện"
+      while: "Đang hiện"
+      out: "Biến mất"
+    bar:
+      colour: "Màu thanh"
+      notches: "Vạch chia"
+      length: "Thanh"
+      counts: "Theo số đếm"
+      full: "Đầy"
+      drain: "Vơi dần"
+      fill: "Đầy dần"
+    seen:
+      alone: "Trigger này không gắn với người chơi nào, nên mọi người đang online đều thấy."
+      label: "Ai thấy"
+      typed: "Người gõ lệnh"
+      player: "Người chơi này"
+      server: "Cả server của họ"
+      everyone: "Mọi người"
+      anybody: "để trống: ai cũng thấy"
+      only: "Chỉ ai có quyền"
+    frame:
+      draw: "Tự vẽ từng khung"
+      tooLong: "Đếm ngược dài hơn 5 phút thì không vẽ từng khung được."
+      add: "Thêm khung trống"
+      copy: "Nhân đôi khung"
+      up: "Đưa lên"
+      down: "Đưa xuống"
+      remove: "Xoá khung"
+      asText: "Dạng chữ"
+      lines: "Mỗi dòng một khung"
+      linesHint: "Mỗi dòng một khung. Thêm \"300ms | \" ở đầu dòng nếu khung đó cần lâu hơn."
+      list: "Các khung"
+      time: "Khung này kéo dài"
+      text: "Chữ của khung"
+      speed: "Mỗi khung kéo dài"
+      still: "Giữ dòng chữ đứng yên"
+      ready: "Dùng kiểu có sẵn"
+      no: "Khung {n}"
+    token:
+      count: "số giây còn lại"
+      bar: "thanh vơi dần"
+    in:
+      time: "Xuất hiện trong"
+      cursor: "Con trỏ"
+      soundWord: "Tiếng mỗi từ"
+      sound: "Tiếng"
+      soundLetter: "Tiếng mỗi chữ"
+      label: "Cách xuất hiện"
+      from: "Đi từ"
+    out:
+      to: "Đi sang"
+      time: "Biến mất trong"
+      label: "Cách biến mất"
+    look:
+      light: "Màu ánh sáng"
+      second: "Màu thứ hai"
+      alternates: "Xen kẽ với"
+      hidden: "Ẩn chữ"
+      colour: "Màu khác"
+      flashes: "Nháy quá 3 lần mỗi giây có thể làm người nhạy với ánh sáng khó chịu."
+      label: "Làm gì khi đang hiện"
+    cycle:
+      shine: "Lướt lại sau mỗi"
+      colors: "Một vòng màu"
+      sparkle: "Mỗi chữ loé lại sau"
+      pulse: "Một nhịp"
+      blink: "Một lần nháy"
+      lights: "Một lần đổi"
+      glitch: "Nhiễu lại sau mỗi"
+    stay:
+      counts: "Đếm từ"
+      time: "Giữ trong"
+      countDown: "Đếm ngược"
+      end: "Hết giờ hiện"
+      sound: "Tiếng mỗi giây"
+    frames:
+      one: "{count} khung"
+      other: "{count} khung"
+    times:
+      one: "{count} lần"
+      other: "{count} lần"
+    seenBy:
+      everyone: "mọi người"
+      server: "cả server"
+    examples:
+      group: "Dùng để"
+      all: "Tất cả ({count})"
+      choose: "Chọn một mẫu, rồi thay chữ của bạn."
+      keep: "Chọn một mẫu. Chữ của bạn được giữ nguyên."
+    blend:
+      rainbow: "Cầu vồng"
+      gold: "Vàng kim"
+      fire: "Lửa"
+      sunset: "Hoàng hôn"
+      candy: "Kẹo"
+      sea: "Biển"
+      forest: "Rừng"
+      ice: "Băng"
+    barColour:
+      yellow: "Vàng"
+      green: "Xanh lá"
+      blue: "Xanh dương"
+      red: "Đỏ"
+      purple: "Tím"
+      pink: "Hồng"
+      white: "Trắng"
+  screen:
+    label: "Màn hình game mô phỏng"
+    at: "Thời điểm đang xem"
+    sound: "Tiếng mô phỏng"
+    gifBusy: "Đang tạo ảnh GIF. Bấm để dừng."
+    gifLong: "Ảnh GIF chỉ gồm phút đầu tiên."
+    gif: "Lưu thành ảnh GIF"
+    pause: "Dừng"
+    play: "Chạy"
+    light:
+      evening: "Nền: chiều tối"
+      day: "Nền: ban ngày"
+      night: "Nền: ban đêm"
   text:
     bar: "Công cụ viết chữ"
     colour: "Màu"
@@ -3433,6 +3661,40 @@ ui:
     codes: "Đoạn này dùng mã &. Các nút này cần thẻ thay cho mã."
     convert: "Đổi sang thẻ"
     tooLong: "Như vậy đoạn chữ sẽ dài hơn {max} ký tự."
+    sign: "Ký hiệu"
+    signs:
+      star: "Ngôi sao"
+      hollowStar: "Sao rỗng"
+      tick: "Dấu tích"
+      cross: "Dấu chéo"
+      heart: "Trái tim"
+      diamond: "Hình thoi"
+      dot: "Chấm tròn"
+      square: "Ô vuông"
+      swords: "Kiếm"
+      skull: "Đầu lâu"
+      pickaxe: "Cuốc"
+      lightning: "Tia sét"
+      sun: "Mặt trời"
+      moon: "Mặt trăng"
+      snow: "Bông tuyết"
+      flag: "Lá cờ"
+      hourglass: "Đồng hồ cát"
+      note: "Nốt nhạc"
+      letter: "Lá thư"
+      warning: "Cảnh báo"
+      sparkle: "Lấp lánh"
+      flower: "Bông hoa"
+      plane: "Máy bay"
+      play: "Phát"
+      leftQuote: "Ngoặc trái"
+      rightQuote: "Ngoặc phải"
+      leftArrow: "Mũi tên trái"
+      rightArrow: "Mũi tên phải"
+      smallDot: "Chấm nhỏ"
+      line: "Vạch đứng"
+      heavyArrow: "Mũi tên đậm"
+      cloud: "Đám mây"
   import:
     open: "Nhập YAML"
     title: "Nhập YAML"
@@ -4099,6 +4361,63 @@ registry:
         help: "0.0 đến 1.0 (mặc định 1.0)"
       duration:
         help: "thanh hiển thị bao lâu, ví dụ 8s"
+    animation:
+      text:
+        help: "chữ sẽ chuyển động; ghi nhiều dòng thì hiện lần lượt. Muốn đếm ngược, ghi count (số giây còn lại) hoặc bar (thanh vơi dần) trong dấu < và >"
+      show:
+        help: "chữ nằm ở đâu: actionbar (mặc định), title, subtitle hoặc bossbar"
+      in:
+        help: "chữ hiện ra thế nào: typewriter (mặc định), words, sweep, scatter, decode, unfold, gather, slide, fade hoặc none"
+      in-time:
+        help: "hiện ra trong bao lâu, ví dụ 800ms (mặc định: theo độ dài của chữ)"
+      in-sound:
+        help: "âm thanh cho mỗi chữ hoặc từ hiện ra, ví dụ block.note_block.hat"
+      cursor:
+        help: "ký hiệu đứng sau chữ đang gõ, ví dụ _"
+      while:
+        help: "chữ làm gì trong lúc đứng đó: none (mặc định), shine, colors, wave, sparkle, pulse, blink, lights, fill hoặc glitch"
+      cycle:
+        help: "một vòng của chuyển động đó mất bao lâu, ví dụ 2s"
+      colors:
+        help: "các màu của chuyển động đó, ví dụ gold, #ff7a18"
+      stay:
+        help: "chữ đứng bao lâu (mặc định 3s); với đếm ngược thì là đếm bao lâu"
+      end:
+        help: "hiện ra khi đếm ngược xong"
+      count-sound:
+        help: "âm thanh cho mỗi giây đếm ngược"
+      out:
+        help: "chữ biến mất thế nào: fade (mặc định), typewriter, words, sweep, scatter, decode, unfold, gather, slide hoặc none"
+      out-time:
+        help: "biến mất trong bao lâu, ví dụ 1s"
+      from:
+        help: "chữ trượt vào từ phía nào: right (mặc định) hoặc left"
+      track:
+        help: "dots: đường chữ trượt qua được đánh dấu bằng các chấm"
+      frames:
+        help: "vẽ tay thay cho chữ: mỗi dòng một khung, ghi \"300ms | chữ\" cho khung cần hiện lâu hơn"
+      speed:
+        help: "mỗi khung hiện bao lâu (mặc định 150ms)"
+      still:
+        help: "các khung rộng khác nhau vẫn bắt đầu ở cùng một chỗ (mặc định true)"
+      times:
+        help: "chạy bao nhiêu lần (mặc định 1)"
+      color:
+        help: "màu của thanh boss: yellow (mặc định), pink, blue, red, green, purple hoặc white"
+      overlay:
+        help: "progress hoặc notched_6, notched_10, notched_12, notched_20"
+      progress:
+        help: "thanh boss đầy bao nhiêu: 0.0 đến 1.0, drain hoặc fill (mặc định: đầy; đếm ngược thì vơi dần)"
+      after:
+        help: "đợi bao lâu kể từ lúc các hoạt ảnh chạy cùng nó bắt đầu, ví dụ 800ms"
+      wait:
+        help: "hành động sau đợi đến khi nó xong (mặc định true); false: hoạt ảnh ở chỗ khác chạy cùng lúc"
+      to:
+        help: "ai thấy: player (mặc định), server là mọi người trên server của họ, hoặc everyone"
+      view_permission:
+        help: "chỉ người chơi có quyền này mới thấy"
+      if-busy:
+        help: "khi chỗ đó đang có hoạt ảnh hoặc tiêu đề khác: replace là thay thế (mặc định), wait là đợi nó xong, skip là bỏ qua"
     sound:
       sound:
         help: "id âm thanh Minecraft, ví dụ ui.toast.in"
@@ -4232,6 +4551,9 @@ registry:
     bossbar:
       label: "Thanh boss"
       description: "Hiện một thanh có nhãn ở đầu màn hình người chơi trong một lúc."
+    animation:
+      label: "Hoạt ảnh"
+      description: "Cho chữ chuyển động trên thanh hành động, ở tiêu đề, dòng phụ hoặc trên một thanh boss."
     sound:
       label: "Âm thanh"
       description: "Phát một âm thanh Minecraft cho người chơi."
@@ -4273,6 +4595,55 @@ registry:
       first: "Server đầu tiên trả lời"
       fewest: "Server ít người chơi nhất"
       random: "Một server bất kỳ"
+    show:
+      actionbar: "Thanh hành động"
+      title: "Tiêu đề"
+      subtitle: "Dòng phụ"
+      bossbar: "Thanh boss"
+    in:
+      typewriter: "Gõ chữ"
+      words: "Từng từ"
+      sweep: "Quét sáng"
+      scatter: "Lấp dần"
+      decode: "Giải mã"
+      unfold: "Mở từ giữa"
+      gather: "Tụ lại"
+      slide: "Trượt vào"
+      fade: "Sáng dần"
+      none: "Hiện ngay"
+    while:
+      none: "Đứng yên"
+      shine: "Ánh sáng lướt"
+      colors: "Đổi màu"
+      wave: "Sóng sáng"
+      sparkle: "Lấp lánh"
+      pulse: "Nhịp sáng"
+      blink: "Nhấp nháy"
+      lights: "Đèn chạy"
+      fill: "Tô dần"
+      glitch: "Nhiễu"
+    out:
+      fade: "Mờ dần"
+      typewriter: "Xoá dần"
+      words: "Bớt từng từ"
+      sweep: "Quét tắt"
+      scatter: "Tan dần"
+      decode: "Mã hoá"
+      unfold: "Khép lại"
+      gather: "Giãn ra"
+      slide: "Trượt ra"
+      none: "Tắt ngay"
+    from:
+      right: "Từ bên phải"
+      left: "Từ bên trái"
+    to:
+      player: "Chỉ người chơi này"
+      server: "Mọi người trên server của họ"
+      everyone: "Mọi người"
+    if-busy:
+      replace: "Thay thế"
+      wait: "Đợi đến lượt"
+      skip: "Bỏ qua"
   commandType:
     broadcast:
       label: "Thông báo chung"
@@ -4573,7 +4944,7 @@ preset:
       label: "Âm thanh cho người nhận"
   first-join:
     name: "Chào người chơi mới"
-    description: "Tiêu đề, âm thanh và tin nhắn, một lần duy nhất khi người chơi vào lần đầu."
+    description: "Tên mạng bằng chữ lớn chuyển động, âm thanh và tin nhắn, một lần duy nhất khi người chơi vào lần đầu."
     network:
       label: "Tên mạng của bạn"
     message:
@@ -4581,7 +4952,7 @@ preset:
       default: "Chúc bạn chơi vui! Có gì cứ hỏi nhân viên."
     wait:
       label: "Chờ trước khi nhắn"
-    t1: "<gold>Chào mừng tới ${network}"
+    t1: "<gray>Chào mừng <white>%player_name%</white>!"
   after-login:
     name: "Chào sau khi đăng nhập"
     description: "Cho server có plugin đăng nhập: chờ tới khi người chơi đăng nhập xong."
@@ -4656,7 +5027,7 @@ preset:
     t1: "<gold>Cảm ơn bạn đã vào lần thứ %var:visits%!"
   restart:
     name: "Báo trước khi khởi động lại"
-    description: "Báo cho mọi người vào giờ đã định, rồi báo lại khi tới lúc."
+    description: "Báo cho mọi người vào giờ đã định, đếm ngược trên một thanh, và báo khi tới lúc."
     at:
       label: "Báo lần đầu lúc"
       help: "Theo đồng hồ của proxy."
@@ -4664,6 +5035,7 @@ preset:
       label: "Khởi động lại sau"
     t1: "<red>Mạng sẽ khởi động lại sau ${wait}."
     t2: "<red>Đang khởi động lại."
+    t3: "<red>Khởi động lại sau <b><count></b>"
   server-stops:
     name: "Khi một server dừng"
     description: "Người chơi được chuyển sang server khác thay vì bị ngắt kết nối."
@@ -4727,7 +5099,310 @@ preset:
     message:
       label: "Tin nhắn"
       default: "%vote_player% vừa bình chọn trên %vote_site%. Cảm ơn bạn!"
+  welcome-back:
+    name: "Chào người quay lại"
+    description: "Thanh hành động tự gõ lời chào cho người đã từng vào."
+    message:
+      label: "Tin nhắn"
+      default: "Chào mừng %player_name% quay lại!"
+  headline:
+    name: "Thông báo chữ lớn"
+    description: "Nhân viên gõ một câu. Mọi người đang online thấy bằng chữ lớn, và trong chat để đọc lại."
+    permission:
+      label: "Quyền của nhân viên"
+    heading:
+      label: "Chữ lớn phía trên"
+      default: "Chú ý"
+  countdown:
+    name: "Đếm ngược sự kiện"
+    description: "Tới giờ đã định, một thanh đếm ngược cho mọi người. Khi hết, sự kiện bắt đầu bằng chữ lớn."
+    event:
+      label: "Sự kiện gì?"
+      default: "Giải đấu"
+    at:
+      label: "Đếm từ lúc"
+      help: "Theo đồng hồ của proxy."
+    wait:
+      label: "Đếm trong bao lâu"
+    t1: "<yellow>${event} bắt đầu sau <b><count></b>"
+    t2: "<white>Bắt đầu rồi!"
+    t3: "<gold>${event} bắt đầu rồi!"
 
+# Các mẫu của trình tạo hoạt ảnh: tên (name), chữ của từng dòng (t1, t2, t3) và chữ hiện khi hết giờ (end). Người chơi
+# nhìn thấy những chữ này, nên chúng là MiniMessage như trong mọi hành động.
+animation:
+  fresh:
+    title: "<gold><b>TIÊU ĐỀ</b></gold>"
+    subtitle: "<gray>Dòng phụ ở đây</gray>"
+    actionbar: "<yellow>Chữ trên thanh hành động</yellow>"
+    bossbar: "<yellow>Chữ trên thanh boss</yellow>"
+  group:
+    welcome: "Chào đón"
+    event: "Sự kiện"
+    count: "Đếm ngược"
+    news: "Tin và mẹo"
+    reward: "Phần thưởng"
+    warn: "Cảnh báo"
+    travel: "Chuyển server"
+    holiday: "Dịp lễ"
+    fun: "Cho vui"
+  back:
+    name: "Chào người cũ"
+    t1: "<gold>Chào mừng</gold> <yellow>%player_name%</yellow> <gold>quay lại!</gold>"
+  newcomer:
+    name: "Lần đầu ghé"
+    t1: "<b><gradient:#7cf5ff:#3a6bff>XIN CHÀO</gradient></b>"
+    t2: "<white>Rất vui vì bạn đã ghé</white>"
+  network:
+    name: "Tên mạng của bạn"
+    t1: "<b>SKYLANDS</b>"
+    t2: "<gray>play.example.com</gray>"
+  friend:
+    name: "Gặp lại bạn"
+    t1: "<#ff9ecb>❤ Lâu rồi mới gặp lại bạn ❤</#ff9ecb>"
+  vip:
+    name: "Khách quý"
+    t1: "<gold>★</gold> <yellow>%player_name%</yellow> <gold>vừa vào ★</gold>"
+  guide:
+    name: "Chỉ đường"
+    t1: "<aqua>Dùng la bàn để chọn trò chơi</aqua>\n<aqua>Gõ</aqua> <white>/help</white> <aqua>nếu chưa rõ</aqua>\n<aqua>Chơi vui nhé!</aqua>"
+  discord:
+    name: "Mời vào Discord"
+    t1: "<#8ea1ff>Vào trò chuyện với mọi người:</#8ea1ff> <white>/discord</white>"
+  rules:
+    name: "Nội quy"
+    t1: "<gray>Đọc</gray> <yellow>/rules</yellow> <gray>rồi hãy chơi nhé</gray>"
+  tournament:
+    name: "Giải đấu"
+    t1: "<gold><b>GIẢI ĐẤU</b></gold>"
+    t2: "<gray>Tối nay lúc</gray> <white>20:00</white>"
+  boss:
+    name: "Trùm xuất hiện"
+    t1: "<dark_red><b>☠ TRÙM ĐẾN ☠</b></dark_red>"
+    t2: "<gray>Tập trung tại đấu trường</gray>"
+  bonus:
+    name: "Nhân đôi"
+    t1: "<green><b>NHÂN ĐÔI KINH NGHIỆM</b></green> <white>đến tối Chủ nhật</white>"
+  season:
+    name: "Mùa mới"
+    t1: "<b>MÙA 5</b>"
+    t2: "<gray>Bản đồ mới, khởi đầu mới</gray>"
+  treasure:
+    name: "Săn kho báu"
+    t1: "<gold>♦ Kho báu ở phía bắc</gold>"
+    t2: "<gray>Ai tìm thấy trước thì được giữ</gray>"
+  party:
+    name: "Đêm hội"
+    t1: "<#ff5fa2><b>ĐÊM HỘI</b></#ff5fa2>"
+  market:
+    name: "Phiên chợ"
+    t1: "<light_purple>Chợ đã mở:</light_purple> <white>/warp market</white>\n<light_purple>Hôm nay mọi thứ rẻ hơn</light_purple> <white>20%</white>"
+  winner:
+    name: "Nhà vô địch"
+    t1: "<gold><b>★ VÔ ĐỊCH ★</b></gold>"
+  begun:
+    name: "Đã bắt đầu"
+    t1: "<yellow>»»» Sự kiện đã bắt đầu «««</yellow>"
+  start:
+    name: "Đếm ngược"
+    t1: "<yellow>Bắt đầu sau <b><count></b> giây</yellow>"
+    end: "<green><b>Bắt đầu!</b></green>"
+  three:
+    name: "3, 2, 1"
+    end: "<green><b>CHẠY!</b></green>"
+  restart:
+    name: "Sắp khởi động lại"
+    t1: "<red><b>KHỞI ĐỘNG LẠI</b></red>"
+    t2: "<gray>Hãy về nơi an toàn</gray>"
+    t3: "<red>Còn <b><count></b> giây</red>"
+  teleport:
+    name: "Dịch chuyển"
+    t1: "<aqua>Đang dịch chuyển</aqua> <bar> <white><count></white>"
+    end: "<green>✔ Đã tới nơi</green>"
+  open:
+    name: "Mở cửa"
+    t1: "<green>Mở cửa sau</green> <white><count></white>"
+    end: "<green><b>Mời vào!</b></green>"
+  match:
+    name: "Hai đội"
+    t1: "<b><red>ĐỎ</red> <white>⚔</white> <blue>XANH</blue></b>"
+    t2: "<gray>Trận đấu bắt đầu sau</gray> <white><count></white>"
+  map:
+    name: "Chọn bản đồ"
+    t1: "<aqua>Chọn bản đồ tiếp theo:</aqua> <white>/vote</white> <gray>(<count>)</gray>"
+  hour:
+    name: "Còn một giờ"
+    t1: "<light_purple>Sự kiện bắt đầu sau</light_purple> <white><count></white>"
+  last:
+    name: "Đồng hồ nhỏ"
+  tips:
+    name: "Mẹo lần lượt"
+    t1: "<yellow>Mẹo:</yellow> gõ <white>/spawn</white> để về sảnh\n<yellow>Mẹo:</yellow> gõ <white>/vote</white> để nhận quà\n<yellow>Mẹo:</yellow> vào Discord để tìm bạn"
+  ticker:
+    name: "Tin chạy ngang"
+    t1: "<aqua>Bản cập nhật mới:</aqua> <white>bản đồ rộng gấp đôi, nhiệm vụ hằng ngày. Gõ</white> <yellow>/news</yellow> <white>để xem.</white>"
+  update:
+    name: "Bản cập nhật"
+    t1: "<b><gradient:#8fffb0:#00c2a8>CẬP NHẬT 2.0</gradient></b>"
+    t2: "<gray>Xem có gì mới:</gray> <white>/news</white>"
+  online:
+    name: "Số người chơi"
+    t1: "<gray>Đang có</gray> <green>%proxy_total_players%</green> <gray>người chơi</gray>"
+  fact:
+    name: "Bạn có biết?"
+    t1: "<yellow>Bạn có biết?</yellow>\n<gray>Gõ</gray> <white>/server</white> <gray>để xem mọi thế giới</gray>"
+  vote:
+    name: "Bình chọn"
+    t1: "<#ffd36e>♦ Bình chọn hôm nay để nhận quà:</#ffd36e> <white>/vote</white> <#ffd36e>♦</#ffd36e>"
+  video:
+    name: "Video mới"
+    t1: "<red>▶</red> <white>Video mới đã đăng:</white> <red>/youtube</red>"
+  sale:
+    name: "Giảm giá"
+    t1: "<#ff9ff3><b>-30%</b></#ff9ff3> <white>cho mọi thứ đến Chủ nhật</white>"
+  kind:
+    name: "Hãy tử tế"
+    t1: "<#a8e6cf>Hãy tử tế: sau mỗi cái tên là một con người</#a8e6cf>"
+  rank:
+    name: "Lên hạng"
+    t1: "<yellow><b>★ LÊN HẠNG ★</b></yellow>"
+    t2: "<gray>Chúc mừng</gray> <white>%player_name%</white>"
+  thanks:
+    name: "Lời cảm ơn"
+    t1: "<green>Cảm ơn</green> <white>%player_name%</white> <green>đã ủng hộ</green> <red>❤</red>"
+  level:
+    name: "Lên cấp"
+    t1: "<gray>CẤP 9 »»»»»»»» CẤP 10</gray>"
+  jackpot:
+    name: "Trúng lớn"
+    t2: "<b>TRÚNG LỚN!</b>"
+  daily:
+    name: "Quà mỗi ngày"
+    t1: "<#ff7eb3><b>QUÀ HÔM NAY</b></#ff7eb3>"
+    t2: "<yellow>+500 xu</yellow>"
+  coins:
+    name: "Nhận xu"
+    t1: "<gray>Xu nhận được:</gray>"
+  badge:
+    name: "Thành tựu"
+    t1: "<#9be7ff>⚑ Thành tựu:</#9be7ff> <white>Nhà thám hiểm</white>"
+  key:
+    name: "Chìa khoá hiếm"
+    t1: "Bạn nhận được <b>Chìa khoá hiếm</b>"
+  streak:
+    name: "Chuỗi ngày"
+    t1: "<b>7 NGÀY LIÊN TIẾP</b>"
+  password:
+    name: "Cảnh báo"
+    t1: "<red>⚠ <b>CẢNH BÁO</b> ⚠</red>"
+    t2: "<yellow>Giữ kín mật khẩu</yellow>"
+  storm:
+    name: "Bão tới"
+    t1: "<aqua><b>⚡ BÃO TỚI ⚡</b></aqua>"
+    t2: "<gray>Mau tìm chỗ trú</gray>"
+  stopped:
+    name: "Server dừng"
+    t1: "<red>✘ Server đó vừa dừng.</red> <gray>Bạn đang ở sảnh an toàn.</gray>"
+  maintenance:
+    name: "Bảo trì"
+    t1: "<yellow><b>BẢO TRÌ LÚC 23:00 TỐI NAY</b></yellow>"
+  idle:
+    name: "Còn đó không?"
+    t1: "<yellow>Bạn còn đó không?</yellow>"
+    t2: "<gray>Bạn sẽ được chuyển đi sau</gray> <white><count></white>"
+  reminder:
+    name: "Nhắc lần cuối"
+    t1: "<red><b>NHẮC LẦN CUỐI</b></red>"
+    t2: "<gray>Xin hãy đọc</gray> <white>/rules</white>"
+  queue:
+    name: "Xếp hàng"
+    t1: "<gold>Server đầy, đang chờ chỗ trống</gold>"
+  lobby:
+    name: "Về sảnh"
+    t1: "<gray>Đang chuyển về sảnh</gray>"
+  arrive:
+    name: "Đã tới nơi"
+    t2: "<gray>Chơi vui nhé</gray>"
+  portal:
+    name: "Cổng bí ẩn"
+    t1: "<light_purple><b>CỔNG ĐÃ MỞ</b></light_purple>"
+    t2: "<gray>Bạn có dám bước vào?</gray>"
+  connecting:
+    name: "Đang kết nối"
+    t1: "<gray>Đang kết nối</gray>"
+  loading:
+    name: "Thanh tải"
+    t1: "<gray>Đang tải thế giới</gray>"
+  train:
+    name: "Đoàn tàu"
+    t1: "<#fde047>▄</#fde047><#9ca3af>█</#9ca3af><#ef4444>▄▄█▄█</#ef4444><#9ca3af>=</#9ca3af><#f59e0b>[</#f59e0b>GA<#f59e0b>]</#f59e0b><#9ca3af>=</#9ca3af><#22c55e>[</#22c55e>TIẾP THEO<#22c55e>]</#22c55e><#9ca3af>=</#9ca3af><#38bdf8>█▄█</#38bdf8>"
+  plane:
+    name: "Máy bay"
+    t1: "<#9be7ff>Bay tới đảo trời</#9be7ff> <white>✈</white>"
+  arrows:
+    name: "Mũi tên"
+    t1: "<green>» » »  SINH TỒN  » » »</green>"
+  newyear:
+    name: "Năm mới"
+    end: "<gold><b>NĂM MỚI VUI VẺ</b></gold>"
+  tet:
+    name: "Tết"
+    t1: "<#ff4d4d><b>CHÚC MỪNG XUÂN</b></#ff4d4d>"
+    t2: "<#ffd36e>✿ An khang thịnh vượng ✿</#ffd36e>"
+  christmas:
+    name: "Giáng sinh"
+    t1: "<#ff5555><b>GIÁNG SINH</b></#ff5555>"
+    t2: "<white>❄ An lành và ấm áp ❄</white>"
+  snow:
+    name: "Tuyết rơi"
+  halloween:
+    name: "Halloween"
+    t1: "<#ff8c1a><b>☠ HALLOWEEN ☠</b></#ff8c1a>"
+    t2: "<gray>Có gì đó trong bóng tối</gray>"
+  valentine:
+    name: "Valentine"
+    t1: "<#ff6b9d>❤ Valentine ngọt ngào ❤</#ff6b9d>"
+  birthday:
+    name: "Sinh nhật"
+    t1: "<b>SINH NHẬT</b>"
+    t2: "<white>Cảm ơn vì 5 năm bên nhau</white>"
+  moon:
+    name: "Trung thu"
+    t1: "<#ffe9b0>☽ Trăng tròn, phá cỗ thôi ☽</#ffe9b0>"
+  creeper:
+    name: "Creeper"
+    t2: "<#ff7a18><b>BÙM!</b></#ff7a18>"
+  tnt:
+    name: "TNT"
+    t2: "<red><b>ĐOÀNG!</b></red>"
+  fireworks:
+    name: "Pháo hoa"
+    t2: "<white>Chúc mừng!</white>"
+  music:
+    name: "Âm nhạc"
+    t1: "<gray>♪ Đang phát nhạc</gray>"
+  heartbeat:
+    name: "Nhịp tim"
+  rainbow:
+    name: "Cầu vồng"
+    t1: "Đủ mọi sắc màu"
+  hacker:
+    name: "Hacker"
+    t1: "<green>ĐÃ VÀO ĐƯỢC</green>"
+    t2: "<dark_green>> login %player_name%</dark_green>"
+  cat:
+    name: "Mèo con"
+    t1: "<gray>meo</gray>"
+  fish:
+    name: "Đàn cá"
+  swords:
+    name: "Đấu kiếm"
+    t2: "<gold><b>CHIẾN!</b></gold>"
+  snake:
+    name: "Rắn săn mồi"
+  miner:
+    name: "Thợ mỏ"
+    t1: "<aqua>+1 Kim cương</aqua>"
 preview:
   whereMessage: "{where}: {message}"
   state:
@@ -5154,6 +5829,8 @@ log:
     handlerFailed: "Chuỗi hành động '{label}': phần xử lý on_error bị lỗi ở hành động {index}"
     failed: "Chuỗi hành động '{label}': hành động {index} ({action}) bị lỗi"
     failedReason: "Chuỗi hành động '{label}': hành động {index} ({action}): {reason}"
+  animation:
+    failed: "Một hoạt ảnh không hiện ra được. Chỉ báo nhiều nhất mỗi phút một lần"
   debug:
     line: "[VelocityConduit] DEBUG {message}"
     leftOut: "Không hiện: {count} dòng nữa trong giây đó (tối đa {most} dòng mỗi giây). Muốn thấy đủ, hãy chỉ theo dõi một người chơi, một trigger hoặc một lệnh, ví dụ /velocityconduit debug on trigger welcome."

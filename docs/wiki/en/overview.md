@@ -28,7 +28,7 @@ Two exceptions are immediate: the **Enabled** switch of a definition, and creati
 
 ## What a new installation has
 
-One command: `/showcase` shows what a message can do, and only the player who types it sees it. There is no trigger yet.
+One command: `/showcase` shows what messages and [animations](animations) can do: some lines in chat, big letters, a bar that counts down, and a train above the hotbar. Only the player who types it sees it. Open it in Weditor to put in words of your own. There is no trigger yet.
 
 Weditor asks **What do you want to do?** Choose one of the six jobs, or **All presets**. Answer two or three questions and press **Save**. A panel then says what happens from now on, for example who gets the welcome. **Change more** opens what you made.
 
@@ -51,6 +51,7 @@ Weditor follows your system's light or dark setting. The button beside the langu
 - [Overview](editor#overview) — what needs attention, and what is running.
 - [Configs tab](configs) — the supported `config.yaml` settings.
 - [Message formats](text-formats) — Legacy, Raw and MiniMessage.
+- [Animations](animations) — text that moves, made on a game screen.
 - [Export and import](import-export) — move YAML between servers.
 - [Connecting](connecting) — expiry, reconnecting and the connection check.
 - [Backups and recovery](backups) — undo a change safely.

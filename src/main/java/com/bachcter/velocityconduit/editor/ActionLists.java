@@ -70,6 +70,47 @@ public final class ActionLists {
       return EditOp.set(route, entries);
    }
 
+   /**
+    * An action somebody made.
+    *
+    * @param was where it stood in the list before, or -1 when it is a new one: it keeps what the editor does not know of
+    */
+   public record Entry(String type, Map<String, Object> fields, int was) {
+   }
+
+   /**
+    * M41: puts {@code list} in the place of {@code count} entries in one edit. Its fields are all there are: one that is not
+    * given is taken out, unlike in {@link #update}.
+    */
+   public static EditOp replace(
+      ActionTypeRegistry registry, YamlDocument document, String route, int index, int count, List<Entry> list, ActionTypeRegistry.Scope scope
+   ) {
+      List<Map<String, Object>> entries = read(document, route);
+      if (index != entries.size() || count != 0) {
+         requireIndex(entries, index);
+         requireIndex(entries, index + Math.max(1, count) - 1);
+      }
+      if (list.isEmpty() || count < 0) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.actionLists.typeRequired"));
+      }
+
+      requireRoom(entries.size() - count + list.size() - 1);
+      List<Map<String, Object>> built = new ArrayList<>();
+      for (Entry one : list) {
+         Map<String, Object> before = one.was() >= index && one.was() < index + count ? new LinkedHashMap<>(entries.get(one.was())) : null;
+         if (before != null) {
+            Set<String> given = one.fields().keySet();
+            before.keySet().removeIf(key -> !given.contains(key) && !key.equals("type") && ActionSchema.allKnownKeys(registry).contains(key)); // the type keeps its place
+         }
+         built.add(buildEntry(registry, one.type(), one.fields(), before, scope, true));
+      }
+
+      List<Map<String, Object>> place = entries.subList(index, index + count);
+      place.clear();
+      place.addAll(built);
+      return EditOp.set(route, entries);
+   }
+
    public static EditOp remove(YamlDocument document, String route, int index) {
       List<Map<String, Object>> entries = read(document, route);
       requireIndex(entries, index);

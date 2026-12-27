@@ -15,13 +15,51 @@
 # All types, fields and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md
 commands:
-  # Shows what a message can do. Only the player who types it sees it. 'enabled: false' switches it off.
+  # Shows what messages and animations can do: some lines in chat, then big letters, a bar that counts down and a train
+  # above the hotbar. Only the player who types it sees it. 'enabled: false' switches it off.
   showcase:
-    type: message_self
+    type: sequence
     command: /showcase
-    message: |
-      <gradient:#55ffff:#0088ff><bold>VelocityConduit</bold></gradient> <dark_gray>·</dark_gray> <white>Hello <aqua>%player_name%</aqua>!
-      <gray>You are on <white>%server_name%</white> with <white>%server_online_players%</white> online; the network has <white>%proxy_total_players%</white>.
-      <gray>Your ping is <green>%player_ping% ms</green>.
-      <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
+    actions:
+    - type: message
+      message: |
+        <gradient:#55ffff:#0088ff><bold>VelocityConduit</bold></gradient> <dark_gray>·</dark_gray> <white>Hello <aqua>%player_name%</aqua>!
+        <gray>You are on <white>%server_name%</white> with <white>%server_online_players%</white> online; the network has <white>%proxy_total_players%</white>.
+        <gray>Your ping is <green>%player_ping% ms</green>.
+        <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
+    - type: animation
+      show: title
+      text: <gradient:#55ffff:#0088ff><bold>WELCOME</bold></gradient>
+      in: gather
+      in-sound: entity.player.levelup
+      while: shine
+      stay: 3s
+      wait: false
+    - type: animation
+      show: subtitle
+      text: <white>Only you can see this, <aqua>%player_name%
+      in: typewriter
+      after: 700ms
+      stay: 2s
+      wait: false
+    - type: animation
+      show: bossbar
+      text: <aqua>The show ends in <white><count>
+      color: blue
+      overlay: notched_10
+      in: none
+      stay: 10s
+      end: <green>Thank you for watching!
+      out: none
+      wait: false
+    - type: animation
+      show: actionbar
+      text: <yellow>▄<gray>█<red>▄▄█▄█<gray>=<gold>[<white>NEXT<gold>]<gray>=<green>[<white>STATION<green>]<gray>=<aqua>█▄█
+      in: slide
+      in-time: 1500ms
+      track: dots
+      after: 4500ms
+      stay: 2s
+      out: slide
+      out-time: 1500ms
     enabled: true

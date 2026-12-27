@@ -228,7 +228,7 @@ function bind() {
   if (topbarNode && window.ResizeObserver) new ResizeObserver(function () { syncBannerOffset(); }).observe(topbarNode);
   setupBackToTop();
   window.addEventListener("beforeunload", function (e) {
-    if (hasUnsavedInput()) { e.preventDefault(); e.returnValue = ""; }
+    if (hasUnsavedInput() || (animMaker && animMaker.changed())) { e.preventDefault(); e.returnValue = ""; }
   });
   if (navigator.onLine === false) net(false);
 }

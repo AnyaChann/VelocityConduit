@@ -37,7 +37,7 @@ var CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", ".."
 var GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "help.json"), "utf8"));
 function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined, suggest: field.suggest, options: field.options, several: field.several }; }
 function isStructured(field) { return field.kind === "ordered_list" || field.kind === "keyed_step_map"; }
-var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast",
+var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", animation: "animation", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast",
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };
 var PRIVILEGED_ACTIONS = ["console_command", "player_command", "run_trigger"];
 var SCHEMAS = {};
@@ -97,6 +97,19 @@ var store = {
       actions: [act("message", { message: "&c/%command% is disabled here" })] }
   }
 };
+// M41: animations to open, for whoever starts it with VC_MOCK_ANIMATION=1 (the other browser checks count the triggers above)
+if (process.env.VC_MOCK_ANIMATION) store.triggers = Object.assign({
+  "event-tonight": { type: "schedule", enabled: true, on: ["schedule"], at: ["19:45"], origin: "editor", file: "triggers/event-tonight.yml", actions: [
+    act("animation", { show: "actionbar", to: "everyone", text: "<gold>The tournament starts</gold> <yellow>in a few minutes</yellow>", in: "typewriter", cursor: "_", "in-sound": "block.note_block.hat" }),
+    act("animation", { show: "title", to: "everyone", text: "<gold><b>TOURNAMENT</b></gold>", in: "unfold", "in-time": "300ms", while: "shine", stay: "4s", wait: "false" }),
+    act("animation", { show: "subtitle", to: "everyone", text: "<gray>Tonight at</gray> <white>20:00</white>", in: "words", "in-time": "1s", after: "800ms", stay: "2500ms" }),
+    act("animation", { show: "bossbar", to: "everyone", text: "<b>Starts in <count></b>", in: "none", while: "colors", colors: "#ffe259, #ff7a18, #e0243a", stay: "10s", end: "<green><b>Go!</b></green>", "count-sound": "block.note_block.pling", out: "none", color: "red", overlay: "notched_10" })
+  ] },
+  "hello-again": { type: "join", enabled: true, on: ["join"], origin: "editor", file: "triggers/hello-again.yml", actions: [
+    act("animation", { show: "actionbar", text: "<gold>Welcome back,</gold> <yellow>%player_name%</yellow><gold>!</gold>", in: "typewriter", cursor: "_", "in-sound": "block.note_block.hat" }),
+    act("title", { title: "<aqua><b>LOBBY", subtitle: "<gray>Have fun, %player_name%" })
+  ] }
+}, store.triggers);
 // commands/default.yaml and triggers/default.yaml, read here with tools/check/example-yaml.cjs. They are the longer
 // example files a server from 1.9.1 or before has (tools/check/fixtures): they use more of the editor, and the checks
 // open them by name. VC_MOCK_FRESH=1 shows a new server instead: the two files the plugin ships now, and nothing else.
@@ -233,7 +246,7 @@ function applyFields(target, specs, provided) {
 
 function summary(a) { return Object.keys(a.fields).map(function (k) { return a.fields[k]; }).join(" | "); }
 // ActionLists.line: the values of the fields the registry puts in an action's summary, in field order.
-var LINE_FIELDS = { title: ["title", "subtitle"], sound: ["sound"], set_var: ["name", "value"], connect: ["server"], tablist: ["header", "footer"], clear_title: [],
+var LINE_FIELDS = { animation: ["show", "text"], title: ["title", "subtitle"], sound: ["sound"], set_var: ["name", "value"], connect: ["server"], tablist: ["header", "footer"], clear_title: [],
   resource_pack: ["url"], transfer: ["host"], console_command: ["command"], player_command: ["command"], run_trigger: ["trigger"], run_random: ["triggers"], delay: ["delay"] };
 function line(a) {
   return (LINE_FIELDS[a.type] || ["message"]).map(function (key) { return a.fields[key]; })
@@ -300,7 +313,7 @@ function alist(entry, slot) {
     maxActions: MAX_ACTIONS, types: actionTypes(entry.on ? "trigger" : "command"), schemas: SCHEMAS, typeInfo: TYPE_INFO,
     items: list.map(function (a, i) {
       var effect = EFFECT[a.type] || "other";
-      var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0;
+      var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0 || a.type === "animation";
       return { index: i, type: a.type, effect: effect, summary: summary(a), line: line(a), fields: a.fields, foreignFields: a.foreign,
         result: renderable ? "STATIC" : "NOT_SIMULATED", previewMode: renderable ? "rendered" : "raw" };
     })
@@ -310,7 +323,7 @@ function preview(entry) {
   return entry.actions.map(function (a, i) {
     var eff = EFFECT[a.type] || "other";
     return { index: i, type: a.type, effect: eff, result: eff === "command" || eff === "trigger" ? "NOT_SIMULATED" : "STATIC",
-      previewMode: eff === "message" || eff === "title" ? "rendered" : "raw", line: line(a), fields: a.fields };
+      previewMode: eff === "message" || eff === "title" || a.type === "animation" ? "rendered" : "raw", line: line(a), fields: a.fields };
   });
 }
 function hasActions(entry) { return !!entry.on || entry.type === "sequence"; }
@@ -445,29 +458,31 @@ function detail(kind, name, role) {
   return d;
 }
 
+// It runs for no player in particular.
+function proxyWide(e) { var on = [].concat(e.on || []); return on.indexOf("schedule") >= 0 || (on.indexOf("interval") >= 0 && e.scope === "proxy"); }
 function triggerForm(name, e) {
   var events = (e.on || []).slice();
   var interval = events.indexOf("interval") >= 0;
   var schedule = events.indexOf("schedule") >= 0;
   var serverSwitch = events.indexOf("server_switch") >= 0;
-  var proxyWide = schedule || (interval && e.scope === "proxy");
+  var forProxy = proxyWide(e);
   var shown = ["on_failure", "on_error"];
   var hidden = ["scope", "every", "start", "at", "days", "timezone", "from", "to",
     "conditions", "proxy_conditions", "once", "max_times", "cooldown", "then"];
   if (interval) {
     shown.push("scope", "every");
     hidden = hidden.filter(function (f) { return f !== "scope" && f !== "every"; });
-    if (!proxyWide) shown.push("start", "conditions", "once", "max_times", "cooldown", "then");
+    if (!forProxy) shown.push("start", "conditions", "once", "max_times", "cooldown", "then");
     else shown.push("proxy_conditions");
   } else if (schedule) {
     shown.push("at", "days", "timezone", "proxy_conditions");
   } else if (serverSwitch) {
     shown.push("from", "to", "conditions", "once", "max_times", "cooldown", "then");
-  } else if (!proxyWide) {
+  } else if (!forProxy) {
     shown.push("conditions", "once", "max_times", "cooldown", "then");
   }
   if ((e.on || []).indexOf("command") >= 0 || e.on === "command") shown.push("commands", "cancel", "arguments");
-  if (!proxyWide && !interval && !serverSwitch && !schedule) {
+  if (!forProxy && !interval && !serverSwitch && !schedule) {
     hidden = hidden.filter(function (f) { return f !== "conditions" && f !== "once" && f !== "max_times" && f !== "cooldown" && f !== "then"; });
   }
   var values = {};
@@ -547,7 +562,7 @@ function triggerForm(name, e) {
       chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" },
       quests_plus_quest_done: mockAddonNeeds({ source: "QuestsPlus", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.", group: "Other", provides: "quests_plus_quest,quests_plus_reward" })
     },
-    name: name, events: events, scope: e.scope || null, proxyWide: proxyWide, options: TRIGGER_EVENTS,
+    name: name, events: events, scope: e.scope || null, proxyWide: forProxy, options: TRIGGER_EVENTS,
     shownFields: shown, hiddenFields: hidden, values: values, actionSlots: ACTION_SLOTS, dedicatedFields: ["on", "scope", "enabled", "actions", "on_failure", "on_error"]
   };
 }
@@ -898,7 +913,7 @@ var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
 var overview = require(path.join(__dirname, "mock-overview.js"))({
   store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, isFresh: isFresh, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
 });
-var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line });
+var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line, catalogue: CATALOGUE, proxyWide: proxyWide });
 function mockHistory(res, name, player) {
   if (player) return mockPlayerHistory(res, player);
   if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
@@ -1267,6 +1282,14 @@ function api(req, res, url, session, body) {
     else if (b.op === "remove" && list[i]) list.splice(i, 1);
     else if (b.op === "move" && list[i] && list[i + b.delta]) { var t = list[i]; list[i] = list[i + b.delta]; list[i + b.delta] = t; }
     else if (b.op === "edit" && list[i]) list[i] = built;
+    else if (b.op === "replace" && Array.isArray(b.list) && b.list.length && i >= 0 && i + b.count <= list.length) { // M41: actions that belong together, in one edit
+      var strange = b.list.filter(function (one) { return !SCHEMAS[one.type]; })[0], silent = b.list.filter(function (one) { return SCHEMAS[one.type] && (missingRequired(one.type, one.fields).length || (one.type === "animation" && isBlank(one.fields.text) && isBlank(one.fields.frames))); })[0];
+      if (strange) return send(res, 400, { message: "'" + strange.type + "' is not a valid action type here" });
+      if (silent) return send(res, 400, { message: "an animation needs a 'text' that moves, or 'frames' drawn by hand", text: { key: "diag.animation.needsText", params: {} } });
+      list.splice.apply(list, [i, b.count].concat(b.list.map(function (one) { // what the editor does not know of stays with the entry it came from
+        return act(one.type, applyFields({}, SCHEMAS[one.type], one.fields), one.was >= i && one.was < i + b.count ? list[one.was].foreign : []);
+      })));
+    }
     else return send(res, 400, { message: "Invalid operation '" + b.op + "'." });
     touch(kind, name);
     return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(e, slot) });
@@ -1609,6 +1632,7 @@ http.createServer(function (req, res) {
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
       if (p === "/api/show" && req.method === "GET") return session.role === "editor" ? show.who(res) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/show/stop" && req.method === "POST") return show.stop(res, body);
+      if (p === "/api/show/try" && req.method === "POST") return session.role === "editor" ? show.tryOut(res, body) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
       if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);

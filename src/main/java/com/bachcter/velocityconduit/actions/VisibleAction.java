@@ -18,6 +18,21 @@ public interface VisibleAction extends Action {
       return 0L;
    }
 
+   /**
+    * What a viewer is shown.
+    *
+    * @param takeAway ends it; null when there is nothing to take away
+    * @param millis   how long it stays by itself; 0 when it does not say
+    * @param waits    whether the next action waits until it is over
+    */
+   record Showing(Runnable takeAway, long millis, boolean waits) {
+   }
+
+   /** As {@link #show}, for an action that only knows how long it takes once it has the viewer's own values. */
+   default Showing showing(ExecutionContext context) {
+      return new Showing(this.show(context), this.shownMillis(), false);
+   }
+
    /** Whether it stays on the screen until someone takes it away. Otherwise the game removes it after {@link #shownMillis}. */
    default boolean staysUntilTakenAway() {
       return false;

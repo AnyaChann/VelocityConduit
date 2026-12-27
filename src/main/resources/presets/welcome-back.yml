@@ -1,0 +1,22 @@
+preset:
+  format: 1
+  name: Welcome back
+  description: The action bar types a greeting for players who have been here before.
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: Welcome back, %player_name%!
+
+triggers:
+  welcome-back:
+    on: join
+    conditions:
+      - first_join: false
+    actions:
+      - type: animation
+        show: actionbar
+        text: <aqua>${message}
+        in: typewriter
+        cursor: _
+        stay: 4s

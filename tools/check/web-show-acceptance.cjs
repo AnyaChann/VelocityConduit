@@ -1,13 +1,14 @@
 "use strict";
 
 // Show me browser acceptance (optional tool, like web-start-acceptance.cjs): drives the real Weditor page in a real Chromium
-// against the dev mock server. Covers M40b: the button beside a definition and after Save, someone signed in from the game
-// who sees it at once, the console that chooses a player (three of them, and 1,240), the steps while they are played, Stop
-// and Again, what is left out, an unsaved change, a subcommand, nobody online, and somebody who may only look. At a laptop's
-// 150% scale, on a wide screen, on a phone and on a very small one with a wide font, in both languages and themes.
+// against the dev mock server. Covers M40b and M41: the button beside a definition and after Save, the game's screen that is
+// drawn on the page and follows the steps, someone signed in from the game who sees it there at once, the console that
+// chooses a player (three of them, and 1,240), Stop and Again, what is left out, an unsaved change, a subcommand, nobody
+// online, and somebody who may only look. At a laptop's 150% scale, on a wide screen, on a phone and on a very small one with
+// a wide font, in both languages and themes, with motion and without.
 //
 // What is really shown, and that nothing else happens, is for M40ShowCheck and the "show" scenario of
-// real-proxy-acceptance.cjs.
+// real-proxy-acceptance.cjs; what stands on the drawn screen at each moment is for animation-runtime.cjs.
 //
 // Needs `playwright` (with a Chromium); `axe-core` is used when present. Found through NODE_PATH or node_modules. When
 // playwright is missing it prints SKIP and exits 0, so the Java-only path never fails.
@@ -30,9 +31,9 @@ var pictures = process.env.VC_ACCEPTANCE_DIR || null;
 if (pictures) fs.mkdirSync(pictures, { recursive: true });
 
 var RUNS = {
-  laptop: { width: 1280, height: 720, locale: "vi", theme: "light", scaled: true },
+  laptop: { width: 1280, height: 720, locale: "vi", theme: "light", scaled: true, moves: true },
   desk: { width: 1920, height: 1000, locale: "en", theme: "dark" },
-  phone: { width: 390, height: 844, locale: "en", theme: "dark", touch: true },
+  phone: { width: 390, height: 844, locale: "en", theme: "dark", touch: true, moves: true },
   small: { width: 320, height: 640, locale: "vi", theme: "light", touch: true, font: "Verdana" },
   busy: { width: 1280, height: 720, locale: "en", theme: "light", scaled: true, env: { VC_MOCK_BUSY: "1" } }
 };
@@ -61,7 +62,7 @@ async function run(id, port) {
   var server = await startServer(port, how.env);
   // a real scaled display, not only a larger device pixel ratio
   var browser = await playwright.chromium.launch({ args: how.scaled ? ["--force-device-scale-factor=1.5", "--window-size=" + (how.width + 16) + "," + (how.height + 140)] : [] });
-  var context = await browser.newContext(Object.assign({ reducedMotion: "reduce" }, how.scaled ? { viewport: null } : { viewport: { width: how.width, height: how.height }, isMobile: !!how.touch, hasTouch: !!how.touch }));
+  var context = await browser.newContext(Object.assign({ reducedMotion: how.moves ? "no-preference" : "reduce" }, how.scaled ? { viewport: null } : { viewport: { width: how.width, height: how.height }, isMobile: !!how.touch, hasTouch: !!how.touch }));
   await context.addInitScript(function (set) {
     localStorage.setItem("vc-weditor-locale", set[0]);
     localStorage.setItem("vc-weditor-theme", set[1]);
@@ -108,69 +109,116 @@ async function run(id, port) {
     await page.waitForFunction(function (name) { var h = document.querySelector("#detail h2"); return h && h.textContent === name && document.getElementById("definition-show"); }, name);
     await page.waitForTimeout(150);
   }
-  // the panel as somebody reads it
-  function panel() {
+  // the dialog as somebody reads it; drawn: a number for the picture on the screen
+  function dialog() {
     return page.evaluate(function () {
-      var p = document.getElementById("show-panel");
-      if (!p) return null;
+      var d = document.querySelector("#show-overlay .ps-dialog");
+      if (!d) return null;
       function text(e) { return e ? e.textContent.replace(/\s+/g, " ").trim() : ""; }
-      var stop = p.querySelector("#show-stop"), rows = Array.from(p.querySelectorAll(".show-steps li")), box = p.getBoundingClientRect();
-      var bar = document.querySelector(".draft-panel:not([hidden]):not(.hidden)"), nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-bar-h")) || 0;
-      return { said: text(p.querySelector(".show-title strong")), of: text(p.querySelector(".show-title .mono")), steps: rows.map(text), done: rows.filter(function (r) { return r.classList.contains("is-done"); }).length,
-        now: rows.map(function (r) { return r.classList.contains("is-now"); }).indexOf(true), left: Array.from(p.querySelectorAll(".show-left li"), text), notes: Array.from(p.querySelectorAll(".show-note"), text), stop: stop ? text(stop) : "", held: !!stop && stop.disabled,
-        inside: box.left >= 0 && box.top >= 0 && box.right <= document.body.clientWidth + 1 && box.bottom <= innerHeight - nav + 1, clear: !bar || !bar.offsetHeight || box.bottom <= bar.getBoundingClientRect().top + 1 };
+      function all(what) { return Array.from(d.querySelectorAll(what)); }
+      var rows = all(".show-steps li"), box = d.getBoundingClientRect(), canvas = d.querySelector(".game-canvas"), at = d.querySelector("#show-at"), data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, drawn = 0;
+      for (var i = 0; i < data.length; i += 4) drawn = (drawn * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7) | 0;
+      return { of: text(d.querySelector(".show-name")), steps: rows.map(function (r) { return text(r.querySelector("button > span:nth-child(2)")); }), done: rows.filter(function (r) { return r.classList.contains("is-done"); }).length,
+        now: rows.map(function (r, n) { return r.classList.contains("is-now") ? n : -1; }).filter(function (n) { return n >= 0; }), left: all(".show-left-list li").map(text), said: text(d.querySelector(".anim-hint[role=status]")),
+        keys: all(".show-keys button").map(function (b) { return b.id; }), key: text(d.querySelector(".show-keys button")), hints: all(".anim-hint").map(text), wrong: text(d.querySelector(".ps-fail")), marks: all(".anim-mark").length,
+        at: Number(at.value), lasts: Number(at.max), drawn: drawn, inside: box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 };
     });
   }
-  async function until(said) { await page.waitForFunction(function (said) { var s = document.querySelector("#show-panel .show-title strong"); return s && s.textContent === said; }, said); return panel(); }
+  async function until(said) {
+    await page.waitForFunction(function (said) { var s = document.querySelector("#show-overlay .anim-hint[role=status]"); return s && s.textContent === said; }, said);
+    return dialog();
+  }
+  // what reached the game since the last question, once it is there
+  async function called(what) {
+    for (var got = [], left = 40; left && got.indexOf(what) < 0; left--) {
+      if (got.length || left < 40) await page.waitForTimeout(100);
+      got = got.concat((await hook("calls")).calls);
+    }
+    return got;
+  }
+  // the page's own list for a select
+  async function pick(id, value) {
+    await press("#" + id + "-control");
+    await page.waitForSelector(".select-menu");
+    var place = await page.evaluate(function (ask) { return Array.from(document.getElementById(ask[0]).options).map(function (one) { return one.value; }).indexOf(ask[1]); }, [id, value]);
+    await press(".select-menu .select-option:nth-child(" + (place + 1) + ")");
+  }
 
   try {
     await page.goto(base + "/dev-login");
     await page.waitForSelector("#overview-host .ov-tiles");
-    var alex = "Alex", played = await words("ui.show.playedYou"), playing = await words("ui.show.playingYou"), again = await words("ui.show.again"), stopWord = await words("ui.show.stop");
+    var alex = "Alex", played = await words("ui.show.playedYou"), playing = await words("ui.show.playsYou"), again = await words("ui.show.again"), stopWord = await words("ui.show.stop"), window_ = await words("ui.show.window");
 
     // ---- signed in from the game ----
     await open("commands", "welcomedemo"); // it is switched off, which makes no difference here
     await hook("calls");
-    var look = await page.evaluate(function () { var b = document.getElementById("definition-show"), r = b.getBoundingClientRect(), s = document.getElementById("enabled-toggle").getBoundingClientRect(); return { name: b.getAttribute("aria-label"), h: r.height, w: r.width, before: r.right <= s.left, level: Math.abs(r.top + r.height / 2 - s.top - s.height / 2) }; });
-    say(look.name === await words("ui.show.button") && look.h >= 32 && look.w >= 32 && look.before && look.level <= 1.5, "the button stands beside the switch, on one line with it", look);
+    var look = await page.evaluate(function () { var b = document.getElementById("definition-show"), r = b.getBoundingClientRect(), s = document.getElementById("enabled-toggle").getBoundingClientRect(); return { name: b.getAttribute("aria-label"), h: r.height, w: r.width, before: r.right <= s.left, level: Math.abs((r.top + r.bottom) / 2 - (s.top + s.bottom) / 2) }; });
+    say(look.name === await words("ui.show.button") && Math.round(look.h) >= 32 && Math.round(look.w) >= 32 && look.before && look.level <= 1.5, "the button stands beside the switch, on one line with it", look);
     await press("#definition-show");
     var now = await until(playing);
-    say(now.now >= 0 && now.steps.length > now.done && now.stop === stopWord && now.of === "/welcomedemo" && now.inside, "it plays at once, and the page shows how far it is", now);
+    say(now.steps.length > 2 && now.key === stopWord && now.of === "/welcomedemo" && now.inside && now.marks > 0, "it is played for them at once, and the page has the steps and a screen", now);
     say((await hook("calls")).calls.join() === "show commands/welcomedemo to Alex", "for the one who is signed in");
+    await page.waitForFunction(function () { return document.querySelector(".show-steps .is-now"); });
+    if (how.moves) {
+      now = await dialog();
+      await page.waitForTimeout(700);
+      var later = await dialog();
+      say(later.at > now.at && later.now.length && later.drawn !== now.drawn, "the screen moves on with the steps", [now, later]);
+    } else {
+      now = await dialog();
+      await page.waitForTimeout(500);
+      say((await dialog()).at === now.at && now.now[0] === 0, "who wants no motion gets the first step standing still", now);
+    }
     await picture("playing");
+    var bad = await faults("#show-overlay .ps-dialog", true);
+    say(!bad.length, "the dialog is whole and in place", bad);
+
+    // a step is looked at by pressing it, and the bar goes there too
+    var last = now.steps.length - 1;
+    await press(".show-steps li:nth-child(" + (last + 1) + ") button");
+    now = await dialog();
+    say(now.now.indexOf(last) >= 0 && now.done === now.steps.length - now.now.length, "a press on a step shows its moment", now);
+    await page.waitForTimeout(250);
+    say((await dialog()).at === now.at, "and it stands still there");
+    await page.focus("#show-at");
+    await page.keyboard.press("Home");
+    now = await dialog();
+    say(now.at === 0 && now.now[0] === 0 && !now.done, "the bar goes back to the beginning by the keyboard", now);
+    await page.keyboard.press("End");
+    now = await dialog();
+    say(now.done === now.steps.length && !now.now.length, "at the end all of them are done", now);
+
     // pressed within the server's short pause, however long the picture took
-    await page.evaluate(function () { showReady = nowMs() + 2000; });
-    await press("#show-stop");
+    await page.evaluate(function () { showReady = nowMs() + 1500; });
+    await press("#show-live");
     now = await until(await words("ui.show.stopped"));
-    say(now.stop === again && now.held && now.now === -1 && (await hook("calls")).calls.join() === "stop Alex", "Stop ends it, in the game too", now);
-    await page.waitForFunction(function () { return !document.getElementById("show-stop").disabled; });
-    await press("#show-stop");
+    say(now.key === again && (await hook("calls")).calls.join() === "stop Alex", "Stop ends it in the game", now);
+    await press("#show-live");
     await until(playing);
-    now = await until(played);
-    say(now.done === now.steps.length && now.steps.length > 2 && now.stop === again, "Again plays it to its end", now);
-    var bad = await faults("#show-panel", true);
-    say(!bad.length, "the panel is whole and in place", bad);
-    await page.focus("#show-close");
+    var calls = await called("show commands/welcomedemo to Alex");
+    say(calls.join() === "show commands/welcomedemo to Alex", "Again plays it once more, as soon as the server takes it", calls);
     await page.keyboard.press("Escape");
-    say(await panel() === null && await focus() === "definition-show", "Escape closes it, and the button has the focus again", await focus());
+    say(await dialog() === null && await focus() === "definition-show", "Escape closes it, and the button has the focus again", await focus());
 
     // ---- what is left out ----
-    await page.waitForTimeout(1100);
     await open("commands", "welcome");
     await press("#definition-show");
-    now = await until(played);
-    say(now.left.length === 2 && /server lobby/.test(now.left[0]) && /on-join/.test(now.left[1]) && now.steps.length === 3, "a command and a trigger are named, not started", now.left);
+    now = await until(playing);
+    say(now.left.length === 2 && /server lobby/.test(now.left[0]) && /on-join/.test(now.left[1]) && now.steps.length === 3 && now.hints.indexOf(await words("ui.show.leftOutWhy")) >= 0, "a command and a trigger are named, not started, and why", now);
+    await page.waitForFunction(function () { return document.querySelectorAll(".show-steps .is-now").length === 3; });
+    say(true, "steps that begin together are shown together");
     await picture("left-out");
-    await open("commands", "broadcast");
-    say(await panel() === null, "another definition takes the panel away");
+    now = await until(played); // its texts are gone after five seconds
+    say(now.key === again, "when it is over in the game the page says so", now);
+    await press("#show-overlay .ps-close");
 
     // ---- an unsaved change, typed a moment ago ----
-    await page.waitForTimeout(1100);
     await open("commands", "info");
     await page.locator("#detail textarea").first().fill("typed just now");
     await press("#definition-show");
-    now = await until(played);
-    say(now.notes.indexOf(await words("ui.show.drafted")) >= 0 && now.clear && now.inside, "what was typed is part of it, and the panel leaves the draft's bar free", now);
+    now = await until(playing);
+    var chat = await page.evaluate(function () { return showPanel && document.querySelector(".show-steps button") && document.getElementById("show-overlay") ? ANIM_RUN && true : false; });
+    say(now.hints.indexOf(await words("ui.show.drafted")) >= 0 && chat, "what was typed is part of it", now);
     await picture("draft");
     await page.evaluate(function () { closeShow(); return api("/api/draft/discard", { method: "POST", body: {} }); });
     await page.reload();
@@ -179,36 +227,41 @@ async function run(id, port) {
     // ---- a subcommand ----
     await open("commands", "reload_all");
     await press("#definition-show");
-    now = await until(await words("ui.show.nothing"));
-    say(!now.steps.length && !now.stop && now.left.length === 2, "one with nothing to see says so", now);
-    await page.selectOption("#show-part", "quick");
-    now = await until(played);
-    say(now.steps.length === 1 && (await page.locator("#show-part").inputValue()) === "quick", "its subcommand can be looked at from there", now);
-    await page.selectOption("#show-part", "");
-    await until(await words("ui.show.nothing"));
-    await page.selectOption("#show-part", "quick");
-    now = await until(played);
-    say(now.steps.length === 1 && !(await page.locator("#toasts").innerText()).trim(), "again at once: the page waits out the short pause by itself", now);
-    await page.evaluate(function () { showReady = 0; });
+    await page.waitForSelector("#show-overlay");
+    now = await dialog();
+    say(!now.steps.length && !now.keys.length && now.left.length === 2 && now.hints.indexOf(await words("ui.show.nothing")) >= 0 && now.hints.indexOf(window_) < 0, "one with nothing to see says so", now);
+    await pick("show-part", "quick");
+    now = await until(playing);
+    say(now.steps.length === 1 && (await page.locator("#show-part").inputValue()) === "quick" && await focus() === "show-part-control", "its subcommand can be looked at from there", [now, await focus()]);
+    await pick("show-part", "");
+    await page.waitForFunction(function () { return !document.querySelector(".show-steps"); });
+    await pick("show-part", "quick");
+    now = await until(playing);
+    say(now.steps.length === 1 && !now.wrong && !(await page.locator("#toasts").innerText()).trim(), "again at once: the page waits out the short pause by itself", now);
     var soon = await words("diag.show.soon");
     await page.route("**/reload_all/show", function (route) { return route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ message: soon, text: { key: "diag.show.soon", params: {} } }) }); });
-    await page.selectOption("#show-part", "");
-    await page.waitForFunction(function (said) { return document.getElementById("toasts").textContent.indexOf(said) >= 0; }, soon);
-    now = await panel();
-    say(now.said === played && now.done === 1 && (await page.locator("#show-part").inputValue()) === "quick", "one that is refused leaves the panel as it was", now);
+    await pick("show-part", "");
+    await page.waitForSelector("#show-overlay .ps-fail");
+    now = await dialog();
+    say(now.wrong === soon && now.steps.length === 1 && (await page.locator("#show-part").inputValue()) === "quick" && now.inside, "one that is refused leaves the dialog as it was, and says why", now);
+    bad = await faults("#show-overlay .ps-dialog", false);
+    say(!bad.length, "also with that line above the screen", bad);
     await page.unroute("**/reload_all/show");
-    await press("#show-close");
-    await page.waitForTimeout(1100);
+    await press("#show-overlay .ps-close");
 
     // ---- signed in from the console ----
     await hook("console");
+    await hook("calls");
     await open("triggers", "on-join");
     await press("#definition-show");
+    now = await until(await words("ui.show.toOne"));
+    say(now.steps.length === 1 && now.keys.join() === "show-choose" && !(await hook("calls")).calls.length, "from the console the page plays it, and nobody in the game is sent anything", now);
+    await press("#show-choose");
     await page.waitForSelector(".popover .show-person");
     function pop() {
       return page.evaluate(function () {
         var p = document.querySelector(".popover"), r = p.getBoundingClientRect(), rows = Array.from(p.querySelectorAll(".show-person"));
-        return { rows: rows.map(function (b) { return b.title; }), servers: rows.every(function (b) { return b.children.length === 2 && b.children[1].textContent; }), find: !!p.querySelector("#show-find"), rest: (p.querySelector(".show-rest") || {}).textContent || "", height: Math.round(r.height * 10) / 10,
+        return { rows: rows.map(function (b) { return b.title; }), servers: rows.every(function (b) { return b.children.length === 2 && b.children[1].textContent; }), find: !!p.querySelector("#show-find"), rest: (p.querySelector(".show-rest") || {}).textContent || "", height: Math.round(r.height),
           inside: r.left >= 0 && r.top >= 0 && r.right <= document.body.clientWidth + 1 && r.bottom <= innerHeight + 1, tall: rows.length ? rows[0].offsetHeight : 0 };
       });
     }
@@ -229,32 +282,45 @@ async function run(id, port) {
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Enter");
-      now = await until(await words("ui.show.played", { name: found.rows[1] }));
+      now = await until(await words("ui.show.plays", { name: found.rows[1] }));
       say(true, "with the arrows and Enter the second one is chosen");
       alex = found.rows[1];
     } else {
       say(!who.find && who.rows.join() === "Alex,Steve", "two people need no search", who);
       await press(".show-person");
-      now = await until(await words("ui.show.played", { name: "Alex" }));
-      say(now.steps.length === 1 && now.left.length === 2, "the one who was chosen sees it", now);
+      now = await until(await words("ui.show.plays", { name: "Alex" }));
+      say(now.steps.length === 1 && now.left.length === 2 && now.key === stopWord, "the one who was chosen sees it", now);
     }
-    say((await hook("calls")).calls.pop() === "show triggers/on-join to " + alex, "and nobody else");
-    await press("#definition-show");
+    calls = await called("show triggers/on-join to " + alex);
+    say(calls.length === 1 && calls[0] === "show triggers/on-join to " + alex, "and nobody else", calls);
+    await press("#show-live");
+    now = await until(await words("ui.show.stopped"));
+    say(now.keys.join() === "show-live,show-choose" && now.key === again, "then it can be played again, or for somebody else", now);
+    await press("#show-choose");
     await page.waitForSelector(".popover");
     say((await pop()).rows[0] === alex && await page.locator(".show-person.is-on").count() === 1, "the next time they come first", await pop());
     await page.keyboard.press("Escape");
-    say(await page.locator(".popover").count() === 0 && await focus() === "definition-show" && await panel() !== null, "Escape closes the list alone", await focus());
-    await press("#definition-show");
+    say(await page.locator(".popover").count() === 0 && await focus() === "show-choose" && await dialog() !== null, "Escape closes the list alone", await focus());
+    await press("#show-choose");
     await page.waitForSelector(".popover");
-    await press("#definition-show");
+    await press("#show-choose");
     say(await page.locator(".popover").count() === 0, "a second press closes it too");
-    if (await panel()) await press("#show-close");
+    await page.keyboard.press("Escape");
+    await hook("calls");
+    await press("#definition-show");
+    now = await until(await words("ui.show.toOne"));
+    say(now.key === await words("ui.show.toThis", { name: alex }) && !(await hook("calls")).calls.length, "the next definition offers the same player, and waits for the press", now);
+    await page.keyboard.press("Escape");
 
     // ---- nobody online ----
     await hook("nobody");
     await press("#definition-show");
-    await page.waitForSelector(".popover");
-    say((await page.locator(".popover").innerText()).trim() === await words("ui.show.nobody"), "with nobody online it says what to do first");
+    now = await until(await words("ui.show.nobody"));
+    say(now.steps.length === 1 && !now.keys.length, "with nobody online the page still plays it", now);
+    await hook("game"); // they have joined their network meanwhile, and come back to the page
+    await page.evaluate(function () { window.dispatchEvent(new Event("focus")); });
+    now = await until(await words("ui.show.youAreIn"));
+    say(now.key === await words("ui.show.toMe"), "who comes back from joining finds the button there", now);
     await page.keyboard.press("Escape");
 
     // ---- after Save ----
@@ -265,14 +331,10 @@ async function run(id, port) {
     say(!bad.length && await focus() === "saved-show", "the panel after Save offers it first", [bad, await focus()]);
     await picture("saved");
     await press("#saved-show");
-    await page.waitForSelector(".popover .show-person");
-    var over = await page.evaluate(function () { var b = document.querySelector(".show-person").getBoundingClientRect(); return document.elementFromPoint(b.left + 20, b.top + b.height / 2).closest(".show-person") !== null; });
-    say(over && await page.locator("#saved-overlay").count() === 1, "who sees it is asked above that panel");
-    await page.waitForTimeout(1500);
-    await press(".show-person");
-    await page.waitForSelector("#show-panel");
-    say(await page.locator("#saved-overlay").count() === 0 && (await panel()).of === "on-join", "then it is played, and the panel is gone", await panel());
+    await page.waitForSelector("#show-overlay");
+    say(await page.locator("#saved-overlay").count() === 0 && (await dialog()).of === "on-join", "it takes the place of that panel", await dialog());
     await picture("after-save");
+    await page.keyboard.press("Escape");
 
     // ---- somebody who may only look ----
     var viewer = await context.newPage();

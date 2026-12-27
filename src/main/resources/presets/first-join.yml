@@ -1,7 +1,7 @@
 preset:
   format: 1
   name: First-join welcome
-  description: A title, a sound and a message, once, the first time a player joins.
+  description: Your network's name in big moving letters, a sound and a message, once, the first time a player joins.
   inputs:
     network:
       type: text
@@ -20,9 +20,22 @@ triggers:
   first-welcome:
     on: first_join
     actions:
-      - type: title
-        title: <gold>Welcome to ${network}
-        subtitle: <gray>%player_name%
+      - type: animation
+        show: title
+        text: <gold><b>${network}</b>
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 3900ms
+        wait: false
+      - type: animation
+        show: subtitle
+        text: <gray>Welcome, <white>%player_name%</white>!
+        in: typewriter
+        in-time: 900ms
+        after: 600ms
+        stay: 3s
+        wait: false
       - type: sound
         sound: ui.toast.in
       - delay: ${wait}

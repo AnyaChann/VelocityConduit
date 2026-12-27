@@ -372,6 +372,398 @@
       "example": "- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s"
     },
     {
+      "id": "animation",
+      "label": "Animation",
+      "description": "Moves a text on the action bar, as a title, as a subtitle or on a boss bar.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "text",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "the text that moves; more lines are shown one after another. For a countdown write count (the seconds left) or bar (a bar that empties) between < and >",
+          "formatted": true
+        },
+        {
+          "key": "show",
+          "required": false,
+          "kind": "string",
+          "help": "where it stands: actionbar (default), title, subtitle or bossbar",
+          "formatted": false,
+          "options": [
+            {
+              "value": "actionbar",
+              "label": "Action bar"
+            },
+            {
+              "value": "title",
+              "label": "Title"
+            },
+            {
+              "value": "subtitle",
+              "label": "Subtitle"
+            },
+            {
+              "value": "bossbar",
+              "label": "Boss bar"
+            }
+          ]
+        },
+        {
+          "key": "in",
+          "required": false,
+          "kind": "string",
+          "help": "how it comes: typewriter (default), words, sweep, scatter, decode, unfold, gather, slide, fade or none",
+          "formatted": false,
+          "options": [
+            {
+              "value": "typewriter",
+              "label": "Typewriter"
+            },
+            {
+              "value": "words",
+              "label": "Word by word"
+            },
+            {
+              "value": "sweep",
+              "label": "Sweep in"
+            },
+            {
+              "value": "scatter",
+              "label": "Fill in"
+            },
+            {
+              "value": "decode",
+              "label": "Decode"
+            },
+            {
+              "value": "unfold",
+              "label": "Unfold"
+            },
+            {
+              "value": "gather",
+              "label": "Gather"
+            },
+            {
+              "value": "slide",
+              "label": "Slide in"
+            },
+            {
+              "value": "fade",
+              "label": "Light up"
+            },
+            {
+              "value": "none",
+              "label": "At once"
+            }
+          ]
+        },
+        {
+          "key": "in-time",
+          "required": false,
+          "kind": "string",
+          "help": "how long it comes, e.g. 800ms (default: by the length of the text)",
+          "formatted": false
+        },
+        {
+          "key": "in-sound",
+          "required": false,
+          "kind": "string",
+          "help": "a sound for every letter or word that comes, e.g. block.note_block.hat",
+          "formatted": false
+        },
+        {
+          "key": "cursor",
+          "required": false,
+          "kind": "string",
+          "help": "a sign after a text that is typed, e.g. _",
+          "formatted": false
+        },
+        {
+          "key": "while",
+          "required": false,
+          "kind": "string",
+          "help": "what it does while it stays: none (default), shine, colors, wave, sparkle, pulse, blink, lights, fill or glitch",
+          "formatted": false,
+          "options": [
+            {
+              "value": "none",
+              "label": "Still"
+            },
+            {
+              "value": "shine",
+              "label": "Shine"
+            },
+            {
+              "value": "colors",
+              "label": "Colours"
+            },
+            {
+              "value": "wave",
+              "label": "Wave"
+            },
+            {
+              "value": "sparkle",
+              "label": "Sparkle"
+            },
+            {
+              "value": "pulse",
+              "label": "Pulse"
+            },
+            {
+              "value": "blink",
+              "label": "Blink"
+            },
+            {
+              "value": "lights",
+              "label": "Running lights"
+            },
+            {
+              "value": "fill",
+              "label": "Fill up"
+            },
+            {
+              "value": "glitch",
+              "label": "Glitch"
+            }
+          ]
+        },
+        {
+          "key": "cycle",
+          "required": false,
+          "kind": "string",
+          "help": "how long one round of that takes, e.g. 2s",
+          "formatted": false
+        },
+        {
+          "key": "colors",
+          "required": false,
+          "kind": "string",
+          "help": "the colours of that, e.g. gold, #ff7a18",
+          "formatted": false
+        },
+        {
+          "key": "stay",
+          "required": false,
+          "kind": "number",
+          "help": "how long it stays (default 3s); how long a countdown counts",
+          "formatted": false
+        },
+        {
+          "key": "end",
+          "required": false,
+          "kind": "string",
+          "help": "shown when a countdown is over",
+          "formatted": false
+        },
+        {
+          "key": "count-sound",
+          "required": false,
+          "kind": "string",
+          "help": "a sound for every second of a countdown",
+          "formatted": false
+        },
+        {
+          "key": "out",
+          "required": false,
+          "kind": "string",
+          "help": "how it goes: fade (default), typewriter, words, sweep, scatter, decode, unfold, gather, slide or none",
+          "formatted": false,
+          "options": [
+            {
+              "value": "fade",
+              "label": "Fade out"
+            },
+            {
+              "value": "typewriter",
+              "label": "Erase"
+            },
+            {
+              "value": "words",
+              "label": "Word after word"
+            },
+            {
+              "value": "sweep",
+              "label": "Sweep away"
+            },
+            {
+              "value": "scatter",
+              "label": "Dissolve"
+            },
+            {
+              "value": "decode",
+              "label": "Scramble"
+            },
+            {
+              "value": "unfold",
+              "label": "Fold"
+            },
+            {
+              "value": "gather",
+              "label": "Spread"
+            },
+            {
+              "value": "slide",
+              "label": "Slide out"
+            },
+            {
+              "value": "none",
+              "label": "Gone at once"
+            }
+          ]
+        },
+        {
+          "key": "out-time",
+          "required": false,
+          "kind": "string",
+          "help": "how long it goes, e.g. 1s",
+          "formatted": false
+        },
+        {
+          "key": "from",
+          "required": false,
+          "kind": "string",
+          "help": "the side a text slides in from: right (default) or left",
+          "formatted": false,
+          "options": [
+            {
+              "value": "right",
+              "label": "From the right"
+            },
+            {
+              "value": "left",
+              "label": "From the left"
+            }
+          ]
+        },
+        {
+          "key": "track",
+          "required": false,
+          "kind": "string",
+          "help": "dots: the way of a text that slides is marked with dots",
+          "formatted": false
+        },
+        {
+          "key": "frames",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "drawn by hand instead of a text: a line for each frame, \"300ms | text\" for one that is seen longer",
+          "formatted": true
+        },
+        {
+          "key": "speed",
+          "required": false,
+          "kind": "string",
+          "help": "how long each frame is seen (default 150ms)",
+          "formatted": false
+        },
+        {
+          "key": "still",
+          "required": false,
+          "kind": "boolean",
+          "help": "frames of different width begin at the same place (default true)",
+          "formatted": false
+        },
+        {
+          "key": "times",
+          "required": false,
+          "kind": "number",
+          "help": "how often it plays (default 1)",
+          "formatted": false
+        },
+        {
+          "key": "color",
+          "required": false,
+          "kind": "string",
+          "help": "the colour of a boss bar: yellow (default), pink, blue, red, green, purple or white",
+          "formatted": false
+        },
+        {
+          "key": "overlay",
+          "required": false,
+          "kind": "string",
+          "help": "progress or notched_6, notched_10, notched_12, notched_20",
+          "formatted": false
+        },
+        {
+          "key": "progress",
+          "required": false,
+          "kind": "number",
+          "help": "how full a boss bar is: 0.0 to 1.0, drain or fill (default: full; a countdown drains it)",
+          "formatted": false
+        },
+        {
+          "key": "after",
+          "required": false,
+          "kind": "string",
+          "help": "how long it waits after the animations it plays together with have begun, e.g. 800ms",
+          "formatted": false
+        },
+        {
+          "key": "wait",
+          "required": false,
+          "kind": "boolean",
+          "help": "the next action waits until it is over (default true); false: an animation at another place plays at the same time",
+          "formatted": false
+        },
+        {
+          "key": "to",
+          "required": false,
+          "kind": "string",
+          "help": "who sees it: player (default), server for everybody on their server, or everyone",
+          "formatted": false,
+          "options": [
+            {
+              "value": "player",
+              "label": "Only this player"
+            },
+            {
+              "value": "server",
+              "label": "Everybody on their server"
+            },
+            {
+              "value": "everyone",
+              "label": "Everybody"
+            }
+          ]
+        },
+        {
+          "key": "view_permission",
+          "required": false,
+          "kind": "string",
+          "help": "only players with this permission see it",
+          "formatted": false
+        },
+        {
+          "key": "if-busy",
+          "required": false,
+          "kind": "string",
+          "help": "when another animation or title is shown there: replace it (default), wait until it is over, or skip this one",
+          "formatted": false,
+          "options": [
+            {
+              "value": "replace",
+              "label": "Take its place"
+            },
+            {
+              "value": "wait",
+              "label": "Wait for its turn"
+            },
+            {
+              "value": "skip",
+              "label": "Do not show it"
+            }
+          ]
+        }
+      ],
+      "privileged": "never",
+      "example": "- type: animation\n  show: title\n  text: \"<gold><b>TOURNAMENT</b></gold>\"\n  in: unfold\n  while: shine\n  stay: 4s"
+    },
+    {
       "id": "sound",
       "label": "Sound",
       "description": "Plays a Minecraft sound to the player.",

@@ -24,7 +24,11 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 ### Welcome someone who is here for the first time
 
-[First-join welcome](preset:first-join) shows a title, plays a sound and sends a message, once for each player. **Further:** the [Welcome journey](preset:journey) spreads a starter kit, the rules and a tip over the first minutes, as a [chain](chains).
+[First-join welcome](preset:first-join) shows your network's name in big moving letters, plays a sound and sends a message, once for each player. **Further:** the [Welcome journey](preset:journey) spreads a starter kit, the rules and a tip over the first minutes, as a [chain](chains).
+
+### Greet players who come back
+
+[Welcome back](preset:welcome-back) types a line on the action bar each time they join. **Further:** set a **Cooldown** such as `12h` for those who come and go a lot.
 
 ### Wait until the player has logged in
 
@@ -52,9 +56,17 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Repeating announcement](preset:announcement) goes to the whole network while enough players are online, and [Reminder on one server](preset:server-reminder) to one server. **Further:** to take turns between several messages, start one of several triggers with [run_random](action-types#run-random).
 
+### Say something in big letters
+
+[Big announcement](preset:headline) makes `/headline`: what staff type after it is shown to everyone in big letters, and stands in chat to read again. **Further:** open its title and choose another look; see [Animations](animations).
+
+### Count down to an event
+
+[Event countdown](preset:countdown) shows everyone a bar that runs out, and then the event in big letters. **Further:** add a [console command](action-types#console-command) at the end that opens it.
+
 ### Warn before a restart
 
-[Restart warning](preset:restart) warns at a set time and again when it happens. **Further:** pick the **Days**, and the **Time zone** if the machine's clock is not yours.
+[Restart warning](preset:restart) warns at a set time, counts down on a bar, and says when it happens. **Further:** pick the **Days**, and the **Time zone** if the machine's clock is not yours.
 
 ### Announce maintenance
 

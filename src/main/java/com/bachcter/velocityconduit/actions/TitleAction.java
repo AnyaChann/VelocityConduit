@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.actions;
 
+import com.bachcter.velocityconduit.animation.Animations;
+import com.bachcter.velocityconduit.animation.LineSettings.Place;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import java.time.Duration;
 import java.util.List;
@@ -30,6 +32,7 @@ public final class TitleAction implements VisibleAction {
       Component titleText = this.title == null ? Component.empty() : context.shown(this.title, this.parameters);
       Component subtitleText = this.subtitle == null ? Component.empty() : context.shown(this.subtitle, this.parameters);
       Title.Times times = Title.Times.times(ticks(this.fadeInTicks), ticks(this.stayTicks), ticks(this.fadeOutTicks));
+      Animations.all().plain(context.player(), Place.TITLE, this.shownMillis());
       context.player().showTitle(Title.title(titleText, subtitleText, times));
    }
 

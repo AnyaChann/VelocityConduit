@@ -360,7 +360,7 @@ public class M10cCheck {
          HttpResponse<String> proxy = harness.get("/api/triggers/proxy_beat/actions");
          check(proxy.statusCode() == 200, "the proxy-wide trigger action list responds");
          check(proxy.body().contains("console_command"), "a proxy-wide trigger offers console_command");
-         check(!proxy.body().contains("title"), "a proxy-wide trigger does not offer the player title action");
+         check(!proxy.body().replaceAll("(?s).*\"types\":\\[([^\\]]*)\\].*", "$1").contains("\"title\""), "a proxy-wide trigger does not offer the player title action");
       } finally {
          harness.close();
       }

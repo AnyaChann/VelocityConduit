@@ -407,6 +407,14 @@ async function runFresh(id, port) {
         });
         if (pictures) await page.screenshot({ path: path.join(pictures, id + "-" + kind + "-" + name + ".png") });
         say(!faults.length, kind + "/" + name + " opens", faults);
+        if (name !== "showcase") continue;
+        await page.locator("#action-block-2 .block-open").click(); // M41: its animations play together
+        await page.waitForSelector("#anim-overlay .game-canvas", { timeout: 5000 });
+        var lines = await page.locator("#anim-overlay .anim-line-name:not(.is-add)").allTextContents();
+        if (pictures) await page.screenshot({ path: path.join(pictures, id + "-commands-showcase-show.png") });
+        say(lines.length === 4 && await page.locator("#anim-overlay .ps-fail").count() === 0, "its show opens as one in the creator, with nothing to complain about", lines);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector("#anim-overlay", { state: "detached", timeout: 5000 });
       }
     }
     await page.click("#overview-tab");

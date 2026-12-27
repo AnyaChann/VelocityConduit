@@ -1,5 +1,8 @@
 import com.bachcter.velocityconduit.CommandsManager;
+import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.actions.AnimationAction;
+import com.bachcter.velocityconduit.animation.LineSettings;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.editor.DraftDocuments;
 import com.bachcter.velocityconduit.editor.DraftTarget;
@@ -9,6 +12,8 @@ import com.bachcter.velocityconduit.integration.IntegrationManager;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerFactory;
+import com.bachcter.velocityconduit.types.CommandFactory;
+import com.bachcter.velocityconduit.types.commands.SequenceCommand;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
@@ -18,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +36,8 @@ import java.util.regex.Pattern;
 
 /**
  * M38a checks: what a fresh install gets. M40a: /showcase and nothing else, so that a new server's lists are its own; the
- * example written in the comments of each default file works when it is copied. Nothing that ships switched on can reach another player;
+ * example written in the comments of each default file works when it is copied. M41: /showcase is a little show, one
+ * animation at every place a text can have. Nothing that ships switched on can reach another player;
  * every command type, action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is
  * listed here with the reason why not; no preset suggests a name the default files already use; config.yaml has the switch
  * of every integration.
@@ -52,7 +59,7 @@ public final class M38aDefaultsCheck {
    ));
 
    /** Command types and actions that only the player who sets them off notices. */
-   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "delay", "message", "title", "actionbar", "bossbar", "sound");
+   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "delay", "message", "title", "actionbar", "bossbar", "sound", "animation");
 
    private static final Set<String> USED = new TreeSet<>();
 
@@ -71,11 +78,13 @@ public final class M38aDefaultsCheck {
          Set<String> inside = new TreeSet<>();
          collect(body, "type", inside);
          inside.removeAll(SELF_ONLY);
+         collect(body, "to", inside); // an animation is for the player alone unless it says something else
          if (!inside.isEmpty()) reaching.add(name + " " + inside);
       }
       check(reaching.isEmpty(), "nothing that is switched on can reach another player, run a command or change anything " + reaching);
       example("commands", "lobby");
       example("triggers", "welcome");
+      show(commands);
 
       System.out.println("-- everything is shown somewhere");
       RegistrySet registries = RegistrySet.builtIns().build();
@@ -142,6 +151,19 @@ public final class M38aDefaultsCheck {
       List<ConfigManager.Source> sources = List.of(new ConfigManager.Source(kind + "/default.yaml", definitions));
       int loaded = kind.equals("commands") ? CommandsManager.parseCommands(sources, problems).commands().size() : TriggerFactory.parse(sources, problems).all().size();
       check(found && names(definitions).contains(name) && loaded == names(definitions).size() && problems.size() == 0, "the example in " + kind + "/default.yaml works when it is copied: " + names(definitions) + " " + problems.entries());
+   }
+
+   /** /showcase plays one animation at each of the four places, all of them together. */
+   private static void show(Section commands) {
+      Problems problems = new Problems();
+      SequenceCommand command = (SequenceCommand) CommandFactory.create("showcase", commands.getSection("showcase"), "commands/default.yaml > showcase", problems);
+      List<AnimationAction> lines = ((ActionSequence) command.action()).steps().stream().map(ActionSequence.Step::action).filter(AnimationAction.class::isInstance).map(AnimationAction.class::cast).toList();
+      Set<LineSettings.Place> places = EnumSet.noneOf(LineSettings.Place.class);
+      lines.forEach(line -> places.add(line.line().show()));
+      List<AnimationAction> starts = lines.stream().filter(line -> line.animation() != null).toList();
+      check(problems.size() == 0 && places.size() == LineSettings.Place.values().length && lines.size() == places.size(), "/showcase has an animation at every place a text can have " + places + " " + problems.entries());
+      check(starts.equals(lines.subList(lines.size() - 1, lines.size())), "all of them play together: typed again, the show begins again as a whole");
+      check(lines.stream().noneMatch(AnimationAction::forOthers), "and only who types it sees them");
    }
 
    private static void gather(DraftTarget.Kind kind, Map<String, ?> definitions) {

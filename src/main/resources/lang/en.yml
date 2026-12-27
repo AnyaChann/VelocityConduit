@@ -370,6 +370,9 @@ wiki:
     examples:
       title: "Worked examples"
       summary: "Complete, commented example configurations."
+    animations:
+      title: "Animations"
+      summary: "Text that moves: made on a game screen, several lines at once, countdowns, and who sees it."
 
 configs:
   field:
@@ -764,6 +767,7 @@ chat:
       deleteHover: "Delete this action"
       downHover: "Move this action down"
       editHover: "Open this action to change its fields"
+      emptyLabel: "Not set:"
       fieldsHint: "Fields: key=value; put spaces in quotes (message=\"Welcome to our server\") or escape them (message=Welcome\\ to\\ our\\ server); a list is key=[a, \"b c\"]. Nothing is saved until you confirm."
       heading: "Actions of '{name}' ({count} entries)"
       itemHeading: "Action {number} of '{name}' ({type})"
@@ -1611,6 +1615,14 @@ diag:
     randomWeight: "run_random: weight '{value}' must be a whole number from 1 to 1000"
     randomWeightCount: "run_random has {weights} {weights:weight|weights} for {targets} {targets:trigger|triggers}; give one weight per trigger, or none"
     randomDuplicate: "run_random names the same trigger twice; give it a higher weight instead"
+  animation:
+    needsText: "an animation needs a 'text' that moves, or 'frames' drawn by hand"
+    nobodyInParticular: "this trigger runs for no player in particular, so nobody would see an animation with 'to: {to}'; write 'to: everyone' or leave 'to' out"
+    noEffect: "changes nothing in this animation: {keys}"
+    flashes: "a 'cycle' below {least} flashes more than three times a second, which can harm people who are sensitive to it"
+    colour: "invalid colour '{value}' in 'colors' (write #ff7a18, or a name such as gold)"
+    times: "'times' must be a whole number from 1 to 999999, not '{value}'"
+    progress: "'progress' must be a number from 0.0 to 1.0, drain or fill, not '{value}'"
   webConfig:
     editorWebSectionWebEditor: "'editor.web' must be a section; the web editor keeps its safe defaults"
     editorWebPublicBaseUrl: "'editor.web.public-base-url' '{value}' must be an absolute URL without a path (for example https://mc.example.com); using the default"
@@ -2483,6 +2495,29 @@ ui:
     scope: "Runs for"
     on_failure: "On failure"
     on_error: "On error"
+    after: "Begins after"
+    colors: "Colours"
+    count_sound: "Sound of a second"
+    cursor: "Cursor"
+    cycle: "One round"
+    end: "Shown at the end"
+    frames: "Frames"
+    from: "Comes from"
+    if_busy: "If the place is taken"
+    in: "How it appears"
+    in_sound: "Sound of a letter"
+    in_time: "Appears within"
+    out: "How it leaves"
+    out_time: "Gone within"
+    show: "Shown as"
+    speed: "Each frame lasts"
+    still: "Keep the line still"
+    text: "Text"
+    times: "How often it plays"
+    to: "Who sees it"
+    track: "Dots on both sides"
+    wait: "The next action waits"
+    while: "While it stays"
   renderDetail:
     hotEnableDisableSaves: "Enable/Disable: saves immediately with validation, backup and reload. With console or backend actions, it is confirmed in the console first."
     enabled: "Enabled"
@@ -3351,31 +3386,224 @@ ui:
     done: "Done"
   show:
     button: "Show me"
-    title: "Play it for yourself, in game. Nobody else sees it."
-    seeNow: "Want to see it before they do? Show me plays it for you alone, in game."
+    title: "See it on a game screen here, and in the game for you alone."
+    seeNow: "Want to see it before they do? Show me plays it on a game screen here, and in the game for you alone."
     who: "Who should see it?"
     whoHint: "You signed in from the console, so choose someone who is online."
     find: "Type a name"
     more: "{count} more"
     noneFound: "Nobody with that name."
-    nobody: "Join your network first, then press Show me again."
+    nobody: "Nobody is in the game. Join your network to see it for real."
     playing: "Playing for {name}"
     playingYou: "Playing for you"
     played: "Shown to {name}"
     playedYou: "Shown to you"
     stopped: "Stopped"
     nothing: "There is nothing to see in this one."
-    leftOut: "Left out, because it would really happen:"
+    leftOut: "Left out"
+    leftOutWhy: "They would really happen, so a preview does not do them."
     drafted: "Your unsaved changes are included."
     examples: "{list} stands for what only a real run knows."
     stop: "Stop"
-    again: "Again"
-    close: "Close"
-    part: "Which one?"
+    again: "Play it again"
+    part: "Which part"
     really: "(really {time})"
-    broadcast: "Message to everyone, shown only to you"
-    broadcastOther: "Message to everyone, shown only to {name}"
     wait: "Wait {time}"
+    steps: "Steps"
+    playsYou: "It plays for you in the game. Nobody else sees it."
+    plays: "It plays for {name} in the game. Nobody else sees it."
+    youAreIn: "You are in the game."
+    toOne: "Play it for real to somebody online. Only they see it."
+    choose: "Choose a player"
+    chooseOther: "Somebody else"
+    toMe: "Play it for me"
+    toThis: "Play it for {name}"
+    inGame: "In the game"
+    window: "The screen follows Minecraft's default window. Players with another GUI scale see larger or smaller text."
+    minute: "In a preview an animation ends after a minute."
+  animation:
+    countdown: "Countdown"
+    move: "Make it move"
+    moveTitle: "Open this text in the animation creator"
+    open: "Open the animation creator"
+    none: "None"
+    editTitle: "Edit the animation"
+    newTitle: "Make an animation"
+    surpriseTitle: "Try another look for this text"
+    surprise: "Surprise me"
+    undo: "Undo (Ctrl+Z)"
+    redo: "Redo (Ctrl+Y)"
+    tabs: "What to change"
+    save: "Save the action"
+    add: "Add the action"
+    timeUp: "Time is up"
+    another: "Add a text at another place"
+    anotherWhere: "Another text at the same time"
+    liveTitle: "Every change plays it again. Press to stop."
+    less: "Less"
+    more: "More"
+    place: "Shown as"
+    after: "Begins after"
+    plays: "Plays"
+    waits: "The next action waits for the end"
+    busy: "If the place is taken"
+    remove: "Remove this text"
+    linesHint: "Start a new line for a sentence that comes after this one."
+    left: "The left"
+    right: "The right"
+    track: "Dots on both sides"
+    colours: "Colours"
+    colourLess: "One colour less"
+    colourMore: "One colour more"
+    coloursOwn: "Your own"
+    seconds: "{n} s"
+    together: "together with the step above"
+    sameTime: "at the same time, {line}"
+    colourNo: "Colour {n}"
+    sound:
+      hat: "Key"
+      click: "Button"
+      bit: "Beep"
+      pling: "High note"
+      bass: "Low note"
+      bell: "Bell"
+      orb: "Experience"
+    discard:
+      edited: "Discard the changes?"
+      new: "Discard this animation?"
+      message: "You have not saved it. Closing loses what you made."
+      yes: "Discard"
+      no: "Keep working"
+    note:
+      empty: "There is no text yet."
+      wide: "The text is wider than the game's default window."
+      longName: "A player with a name of 16 letters sees it cut off."
+      pass: "Let it pass by"
+      move: "Move it to the {place}"
+    tab:
+      examples: "Examples"
+      frames: "Frames"
+      whole: "As a whole"
+      text: "Text"
+      in: "Appears"
+      while: "Stays"
+      out: "Leaves"
+    bar:
+      colour: "Bar colour"
+      notches: "Notches"
+      length: "The bar"
+      counts: "Follows the count"
+      full: "Full"
+      drain: "Runs out"
+      fill: "Fills up"
+    seen:
+      alone: "This trigger runs for no player in particular, so everyone online sees it."
+      label: "Who sees it"
+      typed: "Who typed it"
+      player: "This player"
+      server: "Their server"
+      everyone: "Everyone"
+      anybody: "empty: anybody"
+      only: "Only with permission"
+    frame:
+      draw: "Draw it frame by frame"
+      tooLong: "A countdown of more than 5 minutes cannot be drawn frame by frame."
+      add: "Add an empty frame"
+      copy: "Duplicate the frame"
+      up: "Move up"
+      down: "Move down"
+      remove: "Remove the frame"
+      asText: "As text"
+      lines: "A frame on each line"
+      linesHint: "A frame on each line. Put \"300ms | \" before one that lasts longer."
+      list: "Frames"
+      time: "This frame lasts"
+      text: "The frame's text"
+      speed: "Each frame lasts"
+      still: "Keep the line still"
+      ready: "Use the ready kinds"
+      no: "Frame {n}"
+    token:
+      count: "the seconds left"
+      bar: "a bar that runs out"
+    in:
+      time: "Appears within"
+      cursor: "Cursor"
+      soundWord: "Sound of a word"
+      sound: "Sound"
+      soundLetter: "Sound of a letter"
+      label: "How it appears"
+      from: "Comes from"
+    out:
+      to: "Goes to"
+      time: "Gone within"
+      label: "How it leaves"
+    look:
+      light: "Colour of the light"
+      second: "The second colour"
+      alternates: "Alternates with"
+      hidden: "No text"
+      colour: "A colour"
+      flashes: "More than 3 blinks a second can hurt people who are sensitive to light."
+      label: "What it does while it stays"
+    cycle:
+      shine: "Sweeps every"
+      colors: "Once round"
+      sparkle: "A letter lights up every"
+      pulse: "A beat"
+      blink: "A blink"
+      lights: "A change"
+      glitch: "Every"
+    stay:
+      counts: "Counts from"
+      time: "Stays for"
+      countDown: "Count down"
+      end: "Then it shows"
+      sound: "Sound of a second"
+    frames:
+      one: "{count} frame"
+      other: "{count} frames"
+    times:
+      one: "{count} time"
+      other: "{count} times"
+    seenBy:
+      everyone: "everyone"
+      server: "their server"
+    examples:
+      group: "For"
+      all: "Everything ({count})"
+      choose: "Choose one, then change its words."
+      keep: "Choose one. Your own words stay."
+    blend:
+      rainbow: "Rainbow"
+      gold: "Gold"
+      fire: "Fire"
+      sunset: "Sunset"
+      candy: "Candy"
+      sea: "Sea"
+      forest: "Forest"
+      ice: "Ice"
+    barColour:
+      yellow: "Yellow"
+      green: "Green"
+      blue: "Blue"
+      red: "Red"
+      purple: "Purple"
+      pink: "Pink"
+      white: "White"
+  screen:
+    label: "A simulated game screen"
+    at: "The moment on screen"
+    sound: "Simulated sound"
+    gifBusy: "The GIF is being made. Press to stop."
+    gifLong: "The GIF holds the first minute only."
+    gif: "Save it as a GIF"
+    pause: "Pause"
+    play: "Play"
+    light:
+      evening: "Behind it: evening"
+      day: "Behind it: day"
+      night: "Behind it: night"
   text:
     bar: "Text tools"
     colour: "Colour"
@@ -3435,6 +3663,40 @@ ui:
     codes: "This text uses & codes. These buttons need tags instead."
     convert: "Change to tags"
     tooLong: "That would make the text longer than {max} characters."
+    sign: "Signs"
+    signs:
+      star: "Star"
+      hollowStar: "Hollow star"
+      tick: "Tick"
+      cross: "Cross"
+      heart: "Heart"
+      diamond: "Diamond"
+      dot: "Dot"
+      square: "Square"
+      swords: "Swords"
+      skull: "Skull"
+      pickaxe: "Pickaxe"
+      lightning: "Lightning"
+      sun: "Sun"
+      moon: "Moon"
+      snow: "Snowflake"
+      flag: "Flag"
+      hourglass: "Hourglass"
+      note: "Note"
+      letter: "Letter"
+      warning: "Warning"
+      sparkle: "Sparkle"
+      flower: "Flower"
+      plane: "Plane"
+      play: "Play"
+      leftQuote: "Left quote"
+      rightQuote: "Right quote"
+      leftArrow: "Left arrow"
+      rightArrow: "Right arrow"
+      smallDot: "Small dot"
+      line: "Upright line"
+      heavyArrow: "Heavy arrow"
+      cloud: "Cloud"
   import:
     open: "Import YAML"
     title: "Import YAML"
@@ -3817,7 +4079,7 @@ preset:
       label: "Sound for the one who gets it"
   first-join:
     name: "First-join welcome"
-    description: "A title, a sound and a message, once, the first time a player joins."
+    description: "Your network's name in big moving letters, a sound and a message, once, the first time a player joins."
     network:
       label: "Your network's name"
     message:
@@ -3825,7 +4087,7 @@ preset:
       default: "Have fun! Questions? Ask our staff."
     wait:
       label: "Wait before the message"
-    t1: "<gold>Welcome to ${network}"
+    t1: "<gray>Welcome, <white>%player_name%</white>!"
   after-login:
     name: "Welcome after login"
     description: "For servers with a login plugin: it waits until the player has logged in."
@@ -3900,7 +4162,7 @@ preset:
     t1: "<gold>Thank you for visit number %var:visits%!"
   restart:
     name: "Restart warning"
-    description: "Warns everyone at a set time, then again when it happens."
+    description: "Warns everyone at a set time, counts down on a bar, and says when it happens."
     at:
       label: "First warning at"
       help: "The proxy's own clock."
@@ -3908,6 +4170,7 @@ preset:
       label: "Restart after"
     t1: "<red>The network restarts in ${wait}."
     t2: "<red>Restarting now."
+    t3: "<red>Restart in <b><count></b>"
   server-stops:
     name: "When a server stops"
     description: "Its players move to another server instead of being disconnected."
@@ -3971,7 +4234,310 @@ preset:
     message:
       label: "Message"
       default: "%vote_player% voted on %vote_site%. Thank you!"
+  welcome-back:
+    name: "Welcome back"
+    description: "The action bar types a greeting for players who have been here before."
+    message:
+      label: "Message"
+      default: "Welcome back, %player_name%!"
+  headline:
+    name: "Big announcement"
+    description: "Staff type one line. Everyone online sees it in big letters, and in chat to read again."
+    permission:
+      label: "Permission of your staff"
+    heading:
+      label: "Big letters above it"
+      default: "Attention"
+  countdown:
+    name: "Event countdown"
+    description: "At a set time a bar counts down for everyone. When it is empty, the event begins in big letters."
+    event:
+      label: "What begins?"
+      default: "The tournament"
+    at:
+      label: "Count from"
+      help: "The proxy's own clock."
+    wait:
+      label: "For how long"
+    t1: "<yellow>${event} begins in <b><count></b>"
+    t2: "<white>It begins now!"
+    t3: "<gold>${event} begins now!"
 
+# The examples of the animation creator: their names (name), what their lines say (t1, t2, t3) and what a countdown shows
+# when it is over (end). Players see these, so they are MiniMessage, as in any action.
+animation:
+  fresh:
+    title: "<gold><b>TITLE</b></gold>"
+    subtitle: "<gray>The subtitle</gray>"
+    actionbar: "<yellow>Text on the action bar</yellow>"
+    bossbar: "<yellow>Text on the boss bar</yellow>"
+  group:
+    welcome: "Welcome"
+    event: "Events"
+    count: "Countdowns"
+    news: "News and tips"
+    reward: "Rewards"
+    warn: "Warnings"
+    travel: "Changing server"
+    holiday: "Holidays"
+    fun: "For fun"
+  back:
+    name: "Welcome back"
+    t1: "<gold>Welcome back,</gold> <yellow>%player_name%</yellow><gold>!</gold>"
+  newcomer:
+    name: "First visit"
+    t1: "<b><gradient:#7cf5ff:#3a6bff>WELCOME</gradient></b>"
+    t2: "<white>Glad you found us</white>"
+  network:
+    name: "Name of your network"
+    t1: "<b>SKYLANDS</b>"
+    t2: "<gray>play.example.com</gray>"
+  friend:
+    name: "Good to see you"
+    t1: "<#ff9ecb>❤ It is good to see you again ❤</#ff9ecb>"
+  vip:
+    name: "Special guest"
+    t1: "<gold>★</gold> <yellow>%player_name%</yellow> <gold>has joined ★</gold>"
+  guide:
+    name: "First steps"
+    t1: "<aqua>Use the compass to choose a game</aqua>\n<aqua>Type</aqua> <white>/help</white> <aqua>if you are lost</aqua>\n<aqua>Have fun!</aqua>"
+  discord:
+    name: "Join the Discord"
+    t1: "<#8ea1ff>Come and talk with us:</#8ea1ff> <white>/discord</white>"
+  rules:
+    name: "House rules"
+    t1: "<gray>Read</gray> <yellow>/rules</yellow> <gray>first, then play</gray>"
+  tournament:
+    name: "Tournament"
+    t1: "<gold><b>TOURNAMENT</b></gold>"
+    t2: "<gray>Tonight at</gray> <white>20:00</white>"
+  boss:
+    name: "The boss is here"
+    t1: "<dark_red><b>☠ THE BOSS ☠</b></dark_red>"
+    t2: "<gray>Gather at the arena</gray>"
+  bonus:
+    name: "Double reward"
+    t1: "<green><b>DOUBLE XP</b></green> <white>until Sunday evening</white>"
+  season:
+    name: "New season"
+    t1: "<b>SEASON 5</b>"
+    t2: "<gray>A new map, a new beginning</gray>"
+  treasure:
+    name: "Treasure hunt"
+    t1: "<gold>♦ The treasure lies in the north</gold>"
+    t2: "<gray>The first to find it keeps it</gray>"
+  party:
+    name: "Party"
+    t1: "<#ff5fa2><b>PARTY TIME</b></#ff5fa2>"
+  market:
+    name: "Market day"
+    t1: "<light_purple>The market is open:</light_purple> <white>/warp market</white>\n<light_purple>Everything is</light_purple> <white>20%</white> <light_purple>cheaper today</light_purple>"
+  winner:
+    name: "Winner"
+    t1: "<gold><b>★ WINNER ★</b></gold>"
+  begun:
+    name: "It has begun"
+    t1: "<yellow>»»» The event has begun «««</yellow>"
+  start:
+    name: "Countdown"
+    t1: "<yellow>Starts in <b><count></b></yellow>"
+    end: "<green><b>Go!</b></green>"
+  three:
+    name: "3, 2, 1"
+    end: "<green><b>GO!</b></green>"
+  restart:
+    name: "Restarting soon"
+    t1: "<red><b>RESTARTING</b></red>"
+    t2: "<gray>Get somewhere safe</gray>"
+    t3: "<red><b><count></b> seconds left</red>"
+  teleport:
+    name: "Teleport"
+    t1: "<aqua>Teleporting</aqua> <bar> <white><count></white>"
+    end: "<green>✔ You are there</green>"
+  open:
+    name: "Doors open"
+    t1: "<green>The doors open in</green> <white><count></white>"
+    end: "<green><b>Come in!</b></green>"
+  match:
+    name: "Two teams"
+    t1: "<b><red>RED</red> <white>⚔</white> <blue>BLUE</blue></b>"
+    t2: "<gray>The match begins in</gray> <white><count></white>"
+  map:
+    name: "Vote for a map"
+    t1: "<aqua>Vote for the next map:</aqua> <white>/vote</white> <gray>(<count>)</gray>"
+  hour:
+    name: "In one hour"
+    t1: "<light_purple>The event begins in</light_purple> <white><count></white>"
+  last:
+    name: "Small clock"
+  tips:
+    name: "Tips in turn"
+    t1: "<yellow>Tip:</yellow> type <white>/spawn</white> to go home\n<yellow>Tip:</yellow> type <white>/vote</white> for a gift\n<yellow>Tip:</yellow> meet friends on Discord"
+  ticker:
+    name: "News ticker"
+    t1: "<aqua>New update:</aqua> <white>a map twice as large and daily quests. Type</white> <yellow>/news</yellow> <white>to read more.</white>"
+  update:
+    name: "Update"
+    t1: "<b><gradient:#8fffb0:#00c2a8>UPDATE 2.0</gradient></b>"
+    t2: "<gray>See what is new:</gray> <white>/news</white>"
+  online:
+    name: "Players online"
+    t1: "<gray>Online now:</gray> <green>%proxy_total_players%</green> <gray>players</gray>"
+  fact:
+    name: "Did you know?"
+    t1: "<yellow>Did you know?</yellow>\n<gray>Type</gray> <white>/server</white> <gray>to see every world</gray>"
+  vote:
+    name: "Vote"
+    t1: "<#ffd36e>♦ Vote today and get a gift:</#ffd36e> <white>/vote</white> <#ffd36e>♦</#ffd36e>"
+  video:
+    name: "New video"
+    t1: "<red>▶</red> <white>Our new video is out:</white> <red>/youtube</red>"
+  sale:
+    name: "Sale"
+    t1: "<#ff9ff3><b>-30%</b></#ff9ff3> <white>on everything until Sunday</white>"
+  kind:
+    name: "Be kind"
+    t1: "<#a8e6cf>Be kind: there is a person behind every name</#a8e6cf>"
+  rank:
+    name: "Rank up"
+    t1: "<yellow><b>★ RANK UP ★</b></yellow>"
+    t2: "<gray>Well done,</gray> <white>%player_name%</white>"
+  thanks:
+    name: "Thank you"
+    t1: "<green>Thank you,</green> <white>%player_name%</white> <red>❤</red>"
+  level:
+    name: "Next level"
+    t1: "<gray>LEVEL 9 »»»»»»»» LEVEL 10</gray>"
+  jackpot:
+    name: "Jackpot"
+    t2: "<b>JACKPOT!</b>"
+  daily:
+    name: "Daily gift"
+    t1: "<#ff7eb3><b>DAILY GIFT</b></#ff7eb3>"
+    t2: "<yellow>+500 coins</yellow>"
+  coins:
+    name: "Coins"
+    t1: "<gray>Coins earned:</gray>"
+  badge:
+    name: "Achievement"
+    t1: "<#9be7ff>⚑ Achievement:</#9be7ff> <white>Explorer</white>"
+  key:
+    name: "Rare key"
+    t1: "You received a <b>Rare Key</b>"
+  streak:
+    name: "Days in a row"
+    t1: "<b>7 DAYS IN A ROW</b>"
+  password:
+    name: "Warning"
+    t1: "<red>⚠ <b>WARNING</b> ⚠</red>"
+    t2: "<yellow>Guard your password</yellow>"
+  storm:
+    name: "Storm"
+    t1: "<aqua><b>⚡ STORM ⚡</b></aqua>"
+    t2: "<gray>Find a roof, quickly</gray>"
+  stopped:
+    name: "Server stopped"
+    t1: "<red>✘ That server has stopped.</red> <gray>You are safe in the lobby.</gray>"
+  maintenance:
+    name: "Maintenance"
+    t1: "<yellow><b>MAINTENANCE TONIGHT AT 23:00</b></yellow>"
+  idle:
+    name: "Still there?"
+    t1: "<yellow>Are you there?</yellow>"
+    t2: "<gray>You will be moved in</gray> <white><count></white>"
+  reminder:
+    name: "Last warning"
+    t1: "<red><b>LAST WARNING</b></red>"
+    t2: "<gray>Please read</gray> <white>/rules</white>"
+  queue:
+    name: "Waiting in line"
+    t1: "<gold>The server is full, waiting for a place</gold>"
+  lobby:
+    name: "To the lobby"
+    t1: "<gray>Moving to the lobby</gray>"
+  arrive:
+    name: "You have arrived"
+    t2: "<gray>Have a good time</gray>"
+  portal:
+    name: "Strange portal"
+    t1: "<light_purple><b>IT IS OPEN</b></light_purple>"
+    t2: "<gray>Do you dare to go in?</gray>"
+  connecting:
+    name: "Connecting"
+    t1: "<gray>Connecting</gray>"
+  loading:
+    name: "Loading bar"
+    t1: "<gray>Loading the world</gray>"
+  train:
+    name: "Train"
+    t1: "<#fde047>▄</#fde047><#9ca3af>█</#9ca3af><#ef4444>▄▄█▄█</#ef4444><#9ca3af>=</#9ca3af><#f59e0b>[</#f59e0b>NEXT<#f59e0b>]</#f59e0b><#9ca3af>=</#9ca3af><#22c55e>[</#22c55e>STATION<#22c55e>]</#22c55e><#9ca3af>=</#9ca3af><#38bdf8>█▄█</#38bdf8>"
+  plane:
+    name: "Plane"
+    t1: "<#9be7ff>To the sky islands</#9be7ff> <white>✈</white>"
+  arrows:
+    name: "Arrows"
+    t1: "<green>» » »  SURVIVAL  » » »</green>"
+  newyear:
+    name: "New Year"
+    end: "<gold><b>HAPPY NEW YEAR</b></gold>"
+  tet:
+    name: "Lunar New Year"
+    t1: "<#ff4d4d><b>LUNAR NEW YEAR</b></#ff4d4d>"
+    t2: "<#ffd36e>✿ Luck, health and happiness ✿</#ffd36e>"
+  christmas:
+    name: "Christmas"
+    t1: "<#ff5555><b>MERRY CHRISTMAS</b></#ff5555>"
+    t2: "<white>❄ Warm wishes to you ❄</white>"
+  snow:
+    name: "Snow"
+  halloween:
+    name: "Halloween"
+    t1: "<#ff8c1a><b>☠ HALLOWEEN ☠</b></#ff8c1a>"
+    t2: "<gray>Something hides in the dark</gray>"
+  valentine:
+    name: "Valentine"
+    t1: "<#ff6b9d>❤ Happy Valentine's Day ❤</#ff6b9d>"
+  birthday:
+    name: "Birthday"
+    t1: "<b>HAPPY BIRTHDAY</b>"
+    t2: "<white>5 years together, thank you</white>"
+  moon:
+    name: "Full moon"
+    t1: "<#ffe9b0>☽ The moon is round tonight ☽</#ffe9b0>"
+  creeper:
+    name: "Creeper"
+    t2: "<#ff7a18><b>BOOM!</b></#ff7a18>"
+  tnt:
+    name: "TNT"
+    t2: "<red><b>KABOOM!</b></red>"
+  fireworks:
+    name: "Fireworks"
+    t2: "<white>Congratulations!</white>"
+  music:
+    name: "Music"
+    t1: "<gray>♪ Now playing</gray>"
+  heartbeat:
+    name: "Heartbeat"
+  rainbow:
+    name: "Rainbow"
+    t1: "Every colour there is"
+  hacker:
+    name: "Hacker"
+    t1: "<green>ACCESS GRANTED</green>"
+    t2: "<dark_green>> login %player_name%</dark_green>"
+  cat:
+    name: "Cat"
+    t1: "<gray>meow</gray>"
+  fish:
+    name: "Fish"
+  swords:
+    name: "Duel"
+    t2: "<gold><b>FIGHT!</b></gold>"
+  snake:
+    name: "Snake"
+  miner:
+    name: "Miner"
+    t1: "<aqua>+1 Diamond</aqua>"
 preview:
   whereMessage: "{where}: {message}"
   state:
@@ -4398,6 +4964,8 @@ log:
     handlerFailed: "Sequence '{label}': on_error handler failed for action {index}"
     failed: "Sequence '{label}': action {index} ({action}) failed"
     failedReason: "Sequence '{label}': action {index} ({action}): {reason}"
+  animation:
+    failed: "An animation could not be shown. Said once a minute at most"
   debug:
     line: "[VelocityConduit] DEBUG {message}"
     leftOut: "Not shown: {count} more in that second (at most {most} a second). To see every line, watch one player, trigger or command, for example /velocityconduit debug on trigger welcome."

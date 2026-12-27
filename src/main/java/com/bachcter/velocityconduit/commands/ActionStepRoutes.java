@@ -40,6 +40,9 @@ import net.kyori.adventure.text.format.TextDecoration;
  * own leaves (action, step, subcommand and friends) call straight into these handlers.
  */
 final class ActionStepRoutes {
+   /** An open chat shows 20 lines: what an action has set, and up to this many fields it has not. */
+   private static final int EMPTY_FIELDS_IN_LINES = 8;
+
    private final EditorCommand owner;
 
    ActionStepRoutes(EditorCommand owner) {
@@ -1104,13 +1107,17 @@ final class ActionStepRoutes {
       );
 
       List<ActionTypeRegistry.Field> fields = this.actionFields(row.type());
+      List<ActionTypeRegistry.Field> empty = fields.stream().filter(field -> !field.required() && row.fields().getOrDefault(field.key(), "").isBlank()).toList();
+      boolean together = empty.size() > EMPTY_FIELDS_IN_LINES;
       List<String> shown = new ArrayList<>();
       String editPrefix = base + "edit " + target + " ";
       source.sendMessage(this.actionField(source, "type", row.type(), EditorCommand.tr(source, "chat.editor.actions.typeHover"), editPrefix, true, list.canEditHere()));
       for (ActionTypeRegistry.Field field : fields) {
          shown.add(field.key());
-         String value = row.fields().getOrDefault(field.key(), "");
-         source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, Messages.text(source, field.help()), editPrefix + field.key() + "=", false, list.canEditHere()));
+         if (!together || !empty.contains(field)) {
+            String value = row.fields().getOrDefault(field.key(), "");
+            source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, Messages.text(source, field.help()), editPrefix + field.key() + "=", false, list.canEditHere()));
+         }
       }
 
       for (var extra : row.fields().entrySet()) {
@@ -1121,6 +1128,10 @@ final class ActionStepRoutes {
                   .append(Component.text(" (" + EditorCommand.tr(source, "chat.editor.extraKept") + ")", NamedTextColor.DARK_GRAY))
             );
          }
+      }
+
+      if (together) {
+         source.sendMessage(this.emptyFields(source, empty, editPrefix, !console && list.canEditHere()));
       }
 
       if (!list.canEditHere()) {
@@ -1148,6 +1159,20 @@ final class ActionStepRoutes {
             .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.list") + "]", EditorCommand.ROOT + " actions " + kindText + " " + name, EditorCommand.tr(source, "chat.editor.actions.backListHover")))
       );
       return 1;
+   }
+
+   /** What an action could say and does not, one after another: a line for each would push the rest out of the chat. */
+   private Component emptyFields(CommandSource source, List<ActionTypeRegistry.Field> fields, String editPrefix, boolean canEdit) {
+      Component all = Component.text("  " + EditorCommand.tr(source, "chat.editor.actions.emptyLabel") + " ", NamedTextColor.GRAY);
+      if (!canEdit) {
+         return all.append(Component.text(fields.stream().map(ActionTypeRegistry.Field::key).collect(java.util.stream.Collectors.joining(", ")), NamedTextColor.DARK_GRAY));
+      }
+
+      for (ActionTypeRegistry.Field field : fields) {
+         String hover = Messages.text(source, field.help()) + "\n" + EditorCommand.tr(source, "chat.editor.form.fieldHover");
+         all = all.append(EditorCommand.suggestButton("[" + field.key() + "]", editPrefix + field.key() + "=", hover)).append(Component.text(" "));
+      }
+      return all;
    }
 
    /** One {@code key: value} line of an action: the help is the hover, the line is the click target for the edit. */

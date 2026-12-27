@@ -622,14 +622,31 @@ public final class EditorBrowser {
       }
 
       DefinitionEntry entry = found.get();
-      java.util.function.Function<Map<String, Object>, String> line = item -> this.actionRow(0, item).line();
       DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
       if (session != null && session.target().name().equalsIgnoreCase(entry.name()) && session.target().sourceName().equalsIgnoreCase(entry.file())) {
-         return new Showing(ShowPlan.of(this.service.context(), session.target(), session.document(), session.baseText(), part, line), true);
+         return new Showing(ShowPlan.of(this.service.context(), session.target(), session.document(), session.baseText(), part, this::written), true);
       }
 
       EditorService.SavedSource saved = this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file())));
-      return new Showing(ShowPlan.of(this.service.context(), saved.target(), saved.document(), saved.text(), part, line), false);
+      return new Showing(ShowPlan.of(this.service.context(), saved.target(), saved.document(), saved.text(), part, this::written), false);
+   }
+
+   /** M41: what <i>Show me</i> plays of actions somebody is still making, as they would be in a list. */
+   public ShowPlan showing(EditorActor actor, List<ActionLists.Entry> list) throws ShowPlan.NotShown {
+      if (!EditorPermission.canEdit(actor)) {
+         throw new EditorService.EditorPermissionException(com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+      }
+
+      List<Map<String, Object>> entries = list.stream()
+         .map(one -> ActionLists.buildEntry(this.registries.actions(), one.type(), one.fields(), null, ActionTypeRegistry.Scope.COMMAND, true)).toList();
+      return ShowPlan.of(this.service.context(), entries, this::written);
+   }
+
+   private ShowPlan.Written written(Map<String, Object> item) {
+      ActionRow row = this.actionRow(0, item);
+      Map<String, String> fields = new LinkedHashMap<>(row.fields());
+      fields.remove("type");
+      return new ShowPlan.Written(row.line(), fields);
    }
 
    /**
@@ -1325,6 +1342,21 @@ public final class EditorBrowser {
       DraftSession session = this.actionDraft(actor, kind, name, slot);
       this.applyOps(
          session, List.of(ActionLists.update(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), index, type, fields, this.sessionScope(slot, kind, session, name)))
+      );
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /**
+    * M41: puts actions in the place of {@code count} others in one edit, or adds them when {@code count} is 0: what plays
+    * together is made together and is one thing to undo.
+    */
+   public Operation replaceActions(
+      EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, int count, List<ActionLists.Entry> list
+   ) {
+      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
+      DraftSession session = this.actionDraft(actor, kind, name, slot);
+      this.applyOps(
+         session, List.of(ActionLists.replace(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), index, count, list, this.sessionScope(slot, kind, session, name)))
       );
       return this.validated(actor, session, this.entryOf(kind, name));
    }

@@ -505,13 +505,7 @@ function loadActions() {
     .then(function (body) {
       // A tab or definition can change while this request is in flight. Never render stale actions into the new detail.
       if (!isCurrentDetail()) return;
-      var foldSummary = document.querySelector("#preview-fold > summary");
-      if (foldSummary) {
-        var stepCount = body.actions && body.actions.items ? body.actions.items.length : 0;
-        foldSummary.textContent = stepCount ? t("ui.preview.titleSteps", { steps: tn("ui.count.step", stepCount) }) : t("ui.preview.title");
-      }
-      flowStore().actions[slotKey] = body.actions && body.actions.items ? body.actions.items : [];
-      renderFlow();
+      actionsCounted(slotKey, (body.actions && body.actions.items) || []);
       var previewHost = document.getElementById("action-preview-content") || document.getElementById("action-preview");
       if (previewHost) {
         previewHost.textContent = "";
@@ -823,13 +817,13 @@ function clearField(name, field) {
 }
 
 // The tooltip of an action: its id in the file and its whole text, which its line may cut.
-function actionHover(item) { return (item.type || "delay") + (item.line ? ": " + item.line : ""); }
+function actionHover(item, line) { return (item.type || "delay") + (line || item.line ? ": " + (line || item.line) : ""); }
 
 // The M10c block editor: add, copy, remove, reorder and edit action blocks in the detached draft. Buttons post to the
 // shared core operations and re-render from the server's response, so the view can never drift from the draft.
 function actionEditor(alist, name) {
   var wrap = el("div", { class: "block-editor" });
-  var items = (alist && alist.items) || [];
+  var items = (alist && alist.items) || [], lines = animListed(items);
   var slotInfo = actionSlotInfo(currentActionSlot());
   wrap.appendChild(el("h3", { text: t("ui.actions.heading", { label: slotInfo ? tx(slotInfo.label) : t("ui.actions.title"), count: items.length }) }));
   wrap.appendChild(el("p", { id: "validation", class: "validation" }));
@@ -844,15 +838,15 @@ function actionEditor(alist, name) {
     // M36: one line per action: its number, its kind in words and what it is set to. The line itself opens the action
     // for editing (in place); move, copy and remove sit at its end.
     var row = el("li", { id: "action-block-" + (i + 1), class: "block card effect-" + (item.effect || "other"), "data-action-type": item.type, tabindex: "-1" });
-    var typeWords = actionTypeWords(item.type, typeInfo[item.type]);
+    var typeWords = actionTypeWords(item.type, typeInfo[item.type]), moves = item.type === "animation"; // it is made in a creator of its own
     var open = el("button", {
       type: "button", class: "block-open", "aria-label": t("ui.actionEditor.editAction", { i: (i + 1) }) + ": " + typeWords,
-      title: actionHover(item), "aria-description": otherKeysWords(item.foreignFields),
-      onclick: function () { if (formState.editIndex === item.index) cancelActionForm(); else fillForm(item); }
+      title: actionHover(item, lines[i]), "aria-description": otherKeysWords(item.foreignFields), "aria-haspopup": moves ? "dialog" : null,
+      onclick: function () { if (moves) animOpen(items, i); else if (formState.editIndex === item.index) cancelActionForm(); else fillForm(item); }
     }, [
       el("span", { class: "block-icon", "aria-hidden": "true" }),
       el("span", { class: "block-type", text: typeWords }),
-      el("span", { class: "preview mono", text: str(item.line) }),
+      el("span", { class: "preview mono", text: lines[i] }),
       otherKeysFlag(item.foreignFields)
     ]);
     row.appendChild(el("div", { class: "card-head" }, [stepBadge(i + 1, {}), open]));
@@ -900,6 +894,7 @@ function actionForm(alist, name) {
   formState.editIndex = null;
   formState.editType = null;
   formState.title = null;
+  formState.items = (alist && alist.items) || [];
   if (!types.length) {
     formState.select = null;
     formState.submit = null;
@@ -913,7 +908,7 @@ function actionForm(alist, name) {
   select.addEventListener("change", function () {
     clearToasts("validation");
     clearValidationMarks({ area: "Action form" });
-    var typed = collectFields(formState.currentSpecs);
+    var typed = collectFields(formState.currentSpecs), before = formState.type;
     formState.currentSpecs = schemas[select.value] || [];
     renderFieldInputs(formState.currentSpecs);
     // A field both types have keeps its text: a chat message turned into an action bar is not typed again.
@@ -926,6 +921,10 @@ function actionForm(alist, name) {
       syncUnsavedInputMarker(input);
     });
     updateActionFormValidity(formState.currentSpecs);
+    if (select.value === "animation") {
+      var from = ANIM_FROM[before] || (typed.message ? ANIM_FROM.actionbar : null); // what was typed already moves then
+      animOpen(formState.items, formState.editIndex, from && Object.keys(typed).length ? from(typed) : null);
+    }
   });
   var formTitle = el("h4", { class: "form-title", text: t("ui.actionForm.addAction") });
   form.appendChild(formTitle);
@@ -976,7 +975,11 @@ function actionForm(alist, name) {
     if (!editing) mutate({ op: "add", type: select.value, fields: fields });
     else mutate({ op: "edit", index: formState.editIndex, type: select.value, fields: fields });
   });
-  form.appendChild(el("div", { class: "form-actions" }, [submit, button(t("ui.common.cancel"), false, cancelActionForm)]));
+  // the way from a text that stands still to one that moves
+  formState.move = withIcon(el("button", { type: "button", id: "action-move", class: "link action-move", text: t("ui.animation.move"), title: t("ui.animation.moveTitle"), onclick: function () {
+    animOpen(formState.items, formState.editIndex, ANIM_FROM[select.value](collectFields(formState.currentSpecs, true)));
+  } }), "motion");
+  form.appendChild(el("div", { class: "form-actions" }, [submit, button(t("ui.common.cancel"), false, cancelActionForm), formState.move]));
 
   formState.select = select;
   formState.schemas = schemas;
@@ -995,7 +998,12 @@ function renderFieldInputs(specs, stored) {
   var host = document.getElementById("action-fields");
   if (!host) return;
   host.textContent = "";
-  formState.currentSpecs = specs || [];
+  // an animation has no fields here: its creator opens instead, and again from this button
+  var type = formState.type = formState.select ? formState.select.value : "", moves = type === "animation";
+  formState.currentSpecs = moves ? [] : specs || [];
+  if (formState.submit) formState.submit.classList.toggle("hidden", moves);
+  if (formState.move) formState.move.hidden = !ANIM_FROM[type] || !(formState.schemas || {}).animation;
+  if (moves) host.appendChild(el("div", { class: "action-creator" }, [withIcon(el("button", { type: "button", id: "action-creator", class: "primary", text: t("ui.animation.open"), onclick: function () { animOpen(formState.items, formState.editIndex); } }), "motion")]));
   formState.currentSpecs.forEach(function (spec) {
     var props = {
       id: actionFieldId(spec.key), type: "text",
@@ -1204,15 +1212,24 @@ function focusAfterMutation(body, count) {
     target = document.getElementById("action-block-" + Math.min(body.index + 1, count));
   } else if (body.op === "add") {
     target = document.querySelector("#action-add-fold:not([hidden]) > summary") || document.getElementById("action-block-" + count);
-  } else if (body.op === "edit" && typeof body.index === "number") {
+  } else if ((body.op === "edit" || body.op === "replace") && typeof body.index === "number") {
     target = document.querySelector("#action-block-" + (body.index + 1) + " .block-open");
   }
   if (target && typeof target.focus === "function") target.focus();
 }
 
-function mutate(body) {
+// The headings above a list say how many there are.
+function actionsCounted(slot, items) {
+  var fold = document.querySelector("#preview-fold > summary");
+  if (fold) fold.textContent = items.length ? t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) : t("ui.preview.title");
+  flowStore().actions[slot] = items;
+  renderFlow();
+}
+
+// asker: { kept(), failed(error) } for a dialog that asked for it and stays open until the draft has it
+function mutate(body, asker) {
   if (!state.detail) { toast(t("ui.nestedMutate.selectDefinitionFirst"), "error"); return; }
-  if (state.busy) return;
+  if (state.busy) { if (asker) asker.failed(null); return; }
   state.busy = true;
   state.actionSeq++;
   setBusy(true);
@@ -1223,6 +1240,7 @@ function mutate(body) {
   body.slot = mutateSlot;
   api("/api/" + kind + "/" + encodeURIComponent(name) + "/actions", { method: "POST", body: body })
     .then(function (resp) {
+      if (asker) asker.kept();
       // The server mutation belongs to the captured definition, but its response must not overwrite another tab's DOM.
       state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
       var isCurrentDetail = detailSeq === state.detailSeq && state.kind === kind
@@ -1230,9 +1248,9 @@ function mutate(body) {
       if (isCurrentDetail) {
         // Keep the user's half-typed "Add action" input through move/copy/remove; after add/edit keep only the chosen type.
         var carry = null;
-        if (body.op === "add" && formState.select && document.body.contains(formState.select)) carry = { type: formState.select.value, values: {} };
-        else if (body.op !== "edit") carry = captureActionFormDraft();
-        if (body.op === "add" || body.op === "edit") foldAway("action-add-fold");
+        if ((body.op === "add" || (body.op === "replace" && !body.count)) && formState.select && document.body.contains(formState.select)) carry = { type: formState.select.value, values: {} };
+        else if (body.op !== "edit" && body.op !== "replace") carry = captureActionFormDraft();
+        if (body.op === "add" || body.op === "edit" || body.op === "replace") foldAway("action-add-fold");
         // Must target the content slot only: #action-preview also holds the sequence invocation form.
         var previewHost = document.getElementById("action-preview-content");
         if (previewHost) {
@@ -1247,6 +1265,7 @@ function mutate(body) {
           focusAfterMutation(body, ((resp.actions && resp.actions.items) || []).length);
         }
         if (state.detail && mutateSlot === "actions") state.detail.actions = Array.isArray(resp.actions && resp.actions.items) ? resp.actions.items : state.detail.actions;
+        actionsCounted(mutateSlot, (resp.actions && resp.actions.items) || []);
         renderDependencyTree(state.detail, state.kind, document.getElementById("dependency-tree-host"));
         showValidation(resp.validation, {
           definition: name,
@@ -1258,6 +1277,7 @@ function mutate(body) {
       hideReview();
     })
     .catch(function (error) {
+      if (asker) { asker.failed(error); return; }
       var isCurrentDetail = detailSeq === state.detailSeq && state.kind === kind
         && state.selected === name && state.detail && state.detail.name === name;
       if (isCurrentDetail) formError(error, {

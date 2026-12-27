@@ -87,8 +87,9 @@ public final class M13I18nWikiCheck {
                mismatched.add(entry.getKey());
             }
 
-            // M38b: what a preset says to players is MiniMessage, as in any definition: its suggested answers and its texts (t1, t2…)
-            boolean forPlayers = entry.getKey().matches("preset\\.[a-z0-9-]+\\.([a-z0-9_]+\\.default|t\\d+)");
+            // M38b: what a preset says to players is MiniMessage, as in any definition: its suggested answers and its texts (t1, t2…).
+            // M41: so is what an example of the animation creator says, and a new line of it
+            boolean forPlayers = entry.getKey().matches("preset\\.[a-z0-9-]+\\.([a-z0-9_]+\\.default|t\\d+)|animation\\.(fresh\\.[a-z]+|[a-z]+\\.(t\\d+|end))");
             if (!forPlayers && Pattern.compile("<[A-Za-z/!]").matcher(entry.getValue()).find()) {
                markup.add(entry.getKey());
             }
@@ -313,6 +314,10 @@ public final class M13I18nWikiCheck {
       Matcher uiLiteral = Pattern.compile("\"(ui\\.[A-Za-z0-9_.]+[A-Za-z0-9_])\"").matcher(app);
       while (uiLiteral.find()) {
          String key = uiLiteral.group(1);
+         if (Set.of("ui.button.click", "ui.toast.challenge_complete").contains(key)) {
+            continue; // sounds of the game
+         }
+
          if (en.containsKey(key + ".other")) {
             en.keySet().stream().filter(other -> other.startsWith(key + ".")).forEach(used::add);
          } else {
@@ -448,6 +453,19 @@ public final class M13I18nWikiCheck {
       used.addAll(colours);
       colours.removeAll(en.keySet());
       check(colours.isEmpty(), "every colour of the text tools has a name in words" + (colours.isEmpty() ? "" : " " + colours));
+      // M41: the animation creator names its examples by "animation.<id>." and some things by a prefix + their id;
+      // animation-runtime.cjs knows which ones there have to be
+      Set<String> examples = new TreeSet<>(List.of("fresh"));
+      Matcher example = Pattern.compile("(?m)^      ([a-z]+): \\[").matcher(read(WEB.resolve("js/animation-examples.js")));
+      while (example.find()) {
+         examples.add(example.group(1));
+      }
+      Matcher family = Pattern.compile("\\bt\\(\"((?:animation\\.group|ui\\.(?:animation|screen|text))\\.[A-Za-z.]*)\" \\+").matcher(app);
+      Set<String> families = new TreeSet<>();
+      while (family.find()) {
+         families.add(family.group(1));
+      }
+      en.keySet().stream().filter(key -> families.stream().anyMatch(key::startsWith) || key.startsWith("animation.") && examples.contains(key.split("\\.")[1])).forEach(used::add);
       // M38b: a bundled preset's words are "preset.<id>." + where they stand; each must be the English of its file, so a text that
       // the file no longer holds is found here
       used.addAll(presetTexts(en));
@@ -753,7 +771,7 @@ public final class M13I18nWikiCheck {
 
          Matcher matcher = display.matcher(lines[i]);
          while (matcher.find()) {
-            String literal = matcher.group(1);
+            String literal = matcher.group(1).replaceAll("</?[#a-z_0-9]+>|%[a-z_]+%", ""); // M41: tags and placeholders are not words
             // "off / 365d" is an example of config values (off is a value), not a sentence.
             if (Pattern.compile("[A-Za-z]{3,}").matcher(literal).find() && literal.contains(" ") && !literal.equals("off / 365d")) {
                offenders.add((i + 1) + " \"" + literal + "\"");

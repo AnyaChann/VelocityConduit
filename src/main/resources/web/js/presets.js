@@ -39,20 +39,22 @@ function presetFreeName(list, name) {
 function loadPresets() { return api("/api/presets?lang=" + encodeURIComponent(I18N.locale)); }
 
 // ---- the frame of these dialogs: a title row, a body that scrolls and buttons that stay in view ------------------------
-function presetFrame(id, onClose) {
+// stays(): asked when somebody wants to leave; true when it takes care of that itself
+function presetFrame(id, onClose, stays) {
   var before = document.activeElement;
   var title = el("div", { class: "ps-title" });
   var body = el("div", { class: "ps-body" });
   var foot = el("div", { class: "ps-foot" });
-  var shut = el("button", { type: "button", class: "link icon-btn ps-close", "aria-label": t("ui.presets.close"), title: t("ui.presets.close"), onclick: function () { close(); } }, [explorerActionIcon("close")]);
+  var shut = el("button", { type: "button", class: "link icon-btn ps-close", "aria-label": t("ui.presets.close"), title: t("ui.presets.close"), onclick: leave }, [explorerActionIcon("close")]);
   var dialog = el("div", { class: "confirm-dialog ps-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": id + "-title" }, [el("div", { class: "ps-head" }, [title, shut]), body, foot]);
   var overlay = el("div", { id: id, class: "confirm-overlay ps-overlay" }, [dialog]);
   var open = true;
   function onKey(event) {
     if (!dialogHasKeys(overlay)) return;
-    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    if (event.key === "Escape") { event.preventDefault(); leave(); return; }
     keepTabInside(dialog, event);
   }
+  function leave() { if (!stays || !stays()) close(); }
   function close() {
     if (!open) return;
     open = false;
@@ -61,11 +63,11 @@ function presetFrame(id, onClose) {
     if (before && document.body.contains(before) && before.focus) before.focus();
     if (onClose) onClose();
   }
-  overlay.addEventListener("mousedown", function (event) { if (event.target === overlay) close(); });
+  overlay.addEventListener("mousedown", function (event) { if (event.target === overlay) leave(); });
   document.addEventListener("keydown", onKey);
   pushDialog(overlay, close);
   return {
-    dialog: dialog, body: body, close: close,
+    dialog: dialog, body: body, close: close, leave: leave,
     isOpen: function () { return open; },
     setTitle: function (heading, hint, back) {
       title.textContent = "";

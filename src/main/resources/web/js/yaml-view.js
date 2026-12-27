@@ -86,7 +86,7 @@ function yamlOwner() { return state.kind + "/" + state.detail.name; }
 function syncYaml() {
   var panel = document.getElementById("does-yaml"), d = state.detail;
   if (yamlTyping && d && yamlTyping.owner !== yamlOwner()) yamlTyping = null;
-  if (!panel || !d) return;
+  if (!panel || !d || panel.getAttribute("data-of") !== state.kind) return; // the other tab was pressed and this one is about to go
   if (yamlTyping) {
     if (!panel.querySelector("#yaml-text")) drawYamlEditor(panel);
     return;

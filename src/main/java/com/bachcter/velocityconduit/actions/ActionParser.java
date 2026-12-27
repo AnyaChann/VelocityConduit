@@ -93,8 +93,8 @@ public final class ActionParser {
 
    /**
     * Like the trigger flavour, for a trigger that runs for the proxy and has no player ('schedule', 'interval' with
-    * 'scope: proxy'): only {@code broadcast}, {@code console_command} and {@code delay} are accepted, and a placeholder
-    * that needs a player is an error because nothing could fill it.
+    * 'scope: proxy'): only {@code broadcast}, {@code animation}, {@code console_command} and {@code delay} are accepted,
+    * and a placeholder that needs a player is an error because nothing could fill it.
     *
     * @param proxyWide true for a trigger without a player
     */
@@ -189,6 +189,7 @@ public final class ActionParser {
          );
       }
 
+      AnimationAction.join(steps);
       for (RunTriggerAction call : trailing) {
          steps.add(ActionSequence.Step.of(call));
       }
@@ -430,14 +431,15 @@ public final class ActionParser {
          problems.warn(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.pitchOutsideClientClamps", "pitch", pitch));
       }
 
-      if (sound == null) {
-         return null;
-      }
+      return sound == null || soundId(sound, "sound", at, problems) == null ? null : new SoundAction(sound, (float)volume, (float)pitch);
+   }
 
+   /** The id of a sound as it is written; null after reporting that no sound can have it. */
+   static String soundId(String sound, String key, ActionLocation at, Problems problems) {
       try {
          Key.key(sound.toLowerCase(Locale.ROOT));
       } catch (InvalidKeyException e) {
-         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidSoundMinecraftSoundIds", "sound", sound), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_SOUND, "sound"));
+         problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidSoundMinecraftSoundIds", "sound", sound), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_SOUND, key));
          return null;
       }
 
@@ -445,7 +447,12 @@ public final class ActionParser {
          problems.warn(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.soundLooksLikeBukkitEnum", "sound", sound));
       }
 
-      return new SoundAction(sound, (float)volume, (float)pitch);
+      return sound;
+   }
+
+   /** {@code animation}: a text that moves; {@link AnimationParser} reads its many fields. */
+   static Action parseAnimation(Map<String, Object> fields, List<CommandParameter> parameters, boolean proxyWide, ActionLocation at, Problems problems) {
+      return AnimationParser.parse(fields, parameters, proxyWide, at, problems);
    }
 
    /** M17F: {@code set_var}: a variable name, an operation (set, add, remove) and a value. */
@@ -686,7 +693,7 @@ public final class ActionParser {
    // ---- field readers: report problems, never throw ----
 
    /** Optional text that may be written as one line or a list of lines (joined with newlines); null when absent or blank. */
-   private static String optionalLines(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
+   static String optionalLines(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          return null;
@@ -707,7 +714,7 @@ public final class ActionParser {
    }
 
    /** true or false (also as text); false when absent; null after reporting an error. */
-   private static Boolean bool(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
+   static Boolean bool(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          return Boolean.FALSE;
@@ -772,7 +779,7 @@ public final class ActionParser {
       return value;
    }
 
-   private static String optionalText(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
+   static String optionalText(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          return null;
@@ -837,7 +844,7 @@ public final class ActionParser {
       return value;
    }
 
-   private static <E extends Enum<E>> E enumValue(Map<String, Object> fields, String key, E[] values, E fallback, ActionLocation at, Problems problems) {
+   static <E extends Enum<E>> E enumValue(Map<String, Object> fields, String key, E[] values, E fallback, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          return fallback;
@@ -860,7 +867,7 @@ public final class ActionParser {
    }
 
    /** A duration above zero and up to {@link #MAX_DURATION_MILLIS}. Returns null after reporting an error. */
-   private static Duration duration(Object raw, String key, ActionLocation at, Problems problems) {
+   static Duration duration(Object raw, String key, ActionLocation at, Problems problems) {
       String text = scalar(raw);
       Duration value = text == null ? null : DurationParser.parse(text);
       if (value == null) {

@@ -4,20 +4,20 @@
 
 **Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-**Current version:** `1.11.1` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.12.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 17 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 18 actions to combine.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-trigger-light.png">
-  <img src="docs/images/weditor-trigger.png" alt="Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message">
+  <img src="docs/images/weditor-trigger.png" alt="Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows the network's name in big moving letters, plays a sound, waits three seconds and sends a chat message">
 </picture>
 
-**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds in game, for you alone. Colours, links and placeholders are buttons, so nobody has to learn codes first. The *Overview* names what failed and what cannot work, such as a server name with a typo.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds on a game screen in your browser, and in the game for you alone. Colours, links and placeholders are buttons, so nobody has to learn codes first. The *Overview* names what failed and what cannot work, such as a server name with a typo.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-runs-light.png">
@@ -29,6 +29,15 @@
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-review-light.png">
   <img src="docs/images/weditor-review.png" alt="Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and Save in the bar below">
+</picture>
+
+**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` in game: a short show that only you see.
+
+<img src="docs/images/first-welcome.gif" width="640" alt="What a new player sees, as Weditor draws it: the name OAKVALE unfolds and shines, a greeting types itself below it, and three seconds later a line arrives in chat">
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-animation-light.png">
+  <img src="docs/images/weditor-animation.png" alt="The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and examples to choose from">
 </picture>
 
 ## Is it for you?
@@ -44,7 +53,7 @@
 
 1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases) into the proxy's `plugins/` folder, and restart the proxy. A `.sha256` file next to it lets you check the download.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 25 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 28 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because Velocity does not say whether the command is signed.
@@ -100,6 +109,7 @@ Measured on a laptop, with and without the plugin:
 - **A join:** 0.1 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
 - **With nobody online:** no difference we could measure.
 - **With 300 players online:** about 17 MB more memory, and no difference in CPU time that we could measure while nothing runs.
+- **An animation for 300 players:** next to nothing while its text rests. One whose letters all change colour 20 times a second keeps about one core busy while it plays. However many are watching, animations take a fifth of the processor at most; above that, everyone sees fewer moments of them.
 
 [How this was measured, and what was not](docs/M39_COST.md)
 
@@ -159,7 +169,7 @@ The plugin creates `plugins/velocityconduit/`:
 | `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
 | `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
 
-Both `default.yaml` files show in a comment how to write your own. The one for commands also holds `/showcase`, which shows the player who types it what a message can do.
+Both `default.yaml` files show in a comment how to write your own. The one for commands also holds `/showcase`, which shows the player who types it what messages and animations can do.
 
 ## Edit in the browser: Weditor
 
@@ -239,7 +249,7 @@ Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.11.1.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.12.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (stable since 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,

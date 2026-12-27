@@ -69,7 +69,7 @@ public final class CheckUp {
    /** Conditions whose value names servers. */
    private static final Set<String> SERVER_CONDITIONS = Set.of("server", "server_up", "server_online");
    /** Action types a player notices. */
-   private static final Set<String> GREETINGS = Set.of("message", "title", "actionbar", "bossbar", "broadcast");
+   private static final Set<String> GREETINGS = Set.of("message", "title", "actionbar", "bossbar", "broadcast", "animation");
 
    private final Collection<String> servers;
    private final RegistrySet registries;

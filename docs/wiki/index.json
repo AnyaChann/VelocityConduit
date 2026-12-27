@@ -49,6 +49,11 @@
       "status": "ready"
     },
     {
+      "id": "animations",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
       "id": "import-export",
       "group": "editor",
       "status": "ready"

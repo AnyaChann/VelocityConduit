@@ -153,20 +153,30 @@ public final class ActionSequence implements Action {
 
          Step step = this.steps.get(index);
          if (step.isDelay()) {
-            int next = index + 1;
-            if (next < this.steps.size()
-               && !WaitingRuns.all().start(this, context.player(), step.delayMillis(), this.scheduler, () -> this.resume(context, next, onFailure, onError))
-               && WaitingRuns.all().say(System.currentTimeMillis())) {
-               this.onError.accept(Messages.server("log.action.noRoomToWait", "label", this.label, "index", index + 1, "count", WaitingRuns.all().size()), null);
+            if (index + 1 < this.steps.size()) {
+               this.waitAt(context, index, step.delayMillis(), onFailure, onError);
             }
             return;
          }
 
-         this.observeAction(index + 1, step.action(), context, onFailure, onError);
+         long holds = this.observeAction(index + 1, step.action(), context, onFailure, onError);
+         if (holds > 0L && index + 1 < this.steps.size()) {
+            this.waitAt(context, index, holds, onFailure, onError);
+            return;
+         }
       }
    }
 
-   private void observeAction(
+   /** The rest of the list runs later, unless the player has left by then. */
+   private void waitAt(ExecutionContext context, int index, long millis, IssueHandler onFailure, IssueHandler onError) {
+      if (!WaitingRuns.all().start(this, context.player(), millis, this.scheduler, () -> this.resume(context, index + 1, onFailure, onError))
+         && WaitingRuns.all().say(System.currentTimeMillis())) {
+         this.onError.accept(Messages.server("log.action.noRoomToWait", "label", this.label, "index", index + 1, "count", WaitingRuns.all().size()), null);
+      }
+   }
+
+   /** Runs one action; returns how many milliseconds the list waits after it ({@link LastingAction}), or 0. */
+   private long observeAction(
       int index,
       Action action,
       ExecutionContext context,
@@ -174,9 +184,13 @@ public final class ActionSequence implements Action {
       IssueHandler onError
    ) {
       CompletionStage<ActionOutcome> stage;
+      long holds = 0L;
       try {
          if (action instanceof OutcomeAction outcomeAction) {
             stage = outcomeAction.runWithOutcome(context);
+         } else if (action instanceof LastingAction lasting) {
+            holds = lasting.runFor(context);
+            stage = CompletableFuture.completedFuture(ActionOutcome.success());
          } else {
             action.run(context);
             stage = CompletableFuture.completedFuture(ActionOutcome.success());
@@ -185,7 +199,7 @@ public final class ActionSequence implements Action {
          if (stage == null) {
             this.reportError(index, action, context,
                new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("runtime.nullStage")), onError);
-            return;
+            return holds;
          }
 
          stage.whenComplete((outcome, throwable) -> {
@@ -229,6 +243,7 @@ public final class ActionSequence implements Action {
       } catch (Throwable throwable) {
          this.reportError(index, action, context, throwable, onError);
       }
+      return holds;
    }
 
    private void reportError(

@@ -51,6 +51,20 @@ function explorerActionIcon(name) {
     // M23: icons for action buttons that had only text
     refresh: ["M21 12a9 9 0 1 1-2.64-6.36L21 8", "M21 3v5h-5"],
     play: ["M7 4.5v15l12-7.5z"],
+    motion: ["M9 7V5h12v2", "M15 5v14", "M3 12h7", "M5 16h5", "M3 8h2"],
+    // M41: the simulated game screen and the animation creator
+    pause: ["M8 5v14", "M16 5v14"],
+    stop: ["M6 6h12v12H6z"],
+    day: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M4.9 19.1l1.4-1.4", "M17.7 6.3l1.4-1.4"],
+    evening: ["M4 18h16", "M7 22h10", "M8 18a4 4 0 0 1 8 0", "M12 7v3", "M4.9 11l1.5 1.5", "M19.1 11l-1.5 1.5"],
+    night: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"],
+    sound: ["M11 5 6 9H3v6h3l5 4Z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13"],
+    silent: ["M11 5 6 9H3v6h3l5 4Z", "M22 9l-6 6", "M16 9l6 6"],
+    dice: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 8h.01", "M16 8h.01", "M12 12h.01", "M8 16h.01", "M16 16h.01"],
+    picture: ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7", "M3 5v14a2 2 0 0 0 2 2h7", "M3 16l5-5 4 4", "M18 15v7", "M15 19l3 3 3-3"],
+    undo: ["M4 9h11a5 5 0 0 1 0 10h-4", "M8 5 4 9l4 4"],
+    redo: ["M20 9H9a5 5 0 0 0 0 10h4", "M16 5l4 4-4 4"],
+    user: ["M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"],
     check: ["M20 6 9 17l-5-5"],
     book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
     // the top bar's Back button

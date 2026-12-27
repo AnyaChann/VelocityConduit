@@ -1,13 +1,16 @@
 "use strict";
 
-// ---- M40b: Show me ------------------------------------------------------------------------------------------------------
-// Plays the part of a definition that can be seen, in the game, for one player (POST /api/<kind>/<name>/show). The server
-// decides what is played and what is left out; the page asks who sees it when that is not clear, and follows the steps.
-var showPanel = null, showAsked = null, showDrawn = null, showReady = 0; // showReady: when the server takes the next one (ShowMe.PAUSE)
+// ---- Show me --------------------------------------------------------------------------------------------------------------
+// Plays what can be seen of a definition: on a game screen that is drawn here, whoever is online or not, and in the game for
+// one player (POST /api/<kind>/<name>/show). The server decides what is played and what is left out; the page draws its steps.
+var showPanel = null, showAsked = false, showReady = 0; // showReady: when the server takes the next one (ShowMe.PAUSE)
+var SHOW_LONGEST = 60000; // a preview ends an animation after a minute (ShowPlan.MAX_PLAYED)
+var SHOW_MARKS = 40; // of more steps than this none has a mark of its own on the bar
 
 // One list for a few people and for thousands: the first ones, how many more there are, and a field to type in. It draws a
 // handful of rows whatever the number and keeps its height, so nothing moves under the pointer while someone types.
 function showPeople(anchor, people, then) {
+  if (popover && popover.anchor === anchor) { popover.close(true); return; }
   var narrow = !window.matchMedia("(min-width: 821px)").matches;
   var box = anchor.getBoundingClientRect(), row = narrow ? 42 : 34;
   var room = Math.max(window.innerHeight - box.bottom, box.top) - 200; // the panel's other lines and its margins
@@ -48,25 +51,6 @@ function showPeople(anchor, people, then) {
   (long && !narrow ? find : list.children[0]).focus({ preventScroll: true });
 }
 
-// kind, name: the definition; begun: called once it is clear who sees it, before it is played.
-function showMe(kind, name, anchor, begun) {
-  if (popover && popover.anchor === anchor) { popover.close(true); return; }
-  function go(player) {
-    state.showTo = player;
-    if (begun) begun();
-    playShow(kind, name, player, "");
-  }
-  api("/api/show").then(function (who) {
-    if (!anchor.isConnected) return;
-    state.showSelf = who.you;
-    if (who.you) go(who.you);
-    else if (who.players.length) showPeople(anchor, who.players, go);
-    else {
-      openPopover(anchor, t("ui.show.button"), [el("p", { role: "status", tabindex: "-1", text: t("ui.show.nobody") })]);
-    }
-  }).catch(fail);
-}
-
 function showButton(id, look, press) {
   return withIcon(el("button", { type: "button", id: id, class: look, title: t("ui.show.title"), "aria-label": t("ui.show.button"), text: t("ui.show.button"), onclick: press }), "play");
 }
@@ -79,105 +63,288 @@ function showSettled() {
 
 function closeShow() { if (showPanel) showPanel.close(); }
 
-// The server lets a moment pass between two of them. The page waits for it by itself, also when it does not know of the one
-// before (another tab, a page that was loaded again).
-function playShow(kind, name, player, part, again) {
-  var ask = showAsked = {}; // of two quick choices the last one is played
-  showSettled().then(function () {
-    return new Promise(function (resolve) { setTimeout(resolve, Math.max(0, showReady - nowMs())); });
-  }).then(function () {
-    return ask !== showAsked ? null : api("/api/" + kind + "/" + encodeURIComponent(name) + "/show", { method: "POST", body: { player: player, part: part } });
-  }).then(function (got) {
-    if (!got) return;
-    if (got.steps.length) showReady = nowMs() + 1100;
-    drawShow(kind, name, got);
-  }).catch(function (error) {
-    if (error && error.status === 429 && !again) {
-      showReady = nowMs() + 1100;
-      if (ask === showAsked) playShow(kind, name, player, part, true);
-      return;
-    }
-    if (showDrawn && document.getElementById("show-part")) drawShow(showDrawn.kind, showDrawn.name, showDrawn.got, true); // the choice goes back to what was played
-    fail(error);
-  });
-}
-
-function showStepWords(step, got) {
-  if (step.wait) return t("ui.show.wait", { time: overviewSpan(Math.max(1000, step.wait)) });
-  if (!step.everyone) return actionTypeWords(step.type);
-  return got.player === state.showSelf ? t("ui.show.broadcast") : t("ui.show.broadcastOther", { name: got.player });
-}
-
-// over: it was played already, only its panel is drawn again.
-function drawShow(kind, name, got, over) {
-  closeShow();
-  showDrawn = { kind: kind, name: name, got: got };
-  var self = got.player === state.showSelf, timer = null, at = over ? got.steps.length : 0, running = got.steps.length > 0;
-  var status = el("strong", { role: "status" });
-  var rows = got.steps.map(function (step) {
-    return el("li", null, [el("span", { class: "show-dot", "aria-hidden": "true" }), el("span", { text: showStepWords(step, got) }),
-      step.really ? el("span", { class: "show-side", text: t("ui.show.really", { time: overviewSpan(step.really) }) }) : null]);
-  });
-  var list = el("ol", { class: "show-steps" }, rows);
-  var stop = el("button", { type: "button", id: "show-stop", class: "link btn-sm", text: t("ui.show.stop"), onclick: function () {
-    if (!running) { playShow(kind, name, got.player, got.part); return; }
-    end("stopped");
-    api("/api/show/stop", { method: "POST", body: { player: got.player } }).catch(fail);
-  } });
-  var parts = null;
-  if (got.parts.length) {
-    parts = el("select", { id: "show-part" }, [""].concat(got.parts).map(function (part) {
-      return el("option", { value: part, text: "/" + name + (part ? " " + part : ""), selected: part === got.part });
+// ---- what stands on the screen at each moment ------------------------------------------------------------------------------
+// Worked out from the steps alone, so any moment can be asked for and the bar under the screen can be pulled. Whose place is
+// whose is as in the plugin (animation/Animations.java): a title and its subtitle are one place, and what comes later has it.
+function screenPlay(steps) {
+  var now = 0, last = 0, seen = [], sounds = [], begins = [], looks = [], longer = [], together = [], still = null;
+  // draw(scene, time since it began, whether it is still there)
+  function add(lasts, draw) { seen.push({ from: now, lasts: lasts, draw: draw }); last = Math.max(last, now + lasts); }
+  function row(text) { var letters = animCells(text); return { letters: letters, width: GameScreen.length(letters), plain: true }; }
+  function number(value, usual) { return value === undefined || value === "" ? usual : Number(value); }
+  function chat(f) {
+    var lines = [].concat.apply([], mcParseLines(animFill(f.message)).map(function (parts) { // the game moves the rest of a long line in by a space
+      return GameScreen.wrap(animLetters(parts), 320).map(function (line, at) { return at ? GameScreen.put(line, 4) : line; });
     }));
-    parts.addEventListener("change", function () { playShow(kind, name, got.player, parts.value); });
+    add(4000, function (scene, time) { // it can be read for ten seconds, but nobody waits here until it is gone
+      var fresh = Math.min(1, (10000 - time) / 1000);
+      if (fresh > 0) lines.forEach(function (line) { scene.chat.unshift({ letters: line, alpha: fresh * fresh }); });
+    });
   }
-  var panel = el("section", { id: "show-panel", class: "show-panel", "aria-label": t("ui.show.button") }, [
-    el("div", { class: "show-head" }, [
-      el("div", { class: "show-title" }, [status, parts ? null : el("span", { class: "mono", text: kind === "commands" ? "/" + name : name })]),
-      got.steps.length ? stop : null,
-      el("button", { type: "button", id: "show-close", class: "link icon-btn", "aria-label": t("ui.show.close"), title: t("ui.show.close"), onclick: close }, [explorerActionIcon("close")])
-    ]),
-    parts ? el("div", { class: "show-parts" }, [el("label", { for: "show-part", text: t("ui.show.part") }), parts]) : null,
-    rows.length ? list : null,
-    got.leftOut.length ? el("div", { class: "show-left" }, [el("p", { text: t("ui.show.leftOut") }), el("ul", null, got.leftOut.map(function (one) {
+  var does = {
+    delay: function (f, step) { now += step.wait; last = Math.max(last, now); },
+    message: chat,
+    broadcast: chat,
+    actionbar: function (f, step) {
+      var bar = row(f.message);
+      add(step.shown, function (scene, time, there) { scene.actionbar = there ? Object.assign({ alpha: Math.min(1, (step.shown - time) / 1000) }, bar) : null; });
+    },
+    title: function (f, step, at) {
+      var rise = number(f["fade-in"], 10) * ANIM_TICK, fade = number(f["fade-out"], 20) * ANIM_TICK, big = row(f.title), small = row(f.subtitle);
+      looks[at] += rise;
+      add(step.shown, function (scene, time, there) {
+        var alpha = time < rise ? time / rise : Math.min(1, (step.shown - time) / fade);
+        scene.title = there ? Object.assign({ alpha: alpha }, big) : null;
+        scene.subtitle = there ? Object.assign({ alpha: alpha }, small) : null;
+      });
+    },
+    clear_title: function () { add(0, function (scene) { scene.title = scene.subtitle = null; }); },
+    sound: function (f) { sounds.push([now, f.sound, number(f.pitch, 1), number(f.volume, 1)]); },
+    bossbar: function (f, step) {
+      var bar = Object.assign({ color: animWord(f.color) || "white", overlay: animWord(f.overlay), progress: number(f.progress, 1) }, row(f.message));
+      add(step.shown, function (scene, time, there) { if (there) scene.bars.push(bar); });
+    },
+    animation: function (f, step, at) {
+      together.push(at);
+      if (step.joins) return; // the last one of those that play together starts them all
+      var group = together.splice(0), play = animScene(group.map(function (one) { return steps[one].fields; })), lasts = Math.min(SHOW_LONGEST, play.lasts);
+      play.lines.forEach(function (line, place) {
+        begins[group[place]] = now + line.from;
+        looks[group[place]] = now + Math.min(lasts, line.from + (line.own || !line.parts.length ? 0 : line.parts[0].ends[0]));
+        if (line.from + line.lasts > SHOW_LONGEST) longer[group[place]] = line.lasts;
+      });
+      if (!play.lines.some(function (line) { return !line.empty; })) return; // the plugin does not begin one without a text
+      if (still === null) still = now + Math.min(lasts, animWhole(play));
+      function comes(big) { // when the first line of these places begins
+        return play.lines.reduce(function (first, line) { return line.s.show !== "bossbar" && ANIM_PLACES[line.s.show] > 1 === big ? Math.min(first, line.from) : first; }, Infinity);
+      }
+      var from = { title: comes(true), subtitle: comes(true), actionbar: comes(false) };
+      add(lasts, function (scene, time, there) {
+        var shown = there ? play.at(time) : { bars: [] };
+        scene.bars = scene.bars.concat(shown.bars);
+        ANIM_ONE.forEach(function (place) { // an animation that was there is gone at once, a plain text once the first line begins
+          if (from[place] < Infinity && (time >= from[place] || !(scene[place] || {}).plain)) scene[place] = shown[place] || null;
+        });
+      });
+      play.sounds().forEach(function (one) { if (one[0] < lasts) sounds.push([one[0] + now, one[1], one[2]]); });
+      if (String(f.wait).toLowerCase() !== "false") now += lasts;
+    }
+  };
+  steps.forEach(function (step, at) {
+    begins[at] = looks[at] = now; longer[at] = step.really || 0;
+    if (does[step.type]) does[step.type](step.fields || {}, step, at);
+    if (still === null && seen.length) still = looks[at];
+  });
+  return {
+    lasts: Math.max(last, 1000), sounds: sounds, still: still || 0, // still: where a screen that must not move stands, with the first thing that can be seen
+    begins: begins, looks: looks, longer: longer, // of each step: when it begins, when it is best looked at, and how long it really is when that is cut here
+    at: function (time) {
+      var scene = { chat: [], bars: [] };
+      seen.forEach(function (it) { if (time >= it.from) it.draw(scene, time - it.from, time < it.from + it.lasts); });
+      return scene;
+    }
+  };
+}
+
+// ---- the dialog ------------------------------------------------------------------------------------------------------------
+function showPath(kind, name) { return "/api/" + kind + "/" + encodeURIComponent(name) + "/show"; }
+
+// kind, name: the definition; anchor: the button that was pressed; begun: called before the screen opens.
+function showMe(kind, name, anchor, begun) {
+  if (showAsked) return;
+  showAsked = true;
+  closeOpenList();
+  showSettled().then(function () {
+    return Promise.all([api("/api/show"), api(showPath(kind, name), { method: "POST", body: { part: "", simulate: true } }), loadReference().catch(function () { return null; })]);
+  }).then(function (got) {
+    if (!anchor.isConnected && (state.kind !== kind || state.selected !== name)) return; // something else was opened meanwhile
+    if (begun) begun();
+    openShow(kind, name, got[0], got[1]);
+  }).catch(fail).then(function () { showAsked = false; });
+}
+
+// In the game, for one player. The server lets a moment pass between two of them; the page waits for it by itself, also when
+// it does not know of the one before (another tab, a page that was loaded again). wanted(): false once nobody needs it.
+function showInGame(kind, name, body, wanted, again) {
+  return new Promise(function (resolve) { setTimeout(resolve, Math.max(0, showReady - nowMs())); }).then(function () {
+    return wanted() ? api(showPath(kind, name), { method: "POST", body: body }) : null;
+  }).then(function (got) {
+    if (got && got.steps.length) showReady = nowMs() + 1100;
+    return got;
+  }, function (error) {
+    if (!error || error.status !== 429 || again) throw error;
+    showReady = nowMs() + 1100;
+    return showInGame(kind, name, body, wanted, true);
+  });
+}
+
+// who: GET /api/show; got: the steps, not yet played for anybody.
+function openShow(kind, name, who, got) {
+  var self = who.you, people = who.players, player = self || (people.some(function (one) { return one.name === state.showTo; }) ? state.showTo : "");
+  var play = screenPlay([]), rows = [], order = [], list = null, reached = -1; // order: the steps by the time they begin; reached: how many of them have
+  var game = "", ask = 0, ends = 0, says = el("p", { class: "anim-hint", role: "status" }), keys = el("div", { class: "show-keys" }); // game: what is on for `player`
+  closeShow();
+  var ui = presetFrame("show-overlay", function () {
+    ask++; clearTimeout(ends); window.removeEventListener("focus", look); deck.stop();
+    ANIM_RUN = {};
+    if (showPanel === mine) showPanel = null;
+    var back = document.getElementById("definition-show"); // the page was drawn again behind it
+    if (back && document.activeElement === document.body) back.focus({ preventScroll: true });
+  });
+  var mine = showPanel = { close: ui.close, kind: kind, name: name };
+  ui.dialog.classList.add("anim-dialog", "show-dialog");
+  ui.setTitle(t("ui.show.button"));
+  ui.dialog.querySelector(".ps-title > div").appendChild(el("span", { class: "mono show-name", text: kind === "commands" ? "/" + name : name }));
+  var deck = gameDeck({ id: "show", name: name, lasts: function () { return play.lasts; }, at: function (time) { return play.at(time); }, sounds: function () { return play.sounds; }, moved: moved });
+  var side = el("div", { class: "anim-side anim-panel" });
+  ui.setBody("anim-body", [deck.node, side]);
+  ui.setFoot([]);
+
+  function load(answer) {
+    got = answer;
+    ANIM_RUN = got.values;
+    ANIM_SAMPLES.player_name = player || "Steve";
+    play = screenPlay(got.steps);
+    order = play.begins.map(function (begin, at) { return at; }).sort(function (a, b) { return play.begins[a] - play.begins[b] || a - b; });
+    reached = -1;
+    side.textContent = "";
+    [partGroup(), stepGroup(), leftGroup(), gameGroup(), noteGroup()].forEach(function (one) { if (one) side.appendChild(one); });
+    decorateSelects(side.querySelectorAll("select"));
+    marks();
+    deck.refresh();
+  }
+  function go() { if (prefersReducedMotion() || !order.length) deck.seek(play.still); else deck.play(0); }
+  function moved(time) {
+    var n = 0;
+    while (n < order.length && play.begins[order[n]] <= time) n++;
+    if (time >= play.lasts) n = order.length + 1; // all of them are over
+    if (n === reached) return;
+    reached = n;
+    var since = n && n <= order.length ? play.begins[order[n - 1]] : Infinity; // those that began last, which can be several at once
+    order.forEach(function (at) { rows[at].classList.toggle("is-done", play.begins[at] < since); rows[at].classList.toggle("is-now", play.begins[at] === since); });
+    if (deck.playing() && rows[order[n - 1]]) list.scrollTop = rows[order[n - 1]].offsetTop - list.clientHeight / 2; // a long list follows
+  }
+  function marks() { // where each step begins, on the bar
+    Array.prototype.forEach.call(deck.ruler.querySelectorAll(".anim-mark"), function (mark) { mark.remove(); });
+    var all = play.begins.filter(function (at, place, list) { return at > 0 && at < play.lasts && list.indexOf(at) === place; });
+    if (all.length > SHOW_MARKS) return;
+    all.forEach(function (at) {
+      var mark = el("span", { class: "anim-mark", "aria-hidden": "true" });
+      mark.style.left = "calc(6px + (100% - 12px) * " + at / play.lasts + ")"; // under the middle of the knob
+      deck.ruler.appendChild(mark);
+    });
+  }
+
+  // ---- beside the screen
+  function group(label, nodes) { return el("section", { class: "anim-group" }, [label ? el("h3", { text: label }) : null].concat(nodes)); }
+  function hint(words) { return el("p", { class: "anim-hint", text: words }); }
+  function partGroup() {
+    if (!got.parts.length) return null;
+    var part = el("select", { id: "show-part", "aria-label": t("ui.show.part") }, [""].concat(got.parts).map(function (one) { return el("option", { value: one, text: "/" + name + (one ? " " + one : ""), selected: one === got.part }); }));
+    part.addEventListener("change", function () {
+      var mark = ++ask;
+      api(showPath(kind, name), { method: "POST", body: { part: part.value, simulate: true } }).then(function (answer) {
+        if (mark !== ask || !ui.isOpen()) return;
+        if (game === "plays" && !self) stop();
+        game = "";
+        load(answer); begin();
+        document.getElementById("show-part-control").focus({ preventScroll: true });
+      }).catch(function (error) {
+        if (!ui.isOpen()) return;
+        part.value = got.part;
+        if (part._selectUiSync) part._selectUiSync();
+        ui.say(error);
+      });
+    });
+    return group(t("ui.show.part"), [part]);
+  }
+  function stepWords(step) {
+    if (step.wait) return t("ui.show.wait", { time: overviewSpan(Math.max(1000, step.wait)) });
+    return step.type === "animation" ? animWhere(step.fields) : actionTypeWords(step.type);
+  }
+  function stepGroup() {
+    rows = got.steps.map(function (step, at) {
+      return el("li", null, [el("button", { type: "button", title: step.type === "animation" ? animSummary(step.fields) : null, onclick: function () { deck.seek(play.looks[at]); } }, [
+        el("span", { class: "show-dot", "aria-hidden": "true" }),
+        el("span", null, [stepWords(step), play.longer[at] ? el("span", { class: "show-really", text: " " + t("ui.show.really", { time: overviewSpan(play.longer[at]) }) }) : null]),
+        el("span", { class: "show-side", text: at && play.begins[at] === play.begins[at - 1] ? "" : animSeconds(Math.round(play.begins[at] / 100) * 100) })
+      ])]);
+    });
+    list = el("ol", { class: "show-steps" }, rows);
+    return group(t("ui.show.steps"), [rows.length ? list : hint(t("ui.show.nothing"))]);
+  }
+  function leftGroup() {
+    return !got.leftOut.length ? null : group(t("ui.show.leftOut"), [hint(t("ui.show.leftOutWhy")), el("ul", { class: "show-left-list" }, got.leftOut.map(function (one) {
       return el("li", null, [el("span", { text: actionTypeWords(one.type) }), one.line ? el("code", { text: one.line }) : null]);
-    }))]) : null,
-    got.examples.length ? el("p", { class: "show-note", text: t("ui.show.examples", { list: got.examples.map(function (one) { return "<" + one + ">"; }).join(", ") }) }) : null,
-    got.fromDraft ? el("p", { class: "show-note", text: t("ui.show.drafted") }) : null
-  ]);
-  function say(key) {
-    status.textContent = key === "nothing" ? t("ui.show.nothing") : key === "stopped" ? t("ui.show.stopped")
-      : key === "playing" ? (self ? t("ui.show.playingYou") : t("ui.show.playing", { name: got.player })) : self ? t("ui.show.playedYou") : t("ui.show.played", { name: got.player });
+    }))]);
   }
-  function end(key) {
-    running = false;
-    clearTimeout(timer);
-    rows.forEach(function (row) { row.classList.remove("is-now"); });
-    say(key);
-    stop.textContent = t("ui.show.again");
-    stop.disabled = true; // the server takes the next one after a short pause
-    setTimeout(function () { stop.disabled = false; }, Math.max(0, showReady - nowMs()));
+  function noteGroup() {
+    var notes = [];
+    if (got.fromDraft) notes.push(t("ui.show.drafted"));
+    if (got.examples.length) notes.push(t("ui.show.examples", { list: got.examples.map(function (one) { return "<" + one + ">"; }).join(", ") }));
+    if (got.steps.some(function (step, at) { return step.type === "animation" && play.longer[at]; })) notes.push(t("ui.show.minute"));
+    if (got.steps.length) notes.push(t("ui.show.window"));
+    return notes.length ? group("", notes.map(hint)) : null;
   }
-  function close() {
-    clearTimeout(timer);
-    var inside = panel.contains(document.activeElement), back = document.getElementById("definition-show");
-    panel.remove();
-    showPanel = null;
-    if (inside && back) back.focus({ preventScroll: true });
+
+  // ---- in the game
+  function gameGroup() {
+    if (!got.steps.length) return null;
+    drawGame();
+    return group(t("ui.show.inGame"), [says, keys]);
   }
-  panel.addEventListener("keydown", function (event) { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } });
-  showPanel = { close: close, kind: kind, name: name };
-  document.body.appendChild(panel);
-  if (!running) { say("nothing"); return; }
-  if (over) rows.forEach(function (row) { row.classList.add("is-done"); });
-  say("playing");
-  (function next() {
-    if (at > 0) { rows[at - 1].classList.remove("is-now"); rows[at - 1].classList.add("is-done"); }
-    if (at >= rows.length) { end("played"); return; }
-    var wait = got.steps[at].wait, row = rows[at++];
-    list.scrollTop = Math.max(0, row.offsetTop - list.offsetTop - list.clientHeight / 2);
-    if (!wait) { next(); return; }
-    row.classList.add("is-now");
-    timer = setTimeout(next, wait);
-  })();
+  function drawGame() {
+    var inside = keys.contains(document.activeElement);
+    says.textContent = {
+      plays: self ? t("ui.show.playsYou") : t("ui.show.plays", { name: player }), over: self ? t("ui.show.playedYou") : t("ui.show.played", { name: player }), stopped: t("ui.show.stopped")
+    }[game] || (self ? t("ui.show.youAreIn") : people.length ? t("ui.show.toOne") : t("ui.show.nobody"));
+    keys.textContent = "";
+    function key(id, words, icon, act) { keys.appendChild(withIcon(el("button", { type: "button", id: id, class: "link", text: words, onclick: act }), icon)); }
+    if (game === "plays") key("show-live", t("ui.show.stop"), "stop", stop);
+    else {
+      if (player) key("show-live", game ? t("ui.show.again") : self ? t("ui.show.toMe") : t("ui.show.toThis", { name: player }), "play", function () { inGame(player); });
+      if (!self && people.length) key("show-choose", player ? t("ui.show.chooseOther") : t("ui.show.choose"), "user", function (event) { showPeople(event.currentTarget, people, inGame); });
+    }
+    if (inside && keys.firstChild) keys.firstChild.focus({ preventScroll: true });
+  }
+  function inGame(to) { // there and on the screen here at the same time
+    var mark = ++ask;
+    clearTimeout(ends);
+    ui.say(null);
+    if (to !== player) { player = to; load(got); } // the name is in its texts
+    if (!self) state.showTo = to;
+    game = "plays";
+    drawGame(); deck.seek(0);
+    showInGame(kind, name, { player: to, part: got.part }, function () { return mark === ask; }).then(function (sent) {
+      if (mark !== ask || !sent) return;
+      if (JSON.stringify(sent.steps) !== JSON.stringify(got.steps)) load(sent); // somebody else has changed it meanwhile
+      ends = setTimeout(function () { game = "over"; drawGame(); }, play.lasts);
+      go();
+    }).catch(function (error) {
+      if (mark !== ask) return;
+      game = "";
+      drawGame(); ui.say(error); go();
+    });
+  }
+  function stop() {
+    ask++; clearTimeout(ends);
+    game = "stopped";
+    drawGame();
+    api("/api/show/stop", { method: "POST", body: { player: player } }).catch(function (error) { if (ui.isOpen()) ui.say(error); });
+  }
+  function look() { // back from joining their network
+    if (self || people.length || !got.steps.length) return;
+    api("/api/show").then(function (now) {
+      if (!ui.isOpen() || self || people.length) return;
+      self = now.you; people = now.players; player = self || "";
+      if (self || people.length) drawGame();
+    }).catch(function () { /* it says that nobody is there, as before */ });
+  }
+  function begin() { if (self && got.steps.length) inGame(self); else go(); }
+
+  window.addEventListener("focus", look);
+  deck.start(t("ui.screen.label"));
+  load(got);
+  begin();
+  document.getElementById("show-play").focus({ preventScroll: true });
 }

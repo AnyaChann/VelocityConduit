@@ -4,17 +4,23 @@
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 17 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 36 events, 24 conditions and 18 actions to combine.
 
-![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows a title, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
+![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows the network's name in big moving letters, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
-**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds in game, for you alone. Colours, links and placeholders are buttons, so nobody has to learn codes first. The *Overview* names what failed and what cannot work, such as a server name with a typo.
+**2. It tells you why something did not run.** *Recent runs* lists what ran and what was skipped, with the reason. A dry run shows what would happen for a player you describe, without doing it. *Show me* plays the messages, titles and sounds on a game screen in your browser, and in the game for you alone. Colours, links and placeholders are buttons, so nobody has to learn codes first. The *Overview* names what failed and what cannot work, such as a server name with a typo.
 
 ![The Recent runs of a VIP greeting: it ran for Alex, was skipped for Steve because the permission was missing, and was skipped for Alex again because of the cooldown](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-runs.png)
 
 **3. You can change it while players are online.** Edit in your browser, on your phone or with buttons in chat. A change stays a draft until you save it, and you can read the exact difference first. Saving backs up the file. A file with an error never replaces what is running, and if the reload fails the old one is put back.
 
 ![Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and Save in the bar below](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-review.png)
+
+**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` in game: a short show that only you see.
+
+![What a new player sees, as Weditor draws it: the name OAKVALE unfolds and shines, a greeting types itself below it, and three seconds later a line arrives in chat](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/first-welcome.gif)
+
+![The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and examples to choose from](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-animation.png)
 
 ## Is it for you?
 
@@ -29,7 +35,7 @@
 
 1. Drop the jar into your proxy's `plugins/` folder and restart the proxy.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 25 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 28 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 <img src="https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png" width="300" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages">
@@ -65,6 +71,7 @@ Measured on a laptop, with and without the plugin:
 - **A join:** 0.1 ms with no triggers, 0.5 ms when 10 triggers run and 3 ms when 100 run. The first joins after a start are slower.
 - **With nobody online:** no difference we could measure.
 - **With 300 players online:** about 17 MB more memory, and no difference in CPU time that we could measure while nothing runs.
+- **An animation for 300 players:** next to nothing while its text rests. One whose letters all change colour 20 times a second keeps about one core busy while it plays. However many are watching, animations take a fifth of the processor at most; above that, everyone sees fewer moments of them.
 
 [How this was measured, and what was not](https://github.com/AnyaChann/VelocityConduit/blob/master/docs/M39_COST.md)
 

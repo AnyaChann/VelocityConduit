@@ -14,7 +14,12 @@ triggers:
   rank-up:
     on: luckperms_group_added
     actions:
-      - type: title
-        title: <gold>${message}
+      - type: animation
+        show: title
+        text: <gold>${message}
+        in: sweep
+        while: shine
+        stay: 3s
+        wait: false
       - type: sound
         sound: entity.player.levelup

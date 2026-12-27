@@ -3,6 +3,8 @@ package com.bachcter.velocityconduit.editor;
 import com.velocitypowered.api.proxy.Player;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.actions.LastingAction;
+import com.bachcter.velocityconduit.actions.VisibleAction;
 import com.bachcter.velocityconduit.web.RateLimiter;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,17 +18,21 @@ import java.util.function.LongSupplier;
 
 /**
  * M40b: plays a {@link ShowPlan} for one online player. A player is shown one thing at a time: a new one ends the one
- * before. Only {@link com.bachcter.velocityconduit.actions.VisibleAction#show} is ever called, so nothing else can happen.
+ * before. Only {@link VisibleAction#showing} is ever called, so nothing else can happen.
  */
 public final class ShowMe {
    /** How long someone waits between two uses. */
    public static final long PAUSE = 1_000L;
+   /** While something is made it is played again after every change; the page waits half a second for the next one. */
+   private static final int TRIES = 20;
+   private static final long TRIES_IN = 5_000L;
 
    private final Function<UUID, Optional<Player>> byId;
    private final Function<String, Optional<Player>> byName;
    private final ActionSequence.Scheduler scheduler;
    private final Consumer<Throwable> onError;
    private final RateLimiter pause;
+   private final RateLimiter tries;
    private final Map<UUID, Run> runs = new ConcurrentHashMap<>();
 
    public ShowMe(
@@ -37,6 +43,7 @@ public final class ShowMe {
       this.scheduler = scheduler;
       this.onError = onError;
       this.pause = new RateLimiter(1, PAUSE, clock);
+      this.tries = new RateLimiter(TRIES, TRIES_IN, clock);
    }
 
    public Optional<Player> player(UUID id) {
@@ -50,6 +57,16 @@ public final class ShowMe {
    /** Whether {@code presser} may start one now; false for a moment after the last one. */
    public boolean ready(UUID presser) {
       return this.pause.allow(presser.toString());
+   }
+
+   /** As {@link #ready}, for something that is still being made. */
+   public boolean mayTry(UUID presser) {
+      return this.tries.allow(presser.toString());
+   }
+
+   /** Whether the player is being shown something now. */
+   public boolean showing(UUID viewer) {
+      return this.runs.containsKey(viewer);
    }
 
    public void start(Player viewer, ShowPlan plan) {
@@ -76,8 +93,12 @@ public final class ShowMe {
       return this.runs.size();
    }
 
-   /** Something on the viewer's screen that Stop takes away. */
-   private record Shown(ShowPlan.Step step, Runnable takeAway) {
+   /**
+    * Something on the viewer's screen that Stop takes away.
+    *
+    * @param ours whether the preview has to end it: a boss bar, an animation and what would stay too long. The game ends the rest
+    */
+   private record Shown(String type, Runnable takeAway, boolean ours) {
    }
 
    private final class Run {
@@ -106,49 +127,46 @@ public final class ShowMe {
             }
 
             ShowPlan.Step step = this.plan.steps().get(index);
-            if (step.isWait()) {
+            long holds = step.isWait() ? step.previewMillis() : this.show(step);
+            if (holds > 0L && index + 1 < this.plan.steps().size()) {
                int next = index + 1;
-               ShowMe.this.scheduler.schedule(step.previewMillis(), () -> this.from(next));
+               ShowMe.this.scheduler.schedule(holds, () -> this.from(next));
                return;
             }
-            this.show(step);
          }
 
          this.over = true;
-         this.shown.removeIf(one -> !this.timed(one.step()));
          this.forgetWhenEmpty();
       }
 
-      private void show(ShowPlan.Step step) {
-         Runnable takeAway;
+      /** Returns how many milliseconds the next step waits for it. */
+      private long show(ShowPlan.Step step) {
+         VisibleAction action = step.action();
+         VisibleAction.Showing showing;
          try {
-            takeAway = step.action().show(this.context);
+            showing = action.showing(this.context);
          } catch (RuntimeException error) {
             ShowMe.this.onError.accept(error);
-            return;
-         }
-         if (takeAway == null) {
-            return;
+            return 0L;
          }
 
-         if (!step.action().staysUntilTakenAway()) {
-            // the new one is on the screen in its place, so there is nothing left of the one before
-            this.shown.removeIf(one -> one.step().type().equals(step.type()));
+         long millis = showing.millis();
+         if (showing.takeAway() != null) {
+            boolean stays = action.staysUntilTakenAway() || action instanceof LastingAction;
+            if (!stays) {
+               // the new one is on the screen in its place, so there is nothing left of the one before
+               this.shown.removeIf(one -> one.type().equals(step.type()));
+            }
+            boolean endless = millis == 0L || millis > step.limit();
+            Shown one = new Shown(step.type(), showing.takeAway(), stays || endless);
+            this.shown.add(one);
+            ShowMe.this.scheduler.schedule(endless ? step.limit() : millis, () -> this.end(one));
          }
-         Shown one = new Shown(step, takeAway);
-         this.shown.add(one);
-         if (this.timed(step)) {
-            ShowMe.this.scheduler.schedule(step.previewMillis(), () -> this.end(one));
-         }
-      }
-
-      /** Whether the preview itself takes it away: a boss bar always, anything else when it would stay too long. */
-      private boolean timed(ShowPlan.Step step) {
-         return step.action().staysUntilTakenAway() || step.cut();
+         return showing.waits() ? Math.min(millis, step.limit()) : 0L;
       }
 
       private synchronized void end(Shown one) {
-         if (this.shown.remove(one)) {
+         if (this.shown.remove(one) && one.ours()) {
             this.takeAway(one);
          }
          this.forgetWhenEmpty();

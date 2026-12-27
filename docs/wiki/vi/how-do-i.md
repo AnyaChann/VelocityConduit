@@ -24,7 +24,11 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 ### Chào người mới vào lần đầu
 
-[Chào người chơi mới](preset:first-join) hiện tiêu đề, phát âm thanh và gửi tin nhắn, mỗi người một lần. **Làm thêm:** [Hành trình chào mừng](preset:journey) chia quà khởi đầu, nội quy và mẹo ra vài phút đầu, thành một [chuỗi](chains).
+[Chào người chơi mới](preset:first-join) hiện tên mạng bằng chữ lớn chuyển động, phát âm thanh và gửi tin nhắn, mỗi người một lần. **Làm thêm:** [Hành trình chào mừng](preset:journey) chia quà khởi đầu, nội quy và mẹo ra vài phút đầu, thành một [chuỗi](chains).
+
+### Chào người chơi quay lại
+
+[Chào người quay lại](preset:welcome-back) gõ dần một dòng trên thanh hành động mỗi lần họ vào. **Làm thêm:** đặt **Thời gian chờ** như `12h` cho những người ra vào liên tục.
 
 ### Chờ người chơi đăng nhập xong
 
@@ -52,9 +56,17 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Thông báo định kỳ](preset:announcement) gửi tới toàn mạng khi có đủ người chơi, còn [Lời nhắc ở một server](preset:server-reminder) chỉ gửi tới một server. **Làm thêm:** muốn luân phiên nhiều tin nhắn, hãy bắt đầu một trong nhiều trigger bằng [run_random](action-types#run-random).
 
+### Nói điều gì đó bằng chữ lớn
+
+[Thông báo chữ lớn](preset:headline) tạo lệnh `/headline`: những gì nhân viên gõ sau nó hiện cho mọi người bằng chữ lớn, và nằm trong chat để đọc lại. **Làm thêm:** mở tiêu đề của nó và chọn kiểu khác; xem [Hoạt ảnh](animations).
+
+### Đếm ngược tới một sự kiện
+
+[Đếm ngược sự kiện](preset:countdown) hiện cho mọi người một thanh vơi dần, rồi tên sự kiện bằng chữ lớn. **Làm thêm:** thêm một [lệnh console](action-types#console-command) ở cuối để mở sự kiện đó.
+
 ### Báo trước khi khởi động lại
 
-[Báo trước khi khởi động lại](preset:restart) báo vào giờ đã định và báo lần nữa khi đến lúc. **Làm thêm:** chọn **Ngày**, và **Múi giờ** nếu đồng hồ của máy chủ không theo giờ của bạn.
+[Báo trước khi khởi động lại](preset:restart) báo vào giờ đã định, đếm ngược trên một thanh, và báo khi đến lúc. **Làm thêm:** chọn **Ngày**, và **Múi giờ** nếu đồng hồ của máy chủ không theo giờ của bạn.
 
 ### Báo bảo trì
 

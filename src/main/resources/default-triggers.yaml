@@ -7,12 +7,14 @@
 # /velocityconduit reload. A name is used only once across all files. For example:
 #
 #   triggers:
-#     # Once for each player, the first time they join.
+#     # Once for each player, the first time they join: a line in chat, and one above the hotbar that types itself.
 #     welcome:
 #       on: first_join
 #       actions:
 #       - type: message
 #         message: <gold>Welcome, %player_name%!
+#       - type: animation
+#         text: <yellow>Glad you found us
 #
 # All events, actions, conditions and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md

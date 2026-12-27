@@ -40,7 +40,7 @@ affected.
 | Issue tracker | https://github.com/AnyaChann/VelocityConduit/issues |
 | Wiki | https://wiki.2c2tmc.io.vn |
 | Icon | [docs/images/logo-512.png](../images/logo-512.png) |
-| Gallery | [weditor-trigger.png](../images/weditor-trigger.png) (a first-join welcome, step by step), [weditor-runs.png](../images/weditor-runs.png) (what ran, what was skipped and why), [weditor-review.png](../images/weditor-review.png) (the exact change, before it is saved), [weditor-phone.png](../images/weditor-phone.png) (presets, on a phone) |
+| Gallery | [weditor-trigger.png](../images/weditor-trigger.png) (a first-join welcome, step by step), [weditor-runs.png](../images/weditor-runs.png) (what ran, what was skipped and why), [weditor-review.png](../images/weditor-review.png) (the exact change, before it is saved), [weditor-animation.png](../images/weditor-animation.png) (a title that moves, on a game screen), [weditor-phone.png](../images/weditor-phone.png) (presets, on a phone) |
 
 What each version gets (set by `tools/release/modrinth.py`): loader **Velocity**; environment **server only**; game versions **every Minecraft
 release from 1.7.2 on**, read from Modrinth when it runs (Velocity proxies them all); version type *release*, or *beta*
@@ -68,7 +68,7 @@ music off, no other mods or names on the screen that should not be public.
 |---|---|
 | 0 to 5 | Weditor: **Welcome new players**, the network's name typed in, **Save**, and the panel that says who gets it |
 | 5 to 8 | Minecraft: a player who has never been there presses **Join Server** |
-| 8 to 12 | the title *Welcome to …* appears, with its sound |
+| 8 to 12 | the network's name unfolds in big letters, with a greeting below it and its sound |
 | 12 to 15 | the message *Have fun! Questions? Ask our staff.* arrives in chat |
 
 To record it again with the same player, run `/vc state forget <player>` first: they then count as new. Keep the clip

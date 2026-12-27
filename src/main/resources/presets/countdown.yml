@@ -1,0 +1,50 @@
+preset:
+  format: 1
+  name: Event countdown
+  description: At a set time a bar counts down for everyone. When it is empty, the event begins in big letters.
+  inputs:
+    event:
+      type: text
+      label: What begins?
+      default: The tournament
+    at:
+      type: time
+      label: Count from
+      help: The proxy's own clock.
+      default: "19:55"
+    wait:
+      type: duration
+      label: For how long
+      default: 5m
+
+triggers:
+  event-countdown:
+    on: schedule
+    at: ${at}
+    actions:
+      - type: animation
+        show: bossbar
+        text: <yellow>${event} begins in <b><count></b>
+        color: yellow
+        progress: drain
+        in: none
+        stay: ${wait}
+        out: none
+      - type: animation
+        show: title
+        text: <gold><b>${event}</b>
+        in: unfold
+        in-time: 600ms
+        while: shine
+        stay: 4400ms
+        wait: false
+      - type: animation
+        show: subtitle
+        text: <white>It begins now!
+        in: words
+        in-time: 900ms
+        after: 600ms
+        stay: 3500ms
+        wait: false
+      - type: broadcast
+        message: <gold>${event} begins now!

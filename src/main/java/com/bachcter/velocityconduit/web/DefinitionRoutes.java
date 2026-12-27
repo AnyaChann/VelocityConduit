@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.web;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.bachcter.velocityconduit.editor.ActionLists;
 import com.bachcter.velocityconduit.editor.DefinitionEntry;
 import com.bachcter.velocityconduit.editor.DefinitionFileManager;
 import com.bachcter.velocityconduit.editor.DraftTarget;
@@ -680,6 +681,7 @@ final class DefinitionRoutes {
          case "edit" -> this.owner.browser.editAction(
             actor, kind, name, slot, intField(body, "index"), WebServer.string(body.get("type")), fields(body.get("fields"))
          );
+         case "replace" -> this.owner.browser.replaceActions(actor, kind, name, slot, intField(body, "index"), intField(body, "count"), entries(body.get("list")));
          default -> null;
       };
       if (operation == null) {
@@ -838,6 +840,18 @@ final class DefinitionRoutes {
       }
 
       return (Map<String, Object>)map;
+   }
+
+   /** M41: a list of actions a person made: each with its {@code type} and {@code fields}, and {@code was}, its place before. */
+   static List<ActionLists.Entry> entries(Object raw) {
+      List<ActionLists.Entry> list = new ArrayList<>();
+      if (raw instanceof List<?> items) {
+         for (Object item : items) {
+            Map<String, Object> one = fields(item);
+            list.add(new ActionLists.Entry(WebServer.string(one.get("type")), fields(one.get("fields")), one.get("was") instanceof Number was ? was.intValue() : -1));
+         }
+      }
+      return list;
    }
 
    private static int intField(Map<String, Object> body, String key) {

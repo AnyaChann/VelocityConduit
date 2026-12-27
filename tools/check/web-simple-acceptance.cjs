@@ -276,7 +276,7 @@ async function run(id, port) {
     var refused = await words("diag.actionParser.tooManyActions", { count: 101, max: 100 });
     await page.waitForFunction(function (text) { return document.body.textContent.indexOf(text) >= 0; }, refused).catch(function () { });
     say((await page.textContent("body")).indexOf(refused) >= 0 && await page.locator("#action-editor .blocks > li").count() === 100, "adding it is refused, with the reason");
-    await page.locator("#action-add-fold .form-actions button").last().click();
+    await page.locator("#action-add-fold .form-actions button:not(.primary, .action-move)").click();
     say(!await page.isVisible("#action-add-fold") && (await page.textContent("#action-editor")).indexOf(full) >= 0, "a full list says so and offers no other one");
     await page.locator("#action-block-100 .block-open").scrollIntoViewIfNeeded();
     await press("#action-block-100 .block-open");

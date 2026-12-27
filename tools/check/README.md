@@ -112,6 +112,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M40StartCheck.java` | M40a: the way into the plugin. Which server has nothing of its own yet, so that Weditor asks what it wants to do; that a file nobody could read is named in the check-up; that the console takes the plugin's command with its slash; that a... | Java only |
 | `M40StateCheck.java` | M40f: how the players' state is kept. The database (SqliteStateStore) answers exactly like the JSON file it replaces, whatever is asked in whatever order and however few players fit into memory; it takes state.json over, leaves a copy an... | Java only |
 | `M40TextCheck.java` | M40c: text without codes. What Weditor's text tools write is read here by the server's own parser, letter by letter: only the chosen words change, in the way that was asked, and a text whose & codes became tags looks as it did. | Java only |
+| `M41AnimationCheck.java` | M41: the animation action. The plugin's engine draws what Weditor's does, moment by moment (fixtures/animation.json and every example of the creator in animation-examples.json, both written by animation-runtime.cjs), and what is sent to... | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
 | `M6bCheck.java` | Pure-logic checks for M6b: the 'schedule' trigger type, TriggerSchedule (times, weekdays, time zones, daylight saving time), the 'at' / 'days' / 'timezone' / 'scope' fields, what a trigger that runs for the proxy cannot have (it has no... | Java only |
@@ -182,12 +183,15 @@ Not checks: measurements, shared helpers and readers the checks use.
 
 | Program | What it proves | Needs |
 | --- | --- | --- |
+| `animation-runtime.cjs` | The engine of the `animation` action without a browser (optional tool, like text-tools-runtime.cjs): runs js/animation.js in Node. | Node |
+| `AnimationPeek.java` | For M41AnimationCheck: what a moment of an animation looks like, as animation-runtime.cjs writes it down. | Java only |
 | `Clicks.java` | Reads a click event the same way on every Adventure the plugin meets: 4.x (Velocity 3.x) and 5.x (Velocity 4.x). | Java only |
 | `example-yaml.cjs` | Development-only reader for example files (tools/check/fixtures/example-*.yaml and the plugin's own default-commands.yaml and default-triggers.yaml), used by the dev mock server to list them. | Node |
 | `lang-yaml.cjs` | Development-only reader for the plugin's language files (src/main/resources/lang/ .yml and the server's lang/ .yml overrides), used by the dev mock server and the Node check harnesses. | Node |
 | `M34bReloadSize.java` | M34b, section 5.3: how long it takes, and how much memory it needs, to read and validate a large configuration. | Java only |
 | `real-proxy-acceptance.cjs` | Real-proxy acceptance: the plugin as built on a real Velocity, with real backends (NanoLimbo) and a bot player (mineflayer). | a real Velocity proxy and the plugin jar (not run by the suite) |
 | `text-tools-runtime.cjs` | The text tools without a browser (optional tool, like web-validation-runtime.cjs): runs js/text-format.js in Node. | Node |
+| `web-animation-acceptance.cjs` | Animation creator browser acceptance (optional tool, like web-show-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
 | `web-layout-snapshot.cjs` | M17a: layout snapshots of Weditor, to prove that a stylesheet change moves nothing it did not mean to move. | Node, playwright with Chromium (not run by the suite) |
 | `WebSources.java` | M22: Weditor's page script is split into src/main/resources/web/js/*.js, loaded by index.html in a fixed order. | Java only |
 

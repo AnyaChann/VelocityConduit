@@ -79,6 +79,25 @@ before rounding.
   time in 10 seconds.
 - **The first start** with this version moved the 100,000 players from `state.json` into the database, with the same 512 MB.
 
+## An animation that many players see
+
+Measured on 2026-12-27 on the same laptop, with the version that brought animations (M41): 300 and then 1,000 real
+connections on a proxy with `-Xmx512M`, all shown the same title at the same time, 15 seconds each, once Java has warmed up.
+What the proxy needs with nothing playing is taken off. The laptop has 18 logical cores.
+
+| | 300 players | 1,000 players |
+|---|---|---|
+| A text that stands still | 2 % of one core or less | 7 % of one core |
+| A title whose letters all change their colour 20 times a second, the dearest there is | 113 % of one core, 6 % of the processor | 324 % of one core, 18 % of the processor |
+| How many moments of it each player gets in a second | 20 | 15 |
+
+- **It is the sending that costs,** about 190 to 230 µs for each message: a small part of that in the plugin's own thread, the
+  rest in the proxy's network threads. A long text costs hardly more than a short one. On Windows, Velocity says at its start
+  that it uses Java's own compression and ciphers. It has faster ones for Linux, but this was not measured there.
+- **There is a stop.** The plugin looks at how long the sending takes: for all animations together 1 ms in each 50 ms for every
+  core of the machine, and 20 ms at most. With the network threads that is a fifth of the processor. When it is not enough,
+  all players get fewer moments of the animation; its words and its times stay the same.
+
 ## From an empty proxy to the first welcome
 
 A person runs one command, opens the link, presses **Add**, chooses *First-join welcome*, answers three questions and
@@ -87,7 +106,8 @@ the next new player is greeted. How long a person needs is not known yet: that i
 
 ## Not measured
 
-- More than 300 real connections. With 1,000 simulated players, the look at the triggers every second takes 0.9 ms.
+- More than 300 real connections, apart from an animation. With 1,000 simulated players, the look at the triggers every
+  second takes 0.9 ms.
 - Actions that wait for something else, such as moving a player or running another plugin's command.
 - Other Java versions, Linux and Velocity 4.
 
@@ -99,7 +119,9 @@ With nothing else busy on the machine:
 mvn clean package
 NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs cost     # about four minutes
 NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs crowd    # 300 players, about seven minutes
+NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs audience # an animation for 300, two minutes
 ```
 
 `presets` prints the time of the script that adds the first welcome. Set `VC_COST_STARTS=1` or `VC_CROWD_ROUNDS=1` for a
-quick look. `crowd` needs playwright as well, and a laptop must not go to sleep while it runs.
+quick look, and `VC_CROWD_PLAYERS` for another number of players. `crowd` needs playwright as well, and a laptop must not go
+to sleep while it runs.

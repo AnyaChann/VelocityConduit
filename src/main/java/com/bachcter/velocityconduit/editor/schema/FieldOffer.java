@@ -18,6 +18,11 @@ public record FieldOffer(String live, Map<String, String> options, String severa
    public static final FieldOffer PICK = new FieldOffer("", ordered(
       "first", "The first of them that answers", "fewest", "The one with the fewest players", "random", "Any of them, at random"), "server");
 
+   /** A choice between a few values: each value and the words for it, the usual one first. */
+   public static FieldOffer of(String... pairs) {
+      return new FieldOffer("", ordered(pairs), "");
+   }
+
    private static Map<String, String> ordered(String... pairs) {
       Map<String, String> out = new LinkedHashMap<>();
       for (int at = 0; at < pairs.length; at += 2) {

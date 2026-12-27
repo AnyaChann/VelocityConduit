@@ -129,22 +129,25 @@ The tools write tags such as `<gold>`, which you can edit by hand as well. **Ctr
 
 A placeholder in the address or the command of a link is not filled in, so Weditor refuses it there.
 
+**Make it move**, below a title, an action bar or a boss bar, opens its text in the creator of [animations](animations).
+
 ## Preview
 
-**Preview**, below the actions, draws what the player gets: the messages, titles, action bars, boss bars and sounds. Its switch chooses **Rendered** (roughly as in the game) or **Raw** (exactly the text in the file). A step that acts on the server is only described: the preview never sends a message, plays a sound or runs a command. A message field also names the format the server detected. See [Message formats](text-formats).
+**Preview**, below the actions, draws what the player gets: the messages, titles, action bars, boss bars, animations and sounds. Its switch chooses **Rendered** (roughly as in the game) or **Raw** (exactly the text in the file). A step that acts on the server is only described: the preview never sends a message, plays a sound or runs a command. A message field also names the format the server detected. See [Message formats](text-formats).
 
 ## Show me
 
-**Show me**, beside the name of a command or trigger, plays it in the game for you alone: messages, titles, action bars, boss bars, sounds and the waits between them, with your own name in the placeholders. Your unsaved changes are part of it. Weditor offers it after **Save** too.
+**Show me**, beside the name of a command or trigger, plays all that can be seen of it: on a game screen in Weditor, and in the game for you alone. That is messages, titles, action bars, boss bars, [animations](animations), sounds and the waits between them, with your own name in the placeholders. Your unsaved changes are part of it. Weditor offers it after **Save** too.
 
+- **The screen** has the letters, the places and the size of the game's default window, and needs nobody online. Press a step beside it to go there, or pull the bar under it. The buttons there turn on the sound, change what is behind the text and save it as a GIF.
 - **Nothing else happens.** Commands, moves to another server, variables and the triggers it would start are left out and listed. Nothing is counted: no cooldown, no limit, no recent run.
 - It plays also when the definition is off, or its conditions would not let it run. To find out whether it would run, use [Try it](#dry-run).
 - A message to everyone is shown only to you.
-- A wait is cut to 5 seconds, and a boss bar or a title that stays longer goes away after 10. The real time is shown beside it.
+- A wait is cut to 5 seconds, a boss bar or a title that stays longer goes away after 10, and an animation ends after a minute. The real time is shown beside it.
 - A value that only a real run knows, such as what somebody typed, stands as `<message>`.
-- **Again** plays it once more, and **Stop** ends it. For a command with subcommands, choose which one to see.
+- **Stop** ends it in the game, and **Play it again** plays it once more. For a command with subcommands, choose which one to see.
 
-You have to be on your network. If you opened Weditor from the console, choose which online player sees it; they are told that it is a preview. Show me needs the edit permission.
+To see it in the game you have to be on your network. If you opened Weditor from the console, press **Choose a player**; they are told that it is a preview. Show me needs the edit permission.
 
 In chat: `/velocityconduit editor play trigger welcome`, or the **[Show me]** button of a definition. A subcommand comes after the name. In the console the player comes first: `/velocityconduit editor play command rules Steve building`.
 

@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.actions;
 
+import com.bachcter.velocityconduit.animation.Animations;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import java.util.List;
 
@@ -15,6 +16,7 @@ public final class ActionBarAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
+      Animations.all().plainBar(context.player());
       context.player().sendActionBar(context.shown(this.message, this.parameters));
    }
 
@@ -22,5 +24,10 @@ public final class ActionBarAction implements VisibleAction {
    public Runnable show(ExecutionContext context) {
       this.run(context);
       return () -> context.player().sendActionBar(net.kyori.adventure.text.Component.empty());
+   }
+
+   @Override
+   public long shownMillis() {
+      return Animations.BAR_SHOWN;
    }
 }

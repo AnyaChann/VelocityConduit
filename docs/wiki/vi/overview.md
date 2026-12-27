@@ -34,7 +34,7 @@ Có hai loại thao tác được áp dụng ngay, không cần qua quy trình b
 
 ## Bản cài mới có sẵn gì
 
-Một lệnh: `/showcase` cho thấy một tin nhắn làm được những gì, và chỉ người gõ lệnh nhìn thấy. Chưa có trigger nào.
+Một lệnh: `/showcase` cho thấy tin nhắn và [hoạt ảnh](animations) làm được những gì: vài dòng trong chat, chữ lớn, một thanh đếm ngược và một đoàn tàu phía trên thanh vật phẩm. Chỉ người gõ lệnh nhìn thấy. Hãy mở lệnh này trong Weditor để thay bằng chữ của bạn. Chưa có trigger nào.
 
 Weditor hỏi **Bạn muốn làm gì?** Hãy chọn một trong sáu việc, hoặc **Tất cả các mẫu**. Trả lời hai, ba câu hỏi rồi nhấn **Lưu**. Sau đó một khung nhỏ cho biết điều gì sẽ xảy ra, ví dụ ai sẽ nhận được lời chào. **Chỉnh thêm** mở mục bạn vừa tạo.
 
@@ -57,6 +57,7 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 - [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, và những gì đang chạy.
 - [Thẻ Cấu hình](configs): các thiết lập `config.yaml` được hỗ trợ.
 - [Định dạng tin nhắn](text-formats): Legacy, Raw và MiniMessage.
+- [Hoạt ảnh](animations): chữ chuyển động, làm ngay trên màn hình game.
 - [Xuất và nhập YAML](import-export): chuyển YAML giữa các máy chủ.
 - [Kết nối](connecting): hết phiên, kết nối lại và lệnh kiểm tra kết nối.
 - [Sao lưu và khôi phục](backups): hoàn tác thay đổi một cách an toàn.

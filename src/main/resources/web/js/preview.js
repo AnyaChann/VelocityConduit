@@ -27,6 +27,7 @@ function actionPreviewFromList(alist) {
     wrap.appendChild(el("p", { class: "muted", text: t("ui.actionPreviewFromList.noActionsPreview") }));
     return wrap;
   }
+  var groups = animGroups(items, animAlone());
 
   var described = items.filter(function (item) { return item.result !== "STATIC"; }).length;
   var anyRendered = items.some(function (item) { return item.previewMode === "rendered" && item.result === "STATIC"; });
@@ -75,7 +76,9 @@ function actionPreviewFromList(alist) {
     step.appendChild(stepBadge(item.index + 1, { "aria-hidden": "true" }));
     var content = el("div", { class: "sim-body" });
 
-    if (!isStatic) {
+    if (item.type === "animation") {
+      content.appendChild(animStep(item.fields, text));
+    } else if (!isStatic) {
       content.appendChild(el("span", { class: "sim-note" }, [el("span", { text: item.words }), item.line ? el("span", { class: "mono", text: item.line }) : null]));
     } else if (effect === "delay") {
       content.appendChild(el("span", { class: "sim-note", text: t("ui.actionPreviewFromList.wait", { delay: (fields.delay || "?") }) }));
@@ -97,7 +100,7 @@ function actionPreviewFromList(alist) {
     // The kind is named only when the picture does not already say it (a broadcast looks like any chat line); a text
     // that mixes two colour formats is marked, because the game shows part of it as plain characters.
     var mixed = mixedFormatNote(item.textFormats);
-    var kind = isStatic && item.type !== effect ? item.words : "";
+    var kind = item.type === "animation" ? animStepWords(item.fields, groups[items.indexOf(item)] !== items.indexOf(item)) : isStatic && item.type !== effect ? item.words : "";
     if (kind || mixed) {
       content.appendChild(el("span", { class: "sim-meta muted" }, [
         kind ? el("span", { text: kind }) : null,
@@ -136,16 +139,16 @@ function mixedFormatNote(formats) {
 // The actions of a definition that cannot be edited here: the same lines as in the editor, without its buttons, and the
 // same preview under them.
 function actionTimeline(actions) {
-  var items = Array.isArray(actions) ? actions : [];
+  var items = Array.isArray(actions) ? actions : [], lines = animListed(items);
   var wrap = el("section", { class: "timeline" }, [el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) })]);
   wrap.appendChild(numberColumn(el("ol", { class: "blocks" }, items.map(function (item, i) {
     return el("li", { class: "block card effect-" + cls(item.effect || "other"), "data-action-type": item.type }, [
       el("div", { class: "card-head" }, [
         stepBadge((typeof item.index === "number" ? item.index : i) + 1, {}),
-        el("div", { class: "block-open is-static", title: actionHover(item) }, [
+        el("div", { class: "block-open is-static", title: actionHover(item, lines[i]) }, [
           el("span", { class: "block-icon", "aria-hidden": "true" }),
           el("span", { class: "block-type", text: actionTypeWords(item.type) }),
-          el("span", { class: "preview mono", text: str(item.line) })
+          el("span", { class: "preview mono", text: lines[i] })
         ]),
         otherKeysFlag(item.foreignFields)
       ])
@@ -501,38 +504,48 @@ function mcRainbowAt(h) {
   return mcRgbToHex([rgb[0] * 255, rgb[1] * 255, rgb[2] * 255]);
 }
 
+// Letter `done` of `all` in <rainbow>, <rainbow:!> or <rainbow:3>, to the last digit as MiniMessage works it out: with
+// numbers of 32 bits, and what is over is cut off.
+function mcRainbowTag(done, all, how) {
+  var f = Math.fround, back = how.charAt(0) === "!", phase = parseInt(back ? how.slice(1) : how, 10) || 0;
+  var h = f(f((f((back ? all - 1 - done : done) / Math.max(1, all)) + phase / 10) % 1) * 6), i = Math.floor(h) % 6, part = f(h - Math.floor(h)), q = f(1 - part), t = f(1 - q);
+  return mcRgbToHex([[1, t, 0], [q, 1, 0], [0, 1, t], [0, q, 1], [t, 0, 1], [1, 0, q]][i].map(function (one) { return Math.floor(f(one * 255)); }));
+}
+
 // Split a message into display lines the way the server shows it. Real line breaks and <newline>/<br> start a new line;
-// each line is a list of segments {t, color, bold, italic, underline, strike}. Supports named/hex colours, <color:..>,
+// each line is a list of segments {t, color, bold, italic, underline, strike, obf}. Supports named/hex colours, <color:..>,
 // <gradient:..>, <rainbow>, decorations, <reset> and legacy &/§ codes. Click, hover, font and other tags that are not seen
 // are left out; placeholders such as %player_name% and tags the server does not know stay as they are written. It is
 // presentation only and approximates the client. The tokens are the text tools' own (readText).
 function mcParseLines(raw) {
   var text = String(raw == null ? "" : raw).replace(/\r\n?/g, "\n"), tokens = readText(text).tokens;
   var lines = [[]], legacy = { color: null }, letters = Object.create(null), passed = Object.create(null);
+  // &#rrggbb is a code only beside another one; alone it stands in the text. &x&r&r&g&g&b&b is one always.
+  var coded = tokens.some(function (token) { return token.k === "legacy" && (token.code || token.to - token.from > 8); });
   function moves(token) { return token.name === "gradient" || token.name === "rainbow" || token.name === "transition"; }
   // How many letters each gradient and rainbow is spread over.
   tokens.forEach(function (token) {
-    if (token.k === "text") token.inside.forEach(function (at) { if (moves(tokens[at])) letters[at] = (letters[at] || 0) + token.v.length; });
+    if (token.k === "text") token.inside.forEach(function (at) { if (moves(tokens[at])) letters[at] = (letters[at] || 0) + Array.from(token.v).length; });
   });
   function colourOf(at) {
     var token = tokens[at], done = passed[at] || 0, all = letters[at] || 0;
-    if (token.name === "rainbow") return mcRainbowAt((all > 0 ? done / all : 0) * (token.args.indexOf("!") >= 0 ? -1 : 1));
+    if (token.name === "rainbow") return mcRainbowTag(done, all, token.args[0] || "");
     if (!moves(token)) return mcColourOf(/^(?:c|colou?r)$/.test(token.name) ? token.args[0] : token.name);
     var stops = token.args.map(mcColourOf).filter(Boolean);
     return mcGradientAt(stops.length ? stops : ["#ffffff", "#000000"], token.name === "gradient" && all > 1 ? done / (all - 1) : 0);
   }
   function emit(string, inside) {
-    var look = { color: legacy.color, bold: legacy.bold, italic: legacy.italic, underlined: legacy.underlined, strikethrough: legacy.strikethrough };
+    var look = { color: legacy.color, bold: legacy.bold, italic: legacy.italic, underlined: legacy.underlined, strikethrough: legacy.strikethrough, obfuscated: legacy.obfuscated };
     var colour = null, spread = inside.filter(function (at) { return moves(tokens[at]); });
     inside.forEach(function (at) { // the innermost one counts
       if (tokens[at].family === "colour") colour = at;
       else if (TEXT_STYLES[tokens[at].family]) look[tokens[at].family] = !tokens[at].not;
     });
-    (colour !== null && moves(tokens[colour]) ? string.split("") : [string]).forEach(function (part) {
+    (colour !== null && moves(tokens[colour]) ? Array.from(string) : [string]).forEach(function (part) {
       lines[lines.length - 1].push({
-        t: part, color: colour === null ? look.color : colourOf(colour), bold: !!look.bold, italic: !!look.italic, underline: !!look.underlined, strike: !!look.strikethrough
+        t: part, color: colour === null ? look.color : colourOf(colour), bold: !!look.bold, italic: !!look.italic, underline: !!look.underlined, strike: !!look.strikethrough, obf: !!look.obfuscated
       });
-      spread.forEach(function (at) { passed[at] = (passed[at] || 0) + part.length; });
+      spread.forEach(function (at) { passed[at] = (passed[at] || 0) + Array.from(part).length; });
     });
   }
   tokens.forEach(function (token) {
@@ -540,9 +553,8 @@ function mcParseLines(raw) {
     else if (token.k === "nl" || token.name === "newline" || token.name === "br") lines.push([]);
     else if (token.name === "reset") legacy = { color: null };
     else if (token.k === "legacy") {
-      // &#rrggbb and &x&r&r… are no codes to the server: they stand in the text
-      if (!token.code) { emit(text.slice(token.from, token.to), token.inside); return; }
-      var name = TEXT_LEGACY[token.code];
+      if (!coded) { emit(text.slice(token.from, token.to), token.inside); return; }
+      var name = token.code ? TEXT_LEGACY[token.code] : token.hex;
       if (TEXT_STYLES[name]) legacy[name] = true;
       else legacy = { color: mcColourOf(name) }; // a colour ends the styles before it, and &r is no colour
     }

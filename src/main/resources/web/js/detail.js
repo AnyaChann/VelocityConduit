@@ -274,7 +274,7 @@ function renderDetail(d) {
   Object.keys(tabs.panels).forEach(function (key) { detail.appendChild(tabs.panels[key]); });
   var doesPanel = el("div", { id: "does-form" });
   tabs.panels.does.appendChild(doesPanel);
-  tabs.panels.does.appendChild(el("div", { id: "does-yaml", hidden: true }));
+  tabs.panels.does.appendChild(el("div", { id: "does-yaml", "data-of": state.kind, hidden: true }));
 
   // Keep editable values in the same visual section as the definition preview instead of duplicating
   // them in a separate bordered editor card.
