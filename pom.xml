@@ -27,7 +27,7 @@
         <java.version>17</java.version>
         <!-- The Velocity API the plugin is built against. The checks also run the built plugin on the oldest and the
              newest supported Velocity (tools/check/run.sh, step 7). -->
-        <velocity.version>3.4.0</velocity.version>
+        <velocity.version>3.5.1</velocity.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
