@@ -81,7 +81,7 @@ This document summarizes the project's milestone roadmap and the implementation/
 
 ## Current State
 
-The current release is **1.12.0** (2026-12-27): M41, text that moves, after 1.11.1 (the limits measured and raised) and 1.11.0 (M40, easy to start and deep to explore); still an open beta, by the owner's choice. [CHANGELOG.md](../../CHANGELOG.md) has every release and what it changed. The table above has one row per milestone: what it covers, its status, and links to its scope, design and acceptance documents. Those documents are history: each says what was true when it was written.
+The current release is **1.12.1** (2026-12-28): examples in the default files and codes that tell what became of them, after 1.12.0 (M41, text that moves), 1.11.1 (the limits measured and raised) and 1.11.0 (M40, easy to start and deep to explore); still an open beta, by the owner's choice. [CHANGELOG.md](../../CHANGELOG.md) has every release and what it changed. The table above has one row per milestone: what it covers, its status, and links to its scope, design and acceptance documents. Those documents are history: each says what was true when it was written.
 
 
 ## M10 UI/UX Implementation Record

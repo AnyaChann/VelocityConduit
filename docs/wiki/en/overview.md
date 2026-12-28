@@ -28,11 +28,35 @@ Two exceptions are immediate: the **Enabled** switch of a definition, and creati
 
 ## What a new installation has
 
-One command: `/showcase` shows what messages and [animations](animations) can do: big letters, a bar that counts down, a train above the hotbar, and some lines in chat at the end. Only the player who types it sees it. Open it in Weditor to put in words of your own. There is no trigger yet.
+Some examples of what VelocityConduit can do, in `commands/default.yaml` and `triggers/default.yaml`. Open one in Weditor to put in words of your own, or delete those you do not need.
+
+Commands to try in game. Only the player who types them sees anything:
+
+| Command | What it shows |
+|---|---|
+| `/showcase` | [Animations](animations) at every place at once: big letters, a bar that counts down, a train above the hotbar, then some lines in chat |
+| `/train` | A countdown, then a train with the player's name on its cars |
+| `/liftoff` | Big numbers that count down, with pictures drawn by hand below them |
+| `/fortune` | A random number that decodes, and a cooldown |
+| `/network` | A menu to click, with subcommands and a ping that is measured live |
+
+`/celebrate` is switched off: it shows everyone the name of a winner, and needs the permission `velocityconduit.celebrate`.
+
+The [triggers](trigger-events) are all switched off. Press **Show me** to see one, change what you like, and switch it on:
+
+| Trigger | What it does |
+|---|---|
+| `welcome-show`, `welcome-tips` | An animated welcome for new players that goes on in a second trigger |
+| `next-stop` | A train with the name of the server a player comes to |
+| `server-rescue` | Takes players to the lobby when their server stops |
+| `visit-counter`, `tenth-visit` | Counts the visits of each player and celebrates the tenth |
+| `friday-event` | Counts down for everyone every Friday evening |
+| `lucky-evening` | A surprise for one in ten, in the evening only |
+| `hide-plugins` | Keeps `/plugins` for your staff |
 
 Weditor asks **What do you want to do?** Choose one of the six jobs, or **All presets**. Answer two or three questions and press **Save**. A panel then says what happens from now on, for example who gets the welcome. **Change more** opens what you made.
 
-If you prefer files, `commands/default.yaml` and `triggers/default.yaml` each show an example in a comment, and the [worked examples](examples) are complete files to copy.
+If you prefer files, both files explain each example in a comment, and the [worked examples](examples) are complete files to copy.
 
 ## Light and dark
 

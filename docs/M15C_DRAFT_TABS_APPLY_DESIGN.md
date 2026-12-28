@@ -31,14 +31,21 @@ Tabs of one browser announce themselves over a same-origin `BroadcastChannel` (`
 ### 2.3 Reload while waiting for the console (item 7)
 
 - **Server.** `GET /api/draft/pending-apply` answers `{pending:false}` or `{pending:true, code, target, revision, expiresAt, message}`. It returns a code only when the **same browser session** minted it for the **same actor, source and draft revision**, it is unexpired and it needs the console. It reads the code the session was already given (`ApplyCodes.findPending`) and never mints a new one, so it discloses nothing new. Another session of the same admin, another actor, a browse-only session, an edited draft (new revision) and an expired code all answer `pending:false`.
-- **Page.** After loading the session with a draft open, the page asks once. If a code is pending it sets `awaitingConsoleApply` (so the heartbeat notices a console-confirmed apply and clears the draft, as before) and, when the saved route had Review open, shows the console screen with the same command and a line saying where it comes from, instead of the Review. With no pending code, the saved Review reopens exactly as before.
+- **Page.** After loading the session with a draft open, the page asks once. If a code is pending it remembers the code (so the heartbeat can ask what became of it, section 2.4) and, when the saved route had Review open, shows the console screen with the same command and a line saying where it comes from, instead of the Review. With no pending code, the saved Review reopens exactly as before.
+
+### 2.4 What became of a code (after 1.12.0)
+
+Up to 1.12.0 the heartbeat took a missing draft for the console's confirmation. A draft is also missing when it ran out, when it was discarded in another tab, or when the kind on screen has none, and the page said "confirmed" each time.
+
+- **Server.** `GET /api/draft/apply-code/<code>` answers `{status, drafts}`, with the reason as text after a failed save. `status` is `waiting` (also while the save runs), `applied`, `failed`, `changed` (the draft is another revision now), `closed` (the draft is gone) or `expired` (the code is, or it is not known to this session). `ApplyCodes` keeps the outcome of a used console code for ten minutes, for the same browser session and actor only. The request renews no draft.
+- **Page.** It remembers one code per kind (`state.consoleWaits`), and the heartbeat asks for each. Only `applied` counts as confirmed and drops the recovery copy of typed text. **Save** asks too: while the code waits it shows the command again, otherwise it goes on to a new save.
 
 ## 3. Failure model
 
 | Situation | Result |
 |---|---|
 | `touch` fails with 401 | the existing gate handling, same as the session ping |
-| `touch` for an admin whose draft was already discarded | `draft:null`; the page treats it as it treats a heartbeat that sees no draft |
+| `touch` for an admin whose draft was already discarded | `draft:null`; a code that waited for that draft answers `closed` |
 | `pending-apply` request fails | the saved Review reopens (today's behaviour) |
 | the code expires or the draft changes while the page was reloading | `pending:false`; the person reviews and applies again |
 | `BroadcastChannel` unavailable or throws | no tab warning, nothing else changes |

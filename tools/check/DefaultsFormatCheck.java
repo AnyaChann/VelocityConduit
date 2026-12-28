@@ -40,7 +40,7 @@ public final class DefaultsFormatCheck {
          editorFormat(kind);
       }
 
-      firstDefinition("default-triggers.yaml", shipped("triggers"), "triggers");
+      firstDefinition("# Mine\ntriggers: {}\n", "triggers");
       editOnlyChangesItsLines("example-commands.yaml", examples("commands"), "commands.welcomedemo.actions");
       editOnlyChangesItsLines("example-triggers.yaml", examples("triggers"), "triggers.leave-broadcast.actions");
       handWrittenCommands();
@@ -78,12 +78,12 @@ public final class DefaultsFormatCheck {
    }
 
    // The first definition of a file that holds none: "triggers: {}" becomes "triggers:" with it below, and the comments stay.
-   private static void firstDefinition(String file, String shipped, String kind) throws Exception {
+   private static void firstDefinition(String shipped, String kind) throws Exception {
       YamlDocument document = DraftDocuments.load(shipped);
       document.set(kind + ".first.on", "join");
       document.set(kind + ".first.actions", new ArrayList<>(List.of(new LinkedHashMap<>(Map.of("type", "message")))));
       String after = document.dump(), empty = kind + ": {}\n", comments = shipped.substring(0, shipped.length() - empty.length());
-      check(shipped.endsWith(empty) && after.equals(comments + kind + ":\n  first:\n    on: join\n    actions:\n    - type: message\n"), file + ": the first definition goes where the empty list was, and no comment moves");
+      check(shipped.endsWith(empty) && after.equals(comments + kind + ":\n  first:\n    on: join\n    actions:\n    - type: message\n"), "the first definition goes where the empty list was, and no comment moves");
    }
 
    private static void handWrittenCommands() throws Exception {

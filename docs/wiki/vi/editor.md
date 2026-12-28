@@ -157,6 +157,8 @@ Các vấn đề máy chủ tìm thấy được liệt kê trong **Xem thay đ�
 
 Định nghĩa có hành động console hoặc backend được lưu từ console. Khi đó nút **Lưu** đổi thành **Lấy mã console** và hiện một lệnh dùng một lần, `/velocityconduit weditor apply <code> confirm`, để chạy trong console của proxy hoặc trong chat.
 
+Mã dùng được một lần, trong năm phút (`editor.web.apply-ttl`), và chỉ cho bản nháp đúng như lúc bạn lấy mã. Weditor cho biết kết quả của mã: đã lưu, chưa lưu và vì sao, hay đã hết hạn. Khi mã hết hạn, hoặc khi bạn sửa thêm, hãy lưu lại để lấy mã mới.
+
 ## Chạy thử
 
 Chạy thử cho biết điều gì sẽ xảy ra mà không làm gì thật: không có hành động nào được chạy, tin nhắn nào được gửi hay thay đổi nào được lưu. Đây là thẻ **Chạy thử** trên trang của mỗi lệnh hoặc trigger. Nếu bạn đang có thay đổi chưa lưu cho định nghĩa đó, Weditor chạy thử với các thay đổi ấy; nếu không, Weditor dùng nội dung đã lưu.

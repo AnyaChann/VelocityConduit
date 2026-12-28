@@ -16,7 +16,7 @@
 
 ![Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and Save in the bar below](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-review.png)
 
-**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` in game: a short show that only you see.
+**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` or `/train` in game: a short show that only you see.
 
 ![What a new player sees, as Weditor draws it: the name OAKVALE unfolds and shines, a greeting types itself below it, and three seconds later a line arrives in chat](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/first-welcome.gif)
 

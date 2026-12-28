@@ -2933,6 +2933,11 @@ ui:
     pickAtLeastOne: "Pick at least one event."
   activityHeartbeat:
     consoleConfirmationSucceededYour: "Console confirmation succeeded. Your browser session remains active; you can continue editing."
+  consoleCode:
+    closed: "The console did not confirm this change: its draft ran out, or was discarded or saved elsewhere."
+    expired: "The one-time code ran out before it was used. Nothing was saved, and your draft is still open: save again for a new code."
+    changed: "The draft has changed since its code was made, so that code no longer works. Save again for a new one."
+    failed: "The console could not save this change: {reason}"
   loadSession:
     previousReviewNoLonger: "The previous Review is no longer available because its draft has ended."
   logout:

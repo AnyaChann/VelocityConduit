@@ -71,6 +71,7 @@ public class M15cCheck {
       section("web: timing carries the draft's remaining time", M15cCheck::timing);
       section("web: the heartbeat keeps the actor's own draft alive", M15cCheck::touch);
       section("web: a pending console code can be read back by the same session only", M15cCheck::pending);
+      section("web: what became of a console code, asked by the code", M15cCheck::fate);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }
@@ -217,6 +218,88 @@ public class M15cCheck {
       try (Harness web = harness(EditorPermission.BROWSE)) {
          web.login();
          check(web.get("/api/draft/pending-apply").body().contains("\"pending\":false"), "a browse-only session never has a pending code");
+      }
+   }
+
+   private static final String PRIVILEGED = "\"op\":\"add\",\"type\":\"console_command\",\"fields\":{\"command\":\"say hi\"}";
+
+   /** Puts a console action into the welcome trigger and asks for its code. */
+   private static String waiting(Harness web) throws Exception {
+      web.postJson("/api/triggers/builtin_welcome/actions", cmd(PRIVILEGED));
+      return field(web.send("POST", "/api/draft/apply-code", "{}").body(), "code");
+   }
+
+   private static String fateOf(Harness web, String code) throws Exception {
+      return field(web.get("/api/draft/apply-code/" + code).body(), "status");
+   }
+
+   private static void fate() throws Exception {
+      String[] all = {EditorPermission.BROWSE, EditorPermission.EDIT, EditorPermission.PRIVILEGED};
+      try (Harness web = harness(all)) {
+         web.login();
+         String code = waiting(web);
+         HttpResponse<String> first = web.get("/api/draft/apply-code/" + code);
+         check(first.body().contains("\"status\":\"waiting\"") && first.body().contains("\"commands\":null") && first.body().contains("\"name\":\"builtin_welcome\""),
+            "a code nobody used is waiting, with the draft of its kind beside it (" + first.body() + ")");
+         check("expired".equals(fateOf(web, "nosuchcode")), "an unknown code counts as run out");
+         String cookie = web.cookie;
+         String csrf = web.csrf;
+         web.login();
+         check("expired".equals(fateOf(web, code)), "another session learns nothing about it");
+         web.cookie = cookie;
+         web.csrf = csrf;
+
+         // a draft of the other kind has nothing to do with it
+         web.mutate(cmd("\"op\":\"add\",\"type\":\"delay\",\"fields\":{\"delay\":\"1s\"}"));
+         check("waiting".equals(fateOf(web, code)), "an edit in Commands leaves the trigger's code waiting");
+         check(web.server.apply(web.editor, code, false).needsConfirmation() && "waiting".equals(fateOf(web, code)), "asking the console without 'confirm' does not use it up");
+
+         String twin = field(web.send("POST", "/api/draft/apply", "{\"confirmed\":true,\"revision\":1,\"kind\":\"trigger\",\"name\":\"builtin_welcome\",\"target\":\"triggers/default.yaml\"}", "triggers").body(), "code");
+         check(twin != null && !twin.equals(code) && "waiting".equals(fateOf(web, twin)), "another tab is given a code of its own for the same draft");
+         check(web.server.apply(web.editor, code, true).applied(), "the console confirms");
+         check("applied".equals(fateOf(web, twin)) && !web.server.apply(web.editor, twin, true).applied(), "the other tab hears that it was saved, too, and its code is used up");
+         HttpResponse<String> done = web.get("/api/draft/apply-code/" + code);
+         check(done.body().contains("\"status\":\"applied\"") && done.body().contains("\"triggers\":null") && done.body().contains("\"name\":\"builtin\""),
+            "then it says applied, the trigger's draft is gone and the command's is still there (" + done.body() + ")");
+         check(!web.server.apply(web.editor, code, true).applied() && "applied".equals(fateOf(web, code)), "running the used code again does not change what became of it");
+      }
+      try (Harness web = harness(all)) {
+         web.login();
+         String code = waiting(web);
+         String before = web.read("triggers/default.yaml");
+         web.postJson("/api/triggers/builtin_welcome/actions", cmd(PRIVILEGED));
+         check("changed".equals(fateOf(web, code)), "after another edit the code is no longer good for the draft");
+         String second = field(web.postJson("/api/draft/apply-code", "{}").body(), "code");
+         // the ten quiet minutes, or Discard in another tab: the draft is gone and the code was never used
+         web.browser.service().sessions().disconnectAll(web.editor.id());
+         HttpResponse<String> gone = web.get("/api/draft/apply-code/" + second);
+         check(gone.body().contains("\"status\":\"closed\"") && gone.body().contains("\"triggers\":null"), "a draft that is gone without the console reads closed, not applied (" + gone.body() + ")");
+         WebServer.ApplyResult late = web.server.apply(web.editor, second, true);
+         HttpResponse<String> failed = web.get("/api/draft/apply-code/" + second);
+         check(!late.applied() && failed.body().contains("\"status\":\"failed\"") && failed.body().contains(late.message()), "using it now fails, and the page gets the reason (" + failed.body() + ")");
+         check(before.equals(web.read("triggers/default.yaml")), "nothing was written");
+      }
+      try (Harness web = harness(all)) {
+         web.login();
+         String code = waiting(web);
+         web.browser.service().sessions().disconnectAll(web.editor.id());
+         String before = web.read("triggers/default.yaml");
+         // another draft of the same file, edited as often as the first one
+         web.postJson("/api/triggers/builtin_welcome/actions", cmd(PRIVILEGED.replace("say hi", "say something else")));
+         check(web.get("/api/draft").body().contains("\"revision\":1"), "a new draft of the same file has the same revision number");
+         check("changed".equals(fateOf(web, code)), "the first draft's code does not wait for the new one (" + fateOf(web, code) + ")");
+         check(web.get("/api/draft/pending-apply").body().contains("\"pending\":false"), "a reloaded page is not offered it either");
+         check(!web.server.apply(web.editor, code, true).applied() && before.equals(web.read("triggers/default.yaml")), "and it cannot save a change it was not made for");
+      }
+      try (Harness web = harness(300L, all)) {
+         web.login();
+         String code = waiting(web);
+         Thread.sleep(350L);
+         HttpResponse<String> out = web.get("/api/draft/apply-code/" + code);
+         check(out.body().contains("\"status\":\"expired\"") && out.body().contains("\"name\":\"builtin_welcome\""), "a code that ran out says so while its draft is still open (" + out.body() + ")");
+         check(web.send("POST", "/api/draft/apply-code/" + code, "{}").statusCode() == 405, "it is only read");
+         web.cookie = null;
+         check(web.get("/api/draft/apply-code/" + code).statusCode() == 401, "and needs a session");
       }
    }
 
@@ -394,9 +477,17 @@ public class M15cCheck {
       }
 
       private HttpResponse<String> send(String method, String path, String body) throws Exception {
+         return this.send(method, path, body, null);
+      }
+
+      private HttpResponse<String> send(String method, String path, String body, String kind) throws Exception {
          HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(this.base() + path));
          if (body != null) {
             request.header("Content-Type", "application/json");
+         }
+
+         if (kind != null) {
+            request.header("X-VC-Kind", kind);
          }
 
          if (this.csrf != null) {
@@ -418,13 +509,17 @@ public class M15cCheck {
    }
 
    private static Harness harness(String... permissions) throws Exception {
+      return harness(300_000L, permissions);
+   }
+
+   private static Harness harness(long applyTtl, String... permissions) throws Exception {
       Path dir = fixture();
       EditorBrowser browser = browser(dir);
       WebSessions sessions = new WebSessions(600_000L, 300_000L, System::currentTimeMillis);
       Map<UUID, EditorActor> actors = new ConcurrentHashMap<>();
       Actor editor = actor(permissions.length == 0 ? new String[] {EditorPermission.BROWSE, EditorPermission.EDIT} : permissions);
       actors.put(editor.id(), editor);
-      WebConfig config = new WebConfig(true, "127.0.0.1", 0, "", 600_000L, 300_000L, 300_000L);
+      WebConfig config = new WebConfig(true, "127.0.0.1", 0, "", 600_000L, 300_000L, applyTtl);
       WebServer server = new WebServer(browser, sessions, actors::get, () -> config, message -> { }, message -> { });
       if (!server.start()) {
          throw new IllegalStateException("web server did not start");

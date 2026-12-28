@@ -97,7 +97,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M34cFailureCheck.java` | M34c: the failures of docs/M34_ACCEPTANCE.md that can be provoked without a proxy: what an unreadable config.yaml says, and the words of the messages added for it. | Java only |
 | `M35aReferencesCheck.java` | M35a: the Wiki and the plugin's messages name only commands and settings that exist. | Java only |
 | `M37BlankEventCheck.java` | M37: the blank event, on: conditions_met. | Java only |
-| `M38aDefaultsCheck.java` | M38a checks: what a fresh install gets. M40a: /showcase and nothing else, so that a new server's lists are its own; the example written in the comments of each default file works when it is copied. | Java only |
+| `M38aDefaultsCheck.java` | M38a checks: what a fresh install gets. A handful of examples of what only this plugin does: commands that are switched on and seen by nobody but who types them, and triggers that are switched off. | Java only |
 | `M38bPresetCheck.java` | M38b checks: the preset file (format, questions, marks), hostile answers that stay plain text, names and references rewritten together, names in use found and a free one offered, every bundled preset loading in both languages with its... | Java only |
 | `M38cCheck.java` | M38c: LibreLogin, NuVotifier, ajQueue, SayanVanish and TAB, read by reflection. | Java only |
 | `M38dCheck.java` | M38d checks: the cooldown of a command (what is accepted, who waits, what a wait is counted for, what the player is told, the bypass permission, a clock that is moved) and the check-up (every kind of finding, what it must stay quiet... | Java only |

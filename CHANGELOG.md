@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.12.1 — Examples to start from (Release, 2026-12-28)
+
+A new installation has examples of what VelocityConduit can do again, and Weditor says what really became of a one-time code.
+Nothing to change in your files. Still an open beta.
+
+**Examples in the default files**
+- Five commands to try in game, seen only by the player who types them: `/showcase`, `/train` (a train with your name on its
+  cars), `/liftoff` (a countdown with pictures below it), `/fortune` (a number that decodes, with a cooldown) and `/network`
+  (a menu to click, with subcommands).
+- `/celebrate` shows everyone the name of a winner. It is switched off, and needs the permission
+  `velocityconduit.celebrate`.
+- Nine triggers, all switched off until you want them: an animated welcome in two parts, the name of the server a player comes
+  to, a rescue to the lobby when a server stops, a counter of visits and a reward for the tenth, an event every Friday, a
+  surprise for one in ten, and `/plugins` for staff only. **Show me** plays them before any player sees them.
+- The files of a server that has some already stay as they are. To get the examples, copy them from
+  [default-commands.yaml](https://github.com/AnyaChann/VelocityConduit/blob/master/src/main/resources/default-commands.yaml) and
+  [default-triggers.yaml](https://github.com/AnyaChann/VelocityConduit/blob/master/src/main/resources/default-triggers.yaml).
+
+**Fixed: saving with a code in the console**
+- When the draft ran out or was discarded in another tab before the code was used, Weditor said that the console had confirmed
+  the change, though nothing was saved. It now says what happened: saved, not saved and why, run out, or changed since.
+- **Save** no longer stays blocked after a code has run out. While a code still waits, **Save** shows its command again.
+- A code saves only the draft it was made for. Before, it could also save another draft of the same file that had come to the
+  same revision number.
+
 ## 1.12.0 — Text that moves (Release, 2026-12-27)
 
 M41. Titles, action bars and boss bars that type themselves, shine, count down or run across the screen, made on a game screen

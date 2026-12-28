@@ -1724,6 +1724,12 @@ public final class WebServer {
          return;
       }
 
+      if (path.startsWith("/api/draft/apply-code/")) {
+         this.requireMethod(exchange, method, "GET");
+         this.handleApplyCodeStatus(exchange, actor, session, decodePathSegment(path.substring("/api/draft/apply-code/".length())));
+         return;
+      }
+
       if (path.equals("/api/draft/diff")) {
          this.requireMethod(exchange, method, "GET");
          EditorBrowser.View view = this.browser.diff(actor);
@@ -1820,7 +1826,7 @@ public final class WebServer {
       DraftSession draft = EditorPermission.canEdit(actor) ? this.browser.service().sessions().find(actor.id()).orElse(null) : null;
       ApplyCodes.Entry entry = draft == null ? null
          : this.applyCodes.findPending(session.id(), actor.id(), draft.target().sourceName(), draft.revision()).orElse(null);
-      if (entry == null || !this.instanceId.equals(entry.instanceId())) {
+      if (entry == null || !this.instanceId.equals(entry.instanceId()) || !draft.awaits(entry.confirmation())) {
          out.put("pending", false);
          this.send(exchange, 200, out, null);
          return;
@@ -1831,6 +1837,55 @@ public final class WebServer {
       )));
       out.put("pending", true);
       this.send(exchange, 200, out, null);
+   }
+
+   /**
+    * What became of a code this very browser session was given, so that the page never has to guess from a missing draft:
+    * {@code waiting} (or being saved right now), {@code applied}, {@code failed} with the reason, {@code changed} (the draft
+    * was edited or replaced since), {@code closed} (the draft ran out or was discarded) or {@code expired} (the code did, or it
+    * is not known here). Beside it both drafts as they are now. Read-only: it does not renew a draft.
+    */
+   private void handleApplyCodeStatus(HttpExchange exchange, EditorActor actor, WebSessions.Session session, String code) throws IOException {
+      Map<String, Object> out = new LinkedHashMap<>();
+      // The drafts are read before the code: a save that ends in between then shows as its outcome, never as a lost draft.
+      Map<DraftTarget.Kind, DraftSession> open = new java.util.EnumMap<>(DraftTarget.Kind.class);
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         this.browser.service().sessions().find(actor.id(), kind).ifPresent(draft -> open.put(kind, draft));
+      }
+
+      ApplyCodes.Entry entry = this.applyCodes.peek(code)
+         .filter(found -> found.webSessionId().equals(session.id()) && found.actorId().equals(actor.id())).orElse(null);
+      ApplyCodes.Outcome used = entry != null ? null : this.applyCodes.outcome(code, session.id(), actor.id()).orElse(null);
+      String status;
+      if (used != null) {
+         status = !used.finished() ? "waiting" : used.applied() ? "applied" : "failed";
+      } else if (entry == null) {
+         status = "expired";
+      } else {
+         DraftSession draft = open.get(sourceKind(entry.sourceName()));
+         status = draft == null ? "closed"
+            : draft.awaits(entry.confirmation()) ? "waiting" : "changed";
+      }
+
+      out.put("status", status);
+      out.put("drafts", this.drafts(actor));
+      if (used != null && used.text() != null) {
+         out.put("message", used.text().english());
+         out.put("text", used.text().toJson());
+      }
+
+      this.send(exchange, 200, out, null);
+   }
+
+   /** M36: both drafts of the actor, whichever kind is on screen. */
+   private Map<String, Object> drafts(EditorActor actor) {
+      Map<String, Object> drafts = new LinkedHashMap<>();
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(kind)) {
+            drafts.put(kind.directory(), this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
+         }
+      }
+      return drafts;
    }
 
    /**
@@ -2025,6 +2080,18 @@ public final class WebServer {
          return new ApplyResult(false, false, found.sourceName(), null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.applyCodeInvalidExpiredAlready"));
       }
 
+      // Only the run that took the code says how it ended: a second try with the same code changes nothing about that.
+      ApplyResult result = null;
+      try {
+         result = this.applyConsumed(actor, entry);
+         return result;
+      } finally {
+         // The page that waits for this code asks what became of it, also when the save broke off.
+         this.applyCodes.settle(entry, result != null && result.applied(), result == null ? null : result.text(), RESTORE_OUTCOME_TTL_MILLIS);
+      }
+   }
+
+   private ApplyResult applyConsumed(EditorActor actor, ApplyCodes.Entry entry) {
       if (this.sessions.find(entry.webSessionId()).isEmpty()) {
          return new ApplyResult(false, false, entry.sourceName(), null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.browserSessionIssuedCodeHas"));
       }
@@ -2038,7 +2105,7 @@ public final class WebServer {
          return new ApplyResult(false, false, entry.sourceName(), null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.openDraftNoLongerTargets"));
       }
 
-      if (draft.revision() != entry.revision()) {
+      if (!draft.awaits(entry.confirmation())) {
          return new ApplyResult(false, false, entry.sourceName(), null, com.bachcter.velocityconduit.i18n.Text.of("diag.webServer.draftChangedSinceCodeWas"));
       }
 
@@ -2093,13 +2160,7 @@ public final class WebServer {
       out.put("permissions", this.permissions(actor));
       out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
       // M36: both drafts, so the page can mark the tab of the kind it is not showing
-      Map<String, Object> drafts = new LinkedHashMap<>();
-      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
-         try (DraftSessionManager.Scope ignored = this.browser.service().sessions().scope(kind)) {
-            drafts.put(kind.directory(), this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-         }
-      }
-      out.put("drafts", drafts);
+      out.put("drafts", this.drafts(actor));
       // M10 add: the static event vocabulary, so the Add Trigger form offers exactly what the parser accepts.
       out.put("triggerEvents", this.browser.triggerSchema().eventIds());
       out.put("csrfToken", session.csrfToken());

@@ -139,10 +139,13 @@ public final class DefinitionCatalog {
       return this.byKind.getOrDefault(kind, List.of());
    }
 
+   /** The commands of default-commands.yaml that are switched on: having them says nothing about what a server does with the plugin. */
+   private static final java.util.Set<String> EXAMPLES = java.util.Set.of("showcase", "train", "liftoff", "fortune", "network");
+
    /** Whether there is nothing here but what a new server has; see {@link EditorBrowser#fresh}. */
    boolean fresh() {
       return this.byKind.values().stream().flatMap(List::stream).allMatch(entry -> entry.source() == TargetPolicy.Source.DEFAULT
-         && (!entry.enabled() || entry.kind() == DraftTarget.Kind.COMMAND && entry.name().equalsIgnoreCase("showcase")));
+         && (!entry.enabled() || entry.kind() == DraftTarget.Kind.COMMAND && EXAMPLES.contains(entry.name().toLowerCase(Locale.ROOT))));
    }
 
    /** Every definition of the kind whose name, type, summary or file contains the query (blank matches everything). */

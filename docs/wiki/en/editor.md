@@ -157,6 +157,8 @@ The problems the server finds are listed under **Review changes** and marked on 
 
 A definition with console or backend actions is saved from the console. The **Save** button then reads **Get the console code** and shows a one-time command, `/velocityconduit weditor apply <code> confirm`, to run in the proxy console or in chat.
 
+The code works once, for five minutes (`editor.web.apply-ttl`), and only for the draft as it was when you got it. Weditor tells you what became of it: saved, not saved and why, or run out. After it ran out, or after another change, save again for a new code.
+
 ## Dry run
 
 A dry run shows what would happen, without anything happening: nothing runs, nothing is sent, nothing is saved. It is the **Try it** tab of a command's or a trigger's page. It uses your unsaved changes to that definition when you have some, otherwise the definition as saved.

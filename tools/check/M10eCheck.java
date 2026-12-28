@@ -850,13 +850,12 @@ public class M10eCheck {
                && app.contains("lastHumanActivityAt") && app.contains("api(\"/api/session\")"),
             "recent real browser interaction refreshes the listener idle deadline, including local form editing"); 
          check(app.contains("var deletingFile = body && body.needsConsoleConfirmation === true;")
-               && app.contains("state.awaitingConsoleApply = !deletingFile;")
-               && app.contains("function reconcileConsoleApplyStatus(body)")
-               && app.contains("body.draft != null) return false;")
-               && app.contains("if (code && code === state.consoleCodes && reconcileConsoleApplyStatus(body))")
+               && app.contains("if (!deletingFile) waitForConsoleCode(body);")
+               && app.contains("api(\"/api/draft/apply-code/\" + encodeURIComponent(wait.code))")
+               && app.contains("return Promise.all([askConsoleCode(\"commands\"), askConsoleCode(\"triggers\")]);")
                && app.contains("lastActivityPingAt = 0;")
                && uiText(app, "Console confirmation succeeded. Your browser session remains active")
-               && app.contains("state.draft = null;") && app.contains("refreshDetail();"),
+               && app.contains("held.revision < open.revision) state.draftsByKind[kind] = open;") && app.contains("refreshDetail();"),
             "the existing editor session notices console apply completion and refreshes its draft without a new pairing link");
          check(app.contains("function startActivityHeartbeat()") && app.contains("function stopActivityHeartbeat()")
                && app.contains("clearInterval(activityTimer)") && app.contains("document.visibilityState === \"hidden\""),

@@ -3,19 +3,154 @@
 # The easy way: run /velocityconduit weditor, open the link it prints, and choose what you want to do. In chat or in the
 # console, /velocityconduit editor presets lists ready-made triggers: a welcome, announcements, a restart warning...
 #
-# By hand: every .yml and .yaml file in this folder is read; put the triggers under 'triggers:', take its {} away, and run
-# /velocityconduit reload. A name is used only once across all files. For example:
+# By hand: every .yml and .yaml file in this folder is read; put the triggers under 'triggers:' and run
+# /velocityconduit reload. A name is used only once across all files.
 #
-#   triggers:
-#     # Once for each player, the first time they join: a line in chat, and one above the hotbar that types itself.
-#     welcome:
-#       on: first_join
-#       actions:
-#       - type: message
-#         message: <gold>Welcome, %player_name%!
-#       - type: animation
-#         text: <yellow>Glad you found us
+# The examples below show what VelocityConduit can do. All of them are switched off: change what you like, then set
+# 'enabled: true'. In Weditor, 'Show me' plays each of them for you alone, before any player sees it.
 #
 # All events, actions, conditions and placeholders: the Wiki tab in Weditor, or
 # https://github.com/AnyaChann/VelocityConduit/blob/master/docs/CONFIGURATION_REFERENCE.md
-triggers: {}
+triggers:
+  # The network's name unfolds in big letters while a greeting types itself below it. Then ('then') 'welcome-tips' goes on.
+  # With a login plugin, use its event instead of 'first_join', for example veloauth_auth_success.
+  welcome-show:
+    on: first_join
+    actions:
+    - type: animation
+      show: title
+      text: <gold><bold>MY NETWORK</bold></gold>
+      in: unfold
+      while: shine
+      stay: 4s
+      wait: false
+    - type: animation
+      show: subtitle
+      text: <gray>Welcome, <white>%player_name%</white>!
+      in: typewriter
+      after: 600ms
+      stay: 3s
+    then:
+    - welcome-tips
+    enabled: false
+  
+  # The second part of 'welcome-show'; switch on both. 'chain' means that only another trigger starts it.
+  welcome-tips:
+    on: chain
+    actions:
+    - type: message
+      message: <white>New here? <click:run_command:'/network'><aqua>[Look around]</aqua></click> <click:run_command:'/showcase'><yellow>[See a show]</yellow></click>
+    enabled: false
+  
+  # Whoever changes server sees a train go by with the name of the server they come to.
+  next-stop:
+    on: server_switch
+    cooldown: 10s
+    actions:
+    - type: animation
+      show: actionbar
+      text: <yellow>▄<gray>█<red>▄▄█▄█<gray>=<gold>[<white>NEXT STOP<gold>]<gray>=<green>[<white>%server_name%<green>]<gray>=<aqua>█▄█
+      in: slide
+      in-time: 1500ms
+      track: dots
+      stay: 2s
+      out: slide
+      out-time: 1500ms
+    enabled: false
+  
+  # When the server a player is on stops or crashes, they go to the lobby instead of being disconnected. 'lobby' is its
+  # name in velocity.toml.
+  server-rescue:
+    on: server_stopped
+    actions:
+    - type: connect
+      server: lobby
+    - type: message
+      message: <yellow>%stopped_server% has stopped. You are safe in the lobby.
+    enabled: false
+  
+  # A variable of each player that counts their visits; it is kept when the proxy restarts. Then 'tenth-visit' looks at it.
+  visit-counter:
+    on: join
+    actions:
+    - type: set_var
+      name: visits
+      op: add
+    - type: animation
+      show: actionbar
+      text: <aqua>Visit number <white>%var:visits%
+      in: typewriter
+      stay: 3s
+    then:
+    - tenth-visit
+    enabled: false
+  
+  # The reward for the tenth visit, once for each player; switch on 'visit-counter' as well.
+  tenth-visit:
+    on: chain
+    once: true
+    conditions:
+    - var: visits = 10
+    actions:
+    - type: animation
+      show: title
+      text: <gold><bold>10 visits!</bold>
+      in: gather
+      in-sound: entity.player.levelup
+      while: sparkle
+      stay: 4s
+    enabled: false
+  
+  # Every Friday at 19:55 a bar counts down for everyone, and at 20:00 the event begins in big letters. The time is that
+  # of the machine the proxy runs on; for another clock add for example 'timezone: Europe/Paris'.
+  friday-event:
+    on: schedule
+    at: 19:55
+    days: fri
+    actions:
+    - type: animation
+      show: bossbar
+      text: <yellow>The Friday event begins in <white><count>
+      color: yellow
+      progress: drain
+      in: none
+      stay: 5m
+      out: none
+    - type: animation
+      show: title
+      text: <gold><bold>IT BEGINS</bold>
+      in: unfold
+      while: shine
+      stay: 4s
+    enabled: false
+  
+  # One in ten who join in the evening have luck, at most once a day.
+  lucky-evening:
+    on: join
+    cooldown: 1d
+    conditions:
+    - time: 18:00-23:00
+    - chance: 10%
+    actions:
+    - type: animation
+      show: title
+      text: <light_purple><bold>Lucky evening!</bold>
+      in: decode
+      while: colors
+      stay: 4s
+    enabled: false
+  
+  # Stops commands before they reach a server: only staff may see the list of plugins.
+  hide-plugins:
+    on: command
+    commands:
+    - plugins
+    - pl
+    cancel: true
+    conditions:
+    - not:
+      - permission: network.staff
+    actions:
+    - type: message
+      message: <red>Only our staff can use /%command%.
+    enabled: false

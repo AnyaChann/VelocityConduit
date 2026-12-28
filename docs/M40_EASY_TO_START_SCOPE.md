@@ -94,6 +94,8 @@ Seen in Weditor as a new server shows it, version 1.10.1, on 2026-12-25.
 - **A server shortcut is called like the server it leads to**, until somebody types another name.
 - **A new server gets one command, `/showcase`, and no trigger.** The examples that were there before, switched off, had to be
   found, understood and changed first; now the start page asks. Each file keeps one example in a comment.
+  Changed by the owner on 2026-12-28: a new server gets examples again, of what only this plugin does. They hold none of the
+  names a preset suggests, and the start page still asks until one of the switched-off ones is on.
 - **Found and fixed:**
   - A file that could not be read was named in the console only. It is on the Overview and in `/vc check` now.
   - The console did not know `/vc weditor` with its slash, although every guide writes it that way.

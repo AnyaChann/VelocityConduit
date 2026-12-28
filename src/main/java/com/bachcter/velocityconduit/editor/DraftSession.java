@@ -47,7 +47,8 @@ public final class DraftSession {
    private String typedDump;
    private final String baseFingerprint;
    private final List<EditOp> operations = new ArrayList<>();
-   private final Set<UUID> usedTokens = new HashSet<>();
+   /** The confirmations this draft handed out and nobody has used yet. */
+   private final Set<UUID> issuedTokens = new HashSet<>();
    private State state = State.EDITING;
    private int revision;
    private long lastTouch;
@@ -336,19 +337,25 @@ public final class DraftSession {
 
    /** A fresh single-use confirmation bound to the current revision. */
    public synchronized Confirmation newConfirmation() {
-      return new Confirmation(this.revision, UUID.randomUUID());
+      Confirmation confirmation = new Confirmation(this.revision, UUID.randomUUID());
+      this.issuedTokens.add(confirmation.token());
+      return confirmation;
    }
 
    /**
-    * Accepts a confirmation only if it was issued for the current revision and has not been used before. A token for
-    * an older revision is stale (the draft changed since the button was rendered) and is rejected.
+    * Whether this very draft handed out the confirmation, for the revision it has now, and nobody has used it. Another
+    * draft of the same file can have the same revision number, so the number alone proves nothing.
+    */
+   public synchronized boolean awaits(Confirmation confirmation) {
+      return confirmation != null && confirmation.revision() == this.revision && this.issuedTokens.contains(confirmation.token());
+   }
+
+   /**
+    * Accepts a confirmation only if this draft issued it for the current revision and it has not been used before. A
+    * token for an older revision is stale (the draft changed since the button was rendered) and is rejected.
     */
    public synchronized boolean accept(Confirmation confirmation) {
-      if (confirmation == null || confirmation.revision() != this.revision) {
-         return false;
-      }
-
-      return this.usedTokens.add(confirmation.token());
+      return this.awaits(confirmation) && this.issuedTokens.remove(confirmation.token());
    }
 
    /**

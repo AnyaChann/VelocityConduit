@@ -31,9 +31,13 @@
 //             files 1.10.1 kept are taken over too: an edited language file and an emptied folder stay as they are
 //   presets   M38: a new proxy; a first-join welcome added from a preset in Weditor (laptop and phone) and in chat, and
 //             the next new player is greeted; also needs playwright, with its Chromium
+//   defaults  the examples of a new server: a player types each command and nobody else sees it; then the triggers are
+//             switched on, for one who is new, changes server, is told no and whose server stops
 //   overview  M40a: Weditor's first page on a proxy in use: a player comes, one trigger runs and one fails, and the open
 //             page follows by itself; the failed one is named with its reason, here and by /vc check, until the file is
 //             changed; also needs playwright
+//   codes     a console action is saved with a one-time code: Weditor calls it confirmed only when the console really did it,
+//             also from the other tab, and not when the draft was discarded or the code ran out; also needs playwright
 //   show      M40b: Show me with two players online: one looks at a trigger in chat and the console shows it to the other in
 //             Weditor; only that one sees it, nobody is moved, no command runs and a once-only trigger is not used up;
 //             also needs playwright
@@ -64,7 +68,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|overview|show|animation|audience|stop|pictures|cost|crowd]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|defaults|overview|codes|show|animation|audience|stop|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -87,7 +91,7 @@ const crypto = require('crypto');
 const { fork, spawn, spawnSync } = require('child_process');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'overview', 'show', 'animation', 'audience', 'stop', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const GROUP = 'crowd-group'; // not a scenario: some players of a large crowd, in a program of their own (crowdGroup)
 const PROJECT = path.resolve(__dirname, '..', '..');
@@ -1597,6 +1601,89 @@ async function overviewScenario(plugin, procs) {
   check(!warned, 'the log is quiet otherwise', warned);
 }
 
+// ---- scenario: what became of a console code ----------------------------------------------------------------------------
+
+async function codesScenario(plugin, procs) {
+  let chromium;
+  try {
+    chromium = require('playwright').chromium;
+  } catch (e) {
+    setupFirst('playwright is not installed: npm install --prefix <tmp>/node-tools playwright, and its Chromium');
+  }
+  await prepareProxy([plugin.jar]);
+  const config = path.join(DATA, 'config.yaml'), file = path.join(DATA, 'triggers', 'codes.yml');
+  patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
+  patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
+  patchConfig(config, /^( {4}apply-ttl:) 5m$/m, '$1 15s', 'a code runs out after 15 seconds');
+  fs.writeFileSync(file, 'triggers:\n  cd-bell:\n    enabled: true\n    on: interval\n    every: 30m\n    actions:\n      - type: console_command\n        command: velocity plugins\n');
+  const proxy = startProxy('proxy-codes.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const from = proxy.mark();
+  proxy.send('velocityconduit weditor');
+  const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+  if (!link) throw new Error('the console gave no link to Weditor');
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en' });
+    const page = await context.newPage();
+    const faults = [];
+    page.on('pageerror', (e) => faults.push(String(e)));
+    page.setDefaultTimeout(15000);
+    await page.goto(link[1]);
+    await page.waitForSelector('#overview-host .ov-tiles');
+    const tab = async (kind) => {
+      await page.click(`.tab[data-kind="${kind}"]`);
+      await page.waitForFunction((wanted) => state.kind === wanted, kind);
+    };
+    const onDisk = () => (/enabled: (\w+)/.exec(fs.readFileSync(file, 'utf8')) || [])[1];
+    // the switch of a trigger with a console action: the console has to confirm it
+    const code = async () => {
+      await tab('triggers');
+      await page.evaluate(() => navShowDefinitions('triggers', 'cd-bell'));
+      await page.waitForSelector("#detail h2:has-text('cd-bell')");
+      await page.evaluate(() => { document.getElementById('toasts').textContent = ''; });
+      await page.click('#enabled-toggle');
+      return /weditor apply \S+ confirm/.exec(await page.locator('#review-host pre.mono').innerText())[0];
+    };
+    // what the page does every 25 seconds while it is used
+    const ask = async () => {
+      const answer = page.waitForResponse((r) => /apply-code\//.test(r.url()));
+      await page.evaluate(() => { lastActivityPingAt = 0; noteHumanActivity(); activityHeartbeat(); });
+      await answer;
+      await sleep(400);
+      return page.evaluate(() => ({ said: document.getElementById('toasts').innerText, waits: !!state.consoleWaits.triggers, draft: !!state.draftsByKind.triggers, code: !!document.querySelector('#review-host pre.mono') }));
+    };
+
+    const first = await code();
+    await tab('commands');
+    const waiting = await ask();
+    check(!waiting.said && waiting.waits && waiting.draft, 'on the Commands tab the trigger goes on waiting', JSON.stringify(waiting));
+    await consoleCommand(proxy, 'velocityconduit ' + first, 1500);
+    const done = await ask();
+    check(/^Console confirmation succeeded/.test(done.said) && !done.waits && !done.draft && onDisk() === 'false', 'the console confirms: the page says so, and the file has changed', JSON.stringify([done, onDisk()]));
+
+    const second = await code();
+    const other = await context.newPage();
+    await other.goto(page.url().split('#')[0]);
+    await other.waitForFunction(() => typeof state === 'object' && !!state.draftsByKind.triggers);
+    await other.evaluate(() => { state.kind = 'triggers'; return api('/api/draft/discard', { method: 'POST', body: {} }); });
+    await other.close();
+    const dropped = await ask();
+    check(/^The console did not confirm this change: its draft ran out/.test(dropped.said) && !dropped.waits && !dropped.draft && !dropped.code, 'a draft discarded in another tab is not called confirmed', JSON.stringify(dropped));
+    await consoleCommand(proxy, 'velocityconduit ' + second, 1500);
+    check(onDisk() === 'false', 'and its code does nothing any more', onDisk());
+
+    await code();
+    await sleep(15500);
+    const late = await ask();
+    check(/^The one-time code ran out before it was used/.test(late.said) && !late.waits && late.draft && !late.code && onDisk() === 'false', 'a code that ran out says so, and the draft stays', JSON.stringify(late));
+    check(!faults.length, 'no script errors', faults.join('; '));
+  } finally {
+    await browser.close();
+  }
+}
+
 // ---- scenario: Show me on a real proxy (M40b) --------------------------------------------------------------------------
 
 // Everything a preview must not do stands between the things it shows.
@@ -2033,6 +2120,72 @@ async function animationScenario(plugin, procs) {
   await proxy.stop('end');
   const wrong = linesAbout(proxy.text, /(WARN|ERROR|Exception)/).split('\n').filter((line) => line.trim() && !/velocity\.toml|offline|online-mode|unsafe|WARNING: |native/i.test(line)).join('\n');
   check(!wrong, 'the log is quiet, also about those who left in the middle and a proxy that stops while one plays', wrong);
+}
+
+// ---- scenario: the examples of a new server --------------------------------------------------------------------------
+
+async function defaultsScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7 });
+  const file = path.join(DATA, 'triggers', 'default.yaml');
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  const arena = await limbo(path.join(RUN, 'limbo-arena'), BACKEND_PORT + 7, 'arena');
+  procs.push(arena);
+  const proxy = startProxy('proxy-defaults.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  check(/New here\?/.test(proxy.text), 'with the examples alone, the console still says where to begin');
+
+  const [one, other] = await Promise.all([player(`${BOT}a`), player(`${BOT}b`)]);
+  await sleep(2500);
+  const quiet = [];
+  // what a command shows, from when it is typed until `ms` later
+  const typed = async (command, ms) => {
+    [one, other].forEach((each) => each.screen.forget());
+    one.bot.chat(command);
+    await sleep(ms);
+    if (other.screen.changes.length || other.screen.chat.length) quiet.push([command, other.screen.changes.slice(0, 3), other.screen.chat]);
+    return one.screen;
+  };
+  const train = await typed('/train', 12500), whole = `\u2584\u2588\u2584\u2584\u2588\u2584\u2588=[${one.name}]=[lobby]=\u2588\u2584\u2588`;
+  check(['3', '2', '1'].every((left) => train.said('bar').some((text) => text.startsWith(`Your train arrives in ${left}`))) && train.said('actionbar').includes(whole) && !train.actionbar.trim() && train.chat.some((line) => /That was yours.*Next train/.test(line[1])), '/train: it is counted in, goes by with the name of the player and of the server, and leaves', JSON.stringify([train.said('bar').slice(0, 3), train.said('actionbar').filter((text) => text.length > 30).slice(0, 2), train.chat]));
+  const liftoff = await typed('/liftoff', 8500);
+  check(liftoff.said('title').slice(0, 6).join() === '5,4,3,2,1,LIFTOFF!' && new Set(liftoff.said('subtitle').filter((text) => /^Engines/.test(text))).size === 1 && !liftoff.title.trim(), '/liftoff: five numbers and the word, the engines below them', JSON.stringify([liftoff.said('title'), liftoff.said('subtitle')]));
+  const fortune = await typed('/fortune', 2500), number = fortune.said('title').pop();
+  check(/^([1-9]\d?|100)$/.test(number) && fortune.said('subtitle').includes('Your luck today, out of 100'), '/fortune: a number from 1 to 100', JSON.stringify(fortune.said('title')));
+  const again = await typed('/fortune', 1000);
+  check(!again.said('title').some((text) => /^\d+$/.test(text) && text !== number) && again.chat.length === 1, 'and a second try has to wait', JSON.stringify(again.chat));
+  await sleep(3500);
+  const menu = (await typed('/network', 700)).chat.map((line) => line[1]).join(' ');
+  check(/You are on lobby/.test(menu) && /\[Players\] \[My ping\]/.test(menu), '/network: a menu', menu);
+  const players = (await typed('/network players', 700)).chat.map((line) => line[1]).join(' ');
+  check(/2 online, 2 of them on your server/.test(players), 'its first entry counts the players', players);
+  const ping = await typed('/network ping', 11500);
+  check(ping.said('bar').some((text) => /^Your ping is \d+ ms, live/.test(text)) && ![...ping.bars.values()].some((bar) => /ping/.test(bar.name)), 'the second one shows the ping for ten seconds', JSON.stringify(ping.said('bar').slice(0, 3)));
+  check(!quiet.length, 'nobody else sees any of it', JSON.stringify(quiet));
+
+  // somebody switches the triggers on, but for the two that wait for an evening
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, text.split(/(?=^ {2}[a-z-]+:$)/m).map((part) => (/^ {2}(friday-event|lucky-evening):/.test(part) ? part : part.replace('enabled: false', 'enabled: true'))).join(''));
+  const loaded = await consoleCommand(proxy, 'velocityconduit reload', 1500);
+  check(/7 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
+  const fresh = await player(`${BOT}c`), screen = fresh.screen;
+  await sleep(6500);
+  check(screen.said('title').includes('MY NETWORK') && screen.said('subtitle').includes(`Welcome, ${fresh.name}!`) && screen.chat.some((line) => /New here\? \[Look around\] \[See a show\]/.test(line[1])), 'welcome-show, then welcome-tips: a new player is greeted', JSON.stringify([screen.said('title').slice(-3), screen.said('subtitle').slice(-3), screen.chat]));
+  check(screen.said('actionbar').includes('Visit number 1'), 'visit-counter: their first visit', JSON.stringify(screen.said('actionbar').slice(-3)));
+  screen.forget();
+  fresh.bot.chat('/server arena');
+  await sleep(4500);
+  check(screen.said('actionbar').some((shown) => shown.includes('=[NEXT STOP]=[arena]=')), 'next-stop: the train to the other server', JSON.stringify(screen.said('actionbar').slice(-3)));
+  screen.forget();
+  fresh.bot.chat('/plugins');
+  await sleep(1000);
+  check(screen.chat.some((line) => /Only our staff can use \/plugins/.test(line[1])), 'hide-plugins: a player is told no', JSON.stringify(screen.chat));
+  screen.forget();
+  await arena.kill();
+  await waitUntil(() => screen.chat.some((line) => /arena has stopped/.test(line[1])), 15000);
+  check(screen.chat.some((line) => /arena has stopped\. You are safe in the lobby/.test(line[1])) && !fresh.gone, 'server-rescue: their server stops, and they are in the lobby', JSON.stringify([screen.chat, fresh.problem]));
+  [one, other, fresh].forEach((each) => each.bot.quit());
 }
 
 // ---- scenario: a backend that stops (M40e) -----------------------------------------------------------------------------
@@ -2795,6 +2948,10 @@ async function audienceScenario(plugin, procs) {
       await stateScenario(plugin, procs);
     } else if (SCENARIO === 'presets') {
       await presetsScenario(plugin, procs);
+    } else if (SCENARIO === 'codes') {
+      await codesScenario(plugin, procs);
+    } else if (SCENARIO === 'defaults') {
+      await defaultsScenario(plugin, procs);
     } else if (SCENARIO === 'overview') {
       await overviewScenario(plugin, procs);
     } else if (SCENARIO === 'show') {

@@ -830,7 +830,7 @@ function pollBackupRestore(code, manual) {
                   || draftPath.indexOf(restoredKind + "/") >= 0;
                if (draftFile === restoredName && sameDraftKind) {
                   state.draft = null;
-                  state.awaitingConsoleApply = false;
+                  state.consoleWaits[draftKindKey(state.kind)] = null;
                   hideReview();
                   renderDraftPanel();
                }

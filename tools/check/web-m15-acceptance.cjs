@@ -722,7 +722,7 @@ waitForServer(function () { (async function () {
   check((await page.locator("#review-host pre.mono").count()) === 1 && (await page.locator("#review-host pre.mono").innerText()) === firstCommand, "after a reload the page shows the same command again, not a stale Review");
   check(/before the page was reloaded/.test(await page.locator("#review-host").innerText()), "and says where it comes from");
   check((await page.locator("#review-host .validation").count()) === 0, "the review is not shown beside it");
-  check(await page.evaluate(function () { return state.awaitingConsoleApply === true; }), "the page knows it is waiting for the console");
+  check(await page.evaluate(function () { return !!state.consoleWaits.commands; }), "the page knows it is waiting for the console");
   var axePending = await violations("pending-apply");
   check(axePending.length === 0, "axe: no WCAG A/AA violation on the restored console screen", axePending.join(" ; "));
   await new Promise(function (resolve) { http.get(base + "/__mock/console-apply", function (res) { res.resume(); res.on("end", resolve); }); });
@@ -742,8 +742,79 @@ waitForServer(function () { (async function () {
   letGo();
   await answered;
   await page.waitForTimeout(200);
-  check((await page.locator("#review-host pre.mono").count()) === 1 && await page.evaluate(function () { return state.awaitingConsoleApply && !!state.draft; }), "an answer from before the code was shown does not pass for the console's confirmation");
+  check((await page.locator("#review-host pre.mono").count()) === 1 && await page.evaluate(function () { return !!state.consoleWaits.commands && !!state.draft; }), "an answer from before the code was shown does not pass for the console's confirmation");
   await page.unroute("**/api/session");
+
+  // ---- 35b. only what the console really did counts as its confirmation ----
+  function mock(path) { return new Promise(function (resolve) { http.get(base + "/__mock/" + path, function (res) { res.resume(); res.on("end", resolve); }); }); }
+  async function said(pattern) {
+    await page.waitForFunction(function (source) { return new RegExp(source).test(document.getElementById("toasts").textContent); }, pattern.source, { timeout: 4000 }).catch(function () {});
+    var text = await page.locator("#toasts").innerText();
+    return { ok: pattern.test(text) && !(pattern.source !== "succeeded" && /succeeded/.test(text)), text: text };
+  }
+  async function ask() {
+    await page.evaluate(function () { document.getElementById("toasts").textContent = ""; });
+    await beat();
+  }
+  var draftBar = function () { return page.evaluate(function () { return !document.getElementById("draft-panel").classList.contains("hidden"); }); }; // fixed, so visible() cannot tell
+  var codeShown = function () { return page.locator("#review-host pre.mono").count(); };
+  async function newCode() {
+    await drop();
+    await page.evaluate(function () { return loadSession(); });
+    await page.waitForSelector("#enabled-toggle", { timeout: 6000 });
+    await page.click("#enabled-toggle");
+    await page.waitForSelector("#review-host pre.mono", { timeout: 6000 });
+  }
+
+  // the other tab has no draft of its own; that says nothing about this one's code
+  await page.evaluate(function () { document.getElementById("toasts").textContent = ""; });
+  await page.click('.tab[data-kind="triggers"]');
+  await page.waitForFunction(function () { return state.kind === "triggers"; });
+  await ask();
+  check(!/succeeded/.test(await page.locator("#toasts").innerText()) && await page.evaluate(function () { return !!state.consoleWaits.commands && !!state.draftsByKind.commands; }),
+    "on the other tab a command's code goes on waiting", await page.locator("#toasts").innerText());
+  await mock("console-apply");
+  await ask();
+  var elsewhere = await said(/succeeded/);
+  check(elsewhere.ok && await page.evaluate(function () { return !state.draftsByKind.commands && !document.querySelector(".tab-draft-dot"); }), "and its confirmation is noticed there, the dot on the tab goes", elsewhere.text);
+  await page.click('.tab[data-kind="commands"]');
+  await page.waitForFunction(function () { return state.kind === "commands"; });
+
+  await newCode();
+  await mock("draft-late");
+  await ask();
+  var ranOut = await said(/console did not confirm this change: its draft ran out/);
+  check(ranOut.ok && !(await codeShown()) && !(await draftBar()), "a draft that ran out unused is not called confirmed", ranOut.text);
+
+  await newCode();
+  await mock("console-late");
+  await ask();
+  var codeOut = await said(/code ran out before it was used.*draft is still open/);
+  check(codeOut.ok && !(await codeShown()) && await draftBar(), "a code that ran out says so, and the draft stays", codeOut.text);
+
+  await newCode();
+  await mock("console-fail");
+  await ask();
+  var broke = await said(/console could not save this change: \S+/);
+  check(broke.ok && !(await codeShown()) && await draftBar(), "a save that failed in the console says why, and the draft stays", broke.text);
+
+  await drop();
+  await makeDraft();
+  await page.keyboard.press("Control+S");
+  await page.waitForSelector("#confirm-overlay-host button.primary", { timeout: 4000 });
+  await page.click("#confirm-overlay-host button.primary");
+  await page.waitForSelector("#review-host pre.mono", { timeout: 6000 });
+  var oldCode = await page.locator("#review-host pre.mono").innerText();
+  await page.evaluate(function () { hideReview(); });
+  await page.keyboard.press("Control+S");
+  await page.waitForSelector("#review-host pre.mono", { timeout: 4000 }).catch(function () {});
+  check((await codeShown()) === 1 && (await page.locator("#review-host pre.mono").innerText()) === oldCode, "Save while a code waits brings the same command back");
+  await mock("console-late");
+  await page.keyboard.press("Control+S");
+  await page.waitForSelector("#confirm-overlay-host button.primary", { timeout: 4000 });
+  await page.click("#confirm-overlay-host button.primary");
+  await page.waitForFunction(function (old) { var pre = document.querySelector("#review-host pre.mono"); return pre && pre.textContent !== old; }, oldCode, { timeout: 4000 }).catch(function () {});
+  check((await codeShown()) === 1 && (await page.locator("#review-host pre.mono").innerText()) !== oldCode, "Save after the code ran out gets a new one instead of 'waiting'");
   await drop();
 
   // no code was given: the saved Review simply reopens

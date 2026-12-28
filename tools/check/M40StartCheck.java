@@ -131,7 +131,6 @@ public final class M40StartCheck {
       Files.writeString(data.resolve("triggers/empty.yml"), "triggers: {}\n");
       check(config.reload(new Problems(), false) && config.getUnread().isEmpty(), "once the files are right, nothing is left of it");
       check(CheckUp.run(context(config), List.of("lobby"), List.of(), 0L).findings().isEmpty(), "and the check-up is content");
-      check(shipped("triggers").endsWith("\ntriggers: {}\n"), "the file a new server has says it the same way");
    }
 
    private static ConfigManager loaded(Path data, Problems problems) throws Exception {

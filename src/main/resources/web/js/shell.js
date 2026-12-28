@@ -252,7 +252,7 @@ function loadSession() {
     cancelGateRetry();
     scheduleSessionWarning();
     lastHumanActivityAt = Date.now();
-    state.awaitingConsoleApply = false;
+    state.consoleWaits = { commands: null, triggers: null };
     // M36: both drafts first, then the one of the kind on screen as the session reports it
     if (body.drafts && typeof body.drafts === "object") {
       state.draftsByKind.commands = body.drafts.commands || null;
@@ -377,8 +377,7 @@ function restoreReviewOrPendingApply() {
       if (wantsReview) review();
       return;
     }
-    state.awaitingConsoleApply = true;
-    state.consoleCodes++;
+    waitForConsoleCode(body);
     if (wantsReview) {
       state.reviewOpen = true;
       body.restored = true;

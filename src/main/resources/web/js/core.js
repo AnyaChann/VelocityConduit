@@ -6,7 +6,7 @@
 //
 // Shared foundation: page state, the el() DOM helper, translations (t, tn, server texts), the theme, form field controls, the API client (api, draft revisions) and the small formatters every screen uses.
 
-var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, awaitingConsoleApply: false, consoleCodes: 0, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
+var state = { csrf: null, actor: null, permissions: [], kind: "commands", query: "", selected: null, targetFileName: null, session: null, detail: null, items: [], files: [], skipped: 0, listSeq: 0, detailSeq: 0, navigationSeq: 0, busy: false, actionSeq: 0, enabledOverrides: Object.create(null), restoreSelection: null, restoreListScrollTop: null, restorePageScrollY: null, helpOpen: false, reviewOpen: false, reviewSeq: 0, draftDiffOpen: false, draftDiffSeq: 0, collapsedFiles: Object.create(null), listBody: null, restoringWorkspace: false, canEdit: false, triggerEvents: [], revealSelection: false, pendingDetailScroll: false, backupsOpen: false, backupsKind: "commands", backupsQuery: "", backupsGroupsCache: Object.create(null), backupsSearchTimer: null, backupsGroup: null, backupsGroupsPage: 1, backupsListPage: 1, backupsSelected: null, backupsPreview: null, backupsSeq: 0, backupsPendingCode: null, backupsPoll: null, configsOpen: false, configSnapshot: null, configValues: null, configDraft: null, configReview: null, configLocalDirty: false, configBusy: false, gateKey: null, gateMessage: null, gateRetry: null };
 
 // M36: a person holds a draft of each kind, Commands and Triggers, and neither replaces the other. state.draft is the
 // one of the kind on screen; a draft stored through it goes under its own kind, so an answer that arrives after a tab
@@ -23,6 +23,8 @@ Object.defineProperty(state, "draft", {
     if (typeof markDraftTabs === "function") markDraftTabs();
   }
 });
+// The one-time code each kind's draft waits for in the console, with the answer that brought it: { code, body } or null.
+state.consoleWaits = { commands: null, triggers: null };
 function markDraftTabs() {
   if (typeof document === "undefined" || !document.querySelectorAll) return;
   Array.prototype.forEach.call(document.querySelectorAll(".tab[data-kind]"), function (tab) {

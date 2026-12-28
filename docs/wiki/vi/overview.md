@@ -34,11 +34,35 @@ Có hai loại thao tác được áp dụng ngay, không cần qua quy trình b
 
 ## Bản cài mới có sẵn gì
 
-Một lệnh: `/showcase` cho thấy tin nhắn và [hoạt ảnh](animations) làm được những gì: chữ lớn, một thanh đếm ngược, một đoàn tàu phía trên thanh vật phẩm, cuối cùng là vài dòng trong chat. Chỉ người gõ lệnh nhìn thấy. Hãy mở lệnh này trong Weditor để thay bằng chữ của bạn. Chưa có trigger nào.
+Một số ví dụ cho thấy VelocityConduit làm được gì, nằm trong `commands/default.yaml` và `triggers/default.yaml`. Hãy mở ví dụ trong Weditor để thay bằng chữ của bạn, hoặc xoá những cái bạn không cần.
+
+Các lệnh để thử trong game. Chỉ người gõ lệnh nhìn thấy:
+
+| Lệnh | Cho thấy điều gì |
+|---|---|
+| `/showcase` | [Hoạt ảnh](animations) ở mọi vị trí cùng lúc: chữ lớn, một thanh đếm ngược, một đoàn tàu phía trên thanh vật phẩm, rồi vài dòng trong chat |
+| `/train` | Đếm ngược, rồi một đoàn tàu có tên người chơi trên toa |
+| `/liftoff` | Số lớn đếm ngược, bên dưới là các hình tự vẽ từng khung |
+| `/fortune` | Một số ngẫu nhiên hiện dần ra từ các ký tự lạ, và thời gian chờ giữa hai lần dùng |
+| `/network` | Một bảng chọn để nhấn, có lệnh con và ping đo trực tiếp |
+
+`/celebrate` đang tắt: lệnh này cho mọi người thấy tên người thắng cuộc và cần quyền `velocityconduit.celebrate`.
+
+Các [trigger](trigger-events) đều đang tắt. Nhấn **Xem trong game** để xem thử, sửa những gì bạn muốn rồi bật lên:
+
+| Trigger | Làm gì |
+|---|---|
+| `welcome-show`, `welcome-tips` | Lời chào có hoạt ảnh cho người chơi mới, tiếp nối sang trigger thứ hai |
+| `next-stop` | Một đoàn tàu mang tên máy chủ mà người chơi vừa tới |
+| `server-rescue` | Đưa người chơi về sảnh khi máy chủ của họ dừng |
+| `visit-counter`, `tenth-visit` | Đếm số lần ghé của từng người chơi và chúc mừng lần thứ mười |
+| `friday-event` | Đếm ngược cho mọi người vào mỗi tối thứ Sáu |
+| `lucky-evening` | Bất ngờ cho một trong mười người, chỉ vào buổi tối |
+| `hide-plugins` | Chỉ cho nhân viên dùng `/plugins` |
 
 Weditor hỏi **Bạn muốn làm gì?** Hãy chọn một trong sáu việc, hoặc **Tất cả các mẫu**. Trả lời hai, ba câu hỏi rồi nhấn **Lưu**. Sau đó một khung nhỏ cho biết điều gì sẽ xảy ra, ví dụ ai sẽ nhận được lời chào. **Chỉnh thêm** mở mục bạn vừa tạo.
 
-Nếu bạn thích làm việc với file, `commands/default.yaml` và `triggers/default.yaml` đều có một ví dụ trong phần chú thích, còn trang [ví dụ chi tiết](examples) có các file hoàn chỉnh để sao chép.
+Nếu bạn thích làm việc với file, cả hai file đều giải thích từng ví dụ trong phần chú thích, còn trang [ví dụ chi tiết](examples) có các file hoàn chỉnh để sao chép.
 
 ## Giao diện sáng và tối
 

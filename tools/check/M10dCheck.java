@@ -144,6 +144,23 @@ public class M10dCheck {
       check(codes.peek(expiring.code()).isEmpty(), "a code at its TTL boundary is refused");
       check(codes.consume(expiring.code()).isEmpty(), "an expired code cannot be consumed");
       check(codes.size() == 0, "an expired code is purged");
+
+      // what became of a code, for the page that waits for it
+      UUID actor = UUID.randomUUID();
+      ApplyCodes.Entry taken = codes.mint("inst", "sess", actor, "commands/default.yaml", 3, "fp", true, true, confirmation, 1_000L);
+      String used = taken.code();
+      codes.settle(taken, true, null, 1_000L);
+      check(codes.outcome(used, "sess", actor).isEmpty() && codes.peek(used).isPresent(), "a code nobody used has no outcome");
+      codes.consume(used);
+      check(codes.outcome(used, "sess", actor).filter(outcome -> !outcome.finished()).isPresent(), "a used code is unfinished while its save runs");
+      codes.settle(taken, true, null, 1_000L);
+      check(codes.outcome(used, "sess", actor).filter(outcome -> outcome.finished() && outcome.applied()).isPresent(), "then it says how the save ended");
+      check(codes.outcome(used, "other", actor).isEmpty() && codes.outcome(used, "sess", UUID.randomUUID()).isEmpty(), "but not to another session or another person");
+      clock[0] += 1_000L;
+      check(codes.outcome(used, "sess", actor).isEmpty(), "and it is forgotten after a while");
+      String quiet = codes.mint("inst", "sess", actor, "commands/default.yaml", 3, "fp", false, false, confirmation, 1_000L).code();
+      codes.consume(quiet);
+      check(codes.outcome(quiet, "sess", actor).isEmpty(), "a save from the browser itself leaves no outcome behind");
    }
 
    // ---- core: rollback -----------------------------------------------------------------------------

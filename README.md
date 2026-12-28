@@ -4,7 +4,7 @@
 
 **Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-**Current version:** `1.12.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.12.1` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
@@ -31,7 +31,7 @@
   <img src="docs/images/weditor-review.png" alt="Review changes: no problems found, one change, the cooldown from 1h to 12h shown line by line, and Save in the bar below">
 </picture>
 
-**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` in game: a short show that only you see.
+**4. Your messages can move.** A title types itself, shines, counts down or runs across the screen. Choose one of 79 examples, write your own words, and watch them on a game screen before any player does. On a new installation, type `/showcase` or `/train` in game: a short show that only you see.
 
 <img src="docs/images/first-welcome.gif" width="640" alt="What a new player sees, as Weditor draws it: the name OAKVALE unfolds and shines, a greeting types itself below it, and three seconds later a line arrives in chat">
 
@@ -169,7 +169,7 @@ The plugin creates `plugins/velocityconduit/`:
 | `commands/` | Your commands. Every `.yml` / `.yaml` file in it is loaded. Starts with `default.yaml`. |
 | `triggers/` | Your triggers, the same way. Starts with `default.yaml`. |
 
-Both `default.yaml` files show in a comment how to write your own. The one for commands also holds `/showcase`, which shows the player who types it what messages and animations can do.
+Both `default.yaml` files hold examples with a comment each. Try `/showcase`, `/train`, `/liftoff`, `/fortune` and `/network` in game: only the player who types them sees anything. The example triggers are switched off until you want them.
 
 ## Edit in the browser: Weditor
 
@@ -249,7 +249,7 @@ Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.12.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.12.1.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (stable since 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,

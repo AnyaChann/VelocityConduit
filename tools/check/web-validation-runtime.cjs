@@ -54,7 +54,7 @@ var src = scriptFiles.map(function (file) { return fs.readFileSync(file, "utf8")
 // Drop the DOMContentLoaded boot (it would call the /api endpoints) and expose the functions under test.
 src = src.replace(/document\.addEventListener\("DOMContentLoaded"[\s\S]*$/, "");
 src += "\nwindow.__i18n = { installLocaleBundle: installLocaleBundle, installLanguageList: installLanguageList, t: t, tx: tx, diagText: diagText, feedbackDetail: feedbackDetail, tn: tn, I18N: I18N, normalizeLocale: normalizeLocale, renderWikiMarkdown: renderWikiMarkdown, sanitizeWikiPageId: sanitizeWikiPageId, wikiSlug: wikiSlug, referenceEntries: referenceEntries, sanitizeWikiIndex: sanitizeWikiIndex };\n";
-src += "\nwindow.__t = { showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, reconcileConsoleApplyStatus: reconcileConsoleApplyStatus, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, currentActionSlot: currentActionSlot, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
+src += "\nwindow.__t = { showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, currentActionSlot: currentActionSlot, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
 
 var html = [
   "<!doctype html><body>",
@@ -207,23 +207,33 @@ confirmOverlay.click();
 check(!d.getElementById("confirm-overlay-host") && continued === 1,
   "14. clicking the backdrop dismisses the modal without continuing");
 
-// 15. do not reconcile a console apply until the server reports that the draft is closed.
-T.state.awaitingConsoleApply = true;
+w.fetch = function () { return new Promise(function () {}); }; // an ended code reads the list again; nobody answers here
+// 15. a code that still waits, or an answer without a status, ends nothing: a missing draft alone proves nothing.
+T.state.consoleWaits.commands = { code: "A", body: {} };
 T.state.draft = { file: "commands/default.yaml", revision: 4 };
 T.state.enabledOverrides = { "commands:builtin": false };
-check(!T.reconcileConsoleApplyStatus({ draft: { file: "commands/default.yaml", revision: 4 } })
-  && T.state.awaitingConsoleApply && T.state.draft !== null,
-  "15. pending confirmation keeps the browser's draft state while the server still reports a draft");
+check(!T.settleConsoleCode("commands", { status: "waiting", drafts: { commands: { revision: 4 } } })
+  && !T.settleConsoleCode("commands", { draft: null })
+  && T.state.consoleWaits.commands && T.state.draft !== null,
+  "15. pending confirmation keeps the browser's draft state while the server still says waiting");
 
 // 16. after confirmation, close only the pending draft state and clear draft-only overrides.
-check(T.reconcileConsoleApplyStatus({ draft: null })
-  && !T.state.awaitingConsoleApply && T.state.draft === null
+check(T.settleConsoleCode("commands", { status: "applied", drafts: { commands: null, triggers: null } })
+  && !T.state.consoleWaits.commands && T.state.draft === null
   && Object.keys(T.state.enabledOverrides).length === 0,
   "16. confirmed console apply reconciles to a clean draft state without clearing the session");
 
 // 17. handle the completion only once.
-check(!T.reconcileConsoleApplyStatus({ draft: null }),
+check(!T.settleConsoleCode("commands", { status: "applied", drafts: {} }),
   "17. repeated heartbeat responses do not re-handle a completed apply");
+
+// 17b. an answer that is older than the last edit does not bring the older draft back.
+T.state.consoleWaits.commands = { code: "B", body: {} };
+T.state.draft = { file: "commands/default.yaml", name: "builtin", revision: 6 };
+check(T.settleConsoleCode("commands", { status: "changed", drafts: { commands: { file: "commands/default.yaml", name: "builtin", revision: 5 } } })
+  && T.state.draft.revision === 6 && !T.state.consoleWaits.commands,
+  "17b. an ended code keeps the newer draft of the page");
+T.state.draft = null;
 
 // 18-20. No-op apply is blocked based on the server's semantic diff, while real changes remain eligible.
 check(!T.reviewHasEffectiveChanges({ diff: { changes: [] } }),

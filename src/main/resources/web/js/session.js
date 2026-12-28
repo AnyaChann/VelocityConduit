@@ -14,12 +14,42 @@ function noteHumanActivity() {
   lastHumanActivityAt = Date.now();
 }
 
-function reconcileConsoleApplyStatus(body) {
-  if (!state.awaitingConsoleApply || !body || body.draft != null) return false;
-  state.awaitingConsoleApply = false;
-  if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
-  state.draft = null;
-  state.enabledOverrides = Object.create(null);
+// What became of a code that waits for the console is always asked by that code. A draft that is gone says nothing: it may
+// have run out, been discarded in another tab, or belong to the kind that is not on screen. Resolves to the code's status,
+// or null when none waits (any more). saving: a new save follows at once, so an open draft needs no message.
+function askConsoleCode(kind, saving) {
+  var wait = state.consoleWaits[kind];
+  if (!wait) return Promise.resolve(null);
+  return api("/api/draft/apply-code/" + encodeURIComponent(wait.code)).then(function (answer) {
+    if (state.consoleWaits[kind] !== wait) return null;
+    settleConsoleCode(kind, answer, saving);
+    return str(answer && answer.status, "waiting");
+  });
+}
+
+function settleConsoleCode(kind, answer, saving) {
+  var wait = state.consoleWaits[kind];
+  var status = answer && answer.status;
+  if (!wait || ["applied", "failed", "expired", "changed", "closed"].indexOf(status) < 0) return false;
+  var held = state.draftsByKind[kind];
+  var open = answer.drafts && answer.drafts[kind] || null;
+  state.consoleWaits[kind] = null;
+  // Only what was really saved needs no copy of the typed text any more.
+  if (status === "applied" && held && held.name) clearRecoveryScope(definitionScope(kind, held.name));
+  // an edit answered in the meantime is newer than this answer
+  if (!open || !held || held.name !== open.name || held.revision < open.revision) state.draftsByKind[kind] = open;
+  if (!open) state.enabledOverrides = Object.create(null);
+  markDraftTabs();
+  if (kind === state.kind && !open || state.consoleConfirmBody && state.consoleConfirmBody.code === wait.code) hideReview();
+  if (kind === state.kind) {
+    renderDraftPanel();
+    if (!open || status === "applied") { loadList(); refreshDetail(); }
+  }
+  if (status === "applied") toast(t("ui.activityHeartbeat.consoleConfirmationSucceededYour"), "success");
+  else if (!open && status !== "failed") toast(t("ui.consoleCode.closed"), "error");
+  else if (saving && open) return true;
+  else if (status === "failed") toast(t("ui.consoleCode.failed", { reason: serverMessage(answer, t("ui.apply.failed")) }), "error");
+  else toast(t(status === "changed" ? "ui.consoleCode.changed" : "ui.consoleCode.expired"), "warn");
   return true;
 }
 
@@ -29,21 +59,12 @@ function activityHeartbeat() {
   if (!lastHumanActivityAt || now - lastHumanActivityAt > 60_000 || now - lastActivityPingAt < 25_000) return;
   lastActivityPingAt = now;
   // M15c.4: with a draft open, the same bounded ping (visible tab, input in the last minute) also keeps that draft alive.
-  // The answer carries the draft, so a console-confirmed apply is still noticed. An idle or hidden tab never gets here.
-  // An answer from before a code was shown has no draft yet: it says nothing about that code.
-  var code = state.awaitingConsoleApply ? state.consoleCodes : 0;
+  // An idle or hidden tab never gets here.
   var ping = (state.draftsByKind.commands || state.draftsByKind.triggers) ? api("/api/draft/touch", { method: "POST", body: {} }) : api("/api/session");
   ping.then(function (body) {
     if (body.csrfToken) state.csrf = body.csrfToken;
-    // A console-confirmed apply closes the server-side draft but deliberately keeps this browser session alive.
-    // Reconcile the visible editor when the operator returns from chat/console and the heartbeat sees draft=null.
-    if (code && code === state.consoleCodes && reconcileConsoleApplyStatus(body)) {
-      hideReview();
-      renderDraftPanel();
-      loadList();
-      refreshDetail();
-      toast(t("ui.activityHeartbeat.consoleConfirmationSucceededYour"), "success");
-    }
+    // Someone who returns from the console finds the page up to date: each waiting code is asked about.
+    return Promise.all([askConsoleCode("commands"), askConsoleCode("triggers")]);
   }).catch(function (error) {
     if (error && error.status === 401) gateT("gate.expired");
     else if (error && error.kind === "network" && navigator.onLine !== false) gateT("gate.unreachable", loadSession);

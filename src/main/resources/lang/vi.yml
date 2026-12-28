@@ -2931,6 +2931,11 @@ ui:
     pickAtLeastOne: "Hãy chọn ít nhất một sự kiện."
   activityHeartbeat:
     consoleConfirmationSucceededYour: "Xác nhận trên console thành công. Phiên trình duyệt vẫn còn hiệu lực; bạn có thể sửa tiếp."
+  consoleCode:
+    closed: "Console chưa xác nhận thay đổi này: bản nháp đã hết hạn, hoặc đã bị bỏ hay được lưu ở nơi khác."
+    expired: "Mã dùng một lần đã hết hạn khi chưa được dùng. Chưa lưu gì, bản nháp vẫn còn: hãy lưu lại để lấy mã mới."
+    changed: "Bản nháp đã thay đổi từ lúc cấp mã nên mã đó không còn dùng được. Hãy lưu lại để lấy mã mới."
+    failed: "Console không lưu được thay đổi này: {reason}"
   loadSession:
     previousReviewNoLonger: "Phần xem lại trước đó không còn vì bản nháp của nó đã kết thúc."
   logout:

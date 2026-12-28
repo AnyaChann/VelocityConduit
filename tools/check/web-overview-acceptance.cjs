@@ -188,13 +188,13 @@ async function run(id, port) {
     say(JSON.stringify(seen.servers) === JSON.stringify(wants.servers), "the servers, the fullest first, with bars in proportion", [seen.servers, wants.servers]);
     say(JSON.stringify(seen.ran.map(function (row) { return row.slice(0, 3); })) === JSON.stringify(wants.ran), "what ran, the last one first", [seen.ran, wants.ran]);
     say(seen.facts.indexOf(facts.version) > 0 && /Velocity 3\.4\.0[, ]/.test(seen.facts) && !/SNAPSHOT/.test(seen.facts), "the version, the proxy and since when", seen.facts);
-    // a new server has one command, which is on, and no trigger yet
-    var off = fresh ? "None is off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
-    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "None yet") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
+    // a new server has the examples of the default files: five commands are on, the one that everybody sees and all triggers are off
+    var off = fresh ? "1 is off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
+    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "9 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
 
     if (fresh) {
       // ---- a new server ----
-      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "1 command and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
+      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "5 commands and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
       say(seen.tiles.runs.value === "0" && !seen.tiles.runs.way && !seen.ran.length && !seen.next.length && await page.locator(".ov-none").count() === 1, "nothing has run and nothing is planned", seen.tiles.runs);
       // the first run ever, while somebody looks
       await happens("overview/run/welcome");

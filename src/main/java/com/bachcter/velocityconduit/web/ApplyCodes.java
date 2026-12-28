@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.web;
 
 import com.bachcter.velocityconduit.editor.DraftSession;
+import com.bachcter.velocityconduit.i18n.Text;
 import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
@@ -43,7 +44,15 @@ public final class ApplyCodes {
    ) {
    }
 
+   /**
+    * What became of a code that was handed to a page to wait for and has been used in the console. {@code finished} is
+    * false while its save is still running. Kept for a short time so that the page can ask instead of guessing.
+    */
+   public record Outcome(String webSessionId, UUID actorId, boolean finished, boolean applied, Text text, long until) {
+   }
+
    private final Map<String, Entry> codes = new HashMap<>();
+   private final Map<String, Outcome> outcomes = new HashMap<>();
    private final SecureRandom random = new SecureRandom();
    private final LongSupplier clock;
 
@@ -104,7 +113,46 @@ public final class ApplyCodes {
       }
 
       Entry entry = this.codes.remove(code);
-      return entry != null && entry.expiresAt() > this.now() ? Optional.of(entry) : Optional.empty();
+      if (entry == null || entry.expiresAt() <= this.now()) {
+         return Optional.empty();
+      }
+
+      // Only a code that waits for the console has a page that will ask about it.
+      if (entry.needsConfirmation()) {
+         this.outcomes.put(code, new Outcome(entry.webSessionId(), entry.actorId(), false, false, null, Long.MAX_VALUE));
+      }
+
+      return Optional.of(entry);
+   }
+
+   /**
+    * Notes how the save of a consumed code ended. A code that was never consumed has no outcome and stays as it is. A saved
+    * draft may have had a second code (given to another tab): its page then hears that the change was saved, too.
+    */
+   public synchronized void settle(Entry entry, boolean applied, Text text, long keepMillis) {
+      if (!this.outcomes.containsKey(entry.code())) {
+         return;
+      }
+
+      Outcome outcome = new Outcome(entry.webSessionId(), entry.actorId(), true, applied, text, this.now() + keepMillis);
+      this.outcomes.put(entry.code(), outcome);
+      if (applied) {
+         this.codes.values().removeIf(other -> {
+            boolean same = other.needsConfirmation() && other.webSessionId().equals(entry.webSessionId()) && other.actorId().equals(entry.actorId())
+               && other.sourceName().equals(entry.sourceName()) && other.revision() == entry.revision();
+            if (same) {
+               this.outcomes.put(other.code(), outcome);
+            }
+            return same;
+         });
+      }
+   }
+
+   /** What became of a used code, only for the browser session and the actor it was minted for. */
+   public synchronized Optional<Outcome> outcome(String code, String webSessionId, UUID actorId) {
+      this.purge();
+      Outcome used = this.outcomes.get(code);
+      return used != null && used.webSessionId().equals(webSessionId) && used.actorId().equals(actorId) ? Optional.of(used) : Optional.empty();
    }
 
    public synchronized int size() {
@@ -118,6 +166,7 @@ public final class ApplyCodes {
     */
    public synchronized void clear() {
       this.codes.clear();
+      this.outcomes.clear();
    }
 
    private long now() {
@@ -127,6 +176,7 @@ public final class ApplyCodes {
    private void purge() {
       long now = this.now();
       this.codes.entrySet().removeIf(entry -> entry.getValue().expiresAt() <= now);
+      this.outcomes.values().removeIf(used -> used.until() <= now);
    }
 
    private String randomCode() {

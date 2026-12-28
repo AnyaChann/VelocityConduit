@@ -26,8 +26,9 @@ var draft = null;
 var drafts = { commands: null, triggers: null };
 var draftKind = "commands";
 var draftTouchedAt = 0;   // M15c.4: when the draft was last renewed (opened, edited or touched)
-var pendingApply = null;  // M15c.7: the code handed out for the draft's current revision, waiting for the console
+var applyCodes = {};      // M15c.7: every code handed out for the console, like ApplyCodes: { code, kind, name, revision, target, ended }
 var applyCounter = 0;
+var draftIds = 0;
 var mockShort = null;        // M15d.6: the outstanding short sign-in code, if any
 var mockShortFailures = 0;
 
@@ -354,7 +355,7 @@ function touch(kind, name, previousEnabled) {
   var baseEnabled = sameTarget ? draft.baseEnabled : (typeof previousEnabled === "boolean" ? previousEnabled : e.enabled);
   draft = {
     file: e.file, revision: (draft ? draft.revision : 0) + 1, state: "modified",
-    kind: kind, name: name, baseEnabled: baseEnabled
+    kind: kind, name: name, baseEnabled: baseEnabled, id: draft ? draft.id : ++draftIds
   };
   draftTouchedAt = Date.now();
 }
@@ -365,7 +366,16 @@ function draftRemaining() {
   return Math.max(0, total - (Date.now() - draftTouchedAt));
 }
 function pendingFor(d) {
-  return d && pendingApply && pendingApply.revision === d.revision && pendingApply.kind === d.kind && pendingApply.name === d.name ? pendingApply : null;
+  return Object.keys(applyCodes).map(function (code) { return applyCodes[code]; }).filter(function (given) {
+    return d && !given.ended && given.revision === d.revision && given.draft === d.id;
+  }).pop() || null;
+}
+function giveCode(d, target) {
+  applyCounter++;
+  var code = "MOCK" + applyCounter + "X";
+  if (!d.id) d.id = ++draftIds; // a code belongs to one draft, not to the next one of the same file
+  applyCodes[code] = { code: code, kind: d.kind, name: d.name, revision: d.revision, draft: d.id, target: target, ended: null };
+  return code;
 }
 function pub(d) {
   if (!d) return null;
@@ -394,12 +404,12 @@ function listFor(kind, query, types) {
   }).map(function (n) { return item(n, store[kind][n]); });
   return { total: items.length, items: items, files: fileRows(kind), fresh: isFresh() };
 }
-// EditorBrowser.fresh: every definition is in a default file, and none is switched on but the command /showcase.
+// EditorBrowser.fresh: every definition is in a default file, and none is switched on but the commands a new server has (DefinitionCatalog.EXAMPLES).
 function isFresh() {
   return Object.keys(store).every(function (kind) {
     return Object.keys(store[kind]).every(function (name) {
       var e = store[kind][name];
-      return e.origin === "default" && (e.enabled === false || (kind === "commands" && name.toLowerCase() === "showcase"));
+      return e.origin === "default" && (e.enabled === false || (kind === "commands" && ["showcase", "train", "liftoff", "fortune", "network"].indexOf(name.toLowerCase()) >= 0));
     });
   });
 }
@@ -942,7 +952,7 @@ function api(req, res, url, session, body) {
   var head = parts[0];
 
   if (head === "draft") {
-    if (parts[1] === "discard" && method === "POST") { draft = null; pendingApply = null; return send(res, 200, {}); }
+    if (parts[1] === "discard" && method === "POST") { draft = null; return send(res, 200, {}); }
     if (parts[1] === "touch" && method === "POST") {
       // M15c.4: the activity heartbeat keeps the actor's own draft alive.
       if (draft) draftTouchedAt = Date.now();
@@ -955,6 +965,13 @@ function api(req, res, url, session, body) {
       if (!waiting) return send(res, 200, { pending: false });
       return send(res, 200, { pending: true, applied: false, needsConfirmation: true, code: waiting.code, target: waiting.target, revision: waiting.revision,
         message: "This source requires a one-time console/chat apply token: /velocityconduit weditor apply " + waiting.code + " confirm" });
+    }
+    if (parts[1] === "apply-code" && parts[2] && method === "GET") {
+      // like WebServer.handleApplyCodeStatus
+      var given = applyCodes[parts[2]], of = given && drafts[given.kind];
+      return send(res, 200, Object.assign({ drafts: { commands: pub(drafts.commands), triggers: pub(drafts.triggers) },
+        status: !given ? "expired" : given.ended ? given.ended : !of ? "closed" : pendingFor(of) === given ? "waiting" : "changed" },
+        given && given.ended === "failed" ? { message: "save failed", text: { key: "diag.webServer.saveFailed", params: {} } } : {}));
     }
     if (!draft) return send(res, 404, { message: "No pending draft." });
     var entry = store[draft.kind][draft.name];
@@ -977,9 +994,7 @@ function api(req, res, url, session, body) {
       var needsConsoleConfirmation = entry.origin === "default" || entry.origin === "manual"
         || (entry.actions || []).some(function (action) { return PRIVILEGED_ACTIONS.indexOf(action.type) >= 0; });
       if (needsConsoleConfirmation) {
-        applyCounter++;
-        var token = "MOCK" + applyCounter + "X";
-        pendingApply = { code: token, kind: draft.kind, name: draft.name, revision: draft.revision, target: target };
+        var token = giveCode(draft, target);
         return send(res, 409, {
           applied: false, needsConfirmation: true, code: token, target: target, revision: draft.revision,
           message: "This source requires a one-time console/chat apply token: /velocityconduit weditor apply " + token + " confirm"
@@ -1214,9 +1229,7 @@ function api(req, res, url, session, body) {
       }
       touch(kind, name, previousEnabled);
       // The store keeps the live value: a discarded draft must not leave the definition switched.
-      applyCounter++;
-      var toggleCode = "MOCK" + applyCounter + "X";
-      pendingApply = { code: toggleCode, kind: kind, name: name, revision: draft.revision, target: e.file };
+      var toggleCode = giveCode(draft, e.file);
       return send(res, 200, {
         applied: false, needsConfirmation: true, enabled: body.enabled, code: toggleCode, target: e.file, revision: draft.revision, draft: pub(draft),
         message: "this draft contains a privileged console/backend action; confirm it in the console or chat: /velocityconduit weditor apply " + toggleCode + " confirm",
@@ -1442,10 +1455,18 @@ http.createServer(function (req, res) {
     mockShortFailures = 0;
     return send(res, 200, mockShort + "\n");
   }
-  if (p === "/__mock/console-apply") {
-    // A test hook standing in for the operator running "weditor apply <code> confirm" in the console.
-    if (pendingFor(draft)) { draft = null; pendingApply = null; }
-    return send(res, 200, "applied\n");
+  if (/^\/__mock\/console-(apply|fail|late)$/.test(p) || p === "/__mock/draft-late") {
+    // Test hooks standing in for the operator running "weditor apply <code> confirm" in the console (console-apply), for a
+    // save that fails there, for a code that runs out unused, and for drafts that run out after ten quiet minutes.
+    Object.keys(applyCodes).forEach(function (code) {
+      var given = applyCodes[code];
+      if (!pendingFor(drafts[given.kind]) || given.ended || p === "/__mock/draft-late") return;
+      given.ended = p === "/__mock/console-apply" ? "applied" : p === "/__mock/console-fail" ? "failed" : "expired";
+      if (given.ended === "applied") drafts[given.kind] = null;
+    });
+    if (p === "/__mock/draft-late") drafts = { commands: null, triggers: null };
+    draft = drafts[draftKind];
+    return send(res, 200, "done\n");
   }
   if (p.indexOf("/__mock/presets/") === 0) {
     var hook = p.slice("/__mock/presets/".length);

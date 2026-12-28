@@ -161,7 +161,7 @@ function discard() {
 
 function discardDraft() {
   api("/api/draft/discard", { method: "POST", body: {} }).then(function () {
-    state.awaitingConsoleApply = false;
+    state.consoleWaits[draftKindKey(state.kind)] = null;
     if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
     state.draft = null;
     state.enabledOverrides = Object.create(null);
@@ -690,7 +690,7 @@ function submitApplyRequest(reviewData) {
     var warnings = validationWarnings(reviewData.validation);
     var message = t("ui.apply.saved", { target: str(body.target, t("ui.apply.configuration")) });
     if (warnings.length) message += " " + tn("ui.apply.savedWarnings", warnings.length, { first: [placeWords(warnings[0].where), problemText(warnings[0])].filter(Boolean).join(": ") });
-    state.awaitingConsoleApply = false;
+    state.consoleWaits[draftKindKey(reviewData.kind || state.kind)] = null;
     clearRecoveryScope(definitionScope(reviewData.kind || "", reviewData.name || ""));
     state.draft = null;
     state.enabledOverrides = Object.create(null);
@@ -731,10 +731,6 @@ function validationWarnings(validation) {
 var quickSaveBusy = false;
 function quickSave() {
   if (!state.draft || quickSaveBusy) return Promise.resolve("failed");
-  if (state.awaitingConsoleApply) {
-    toast(t("ui.quickSave.waitingConsole"), "info");
-    return Promise.resolve("console");
-  }
   quickSaveBusy = true;
   var active = document.activeElement;
   // A field commits on change, which a blur fires; then the debounced writes go out, then everything queued lands.
@@ -744,7 +740,18 @@ function quickSave() {
   if (typed && active.isConnected) active.focus({ preventScroll: true }); // someone who saves goes on where they were
   return new Promise(function (resolve) { setTimeout(resolve, 0); })
     .then(function () { return guardedQueue; })
-    .then(function () { return saveDraftNow(); })
+    .then(function () { return askConsoleCode(draftKindKey(state.kind), true); })
+    .then(function (status) {
+      if (status === "waiting") {
+        toast(t("ui.quickSave.waitingConsole"), "info");
+        // its command comes back when the panel was closed in the meantime
+        var wait = state.consoleWaits[draftKindKey(state.kind)];
+        if (wait && !(state.draftDiffOpen && state.reviewMode === "console")) renderConsoleConfirm(wait.body);
+        return "console";
+      }
+      if (status === "applied") return "applied";
+      return state.draft ? saveDraftNow() : "failed";
+    })
     .catch(function (error) { fail(error); return "failed"; })
     .then(function (outcome) { quickSaveBusy = false; return outcome; });
 }
@@ -813,7 +820,7 @@ function resolveDraftSwitch(error) {
         label: t("ui.draftSwitch.discard"), className: "link danger",
         onClick: function () {
           api("/api/draft/discard", { method: "POST", body: {} }).then(function () {
-            state.awaitingConsoleApply = false;
+            state.consoleWaits[draftKindKey(state.kind)] = null;
             if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
             state.draft = null;
             state.enabledOverrides = Object.create(null);
@@ -832,6 +839,11 @@ function resolveDraftSwitch(error) {
   return draftSwitchPrompt;
 }
 
+// The code belongs to the kind of its file, whichever kind is on screen when its answer arrives.
+function waitForConsoleCode(body) {
+  if (body && body.code) state.consoleWaits[draftKindKey(body.target || state.kind)] = { code: String(body.code), body: body };
+}
+
 // A draft with privileged console/backend actions is never applied from the browser. The server returns a one-time apply code; the
 // operator runs the confirm form in the console or chat. Shown in place of the Review panel with a copy shortcut.
 function renderConsoleConfirm(body) {
@@ -841,8 +853,7 @@ function renderConsoleConfirm(body) {
   state.reviewMode = "console";
   showReviewPanel();
   var deletingFile = body && body.needsConsoleConfirmation === true;
-  state.awaitingConsoleApply = !deletingFile;
-  state.consoleCodes++;
+  if (!deletingFile) waitForConsoleCode(body);
   var host = document.getElementById("review-host");
   host.textContent = "";
   host.classList.remove("hidden");

@@ -4,7 +4,10 @@
 # console, /velocityconduit editor presets lists ready-made commands: a server shortcut, a link, staff chat...
 #
 # By hand: every .yml and .yaml file in this folder is read; put the commands under 'commands:' and run
-# /velocityconduit reload. A name is used only once across all files. One more, to copy below 'showcase':
+# /velocityconduit reload. A name is used only once across all files.
+#
+# The examples below show what VelocityConduit can do. Try them in game: what is switched on is seen only by the player
+# who types it. Change them, switch them off with 'enabled: false', or delete them. One more, to copy below them:
 #
 #   # Sends the player to a server. 'server' is its name in velocity.toml.
 #   lobby:
@@ -64,3 +67,133 @@ commands:
         <gray>Your ping is <green>%player_ping% ms</green>.
         <gray><hover:show_text:'<aqua>Like this one'>Hover here</hover> <dark_gray>·</dark_gray> <click:suggest_command:'/showcase'>click here</click>
     enabled: true
+  
+  # A countdown on a boss bar, then a train with the player's name on its cars. The lines with 'wait: false' play
+  # together with the next one; the others wait until they are over.
+  train:
+    type: sequence
+    command: /train
+    actions:
+    - type: animation
+      show: bossbar
+      text: <aqua>Your train arrives in <white><count>
+      color: blue
+      overlay: notched_6
+      in: none
+      stay: 3s
+      count-sound: block.note_block.hat
+      out: none
+    - type: sound
+      sound: block.note_block.bell
+    - type: animation
+      show: actionbar
+      text: <yellow>▄<gray>█<red>▄▄█▄█<gray>=<gold>[<white>%player_name%<gold>]<gray>=<green>[<white>%server_name%<green>]<gray>=<aqua>█▄█
+      in: slide
+      in-time: 2500ms
+      track: dots
+      stay: 2s
+      out: slide
+      out-time: 2500ms
+    - type: message
+      message: <gray>That was yours, <white>%player_name%</white>. <click:run_command:'/train'><aqua>[Next train]</aqua></click>
+    enabled: true
+  
+  # Big numbers that count down, and under them five pictures drawn by hand ('frames'), one for each second.
+  liftoff:
+    type: sequence
+    command: /liftoff
+    actions:
+    - type: animation
+      show: title
+      text: <gold><bold><count></bold>
+      in: none
+      stay: 5s
+      count-sound: block.note_block.pling
+      end: <gradient:#ffd83d:#ff5c7a><bold>LIFTOFF!</bold></gradient>
+      wait: false
+    - type: animation
+      show: subtitle
+      frames: |-
+        <gray>Engines <red>■<dark_gray>■■■■
+        <gray>Engines <red>■■<dark_gray>■■■
+        <gray>Engines <gold>■■■<dark_gray>■■
+        <gray>Engines <gold>■■■■<dark_gray>■
+        <gray>Engines <green>■■■■■
+      speed: 1s
+      wait: false
+    - delay: 5s
+    - type: sound
+      sound: entity.firework_rocket.launch
+    enabled: true
+  
+  # Letters that decode into a number of your own. 'cooldown' keeps the player waiting between two tries.
+  fortune:
+    type: sequence
+    command: /fortune
+    cooldown: 10s
+    actions:
+    - type: animation
+      show: title
+      text: <light_purple><bold>%random:1-100%</bold>
+      in: decode
+      in-time: 1500ms
+      while: sparkle
+      stay: 3s
+      wait: false
+    - type: animation
+      show: subtitle
+      text: <gray>Your luck today, out of 100
+      in: words
+      stay: 3s
+    enabled: true
+  
+  # A menu to click. Each entry under 'subcommands' is a command of its own: /network players, /network ping.
+  network:
+    type: message_self
+    command: /network
+    message: |
+      <gradient:#55ffff:#0088ff><bold>Our network</bold></gradient>
+      <gray>You are on <white>%server_name%</white>.
+      <click:run_command:'/network players'><hover:show_text:'<aqua>Who is online?'><aqua>[Players]</aqua></hover></click> <click:run_command:'/network ping'><hover:show_text:'<aqua>Watch it for ten seconds'><green>[My ping]</green></hover></click>
+    subcommands:
+      players:
+        type: message_self
+        command: /players
+        message: <white>%proxy_total_players%</white> <gray>online, <white>%server_online_players%</white> of them on your server.
+      ping:
+        type: sequence
+        command: /ping
+        actions:
+        - type: animation
+          show: bossbar
+          text: <green>Your ping is <white>%player_ping% ms</white>, live
+          color: green
+          in: none
+          stay: 10s
+          out: none
+    enabled: true
+  
+  # For staff: everyone online sees it. The game suggests the names of players for [winner:player], and only who has the
+  # permission can use the command. Switched off.
+  celebrate:
+    type: sequence
+    command: /celebrate [winner:player]
+    permission: velocityconduit.celebrate
+    actions:
+    - type: animation
+      show: title
+      text: <rainbow><bold>%winner%</bold></rainbow>
+      to: everyone
+      in: gather
+      in-sound: entity.player.levelup
+      while: shine
+      stay: 4s
+      wait: false
+    - type: animation
+      show: subtitle
+      text: <yellow>has won. Congratulations!
+      to: everyone
+      in: typewriter
+      after: 700ms
+      stay: 3s
+    enabled: false

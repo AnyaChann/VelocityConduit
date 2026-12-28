@@ -35,8 +35,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * M38a checks: what a fresh install gets. M40a: /showcase and nothing else, so that a new server's lists are its own; the
- * example written in the comments of each default file works when it is copied. M41: /showcase is a little show, one
+ * M38a checks: what a fresh install gets. A handful of examples of what only this plugin does: commands that are switched
+ * on and seen by nobody but who types them, and triggers that are switched off. Each of them loads without a warning when
+ * it is switched on, and so does the one in the comments of the commands file. M41: /showcase is a little show, one
  * animation at every place a text can have. Nothing that ships switched on can reach another player;
  * every command type, action type and core event is in a default file, a bundled preset or the Wiki's worked examples, or is
  * listed here with the reason why not; no preset suggests a name the default files already use; config.yaml has the switch
@@ -70,8 +71,8 @@ public final class M38aDefaultsCheck {
       Set<String> triggerNames = names(triggers);
 
       System.out.println("-- the default files");
-      check(commandNames.equals(Set.of("showcase")) && triggerNames.isEmpty(), "a new server has /showcase, and no trigger " + commandNames + " " + triggerNames);
-      check(enabled(commands).equals(List.of("showcase")), "only /showcase is switched on " + enabled(commands));
+      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "network", "celebrate")) && triggerNames.size() == 9, "a new server has six commands and nine triggers to look at " + commandNames + " " + triggerNames);
+      check(enabled(commands).size() == 5 && !enabled(commands).contains("celebrate") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the one for everyone and the triggers are not " + enabled(commands) + " " + enabled(triggers));
       List<String> reaching = new ArrayList<>();
       for (String name : enabled(commands)) {
          Map<String, Object> body = plain(commands.getSection(name));
@@ -82,8 +83,9 @@ public final class M38aDefaultsCheck {
          if (!inside.isEmpty()) reaching.add(name + " " + inside);
       }
       check(reaching.isEmpty(), "nothing that is switched on can reach another player, run a command or change anything " + reaching);
-      example("commands", "lobby");
-      example("triggers", "welcome");
+      example("lobby");
+      switchedOn("commands");
+      switchedOn("triggers");
       show(commands);
 
       System.out.println("-- everything is shown somewhere");
@@ -139,18 +141,26 @@ public final class M38aDefaultsCheck {
       System.exit(failed == 0 ? 0 : 1);
    }
 
-   /** The example in the comments of a default file, put where the comment says: it loads, switched on and without a warning. */
-   private static void example(String kind, String name) throws Exception {
-      String file = new String(bytes("/default-" + kind + ".yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+   /** The command in the comments of the default file, put where the comment says: it loads, switched on and without a warning. */
+   private static void example(String name) throws Exception {
+      String file = new String(bytes("/default-commands.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
       Matcher shown = Pattern.compile("(?m)(?:^#  .*\\n)+").matcher(file); // the lines that are set in
       boolean found = shown.find();
-      String text = found ? shown.group() : "";
-      String done = kind.equals("commands") ? file + text.replaceAll("(?m)^# ", "") : file.replace("triggers: {}\n", text.replaceAll("(?m)^#   ", ""));
-      Section definitions = DraftDocuments.load(done).getSection(kind);
+      loads("commands", file + (found ? shown.group() : "").replaceAll("(?m)^# ", ""), "the example in the comments of commands/default.yaml works when it is copied");
+      check(found && shown.group().contains(name + ":"), "and it is /" + name);
+   }
+
+   /** Every definition of the file as somebody has it who switches all of them on. */
+   private static void switchedOn(String kind) throws Exception {
+      loads(kind, new String(bytes("/default-" + kind + ".yaml"), StandardCharsets.UTF_8), "all of " + kind + "/default.yaml works when it is switched on");
+   }
+
+   private static void loads(String kind, String text, String what) throws Exception {
+      Section definitions = DraftDocuments.load(text.replace("enabled: false", "enabled: true")).getSection(kind);
       Problems problems = new Problems();
       List<ConfigManager.Source> sources = List.of(new ConfigManager.Source(kind + "/default.yaml", definitions));
       int loaded = kind.equals("commands") ? CommandsManager.parseCommands(sources, problems).commands().size() : TriggerFactory.parse(sources, problems).all().size();
-      check(found && names(definitions).contains(name) && loaded == names(definitions).size() && problems.size() == 0, "the example in " + kind + "/default.yaml works when it is copied: " + names(definitions) + " " + problems.entries());
+      check(loaded == names(definitions).size() && problems.size() == 0, what + ": " + names(definitions) + " " + problems.entries());
    }
 
    /** /showcase plays one animation at each of the four places, all of them together. */
