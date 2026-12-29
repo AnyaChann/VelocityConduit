@@ -277,7 +277,8 @@ exports.look = async function (page, empty, how) {
 
 // How many pixels of two pictures are not the same, by how much at the most (red, green and blue together), and where the first ones are. 0 when all are.
 // soft: a pixel away is the same. On Linux the letters of what has been moved or faded stand a part of a pixel beside where they were, and what lies in the middle between two
-// pixels is rounded to the one or the other. So the mean around each pixel is compared with those of its neighbours. What is missing, or further away, still counts
+// pixels is rounded to the one or the other. So the mean around each pixel is compared with those of its neighbours, and the paler edge of a letter (up to 60 of 765) is let pass,
+// for a page full of text has thousands of them. What is missing, or further away, still counts
 exports.differ = async function (empty, one, other, soft) {
   var got = await empty.evaluate(async function (two) {
     async function load(data) { var image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()), canvas = new OffscreenCanvas(image.width, image.height), ink = canvas.getContext("2d"); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height); }
@@ -300,9 +301,9 @@ exports.differ = async function (empty, one, other, soft) {
         var i = y * wide + x, least = Infinity;
         for (var near of [0, -1, 1, -wide, wide, -wide - 1, -wide + 1, wide - 1, wide + 1]) {
           least = Math.min(least, (Math.abs(one[0][i] - other[0][i + near]) + Math.abs(one[1][i] - other[1][i + near]) + Math.abs(one[2][i] - other[2][i + near])) / 25);
-          if (least <= 30) break;
+          if (least <= 60) break;
         }
-        if (least > 30) { count++; most = Math.max(most, Math.round(least)); if (at.length < 6) at.push([x, y]); }
+        if (least > 60) { count++; most = Math.max(most, Math.round(least)); if (at.length < 6) at.push([x, y]); }
       }
       return { count: count, most: most, at: at };
     }
