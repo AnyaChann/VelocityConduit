@@ -23,15 +23,22 @@ generated from the header every check program opens with: change a header, then 
 `VC_UPDATE_FIXTURES=1` (`ChecksMapCheck` fails while the page is out of date or a program has no header). On Windows the
 suite runs to the end and prints one summary of what failed, instead of stopping at the first failure.
 
+A check must not depend on how fast the computer is. Wait for something to be there instead of for a number of
+milliseconds, and give a limit on time ten times what you measure, or more: CI has been 14 times slower than a desktop
+computer. What cannot do without the clock goes through [tools/check/timed.cjs](tools/check/timed.cjs). How long something
+takes (`soon`) may be too long in one of ten checks, which is printed as `LATE`. What is seen while something moves
+(`glimpse`) is right when nine of ten pictures are, and is looked at again when they are not, printed as `AGAIN`; wrong three
+times in a row is a fault.
+
 CI runs the same suite on every push to `master` and every pull request (`.github/workflows/checks.yml`), as five
 parts side by side, so it takes about as long as the longest part. Beside them it builds the plugin once with JDK 21, as
 the release and JitPack do.
 
 `run.sh` runs the Java checks several at a time (`VC_CHECK_JOBS`, the number of cores by default, at most 8;
 `VC_CHECK_JOBS=1` runs them one by one) and can run only some parts (`VC_STEPS`, a comma list): `java` (the logic
-checks), `runtime` (the runtime checks on both Adventures), `web-browser` (the longest browser check), `web-rest` (the
-other browser checks and jsdom), `web` (both), `velocity-oldest`, `velocity-newest`, `velocity` (both). Without
-`VC_STEPS` it runs everything. For example, while working on Weditor:
+checks), `runtime` (the runtime checks on both Adventures), `web-browser` (the two longest browser checks), `web-rest`
+(the others and jsdom), `web` (both), `velocity-oldest`, `velocity-newest`, `velocity` (both). Without `VC_STEPS` it runs
+everything. For example, while working on Weditor:
 
 ```bash
 VC_STEPS=web tools/check/run.sh

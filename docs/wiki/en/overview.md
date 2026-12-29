@@ -4,17 +4,17 @@ VelocityConduit makes things happen across your whole network: welcomes, restart
 
 Weditor is the built-in web editor of VelocityConduit. It lets an administrator browse, preview and change Commands, Triggers and a few supported `config.yaml` settings from a browser. Everything on these Wiki pages ships inside the plugin, so the Wiki works without Internet access.
 
-## Sign in
+## 1. Sign in
 
 1. In the proxy console or in chat, run `/velocityconduit weditor` (or the shorter `/vc weditor`). It opens through the relay, with no port to open; `/vc weditor mode local` uses a port on this machine instead.
 2. Open the one-time link it prints. A link works once and expires quickly. The first page is the [Overview](editor#overview): what needs attention, how many players are online, and what ran. On a new server it asks what you want to do.
-3. The browser session is short-lived. A clock next to the language picker shows the time left (press **+** beside it to add 15 minutes); when it has ended, paste the new link into the box on the page to continue where you left off.
+3. The browser session is short-lived. A clock in the top bar shows the time left (press it to add 15 minutes); when it has ended, paste the new link into the box on the page to continue where you left off.
 
 If the page cannot be opened or keeps refusing you, run `/velocityconduit weditor check`. [Connecting](connecting) explains expiry, reconnecting, start errors and that check.
 
 > Your session may be read-only. Editing needs the `velocityconduit.editor.edit` permission; browsing only needs the browse permission.
 
-## Edit, review, apply
+## 2. Edit, review, apply
 
 Every normal change follows the same steps:
 
@@ -60,7 +60,7 @@ If you prefer files, both files explain each example in a comment, and the [work
 
 ## Light and dark
 
-Weditor follows your system's light or dark setting. The button beside the language picker switches between **Automatic**, **Light** and **Dark**; a choice you make is remembered in this browser. Message previews keep the dark background of Minecraft chat in both, so colours look as they will in game.
+Weditor follows your system's light or dark setting. The button beside your account switches between **Automatic**, **Light** and **Dark**; a choice you make is remembered in this browser. Message previews keep the dark background of Minecraft chat in both, so colours look as they will in game.
 
 ## Updating, going back, removing
 

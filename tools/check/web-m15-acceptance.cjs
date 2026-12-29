@@ -87,7 +87,7 @@ waitForServer(function () { (async function () {
   check(await visible("#session-clock"), "the countdown is always visible next to the language picker");
   var firstTime = await page.locator("#session-clock-time").innerText();
   check(/^\d+:\d\d$/.test(firstTime) && /^(9|10):/.test(firstTime), "it shows the time left (about 10 minutes)", firstTime);
-  check(await page.evaluate(function () { var c = document.getElementById("session-clock"); var p = document.getElementById("locale-select"); return c.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_PRECEDING; }), "and it sits after the language picker");
+  check(await page.evaluate(function () { var c = document.getElementById("session-clock"); var p = document.getElementById("locale-select"); return c.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING; }), "and it stands before the language picker");
   check(await page.locator("#session-clock").evaluate(function (n) { return n.classList.contains("ok"); }), "it is in its calm state");
   check(await visible("#session-clock-add") && /Add 15 minutes/.test(await page.locator("#session-clock-add").getAttribute("title")), "a + button sits right next to it");
   check(await page.evaluate(function () { var c = document.getElementById("session-clock"); var a = document.getElementById("session-clock-add"); return c.nextElementSibling === a || c.parentNode === a.parentNode && (a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING) !== 0; }), "directly after the clock");
@@ -97,25 +97,56 @@ waitForServer(function () { (async function () {
   var axeClock = await violations("clock");
   check(axeClock.length === 0, "axe: no WCAG A/AA violation with the countdown showing", axeClock.join(" ; "));
 
-  // ---- 1b. on a phone the top bar is two tidy rows: the brand, then language + countdown + account ----
+  // ---- 1b. on a phone the top bar is one row: the brand, then theme, language, countdown and account (M42) ----
   var desktop = page.viewportSize();
   for (var width of [375, 320]) {
     await page.setViewportSize({ width: width, height: 700 });
     await page.waitForTimeout(250);
     var rows = await page.evaluate(function () {
-      function top(sel) { var n = document.querySelector(sel); return n ? Math.round(n.getBoundingClientRect().top) : null; }
+      function middle(sel) { var n = document.querySelector(sel), box = n && n.getBoundingClientRect(); return box ? Math.round(box.top + box.height / 2) : null; }
       var account = document.getElementById("session-account");
-      return { brand: top(".brand"), lang: top(".locale-picker"), clock: top("#session-clock-host"), account: account ? Math.round(account.getBoundingClientRect().top) : null,
+      return { brand: middle(".brand"), lang: middle(".locale-picker"), clock: middle("#session-clock-host"), account: middle("#session-account"), high: document.querySelector(".topbar").offsetHeight,
         scroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, accountVisible: !!account && account.getBoundingClientRect().right <= window.innerWidth };
     });
     check(rows.lang !== null && Math.abs(rows.lang - rows.clock) <= 4 && Math.abs(rows.clock - rows.account) <= 6, "at " + width + " px the language picker, the countdown and the account button share one row", JSON.stringify(rows));
-    check(rows.brand < rows.lang, "at " + width + " px the brand is above them");
+    check(Math.abs(rows.brand - rows.lang) <= 4 && rows.high <= 60, "at " + width + " px the brand is in the same row", JSON.stringify(rows));
     check(!rows.scroll && rows.accountVisible, "at " + width + " px nothing overflows sideways");
     var axePhone = await violations("phone-" + width);
     check(axePhone.length === 0, "axe: no WCAG A/AA violation in the top bar at " + width + " px", axePhone.join(" ; "));
   }
   await page.setViewportSize(desktop);
   await page.waitForTimeout(200);
+
+  // ---- 1c. only what somebody does renews the session: its clock never goes back up by itself, and at its end the page says so ----
+  // The page's time runs fast here: ten minutes take a moment.
+  var idle = await browser.newContext({ viewport: { width: 1280, height: 900 } }), ip = await idle.newPage(), asked = [];
+  ip.on("pageerror", function (e) { errors.push(String(e)); });
+  await ip.clock.install();
+  await ip.goto(base + "/dev-login" + COMMANDS);
+  await ip.waitForSelector("#list li", { timeout: 8000 });
+  await ip.waitForLoadState("networkidle");
+  ip.on("request", function (r) { var u = r.url().replace(base, ""); if (u.indexOf("/api/") === 0) asked.push(u); });
+  async function left() { return await ip.evaluate(function () { var at = /^(\d+):(\d\d)$/.exec(document.getElementById("session-clock-time").textContent); return at[1] * 60 + Number(at[2]); }); }
+  async function push() { await ip.mouse.move(500, 500); await ip.mouse.move(620, 560); await ip.waitForTimeout(300); }
+  await push();
+  await ip.clock.runFor(60000);
+  var alone = await left();
+  check(!asked.length && alone > 520 && alone <= 541, "for a minute after the last move nothing renews the session, and its clock goes down", alone + " s " + asked.join());
+  await push();
+  var renewed = await left();
+  check(asked.length === 1 && asked[0] === "/api/session" && renewed > 590, "somebody does something: that renews it, at once and with one request", renewed + " s " + asked.join());
+  await ip.clock.runFor(60000);
+  for (var nudge = 0; nudge < 6; nudge++) await ip.mouse.move(620 + nudge % 2, 560);
+  await ip.waitForTimeout(300);
+  check(asked.length === 1, "a hand that rests on the mouse does not", asked.join());
+  await ip.clock.runFor(500000);
+  var end = await left();
+  check(asked.length === 1 && end > 0 && end < 45, "and so it goes on to its end", end + " s " + asked.join());
+  await setMode("expire");
+  await ip.clock.runFor(50000);
+  check(await ip.waitForSelector("#gate:not(.hidden) #reconnect-input", { timeout: 6000 }).then(function () { return true; }, function () { return false; }) && asked.slice(1).every(function (u) { return u.indexOf("/api/overview/live") === 0; }),
+    "when the time is over the page shows the sign-in form by itself", asked.join());
+  await idle.close();
 
   // ---- 2. an older server without timing: the feature stays off ----
   await setMode("notiming");
@@ -701,6 +732,15 @@ waitForServer(function () { (async function () {
   check(await visible("#tabs-banner"), "and returns when it signs in again");
   await page.click("#tabs-dismiss");
   check(!(await visible("#tabs-banner")), "Dismiss hides it");
+  // this tab is only looked at for some minutes, and the other one is used: the session is the same, so both clocks go on
+  var both = await page.evaluate(function () {
+    sessionClock.sessionEnd = sessionClock.idleEnd = nowMs() + 60000;
+    noteSessionElsewhere({ left: 500000, limit: Date.now() + 1000 });
+    return Math.round((sessionDeadline().endsAt - nowMs()) / 1000);
+  });
+  check(both === 60, "the clock takes nothing from a tab with another sign-in", String(both));
+  await other.evaluate(function () { lastActivityPingAt = 0; noteHumanActivity(); });
+  check(await page.waitForFunction(function () { return sessionDeadline().endsAt - nowMs() > 500000; }, null, { timeout: 4000 }).then(function () { return true; }, function () { return false; }), "what is done in one tab moves the clock of the other one, too");
   await other.evaluate(function () { tabsSend("here"); });
   await page.waitForTimeout(500);
   check(!(await visible("#tabs-banner")), "a dismissed warning does not come back on the next beat");

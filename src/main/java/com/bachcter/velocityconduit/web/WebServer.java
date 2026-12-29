@@ -212,6 +212,13 @@ public final class WebServer {
       this.proxyVersion = version == null ? "" : version;
    }
 
+   private volatile java.util.function.Supplier<WebLook> look = () -> WebLook.DEFAULTS;
+
+   /** M42: the colours and the motion of the page, as config.yaml has them now. */
+   public void setLook(java.util.function.Supplier<WebLook> look) {
+      this.look = look;
+   }
+
    /** M40a: what the plugin says about itself on the Overview page. */
    public void setOverview(OverviewFacts facts) {
       this.overviewRoutes.facts(facts);
@@ -2327,11 +2334,10 @@ public final class WebServer {
             return;
          }
 
-         byte[] bytes = languagePayload(this.languages.get(), path);
+         byte[] bytes = path.equals("/style.css") ? StyleSheet.bytes() : languagePayload(this.languages.get(), path);
          if (bytes == null) {
             String resource = switch (path) {
                case "/index.html" -> WEB_ROOT + "/index.html";
-               case "/style.css" -> WEB_ROOT + "/style.css";
                // M22: the page script is split into web/js/<name>.js; only a plain lower-case file name is served
                default -> SCRIPT_PATH.matcher(path).matches() ? WEB_ROOT + path : localizedResource(path);
             };
@@ -2348,6 +2354,9 @@ public final class WebServer {
 
                bytes = stream.readAllBytes();
             }
+         }
+         if (path.equals("/index.html")) {
+            bytes = this.look.get().dress(new String(bytes, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
          }
 
          String etag = entityTag(bytes);

@@ -10,11 +10,11 @@ program runs on the server, so any web server can host it. The relay's `/wiki` l
 |---|---|
 | `docs/wiki/index.json`, `docs/wiki/<lang>/*.md` | `wiki/…`, every page in every language |
 | `src/main/resources/lang/*.yml` | `i18n/index.json`, `i18n/<lang>.json` |
-| `src/main/resources/web/js/core.js`, `wiki.js`, `style.css` | copied unchanged: the same renderer and look as Weditor |
-| helpers `wiki.js` uses from other Weditor files | `js/borrowed.js`, taken by name (`BORROWED` in `build.mjs`) |
+| `src/main/resources/web/js/core.js`, `wire-sheet.js`, `brand.js`, `wiki.js`, `style.css` | copied unchanged: the same renderer and look as Weditor |
+| helpers that `wiki.js` and the line use from other Weditor files | `js/borrowed.js`, taken by name (`BORROWED` in `build.mjs`) |
 | `tools/check/fixtures/reference-catalog.json` | `data/reference.json`: the reference pages (types, events, conditions, placeholders) |
 | `tools/check/fixtures/help.json` | `data/help.json`: the step-by-step page |
-| `src/index.html`, `src/public-wiki.js`, `src/_headers` | the page, its shell (language, theme, address) and its security headers |
+| `src/index.html`, `src/public-wiki.js`, `src/_headers` | the page, its shell (language, theme, address, where the line goes) and its security headers |
 
 The two fixtures are exported by `M17ReferenceCheck` from the plugin itself, and the checks fail when they are stale
 (`VC_UPDATE_FIXTURES=1` refreshes them), so the site always describes the code it was built from. The footer names

@@ -14,6 +14,12 @@ function hideColumns(hidden) {
 var CONFIG_FIELD_DEFS = [
   { key: "language.default", label: "configs.field.languageDefault", group: "language", type: "language", help: "configs.field.languageDefaultHelp" },
   { key: "language.follow-client", label: "configs.field.followClient", group: "language", type: "boolean", help: "configs.field.followClientHelp" },
+  { key: "editor.look.colors.normal", label: "configs.field.lookNormal", group: "look", type: "colours", state: "normal", placeholder: "auto", help: "configs.field.lookNormalHelp" },
+  { key: "editor.look.colors.warning", label: "configs.field.lookWarning", group: "look", type: "colours", state: "warning", placeholder: "auto", help: "configs.field.lookWarningHelp" },
+  { key: "editor.look.colors.critical", label: "configs.field.lookCritical", group: "look", type: "colours", state: "critical", placeholder: "auto", help: "configs.field.lookCriticalHelp" },
+  { key: "editor.look.grow-time", label: "configs.field.lookGrowTime", group: "look", type: "growth", placeholder: "2.5s", help: "configs.field.lookGrowTimeHelp" },
+  { key: "editor.look.animations", label: "configs.field.lookAnimations", group: "look", type: "boolean", help: "configs.field.lookAnimationsHelp" },
+  { key: "editor.look.sliding", label: "configs.field.lookSliding", group: "look", type: "boolean", help: "configs.field.lookSlidingHelp" },
   { key: "state.prune-after", label: "configs.field.pruneAfter", group: "state", type: "text", placeholder: "off / 365d", help: "configs.field.pruneAfterHelp" },
   { key: "chain.max-depth", label: "configs.field.maxDepth", group: "chains", type: "number", min: 1, max: 1000, step: 1, help: "configs.field.maxDepthHelp" },
   { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 1, max: 100000, step: 1, help: "configs.field.maxRunsHelp" },
@@ -58,6 +64,7 @@ function showConfigs() {
   api("/api/configs").then(function (snapshot) {
     if (!state.configsOpen) return;
     state.configSnapshot = snapshot;
+    if (snapshot.look) applyLook(snapshot.look); // it may have been changed since this page was opened
     if (!state.configLocalDirty || !state.configValues) {
       state.configValues = Object.assign({}, snapshot.fields || {});
       if (snapshot.draft && Array.isArray(snapshot.draft.changes)) {
@@ -151,7 +158,8 @@ function validateConfigField(field, value) {
     }
     return "";
   }
-  return configText(value) === "" ? t("configs.error.empty") : "";
+  if (configText(value) === "") return t("configs.error.empty");
+  return field.group === "look" && field.type !== "boolean" ? lookProblem(field, value) : "";
 }
 
 function configEditedKeys() {
@@ -326,13 +334,15 @@ function renderConfigField(field, snapshot) {
     input = el("input", props);
   }
 
+  var usable = snapshot.canEdit && supportedScalar, extras = null; // what shows the value besides its text
   function apply(raw) {
     var next = field.type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
     setConfigValue(field.key, next);
+    if (extras) extras(raw);
     updateConfigField(row, field);
     updateConfigBar();
   }
-  if (snapshot.canEdit && supportedScalar) {
+  if (usable) {
     input.addEventListener(input.tagName === "SELECT" ? "change" : "input", function () { apply(input.value); });
   }
 
@@ -344,6 +354,11 @@ function renderConfigField(field, snapshot) {
   }));
   control.appendChild(inputRow);
   control.appendChild(el("p", { class: "config-field-error hidden", id: id + "-error" }));
+
+  if (field.type === "colours" || field.type === "growth") {
+    extras = lookExtras(field, inputRow, control, input, usable, function (text) { input.value = text; apply(text); });
+    extras(input.value);
+  }
 
   var defaultText = defaults[field.key] == null ? "" : String(defaults[field.key]);
   var meta = el("div", { class: "config-meta" }, [
@@ -548,6 +563,7 @@ function renderConfigs() {
   var grid = el("div", { class: "configs-grid" + (reviewing ? " is-reviewing" : "") });
   function fieldsIn(group) { return CONFIG_FIELD_DEFS.filter(function (f) { return f.group === group; }); }
   grid.appendChild(renderConfigGroup(t("configs.group.language"), t("configs.group.languageHelp"), fieldsIn("language"), snapshot));
+  grid.appendChild(renderConfigGroup(t("configs.group.look"), t("configs.group.lookHelp"), fieldsIn("look"), snapshot));
   grid.appendChild(renderConfigGroup(t("configs.group.state"), t("configs.group.stateHelp"), fieldsIn("state"), snapshot));
   grid.appendChild(renderConfigGroup(t("configs.group.chains"), t("configs.group.chainsHelp"), fieldsIn("chains"), snapshot));
   grid.appendChild(renderConfigGroup(t("configs.group.backups"), t("configs.group.backupsHelp"), fieldsIn("backups"), snapshot));
@@ -661,6 +677,7 @@ function applyConfigDraft() {
       return;
     }
     state.configSnapshot = body.snapshot;
+    if (body.snapshot.look) applyLook(body.snapshot.look);
     state.configValues = Object.assign({}, body.snapshot.fields || {});
     state.configDraft = null;
     state.configReview = null;

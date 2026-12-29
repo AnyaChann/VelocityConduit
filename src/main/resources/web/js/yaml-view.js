@@ -66,19 +66,20 @@ function drawYaml(panel, got) {
   panel.appendChild(el("div", { class: "yaml-head" }, [
     el("p", { id: "yaml-hint", class: "yaml-hint", text: hint.join(" ") }),
     el("div", { class: "yaml-tools" }, [
-      got.editable ? withIcon(el("button", { type: "button", id: "yaml-edit", class: "link btn-sm", text: t("ui.yaml.edit"), onclick: function () {
+      got.editable ? withIcon(el("button", { type: "button", id: "yaml-edit", class: "link btn-sm page-tool", text: t("ui.yaml.edit"), onclick: function () {
         yamlTyping = { owner: yamlOwner(), got: got, text: got.yaml };
         drawYamlEditor(panel);
         var area = document.getElementById("yaml-text");
         area.focus({ preventScroll: true });
         area.setSelectionRange(0, 0);
       } }), "pencil") : null,
-      withIcon(el("button", { type: "button", id: "yaml-copy", class: "link btn-sm", text: t("ui.yaml.copy"), onclick: function () {
+      withIcon(el("button", { type: "button", id: "yaml-copy", class: "link btn-sm page-tool", text: t("ui.yaml.copy"), onclick: function () {
         copyText(got.yaml, t("ui.yaml.copied"), t("ui.yaml.copyFailed"));
       } }), "copy")
     ])
   ]));
   panel.appendChild(yamlBox("definition-yaml", got.yaml));
+  drawPageWire(); // the line went with what was here
 }
 
 function yamlOwner() { return state.kind + "/" + state.detail.name; }
@@ -109,6 +110,7 @@ function syncYaml() {
     if (error && error.status === 401) { fail(error); return; }
     panel.textContent = "";
     panel.appendChild(el("p", { class: "muted", text: serverMessage(error && error.body, t("ui.yaml.unreadable")) }));
+    drawPageWire();
   });
 }
 
@@ -263,6 +265,7 @@ function drawYamlEditor(panel) {
     if (error.textContent) mark(0, "");
   });
   draw();
+  drawPageWire();
   syncUnsavedInputMarker(area);
 }
 

@@ -13,7 +13,7 @@ Trên điện thoại hoặc cửa sổ hẹp (tới 820 px), danh sách và tra
 - Nút ở cuối hàng dùng để thu gọn hoặc mở rộng mọi file.
 - Nút nhỏ ở mép danh sách dùng để ẩn danh sách, **Ctrl+B** cũng vậy. Nhấn Ctrl+B lần nữa hoặc nhấp vào dải hẹp còn lại để danh sách hiện ra.
 - Trên mỗi file, nút **+** thêm một lệnh hoặc trigger vào file đó. Menu **⋯** của file dùng để đổi tên, xuất hoặc xoá file, mở các bản sao lưu của nó và lưu cả file thành một mẫu.
-- Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn nó rồi dùng menu **⋯** cạnh công tắc **Bật**. Cả hai việc đều nằm trong bản nháp, và chưa có gì được ghi cho đến khi bạn nhấn **Lưu**. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
+- Để đổi tên hoặc xoá **một định nghĩa**, hãy chọn nó rồi dùng menu **⋮** cạnh công tắc **Bật**. Cả hai việc đều nằm trong bản nháp, và chưa có gì được ghi cho đến khi bạn nhấn **Lưu**. Phần `command:` của một lệnh đổi theo tên mới; những nơi khác nhắc đến tên cũ (ví dụ danh sách `then` của một trigger) bạn cần tự sửa.
 - Nhãn trên mỗi file cho biết file đó từ đâu mà có: **Weditor** (tạo trong trình chỉnh sửa này), **mặc định** (file đi kèm plugin) hoặc **viết tay** (viết bên ngoài trình chỉnh sửa). Cả ba loại đều được sửa theo cùng một cách. Khi đổi tên một file mặc định hoặc viết tay, bạn được hỏi xác nhận trước. Khi xoá, bạn còn phải chạy một lệnh dùng một lần trong console của proxy, và file mặc định đã xoá không được tạo lại.
 - **Trên máy chủ Windows**, file tạo trong trình chỉnh sửa được ghi nhãn **viết tay**, và khi đổi tên hoặc xoá, bạn được hỏi giống như với file viết tay. Trình chỉnh sửa chỉ phân biệt được file của nó với file khác nhờ định danh của file trên ổ đĩa, mà Java không cung cấp thông tin này trên Windows, nên nó chọn cách an toàn. Ngoài ra không có gì khác: file vẫn hoạt động và sửa được như bình thường.
 
@@ -37,7 +37,7 @@ Mẫu là một lệnh, một trigger hoặc cả một nhóm đã dựng sẵn,
 
 ### Lưu thành mẫu
 
-Mọi lệnh và trigger đều có thể trở thành mẫu, dù nằm trong file nào và do ai viết. Chọn **Lưu thành mẫu** trong menu **⋯** của định nghĩa đang mở, hoặc trên hàng của nó trong danh sách. Trong menu **⋯** của một file, mục này lấy mọi thứ trong file đó.
+Mọi lệnh và trigger đều có thể trở thành mẫu, dù nằm trong file nào và do ai viết. Chọn **Lưu thành mẫu** trong menu **⋮** của định nghĩa đang mở, hoặc trên hàng của nó trong danh sách. Trong menu **⋯** của một file, mục này lấy mọi thứ trong file đó.
 
 1. **Tên mẫu**: phải khác các mẫu khác của bạn và các mẫu có sẵn. Chữ hoa, dấu và khoảng trắng không tạo ra khác biệt. Bạn có thể thay một mẫu của chính mình.
 2. **Gồm những gì**: định nghĩa đó và các trigger mà nó khởi động. Hãy bỏ chọn những gì bạn không cần.
@@ -74,13 +74,15 @@ Danh sách dài hơn một tá mục, chẳng hạn người chơi, server hay s
 
 Công tắc **Bật** không chờ bạn lưu: nó có hiệu lực ngay. Công tắc bị từ chối khi có người đang có bản nháp chưa lưu cho cùng file.
 
+Một đường nối chạy từ đồng hồ của phiên tới những gì đang mở, rồi đi tiếp qua các phần và hành động theo đúng thứ tự chúng chạy. Khi định nghĩa đang tắt, ánh sáng của đường dừng ở công tắc.
+
 ### Tuỳ chọn khác
 
-Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần không bắt buộc và còn trống nằm trong khung cuối cùng, **Tuỳ chọn khác**, mỗi phần kèm một dòng cho biết khi nào bạn cần tới nó. Nhấn vào một phần để thêm nó vào trang.
+Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần không bắt buộc và còn trống nằm trong phần cuối cùng, **Tuỳ chọn khác**, mỗi phần kèm một dòng cho biết khi nào bạn cần tới nó. Nhấn vào một phần để thêm nó vào trang.
 
 - Phần đang có nội dung luôn được hiện.
 - Phần bạn đã thêm nhưng để trống sẽ trở lại **Tuỳ chọn khác** trong lần mở định nghĩa sau.
-- **Luôn hiện đủ mọi phần**, ở cuối khung, giữ mọi phần trên trang. Trình duyệt của bạn nhớ lựa chọn này.
+- **Luôn hiện đủ mọi phần**, ở cuối phần đó, giữ mọi phần trên trang. Trình duyệt của bạn nhớ lựa chọn này.
 
 ### YAML
 
@@ -90,7 +92,7 @@ Nút **Sửa** cho bạn gõ thẳng vào đó. **Đưa vào bản nháp** kiể
 
 - Ghi chú và cách trình bày của bạn được giữ nguyên. Phần còn lại của file không bị đụng tới.
 - Chỗ sai được chỉ ra kèm số dòng, và nội dung bạn gõ vẫn còn đó. Thường gặp nhất là đoạn chữ có dấu hai chấm, hoặc bắt đầu bằng ký tự như `%` hay `@`: hãy đặt đoạn chữ đó trong dấu nháy.
-- Giữ dòng đầu (`commands:` hoặc `triggers:`) và tên nằm dưới nó. Muốn đổi tên, hãy dùng menu **⋯**.
+- Giữ dòng đầu (`commands:` hoặc `triggers:`) và tên nằm dưới nó. Muốn đổi tên, hãy dùng menu **⋮**.
 - **Tab** và **Shift+Tab** đẩy dòng vào và ra. **Ctrl+Enter** đưa nội dung vào bản nháp. Muốn rời khỏi ô bằng bàn phím, nhấn **Escape** rồi **Tab**.
 - Định nghĩa có dùng neo của YAML (`&tên`, `*tên`) không có nút **Sửa**: hãy sửa trong file rồi chạy `/vc reload`.
 
@@ -237,9 +239,11 @@ Nút hình quyển sách trên thanh trên cùng, hoặc phím **F1**, mở Wiki
 - **Thu nhỏ** gập cửa sổ lại chỉ còn thanh tiêu đề; **Esc** hoặc nút đóng sẽ đóng nó. Cửa sổ giữ nguyên vị trí, kích thước và trang đang mở trong tab trình duyệt này, kể cả sau khi tải lại trang.
 - **Mở trong thẻ Wiki** hiển thị cùng trang đó ở kích thước đầy đủ. Trên điện thoại, cửa sổ chiếm cả màn hình.
 
+**Trong trang này** liệt kê các mục của trang và đánh dấu phần đang hiện trên màn hình. Khi đủ chỗ, nó nằm cạnh bài viết. Trong cửa sổ này và trên điện thoại, nó là một dòng ở đầu bài ghi mục bạn đang đọc: bấm vào để xem tất cả.
+
 ## Xuất và nhập
 
-Định nghĩa, file hoặc toàn bộ cấu hình có thể chuyển giữa các máy chủ dưới dạng YAML: **Xuất** nằm trong menu **⋯** của mỗi định nghĩa và mỗi file. Phía trên danh sách, nút **Xuất** lấy tất cả thành một gói, còn nút **Nhập** đưa YAML vào. Xem [Xuất và nhập YAML](import-export).
+Định nghĩa, file hoặc toàn bộ cấu hình có thể chuyển giữa các máy chủ dưới dạng YAML: **Xuất** nằm trong menu của mỗi định nghĩa (**⋮**) và mỗi file (**⋯**). Phía trên danh sách, nút **Xuất** lấy tất cả thành một gói, còn nút **Nhập** đưa YAML vào. Xem [Xuất và nhập YAML](import-export).
 
 ## Khôi phục nội dung chưa lưu
 

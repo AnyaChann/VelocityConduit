@@ -14,10 +14,25 @@ Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thi
 | Số lần thử lại của chuỗi | `chain.retries` | 0–100 | 3 |
 | Độ trễ thử lại | `chain.retry-delay` | 100ms–1h | 1s |
 | Số bản sao lưu mỗi file | `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |
+| Màu đường sáng | `editor.look.colors.normal` | `auto`, một màu hoặc hai màu | `auto` |
+| Màu cảnh báo | `editor.look.colors.warning` | `auto`, một màu hoặc hai màu | `auto` |
+| Màu lúc sắp hết giờ | `editor.look.colors.critical` | `auto`, một màu hoặc hai màu | `auto` |
+| Thời gian trang mọc ra | `editor.look.grow-time` | 0s–10s | 2.5s |
+| Chuyển động | `editor.look.animations` | bật hoặc tắt | bật |
+| Hiệu ứng trượt | `editor.look.sliding` | bật hoặc tắt | bật |
 
 Với mỗi thiết lập, Weditor hiển thị mô tả, giá trị hiện tại, giá trị mặc định và phạm vi giá trị được chấp nhận. Nếu một khoá chưa có trong file, plugin vẫn sử dụng giá trị mặc định. Weditor sẽ ghi rõ trường hợp này để bạn không nhầm rằng giá trị mặc định đã được lưu trong file.
 
 Sau khi nâng cấp, mỗi lần khởi động plugin sẽ thêm vào `config.yaml` của bạn các thiết lập mà phiên bản mới mang lại, kèm chú thích, mà không thay đổi giá trị nào của bạn; file cũ được giữ lại trong thẻ Sao lưu. Nhờ vậy, một thiết lập ra đời sau cũng hiển thị ở đây và chỉnh sửa được như các thiết lập khác.
+
+## Giao diện Weditor
+
+- **Màu sắc.** Đường sáng chạy qua trang có một màu cho mỗi trạng thái của đồng hồ phiên: bình thường, cảnh báo trong hai phút cuối, và 30 giây cuối. Hãy chọn màu ở hai ô vuông (hai đầu của đường sáng) hoặc tự viết: `auto` là màu của Weditor, một màu như `#2fb5ea`, hoặc hai màu chuyển dần `#2fb5ea #3ddc84`. Đoạn đường sáng phía trên ô nhập cho thấy kết quả. Nếu một màu khó nhìn trên nền sáng hoặc nền tối, Weditor dùng tông đậm hơn hoặc nhạt hơn của chính màu đó.
+- **Thời gian trang mọc ra.** Sau khi đăng nhập, trang mọc ra từ chữ VelocityConduit. Nút **Xem thử** cho trang bạn đang mở mọc ra đúng trong thời gian vừa viết. `0s` là hiện tất cả ngay. Dù đặt bao lâu, chỉ cần bấm chuột, gõ phím hoặc lăn chuột là cả trang hiện ra.
+- **Chuyển động** tắt: không gì trong Weditor chuyển động. Phần mô phỏng trong game, như **Xem trong game**, vẫn chạy. Máy tính đã đặt giảm chuyển động thì luôn như vậy.
+- **Hiệu ứng trượt** tắt: đường sáng, các vòng tròn và ô tìm kiếm có mặt ngay ở chỗ của chúng.
+
+Các thiết lập này áp dụng cho mọi người mở Weditor trên proxy này. Trong `config.yaml`, màu phải nằm trong dấu ngoặc kép, `normal: "#2fb5ea"`: không có ngoặc thì YAML coi `#` là bắt đầu ghi chú.
 
 ## Cách lưu một thay đổi
 

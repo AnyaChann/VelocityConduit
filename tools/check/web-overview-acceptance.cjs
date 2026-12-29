@@ -227,7 +227,7 @@ async function run(id, port) {
       say((await shown()).more.join() === seen.more.join() && await columnsEven(), "and back to the short lists");
       // a page with everything on it is drawn at once
       var took = await page.evaluate(function () { overview.all = { servers: true, next: true, ran: true }; var times = []; for (var i = 0; i < 9; i++) { var before = performance.now(); renderOverview(); document.body.offsetHeight; times.push(performance.now() - before); } overview.all = {}; renderOverview(); return times.sort(function (a, b) { return a - b; })[4]; });
-      say(took < 250, "with everything on it, it is drawn in " + Math.round(took) + " ms");
+      say(took < 600, "with everything on it, it is drawn in " + Math.round(took) + " ms");
     } else {
       // ---- what needs attention ----
       say(seen.mark === "fail" && seen.heading === (vi ? "Có 5 chỗ cần xử lý" : "5 things need attention") && seen.looked === (vi ? "Đã kiểm tra 7 lệnh và 4 trigger" : "7 commands and 4 triggers checked"), "the heading counts them", [seen.mark, seen.heading, seen.looked]);

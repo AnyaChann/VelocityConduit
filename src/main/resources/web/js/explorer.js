@@ -62,11 +62,18 @@ function explorerActionIcon(name) {
     silent: ["M11 5 6 9H3v6h3l5 4Z", "M22 9l-6 6", "M16 9l6 6"],
     dice: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 8h.01", "M16 8h.01", "M12 12h.01", "M8 16h.01", "M16 16h.01"],
     picture: ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7", "M3 5v14a2 2 0 0 0 2 2h7", "M3 16l5-5 4 4", "M18 15v7", "M15 19l3 3 3-3"],
+    outline: ["M4 6h16", "M8 12h12", "M8 18h12", "M4 11v8"],
     undo: ["M4 9h11a5 5 0 0 1 0 10h-4", "M8 5 4 9l4 4"],
     redo: ["M20 9H9a5 5 0 0 0 0 10h4", "M16 5l4 4-4 4"],
     user: ["M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"],
     check: ["M20 6 9 17l-5-5"],
     book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+    grid: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
+    onion: ["M12 4 3 9l9 5 9-5z", "M3 14.5l9 5 9-5"],
+    many: ["M4 6l1.5 1.5L8 5", "M4 13l1.5 1.5L8 12", "M12 6h8", "M12 13h8", "M12 20h8"],
+    search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"],
+    // where a text stands on the game's screen
+    placeTitle: ["M3 4h18v16H3z", "M7 10.5h10"], placeSubtitle: ["M3 4h18v16H3z", "M8.5 13.5h7"], placeAction: ["M3 4h18v16H3z", "M8 16.5h8"], placeBar: ["M3 4h18v16H3z", "M7 7.5h10"],
     // the top bar's Back button
     back: ["M19 12H5", "M12 19l-7-7 7-7"],
     // the event picker's bar for events the choice locks
@@ -93,13 +100,16 @@ function explorerActionIcon(name) {
   return svg;
 }
 
-// M19b: the disclosure chevron shared by a folder row and a file row; CSS rotates it from the toggle button's own
-// aria-expanded, so this never needs to know or re-render for collapsed vs expanded.
-function explorerCaret() {
-  var caret = el("span", { class: "explorer-caret", "aria-hidden": "true" });
-  caret.appendChild(explorerActionIcon("chevron"));
-  return caret;
+// Takes the rows out of the list, and gives what the next ones are put before: the line beside them stays, and is drawn again only
+// where they are others (shell-wire.js, drawListWire). Whoever puts something in calls that.
+function clearList(list) {
+  var line = list.wire && list.wire.svg;
+  while (list.firstChild && list.firstChild !== line) list.firstChild.remove();
+  return list.firstChild;
 }
+
+// The place of the arrow in the row of a folder or a file: the arrow is a bend of the line that comes to it (shell-wire.js, drawListWire).
+function explorerCaret() { return el("span", { class: "explorer-caret", "aria-hidden": "true" }); }
 
 // M19d: a folder row's icon, drawn from the same registry explorerDefinitionIcon uses for a file row's — replaces
 // the old filled, hard-coded-gold .folder-icon background image (the one icon that wasn't this stroke set).
@@ -288,12 +298,16 @@ function fitListTools() {
 }
 // Where the search opens: from its glass to the end of the row, or over the tools where less room is left than it needs.
 var SEARCH_BESIDE = 165;
-// For style.css: whether the search in this row is open, by the field's focus ("typing") or by its text ("kept").
+// Whether the search in this row is open, by the field's focus ("typing") or by its text ("kept"). The styles and the line of
+// the page (shell-wire.js) go by this.
 function markSearch(head) {
   var input = head && head.querySelector(".list-search input"), typing = !!input && document.activeElement === input;
   if (!input) return;
-  if (typing || input.value) head.setAttribute("data-finding", typing ? "typing" : "kept"); else head.removeAttribute("data-finding");
+  var open = typing || !!input.value, was = head.hasAttribute("data-finding");
+  if (open) head.setAttribute("data-finding", typing ? "typing" : "kept"); else head.removeAttribute("data-finding");
+  if (open !== was) searchWire(head, true);
 }
+function searchWire(head, moving) { if (head.id === "list-head") drawListHead(moving); else drawKindsWire(moving); }
 function placeSearch(head) {
   markSearch(head); // a row that is drawn anew with a search in it
   var glass = head.querySelector(".list-find"), ends = head.querySelector(".list-ends");
@@ -303,10 +317,11 @@ function placeSearch(head) {
   head.classList.add("is-placing"); // a new place is no movement
   head.dataset.search = beside ? "beside" : "over";
   head.style.setProperty("--from", from + "px");
-  head.style.setProperty("--to", (beside ? from : 18) + "px");
+  head.style.setProperty("--to", (beside ? from : (parseFloat(getComputedStyle(head).getPropertyValue("--rows")) || 13) + 5) + "px"); // or over the arrows of the files
   head.style.setProperty("--end", end + "px");
   void head.offsetWidth;
   head.classList.remove("is-placing");
+  if (head.hasAttribute("data-finding")) searchWire(head);
 }
 
 // One switch folds or unfolds every file, whichever is next.
@@ -450,8 +465,7 @@ function renderList(body) {
   if (signature !== null && signature === lastListSignature && !list.querySelector(".skeleton")) return;
   lastListSignature = signature;
   if (openFloatingMenu) openFloatingMenu(); // the row its button is in is about to be replaced
-  var previousScrollTop = list.scrollTop;
-  list.textContent = "";
+  var previousScrollTop = list.scrollTop, line = clearList(list);
   state.listBody = body || state.listBody || { items: state.items, total: state.items.length };
   var total = typeof state.listBody.total === "number" ? state.listBody.total : state.items.length;
   var displayItems = state.items.slice();
@@ -493,10 +507,11 @@ function renderList(body) {
     syncListFold();
     // Without a file there is no row, with its "+", to start from: the way to the first file is here.
     var canStart = state.canEdit && !state.helpOpen;
-    list.appendChild(el("li", { class: "explorer-empty" }, [state.query
+    list.insertBefore(el("li", { class: "explorer-empty" }, [state.query
       ? emptyBox(t("ui.renderList.noMatch", { query: clipQuery(state.query) }), t("ui.list.tryShorter"), clearSearch, t("ui.list.clearSearch"))
       : emptyBox(state.kind === "triggers" ? t("ui.renderList.noTriggersYet") : t("ui.renderList.noCommandsYet"),
-        canStart ? t("ui.list.firstFile") : null, canStart ? openCreateFileDialog : null, t("ui.openCreateFileDialog.createYamlFile"))]));
+        canStart ? t("ui.list.firstFile") : null, canStart ? openCreateFileDialog : null, t("ui.openCreateFileDialog.createYamlFile"))]), line);
+    drawListWire();
     return;
   }
 
@@ -592,7 +607,7 @@ function renderList(body) {
     ]);
     var folderChildren = [toggle];
     var folderRow = el("div", { class: "explorer-folder-row" }, folderChildren);
-    var li = el("li", { class: "explorer-folder" }, [folderRow]);
+    var li = el("li", { class: "explorer-folder", "data-key": key }, [folderRow]);
     parent.appendChild(li);
     if (collapsed) return;
     var children = el("ul", { class: "explorer-children" });
@@ -669,7 +684,7 @@ function renderList(body) {
     }
     if (fileActions.length) rowChildren.push(el("div", { class: "explorer-file-actions" }, fileActions));
     var fileRow = el("div", { class: "explorer-file-row" }, rowChildren);
-    var li = el("li", { class: "explorer-file" }, [fileRow]);
+    var li = el("li", { class: "explorer-file", "data-key": key }, [fileRow]);
     parent.appendChild(li);
     if (collapsed) return;
     var children = el("ul", { class: "explorer-children explorer-definitions" });
@@ -686,9 +701,12 @@ function renderList(body) {
     Object.keys(kindRoot.folders).forEach(function (name) { topFolders.push(kindRoot.folders[name]); });
     Object.keys(kindRoot.files).forEach(function (name) { topFiles.push(kindRoot.files[name]); });
   }
-  topFolders.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (folder) { appendFolder(folder, list); });
-  topFiles.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) { appendFile(file, list); });
+  var rows = document.createDocumentFragment();
+  topFolders.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (folder) { appendFolder(folder, rows); });
+  topFiles.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) { appendFile(file, rows); });
+  list.insertBefore(rows, line);
   list.scrollTop = previousScrollTop;
+  drawListWire();
 }
 
 // The open definition as the list knows it, or the draft when it is new and not in the list yet.
@@ -749,7 +767,7 @@ function listItem(item) {
   var type = str(item.type, "?");
   var button = el("button", {
     type: "button",
-    class: "row" + (state.selected === item.name ? " selected" : ""),
+    class: "row" + (state.selected === item.name ? " selected" : "") + (enabled || hasOverride || item.draftOnly ? "" : " is-idle"),
     dataset: { name: item.name, type: type },
     title: item.name,
     onclick: function () { select(item); }
@@ -769,7 +787,7 @@ function listItem(item) {
     type: "button", class: "link icon-btn row-preset", tabindex: "-1", title: t("ui.presets.saveAs"), "aria-label": t("ui.presets.saveAsName", { name: item.name }),
     onclick: function () { openSavePreset(state.kind, { name: item.name }); }
   }, [explorerActionIcon("preset")]) : null;
-  return el("li", { class: "explorer-definition" }, [button, keep]);
+  return el("li", { class: "explorer-definition" + (keep ? " has-preset" : "") }, [button, keep]);
 }
 
 function markSelected() {
@@ -782,6 +800,7 @@ function markSelected() {
   Array.prototype.forEach.call(document.querySelectorAll("#list .explorer-file-toggle"), function (toggle) {
     toggle.classList.toggle("target-selected", isMarkedTargetFile(toggle.dataset.file, toggle.getAttribute("aria-expanded") === "false"));
   });
+  lightListWire();
   syncListFold(); // the file of the open definition is not folded
   syncDetailScreen();
 }
@@ -826,7 +845,10 @@ function revealInList(name) {
   var listRect = list.getBoundingClientRect();
   var rowRect = row.getBoundingClientRect();
   if (rowRect.top < listRect.top) list.scrollTop -= (listRect.top - rowRect.top) + 8;
-  else if (rowRect.bottom > listRect.bottom) list.scrollTop += (rowRect.bottom - listRect.bottom) + 8;
+  else {
+    var foot = listRect.bottom - (parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0); // the number of definitions stands over the last rows
+    if (rowRect.bottom > foot) list.scrollTop += (rowRect.bottom - foot) + 8;
+  }
   return row;
 }
 

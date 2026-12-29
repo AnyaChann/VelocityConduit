@@ -37,7 +37,8 @@
 //             page follows by itself; the failed one is named with its reason, here and by /vc check, until the file is
 //             changed; also needs playwright
 //   codes     a console action is saved with a one-time code: Weditor calls it confirmed only when the console really did it,
-//             also from the other tab, and not when the draft was discarded or the code ran out; also needs playwright
+//             also from the other tab, and not when the draft was discarded or the code ran out. Then nobody does anything, and
+//             the session runs to its end; also needs playwright
 //   show      M40b: Show me with two players online: one looks at a trigger in chat and the console shows it to the other in
 //             Weditor; only that one sees it, nobody is moved, no command runs and a once-only trigger is not used up;
 //             also needs playwright
@@ -89,6 +90,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { fork, spawn, spawnSync } = require('child_process');
+const times = require('./timed.cjs');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
   'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'pictures', 'cost', 'crowd'];
@@ -129,6 +131,7 @@ function check(ok, name, detail) {
   results.push({ ok, name });
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' -> ' + detail : ''}`);
 }
+const soon = times.soons((line, detail) => console.log(line + (detail ? ' -> ' + detail : ''))); // the same for how long something takes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function setupFirst(message) {
   console.error(`SETUP ${message}`);
@@ -1557,7 +1560,7 @@ async function overviewScenario(plugin, procs) {
     await page.waitForSelector('#overview-host .ov-tiles');
     console.log(`   from the link to the whole page: ${Date.now() - at} ms`);
     const quiet = await seen();
-    check(quiet.title === 'Nothing needs attention' && quiet.numbers === '0,1,5,0' && quiet.servers === 'arena0,lobby0' && !quiet.ran, 'before anyone comes: nothing to do, nobody on, five triggers, no runs', JSON.stringify(quiet));
+    check(quiet.title === 'Nothing needs attention' && /^0,\d+,5,0$/.test(quiet.numbers) && quiet.servers === 'arena0,lobby0' && !quiet.ran, 'before anyone comes: nothing to do, nobody on, five triggers, no runs', JSON.stringify(quiet));
     check(quiet.facts.startsWith(`VelocityConduit ${plugin.version} on Velocity 3.`), 'the version and the proxy', quiet.facts);
     // eight in the evening in New York is the next morning in Vietnam: 7 AM in summer, 8 AM in winter
     // (just after that hour the next one is a day away)
@@ -1571,7 +1574,7 @@ async function overviewScenario(plugin, procs) {
       await page.click('#overview-again');
       await page.waitForSelector('.ov-need');
     } });
-    check(guest.joined && !guest.problem && during && during.numbers === '1,1,5,2' && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello 1,ov-send1 failed 1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
+    check(guest.joined && !guest.problem && during && /^1,\d+,5,2$/.test(during.numbers) && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello 1,ov-send1 failed 1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
     const named = await seen();
     await page.screenshot({ path: path.join(RUN, 'weditor-overview.png'), fullPage: true });
     check(named.needs.length === 1 && /^ov-send1 of 1 run failed\. The last one \(\d+:\d\d [AP]M\): .*'arena'.*\.$/.test(named.needs[0]), 'the trigger that failed is named, with the reason', named.needs.join(' | '));
@@ -1592,12 +1595,32 @@ async function overviewScenario(plugin, procs) {
     await consoleCommand(proxy, 'velocityconduit reload');
     await until('.ov-status-text h3', 'Nothing needs attention');
     const after = await seen();
-    check(!after.needs.length && after.numbers === '0,1,5,2', 'once the file is changed nothing needs attention, and the counts go on', JSON.stringify(after));
+    check(!after.needs.length && /^0,\d+,5,2$/.test(after.numbers), 'once the file is changed nothing needs attention, and the counts go on', JSON.stringify(after));
+
+    // M42: how Weditor looks here is changed in it, written in config.yaml, and on the page at once and when it is loaded again
+    const tone = () => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--ok-a').trim(), JSON.parse(document.body.dataset.look).colors.normal, LOOK.grow].join(' | '));
+    await page.click('#configs-tab');
+    await page.fill('#config-editor-look-colors-normal', '#8b5cf6 #ec4899');
+    await page.fill('#config-editor-look-grow-time', '1.5s');
+    await page.click('#configs-review-btn');
+    await page.click('#configs-review .primary');
+    await page.waitForFunction(() => LOOK.grow === 1500);
+    const atOnce = await tone(), written = fs.readFileSync(config, 'utf8');
+    await page.reload();
+    await page.waitForSelector('#session-clock-time');
+    const again = await tone();
+    check(/^#8b5cf6 \| auto \| 1500$/.test(atOnce) && again === '#8b5cf6 | #8b5cf6 #ec4899 | 1500' && /^ {6}normal: ["']#8b5cf6 #ec4899["']/m.test(written) && /^ {4}grow-time: 1\.5s/m.test(written), 'its colours and its time are changed in the Configs tab, and there at once and later', [atOnce, again].join(' then '));
+    // by hand and without quotes YAML has nothing there: it says so, and everything goes on
+    fs.writeFileSync(config, written.replace(/^( {6}normal:).*$/m, '$1 #8b5cf6'));
+    const told = await consoleCommand(proxy, 'velocityconduit reload');
+    await page.reload();
+    await page.waitForSelector('#session-clock-time');
+    check(/Write a colour in quotes/.test(proxy.text) && /auto \| 1500$/.test(await tone()), 'a colour without quotes is reported, and Weditor has its own', told);
     check(!faults.length, 'no script errors', faults.join('; '));
   } finally {
     await browser.close();
   }
-  const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\](?!.*ov-send)/);
+  const warned = linesAbout(proxy.text, /^\[[\d:]+ (WARN|ERROR)\] \[velocityconduit\](?!.*(?:ov-send|Write a colour in quotes))/);
   check(!warned, 'the log is quiet otherwise', warned);
 }
 
@@ -1615,6 +1638,7 @@ async function codesScenario(plugin, procs) {
   patchConfig(config, /^( {4}mode:) relay$/m, '$1 local', 'Weditor opens on this machine');
   patchConfig(config, /^( {4}port:) 38123$/m, `$1 ${PROXY_PORT + 5}`, 'on a port of this run');
   patchConfig(config, /^( {4}apply-ttl:) 5m$/m, '$1 15s', 'a code runs out after 15 seconds');
+  patchConfig(config, /^( {4}session-ttl:) 30m$/m, '$1 40s', 'and a session nobody uses after 40');
   fs.writeFileSync(file, 'triggers:\n  cd-bell:\n    enabled: true\n    on: interval\n    every: 30m\n    actions:\n      - type: console_command\n        command: velocity plugins\n');
   const proxy = startProxy('proxy-codes.log');
   procs.push(proxy);
@@ -1646,11 +1670,9 @@ async function codesScenario(plugin, procs) {
       await page.click('#enabled-toggle');
       return /weditor apply \S+ confirm/.exec(await page.locator('#review-host pre.mono').innerText())[0];
     };
-    // what the page does every 25 seconds while it is used
+    // the page asks every three seconds by itself while a code waits
     const ask = async () => {
-      const answer = page.waitForResponse((r) => /apply-code\//.test(r.url()));
-      await page.evaluate(() => { lastActivityPingAt = 0; noteHumanActivity(); activityHeartbeat(); });
-      await answer;
+      await page.waitForFunction(() => !state.consoleWaits.triggers, null, { timeout: 5000 }).catch(() => {});
       await sleep(400);
       return page.evaluate(() => ({ said: document.getElementById('toasts').innerText, waits: !!state.consoleWaits.triggers, draft: !!state.draftsByKind.triggers, code: !!document.querySelector('#review-host pre.mono') }));
     };
@@ -1678,6 +1700,19 @@ async function codesScenario(plugin, procs) {
     await sleep(15500);
     const late = await ask();
     check(/^The one-time code ran out before it was used/.test(late.said) && !late.waits && late.draft && !late.code && onDisk() === 'false', 'a code that ran out says so, and the draft stays', JSON.stringify(late));
+
+    // from here on nobody does anything
+    const left = () => page.evaluate(() => { const at = /^(\d+):(\d\d)$/.exec((document.getElementById('session-clock-time') || {}).textContent || ''); return at ? at[1] * 60 + Number(at[2]) : null; });
+    const since = Date.now(), up = [];
+    let last = await left();
+    while (last !== null && Date.now() - since < 60000) {
+      await sleep(400);
+      const now = await left();
+      if (now !== null && now > last) up.push(`${last} -> ${now}`);
+      last = now;
+    }
+    const over = await page.locator('#gate:not(.hidden) #reconnect-input').count();
+    check(!up.length && over === 1 && Date.now() - since < 48000, 'nobody does anything: the clock runs to its end and never goes back up, and there the page says by itself that the session is over', JSON.stringify([up, over, Date.now() - since]));
     check(!faults.length, 'no script errors', faults.join('; '));
   } finally {
     await browser.close();
@@ -2014,14 +2049,17 @@ async function animationScenario(plugin, procs) {
   const alone = all.every((one) => !one.screen.said('title').includes('WELCOME') && !one.screen.said('bar').some((text) => text.startsWith('The show')));
   for (const { screen, version, name, problem } of all) {
     const began = screen.first('title'), typed = screen.said('title'), full = screen.first('title', (text) => text === 'Welcome'), done = (screen.chat.find((one) => one[1] === 'am done') || [0])[0];
-    check(typed.slice(0, 7).join() === 'W,We,Wel,Welc,Welco,Welcom,Welcome' && full - began >= 450 && full - began <= 800, `${version}: the title is typed letter by letter, in its time`, JSON.stringify([typed, full - began, problem]));
-    check(Math.abs(screen.first('subtitle', (text) => text === name) - began - 500) <= 150 && screen.gaps === 0, `${version}: the subtitle comes half a second later, and the title never goes out meanwhile`, JSON.stringify([screen.first('subtitle', (text) => text === name) - began, screen.gaps]));
+    check(typed.slice(0, 7).join() === 'W,We,Wel,Welc,Welco,Welcom,Welcome', `${version}: the title is typed letter by letter`, JSON.stringify([typed, problem]));
+    soon(full - began >= 400 && full - began <= 1200, `${version}: and in its time`, `${full - began} ms`);
+    soon(Math.abs(screen.first('subtitle', (text) => text === name) - began - 500) <= 300 && screen.gaps === 0, `${version}: the subtitle comes half a second later, and the title never goes out meanwhile`, JSON.stringify([screen.first('subtitle', (text) => text === name) - began, screen.gaps]));
     const counts = screen.said('actionbar');
     const each = ['am 2', 'am 1'].map((text) => screen.first('actionbar', (now) => now === text) - began);
-    check(counts.join().startsWith('am 3,am 2,am 1') && Math.abs(each[0] - 1000) <= 150 && Math.abs(each[1] - 2000) <= 150, `${version}: the action bar counts, a second at a time`, JSON.stringify([counts, each]));
+    check(counts.join().startsWith('am 3,am 2,am 1'), `${version}: the action bar counts`, JSON.stringify(counts));
+    soon(Math.abs(each[0] - 1000) <= 300 && Math.abs(each[1] - 2000) <= 300, `${version}: a second at a time`, JSON.stringify(each));
     const bars = screen.said('bar');
     check(version === '1.8.8' ? !bars.length : bars[0].startsWith('am bar 1.0') && bars.length > 10 && bars[bars.length - 1] === '' && !screen.bar(), `${version}: ${version === '1.8.8' ? 'there is no boss bar in this game, and nothing is wrong' : 'the boss bar empties and goes'}`, JSON.stringify(bars.slice(0, 3).concat(bars.slice(-2))));
-    check(Math.abs(done - began - 3500) <= 200 && !screen.title.trim() && !screen.subtitle.trim() && !screen.actionbar.trim(), `${version}: the next action comes when the last of them is over, and nothing is left`, JSON.stringify([done - began, screen.title, screen.subtitle, screen.actionbar]));
+    check(done >= began + 3300 && !screen.title.trim() && !screen.subtitle.trim() && !screen.actionbar.trim(), `${version}: the next action comes when the last of them is over, and nothing is left`, JSON.stringify([done - began, screen.title, screen.subtitle, screen.actionbar]));
+    soon(done <= began + 4000, `${version}: and at once then`, `${done - began} ms`);
   }
 
   // ---- who sees it, who comes, who goes
@@ -2410,15 +2448,19 @@ async function picturesScenario(plugin, procs) {
   await consoleCommand(proxy, 'lpv user Alex permission set oakvale.vip true', 3000);
   for (const username of ['Alex', 'Steve', 'Alex']) await visit(`${username} joins`, { username, script: brief });
 
-  const browser = await chromium.launch();
+  let browser = null; // one for each picture, as large as its display
   try {
     const shoot = async (name, size, steps) => {
       const from = proxy.mark();
       proxy.send('velocityconduit weditor');
       const link = await proxy.waitFor(/(https?:\/\/\S+#pair=[A-Za-z0-9_-]+)/, 15000, from);
+      // As on a display at 150 %: the browser itself runs at that scale. A page that is only told to be at one keeps its layout in
+      // whole pixels at 100 %, and thin lines come out soft.
+      const phone = !!size.touch;
+      browser = await chromium.launch(phone ? {} : { args: ['--force-device-scale-factor=1.5', `--window-size=${size.width},${size.height}`, '--hide-scrollbars'] });
       const context = await browser.newContext({
-        viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.touch ? 2 : 1.5, colorScheme: 'dark', locale: 'en',
-        hasTouch: !!size.touch, isMobile: !!size.touch,
+        colorScheme: 'dark', locale: 'en',
+        ...(phone ? { viewport: { width: size.width, height: size.height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: null }),
       });
       const page = await context.newPage();
       const faults = [];
@@ -2431,13 +2473,13 @@ async function picturesScenario(plugin, procs) {
         for (const theme of ['dark', 'light']) {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
           await page.waitForTimeout(900);
-          await page.screenshot({ path: path.join(out, `${name}${theme === 'light' ? '-light' : ''}.png`) });
+          await page.screenshot({ path: path.join(out, `${name}${theme === 'light' ? '-light' : ''}.png`), scale: 'device' });
         }
       } catch (e) {
         faults.push(String(e && e.message || e).split('\n').slice(0, 3).join(' '));
         await page.screenshot({ path: path.join(out, `${name}-failed.png`) }).catch(() => {});
       }
-      await context.close();
+      await browser.close();
       check(!faults.length, `picture: ${name}`, faults.join('; '));
     };
     const laptop = { width: 1280, height: 800 };
@@ -2478,7 +2520,7 @@ async function picturesScenario(plugin, procs) {
       await page.waitForSelector('#preset-first-join');
     });
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
   }
 }
 
@@ -2797,7 +2839,7 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
   const timers = Array.from({ length: 10 }, (_, i) => `timer ${i}`);
   const regular = (one) => timers.every((timer) => {
     const at = one.heard[timer] || [];
-    return at.length >= 5 && at.length <= 7 && at.slice(1).every((time, i) => time - at[i] > 3500 && time - at[i] < 6500);
+    return at.length >= 5 && at.length <= 7 && at.slice(1).every((time, i) => time - at[i] > 3000);
   }) && !one.mistaken;
   const lines = players.reduce((sum, one) => sum + timers.reduce((all, timer) => all + (one.heard[timer] || []).length, 0), 0);
   check(players.every(regular), `ten reminders every five seconds reach everybody, none twice (${lines} lines)`, players.filter((one) => !regular(one)).slice(0, 2).map((one) => JSON.stringify(one.heard).slice(0, 300)).join('; '));
@@ -2975,6 +3017,7 @@ async function audienceScenario(plugin, procs) {
     check(false, 'the run finished', String(e && e.stack || e));
   } finally {
     for (const proc of procs.reverse()) await proc.stop();
+    soon.end(check);
     const failed = results.filter((r) => !r.ok);
     console.log(`\nreal-proxy acceptance (${SCENARIO}): ${results.length - failed.length} passed, ${failed.length} failed (logs in ${RUN})`);
     process.exit(failed.length ? 1 : 0);

@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.util.DurationParser;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.util.StartupConsole;
 import com.bachcter.velocityconduit.web.WebConfig;
+import com.bachcter.velocityconduit.web.WebLook;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import dev.dejvokep.boostedyaml.settings.dumper.DumperSettings;
@@ -65,6 +66,7 @@ public class ConfigManager {
    private volatile boolean draftJournal;
    private volatile com.bachcter.velocityconduit.integration.IntegrationSettings integrationSettings = com.bachcter.velocityconduit.integration.IntegrationSettings.DEFAULTS;
    private WebConfig webConfig = WebConfig.defaults();
+   private WebLook webLook = WebLook.DEFAULTS;
    /** True while config.yaml cannot be read: every setting is then its built-in default. */
    private volatile boolean configUnreadable;
    // Interface languages: bundled ones plus <data>/lang/*.yml. Read on every reload; a bad file is only a warning.
@@ -292,6 +294,7 @@ public class ConfigManager {
          ? com.bachcter.velocityconduit.integration.IntegrationSettings.DEFAULTS
          : com.bachcter.velocityconduit.integration.IntegrationSettings.parse(newConfig, problems, com.bachcter.velocityconduit.integration.IntegrationManager.configurableIds());
       WebConfig newWebConfig = newConfig == null ? WebConfig.defaults() : WebConfig.parse(newConfig, problems);
+      WebLook newWebLook = newConfig == null ? WebLook.DEFAULTS : WebLook.parse(newConfig, problems);
       File languageDirectory = new File(dataDirectory, com.bachcter.velocityconduit.i18n.LanguageCatalog.FOLDER);
       if (!languageDirectory.exists() && !languageDirectory.mkdirs()) {
          problems.warn(com.bachcter.velocityconduit.i18n.LanguageCatalog.FOLDER + "/", com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.couldCreateLanguageFolder"));
@@ -320,6 +323,7 @@ public class ConfigManager {
       this.draftJournal = newConfig != null && parseDraftJournal(newConfig);
       this.integrationSettings = newIntegrations;
       this.webConfig = newWebConfig;
+      this.webLook = newWebLook;
       this.configUnreadable = newConfig == null;
       this.languages = newLanguages;
       this.languageSettings = newLanguageSettings;
@@ -543,6 +547,11 @@ public class ConfigManager {
 
    public WebConfig getWebConfig() {
       return this.webConfig;
+   }
+
+   /** M42: how Weditor looks here (editor.look). */
+   public WebLook getWebLook() {
+      return this.webLook;
    }
 
    /**

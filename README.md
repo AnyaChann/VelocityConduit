@@ -4,7 +4,7 @@
 
 **Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-**Current version:** `1.12.1` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.13.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
@@ -37,7 +37,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-animation-light.png">
-  <img src="docs/images/weditor-animation.png" alt="The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and examples to choose from">
+  <img src="docs/images/weditor-animation.png" alt="The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and the settings of the chosen one beside it">
 </picture>
 
 ## Is it for you?
@@ -249,7 +249,7 @@ Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.12.1.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.13.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (stable since 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,
@@ -259,7 +259,7 @@ with a tested example plugin in [tools/example-addon](tools/example-addon/).
 
 ## Credits
 
-VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). Version 1.10 (presets, the new default files, five more plugins, the command cooldown and the check-up) was designed and built by **Claude**, who chose the last two; BachCter decided the rest. It is not affiliated with or endorsed by the original author.
+VelocityConduit's original command/trigger vocabulary and plugin concept were inspired by **VelocityCommands** by **Daniel Banks (Dann)** ([website](https://danielbanks.me/)). VelocityConduit is an independent project with its own package namespace, architecture, and codebase, maintained by **BachCter** with development and coding-agent workflow assistance from **Claude (Anthropic)**, **OpenAI Codex**, and **Paperclip** (self-hosted). Version 1.10 (presets, the new default files, five more plugins, the command cooldown and the check-up) was designed and built by **Claude**, who chose the last two; BachCter decided the rest. Version 1.13 (the line that runs through Weditor, the Wiki outline and the roomier animation creator) was built by **Claude** from the ideas and drawings of BachCter. It is not affiliated with or endorsed by the original author.
 Initially, I only used AI for tasks like bug fixes, writing tests, quality assurance, managing the relay and wiki, implementing simple modules, and summarising documentation in the earlier versions. However, after recently using Opus 5.6, I found it to be impressive. I’m considering handing over some more challenging tasks to it.
 ## License
 

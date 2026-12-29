@@ -61,6 +61,17 @@ final class WebSources {
       return all.toString();
    }
 
+   /** The stylesheet as the browser gets it: style.css with every file of web/css that it lists in its place (M42). */
+   static String style() {
+      Matcher line = Pattern.compile("(?m)^@import \"(css/[a-z][a-z0-9-]*\\.css)\";\\n?").matcher(read(WEB.resolve("style.css")));
+      StringBuilder all = new StringBuilder();
+      while (line.find()) {
+         line.appendReplacement(all, Matcher.quoteReplacement(read(WEB.resolve(line.group(1)))));
+      }
+
+      return line.appendTail(all).toString();
+   }
+
    private static String resource(String name) {
       try (InputStream in = WebSources.class.getResourceAsStream(name)) {
          if (in == null) {

@@ -452,7 +452,7 @@ function dryRunSteps(block, level) {
     ]);
     var under = step.after.map(function (outcome) { return dryRunCheckRow(outcome.line.state, dryRunWords(DRY_RUN_OUTCOMES, outcome, block)); });
     var called = under.length ? [el("ul", { class: "dryrun-checks" }, under)] : step.called ? [dryRunChecks(step.called), dryRunSteps(step.called, level + 1)].filter(Boolean) : [];
-    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" + (level >= DRY_RUN_INDENTS ? " is-deep" : "") }, called) : null]);
+    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" + (level >= (isCompactLayout() ? 3 : DRY_RUN_INDENTS) ? " is-deep" : "") }, called) : null]);
   }).filter(Boolean)), block.steps.length);
 }
 
@@ -495,6 +495,7 @@ function renderDryRunResult(result, resp, isCommand, whole) {
     ]),
     el("div", { class: "dryrun-body-lines" }, body.filter(Boolean))
   ]));
+  drawRunWire(result.querySelector(".dryrun-body-lines"));
   // the form is long enough to leave its answer below the window, on a phone nearly always
   if (!whole && result.scrollIntoView) result.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
 }

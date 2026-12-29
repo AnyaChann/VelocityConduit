@@ -50,3 +50,4 @@ If you run the plugin on a server, start with the [README](../../README.md) inst
 - [M39: Why would anyone use VelocityConduit?](../M39_WHY_USE_VC_SCOPE.md) — be found, say why, prove the cost, listen to the first outside users. The pages and the cost are done (1.10.1), the rest is postponed.
 - [M40: Easy to start, deep to explore](../M40_EASY_TO_START_SCOPE.md) — a start page, *Show me* in game, text without codes, simple pages with everything one step away, everyday jobs, steady with many players. Done (1.10.2, 1.11.0).
 - [M41: Animations](../M41_ANIMATIONS_SCOPE.md) — text that moves: an action, and a creator with a game screen in Weditor. Done (1.12.0).
+- [M42: One surface, a Wiki outline and a creator with room](../M42_SEAMLESS_UI_SCOPE.md) — Weditor without boxes around everything, *On this page* in the Wiki, more room for making animations.

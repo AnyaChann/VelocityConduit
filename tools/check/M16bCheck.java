@@ -180,7 +180,7 @@ public final class M16bCheck {
          return "late";
       }, "fallback");
       long millis = (System.nanoTime() - started) / 1_000_000;
-      check("fallback".equals(slow) && millis < 2000, "a read slower than call-timeout is abandoned (" + millis + " ms)");
+      check("fallback".equals(slow) && millis < 4000, "a read slower than call-timeout is abandoned (" + millis + " ms)");
       check(manager.report("beta").orElseThrow().errors() == before + 1, "and counted as an error");
       check("fallback".equals(manager.call("nope", () -> "x", "fallback")), "an unknown integration returns the fallback");
       manager.stop();

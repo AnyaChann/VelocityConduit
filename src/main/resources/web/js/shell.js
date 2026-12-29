@@ -132,6 +132,7 @@ function toast(message, level, onLocate, group, targetId) {
     node.appendChild(locate);
   }
   node.addEventListener("click", function () { dismissToast(node); });
+  if (window.syncDockLift) syncDockLift(); // above every button at the bottom edge (the public Wiki has none)
   host.appendChild(node);
   while (host.children.length > 5) host.removeChild(host.firstElementChild);
   var ms = Math.max(kind === "error" ? 7000 : 3500, Math.min(kind === "error" ? 10000 : 7000, String(message).length * 45));
@@ -197,10 +198,12 @@ function clearSearch() {
 
 function boot() {
   var match = /(?:^|[#&])pair=([^&]+)/.exec(location.hash || "");
+  setTimeout(function () { if (!growing) growEnd(); }, GROW_PATIENCE); // only the name is seen until the session is known, but not for longer than that
   if (!match) { loadSession(); return; }
   var token;
   try { token = decodeURIComponent(match[1]); }
   catch (e) { gateT("gate.malformed"); return; }
+  growSeed();
   redeem(token);
 }
 
@@ -209,6 +212,7 @@ function redeemToken(token, kind) {
   var payload = kind === "code" ? { shortCode: token } : { pairingToken: token };
   return api("/api/session/redeem", { method: "POST", body: payload }).then(function (body) {
     state.csrf = body.csrfToken;
+    state.signedInNow = true;
     if (history.replaceState) history.replaceState(null, "", location.pathname);
     return body;
   });
@@ -251,7 +255,7 @@ function loadSession() {
     gateRetryAttempt = 0;
     cancelGateRetry();
     scheduleSessionWarning();
-    lastHumanActivityAt = Date.now();
+    lastActivityPingAt = Date.now(); // the session has just been renewed
     state.consoleWaits = { commands: null, triggers: null };
     // M36: both drafts first, then the one of the kind on screen as the session reports it
     if (body.drafts && typeof body.drafts === "object") {
@@ -340,6 +344,8 @@ function loadSession() {
     bringDialogsBack();
     saveWorkspace();
     pollRestoreEdit(0);
+    if (state.signedInNow) growPage(); else growEnd();
+    state.signedInNow = false;
   }).catch(function (error) {
     if (error && error.status === 401) gateT("gate.expired");
     else if (error && error.kind === "network") gateT("gate.unreachable", loadSession);
@@ -388,6 +394,7 @@ function restoreReviewOrPendingApply() {
 }
 
 function gate(message, retry, title, key) {
+  growEnd();
   // Text typed a moment ago may not have been written yet; the gate must never be the reason it is lost.
   captureRecoveryNow();
   // From here on nobody is signed in on this page: it sends no more pings (their answer would clear a link being typed),
@@ -669,8 +676,9 @@ function loadList() {
   // Use a larger first page for ordinary servers and transparently fetch any remaining pages for large catalogs.
   var listRequest = listPath + (query ? "&" : "?") + "pageSize=200";
   if (!state.items.length && !state.files.length) {
-    list.textContent = "";
-    for (var i = 0; i < 5; i++) list.appendChild(el("li", { class: "skeleton row-skeleton", "aria-hidden": "true" }));
+    var line = clearList(list);
+    for (var i = 0; i < 5; i++) list.insertBefore(el("li", { class: "skeleton row-skeleton", "aria-hidden": "true" }), line);
+    drawListWire(); // nothing hangs from the line until the rows have come
   }
   api(listRequest).then(function (body) {
     if (seq !== state.listSeq) return null;
@@ -716,9 +724,10 @@ function loadList() {
     if (error.status === 401) { fail(error); return; }
     state.items = [];
     state.files = [];
-    list.textContent = "";
+    var line = clearList(list);
     document.getElementById("count").textContent = "";
     if (!error.kind) console.error(error);
-    list.appendChild(el("li", null, [errorBox((error.kind ? error.message : t("ui.loadList.listDataCouldNot")), loadList)]));
+    list.insertBefore(el("li", null, [errorBox((error.kind ? error.message : t("ui.loadList.listDataCouldNot")), loadList)]), line);
+    drawListWire();
   });
 }

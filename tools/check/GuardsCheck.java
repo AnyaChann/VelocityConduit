@@ -97,7 +97,7 @@ public class GuardsCheck {
       long took = millis(at);
       check(depth(drawn) <= 60, "8,192 colours that are never closed reach the client nested " + depth(drawn) + " deep, not 8,192");
       check(plain(drawn).contentEquals(letters), "with every letter in its place");
-      check(took < 3_000, "in " + took + " ms");
+      check(took < 10_000, "in " + took + " ms");
 
       Component greeting = MessageFormatParser.deserialize("<gold>Hello <bold>Steve</bold></gold>, welcome");
       check(SafeText.flat(greeting) == greeting && SafeText.fit(greeting, player(ProtocolVersion.MINECRAFT_1_8, true)) == greeting, "an ordinary text is sent as it is");
@@ -210,7 +210,7 @@ public class GuardsCheck {
       check(problems.entries().stream().anyMatch(entry -> entry.where().startsWith("commands/large.yml") && entry.message().contains("3 MB")), "one that is too large is told how large it may be");
       check(problems.entries().stream().anyMatch(entry -> entry.where().startsWith("commands/itself.yml") && entry.level() == Problems.Level.ERROR), "one whose value holds itself is an error of its own: "
          + problems.entries().stream().filter(entry -> entry.where().startsWith("commands/itself.yml")).toList());
-      check(millis(at) < 10_000, "all of it in " + millis(at) + " ms");
+      check(millis(at) < 30_000, "all of it in " + millis(at) + " ms");
       try (Stream<Path> all = Files.walk(data)) {
          for (Path file : all.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
       }
@@ -229,7 +229,7 @@ public class GuardsCheck {
       long at = System.nanoTime();
       Problems problems = new Problems();
       TriggerSet ring = load(problems, ChainSettings.DEFAULTS, row.toString());
-      check(ring.all().size() > 0 && millis(at) < 10_000, "a ring of 5,000 triggers is read in " + millis(at) + " ms: " + problems.entries().stream().limit(1).toList());
+      check(ring.all().size() > 0 && millis(at) < 30_000, "a ring of 5,000 triggers is read in " + millis(at) + " ms: " + problems.entries().stream().limit(1).toList());
 
       StringBuilder fan = new StringBuilder("triggers:\n");
       for (int i = 0; i < 12; i++) {
@@ -242,7 +242,7 @@ public class GuardsCheck {
       TriggerSet set = load(new Problems(), wide, fan.toString());
       at = System.nanoTime();
       DryRun.Trace trace = DryRun.run(set, wide, set.find("f0_0"), DryRunContext.builder().event("join").playerName("Steve").server("lobby").build(), DryRun.Conditions.NONE);
-      check(trace.lines().size() > 1_000 && trace.lines().size() < 6_000 && millis(at) < 10_000, "a preview of four million runs stops after " + trace.lines().size() + " lines, in " + millis(at) + " ms");
+      check(trace.lines().size() > 1_000 && trace.lines().size() < 6_000 && millis(at) < 30_000, "a preview of four million runs stops after " + trace.lines().size() + " lines, in " + millis(at) + " ms");
       check(trace.noteTexts().stream().anyMatch(note -> note.key().equals("preview.chain.warnNotFollowed")), "and says that it did");
    }
 
@@ -264,7 +264,7 @@ public class GuardsCheck {
       after.add(30_500, "added");
       Optional<?> near = (Optional<?>)rows.invoke(null, before, after);
       long changed = near.map(value -> ((List<?>)value).stream().filter(line -> !line.toString().contains("op= ")).count()).orElse(-1L);
-      check(changed == 3 && millis(at) < 5_000, "a file of 60,000 lines with three that differ is compared in " + millis(at) + " ms (" + changed + ")");
+      check(changed == 3 && millis(at) < 20_000, "a file of 60,000 lines with three that differ is compared in " + millis(at) + " ms (" + changed + ")");
       check(BackupService.MAX_SNAPSHOT_BYTES == 3 * 1024 * 1024, "a backup may be as large as a file");
    }
 

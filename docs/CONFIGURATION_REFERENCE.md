@@ -10,7 +10,7 @@ The data directory `plugins/velocityconduit/` contains:
 
 | Path | Contents |
 |---|---|
-| `config.yaml` | Plugin settings for player-state retention, trigger-chain limits, editor backup retention, and web-editor connection/security. Existing `settings.useLegacyColours` values are tolerated but deprecated and ignored; message format is selected per template. |
+| `config.yaml` | Plugin settings for player-state retention, trigger-chain limits, editor backup retention, how Weditor looks, and web-editor connection/security. Existing `settings.useLegacyColours` values are tolerated but deprecated and ignored; message format is selected per template. |
 | `commands/*.yml` / `*.yaml` | Commands entered by players. Each file is loaded separately; command names must be unique across files |
 | `triggers/*.yml` / `*.yaml` | Triggers: run automatically when an event occurs, without anyone entering a command. Same rules as `commands/` |
 | `.internal/` | Plugin-owned bookkeeping; do not edit it. `state.db` holds the players (who was seen, their `once` / `cooldown` / `max_times` counters and their variables) and what the plugin notes for itself; `state.json` is a copy of the players ([Where players are kept](#where-players-are-kept-m40f)). `native/` holds the database's library for your system |
@@ -915,6 +915,19 @@ M10-specific proxy scenarios and current real-browser acceptance are not documen
 `38123`; on existing installations, edit `editor.web.port` manually because plugin upgrades preserve the current
 `config.yaml`.
 
+### How Weditor looks (`editor.look`, M42)
+
+| Key | Values | Default |
+|---|---|---|
+| `editor.look.colors.normal` | `auto`, one colour `"#2fb5ea"`, or two that run into each other `"#2fb5ea #3ddc84"` | `auto` |
+| `editor.look.colors.warning` | the same, for the last two minutes of a session | `auto` |
+| `editor.look.colors.critical` | the same, for the last 30 seconds | `auto` |
+| `editor.look.grow-time` | how long the page takes to grow after signing in, `0s` to `10s`; `0s` shows it at once | `2.5s` |
+| `editor.look.animations` | `false`: nothing in Weditor moves, as with the system's setting for less motion | `true` |
+| `editor.look.sliding` | `false`: the line, its rings and the search are at once where they belong | `true` |
+
+A colour needs quotes, because `#` begins a comment in YAML. Where it would be hard to see on the light or the dark theme, a darker or lighter tone of it is used there. A value that cannot be read is reported and its default is used; nothing else is affected. These can be edited in the **Configs** tab, which shows them on the page at once; after `/velocityconduit reload` an open page has them when it is loaded again.
+
 `state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
 
 ### Where players are kept (M40f)
@@ -967,7 +980,7 @@ Both move only Commands and Triggers YAML; no new setting and no new permission.
 | | Export | Import |
 |---|---|---|
 | Permission | `velocityconduit.editor` (browse); the chat/console form writes a file and needs `velocityconduit.editor.edit` | `velocityconduit.editor.edit`; privileged content also needs `velocityconduit.editor.privileged` and is applied only with a console code |
-| Weditor | **Export** in the ⋯ menu of a definition (a trigger also with its chain) or of a file; **Export** over the list takes everything as a bundle (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import** over the list: file, pasted YAML or `.zip` |
+| Weditor | **Export** in the menu of a definition (⋮, a trigger also with its chain) or of a file (⋯); **Export** over the list takes everything as a bundle (`.zip` with a `vc-export.yml` manifest and SHA-256 per file) | **Import** over the list: file, pasted YAML or `.zip` |
 | Chat / console | `/velocityconduit editor export definition|file|chain|all …` writes into `plugins/velocityconduit/exports/` (newest 20 kept) | put the file in `plugins/velocityconduit/imports/`, then `editor import <file>`, `show [n]`, `resolve <n> skip|import|replace|rename [name]`, `review`, `confirm <token>`, `cancel` |
 | Reads / writes | stored files only; never changes them | nothing is written before Review and Apply |
 

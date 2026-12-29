@@ -3,7 +3,7 @@
 
 # The version of this file's settings. After an upgrade the plugin adds the new settings here, with their comments,
 # and raises this number; your values are never changed, and a backup is kept in .editor-backups/. Leave it as it is.
-config-version: 3
+config-version: 4
 
 language:
   # Language of the plugin's own chat and console text (the editor, /velocityconduit replies). Bundled: en, vi.
@@ -99,6 +99,25 @@ editor:
     # be reviewed, validated and confirmed, and it is refused if the file changed meanwhile. Entries older than
     # 24 hours are deleted; turning this off deletes all of them.
     journal: false
+
+  look:
+    # How Weditor looks. A reload applies a change; an open page shows it when it is loaded again.
+    colors:
+      # The colour of the line through the page, which follows the session's clock: normal, warning in the last two
+      # minutes, critical in the last 30 seconds. auto: Weditor's own. Or one colour, "#2fb5ea", or two that run into
+      # each other, "#2fb5ea #3ddc84". The quotes are needed: without them YAML takes # for the start of a comment.
+      # Where a colour would be hard to see on the light or on the dark theme, a darker or lighter tone of it is used.
+      normal: auto
+      warning: auto
+      critical: auto
+    # How long the page takes to grow out of the name after signing in (0s-10s, 0s: it is there at once). Nobody has to
+    # wait for it: everything loads meanwhile, and a click, a key or the wheel shows the whole page.
+    grow-time: 2.5s
+    # false: nothing in Weditor moves, as for people whose computer is set to reduce motion. What it shows of the game
+    # (Show me, the animation creator) still does.
+    animations: true
+    # false: the line, its rings and the search are at once where they belong instead of sliding there.
+    sliding: true
 
   web:
     # Visual web editor. enabled permits use but opens nothing at proxy startup; run /velocityconduit weditor to open

@@ -43,7 +43,7 @@ function loadHistory(name, body) {
 }
 
 function historyRefreshButton(name, body) {
-  return withIcon(el("button", { type: "button", id: "history-refresh", class: "link small history-refresh", text: t("ui.history.refresh"),
+  return withIcon(el("button", { type: "button", id: "history-refresh", class: "link btn-sm page-tool history-refresh", text: t("ui.history.refresh"),
     onclick: function () { loadHistory(name, body); } }), "refresh");
 }
 

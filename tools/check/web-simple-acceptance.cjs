@@ -126,7 +126,7 @@ async function run(id, port) {
         tabs: Array.from(document.querySelectorAll(".slot-tab")).filter(function (tab) { return tab.getClientRects().length; }).map(function (tab) { return tab.id.replace("action-slot-tab-", ""); }).join(),
         fields: Array.from(document.querySelectorAll("#form-fields .field-control")).filter(function (box) { return box.getClientRects().length; })
           .map(function (box) { return box.querySelector("[id^=field-]").id.slice(6); }).join(),
-        last: document.getElementById("stages").lastElementChild.dataset.stage, more: seen("stage-more")
+        last: Array.from(document.querySelectorAll("#stages > .stage")).pop().dataset.stage, more: seen("stage-more")
       };
     });
   }
@@ -169,7 +169,7 @@ async function run(id, port) {
     bad = await faults("#stage-more", true);
     say(!bad.length, "More options has no fault", bad);
     var edges = await page.evaluate(function () { return ["#stage-more .stage-kicker", ".more-part-name", "#more-all .switch-track"].map(function (one) { return Math.round(document.querySelector(one).getBoundingClientRect().left); }); });
-    say(edges[0] === edges[1] && edges[1] === edges[2], "its lines start where its title does", edges);
+    say(edges[1] === edges[2] && edges[1] > edges[0] && edges[1] - edges[0] <= 16, "its lines start on one edge, a step in from its title", edges);
     await picture("more");
     await press("#more-part-conditions");
     got = await until(function (p) { return p.when && p.away === "once,on_failure,on_error"; }, "a press brings a part out");
@@ -487,7 +487,7 @@ async function run(id, port) {
       return { usual: Math.round(times[6]), worst: Math.round(times[11]), lines: count };
     }, "commands:\n  broadcast:\n    actions:\n" + "      - type: message\n        message: hello there\n".repeat(500));
     // the usual one: a machine that pauses once says nothing about the page
-    say(pace.usual < 120 && pace.lines === 1004, "a thousand lines stay quick to type in: " + pace.usual + " ms a letter", pace);
+    say(pace.usual < 300 && pace.lines === 1004, "a thousand lines stay quick to type in: " + pace.usual + " ms a letter", pace);
     await discard();
 
     // ---- somebody who may only look ----

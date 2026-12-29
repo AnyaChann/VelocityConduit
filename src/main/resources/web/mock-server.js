@@ -872,6 +872,7 @@ var WIKI_SOURCE = path.join(__dirname, "..", "..", "..", "..", "docs", "wiki");
 var LANG_SOURCE = path.join(__dirname, "..", "lang");
 var LANG_SERVER = process.env.VC_MOCK_LANG_DIR || null;
 var langYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "lang-yaml.cjs"));
+var styleSheet = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "web-style.cjs")).styleSheet;
 function languagePayload(p) {
   if (p === "/i18n/index.json") return JSON.stringify(langYaml.loadLanguages(LANG_SOURCE, LANG_SERVER).index);
   var bundle = /^\/i18n\/([a-z]{2,3}(?:-[a-z0-9]{2,8})?)\.json$/.exec(p);
@@ -1429,6 +1430,9 @@ function api(req, res, url, session, body) {
   return send(res, 404, { message: "Unknown route." });
 }
 
+// config.yaml, editor.look: what WebServer writes on the body of the page. /__mock/look?grow=0&sliding=false&warning=%23f0f sets it.
+var look = { colors: { normal: "auto", warning: "auto", critical: "auto" }, grow: 2500, animations: true, sliding: true };
+
 http.createServer(function (req, res) {
   var url = new URL(req.url, "http://localhost");
   var p = url.pathname;
@@ -1477,6 +1481,14 @@ http.createServer(function (req, res) {
     var happened = p.slice("/__mock/overview/".length);
     return overview.hook(happened) ? send(res, 200, "mock overview: " + happened + "\n") : send(res, 404, "see mock-overview.js\n");
   }
+  if (p === "/__mock/look") {
+    url.searchParams.forEach(function (value, key) {
+      if (look.colors[key]) look.colors[key] = value;
+      else if (key === "grow") look.grow = +value;
+      else if (key === "animations" || key === "sliding") look[key] = value !== "false";
+    });
+    return send(res, 200, JSON.stringify(look) + "\n");
+  }
   if (p.indexOf("/__mock/mode/") === 0) {
     MODE = p.slice("/__mock/mode/".length);
     return send(res, 200, "mock mode: " + MODE + "\n");
@@ -1508,8 +1520,11 @@ http.createServer(function (req, res) {
   if (STATIC[p] || localized) {
     var file = localized || path.join(__dirname, STATIC[p]);
     if (MODE === "nowiki" && p.indexOf("/wiki/") === 0) return send(res, 404, "not found");
-    return fs.readFile(file, function (err, data) {
+    // like StyleSheet.java: the files that style.css lists go out as one
+    var readAsset = p !== "/style.css" ? fs.readFile : function (name, done) { var sheet = null; try { sheet = styleSheet(__dirname); } catch (e) { return done(e); } done(null, sheet); };
+    return readAsset(file, function (err, data) {
       if (err) return send(res, 404, localized ? "not found" : "missing " + STATIC[p]);
+      if (STATIC[p] === "index.html") data = Buffer.from(String(data).replace("<body>", '<body data-look="' + JSON.stringify(look).replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">'));
       var etag = '"' + crypto.createHash("sha256").update(data).digest("hex") + '"';
       var headers = {
         "Content-Type": TYPES[path.extname(file)] || "text/plain",
@@ -1639,10 +1654,13 @@ http.createServer(function (req, res) {
       }
       if (p === "/api/configs" && req.method === "GET") {
         // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
-        var cfg = { "state.prune-after": "off", "chain.max-depth": 100, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true };
+        var cfg = { "state.prune-after": "off", "chain.max-depth": 100, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true,
+          "editor.look.colors.normal": look.colors.normal, "editor.look.colors.warning": look.colors.warning, "editor.look.colors.critical": look.colors.critical,
+          "editor.look.grow-time": look.grow / 1000 + "s", "editor.look.animations": look.animations, "editor.look.sliding": look.sliding };
+        var standard = Object.assign({}, cfg, { "editor.look.colors.normal": "auto", "editor.look.colors.warning": "auto", "editor.look.colors.critical": "auto", "editor.look.grow-time": "2.5s", "editor.look.animations": true, "editor.look.sliding": true });
         var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
         return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor" && !draft, canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: !!draft, hasErrors: false, diagnostics: [],
-          fields: cfg, defaults: cfg, effective: cfg, explicit: all, editable: all, draft: null, web: {},
+          look: look, fields: cfg, defaults: standard, effective: cfg, explicit: all, editable: all, draft: null, web: {},
           integrations: [
             { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },
             { id: MOCK_ADDON.id, name: MOCK_ADDON.name, kind: "addon", state: MOCK_ADDON.state, version: "1.2.0", reason: "Switched off in config.yaml", errors: 0,

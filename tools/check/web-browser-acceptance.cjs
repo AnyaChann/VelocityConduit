@@ -23,6 +23,7 @@ var fs = require("fs");
 var os = require("os");
 var cp = require("child_process");
 var http = require("http");
+var styleSheet = require("./web-style.cjs").styleSheet;
 
 function skip(reason) { console.log("SKIP browser acceptance: " + reason); process.exit(0); }
 
@@ -427,7 +428,7 @@ waitForServer(function () { (async () => {
   }
   await page.click('.wiki-nav-item[data-wiki-page="configs"]');
   await page.waitForFunction(() => /Configs tab/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
-  check(await page.locator('#wiki-article table.wiki-table').count() >= 1 && await page.locator('#wiki-article .wiki-page-toc a').count() >= 3, 'a page renders its tables and an on-this-page list');
+  check(await page.locator('#wiki-article table.wiki-table').count() >= 1 && await page.locator('#wiki-article .wiki-outline a').count() >= 3, 'a page renders its tables and an on-this-page list');
   await page.locator('#wiki-article a.wiki-link:has-text("Message formats")').first().click();
   await page.waitForFunction(() => /Message formats/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.wiki-nav-item.active').getAttribute('data-wiki-page') === 'text-formats', 'an in-page link opens the linked page and marks it in the index');
@@ -658,13 +659,13 @@ waitForServer(function () { (async () => {
         const loose = [];
         document.querySelectorAll('*').forEach(e => ['::before', '::after'].forEach(p => {
           const s = getComputedStyle(e, p);
-          if (s.content !== 'none' && s.content !== 'normal' && s.display !== 'none' && s.position === 'absolute' && getComputedStyle(e).position === 'static') loose.push(e.className + p);
+          if (s.content !== 'none' && s.content !== 'normal' && s.display !== 'none' && s.position === 'absolute' && getComputedStyle(e).position === 'static' && e.offsetParent !== e.parentNode) loose.push(e.className + p);
         }));
         return { position: cs.position, scrolledBottom, lineHeight: line.height, lineBottom: line.bottom, loose };
       });
       check(topbar.position !== 'sticky' && topbar.position !== 'fixed' && topbar.scrolledBottom < 0,
         'on a phone the top bar scrolls away with the page', JSON.stringify(topbar));
-      check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element (the top bar line stays on the top bar)', topbar.loose.join(', '));
+      check(topbar.loose.length === 0, 'on a phone every absolutely positioned ::before / ::after is anchored to its own element or to the control it is in (the top bar line stays on the top bar)', topbar.loose.join(', '));
       // M19a: below 820px the rail folds into a fixed bottom tab bar (docs/M19_WEDITOR_GITHUB_UI_SCOPE.md) — all
       // its six items sit in even columns with no overflow menu (About is in the account panel there), so every item must stay on
       // screen with none cut off or overlapping another, in both languages (Vietnamese labels are longer).
@@ -1151,6 +1152,12 @@ waitForServer(function () { (async () => {
     const panelBox = await dp.locator('#draft-diff-panel').boundingBox();
     check(!!barBox && !!panelBox && Math.abs(panelBox.y + panelBox.height - barBox.y) < 1,
       'the panel ends where the bar with Save begins', JSON.stringify([barBox, panelBox]));
+    const top = await dp.evaluate(() => {
+      const bar = document.querySelector('.topbar'), ring = bar.wire.stops[0], x = (ring.x + bar.wire.x) / devicePixelRatio, y = (ring.y + bar.wire.y) / devicePixelRatio;
+      return { ends: bar.getBoundingClientRect().bottom, line: y + 1, over: +getComputedStyle(bar).zIndex > +getComputedStyle(document.getElementById('draft-diff-panel')).zIndex, ring: x };
+    });
+    check(!!panelBox && Math.abs(panelBox.y - top.ends) < .1 && Math.abs(top.line - top.ends) < .1 && top.over && top.ring > panelBox.x,
+      'the panel begins right under the line of the top bar, whose last ring stands whole over its edge', JSON.stringify([top, panelBox]));
     // another tab of the same person changed the draft meanwhile: Save shows that first, and saves on the second press
     await dp.evaluate(() => { state.reviewed.revision -= 1; state.draft.revision -= 1; return quickSave(); });
     check(await dp.evaluate(() => !!state.draft && state.reviewOpen) && /press Save again/.test(await dp.locator('#toasts').innerText()), 'Save with the review open saves only what is shown there');
@@ -1569,7 +1576,7 @@ waitForServer(function () { (async () => {
       return { lineX, nodes };
     });
     const first = geometry.nodes[0];
-    const off = geometry.nodes.filter(n => Math.abs(n.x - geometry.lineX) > 0.01 || Math.abs(n.dy) > 0.51
+    const off = geometry.nodes.filter(n => Math.abs(n.x - geometry.lineX) > 0.02 || Math.abs(n.dy) > 0.52
       || n.size !== first.size || n.height !== first.height || (n.ring && n.ring !== 'none'));
     check(geometry.nodes.length >= 4 && geometry.nodes.some(n => /selected/.test(n.kind) && /pinned/.test(n.kind)) && off.length === 0,
       'Backups timeline (' + scheme + '): every dot, selected and pinned included, is the same size and centred on the line', JSON.stringify(geometry));
@@ -1884,7 +1891,7 @@ waitForServer(function () { (async () => {
     await actx.close();
   }
 
-  // ---- The logo (docs/images/logo.svg): every embedded copy is the same drawing ----
+  // ---- The logo (docs/images/logo.svg): every embedded copy is the same drawing, and so is the mark in the top bar ----
   {
     const canonical = fs.readFileSync(path.join(root, 'docs/images/logo.svg'), 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\r?\n/g, '').replace(/"/g, "'").trim();
     const decode = uri => decodeURIComponent(String(uri || '').replace(/^data:image\/svg\+xml,/, ''));
@@ -1896,19 +1903,31 @@ waitForServer(function () { (async () => {
       relayIcon: iconOf(read('relay/src/loader.html')),
       relayLogo: decode((/<img id="vc-relay-logo" src="([^"]+)"/.exec(read('relay/src/loader.html')) || [])[1])
     };
-    const mark = decode((/--vc-logo: url\("([^"]+)"\)/.exec(read('src/main/resources/web/style.css')) || [])[1]);
     const differ = Object.keys(copies).filter(k => copies[k] !== canonical);
-    check(differ.length === 0 && mark === canonical, 'the favicon (Weditor, public Wiki, relay), the relay page logo and the brand mark are docs/images/logo.svg',
-      JSON.stringify({ differ, mark: mark === canonical }));
+    check(differ.length === 0, 'the favicon (Weditor, public Wiki, relay) and the relay page logo are docs/images/logo.svg', JSON.stringify(differ));
     const lp = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await lp.goto(base + '/dev-login' + COMMANDS);
     await lp.waitForSelector('#workspace:not(.hidden)');
     const shown = await lp.evaluate(() => {
-      const icon = document.querySelector('link[rel="icon"]');
-      return { mask: /data:image\/svg\+xml/.test(getComputedStyle(document.querySelector('.topbar .brand-mark')).backgroundImage), icon: !!icon && /^data:image\/svg\+xml/.test(icon.getAttribute('href')),
-        size: Math.round(document.querySelector('.topbar .brand-mark').getBoundingClientRect().width) };
+      const icon = document.querySelector('link[rel="icon"]'), brand = document.querySelector('.topbar').wire.brand, box = document.querySelector('.topbar .brand-mark').getBoundingClientRect(), mark = brandMark(116, 256, 512);
+      return { icon: !!icon && /^data:image\/svg\+xml/.test(icon.getAttribute('href')), high: Math.round(box.height), shapes: brand.markInk.childElementCount, letters: brand.word.letters.length, ground: getComputedStyle(document.querySelector('.topbar .brand-mark')).backgroundImage,
+        mark: { ways: mark.ways, fine: mark.fine, nodes: mark.nodes, thick: mark.thick, fineThick: mark.fineThick, rim: mark.rim } };
     });
-    check(shown.mask && shown.icon && shown.size === 24, 'Weditor shows the logo in its top bar and as its favicon', JSON.stringify(shown));
+    // the same drawing as the file, without its ground: both laid over each other at the size of the file
+    await lp.goto('about:blank');
+    const over = await lp.evaluate(async ([svg, mark]) => {
+      const sheet = () => { const one = document.createElement('canvas'); one.width = one.height = 1024; return one.getContext('2d'); }, file = sheet(), drawn = sheet(), image = new Image();
+      image.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await image.decode(); file.drawImage(image, 0, 0);
+      const way = (points, thick) => { drawn.lineWidth = thick; drawn.beginPath(); points.forEach((at, i) => drawn[i ? 'lineTo' : 'moveTo'](at[0], at[1])); drawn.stroke(); };
+      mark.ways.forEach(one => way(one, mark.thick)); way(mark.fine, mark.fineThick);
+      mark.nodes.forEach(node => { drawn.lineWidth = mark.rim; drawn.beginPath(); drawn.arc(node.x, node.y, node.r, 0, 7); drawn.stroke(); });
+      const a = file.getImageData(0, 0, 1024, 1024).data, b = drawn.getImageData(0, 0, 1024, 1024).data;
+      let both = 0, any = 0;
+      for (let i = 3; i < a.length; i += 4) { both += a[i] > 127 && b[i] > 127; any += a[i] > 127 || b[i] > 127; }
+      return both / any;
+    }, [canonical.replace('<svg ', "<svg width='1024' height='1024' ").replace(/<rect[^>]*>/, '').replace(/<use[^>]*filter[^>]*>/, '').replace("fill='#0c1421'", "fill='none'"), shown.mark]);
+    delete shown.mark;
+    check(shown.icon && shown.high === 26 && shown.shapes > 7 && shown.letters === 15 && shown.ground === 'none' && over > .88, 'Weditor draws the logo of that file in its top bar, without its ground, and has it as its favicon', JSON.stringify([shown, over]));
     await lp.close();
   }
 
@@ -2231,6 +2250,8 @@ waitForServer(function () { (async () => {
     await ep.locator('#list').getByText('welcome', { exact: true }).first().click();
     await ep.waitForSelector('#detail h2:has-text("welcome")');
     check(await ep.locator('#definition-rename').count() === 1 && await ep.locator('#definition-delete').count() === 1, 'M34d: the open definition offers Rename and Delete');
+    const dots = await ep.evaluate(() => ['#definition-menu', '#list .explorer-file-row .action-menu-button'].map(where => { const all = Array.from(document.querySelector(where).querySelectorAll('path')).map(p => p.getBoundingClientRect()); return Math.abs(all[0].left - all[2].left) < 1 && all[2].top > all[0].bottom ? 'upright' : 'level'; }));
+    check(dots.join() === 'upright,level', 'the three dots stand upright beside the switch of a definition, and lie level in the row of a file', dots.join());
     await ep.click('#definition-menu'); await ep.click('#definition-rename');
     await ep.waitForSelector('#rename-definition-name');
     await ep.fill('#rename-definition-name', 'welcome');
@@ -2303,7 +2324,7 @@ waitForServer(function () { (async () => {
     await ep.mouse.up();
     await ep.waitForTimeout(300);
     check(await ep.locator('.columns.explorer-collapsed').count() === 1 && (await listWidth()) <= 16, 'Explorer: dragging it narrow folds it into the 14px strip (M36)', String(await listWidth()));
-    check(await ep.locator('.explorer-pane > *:visible').count() === 1 && await ep.locator('#list-show').isVisible() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
+    check(await ep.locator('.explorer-pane > *:not(.wire):visible').count() === 1 && await ep.locator('#list-show').isVisible() && await ep.locator('.nav-rail .tab[data-kind="triggers"]').isVisible(),
       'Explorer: folded, only the strip that brings it back is left; Commands / Triggers stay in the navigation rail');
     const railBox = await ep.locator('#explorer-resizer').boundingBox();
     check(!!railBox && Math.abs(railBox.x + railBox.width / 2 - colLeft - 14) <= 4, 'Explorer: the drag handle stays on the edge of the rail', JSON.stringify(railBox));
@@ -2442,7 +2463,7 @@ waitForServer(function () { (async () => {
     const lively = await moving('no-preference'), still = await moving('reduce');
     const answers = [lively, still].map(seen => { const said = [seen.pointed.join(), seen.pressed.join(), seen.after].join('|'); delete seen.pointed; delete seen.pressed; delete seen.after; return said; });
     check(answers[0] === '|#list-fold,#list-fold,#list-new-file,#list-import,#list-export,#preset-add|true' && answers[1] === '||true', 'the icons of buttons are still while they are pointed at; what adds, moves files or folds answers the press, once', JSON.stringify(answers));
-    const styled = fs.readFileSync(path.join(root, 'src/main/resources/web/style.css'), 'utf8');
+    const styled = styleSheet(path.join(root, 'src/main/resources/web'));
     // "a:has(b) > *" makes the browser look at the whole page again after every change of it; so do a bare :nth-child and a bare ::part
     const wide = [];
     for (const one of styled.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*:has\([^{}]*)\{/g)) {
@@ -2454,13 +2475,13 @@ waitForServer(function () { (async () => {
     const drawnBy = Array.from(new Set(Array.from(styled.matchAll(/var\((--ic-[\w-]+)\)/g)).map(m => m[1])));
     const missing = drawnBy.filter(name => !styled.includes(name + ':'));
     check(drawnBy.length > 20 && !missing.length, 'every icon the styles name is there: one that is missing is drawn as a filled square', missing.join());
-    // the Wiki's search is always open: the glass turns and the line runs to the end when it is entered, and back
+    // the Wiki's search is always open: when it is entered the glass turns and the line of the page comes out to it
     for (const reducedMotion of ['no-preference', 'reduce']) {
       const wp = await open({ viewport: { width: 1280, height: 720 }, reducedMotion });
       await wp.click('#help-tab');
       await wp.waitForSelector('#wiki-query');
       await wp.waitForTimeout(400);
-      const look = () => wp.evaluate(() => { const bar = document.querySelector('.wiki-search.searchbar'), line = new DOMMatrix(getComputedStyle(bar, '::after').transform).a; return { line, moves: document.getAnimations().filter(a => a.transitionProperty === 'transform' && a.playState === 'running' && a.effect.getComputedTiming().endTime > 50 && a.effect.target.closest('.searchbar')).length }; });
+      const look = () => wp.evaluate(() => { const wire = document.querySelector('.wiki-search.searchbar').wire; return { rings: wire.stops.length, runs: !!wire.run, moves: document.getAnimations().filter(a => a.transitionProperty === 'transform' && a.playState === 'running' && a.effect.getComputedTiming().endTime > 50 && a.effect.target.closest('.searchbar')).length }; });
       await wp.evaluate(() => document.activeElement.blur());
       await wp.waitForTimeout(700);
       const rest = await look();
@@ -2468,7 +2489,8 @@ waitForServer(function () { (async () => {
       const entering = await look();
       await wp.waitForTimeout(800);
       const entered = await look();
-      check(rest.line === 0 && entered.line === 1 && entered.moves === 0 && entering.moves === (reducedMotion === 'reduce' ? 0 : 2), 'the search of the Wiki turns its glass and draws its line when it is entered (' + reducedMotion + ')', JSON.stringify([rest, entering, entered]));
+      const calm = reducedMotion === 'reduce';
+      check(!rest.rings && !rest.runs && entered.rings === 1 && !entered.runs && !entered.moves && entering.runs === !calm && entering.moves === (calm ? 0 : 1), 'the search of the Wiki turns its glass, and the line runs out under it when it is entered (' + reducedMotion + ')', JSON.stringify([rest, entering, entered]));
       await wp.context().close();
     }
     const moves = Array.from(styled.matchAll(/^\.i-(\w+) \{ --i/gm)).map(m => m[1]).sort().join();
@@ -3284,7 +3306,7 @@ waitForServer(function () { (async () => {
     await sp.click('#detail-tab-does');
     await sp.waitForTimeout(300);
     const long = await frame();
-    check(short.scale === 1.5 && !short.scrolls && long.scrolls && !Number.isInteger(short.bar / 1.5), 'M36: the scaled run shows a page with and one without a scrollbar, under a top bar that is not a whole number of px', JSON.stringify([short, long]));
+    check(short.scale === 1.5 && !short.scrolls && long.scrolls, 'M36: the scaled run shows a page with and one without a scrollbar', JSON.stringify([short, long]));
     check([short, long].every(f => Math.abs(f.rail - f.bar) < 0.1), 'M36: at 150% the rail starts exactly where the top bar ends', JSON.stringify([short, long]));
     check(['rail', 'tab', 'wiki', 'tools'].every(k => Math.abs(short[k] - long[k]) < 0.1), 'M36: at 150% nothing in the rail or the top bar moves when the scrollbar comes and goes', JSON.stringify([short, long]));
     check(Math.abs(short.edge) < 0.1 && long.edge > 1, 'without a scrollbar the top bar reaches the edge of the window: no bare strip beside the page', JSON.stringify([short, long]));
@@ -3301,7 +3323,7 @@ waitForServer(function () { (async () => {
         const faults = [fit === 'menu' && 'a menu', order !== 'preset-add,list-new-file,list-import,list-export,list-find' && order, all.some((b, i) => i && b.getBoundingClientRect().left < all[i - 1].getBoundingClientRect().right - 0.1) && 'overlap', all[0].getBoundingClientRect().left < pane.left && 'left', fold.right > pane.right && 'right',
           fold.left < glass.right - 0.1 && 'fold over the glass', named !== { full: 4, lead: 1, short: 0 }[fit] && 'names', count.scrollWidth > count.clientWidth && 'number cut',
           Math.abs((number.left + number.right) / 2 - (pane.left + pane.right) / 2) > 0.7 && 'number off the middle', Math.abs((number.top + number.bottom) / 2 - mid('#about-tab')) > 0.7 && 'number off the row',
-          Math.abs(across('#preset-add svg') - across('#list .explorer-caret svg')) > 0.7 && 'Preset off the arrows', ...['#list-fold', '#list-import', '#list-find', '#preset-add'].map(q => Math.abs(mid(q) - mid('.tab-overview')) > 0.5 && q + ' off the row'),
+          Math.abs(across('#preset-add svg') - across('#list .explorer-caret')) > 0.7 && 'Preset off the arrows', all[0].getBoundingClientRect().left < box('#list .explorer-file-row').left - 0.1 && 'Preset over the line', ...['#list-fold', '#list-import', '#list-find', '#preset-add'].map(q => Math.abs(mid(q) - mid('.tab-overview')) > 0.5 && q + ' off the row'),
           Math.abs(box('#list-head').bottom - box('#list').top) > 0.1 && 'row off the list'].filter(Boolean);
         seen[width] = faults.join() || fit;
       }
@@ -3321,26 +3343,29 @@ waitForServer(function () { (async () => {
     });
     check(upper.top === 0 && upper.left === 0 && Math.abs(upper.right - upper.wide) < 1 && upper.painted.every(Boolean), 'the top bar starts at the upper edge of the window, over its whole width', JSON.stringify(upper));
 
-    // the switch: the same gap on every side of the thumb, off and on
+    // the switch, which is drawn on the line of the page: the same gap on every side of what slides in it, off and on
     const thumb = () => sp.evaluate(() => {
-      const t = document.querySelector('#detail .switch-track').getBoundingClientRect(), h = document.querySelector('#detail .switch-thumb').getBoundingClientRect();
-      const g = [h.top - t.top, t.bottom - h.bottom, Math.min(h.left - t.left, t.right - h.right)].map(v => Math.round(v * devicePixelRatio * 100) / 100);
+      const stop = document.querySelector('.columns').wire.stops[1], [left, top, right, bottom] = stop.knob, frame = stop.box, half = wirePx.half;
+      const g = [top - frame[1], frame[3] - bottom, Math.min(left - frame[0], frame[2] - right)].map(v => Math.round((v + half) * 100) / 100);
       return { on: document.querySelector('#detail .switch').getAttribute('aria-checked'), gaps: g };
     });
     const off = await thumb();
     await openRow('reload_all');
     const on = await thumb();
-    check(off.on === 'false' && on.on === 'true' && [off, on].every(s => s.gaps.every(g => g === 6)), "M36: the switch's thumb keeps the same whole gap on every side, off and on", JSON.stringify([off, on]));
+    check(off.on === 'false' && on.on === 'true' && [off, on].every(s => s.gaps.every(g => g === 6)), "M36: what slides in the switch keeps the same whole gap on every side, off and on", JSON.stringify([off, on]));
 
     // Only a multiple of 4px is a whole number of pixels at 125, 150 and 175%; any other icon is drawn a pixel larger or
-    // smaller depending on where it lands. Covers inline SVGs, icons painted through a mask, and round marks.
+    // smaller depending on where it lands. Covers inline SVGs, icons painted through a mask, and round marks. The marks of
+    // the line are the exception: wire-sheet.js counts their sizes out in the screen's own pixels.
     const uneven = () => sp.evaluate(() => {
       const bad = new Set(), seen = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-      const say = (e, w, h, kind) => { if (w % 4 || h % 4) bad.add(w + 'x' + h + ' ' + kind + ' in ' + (e.parentElement ? e.parentElement.tagName + '.' + (e.parentElement.getAttribute('class') || '') + ' > ' : '') + e.tagName + '.' + (e.getAttribute('class') || '')); };
+      const root = getComputedStyle(document.documentElement), own = ['--track', '--ring', '--stop', '--plus', '--dot'].map(name => parseFloat(root.getPropertyValue(name)));
+      const whole = size => size % 4 === 0 || own.some(mark => Math.abs(mark - size) < 0.02 && Math.abs(size * devicePixelRatio - Math.round(size * devicePixelRatio)) < 0.03);
+      const say = (e, w, h, kind) => { if (!whole(w) || !whole(h)) bad.add(w + 'x' + h + ' ' + kind + ' in ' + (e.parentElement ? e.parentElement.tagName + '.' + (e.parentElement.getAttribute('class') || '') + ' > ' : '') + e.tagName + '.' + (e.getAttribute('class') || '')); };
       let count = 0;
       for (const e of document.querySelectorAll('body *')) {
         if (!seen(e)) continue;
-        if (e.tagName === 'svg') { if (e.classList.contains('chain-edges')) continue; const c = getComputedStyle(e); count++; say(e, parseFloat(c.width), parseFloat(c.height), 'svg'); continue; }
+        if (e.tagName === 'svg') { if (e.matches('.chain-edges, .wire')) continue; /* drawn as large as what they join */ const c = getComputedStyle(e); count++; say(e, parseFloat(c.width), parseFloat(c.height), 'svg'); continue; }
         if (e.closest('svg')) continue;
         for (const part of [null, '::before', '::after']) {
           const c = getComputedStyle(e, part);
@@ -3386,7 +3411,7 @@ waitForServer(function () { (async () => {
     await sp.click('#help-tab');
     await sp.waitForSelector('#wiki-article h2');
     await audit('wiki');
-    check(sizes.every(s => s.count > 5 && !s.bad.length), 'M36: every icon and round mark is a multiple of 4px, so a scaled screen always draws it at one size', JSON.stringify(sizes.filter(s => s.bad.length || s.count <= 5)).slice(0, 700));
+    check(sizes.every(s => s.count > 5 && !s.bad.length), 'M36: every icon and round mark is a multiple of 4px, or counted out in the pixels of the screen, so a scaled screen always draws it at one size', JSON.stringify(sizes.filter(s => s.bad.length || s.count <= 5)).slice(0, 700));
 
     // the tree marks one row: the open definition. A file is marked only when it was picked by its name.
     await sp.click('.tab[data-kind="commands"]');

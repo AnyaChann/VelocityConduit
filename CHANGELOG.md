@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.13.0 — One line through it all (Release, 2026-12-29)
+
+M42. Weditor without boxes in boxes: one surface, and one line that leads from the session's clock to what is open.
+Making an animation has more room, and a long Wiki page says where you are. Only what you see changes: your commands,
+triggers and permissions stay as they are. The one new thing in your files is `editor.look` in `config.yaml`, which the plugin
+adds when it starts. Still an open beta.
+
+**One surface**
+- The parts of a page are headings with a thin line between them, on every page. Fields, dialogs, menus and code keep their
+  borders.
+- The line of the logo runs through Weditor, and all of it comes from one place: the clock of your session. To the left it
+  carries the name and leads to the open page, the open file and what is open in it, and to a search. To the right it goes
+  down from your account, through the switch that turns a command or trigger on and around **Form** or **YAML**, whichever you
+  look at, to the open tab, and on through the parts and actions in the order they run. While a trigger is off, it ends at that
+  switch; turn it on, and the current runs from there. When you choose another view, tab, page, command or trigger, it slides
+  over to that, and from **Form** or **YAML** a new current runs down into what it shows.
+- The line has the colour of the time left. It turns amber two minutes before the session ends and red in the last half
+  minute, and the new colour runs along it from the clock. The clock and the view you look at, which it goes around, glow
+  faintly in the same colour. Who asked their system for less motion sees the colour change at once.
+- After you sign in, the page grows out of the name: the line runs from the V down its branches, and each part is there when
+  the line has come to it. That takes two and a half seconds and keeps nobody waiting: everything loads meanwhile, and a
+  press, a key or the wheel ends it. A page that is loaded again is there at once.
+- The top bar is icons and the clock. A press on the clock adds 15 minutes and sends a light along the line; press as fast as
+  you like. The language is its letters, and your name and what you may do are behind the round picture. On a phone it takes one
+  row instead of two.
+- Messages come at the lower right, above the bar with **Save**, and no longer cover the clock or the switch.
+
+**As you like it**
+- **Configs** has a new group, *How Weditor looks* (`editor.look` in `config.yaml`). Give the line your own colours, one or two
+  for each state of the clock: write them or pick them, and see at once what becomes of them. On the light and on the dark
+  theme each gets the tone that can be seen there.
+- Choose how long the page takes to grow after signing in, from not at all to ten seconds, and try it with one press.
+- Switch off all animations, or only the sliding.
+
+**The Wiki: On this page**
+- A column beside the text lists its headings, smaller ones too, and marks what is on the screen. On a phone and in the
+  floating Wiki it is one line at the top.
+- The line leads to the page you read and to the search, down the edge of the list, in Weditor and in the
+  [public Wiki](https://wiki.2c2tmc.io.vn), which has the new look as well.
+
+**Animations: a creator with room**
+- The game screen has the game's own size on a laptop, and the time goes across the whole window. Draw the time larger, pull
+  a block, or change it with the arrow keys.
+- The examples are a gallery with a search, their groups one press away.
+- The settings are those of one text at a time, and that text is framed on the screen. What holds for all of them, such as
+  who sees it, is one button.
+- Frame by frame: choose several frames and copy, move or remove them together, and see the frame before as a shadow.
+
+**Fixed**
+- Undo in the creator no longer empties the list of frames.
+- On a phone, a test run of a chain of many triggers is no longer squeezed into a narrow column.
+- With a long list, a command or trigger opens several times faster: the page no longer goes through the whole list again
+  after every answer of the plugin.
+- A command or trigger opened from another page is no longer left under the foot of the list.
+- The clock of your session no longer goes back up by itself. For a minute after you last did something, the page kept adding
+  time. Only what you do adds time now, and when the time is over the page says so by itself instead of standing at 0:00. With
+  two tabs open, both clocks show the same.
+- While a command or trigger waits for the console, the page finds out within three seconds what became of it.
+- While Weditor loads, no words show up that change or disappear a moment later.
+- On a phone without a connection, the way back to the list is no longer hidden under the top bar.
+- A page that was scrolled to its very end is back there at once when it is loaded again. On a scaled display that took two
+  seconds. Over a slow connection a scrolled page comes back to its place too, instead of staying at the top.
+
+The owner had the idea of the line, drew where it goes and decided how everything looks; Claude (Anthropic) designed the
+details and built it.
+
 ## 1.12.1 — Examples to start from (Release, 2026-12-28)
 
 A new installation has examples of what VelocityConduit can do again, and Weditor says what really became of a one-time code.

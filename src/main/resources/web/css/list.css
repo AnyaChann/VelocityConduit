@@ -1,0 +1,534 @@
+/* The list of files and definitions, its search and its tools. */
+
+/* A search stands at the top of the list it looks through, and it is flat: a glyph, the words, and the line that divides
+   it from the list. Over the lists and on the Wiki's page it is a stop on the line of the page, which comes to it when it is
+   opened (js/shell-wire.js, drawListHead and drawWikiWire). Elsewhere, in what floats over the page, the line under the words
+   gets dark while the field has the keyboard; that one stays thin and without colour, and does not reach the sides. */
+.searchbar, .select-menu.is-search > .search-field { position: relative; border-bottom: 1px solid var(--line); }
+.searchbar::after, .ps-side > .search-field::after, .select-menu.is-search > .search-field::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 1px;
+  background: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease;
+}
+
+/* config.yaml, editor.look.sliding: false. Only what goes from one place to another is there at once; a colour still fades. */
+:root[data-no-slide] :is(.searchbar, .searchbar *, .list-head, .list-head *, .list-tools, .list-tools *, .wiki-outline-lit, .wiki-outline-ring, .switch-thumb, .stage-chevron),
+:root[data-no-slide] :is(.searchbar, .searchbar *, .list-head, .list-head *)::before, :root[data-no-slide] .searchbar::after { transition-property: color, background-color !important; transition-delay: 0s !important; }
+
+/* The Wiki's is always open. It answers as the lists' sliding one does: the glass turns once, the line runs to the end. */
+.searchbar::after { opacity: 1; transform: scaleX(0); transform-origin: 0 50%; transition: transform .34s cubic-bezier(.3, .3, .1, 1); }
+.searchbar:focus-within::after { transform: none; transition-duration: .5s; }
+.searchbar > .search-field::before { transition: transform .4s cubic-bezier(.3, .3, .1, 1), background-color .2s ease, opacity .2s ease; }
+.searchbar:focus-within > .search-field::before { transform: rotate(1turn); transition-duration: .5s, .2s, .2s; }
+.searchbar { flex: none; height: 48px; padding: 10px 8px 0 14px; background: var(--panel); }
+.searchbar.is-wired { border-bottom-color: transparent; }
+.searchbar.is-wired::after { content: none; }
+.search-field { position: relative; --search-inset: 4px; }
+.search-field::before {
+  content: "";
+  position: absolute;
+  left: var(--search-inset);
+  top: 50%;
+  width: var(--icon);
+  height: var(--icon);
+  margin-top: -8px;
+  opacity: .75;
+  pointer-events: none;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.search-field:has(input:focus)::before { opacity: 1; background: var(--accent-fg); }
+
+/* "Type / to search", until the field has the keyboard or a text; then, and without a keyboard, its own placeholder shows */
+.search-hint { position: absolute; inset: 0 0 0 calc(var(--search-inset) + 26px); display: none; align-items: center; overflow: hidden; color: var(--faint); font-size: 13px; white-space: pre; pointer-events: none; }
+.search-hint kbd { margin: 0 2px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); font: 11px/16px var(--mono); }
+@media (hover: hover), (pointer: fine) {
+  .search-field > input:not(:focus):placeholder-shown ~ .search-hint { display: flex; }
+  .search-field > .has-hint:not(:focus)::placeholder { color: transparent; }
+}
+.search-field input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  width: var(--icon);
+  height: var(--icon);
+  margin: 0 0 0 6px;
+  background: var(--muted);
+  cursor: pointer;
+  -webkit-mask: var(--ic-clear) center / contain no-repeat;
+  mask: var(--ic-clear) center / contain no-repeat;
+}
+.search-field input::-webkit-search-cancel-button:hover { background: var(--text); }
+
+/* The side panes (commands, triggers, backups). Over the list one row: what adds to it and moves its files, then the search,
+   and at the end folding. Under it how much it holds, in the middle; the list fades out behind it.
+   The two stand on the lines of the first and the last entry of the navigation rail beside them. */
+.list-head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  background: var(--panel);
+  --btn: 28px;
+  --edge: 4px;
+  border: solid transparent;
+  border-width: 1px 0;
+  --roll: cubic-bezier(.3, .3, .1, 1);
+  --lead: -14px;
+} /* the line under it is drawn (js/shell-wire.js), and as much is kept above: the words are in the exact middle */
+.explorer-pane > .list-head { --rows: 14px; } /* where the rows of the list begin (.list) */
+.list-tools { display: flex; flex: 1 1 0; align-items: center; min-width: 0; height: 100%; padding: 0 4px 0 var(--rows, 10px); overflow: hidden; }
+.link.list-tool { flex: none; gap: 6px; min-height: 0; height: var(--btn); padding: 0 8px; border-color: transparent; border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.link.list-tool:hover:not(:disabled) { border-color: transparent; background: var(--panel-3); color: var(--text); }
+.list-tool svg { flex: none; width: var(--icon); height: var(--icon); }
+.link.list-tool:is(.is-sign, .list-find) { width: var(--btn); padding: 0; }
+/* The first of them begins with the rows, clear of the line beside these, and its sign stands over the arrows of the files */
+.list-tools > :is(.list-add, .list-add.hidden + .list-tool) { padding-left: 4px; }
+.list-add { color: var(--text); }
+.list-add > svg { color: var(--accent-fg); }
+@media (hover: hover) {
+  :is(.list-head[data-fit="short"] .list-tool, .list-head[data-fit="lead"] .list-tool:not(.list-add)) { width: var(--btn); padding: 0; }
+  .list-head[data-fit="short"] .list-tools > .list-add { width: calc(var(--btn) - 2px); }
+  :is(.list-head[data-fit="short"] .tool-word, .list-head[data-fit="lead"] .list-tool:not(.list-add) .tool-word) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.list-ends { display: flex; flex: none; align-items: center; height: 100%; margin-left: auto; padding: 0 var(--edge) 0 6px; }
+.list-ends .link.icon-btn { width: var(--btn); height: var(--btn); }
+.list-head[data-fit="menu"] .list-tool:not(.list-add, .list-find) { display: none; }
+@media (hover: none) {
+  .list-head { --btn: 36px; --edge: 11px; }
+  .list-head[data-fit="short"] .list-tools { padding-right: 2px; }
+  .list-head[data-fit="short"] .list-tool:not(.list-find) { padding: 0 6px; }
+  .list-head[data-fit="short"] .list-tools > .list-add { padding-left: 8px; }
+  :is(.list-head[data-fit="lead"] .list-tools > .list-tool:not(.list-add), .list-head[data-fit="short"] .list-tools > .list-tool) > svg { display: none; }
+}
+
+/* the list between them keeps a lane for its scrollbar; they keep the same one, so all of it ends on one line */
+@media (min-width: 821px) {
+  .list-ends, .list-foot { overflow: hidden; scrollbar-gutter: stable; scrollbar-width: thin; }
+  .list-foot { scrollbar-gutter: stable both-edges; } /* in the middle of the pane, not of what the lane leaves of it */
+}
+.list-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 68px; padding: 31px 12px 19px; text-align: center; pointer-events: none; }
+.list-foot::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--panel) 28px); }
+.list-foot:has(.list-count:empty) { display: none; }
+.list-count { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; line-height: 18px; }
+
+/* What hides the list: a tab on its edge, half way down the screen, while the pointer is in the list or on the edge */
+.list-edge { display: none; }
+@media (min-width: 821px) {
+  .list-edge { display: block; position: absolute; z-index: 6; top: 0; bottom: 0; left: var(--explorer-w, 310px); width: 0; pointer-events: none; transition: left .18s ease; }
+  .columns.explorer-resizing > .list-edge { transition: none; }
+  .columns.explorer-collapsed > .list-edge { display: none; }
+  .list-hide {
+    position: sticky;
+    top: calc(50vh + (var(--topbar-h, 56px) + var(--banner-h, 0px) - var(--draft-bar-h, 0px)) / 2 - 22px);
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-left: 0;
+    border-radius: 0 8px 8px 0;
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity .14s ease, transform .2s cubic-bezier(.2, .8, .2, 1), color .12s ease, background-color .12s ease;
+  }
+  :is(.explorer-pane:hover, .explorer-resizer:hover) ~ .list-edge > .list-hide, .list-hide:is(:hover, :focus-visible) { opacity: 1; transform: none; pointer-events: auto; }
+  .list-hide:hover { background: var(--panel-3); color: var(--text); }
+}
+@media (min-width: 821px) and (hover: none) {
+  .list-hide { opacity: 1; transform: none; pointer-events: auto; }
+}
+
+/* The search slides out of its glass to the end of the row. The glass is drawn by the field, over its button: pressed, it
+   turns once while the line of the page runs under it to the end, the words follow and the cross comes last. Where the row has no room for
+   it, the glass rolls to the start and each tool it passes gives way. Empty and left alone the search goes back in by itself;
+   with a text in it, it stays. placeSearch (explorer.js) says where: --from the glass, --to where it goes, --end what is kept free.
+   data-finding (markSearch) says that it is open. By :has(input:focus) it would cost every page 8 times the work on a large
+   network: with "any child" behind a :has, each change makes the browser look at all of the page again. */
+.list-search { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.list-search > .search-field { height: 100%; --search-inset: 0px; }
+.list-head[data-search="over"] { --lead: calc(var(--from) - var(--to)); }
+.list-search > .search-field::before { transform: translateX(var(--from, 0px)); transition: transform .4s var(--roll), background-color .14s ease, opacity .14s ease; }
+.list-head:not([data-finding]):has(.list-find:hover) .search-field::before { background: var(--text); opacity: 1; }
+.list-head .list-search > .search-field > input {
+  position: absolute;
+  left: var(--to);
+  right: calc(var(--end) + var(--btn));
+  width: auto;
+  height: 100%;
+  padding: 0 8px .75px 26px;
+  opacity: 0;
+  text-indent: var(--lead);
+  transition: opacity .14s ease, text-indent .4s var(--roll);
+}
+.list-search input::-webkit-search-cancel-button { display: none; }
+.list-end > svg { transform: rotate(-90deg) scale(.4); transition: transform .16s ease; }
+.list-tools > * { --late: .03s; }
+.list-tools > :not(.link) { transition: opacity .18s ease var(--late), transform .26s cubic-bezier(.3, 1.4, .5, 1) var(--late), background-color .14s ease, color .14s ease; }
+.list-tools > :nth-child(2) { --late: .07s; }
+.list-tools > :nth-child(3) { --late: .11s; }
+.list-tools > :nth-child(4) { --late: .15s; }
+.list-head.is-placing input, .list-head.is-placing .search-field::before { transition: none; }
+.list-head[data-finding] .search-field::before { transform: translateX(var(--to)) rotate(-1turn); transition: transform .5s var(--roll), background-color .2s ease; }
+.list-head[data-search="beside"][data-finding] .search-field::before { transform: translateX(var(--to)) rotate(1turn); } /* the way it goes */
+.list-head .list-search > .search-field > input:is(:focus, :not(:placeholder-shown)) { opacity: 1; text-indent: 0; transition: opacity .24s ease .08s, text-indent .45s var(--roll); pointer-events: auto; }
+.list-head[data-finding] .list-end { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .16s ease .22s; }
+.list-head[data-finding] .list-end > svg { transform: none; transition: transform .32s cubic-bezier(.3, 1.5, .5, 1) .22s; }
+.list-head[data-search="over"][data-finding] .list-tools { visibility: hidden; transition: visibility 0s .42s; }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(2) { --late: .12s; }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(3) { --late: .08s; }
+.list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(4) { --late: .04s; }
+.columns {
+  display: grid;
+  grid-template-columns: var(--explorer-w, minmax(260px, 310px)) minmax(0, 1fr);
+  position: relative;
+  gap: 0;
+  align-items: stretch;
+  /* The two panes fill the window under the top bar; the search bar is part of the Explorer pane now. */
+  min-height: calc(100vh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px));
+}
+@supports (height: 100dvh) {
+  .columns { min-height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px)); }
+}
+.columns > * { min-width: 0; }
+
+/* The Explorer pane (search + tree) is a full-height sidebar that stays in view while the Detail pane scrolls, and
+   stops above the draft bar so that bar never covers its last rows. The tree scrolls inside it. */
+.explorer-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  position: sticky;
+  top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px));
+  align-self: start;
+  height: calc(100vh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px));
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+@supports (height: 100dvh) {
+  .explorer-pane { height: calc(100dvh - var(--topbar-h, 56px) - var(--banner-h, 0px) - var(--draft-bar-h, 0px)); }
+}
+
+/* the list: one line down its side turns off into every folder, file and definition, and is lit to the open one. It is drawn on
+   a sheet that moves with the rows (js/shell-wire.js, drawListWire); the arrows of the files are bends of it. */
+.list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px 8px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  isolation: isolate;
+}
+.list ul { list-style: none; margin: 0; padding: 0; }
+.list li { min-width: 0; }
+.explorer-empty { padding: 6px 0; }
+
+/* Fold the list to a slim strip on a wide screen (its menu, Ctrl+B, or dragging it narrow); the strip brings it back.
+   Commands / Triggers stay in the navigation rail beside it. On a narrow screen the list is a screen of its own, so
+   none of this is offered there. */
+.list-show, .explorer-resizer { display: none; }
+@media (min-width: 821px) {
+  .columns { transition: grid-template-columns .18s ease; }
+  .columns.explorer-resizing { transition: none; cursor: col-resize; user-select: none; }
+  .columns.explorer-collapsed { grid-template-columns: 14px minmax(0, 1fr); }
+  .columns.explorer-collapsed .explorer-pane > :not(.list-show) { display: none; }
+  /* the drag handle straddles the Explorer's right edge */
+  .explorer-resizer { display: block; position: absolute; z-index: 5; top: 0; bottom: 0; left: calc(var(--explorer-w, 310px) - 3px); width: 7px; cursor: col-resize; touch-action: none; transition: left .18s ease, background .12s ease; }
+  .columns.explorer-resizing > .explorer-resizer { transition: none; }
+  /* M36: folded, the list is a 14px strip with a grip (three dots) in its middle, as an editor's folded side bar. The
+     whole strip is the button, so a click anywhere on it, Enter or Space brings the list back. */
+  .columns.explorer-collapsed .list-show {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--faint);
+    cursor: pointer;
+  }
+  /* three whole dots in the exact middle (a repeated gradient cut the third one in half, so the grip looked off centre) */
+  .list-show::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--ic-grip) center / contain no-repeat;
+    mask: var(--ic-grip) center / contain no-repeat;
+  }
+  .list-show:hover { background: var(--panel-2); color: var(--text); }
+  .list-show:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); color: var(--text); }
+  /* the strip is the button; the drag handle keeps only the outer edge, so it never covers the dots */
+  .columns.explorer-collapsed > .explorer-resizer { width: 5px; left: calc(14px - 2px); }
+  .explorer-resizer:hover, .explorer-resizer:focus-visible, .columns.explorer-resizing > .explorer-resizer { background: var(--accent-soft); box-shadow: inset -2px 0 0 var(--accent); }
+  .columns.explorer-resizing-snap > .explorer-resizer { background: var(--danger-soft, rgba(255, 90, 90, .18)); box-shadow: inset -2px 0 0 var(--danger, #ff6b6b); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .columns, .explorer-resizer { transition: none; }
+}
+.explorer-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  padding-left: 6px;
+  padding-right: 6px;
+  gap: 6px;
+}
+.explorer-toggle:hover { background: var(--panel-2); }
+
+.explorer-caret { flex: 0 0 14px; height: 14px; } /* the place of the arrow */
+.explorer-icon { display: inline-flex; flex: 0 0 16px; width: 16px; height: 16px; align-items: center; justify-content: center; color: var(--muted); }
+
+/* M19d: the folder row's icon is now explorerActionIcon("folder"), the same stroke-icon mechanism as
+   every other Explorer row icon, replacing the old filled, hard-coded-gold .folder-icon background image. */
+.explorer-icon svg { display: block; width: var(--icon); height: var(--icon); }
+.yaml-icon { background: transparent; }
+.yaml-icon-command { color: var(--accent-fg); }
+.yaml-icon-trigger { color: var(--warn-fg); }
+.explorer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.explorer-label.mono { font-size: 12px; }
+.explorer-count { flex: 0 0 auto; min-width: 18px; text-align: center; color: var(--muted); }
+.explorer-count:not(.badge) { font-size: 11.5px; }
+.explorer-file-row > .explorer-toggle { flex-wrap: wrap; align-content: center; align-items: baseline; row-gap: 0; }
+.explorer-file-row > .explorer-toggle > :is(.explorer-caret, .explorer-icon) { align-self: center; }
+.explorer-folder-row, .explorer-file-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.explorer-folder-row > .explorer-toggle, .explorer-file-row > .explorer-toggle { flex: 1 1 0; width: auto; min-width: 0; }
+.explorer-file-origin {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+.origin-default { color: var(--purple); border-color: rgba(var(--purple-rgb), .35); }
+.origin-editor { color: var(--accent-fg); border-color: rgba(var(--accent-rgb), .35); }
+
+/* File actions take the place of the source tag on hover/focus: plain icons, as large and as far apart as the header's
+   above them and in the same columns, on the highlighted row. The tag keeps their width, so nothing shifts. */
+.explorer-file-actions {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.explorer-file-row:hover .explorer-file-actions, .explorer-file-row:focus-within .explorer-file-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .explorer-file-row { border-radius: var(--radius-sm); }
+  .explorer-file-row > :is(.explorer-toggle, .explorer-file-origin) { align-self: baseline; } /* the file and its tag have different fonts */
+  .explorer-file-row > .explorer-file-origin { box-sizing: border-box; min-width: 50px; margin-right: 2px; text-align: center; }
+}
+.explorer-folder-row > .explorer-icon-button { opacity: .6; }
+.explorer-folder-row:hover > .explorer-icon-button, .explorer-folder-row:focus-within > .explorer-icon-button { opacity: 1; }
+
+/* Definition rows: [state dot] name … type */
+.explorer-definition .row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .12s ease;
+  position: relative;
+  gap: 6px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.explorer-definition .row:hover { background: var(--panel-2); }
+
+/* A file holding one definition is a single row (singleDefinitionRow), with the file name as faint secondary
+   text when it differs from the definition name. */
+.explorer-definition .row.selected { background: var(--accent-soft); box-shadow: none; }
+
+/* min-width was 0, so a long type/state badge next to it could squeeze the name down to almost nothing before
+   either reached its own ellipsis; a floor keeps the name — the thing you're scanning the list for — readable
+   first, so the badges give way to it instead of fighting it for the same shrinking space. */
+.row-name { flex: 1 1 auto; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; }
+.row.is-idle .row-name { color: var(--muted); }
+
+/* M36e: the type in words. It gives way before the name does, and "+1" (more events) stays whole. */
+.explorer-definition .row-type-tag { order: 2; flex: 0 4 auto; display: flex; justify-content: flex-end; gap: 4px; min-width: 40px; max-width: 124px; font-size: 11.5px; line-height: 18px; color: var(--faint); }
+.row-type-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-type-more { flex: none; }
+.explorer-definition .row-state-tag {
+  order: -1;
+  width: var(--dot);
+  height: var(--dot);
+  min-width: 0;
+  padding: 0;
+  border: 1.5px solid var(--off);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 0;
+  line-height: 0;
+  transition: background-color .2s ease, border-color .2s ease;
+  flex: 0 0 var(--dot);
+  margin: 0 calc((14px - var(--dot)) / 2);
+}
+.explorer-definition .row-state-tag.ok { background: var(--ok); border-color: var(--ok); }
+.explorer-definition .row-state-tag.warn { background: var(--warn); border-color: var(--warn); }
+
+/* Skeletons. A list lies on a panel, so its bars are one step away from the panel's colour */
+.skeleton { --bar: var(--panel); --shine: var(--panel-2); background: linear-gradient(90deg, var(--bar) 25%, var(--shine) 50%, var(--bar) 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border-radius: var(--radius-sm); }
+.row-skeleton { height: 30px; margin: 4px 0; list-style: none; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.explorer-icon-button svg { display: block; width: var(--icon); height: var(--icon); }
+
+/* A search is no box: this overrides the form fields' border and padding, and keeps the glyph clear of the words. */
+.search-field > input:is([type="search"], [type="text"]) {
+  width: 100%;
+  padding: 0 30px .75px calc(var(--search-inset) + 26px); /* .75px: without it the words stand a screen pixel lower than the ones beside them */
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.search-field > input:is([type="search"], [type="text"]):focus { box-shadow: none; }
+.search-field > input:is(:focus, :not(:placeholder-shown)) { padding-right: 2px; }
+.select-menu.is-search > .search-field { flex: none; margin: 0 -4px; --search-inset: 12px; }
+.list .state-box { border-radius: 0; }
+@media (hover: none) {
+  .explorer-file-actions { position: static; transform: none; opacity: 1; pointer-events: auto; }
+  .explorer-file-row .explorer-file-origin { display: none; }
+  .explorer-folder-row > .explorer-icon-button { opacity: 1; }
+}
+@media (max-width: 820px) {
+  .columns { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .explorer-pane { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .searchbar { height: 48px; padding: 6px 12px 0; }
+  .list-head { height: 48px; }
+  .explorer-pane > .list-head { --rows: 8px; }
+  .list-foot { position: static; flex: none; height: auto; padding: 7px 12px; }
+  .list-foot::before { content: none; left: 7px; }
+  .list { flex: none; max-height: 46vh; min-height: 120px; padding: 6px 12px 8px; }
+}
+
+/* M36: the Explorer tree on one grid. Every row is 26px; a level is indented by 21px, so a definition's state dot sits
+   under its file's icon and its name lines up with the file name; the line runs through the middle of the parent's arrow. */
+.explorer-toggle, .explorer-definition .row { min-height: 26px; padding-top: 0; padding-bottom: 0; }
+.list ul.explorer-children { margin: 0 0 0 13px; padding: 0 0 0 8px; }
+.explorer-file, .explorer-folder, .explorer-definition { margin: 0; }
+.list > .explorer-file + .explorer-file, .list > .explorer-folder + .explorer-file { margin-top: 2px; }
+@media (max-width: 820px) {
+  .columns.has-open > .explorer-pane,
+  .columns.has-open > .explorer-resizer,
+  .columns:not(.has-open) > .detail {
+    display: none;
+  }
+  .columns:not(.has-open) > .explorer-pane { border-bottom: 0; min-height: calc(100vh - var(--topbar-full-h, 56px) - var(--banner-h, 0px) - var(--nav-bar-h, 0px) - var(--draft-bar-h, 0px)); }
+  /* A list shorter than the screen: its colour goes on to the bottom bar, instead of ending where the rows do. */
+  body:has(#workspace:not(.hidden) .columns:not(.has-open, .hidden))::before { background: var(--panel); }
+  .columns:not(.has-open) .list { max-height: none; overflow: visible; flex: 1 0 auto; padding-bottom: 30px; padding-left: 8px; }
+  .columns:not(.has-open) .list-head { position: sticky; z-index: 2; top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); }
+  @supports (height: 100dvh) {
+    .columns:not(.has-open) > .explorer-pane { min-height: calc(100dvh - var(--topbar-full-h, 56px) - var(--banner-h, 0px) - var(--nav-bar-h, 0px) - var(--draft-bar-h, 0px)); }
+  }
+  .columns:not(.has-open) .list-foot { position: sticky; z-index: 2; bottom: calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px)); margin-top: -26px; padding-top: 33px; }
+  .columns:not(.has-open) .list-foot::before { content: ""; }
+  .columns.has-open > .detail-back {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    position: sticky;
+    top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px));
+    z-index: 6;
+    width: 100%;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 14px 0 16px;
+    border: 0;
+    border-bottom: 1px solid transparent; /* it is drawn, with the line that goes over it (js/shell-wire.js, drawBackWire) */
+    border-radius: 0;
+    background: var(--panel);
+    color: var(--accent);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .columns.has-open > .detail-back:hover .detail-back-label { text-decoration: underline; text-underline-offset: 3px; }
+  .columns.has-open > .detail-back:active { color: var(--text); }
+  .columns.has-open > .detail-back:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+}
+
+/* the top bar scrolls away here, so the bar and the list's header stick to the very top */
+@media (max-width: 720px) {
+  .columns.has-open > .detail-back,
+  .columns:not(.has-open) .list-head {
+    top: var(--banner-h, 0px);
+  }
+}
+
+/* the list: save one definition as a preset, over its type while the pointer is on the row (as the file's own actions) */
+.explorer-definition { position: relative; }
+.explorer-definition .row-preset {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+}
+.explorer-definition:hover .row-preset, .explorer-definition .row-preset:focus-visible { opacity: 1; pointer-events: auto; }
+.explorer-definition.has-preset:hover .row-type-tag { visibility: hidden; }
+.explorer-definition .row-preset:hover { background: var(--panel-3); color: var(--accent-fg); }
+@media (hover: none) {
+  .explorer-definition .row-preset { display: none; }
+  .explorer-definition.has-preset:hover .row-type-tag { visibility: visible; }
+}
+@media (hover: none) { /* a file's row is as tall as the buttons it always shows, also for someone who may only look */
+  .list :is(.explorer-file-row, .explorer-folder-row) { min-height: 34px; }
+}
+.explorer-file-toggle.target-selected { background: var(--accent-soft); box-shadow: none; }

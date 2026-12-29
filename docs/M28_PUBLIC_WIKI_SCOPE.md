@@ -45,7 +45,8 @@ Decisions taken with the owner:
 - **Same renderer.** The build copies `core.js` and `wiki.js` unchanged and takes the few helpers the Wiki borrows from
   other Weditor files (`errorBox`, `toast`, `copyText`, `helpPanel`, …) by name, failing if one is missing. A small
   `public-wiki.js` replaces the editor shell: the language picker, the theme, and the address (`#<page>` or
-  `#<page>/<anchor>`, `?lang=<code>`), so a page can be linked and Back works.
+  `#<page>/<anchor>`, `?lang=<code>`), so a page can be linked and Back works. Since M42 it also says where the line of the
+  page goes: from the name to the open page ([M42](M42_SEAMLESS_UI_SCOPE.md)).
 - **Data, not a server.** `/api/reference` and `/api/help` become `data/reference.json` and `data/help.json`;
   integration states are removed from the catalogue (a public page knows no proxy). Language files become
   `i18n/<code>.json` as Weditor's server sends them.

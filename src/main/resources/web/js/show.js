@@ -213,7 +213,7 @@ function openShow(kind, name, who, got) {
     marks();
     deck.refresh();
   }
-  function go() { if (prefersReducedMotion() || !order.length) deck.seek(play.still); else deck.play(0); }
+  function go() { if (systemReducesMotion() || !order.length) deck.seek(play.still); else deck.play(0); }
   function moved(time) {
     var n = 0;
     while (n < order.length && play.begins[order[n]] <= time) n++;

@@ -4,9 +4,9 @@
 //
 //   node wiki-site/build.mjs [outDir]      (default wiki-site/dist)
 //
-// Weditor's own Wiki renderer (core.js, wiki.js) and style are copied unchanged. The few helpers the Wiki borrows from
-// other Weditor files are taken by name; the build fails when one is missing, so a rename in Weditor cannot silently
-// break the public site.
+// Weditor's own Wiki renderer (core.js, wiki.js), what draws its line and its name (wire-sheet.js, brand.js) and its style
+// (its parts as one file) are copied unchanged. The few helpers the Wiki borrows from other Weditor files are taken by name;
+// the build fails when one is missing, so a rename in Weditor cannot silently break the public site.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -18,6 +18,7 @@ const out = resolve(process.argv[2] || join(here, "dist"));
 const web = join(root, "src", "main", "resources", "web");
 const require = createRequire(import.meta.url);
 const langYaml = require(join(root, "tools", "check", "lang-yaml.cjs"));
+const { styleSheet } = require(join(root, "tools", "check", "web-style.cjs"));
 
 const PAGE_ID = /^[a-z0-9]+(?:-[a-z0-9]+){0,7}$/;
 const LOCALE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/;
@@ -28,8 +29,11 @@ const BORROWED = [
   ["shell.js", ["errorBox", "clipQuery", "toast", "dismissToast"], ["SEARCH_MAX_LENGTH", "SEARCH_ECHO_LENGTH"]],
   ["review.js", ["copyText"], []],
   ["explorer.js", ["explorerActionIcon"], []],
+  ["layout.js", ["prefersReducedMotion", "systemReducesMotion"], []],
   ["dialogs.js", ["helpT", "helpPanel"], ["HELP_INDEX"]],
   ["trigger-settings.js", ["integrationNeedsText"], []],
+  ["shell-wire.js", ["tapWire", "wireBoxOn", "watchWire", "lineSheet", "paintWire", "wireStop", "runWire", "wireCut", "wireRun", "wireLong",
+    "ringWay", "boxWay", "endStop", "wireHair", "hairOn", "drawWikiWire", "paintUnder", "onceAFrame", "watchScale"], ["wireTaps", "RUN_LONGEST", "RUN_FRAME"]],
 ];
 
 function fail(message) {
@@ -56,8 +60,8 @@ function borrowFunction(source, file, name) {
 }
 
 function borrowVar(source, file, name) {
-  const line = source.split(/\r?\n/).find((l) => l.startsWith("var " + name + " ="));
-  if (!line || !line.trim().endsWith(";")) fail(`${file} has no one-line var ${name}: update BORROWED in wiki-site/build.mjs`);
+  const line = source.split(/\r?\n/).find((l) => l.startsWith("var " + name + " =")); // a remark may stand behind it
+  if (!line || !/;(\s*\/\/.*)?$/.test(line)) fail(`${file} has no one-line var ${name}: update BORROWED in wiki-site/build.mjs`);
   return line;
 }
 
@@ -109,9 +113,8 @@ write(join(out, "index.html"), read(join(here, "src", "index.html")).replaceAll(
 write(join(out, "_headers"), read(join(here, "src", "_headers")));
 write(join(out, "js", "public-wiki.js"), read(join(here, "src", "public-wiki.js")));
 write(join(out, "js", "borrowed.js"), borrowed());
-write(join(out, "js", "core.js"), read(join(web, "js", "core.js")));
-write(join(out, "js", "wiki.js"), read(join(web, "js", "wiki.js")));
-write(join(out, "style.css"), read(join(web, "style.css")));
+for (const file of ["core.js", "wire-sheet.js", "brand.js", "wiki.js"]) write(join(out, "js", file), read(join(web, "js", file)));
+write(join(out, "style.css"), styleSheet(web));
 
 // Languages, as Weditor's server sends them (/i18n/index.json, /i18n/<code>.json).
 const languages = langYaml.loadLanguages(join(root, "src", "main", "resources", "lang"), null);

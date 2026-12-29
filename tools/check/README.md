@@ -188,10 +188,14 @@ Not checks: measurements, shared helpers and readers the checks use.
 | `Clicks.java` | Reads a click event the same way on every Adventure the plugin meets: 4.x (Velocity 3.x) and 5.x (Velocity 4.x). | Java only |
 | `example-yaml.cjs` | Development-only reader for example files (tools/check/fixtures/example-*.yaml and the plugin's own default-commands.yaml and default-triggers.yaml), used by the dev mock server to list them. | Node |
 | `lang-yaml.cjs` | Development-only reader for the plugin's language files (src/main/resources/lang/ .yml and the server's lang/ .yml overrides), used by the dev mock server and the Node check harnesses. | Node |
+| `line-pixels.cjs` | The line of the page, pixel by pixel (used by web-line-acceptance.cjs and wiki-site-acceptance.cjs). | Node |
 | `M34bReloadSize.java` | M34b, section 5.3: how long it takes, and how much memory it needs, to read and validate a large configuration. | Java only |
 | `real-proxy-acceptance.cjs` | Real-proxy acceptance: the plugin as built on a real Velocity, with real backends (NanoLimbo) and a bot player (mineflayer). | a real Velocity proxy and the plugin jar (not run by the suite) |
 | `text-tools-runtime.cjs` | The text tools without a browser (optional tool, like web-validation-runtime.cjs): runs js/text-format.js in Node. | Node |
+| `timed.cjs` | Two rules for what depends on how fast the computer is (used by web-line-acceptance.cjs and real-proxy-acceptance.cjs). | Node |
 | `web-animation-acceptance.cjs` | Animation creator browser acceptance (optional tool, like web-show-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
 | `web-layout-snapshot.cjs` | M17a: layout snapshots of Weditor, to prove that a stylesheet change moves nothing it did not mean to move. | Node, playwright with Chromium (not run by the suite) |
+| `web-line-acceptance.cjs` | One surface and one line, browser acceptance (optional tool, like web-show-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
+| `web-style.cjs` | M42: Weditor's stylesheet as the browser gets it. web/style.css lists the files of web/css as @import lines, and the plugin (StyleSheet.java) sends them as one; the mock server, the public Wiki's build and the checks do the same here. | Node |
 | `WebSources.java` | M22: Weditor's page script is split into src/main/resources/web/js/*.js, loaded by index.html in a fixed order. | Java only |
 

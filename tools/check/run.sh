@@ -10,7 +10,7 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
 #     animation-runtime.cjs: what Weditor draws of an animation; M41AnimationCheck holds the plugin to the same (optional: node)
-# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text- and
+# 4c. web-browser-acceptance.cjs, web-line-, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text- and
 #     web-simple-, web-jobs- and web-long-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
@@ -70,8 +70,8 @@ fail() { printf 'FAILED: %s\n' "$1" >&2; exit 1; }
 # Which parts run. By hand: everything. CI runs the parts as parallel jobs (.github/workflows/checks.yml), so the
 # suite takes as long as its longest part. VC_STEPS is a comma list of:
 #   java              step 4, the pure logic checks
-#   web-rest          step 4b (jsdom) and the browser checks of 4c but the longest: M15, M16, relay, public Wiki
-#   web-browser       the longest browser check, web-browser-acceptance.cjs
+#   web-rest          step 4b (jsdom) and the browser checks of 4c but the two longest: M15, M16, relay, public Wiki
+#   web-browser       the two longest browser checks, web-browser-acceptance.cjs and web-line-acceptance.cjs
 #   runtime           steps 5 and 6
 #   velocity-oldest   step 7 on the oldest Velocity
 #   velocity-newest   step 7 on the newest Velocity
@@ -203,6 +203,7 @@ if ! want web-browser && ! want web-rest; then
 elif command -v node >/dev/null 2>&1; then
    if want web-browser; then
       node_check "browser acceptance" "$project/tools/check/web-browser-acceptance.cjs"
+      node_check "Line browser acceptance" "$project/tools/check/web-line-acceptance.cjs"
    fi
    if want web-rest; then
       node_check "M15 browser acceptance" "$project/tools/check/web-m15-acceptance.cjs"

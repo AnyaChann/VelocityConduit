@@ -5,17 +5,19 @@ Chữ tự gõ, lấp lánh, đếm ngược hoặc chạy ngang màn hình. Ho�
 ## Tạo một hoạt ảnh
 
 1. Mở một lệnh hoặc trigger, bấm **Thêm hành động** rồi chọn **Hoạt ảnh**. Nếu chữ đã có sẵn, hãy mở tiêu đề, thanh hành động hoặc thanh boss đó và bấm **Thêm chuyển động**.
-2. Chọn một trong 79 **Mẫu**: chào đón, sự kiện, đếm ngược, tin tức, phần thưởng, cảnh báo và nhiều nữa. Để chuột trên một mẫu để xem nó chạy trên màn hình.
-3. Viết chữ của bạn ở **Chữ**. Khi bạn chọn mẫu khác, chữ được giữ nguyên và lấy màu của mẫu đó.
+2. Chọn một trong 79 **Mẫu**: chào đón, sự kiện, đếm ngược, tin tức, phần thưởng, cảnh báo và nhiều nữa. Tìm mẫu bằng một từ, hoặc bấm tên nhóm. Để chuột trên một mẫu để xem nó chạy trên màn hình.
+3. Bấm **Chỉnh mẫu này**, rồi viết chữ của bạn ở **Chữ**. Khi bạn chọn mẫu khác, chữ được giữ nguyên và lấy màu của mẫu đó.
 4. Đổi những gì bạn muốn. **Xuất hiện**, **Đang hiện** và **Biến mất** là ba đoạn ghép với nhau thế nào cũng được.
-5. Bấm **Xem trong game** ở phía dưới. Nó phát trong game cho bạn, hoặc cho người chơi bạn chọn, và phát lại sau mỗi lần sửa. Bấm lần nữa để dừng.
-6. Bấm **Thêm hành động**, rồi **Lưu** như mọi khi.
+5. Bấm **Xem trong game**. Nó phát trong game cho bạn, hoặc cho người chơi bạn chọn, và phát lại sau mỗi lần sửa. Bấm lần nữa để dừng.
+6. Bấm **Thêm**, rồi **Lưu** như mọi khi.
 
 Màn hình trong trình tạo có kiểu chữ, vị trí và kích thước như cửa sổ mặc định của game, và báo khi chữ quá dài so với cửa sổ đó. **Ngẫu nhiên** thử một kiểu khác cho cùng dòng chữ, còn **Ctrl+Z** lùi lại một bước.
 
 ## Nhiều dòng cùng lúc
 
-**Thêm chữ ở chỗ khác** thêm một dòng nữa. Tiêu đề, dòng phụ, thanh hành động và thanh boss có thể cùng chạy. Dưới màn hình, mỗi dòng có một khối cho từng đoạn: kéo mép khối để đoạn đó lâu hơn, hoặc kéo cả khối để dòng đó bắt đầu trễ hơn.
+**Thêm chữ ở chỗ khác** thêm một dòng nữa. Tiêu đề, dòng phụ, thanh hành động và thanh boss có thể cùng chạy. Phần thiết lập chỉ dành cho một dòng tại một thời điểm: bấm tên dòng đó ở cạnh phần thiết lập hoặc dưới màn hình, hoặc bấm thẳng vào chữ trên màn hình; dòng đang sửa có khung bao quanh.
+
+Dưới màn hình, mỗi dòng có một khối cho từng đoạn: kéo mép khối để đoạn đó lâu hơn, hoặc kéo cả khối để dòng đó bắt đầu trễ hơn. Nút **+** và **−** cạnh hàng thời gian phóng to hoặc thu nhỏ, cũng như lăn chuột khi giữ **Ctrl**. Trên bàn phím, mũi tên trái phải chỉnh một khối, mũi tên lên xuống sang dòng khác, **Space** phát và **Delete** bỏ dòng đó.
 
 Trong file, mỗi dòng là một `animation` riêng:
 
@@ -37,6 +39,8 @@ Trong file, mỗi dòng là một `animation` riêng:
 Các hoạt ảnh đứng liền nhau sẽ chạy cùng lúc khi mọi cái trừ cái cuối đều ghi `wait: false`, tất cả dành cho cùng những người chơi (`to`, `view_permission` và `if-busy` giống nhau), và mỗi cái có một chỗ riêng. Hành động tiếp theo đến khi dòng cuối cùng chạy xong, hoặc đến ngay nếu cái cuối cũng ghi `wait: false`.
 
 ## Ai thấy
+
+Nút có hình người ghi sẵn ai thấy hoạt ảnh. Bấm vào để mở những gì áp dụng cho mọi dòng: ai thấy, hành động sau có chờ đến khi hết không, và làm gì khi chỗ đó đang bận.
 
 - **Người chơi này** (`to: player`): người mà trigger chạy cho, hoặc người gõ lệnh.
 - **Cả server của họ** (`to: server`): mọi người ở server mà người chơi đó đang ở.
@@ -63,7 +67,7 @@ Tiêu đề hoặc thanh hành động thường luôn chiếm chỗ. Các plugi
 
 ## Vẽ từng khung hình
 
-**Tự vẽ từng khung** tách hoạt ảnh thành các khung riêng. Bạn sửa, nhân đôi, di chuyển hoặc xoá từng khung, hay bấm **Dạng chữ** để viết chúng thành dòng: mỗi dòng một khung, với `300ms | ` ở đầu dòng nếu khung đó cần lâu hơn. **Dùng kiểu có sẵn** đưa bạn quay lại.
+**Tự vẽ từng khung** tách hoạt ảnh thành các khung riêng. Bạn sửa, nhân đôi, di chuyển hoặc xoá từng khung. Giữ **Shift** hoặc **Ctrl** để chọn nhiều khung, trên điện thoại thì dùng **Chọn nhiều khung**; nút bạn bấm sau đó áp dụng cho tất cả. **Bóng khung trước** vẽ mờ hình liền trước dưới khung đang sửa; người chơi không thấy nó. Bạn cũng có thể bấm **Dạng chữ** để viết chúng thành dòng: mỗi dòng một khung, với `300ms | ` ở đầu dòng nếu khung đó cần lâu hơn. **Dùng kiểu có sẵn** đưa bạn quay lại.
 
 ## Game làm được gì
 

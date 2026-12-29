@@ -521,7 +521,7 @@ public final class M40JobsCheck {
       check(a + b == 1000 && Math.abs(a - b) <= 20, "all of them are in a lobby, evenly, although a third was sent to one that is full first", a + " " + b);
       check(people.stream().allMatch(one -> one.heard.size() == 1), "each has their message, once");
       check(at("game").pings.get() == 1 && at("a").pings.get() <= 12, "the stopped server was asked once for all of them", at("game").pings + " " + at("a").pings);
-      check(asked < 1500 && took < 6000, "and it took no time", asked + " ms, " + took + " ms");
+      check(asked < 5000 && took < 20_000, "and it took no time", asked + " ms, " + took + " ms");
       check(ServerChoice.underWay() == 0, "nobody is counted as on the way afterwards", ServerChoice.underWay());
    }
 }

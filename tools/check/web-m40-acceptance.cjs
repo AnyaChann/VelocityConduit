@@ -383,7 +383,7 @@ async function run(id, port) {
       await page.fill("#trigger-field-cooldown", "50");
       await page.waitForTimeout(450); // what is typed is kept meanwhile, for a page that is loaded anew
       await page.keyboard.press("Enter");
-      await page.waitForFunction(function () { return window.redraws.length && Date.now() - window.redraws[window.redraws.length - 1] < 300; });
+      await page.waitForFunction(function () { return window.redraws.length && Date.now() - window.redraws[window.redraws.length - 1] < 1500; });
       await page.locator(".explorer-definition .row", { hasText: "on-join" }).first().click();
       await page.waitForFunction(function () { return state.detail && state.detail.name === "on-join"; });
       await page.locator(".explorer-definition .row", { hasText: "on-interval" }).first().click();

@@ -13,7 +13,7 @@ Read from the current code, so the design fixes the real cases and not imagined 
 |---|---|
 | Every authenticated API request renews the browser session (`findAndRenew`: now + `session-ttl`, never past `createdAt` + 8 h) **and** refreshes the listener idle clock (`touchActivity`). | `WebServer.sessionFromCookie`, `handleApi` |
 | `/api/health`, `/api/help`, static files and the redeem call do not renew anything. | `WebServer.handleApi` order |
-| The browser heartbeat (`GET /api/session`) fires only within 60 s of real input, at most every 25 s, and not while the tab is hidden. | `activityHeartbeat`, `installActivityHeartbeat` |
+| The browser heartbeat (`GET /api/session`) fires only within 60 s of real input, at most every 25 s, and not while the tab is hidden. (Up to 1.12.1. It went on for that minute by a timer, so the clock went back up while nobody did anything. Since 1.13.0 the input itself sends it, and nothing is sent later.) | `activityHeartbeat`, `installActivityHeartbeat` |
 | Returning to a hidden tab sends one immediate ping, which renews the session if it is still alive. | `visibilitychange` handler |
 | `WebSessions` is built **once at plugin start** with the TTL from config. `WebServer.config()` is live and re-read on reload. The two can disagree after a reload. | `VelocityConduit.java`, `WebServer` |
 | A 401 shows the gate with "Your session expired. Run /velocityconduit weditor again." The gate has a Retry button only for network errors; there is no input. | `gateT("gate.expired")` |
@@ -35,7 +35,7 @@ Read from the current code, so the design fixes the real cases and not imagined 
 
 **Non-goals** (each is a separate M15 item or a decision already made)
 
-- No change to `session-ttl`, `idle-timeout`, the 8-hour cap, the 60-second heartbeat window or the hidden-tab rule: a background tab still must not keep the listener alive (decision 4).
+- No change to `session-ttl`, `idle-timeout`, the 8-hour cap, the 60-second heartbeat window (gone since 1.13.0, see section 1) or the hidden-tab rule: a background tab still must not keep the listener alive (decision 4).
 - No automatic retry/backoff for an unreachable server (M15d.7), no start-failure diagnosis or connection check (M15d.3–4), no `[Copy link]` in chat (M15d.5), no short pairing code (deferred).
 - No new route, no new write path, nothing stored on the server, no credentials in browser storage.
 - Recovery of unsaved typed text is M15c.2. This note only guarantees that the reconnect path is **not worse** than today (section 5.4); full preservation depends on M15c.2.
@@ -279,6 +279,7 @@ Replaced the last-two-minutes banner with a clock beside the language picker (am
 - `POST /api/session/extend` (session, same-origin, CSRF, the apply rate limit) adds **15 minutes** to the caller's browser session and to the listener's idle shutdown. The time left after adding never exceeds **one hour**, and the session never passes the 8-hour sign-in cap; at either limit nothing is added (`addedMs: 0`) and the page says so. Other sessions are untouched.
 - Ordinary renewal only ever raises a deadline (`max`), so added time is not cut back to the normal window by later activity; it simply counts down. The page therefore reads `sessionRemainingMs` and `idleRemainingMs` from the server instead of assuming a full window.
 - The listener's idle shutdown uses the later of "last activity + idle-timeout" and the extended deadline; restarting the listener forgets the extension.
+- Since M42 the **+** takes every press, however quickly they come. The rate limit above is shared with saving, so the page sends one such request at a time, and after an answer that filled the hour none for 20 seconds: playing with the **+** never keeps anybody from saving.
 - No `+` at the sign-in cap (nothing can be added there); the banner with the sign-in form remains for that case only.
 - Risk accepted: a person who presses **+** and walks away leaves the session and the port open for up to an hour instead of 10 to 15 minutes. It needs an authenticated press, is bounded, and every press is a request the session logs as activity.
 

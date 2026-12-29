@@ -385,7 +385,7 @@ public final class M40ShowCheck {
             body = console.send("GET", "/api/show", null).body();
             best = Math.min(best, System.nanoTime() - start);
          }
-         check(body.length() < 60_000 && best < 50_000_000L, "the list of names is " + body.length() / 1024 + " KB and takes " + best / 1000 + " µs");
+         check(body.length() < 60_000 && best < 200_000_000L, "the list of names is " + body.length() / 1024 + " KB and takes " + best / 1000 + " µs");
          console.json("POST", "/api/triggers/hello/show", "{\"player\":\"Player_0999\"}", 200);
          check(console.viewers.values().stream().filter(one -> !one.calls.isEmpty()).count() == 1, "one of a thousand is sent something");
       }

@@ -1,0 +1,60 @@
+/* The icons, and how those that move do it. */
+
+/* The icons of the navigation move, each in its own way and once, when they are pointed at or chosen (index.html has their
+   parts): the cursor blinks, lightning strikes, the sliders slide, the clock turns back, the tiles change places, the question
+   is written, the i hops. */
+.ic-rail-a { stroke-dasharray: 7 4 7; }
+.ic-rail-b { stroke-dasharray: 9 4 5; }
+.ic-rail-c { stroke-dasharray: 5 4 9; }
+.ic-back, .ic-hand { transform-origin: 12px 12px; }
+
+/* The icons of buttons (explorerActionIcon) are still, and those of what a person does to the list or the page answer the press,
+   once (pressedIcons in main.js sets data-pressed). --i is the movement of the whole icon, --i1 to --i4 of its paths in their
+   order. They use translate and rotate, so a transform an icon already has stays. Everything else keeps still. */
+.i { overflow: visible; }
+.i > path { transform-origin: 12px 12px; }
+[data-pressed] > .btn-icon > .i { animation: var(--i, none); }
+[data-pressed] > .btn-icon > .i > path:nth-child(1) { animation: var(--i1, none); }
+[data-pressed] > .btn-icon > .i > path:nth-child(2) { animation: var(--i2, none); }
+[data-pressed] > .btn-icon > .i > path:nth-child(3) { animation: var(--i3, none); }
+[data-pressed] > .btn-icon > .i > path:nth-child(4) { animation: var(--i4, none); }
+.i-plus { --i: ic-quarter .4s cubic-bezier(.3, 1.5, .5, 1); }
+.i-refresh { --i: ic-spin .8s cubic-bezier(.5, 0, .2, 1); }
+.i-upload { --i1: ic-up .5s ease-in-out; --i2: ic-up .5s ease-in-out; }
+.i-download { --i1: ic-down .5s ease-in-out; --i2: ic-down .5s ease-in-out; }
+.i-collapse { --i1: ic-down .5s ease-in-out; --i2: ic-up .5s ease-in-out; }
+.i-expand { --i1: ic-up .5s ease-in-out; --i2: ic-down .5s ease-in-out; }
+.i-copy { --i1: ic-out .45s cubic-bezier(.3, 1.3, .5, 1); }
+.i-fileAdd { --i3: ic-write .3s ease-out; --i4: ic-write .3s ease-out .2s backwards; }
+@keyframes ic-quarter { to { rotate: 90deg; } }
+@keyframes ic-spin { to { rotate: 1turn; } }
+@keyframes ic-up { 45% { translate: 0 -3px; } }
+@keyframes ic-down { 45% { translate: 0 3px; } }
+@keyframes ic-out { 0% { translate: -5px -5px; } }
+.block-icon { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; color: var(--muted); }
+.block-icon::before { width: var(--icon); height: var(--icon); --ic: var(--ic-dot); }
+.flow-icon::before, .flow-chip-icon::before, .flow-branch-icon::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.flow-icon { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: var(--accent-soft); border: 1px solid rgba(var(--accent-rgb), .45); color: var(--accent-fg); }
+.flow-icon[data-icon="user"]::before { --ic: var(--ic-user); }
+.flow-icon[data-icon="list"]::before { --ic: var(--ic-list); }
+.flow-icon[data-icon="branch"]::before { --ic: var(--ic-branch); }
+.flow-icon[data-icon="filter"]::before { --ic: var(--ic-filter); }
+.flow-icon[data-icon="play"]::before { --ic: var(--ic-play); }
+.flow-icon[data-icon="flag"]::before { --ic: var(--ic-flag); }
+.flow-icon[data-icon="bolt"]::before { --ic: var(--ic-bolt); }
+.flow-icon[data-event="join"]::before { --ic: var(--ic-userplus); }
+.flow-icon[data-event="first_join"]::before { --ic: var(--ic-star); }
+.flow-icon[data-event="server_switch"]::before { --ic: var(--ic-shuffle); }
+.flow-icon[data-event="disconnect"]::before { --ic: var(--ic-logout); }
+.flow-icon[data-event="auth_success"]::before { --ic: var(--ic-shield); }
+.flow-icon[data-event="interval"]::before { --ic: var(--ic-repeat); }
+.flow-icon[data-event="conditions_met"]::before { --ic: var(--ic-filter); }
+.flow-icon[data-event="schedule"]::before { --ic: var(--ic-calendar); }
+.flow-icon[data-event="chain"]::before { --ic: var(--ic-link); }
+.has-icon > .btn-icon { display: inline-flex; flex: none; }
+.has-icon > .btn-icon svg { width: var(--icon); height: var(--icon); }
+.has-icon.small > .btn-icon svg, .btn-sm.has-icon > .btn-icon svg, a.has-icon > .btn-icon svg { width: var(--icon-sm); height: var(--icon-sm); }
+@media (max-width: 640px) {
+  .flow-icon { width: 28px; height: 28px; padding: 7px; }
+}
+.flow-icon[data-icon="link"]::before { --ic: var(--ic-link); }

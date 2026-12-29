@@ -6,7 +6,7 @@ Hai chức năng Xuất và Nhập chỉ tác động đến các file Lệnh v�
 
 ## Xuất
 
-**Xuất** trong menu **⋯** của một định nghĩa tải định nghĩa đó về dưới dạng YAML (kèm các chú thích) hoặc sao chép nội dung. Với trigger, **Xuất kèm chuỗi…** lấy thêm các trigger mà nó khởi động (hoặc các trigger khởi động nó); bạn có thể bỏ chọn những trigger không cần. **Xuất** trong menu **⋯** của một file tải xuống đúng nội dung đang được lưu. Nút **Xuất** phía trên danh sách lấy tất cả thành một gói: một file `.zip`, bên trong có manifest `vc-export.yml` và mã checksum để kiểm tra tính toàn vẹn của từng file.
+**Xuất** trong menu **⋮** của một định nghĩa tải định nghĩa đó về dưới dạng YAML (kèm các chú thích) hoặc sao chép nội dung. Với trigger, **Xuất kèm chuỗi…** lấy thêm các trigger mà nó khởi động (hoặc các trigger khởi động nó); bạn có thể bỏ chọn những trigger không cần. **Xuất** trong menu **⋯** của một file tải xuống đúng nội dung đang được lưu. Nút **Xuất** phía trên danh sách lấy tất cả thành một gói: một file `.zip`, bên trong có manifest `vc-export.yml` và mã checksum để kiểm tra tính toàn vẹn của từng file.
 
 Chức năng xuất chỉ đọc những gì **đã lưu**. Các thay đổi trong bản nháp đang mở không được đưa vào, và hộp thoại có ghi rõ điều này. Định nghĩa có hành động console hoặc backend sẽ được đánh dấu: bạn vẫn xuất được, nhưng muốn nhập nó ở máy chủ khác thì người nhập cần quyền đặc quyền.
 

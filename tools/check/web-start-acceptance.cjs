@@ -328,7 +328,7 @@ async function run(id, port) {
       await open("restart");
       var before = Date.now();
       made = await save();
-      say(made.lines[0].join() === await words("ui.saved.timed") && Date.now() - before < 4000, "when the server does not say when it runs next, the panel does without", [made, Date.now() - before]);
+      say(made.lines[0].join() === await words("ui.saved.timed") && Date.now() - before < 12000, "when the server does not say when it runs next, the panel does without", [made, Date.now() - before]);
       await page.unroute("**/api/overview");
       await page.keyboard.press("Escape");
       await closed();

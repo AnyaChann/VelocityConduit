@@ -1,6 +1,6 @@
 # Ngôn ngữ và bản dịch
 
-Sử dụng bộ chọn ngôn ngữ trên thanh công cụ phía trên để thay đổi ngôn ngữ hiển thị của Weditor. Hiện tại, plugin cung cấp sẵn tiếng Anh và tiếng Việt.
+Hai chữ cái trên thanh trên cùng, **EN** hoặc **VI**, là ngôn ngữ của Weditor. Bấm vào đó để chọn ngôn ngữ khác. Plugin có sẵn tiếng Anh và tiếng Việt.
 
 ## Cách chọn ngôn ngữ
 

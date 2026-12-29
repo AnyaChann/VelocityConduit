@@ -1,0 +1,190 @@
+/* The Configs page. */
+.configs { --configs-w: 1080px; padding: 20px; animation: vc-fade .24s ease both; }
+
+/* M36e: the head, the notices, the settings and the bar's buttons share one column, so every line ends where the fields do */
+.configs-head, .configs > .config-banner, .configs-grid, .configs-review, .configs-footnote, .configs-loading { max-width: var(--configs-w); }
+
+/* M36e: 6px under the pane's 20px, and the size of a definition's title: the title stays in place from tab to tab */
+.configs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 18px; }
+.configs-head h2 { margin: 0; font-size: 22px; font-weight: 650; line-height: 1.25; }
+.configs-head p { max-width: 62ch; margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.configs-loading .config-skeleton { height: 132px; margin-bottom: 14px; border-radius: var(--radius-lg); }
+
+/* Notices: what explains a locked or unhealthy page, plus server errors */
+.config-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.config-banner strong { color: var(--text); font-weight: 600; }
+.config-banner ul { margin: 6px 0 0; padding-left: 18px; }
+.config-banner.warn { border-left-color: var(--warn); }
+.config-banner.error { border-left-color: var(--danger); background: var(--danger-soft); color: var(--danger-text); white-space: pre-line; }
+.config-banner.error strong { color: var(--danger-text); }
+
+/* Groups and fields */
+.configs-grid { display: grid; gap: 0; transition: opacity .16s ease; }
+.configs-grid.is-reviewing { opacity: .4; user-select: none; }
+.config-group { min-width: 0; padding: 0; border-top: 1px solid var(--line); }
+.config-group:first-child { border-top: 0; }
+.config-group-head { padding: 16px 0 12px; }
+.config-group h3 { margin: 0 0 3px; font-size: 14px; font-weight: 650; }
+.config-group-head p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.config-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+  align-items: start;
+  gap: 8px 28px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.config-field::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transition: transform .16s ease;
+}
+.config-field.modified::before { transform: scaleY(1); }
+.config-field.invalid::before { transform: scaleY(1); background: var(--danger); }
+.config-field-copy { min-width: 0; display: grid; justify-items: start; gap: 4px; }
+.config-field-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.config-field-title label { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.badge.config-edited { color: var(--accent-fg); border-color: rgba(var(--accent-rgb), .4); background: var(--accent-soft); }
+.config-help { margin: 0; max-width: 60ch; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.config-field-copy code { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.config-locked { margin: 2px 0 0; max-width: 60ch; color: var(--warn-fg); font-size: 12px; line-height: 1.45; }
+.config-field-control { min-width: 0; display: grid; gap: 6px; }
+.config-input-row { display: flex; align-items: center; gap: 6px; }
+.config-input-row .field-input { flex: 1 1 auto; width: 100%; min-width: 0; }
+.config-input-row .config-undo { flex: none; padding-inline: 10px; font-size: 12px; }
+.config-field.invalid .field-input { border-color: var(--danger); }
+.config-field.invalid .field-input:focus { box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .28); }
+.config-field-error { margin: 0; color: var(--danger-text); font-size: 12px; line-height: 1.4; }
+.config-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 11.5px; }
+.config-inline-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.config-inline-btn:hover { color: var(--accent-hover); }
+.config-effective { color: var(--faint); }
+
+/* How Weditor looks: a piece of the line over its colours */
+.look-line { position: relative; display: grid; justify-items: center; height: 46px; padding-bottom: 6px; }
+.look-clock { display: inline-flex; align-items: center; padding: 0 16px; color: var(--look-ink, var(--muted)); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.look-swatches { flex: none; display: flex; gap: 4px; }
+input.look-swatch:not([type="checkbox"]) { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+input.look-swatch:disabled { cursor: default; }
+.look-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.look-swatch::-webkit-color-swatch { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.look-swatch::-moz-color-swatch { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.config-input-row .look-play { flex: none; }
+
+/* Read-only connection settings, collapsed by default */
+.config-readonly summary { padding: 14px 0; }
+.config-readonly summary h3 { margin: 0; }
+.config-readonly summary .badge { margin-left: auto; }
+.config-readonly-body { padding: 0 0 14px; border-top: 1px solid var(--line); }
+.config-readonly-body > p { margin: 12px 0 8px; max-width: 64ch; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.config-readonly-body > p.small { margin: 10px 0 0; }
+.config-readonly-list { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); margin: 0; }
+.config-readonly-list dt, .config-readonly-list dd { padding: 8px 0; border-top: 1px solid var(--line); }
+.config-readonly-list dt { display: grid; gap: 2px; font-size: 13px; }
+.config-integrations .integration-cell { flex-direction: column; align-items: flex-start; gap: 2px; }
+.config-integrations .config-readonly-list dt { align-content: start; }
+.config-integrations .integration-state { display: inline-flex; align-items: center; gap: 4px; }
+.config-readonly-list dt code { justify-self: start; color: var(--muted); font-size: 11px; }
+.config-readonly-list dd { display: flex; align-items: center; margin: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.configs-footnote { margin: 14px 0 0; line-height: 1.55; }
+
+/* Review panel: before / after per setting */
+.configs-review {
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  scroll-margin-top: calc(var(--banner-h, 0px) + 12px);
+}
+.configs-review h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.configs-review h3:focus { outline: none; }
+.configs-review > p { max-width: 64ch; margin: 0; font-size: 12.5px; line-height: 1.55; }
+.config-change-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.config-change-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.config-change-key { display: grid; gap: 2px; min-width: 0; }
+.config-change-key strong { font-size: 13px; font-weight: 600; }
+.config-change-key code { justify-self: start; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.config-change-diff { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; font-family: var(--mono); font-size: 12px; }
+.config-change-diff del, .config-change-diff ins { padding: 2px 7px; border-radius: 4px; overflow-wrap: anywhere; }
+.config-change-diff del { background: rgba(var(--danger-rgb), .13); color: var(--diff-del-text); text-decoration: line-through; }
+.config-change-diff ins { background: rgba(var(--ok-rgb), .13); color: var(--diff-add-text); text-decoration: none; }
+.config-change-arrow { color: var(--faint); }
+.configs-review .config-banner { margin: 12px 0 0; }
+.configs-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.configs-review .configs-actions { margin-top: 14px; }
+
+/* Dock: stays in view while scrolling the form, docked to the bottom edge like the draft bar. The line of the page ends at its light. */
+.configs-dock {
+  position: sticky;
+  bottom: calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px));
+  z-index: 44;
+  display: grid;
+  gap: 8px;
+  margin: 24px calc(-20px - var(--free-lane, 0px)) -20px -20px;
+  background: var(--panel);
+  border-top: 1px solid var(--line-strong);
+}
+.configs-dock .config-banner { margin: 0; border-radius: 0; border-width: 1px 0; box-shadow: 0 8px 24px rgba(var(--shadow-rgb), .35); }
+.configs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  max-width: calc(var(--configs-w, 1080px) + 40px);
+  padding: 10px 20px;
+  position: relative;
+}
+.configs-bar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; position: relative; }
+.configs-bar-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.configs-bar-status.dirty { color: var(--text); }
+.configs-bar-status.error { color: var(--danger-text); }
+@media (max-width: 820px) {
+  .configs { padding: 14px; }
+  .configs-dock { margin: 24px -14px -14px; }
+}
+@media (max-width: 640px) {
+  .configs-head { flex-direction: column; }
+  .config-field::before { left: -14px; }
+  .config-field { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .config-readonly-list { grid-template-columns: minmax(0, 1fr); }
+  .config-readonly-list dt { padding-bottom: 0; }
+  .config-readonly-list dd { padding-top: 2px; border-top: 0; }
+  .config-change-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .configs-bar { padding: 8px 14px; flex-wrap: nowrap; }
+  .configs-bar-status { min-width: 0; }
+  .configs-bar .configs-actions { flex: none; flex-wrap: nowrap; }
+}
+.config-readonly > summary { width: auto; gap: 10px; }
+.long-page .configs-dock { margin-top: calc(24px + var(--end-room)); }
+.configs-bar-status.dirty::before { background: var(--accent); }
+.configs-bar-status.error::before { background: var(--danger); }

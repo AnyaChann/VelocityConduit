@@ -32,6 +32,43 @@ function api(path) {
   });
 }
 
+// ---- the line ----
+
+// In Weditor the line comes from the clock of a session. Here there is none, so it begins at the name: from the foot of the V along
+// the top bar and down the edge of the list of pages to the one that is open. That edge and the search over the list are drawn as
+// in Weditor (drawWikiWire, shell-wire.js). On a narrow page the list is folded over the text; there is nothing the line could lead
+// to, and the name stands alone.
+var current = null, surge = null; // no new colour and no light runs through it
+function growSoon() {}
+
+function besideText() { return window.innerWidth > 820; } // the list of pages (css/wiki.css)
+function branchWay(name, x, low) { return [[x, low + wirePx.cut - wirePx.half]]; } // the bar draws the turn into it, and ends there
+function drawFindWire(field) {
+  runWire(field.wire, null, null, false, function () { paintWire(field.wire, {}); });
+  field.classList.remove("is-wired"); // it has the plain edge of a search, as in the floating window
+  tapWire("wiki", null);
+}
+
+// watchScale() calls this again when the window or its scale has changed
+function drawWires() { drawTopWire(); drawWikiWire(); }
+
+function drawTopWire() {
+  var bar = document.querySelector(".topbar"), sheet = bar.wire, tap = wireTaps.at.wiki, lined = besideText();
+  bar.classList.toggle("is-lined", lined); // before the list is there, too: nothing moves when it comes
+  if (!sheet) { sheet = bar.wire = lineSheet(bar, "wire-top"); watchWire(bar, drawTopWire); }
+  placeWire(sheet);
+  var box = wireBoxOn(sheet, bar), cut = wirePx.cut, y = box.bottom - wirePx.half, x = lined && tap ? tap.at - sheet.x : null;
+  var brand = drawBrand(bar, sheet, x === null ? 0 : y, x === null ? [] : [x]), foot = x === null ? null : brand.mark.foot;
+  function hair(from, to) { return wireWay([[from, hairOn(y)], [to, hairOn(y)]]); }
+  if (!foot) { paintWire(sheet, lined ? { hair: hair(box.left, box.right) } : {}); return; }
+  brand.stand.setAttribute("d", wireWay([[foot.x, foot.y], [foot.x, foot.join]]));
+  sheet.shade.along(1e6, 0, 1e6 + 1, 0); // here it has its first colour, and goes over into the other one on the way to its end
+  paintWire(sheet, {
+    hair: hair(box.left, foot.x + cut) + hair(x - cut, box.right),
+    lit: [[[foot.x, foot.join], [foot.x, y - cut], [foot.x + cut, y], [x - cut, y], [x, y + cut], [x, y + cut + wirePx.thick]]]
+  });
+}
+
 // ---- the address ----
 
 var ANCHOR = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -117,6 +154,8 @@ function startPublicWiki() {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+  drawWires();
+  watchScale();
   languageFromAddress();
   bindPublic();
   initI18n().then(startPublicWiki, startPublicWiki);

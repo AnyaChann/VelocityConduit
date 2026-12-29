@@ -8,13 +8,13 @@
 
 ## Khi phiên sắp hết hạn
 
-Phiên đăng nhập sẽ hết hạn nếu bạn không hoạt động trong 30 phút hoặc khi đạt giới hạn tối đa 8 giờ kể từ lúc đăng nhập. Ngoài ra, máy chủ web sẽ tự đóng nếu không nhận được hoạt động nào từ trình duyệt trong 30 phút. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết thời gian còn lại của phiên nếu bạn ngừng thao tác. Đồng hồ chuyển sang màu vàng cam khi còn dưới 2 phút và chuyển đỏ khi còn dưới 30 giây. Nhấn nút **+** để cộng thêm 15 phút cho phiên đăng nhập và thời gian máy chủ web tiếp tục hoạt động. Bạn có thể nhấn nhiều lần, nhưng chỉ gia hạn tối đa thêm 1 giờ so với thời điểm hiện tại. Khi chạm giới hạn 8 giờ thì không thể gia hạn nữa: nút **+** biến mất và một banner đề nghị **Đăng nhập lại**. Mỗi thao tác trên trang đều làm mới bộ đếm thời gian của phiên. Một tab bị ẩn không giữ máy chủ web hoạt động; đồng hồ sẽ cập nhật lại khi bạn quay lại tab.
+Phiên đăng nhập sẽ hết hạn nếu bạn không hoạt động trong 30 phút hoặc khi đạt giới hạn tối đa 8 giờ kể từ lúc đăng nhập. Ngoài ra, máy chủ web sẽ tự đóng nếu không nhận được hoạt động nào từ trình duyệt trong 30 phút. Đồng hồ trên thanh trên cùng cho biết thời gian còn lại của phiên nếu bạn ngừng thao tác. Khi còn dưới 2 phút, đồng hồ cùng đường nối chạy từ nó qua cả trang chuyển sang màu vàng cam; khi còn dưới 30 giây thì chuyển đỏ. Bấm vào đồng hồ để cộng thêm 15 phút cho phiên đăng nhập và thời gian máy chủ web tiếp tục hoạt động. Bạn có thể nhấn nhiều lần, nhưng chỉ gia hạn tối đa thêm 1 giờ so với thời điểm hiện tại. Khi chạm giới hạn 8 giờ thì không thể gia hạn nữa: nút **+** biến mất và một banner đề nghị **Đăng nhập lại**. Mỗi thao tác trên trang, kể cả di chuột, đều làm mới bộ đếm thời gian của phiên. Trang chỉ để mở thì không, tab bị ẩn cũng vậy; đồng hồ sẽ cập nhật lại khi bạn quay lại tab. Khi có một mã đang chờ xác nhận trong console, trang tự giữ phiên cho tới khi mã được dùng hoặc hết hạn.
 
-Khi phiên đã kết thúc, trang hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ trang [Tổng quan](editor#tong-quan).
+Khi hết giờ, trang tự báo và hiển thị lệnh cần chạy kèm nút **Sao chép**, cùng một ô để dán liên kết đã in (hoặc chỉ phần token). Dán vào là bạn đăng nhập lại ngay trong tab đó và quay về đúng chỗ đang làm. Nếu mở liên kết trong một tab mới, bạn sẽ bắt đầu từ trang [Tổng quan](editor#tong-quan).
 
 ## Phiên của bạn
 
-Nhấn vào tên bạn ở góc trên bên phải để xem phiên đăng nhập. Trên điện thoại, tên được rút gọn thành một chữ cái.
+Nhấn vào ảnh tròn ở góc trên bên phải để xem phiên đăng nhập. Ảnh có chữ cái đầu của tên bạn và một chấm: xanh khi bạn được chỉnh sửa, xám khi bạn chỉ được xem.
 
 | Dòng | Nội dung |
 |---|---|
@@ -25,13 +25,13 @@ Nhấn vào tên bạn ở góc trên bên phải để xem phiên đăng nhập
 | **Kết thúc** | thời gian còn lại nếu bạn không dùng; mỗi lần dùng đều gia hạn |
 | **Giới hạn** | 8 giờ kể từ lúc đăng nhập, và thời gian còn lại |
 
-Nút **+15 phút** gia hạn phiên giống nút **+** cạnh đồng hồ. Nút **Đăng xuất** kết thúc phiên ngay.
+Nút **+15 phút** gia hạn phiên, giống như khi bấm vào đồng hồ. Nút **Đăng xuất** kết thúc phiên ngay.
 
 ## Tải lại trang không làm mất gì
 
 Weditor ghi nhớ trạng thái làm việc của bạn, bao gồm danh sách đang xem, hành động đang mở, các mục đã thu gọn và những file đã gấp lại. Nội dung bạn đã nhập nhưng chưa lưu được giữ trong tab này và được đề xuất lại với hai lựa chọn **Khôi phục** / **Bỏ**; xem [Lệnh và Trigger](editor). Nếu kết nối tới máy chủ tạm thời bị gián đoạn, trang sẽ tự thử kết nối lại sau 2, 4, 8, 15 rồi 30 giây (tối đa 12 lần). Khi kết nối thành công, Weditor mở lại đúng không gian làm việc đã lưu. Sau lần thử cuối, trang sẽ yêu cầu một liên kết mới.
 
-Bản nháp được lưu tạm trong bộ nhớ của máy chủ: dừng rồi mở lại máy chủ web vẫn giữ bản nháp, nhưng bản nháp sẽ mất sau 10 phút không hoạt động, khi người chơi ngắt kết nối, và khi proxy khởi động lại. Ngoại lệ là khi quản trị viên bật nhật ký bản nháp (`editor.drafts.journal: true`): khi đó các bản nháp đang mở được lưu cả trên đĩa và được khôi phục sau khi khởi động lại. Bản nháp được khôi phục là một bản nháp chờ xử lý bình thường: Weditor báo cho bạn biết, bạn xem lại nó, và nó sẽ bị từ chối nếu file đã thay đổi trong lúc đó. Trong lúc bạn đang dùng trang (trang đang hiển thị và bạn đã di chuột hoặc nhập trong phút vừa qua), bản nháp của bạn được giữ cho khỏi hết hạn; một tab bị ẩn hoặc bị bỏ quên thì không. Sau khi đăng nhập lại, trang cho biết bản nháp vẫn còn mở và còn bao nhiêu phút.
+Bản nháp được lưu tạm trong bộ nhớ của máy chủ: dừng rồi mở lại máy chủ web vẫn giữ bản nháp, nhưng bản nháp sẽ mất sau 10 phút không hoạt động, khi người chơi ngắt kết nối, và khi proxy khởi động lại. Ngoại lệ là khi quản trị viên bật nhật ký bản nháp (`editor.drafts.journal: true`): khi đó các bản nháp đang mở được lưu cả trên đĩa và được khôi phục sau khi khởi động lại. Bản nháp được khôi phục là một bản nháp chờ xử lý bình thường: Weditor báo cho bạn biết, bạn xem lại nó, và nó sẽ bị từ chối nếu file đã thay đổi trong lúc đó. Trong lúc bạn đang dùng trang (di chuột, bấm hoặc nhập), bản nháp của bạn được giữ cho khỏi hết hạn; một tab bị ẩn hoặc bị bỏ quên thì không. Sau khi đăng nhập lại, trang cho biết bản nháp vẫn còn mở và còn bao nhiêu phút.
 
 Nếu bạn đã lưu một bản nháp cần xác nhận trong console (có hành động console hoặc backend) rồi tải lại trang trước khi chạy lệnh xác nhận, trang sẽ hiển thị lại đúng lệnh đó và tự nhận ra khi console đã xác nhận.
 

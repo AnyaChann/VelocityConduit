@@ -238,25 +238,7 @@ function renderDetail(d) {
   });
   var headSide = el("div", { class: "detail-head-side" });
   if (showPanel && (showPanel.kind !== state.kind || showPanel.name !== d.name)) closeShow(); // it belongs to the one before
-  if (state.canEdit) headSide.appendChild(showButton("definition-show", "link btn-sm", function (event) { showMe(state.kind, d.name, event.currentTarget); }));
-  if (d.canEditHere) {
-    headSide.appendChild(el("button", {
-      id: "enabled-toggle", type: "button", role: "switch",
-      title: t("ui.renderDetail.hotEnableDisableSaves"),
-      class: "switch" + (d.enabled ? " on" : ""),
-      "aria-checked": String(!!d.enabled),
-      onclick: function () { setDefinitionEnabled(!d.enabled); }
-    }, [
-      el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })]),
-      el("span", { class: "switch-label", text: t("ui.renderDetail.enabled") })
-    ]));
-    if (d.enabledDraft) headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state-draft", text: t("ui.detail.draftNote") }));
-  } else {
-    headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state " + (d.enabled ? "on" : "off") }, [
-      el("span", { class: "detail-state-dot", "aria-hidden": "true" }),
-      el("span", { text: d.enabledDraft ? (d.enabled ? t("ui.detail.enabledDraft") : t("ui.detail.disabledDraft")) : stateWordFor(d.state) })
-    ]));
-  }
+  if (state.canEdit) headSide.appendChild(showButton("definition-show", "link btn-sm page-tool", function (event) { showMe(state.kind, d.name, event.currentTarget); }));
   headSide.appendChild(actionMenu("definition-menu", t("ui.detail.menu", { name: d.name }), [
     // M34d: rename or delete this definition; both stage a draft, nothing is written until it is saved
     d.canEditHere ? { id: "definition-rename", icon: "pencil", label: t("ui.definitionOps.rename"), hint: t("ui.definitionOps.renameHint"), onSelect: function () { openRenameDefinitionDialog(d); } } : null,
@@ -265,12 +247,31 @@ function renderDetail(d) {
     state.canEdit && !state.helpOpen ? { id: "definition-save-preset", icon: "preset", label: t("ui.presets.saveAs"), hint: t("ui.presets.saveAsHint"), onSelect: function () { openSavePreset(state.kind, { name: d.name }); } } : null,
     d.canEditHere ? { id: "definition-delete", icon: "trash", label: t("ui.definitionOps.delete"), hint: t("ui.definitionOps.deleteHint"), danger: true, onSelect: function () { confirmDeleteDefinition(d); } } : null
   ]));
+  // The switch is the last one: it stands on the line of the page, which goes on from it only while the definition is on.
+  if (d.canEditHere) {
+    if (d.enabledDraft) headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state-draft", text: t("ui.detail.draftNote") }));
+    headSide.appendChild(el("button", {
+      id: "enabled-toggle", type: "button", role: "switch",
+      title: t("ui.renderDetail.hotEnableDisableSaves"),
+      class: "switch" + (d.enabled ? " on" : ""),
+      "aria-checked": String(!!d.enabled),
+      onclick: function () { setDefinitionEnabled(!d.enabled); }
+    }, [
+      el("span", { class: "switch-label", text: t("ui.renderDetail.enabled") }),
+      el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })])
+    ]));
+  } else {
+    headSide.appendChild(el("span", { id: "detail-enabled-status", class: "detail-state " + (d.enabled ? "on" : "off") }, [
+      el("span", { text: d.enabledDraft ? (d.enabled ? t("ui.detail.enabledDraft") : t("ui.detail.disabledDraft")) : stateWordFor(d.state) }),
+      el("span", { class: "detail-state-dot", "aria-hidden": "true" })
+    ]));
+  }
   detail.appendChild(el("div", { class: "detail-head" }, [
     el("div", { class: "detail-title" }, [el("h2", { text: d.name }), sub]),
     headSide
   ]));
   var tabs = detailTabs(state.kind);
-  detail.appendChild(el("div", { class: "detail-tabs-row" }, [el("div", { class: "detail-tabs-line" }, [tabs.bar, doesViews()])]));
+  detail.appendChild(el("div", { class: "detail-tabs-row" }, [el("div", { class: "detail-tabs-line" }, [el("div", { class: "detail-tabs-wire" }, [tabs.bar]), doesViews()])]));
   Object.keys(tabs.panels).forEach(function (key) { detail.appendChild(tabs.panels[key]); });
   var doesPanel = el("div", { id: "does-form" });
   tabs.panels.does.appendChild(doesPanel);
@@ -492,16 +493,19 @@ function showDetailTab(key, chosen) {
   var views = document.getElementById("does-views");
   if (views) views.hidden = key !== "does";
   showDoesView(state.doesYaml, false);
+  drawPageWire();
 }
 
 // M40d: What it does, as a form or as YAML (yaml-view.js): two views of one thing. The choice is kept from one definition to
-// the next, as the tab is.
+// the next, as the tab is. The line of the page goes around the chosen one (shell-wire.js).
 function doesViews() {
-  return el("div", { id: "does-views", class: "does-views" }, [
-    el("div", { class: "preview-sim-toggle", role: "group", "aria-label": t("ui.detailTabs.view") }, [
-      withIcon(el("button", { type: "button", id: "does-view-form", class: "link", text: t("ui.detailTabs.form"), onclick: function () { showDoesView(false, true); } }), "form"),
-      withIcon(el("button", { type: "button", id: "does-view-yaml", class: "link", text: t("ui.detailTabs.yaml"), onclick: function () { showDoesView(true, true); } }), "code")
-    ])
+  function view(id, word, icon, yaml) {
+    var button = withIcon(el("button", { type: "button", id: id, class: "link does-view", text: word, onclick: function () { showDoesView(yaml, true); } }), icon);
+    button.lastChild.setAttribute("data-word", word); // keeps the room that it needs when it is chosen (css/detail.css)
+    return button;
+  }
+  return el("div", { id: "does-views", class: "does-views", role: "group", "aria-label": t("ui.detailTabs.view") }, [
+    view("does-view-form", t("ui.detailTabs.form"), "form", false), view("does-view-yaml", t("ui.detailTabs.yaml"), "code", true)
   ]);
 }
 
@@ -515,6 +519,7 @@ function showDoesView(yaml, chosen) {
   document.getElementById("does-view-form").setAttribute("aria-pressed", String(!yaml));
   document.getElementById("does-view-yaml").setAttribute("aria-pressed", String(yaml));
   syncYaml();
+  if (chosen) drawPageWire();
 }
 
 // The tab, the view and the part that hold a node are shown before the page scrolls to it (a jump from the flow, a validation mark).

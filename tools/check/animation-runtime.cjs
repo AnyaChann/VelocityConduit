@@ -28,7 +28,7 @@ var page = vm.createContext({
 });
 var preview = fs.readFileSync(path.join(scripts, "preview.js"), "utf8");
 vm.runInContext(preview.slice(preview.indexOf("var MC_COLOURS"), preview.indexOf("function mcAppendSegments(")), page);
-["text-format.js", "letter-widths.js", "game-screen.js", "animation.js", "animation-examples.js", "animation-maker.js", "text-tools.js", "show.js"].forEach(function (file) {
+["text-format.js", "letter-widths.js", "game-screen.js", "animation.js", "animation-examples.js", "animation-fields.js", "animation-time.js", "animation-frames.js", "animation-gallery.js", "animation-maker.js", "text-tools.js", "show.js"].forEach(function (file) {
   vm.runInContext(fs.readFileSync(path.join(scripts, file), "utf8"), page, { filename: file });
 });
 

@@ -103,6 +103,14 @@ function startHost(relayUrl) {
   check(page.url().indexOf(key) < 0 && page.url().indexOf("r=") < 0, "the key is taken out of the address bar", page.url());
   var blobs = await page.evaluate(function () { return document.querySelectorAll('script[src^="blob:"]').length; });
   check(blobs >= 20, "Weditor's own scripts came from the plugin through the tunnel (" + blobs + " blob scripts)");
+  var look = await page.evaluate(function () {
+    var said = JSON.parse(document.body.getAttribute("data-look"));
+    applyLook(Object.assign({}, said, { colors: { normal: "#8b5cf6", warning: "auto", critical: "auto" }, animations: false }));
+    var got = [said.grow, getComputedStyle(document.documentElement).getPropertyValue("--ok-a"), getComputedStyle(document.querySelector(".tab")).transitionDuration];
+    applyLook(said);
+    return got.concat(getComputedStyle(document.documentElement).getPropertyValue("--ok-a"));
+  });
+  check(look[0] === 2500 && look[1] === "#8b5cf6" && /^0s/.test(look[2]) && look[3] !== look[1], "how Weditor looks (editor.look) comes through the relay, and works on the page put together there", look.join(" | "));
   // /cdn-cgi/… is Cloudflare's own edge (Speed Brain's speculation rules, for example), answered before the Worker.
   check(httpToRelay.every(function (p) { return p === "/" || p === "/loader.js" || p.indexOf("/cdn-cgi/") === 0; }),
     "the relay served only the loader: every other request went through the tunnel", httpToRelay.join(", "));

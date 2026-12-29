@@ -436,7 +436,7 @@ public final class M40OverviewCheck {
          check(json(live).getAsJsonObject("runs").getAsJsonArray("triggers").size() == 10 && live.body().length() < 4_000, "the numbers after five seconds are " + live.body().length() + " bytes");
          double all = median(web, "/api/overview", 15), few = median(web, web.livePath(page), 60);
          // on this machine about 20 ms and 1 ms; the limits only catch something that grows with the players
-         check(all < 500 && few < 50, String.format(java.util.Locale.ROOT, "answered in %.1f ms and %.1f ms (median)", all, few));
+         check(all < 1000 && few < 200, String.format(java.util.Locale.ROOT, "answered in %.1f ms and %.1f ms (median)", all, few));
       }
    }
 

@@ -8,11 +8,11 @@ Trong Wiki, **Trigger** là một quy tắc tự động: khi sự kiện tươn
 
 Các trang Wiki được đóng gói bên trong plugin, vì vậy bạn vẫn có thể đọc tài liệu ngay cả khi máy chủ không có kết nối Internet.
 
-## Đăng nhập
+## 1. Đăng nhập
 
 1. Trong console của proxy hoặc trong chat, chạy `/velocityconduit weditor` (hoặc gọn hơn: `/vc weditor`). Mặc định, Weditor được mở qua relay nên không cần mở cổng; nếu muốn dùng một cổng trên chính máy này, hãy chạy `/vc weditor mode local`.
 2. Mở liên kết đăng nhập mà lệnh vừa hiển thị. Mỗi liên kết chỉ sử dụng được một lần và sẽ tự hết hạn sau một khoảng thời gian ngắn. Trang đầu tiên là [Tổng quan](editor#tong-quan): chỗ nào cần xử lý, có bao nhiêu người online và trigger nào vừa chạy. Trên một server mới, trang này hỏi bạn muốn làm gì.
-3. Phiên đăng nhập trên trình duyệt có giới hạn thời gian. Đồng hồ cạnh bộ chọn ngôn ngữ cho biết phiên còn bao lâu; nhấn nút **+** để gia hạn thêm 15 phút.
+3. Phiên đăng nhập trên trình duyệt có giới hạn thời gian. Đồng hồ trên thanh trên cùng cho biết phiên còn bao lâu; bấm vào đó để gia hạn thêm 15 phút.
 
 Khi phiên hết hạn, hãy chạy lại lệnh để lấy liên kết mới rồi dán liên kết đó vào ô đăng nhập trên trang. Bạn có thể tiếp tục công việc đang làm mà không cần mở lại từ đầu.
 
@@ -20,7 +20,7 @@ Nếu không mở được trang hoặc liên tục bị từ chối, hãy chạ
 
 > Phiên của bạn có thể chỉ có quyền xem. Để chỉnh sửa, bạn cần quyền `velocityconduit.editor.edit`; để duyệt, chỉ cần quyền xem.
 
-## Sửa, xem lại và áp dụng
+## 2. Sửa, xem lại và áp dụng
 
 Với hầu hết thao tác chỉnh sửa, thay đổi chỉ có hiệu lực sau khi bạn hoàn tất quy trình gồm các bước sau:
 
@@ -66,7 +66,7 @@ Nếu bạn thích làm việc với file, cả hai file đều giải thích t�
 
 ## Giao diện sáng và tối
 
-Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh ô chọn ngôn ngữ chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
+Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối theo cài đặt của hệ điều hành. Nút cạnh tài khoản của bạn chuyển giữa **Tự động (theo hệ thống)**, **Sáng** và **Tối**; lựa chọn của bạn được ghi nhớ trên trình duyệt này. Khung xem trước tin nhắn luôn dùng nền tối giống khung chat trong Minecraft, bất kể bạn đang chọn giao diện sáng hay tối. Nhờ vậy, bạn có thể hình dung màu sắc sẽ xuất hiện trong game như thế nào.
 
 ## Cập nhật, quay lại bản cũ, gỡ bỏ
 

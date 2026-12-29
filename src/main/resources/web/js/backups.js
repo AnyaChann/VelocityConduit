@@ -77,6 +77,7 @@ var backupsRestoreId = null;
 function renderBackups() {
    var host = document.getElementById("backups-host");
    if (!host || !state.backupsOpen) return;
+   var before = host.querySelector(".list-head"), wire = before && before.wire;
    host.textContent = "";
    var columns = el("div", { class: "backups-columns" });
    var groupsList = el("ul", { class: "list backups-groups", id: "backups-groups", "aria-label": t("ui.renderBackups.filesBackups") });
@@ -86,6 +87,12 @@ function renderBackups() {
    ])]));
    columns.appendChild(el("article", { class: "detail backups-detail", id: "backups-body" }));
    host.appendChild(columns);
+   if (wire) { // the line under the kinds is the one that was there, and runs on to the other
+      var head = columns.querySelector(".list-head");
+      head.wire = wire;
+      head.appendChild(wire.svg);
+   }
+   drawKindsWire(!!wire);
    backupsEnterNext = true;
    loadBackupBody();
 }

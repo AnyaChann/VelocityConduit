@@ -4,7 +4,7 @@ Weditor can move YAML between servers: export what you have, import what someone
 
 ## Export
 
-**Export** in the **⋯** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋯** menu of a file gives the file exactly as stored. **Export** over the list takes everything as one bundle: a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
+**Export** in the **⋮** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋯** menu of a file gives the file exactly as stored. **Export** over the list takes everything as one bundle: a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
 
 Export reads what is **stored**. Changes in your open draft are not included, and the dialog says so. A definition with console or backend actions is flagged: exporting it is allowed, but importing it somewhere else will need the privileged permission.
 

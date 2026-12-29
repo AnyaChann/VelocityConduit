@@ -6,7 +6,10 @@ function show(id) { document.getElementById(id).classList.remove("hidden"); }
 function hide(id) { document.getElementById(id).classList.add("hidden"); }
 
 // Motion and layout helpers: honour "reduce motion", and bring the detail pane into view when it is stacked below the list.
-function prefersReducedMotion() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+// By the settings of the computer, or by config.yaml (editor.look.animations), which speaks of Weditor itself: what it shows of the
+// game, where the text moves for the players, asks systemReducesMotion.
+function prefersReducedMotion() { return document.documentElement.hasAttribute("data-still") || systemReducesMotion(); }
+function systemReducesMotion() { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
 function scrollBehavior() { return prefersReducedMotion() ? "auto" : "smooth"; }
 function isCompactLayout() { return !!(window.matchMedia && window.matchMedia("(max-width: 820px)").matches); }
 // afterRender: the detail is still a short skeleton while loading, so the page cannot scroll far enough yet; scroll
@@ -67,18 +70,22 @@ function backToList() {
 // A trigger, a command or a Wiki page can be very long, so a round button appears once the page is scrolled well past
 // the top and takes the reader back. It is hidden (and out of the tab order) at the top, and the scroll honours the
 // reduced-motion setting. Focus moves to the brand so a keyboard user lands at the start of the page, not nowhere.
-// The Configs save bar sticks to the bottom edge (above the phone nav bar and the draft bar), but at the end of the
-// page it rides up above the footer. --configs-dock-h is how far the back-to-top button must rise to clear it where it
-// actually is right now, so it never covers the bar's buttons; 0 when Configs is closed.
-function syncConfigsDockLift() {
-  var dock = document.querySelector("#configs-host:not(.hidden) .configs-dock");
-  var lift = 0;
-  if (dock) {
+// What else has buttons on the bottom edge, above the draft bar and the phone's nav bar: the save bars of Configs and of YAML that
+// is being written, and what the review panel asks for. At the end of the page they ride up above the footer. --dock-h is how
+// far the back-to-top button and the messages must rise to clear them where they actually are right now, so neither ever
+// covers one of those buttons; 0 where there is none, or room below it.
+var DOCK_ROOM = 100; // pixels that the button, or a message, needs below a bar
+function syncDockLift() {
+  var docks = document.querySelectorAll(".configs-dock, .yaml-dock, .draft-diff-panel.open .apply-actions"), lift = 0;
+  if (docks.length) {
     var styles = window.getComputedStyle(document.documentElement);
-    var below = (parseFloat(styles.getPropertyValue("--nav-bar-h")) || 0) + (parseFloat(styles.getPropertyValue("--draft-bar-h")) || 0);
-    lift = Math.max(0, Math.round((window.innerHeight || 0) - dock.getBoundingClientRect().top - below));
+    var edge = (window.innerHeight || 0) - (parseFloat(styles.getPropertyValue("--nav-bar-h")) || 0) - (parseFloat(styles.getPropertyValue("--draft-bar-h")) || 0);
+    Array.prototype.forEach.call(docks, function (dock) {
+      var box = dock.getBoundingClientRect();
+      if (box.height && box.top < edge && edge - box.bottom < DOCK_ROOM) lift = Math.max(lift, Math.round(edge - box.top));
+    });
   }
-  document.documentElement.style.setProperty("--configs-dock-h", lift + "px");
+  publishSize("--dock-h", lift + "px");
 }
 
 function setupBackToTop() {
@@ -96,7 +103,7 @@ function setupBackToTop() {
     var room = document.body.classList.contains("long-page") ? endRoom : 0;
     document.body.classList.toggle("long-page", document.documentElement.scrollHeight - room - window.innerHeight > far);
     button.classList.toggle("is-visible", (window.scrollY || document.documentElement.scrollTop || 0) > far);
-    syncConfigsDockLift();
+    syncDockLift();
   }
   function schedule() {
     if (queued) return;
@@ -126,7 +133,7 @@ function initScrollbarLane() {
   document.body.appendChild(probe);
   function publish() {
     var lane = probe.getBoundingClientRect().width - probe.firstChild.getBoundingClientRect().width;
-    root.style.setProperty("--free-lane", (window.innerWidth - root.clientWidth >= 1 ? 0 : lane) + "px");
+    publishSize("--free-lane", (window.innerWidth - root.clientWidth >= 1 ? 0 : lane) + "px");
   }
   // before the next picture is drawn, so the change is never seen
   if (window.ResizeObserver) new ResizeObserver(publish).observe(root);
@@ -142,30 +149,39 @@ function barHeight(node) { return node && !node.classList.contains("hidden") ? n
 
 // The offline banner and the draft bar are both sticky at the top. Publish their real heights as CSS variables so the
 // draft bar sits below the banner and scrolled-to content (scroll-margin) is not hidden underneath either of them.
+// Whatever is written on the root is inherited by everything on the page, so the browser goes through all of it again, also
+// when the value is the one that was there: with a long list that made up most of the time to open a definition.
+function publishSize(name, value) { // says whether it is another one now
+  var root = document.documentElement.style;
+  if (root.getPropertyValue(name) === value) return false;
+  root.setProperty(name, value);
+  return true;
+}
+
 function syncBannerOffset() {
   var banner = document.getElementById("net-banner");
   var panel = document.getElementById("draft-panel");
   var bannerHeight = barHeight(banner);
   var sessionBannerHeight = barHeight(document.getElementById("session-banner"));
-  var root = document.documentElement.style;
-  root.setProperty("--net-banner-h", bannerHeight + "px");
-  root.setProperty("--banner-h", (bannerHeight + sessionBannerHeight) + "px");
+  publishSize("--net-banner-h", bannerHeight + "px");
+  var moved = publishSize("--banner-h", (bannerHeight + sessionBannerHeight) + "px");
   // The sticky Explorer sits right under the sticky top bar, so it needs the bar's real height (it changes with the
   // language, the font and wrapping); a fixed guess left a few pixels of page background showing between the two.
   var topbar = document.querySelector(".topbar");
   var topbarHeight = topbar && window.getComputedStyle(topbar).position === "sticky" ? barHeight(topbar) : 0;
-  root.setProperty("--topbar-h", topbarHeight + "px");
-  root.setProperty("--topbar-full-h", barHeight(topbar) + "px"); // also where it scrolls away with the page
+  moved = publishSize("--topbar-h", topbarHeight + "px") || moved;
+  publishSize("--topbar-full-h", barHeight(topbar) + "px"); // also where it scrolls away with the page
   // M19a: below 820px the nav rail folds into a fixed bottom tab bar (position: fixed only in that tier); its real
   // height is published so the draft bar can dock above it instead of sharing the bottom edge, and so .workspace-main
   // and #back-to-top leave it room. At wider widths the rail is a sticky side column, not fixed, so this is 0.
   var navRail = document.querySelector(".nav-rail");
   var navBarHeight = navRail && window.getComputedStyle(navRail).position === "fixed" ? barHeight(navRail) : 0;
-  root.setProperty("--nav-bar-h", navBarHeight + "px");
+  publishSize("--nav-bar-h", navBarHeight + "px");
   // The draft bar lies over the bottom edge (above the nav bar on a phone); the back-to-top button sits above both.
-  root.setProperty("--draft-bar-h", barHeight(document.getElementById("draft-panel")) + "px");
-  syncConfigsDockLift();
+  publishSize("--draft-bar-h", barHeight(document.getElementById("draft-panel")) + "px");
+  syncDockLift();
   // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.
-  root.setProperty("--draft-h", "0px");
+  publishSize("--draft-h", "0px");
   document.body.classList.toggle("has-draft", !!(panel && !panel.classList.contains("hidden")));
+  if (moved) drawWires(); // all of the page stands on another place, perhaps between two pixels
 }

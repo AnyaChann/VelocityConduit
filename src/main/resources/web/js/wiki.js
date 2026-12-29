@@ -215,10 +215,13 @@ function renderWikiMarkdown(text) {
     if (heading) {
       var level = heading[1].length;
       var title = heading[2].trim();
+      // "## 1. Sign in": a step. Its number is drawn beside it and is not part of its address, so links to it go on working.
+      var step = level > 1 ? /^(\d{1,2})\.\s+(.+)$/.exec(title) : null;
+      if (step) title = step[2];
       var slug = wikiSlug(title);
       if (used[slug]) { used[slug]++; slug += "-" + used[slug]; } else used[slug] = 1;
-      var node = renderWikiInline(title, el("h" + (level + 1), { id: "wiki-h-" + slug, class: "wiki-heading", tabindex: "-1" }));
-      if (level > 1) headings.push({ slug: slug, title: title, level: level });
+      var node = renderWikiInline(title, el("h" + (level + 1), { id: "wiki-h-" + slug, class: "wiki-heading", tabindex: "-1" }, step ? [el("span", { class: "wiki-step", text: step[1] }), " "] : null));
+      if (level > 1) headings.push({ slug: slug, title: title, level: level, step: step ? step[1] : null });
       fragment.appendChild(node);
       i++;
       continue;
@@ -408,6 +411,17 @@ function syncWikiNav() {
     var entry = wiki.page === WIKI_INDEX_PAGE ? null : wikiPageEntry(wiki.page);
     current.textContent = entry ? wikiPageTitle(entry) : t("wiki.allPages");
   }
+  if (wiki.floating) return;
+  showWikiRow();
+  drawWikiWire(true); // the line of the page goes to that row (shell-wire.js)
+}
+
+// An address or a link in a text may open a page whose row in the list is not in view: the list goes there, and only the list
+function showWikiRow() {
+  var pages = document.getElementById("wiki-pages"), open = pages && pages.querySelector(".active");
+  if (!open || window.innerWidth <= 820) return;
+  var view = pages.getBoundingClientRect(), row = open.getBoundingClientRect();
+  if (row.top < view.top || row.bottom > view.bottom) pages.scrollTop += (row.top + row.bottom - view.top - view.bottom) / 2;
 }
 
 function openWikiPage(id, anchor) {
@@ -438,11 +452,125 @@ function wikiScrollToAnchor(article) {
   }
 }
 
+// ---- M42c: On this page ----
+// Beside the article where there is room, else one line above it that opens (style.css decides). A line runs along the
+// headings and bends in for the smaller ones; the bright stretch of it marks the sections that are on the screen. It is drawn
+// in pixels of the screen, like the line of the page (wire-sheet.js).
+// entries: { slug, title, step: its number, inner: under the one before, group: only a name for those that follow }
+function wikiOutline(article, entries) {
+  var list = el("ol", { class: "wiki-outline-list" }), lit = null, asked = null, waiting = 0, size = null, drawn = 0;
+  var now = el("span", { class: "wiki-outline-now" });
+  var bar = el("button", { type: "button", class: "wiki-outline-bar", "aria-expanded": "false", "aria-controls": "wiki-outline-body", onclick: function () { open(!nav.classList.contains("open")); } }, [
+    explorerActionIcon("outline"), el("span", { class: "wiki-outline-word", text: t("wiki.onThisPage") }), now, el("span", { class: "wiki-outline-chevron", "aria-hidden": "true" })
+  ]);
+  var body = el("div", { class: "wiki-outline-body", id: "wiki-outline-body" }, [list]);
+  var rail = wireSheet(body), bright = wireSheet(body), spot = wireSheet(body); // all of the line, the bright stretch, and the ring at what is read
+  var track = wirePart("path", { class: "wire-plain" }, rail.svg), glow = wirePart("path", {}, bright.svg), ring = wirePart("circle", { class: "wiki-outline-ring" }, spot.svg);
+  bright.svg.classList.add("wiki-outline-lit");
+  var nav = el("nav", { class: "wiki-outline", "aria-label": t("wiki.onThisPage"), "aria-live": "off" }, [bar, el("p", { class: "wiki-outline-title", "aria-hidden": "true" }, [explorerActionIcon("outline"), el("span", { text: t("wiki.onThisPage") })]), body]);
+  var rows = [];
+  entries.forEach(function (one) {
+    if (one.group) { list.appendChild(el("li", { class: "wiki-outline-group", text: one.title })); return; }
+    var link = el("a", { href: "#", class: "wiki-outline-link", onclick: function (event) {
+      event.preventDefault();
+      asked = one.slug; open(false);
+      wiki.anchor = one.slug; saveWorkspace(); wikiScrollToAnchor(article);
+      follow();
+    } }, [one.step ? el("span", { class: "wiki-step", "aria-hidden": "true", text: one.step }) : null, el("span", { text: one.title })]);
+    var row = el("li", { class: one.inner ? "is-inner" : "" }, [link]);
+    list.appendChild(row); rows.push({ one: one, row: row, link: link, at: null });
+  });
+  function open(on) {
+    if (nav.classList.contains("open") === on) return;
+    nav.classList.toggle("open", on); bar.setAttribute("aria-expanded", String(on));
+    if (on) { draw(); follow(); }
+  }
+  // The line, measured from the rows: a title may take two lines, and the font is the reader's.
+  function draw() {
+    var way = [], was = null;
+    if (!list.offsetHeight) return;
+    // within the list also after rounding: half a pixel more, and the outline would get a scroll bar with nothing to scroll
+    var high = Math.floor(list.getBoundingClientRect().height * wirePx.scale) - 1;
+    [rail, bright, spot].forEach(function (sheet) { placeWire(sheet, high); });
+    Array.prototype.forEach.call(list.children, function (row) {
+      var x = sideOf(row), box = wireBox(row), turn = Math.abs(x - was) / 2;
+      if (was === null) way.push([x, box.top - rail.y]);
+      else if (was !== x) way.push([was, box.top - rail.y - turn], [x, box.top - rail.y + turn]);
+      if (!row.nextSibling) way.push([x, Math.min(high, box.bottom - rail.y)]);
+      was = x;
+    });
+    track.setAttribute("d", wireWay(way)); glow.setAttribute("d", wireWay(way));
+    ring.setAttribute("r", (wireRing(12) - wirePx.thick) / 2);
+    drawn = wirePx.scale; lit = null;
+  }
+  function sideOf(row) { return wireOn(list.getBoundingClientRect().left * wirePx.scale - rail.x + 9 * wirePx.scale) + (row.classList.contains("is-inner") ? wireLen(8) : 0); }
+  // What is on the screen: the section that reaches in from above, and each one that begins in view.
+  function follow() {
+    if (!nav.isConnected) { stop(); return; }
+    fitWire();
+    if (drawn !== wirePx.scale) draw();
+    var view = article.closest(".wiki-float-body"), box = view ? view.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    var top = box.top + (rows[0].at ? parseFloat(getComputedStyle(rows[0].at).scrollMarginTop) || 0 : 0) + 8, bottom = box.bottom - 48, first = 0, last = 0, there = -1;
+    rows.forEach(function (row, at) {
+      row.at = row.at || document.getElementById("wiki-h-" + row.one.slug);
+      if (!row.at) return;
+      var y = row.at.getBoundingClientRect().top;
+      if (y <= top + 72) first = at; // the last lines of the one before do not count as reading it
+      if (row.one.slug === asked && y >= box.top && y <= bottom) there = at;
+      if (y <= bottom) last = at;
+    });
+    if (there >= 0) first = Math.min(first, there); else asked = null;
+    last = Math.max(first, last);
+    var chosen = there >= 0 ? there : first; // one pressed near the end of the page cannot come to the top, and is the one being read all the same
+    var key = first + " " + last + " " + chosen;
+    if (key === lit) return;
+    lit = key;
+    rows.forEach(function (row, at) {
+      row.row.classList.toggle("is-seen", at >= first && at <= last);
+      if (at === chosen) row.link.setAttribute("aria-current", "location"); else row.link.removeAttribute("aria-current");
+    });
+    now.textContent = rows[chosen].one.title;
+    var from = rows[first].row, to = rows[last].row, one = rows[chosen].row;
+    if (!list.offsetHeight) return;
+    [rail, bright, spot].forEach(function (sheet) { placeWire(sheet, sheet.high); });
+    // it begins at the ring, or where a section starts that is still seen above that, and ends with the last one; one alone has the ring
+    var y = wireOn(one.getBoundingClientRect().top * wirePx.scale + 14 * wirePx.scale - rail.y), begin = first === chosen ? Math.floor(y) : wireBox(from).top - rail.y + wireLen(4), end = first === last ? begin : wireBox(to).bottom - rail.y - wireLen(4);
+    bright.svg.style.clipPath = "inset(" + wireCss(begin) + " 0 " + wireCss(Math.max(0, bright.high - end)) + " 0)";
+    ring.style.transform = "translate(" + sideOf(one) + "px, " + y + "px)";
+    if (body.scrollHeight > body.clientHeight + 1) { // a long outline goes along; only it scrolls, not the page
+      if (from.offsetTop < body.scrollTop + 24) body.scrollTop = from.offsetTop - 24;
+      else if (to.offsetTop + to.offsetHeight > body.scrollTop + body.clientHeight - 24) body.scrollTop = Math.min(from.offsetTop - 24, to.offsetTop + to.offsetHeight - body.clientHeight + 24);
+    }
+  }
+  function soon(event) {
+    if (event && event.target === body) return;
+    if (!waiting) waiting = requestAnimationFrame(function () { waiting = 0; follow(); });
+  }
+  function outside(event) { if (nav.classList.contains("open") && !nav.contains(event.target)) open(false); }
+  function stop() {
+    cancelAnimationFrame(waiting);
+    document.removeEventListener("scroll", soon, true); document.removeEventListener("pointerdown", outside, true); window.removeEventListener("resize", soon);
+    if (size) size.disconnect();
+    if (wiki.outline && wiki.outline.nav === nav) wiki.outline = null;
+  }
+  nav.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || !nav.classList.contains("open")) return;
+    event.preventDefault(); event.stopPropagation(); open(false); bar.focus();
+  });
+  document.addEventListener("scroll", soon, true); // also of the floating Wiki, which scrolls in its own window
+  document.addEventListener("pointerdown", outside, true); window.addEventListener("resize", soon);
+  if (typeof ResizeObserver === "function") { size = new ResizeObserver(function () { draw(); follow(); }); size.observe(list); }
+  wiki.outline = { nav: nav, stop: stop };
+  soon();
+  return nav;
+}
+
 function renderWikiArticle() {
   var article = document.getElementById("wiki-article");
   if (!article || !wiki.index) return;
   var seq = ++wiki.seq;
   syncWikiNav();
+  if (wiki.outline) wiki.outline.stop();
   article.textContent = "";
   if (wiki.query) { renderWikiSearch(article, seq); return; }
   if (wiki.page === WIKI_INDEX_PAGE) { renderWikiIndexPage(article); return; }
@@ -481,16 +609,9 @@ function renderWikiArticle() {
     var rendered = renderWikiMarkdown(page.text);
     var body = el("div", { class: "wiki-body", lang: page.locale });
     body.appendChild(rendered.fragment);
-    if (rendered.headings.length > 2) {
-      var toc = el("nav", { class: "wiki-page-toc", "aria-label": t("wiki.onThisPage") }, [el("p", { class: "wiki-page-toc-title", text: t("wiki.onThisPage") })]);
-      var list = el("ul");
-      rendered.headings.filter(function (h) { return h.level === 2; }).forEach(function (h) {
-        list.appendChild(el("li", null, [wikiLink(h.title, entry.id, h.slug)]));
-      });
-      toc.appendChild(list);
-      var title = body.querySelector("h2");
-      if (title && title.nextSibling) body.insertBefore(toc, title.nextSibling); else body.appendChild(toc);
-    }
+    if (rendered.headings.length > 2) article.appendChild(wikiOutline(article, rendered.headings.map(function (h) {
+      return { slug: h.slug, title: h.title, step: h.step, inner: h.level > 2 };
+    })));
     article.appendChild(body);
     article.appendChild(wikiBackLink());
     wikiScrollToAnchor(article);
@@ -731,17 +852,20 @@ function renderReferencePage(entry, article, seq) {
   loadReference().then(function (reference) {
     if (seq !== wiki.seq) return;
     article.textContent = "";
-    var items = referenceEntries(entry.kind, reference);
+    var items = referenceEntries(entry.kind, reference), order = [];
+    items.forEach(function (item) { if (order.indexOf(item.group) < 0) order.push(item.group); });
+    items = order.reduce(function (all, group) { return all.concat(items.filter(function (item) { return item.group === group; })); }, []); // each group once
     var body = el("div", { class: "wiki-body wiki-reference", lang: I18N.locale });
     body.appendChild(el("h2", { text: wikiPageTitle(entry) }));
     var lead = referenceLead(entry);
     if (lead) body.appendChild(lead);
     if (items.length > 2) {
-      var toc = el("nav", { class: "wiki-page-toc", "aria-label": t("wiki.onThisPage") }, [el("p", { class: "wiki-page-toc-title", text: t("wiki.onThisPage") })]);
-      var list = el("ul", { class: "wiki-ref-toc" });
-      items.forEach(function (item) { list.appendChild(el("li", null, [wikiLink(item.title, entry.id, item.anchor)])); });
-      toc.appendChild(list);
-      body.appendChild(toc);
+      var above = null, entries = [];
+      items.forEach(function (item) {
+        if (item.group && item.group !== above) { above = item.group; entries.push({ title: item.group, slug: item.anchor, group: true }); }
+        entries.push({ slug: item.anchor, title: item.title, inner: !!item.group });
+      });
+      article.appendChild(wikiOutline(article, entries));
     }
     var group = null;
     items.forEach(function (item) {

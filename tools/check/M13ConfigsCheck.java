@@ -6,6 +6,9 @@ import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.editor.EditorService;
 import com.bachcter.velocityconduit.editor.ManagedFileWriter;
 import com.bachcter.velocityconduit.util.Problems;
+import com.bachcter.velocityconduit.web.WebLook;
+import dev.dejvokep.boostedyaml.YamlDocument;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,6 +59,7 @@ public final class M13ConfigsCheck {
       section("Configs: only allowlisted keys can be drafted", M13ConfigsCheck::allowList);
       section("Configs: invalid existing retention cannot be hidden by fallback defaults", M13ConfigsCheck::invalidExistingRetention);
       section("Configs: Review/apply patches only changed scalars and creates a backup", M13ConfigsCheck::successfulApply);
+      section("Configs: how Weditor looks (M42)", M13ConfigsCheck::look);
       section("Configs: rejected reload restores the exact original bytes", M13ConfigsCheck::reloadRollback);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -121,7 +125,7 @@ public final class M13ConfigsCheck {
 
    private static void weditorTabIntegration() throws Exception {
       String html = Files.readString(Path.of("src/main/resources/web/index.html"), StandardCharsets.UTF_8);
-      String css = Files.readString(Path.of("src/main/resources/web/style.css"), StandardCharsets.UTF_8);
+      String css = WebSources.style(); // M42: every web/css file in its order
       // M22: the page script, every web/js file in load order
       String app = WebSources.app();
       check(html.contains("class=\"tab-configs\" id=\"configs-tab\"")
@@ -282,6 +286,61 @@ public final class M13ConfigsCheck {
       check(backupExists, "a pre-write recovery backup is created");
       check(Integer.valueOf(12).equals(fields(service.configSnapshot(actor)).get("chain.max-depth")),
          "the refreshed snapshot reports the applied value");
+   }
+
+   private static final String LOOK = """
+        look:
+          colors:
+            normal: auto # the line
+            warning: "#FFF"
+            critical: "#ff8a5c, #F5307A"
+          grow-time: 800ms
+          animations: true
+          sliding: false
+      """;
+
+   private static WebLook lookOf(String lines, Problems problems) throws Exception {
+      return WebLook.parse(YamlDocument.create(new ByteArrayInputStream(("editor:\n  look:\n" + lines).getBytes(StandardCharsets.UTF_8))), problems);
+   }
+
+   private static void look() throws Exception {
+      Problems none = new Problems();
+      check(lookOf("    x: 1\n", none).equals(WebLook.DEFAULTS) && none.size() == 0, "a file that says nothing about it has Weditor's own look");
+      WebLook bundled = WebLook.parse(YamlDocument.create(WebLook.class.getResourceAsStream("/config.yaml")), none);
+      check(bundled.equals(WebLook.DEFAULTS) && none.size() == 0, "and so has the file the plugin brings: " + bundled);
+      Problems wrong = new Problems();
+      WebLook fallen = lookOf("    colors:\n      normal: #2fb5ea\n      warning: red\n      critical: \"#111111 #222222 #333333\"\n    grow-time: 11s\n    animations: maybe\n", wrong);
+      String said = wrong.entries().toString();
+      check(fallen.equals(WebLook.DEFAULTS) && wrong.size() == 5 && !wrong.hasErrors(), "what cannot be read is reported, the default stands, and nothing else suffers: " + wrong.size());
+      check(said.contains("Write a colour in quotes"), "a colour without quotes, which YAML takes for a comment, says so");
+      check(lookOf("    grow-time: 0\n", none).growMillis() == 0 && lookOf("    grow-time: 1.5s\n", none).growTime().equals("1.5s") && lookOf("    grow-time: 10s\n", none).growMillis() == 10_000 && none.size() == 0, "the time may be a plain 0, and is at most ten seconds");
+
+      Path dir = tempConfig("m13-config-look");
+      Path target = dir.resolve("config.yaml");
+      Files.writeString(target, CONFIG.replace("  web:\n", LOOK + "  web:\n"), StandardCharsets.UTF_8);
+      EditorService service = new EditorService(dir, M13ConfigsCheck::context, M13ConfigsCheck::success);
+      Actor actor = new Actor();
+      Map<String, Object> snapshot = service.configSnapshot(actor);
+      Map<String, Object> effective = (Map<String, Object>)snapshot.get("effective");
+      check("#fff".equals(effective.get(WebLook.WARNING)) && "#ff8a5c #f5307a".equals(effective.get(WebLook.CRITICAL)) && "800ms".equals(effective.get(WebLook.GROW_TIME))
+         && Boolean.FALSE.equals(effective.get(WebLook.SLIDING)) && "2.5s".equals(((Map<String, Object>)snapshot.get("defaults")).get(WebLook.GROW_TIME)), "the tab gets the values as they are read: " + effective);
+      Map<String, Object> review = openAndReview(service, actor, snapshot, Map.of(WebLook.NORMAL, " #2FB5EA  #3ddc84 ", WebLook.GROW_TIME, "3s", WebLook.ANIMATIONS, false));
+      ManagedFileWriter.Outcome outcome = service.applyConfigDraft(actor, ((Number)review.get("revision")).intValue(), String.valueOf(review.get("reviewToken")), true);
+      String written = Files.readString(target, StandardCharsets.UTF_8);
+      Problems after = new Problems();
+      WebLook now = WebLook.parse(YamlDocument.create(new ByteArrayInputStream(written.getBytes(StandardCharsets.UTF_8))), after);
+      check(outcome.saved() && now.equals(new WebLook("#2fb5ea #3ddc84", "#fff", "#ff8a5c #f5307a", 3000, false, false)) && after.size() == 0, "a colour from the tab is written so that YAML reads it as one: " + now);
+      check(written.contains("# the line") && written.contains("warning: \"#FFF\""), "and nothing beside it changes");
+      check(((Map<String, Object>)service.configSnapshot(actor).get("look")).equals(now.toMap()), "the page gets its new look with the answer");
+      for (Map<String, Object> bad : List.of(change(WebLook.NORMAL, "red"), change(WebLook.NORMAL, "#12345"), change(WebLook.NORMAL, "#111 #222 #333"), change(WebLook.NORMAL, "\"><script>"), change(WebLook.GROW_TIME, "11s"), change(WebLook.GROW_TIME, "soon"), change(WebLook.SLIDING, "yes"))) {
+         boolean refused = false;
+         try {
+            service.openConfigDraft(actor, String.valueOf(service.configSnapshot(actor).get("fingerprint")), bad);
+         } catch (IllegalArgumentException expected) {
+            refused = expected.getMessage().contains("must be");
+         }
+         check(refused, "the server refuses " + bad);
+      }
    }
 
    private static void reloadRollback() throws Exception {

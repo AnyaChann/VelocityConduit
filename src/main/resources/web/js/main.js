@@ -227,6 +227,7 @@ function bind() {
   var topbarNode = document.querySelector(".topbar");
   if (topbarNode && window.ResizeObserver) new ResizeObserver(function () { syncBannerOffset(); }).observe(topbarNode);
   setupBackToTop();
+  watchScale();
   window.addEventListener("beforeunload", function (e) {
     if (hasUnsavedInput() || (animMaker && animMaker.changed())) { e.preventDefault(); e.returnValue = ""; }
   });

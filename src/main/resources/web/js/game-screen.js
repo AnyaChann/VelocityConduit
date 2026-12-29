@@ -272,6 +272,10 @@ var GameScreen = (function () {
       write(pen, one.letters, Math.floor(W / 2) - Math.floor(one.width / 2) * size, top, size);
       pen.globalAlpha = 1;
     }
+    var under = scene.under || {}; // the frame before, faintly, for whoever draws the next one
+    function faint(one) { return one ? Object.assign({}, one, { alpha: .3 }) : null; }
+    middle(faint(under.actionbar), H - 72, 1); middle(faint(under.title), Math.floor(H / 2) - 40, 4); middle(faint(under.subtitle), Math.floor(H / 2) + 10, 2);
+    (under.bars || []).forEach(function (bar, row) { pen.globalAlpha = .3; write(pen, bar.letters, Math.floor(W / 2) - Math.floor(bar.width / 2), 3 + row * 19, 1); pen.globalAlpha = 1; });
     middle(scene.actionbar, H - 72, 1);
     middle(scene.title, Math.floor(H / 2) - 40, 4);
     middle(scene.subtitle, Math.floor(H / 2) + 10, 2);
@@ -296,6 +300,16 @@ var GameScreen = (function () {
     return found;
   }
 
+  // Where the text of a place stands: [left, top, width, height] in pixels of the game, or null.
+  function box(scene, place) {
+    var one = place === "bossbar" ? (scene.bars || [])[0] : scene[place], size = 1;
+    if (place === "title") size = 4;
+    else if (place === "subtitle") size = 2;
+    if (!one || (!one.letters.length && place !== "bossbar")) return null;
+    var wide_ = Math.min(W - 4, Math.max(place === "bossbar" ? 182 : 24, one.width * size) + 10), top = place === "title" ? H / 2 - 40 : place === "subtitle" ? H / 2 + 10 : place === "bossbar" ? 4 : H - 72;
+    return [(W - wide_) / 2, top - 4, wide_, (place === "bossbar" ? 13 : 8 * size) + 7];
+  }
+
   // A screen in the page, as wide as its holder. It is drawn pixel by pixel and then enlarged by a whole number; where the
   // holder is no whole number of game pixels wide, the browser makes that a little smaller, evenly.
   function mount(holder, label) {
@@ -317,5 +331,5 @@ var GameScreen = (function () {
     fit();
     return { draw: draw, canvas: canvas, stop: function () { watch.disconnect(); } };
   }
-  return { write: write, bar: drawBar, BARS: BARS, wide: wide, put: put, length: length, wrap: wrap, mount: mount, paint: paint, at: at, light: function (name) { if (LIGHT[name]) now = name; return now; }, W: W, H: H };
+  return { write: write, bar: drawBar, BARS: BARS, wide: wide, put: put, length: length, wrap: wrap, mount: mount, paint: paint, at: at, box: box, light: function (name) { if (LIGHT[name]) now = name; return now; }, W: W, H: H };
 })();

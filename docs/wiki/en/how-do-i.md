@@ -122,4 +122,4 @@ Open **Backups** and restore the file; see [Backups and recovery](backups). To m
 
 ### Use something again with other answers
 
-Choose **Save as preset** in its **⋯** menu. See [Save as preset](editor#save-as-preset).
+Choose **Save as preset** in its **⋮** menu. See [Save as preset](editor#save-as-preset).

@@ -1,0 +1,340 @@
+/* The actions of a definition, one line each, and the forms behind them. */
+.list-head:not([data-fit="menu"]) .action-menu { display: none; }
+/* upright in a head, level in a row: over the list a file's own menu is right under it */
+:is(.list-head, .detail-head) .action-menu-button svg { transform: rotate(90deg); }
+.explorer-file-actions:has(.action-menu.open) { opacity: 1; pointer-events: auto; }
+@media (hover: hover) {
+  .explorer-file-row:is(:hover, :focus-within, :has(.action-menu.open)) { background: var(--panel-2); }
+  .explorer-file-row:is(:hover, :focus-within, :has(.action-menu.open)):has(.explorer-file-actions) > .explorer-file-origin { visibility: hidden; }
+}
+#action-preview-content .timeline { margin-top: 0; }
+
+/* The type picker is a mode switch for the fields under it, so it must not look like one of them */
+.type-panel {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+  align-items: center;
+  max-width: 760px;
+  gap: 6px 16px;
+  margin: 0 0 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.type-control { min-width: 0; }
+.type-control .select-control { width: 100%; max-width: none; }
+.type-hint { grid-column: 2; margin: 0; line-height: 1.4; color: var(--muted); font-size: 12.5px; } /* AA on the type panel (5.5:1) */
+/* Stand-alone labels in the editors and the add dialog */
+.block-editor > label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.block-editor > .validation + label { margin-top: 4px; }
+.block.validation-error-target { box-shadow: 0 0 0 1px var(--err); }
+.block.validation-warning-target, .block.validation-target { box-shadow: 0 0 0 1px var(--warn); }
+
+/* Add-action form */
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.add-form .form-actions { margin-top: 8px; }
+.add-form .validation { margin: 0; }
+.add-dialog-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.add-dialog-fields > label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.add-dialog-fields > label:not(:first-child) { margin-top: 10px; }
+.add-dialog-fields input { width: 100%; }
+.add-dialog-fields .select-control { max-width: none; }
+.add-dialog-fields > p.small { margin: 0; }
+.add-dialog-fields > p.small:empty, .add-dialog-fields > p.hidden { display: none; }
+.blocks { list-style: none; margin: 0; padding: 0; }
+.card {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.card.effect-command, .card.effect-trigger { border-left-color: var(--warn); }
+.card.effect-sound, .card.effect-title, .card.effect-actionbar, .card.effect-bossbar { border-left-color: var(--diff-add-text); }
+.card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.card-head .preview { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 12.5px; }
+.step {
+  display: inline-flex;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  font-size: 11px;
+  color: var(--muted);
+}
+.step.step-wide { flex-basis: auto; width: auto; min-width: 24px; padding: 0 2px; border-radius: 999px; font-size: 9px; letter-spacing: -.02em; }
+.block { scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 16px); }
+.detail .block.card { border-radius: 0; }
+.block.card .card-head { flex-wrap: nowrap; align-items: flex-start; }
+.block.card .card-head .badge { margin-top: 1px; }
+.block.editing { border-color: rgba(var(--accent-rgb), .6); background: rgba(var(--accent-rgb), .06); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), .25); }
+
+/* Move up/down: accent-coloured so they read as active controls; muted again when disabled (first/last block). */
+.block .link.icon-btn[aria-label^="Move"]:not(:disabled) { color: var(--accent-fg); background: var(--accent-soft); opacity: 1; }
+.block .link.icon-btn[aria-label^="Move"]:hover:not(:disabled) { color: var(--text); background: rgba(var(--accent-rgb), .32); }
+.block .link.icon-btn[aria-label^="Move"]:disabled { color: var(--faint); background: transparent; opacity: .35; }
+.block-controls { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 2px; margin-left: auto; }
+.block .link.icon-btn { opacity: .75; }
+.block:hover .link.icon-btn, .block:focus-within .link.icon-btn, .block.editing .link.icon-btn { opacity: 1; }
+@media (max-width: 820px) {
+  .type-panel { grid-template-columns: minmax(0, 1fr); }
+  .type-hint { grid-column: 1; }
+}
+@media (max-width: 640px) {
+  .block.card .card-head { flex-wrap: wrap; }
+  .block-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
+}
+.card:hover { border-color: var(--line-strong); background: var(--panel-3); }
+
+/* Action list tabs: a segmented control, not underlined links. */
+.slot-tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 4px 0 10px; width: max-content; max-width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-md); overflow: hidden; }
+.slot-tab.active { font-weight: 600; text-decoration: underline; }
+.step-key { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-fold { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sub-fold > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.sub-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sub-fold:not([open]) > summary { color: var(--muted); font-weight: 500; margin-bottom: 0; }
+.sub-fold .block-editor > h3 { display: none; }
+
+/* Folded "Add …" forms and lighter section headings (post-M13F simplification). */
+.add-fold { margin-top: 10px; }
+.add-fold > summary { list-style: none; cursor: pointer; border-radius: var(--radius-md); color: var(--accent-fg); font-weight: 600; font-size: 13px; border: 0; padding: 7px 10px 7px 4px; width: fit-content; border-color: transparent; }
+.add-fold > summary::-webkit-details-marker { display: none; }
+.add-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* M36e: the form takes the button's place; its Cancel gives it back */
+.add-fold[open] > summary { display: none; }
+.add-fold > .add-form { margin-top: 0; }
+.link.add-link { color: var(--accent-fg); font-weight: 600; font-size: 13px; padding: 4px 6px; }
+.link.add-link:hover { background: var(--accent-soft); border-radius: var(--radius-sm); }
+
+/* The stage's heading names the list; its count is the numbered rows below, so the repeated "Actions (n)" is read aloud only. */
+#action-editor > .block-editor > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.slot-tabs .slot-tab { border: 0; border-radius: 0; min-height: 32px; padding: 0 14px; color: var(--muted); font-weight: 500; }
+.slot-tabs .slot-tab + .slot-tab { border-left: 1px solid var(--line-strong); }
+.slot-tabs .slot-tab.active { background: var(--accent-soft); color: var(--text); font-weight: 600; text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
+.slot-tab-note { white-space: pre; }
+@media (max-width: 820px) {
+  .slot-tabs { width: 100%; }
+  .slot-tabs .slot-tab { flex: 1 1 auto; min-height: 36px; padding: 0 8px; }
+}
+.type-picker-wrap { position: relative; min-width: 0; }
+.type-chip { max-width: 100%; }
+.type-card-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.type-card-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.block[data-command-type="broadcast"] .block-icon::before { --ic: var(--ic-megaphone); }
+.block[data-command-type="message_self"] .block-icon::before { --ic: var(--ic-chat); }
+.block[data-command-type="message_other_player"] .block-icon::before { --ic: var(--ic-user); }
+.block[data-command-type="sequence"] .block-icon::before { --ic: var(--ic-list); }
+.block[data-command-type="console_command"] .block-icon::before { --ic: var(--ic-terminal); }
+.block[data-command-type="server"] .block-icon::before { --ic: var(--ic-shuffle); }
+.block[data-command-type="alias"] .block-icon::before, .block[data-command-type="redirect"] .block-icon::before { --ic: var(--ic-link); }
+.block.card:hover { border-color: var(--line-strong); }
+.add-fold > summary:hover { border-color: var(--accent); background: var(--panel-2); }
+@container stage-body (max-width: 560px) {
+  .type-panel { grid-template-columns: minmax(0, 1fr); }
+  .type-hint { grid-column: 1; }
+  /* An action row: its tools move to a line of their own, so the summary is not left a few characters wide beside
+     five buttons (a title wrapped every 12 characters) */
+  .block.card .card-head { flex-wrap: wrap; }
+  .block-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
+  /* The three action lists stay on one line, a third each: "(optional)" is then read aloud only (with it the third tab
+     fell on a line of its own) */
+  .slot-tabs { flex-wrap: nowrap; width: 100%; }
+  .slot-tabs .slot-tab { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .slot-tab-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+.type-panel > label.required::after { content: " *"; color: var(--danger-text); }
+.type-panel > label { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.type-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 3px; }
+.type-id { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+
+/* fields the file holds that this type does not use: a list of their own under the form, each with its Remove */
+.inactive-fields { max-width: 760px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.inactive-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto; gap: 4px 16px; align-content: center; align-items: baseline; min-height: 36px; font-size: 13px; }
+.inactive-name { color: var(--muted); font-weight: 500; }
+.inactive-value { font-size: 12.5px; overflow-wrap: anywhere; }
+@container stage-body (max-width: 560px) {
+  .inactive-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding: 4px 0; }
+  .inactive-value { grid-area: 2 / 1; }
+  .inactive-row > .link { grid-area: 1 / 2 / span 2; align-self: center; }
+}
+.stage-body > #action-editor, .stage-body > #nested-steps, .stage-body > #nested-subcommands { border-top: 0; padding-top: 0; }
+.blocks > li.block.card { position: relative; }
+.blocks > li.block.card + li.block.card { margin-top: 20px; }
+.blocks > li.block.card + li.block.card::after { content: ""; position: absolute; left: 25px; top: -20px; height: 20px; border-left: 2px dashed var(--line-strong); }
+
+/* The actions of a list read as one list: rows that share their borders, each with its number, its kind in words and
+   what it is set to. The row opens in place for editing; move, copy and remove appear on hover or focus (always on a
+   touch screen). The coloured left edges and the dashed connectors between cards are gone. */
+/* the actions of a list: rows with a line between them */
+.detail .blocks > li.block.card { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0 !important; background: none; }
+.detail .blocks > li.block.card + li.block.card::after { content: none; }
+.detail .blocks > li.block.card:first-child { border-top-left-radius: var(--radius-md); border-top-right-radius: var(--radius-md); }
+.detail .blocks > li.block.card:last-child { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
+.detail .blocks > li.block.card:hover { position: relative; z-index: 1; }
+.detail .block.card .card-head { align-items: center; flex-wrap: nowrap; gap: 8px; min-height: 46px; padding: 3px 8px 3px 12px; }
+.detail .block.card .card-head > :is(.step, .block-open) { align-self: baseline; }
+.detail .block.card .card-head .step { flex: 0 0 auto; width: var(--no-w, 20px); min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+
+/* The words, the code beside them and the notes stand on one baseline (their fonts differ in height); the wrapping
+   container keeps that line in the middle of the row, and the code takes what is left of it. */
+.block-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  gap: 0 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.block-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.block-open .block-icon { align-self: center; margin-block: -2px; color: var(--muted); }
+.block-type { flex: none; font-weight: 550; white-space: nowrap; }
+.block-flag { flex: none; font-size: 12px; color: var(--faint); white-space: nowrap; cursor: help; }
+.detail .block-controls { gap: 0; opacity: 0; transition: opacity .12s ease; }
+.detail .block:hover .block-controls, .detail .block:focus-within .block-controls, .detail .block.editing .block-controls { opacity: 1; }
+@media (hover: none) {
+  .detail .block-controls { opacity: 1; }
+}
+.detail .block .link.icon-btn, .detail .block .link.icon-btn[aria-label^="Move"]:not(:disabled) { opacity: 1; border-color: transparent; background: transparent; color: var(--muted); }
+.detail .block .link.icon-btn:hover:not(:disabled), .detail .block .link.icon-btn[aria-label^="Move"]:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.detail .block .link.icon-btn.danger:hover:not(:disabled) { color: var(--danger-text); }
+.detail .block .link.icon-btn:disabled { opacity: .3; }
+.detail .block.editing, .detail .blocks > li.block.card.editing { border-color: var(--line); background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); z-index: 2; position: relative; }
+.detail .block.editing > .add-form { margin: 0; padding: 14px 16px 16px 14px; border: 0; border-radius: 0; background: none; border-top: 0; }
+.detail .block.editing > .add-form > .form-title { display: none; }
+.add-fold.is-lent { display: none; }
+.detail .blocks + .add-fold, .detail .blocks + p { margin-top: 12px; }
+.detail .blocks:empty { display: none; }
+.detail .blocks:empty + p { margin-top: 0; }
+
+/* M36d: in a narrow list (a phone, or a narrow detail pane beside a wide list) a row is the kind over what it is set
+   to (one line, cut short; the row opens in place for all of it), and move, copy and remove fold into one menu. */
+.block-menu { display: none; }
+@container stage-body (max-width: 560px) {
+  .detail .block.card .card-head { flex-wrap: wrap; align-items: center; padding: 4px 4px 4px 12px; row-gap: 0; }
+  .detail .block.card .card-head > :is(.step, .block-open) { align-self: center; }
+  .block-open { flex: 1 1 0; min-width: 0; flex-wrap: wrap; row-gap: 1px; padding-top: 7px; padding-bottom: 7px; }
+  .block-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .detail .block.card .card-head .block-controls { display: none; }
+  .detail .block.card .card-head .block-menu { display: block; flex: none; }
+  .block-menu .action-menu-button { color: var(--muted); border-color: transparent; background: transparent; }
+  .block-open .block-flag { order: 2; flex-basis: 100%; padding-left: 32px; }
+}
+.block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+.block-open.is-static { cursor: default; }
+.detail .block.card .card-head .step-key { flex: 0 0 auto; min-width: max(20px, calc(var(--key-ch, 2) * 1ch)); width: auto; font-family: var(--mono); }
+.block-note { margin: -6px 0 0; padding: 0 16px 10px calc(52px + var(--no-w, 20px)); font-size: 12.5px; color: var(--faint); }
+.block-editor > .validation:empty { display: none; }
+.tab-draft-dot { flex: 0 0 auto; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--warn-fg); box-shadow: 0 0 0 2px var(--panel); }
+@media (max-width: 1279px) {
+  .tab-draft-dot { position: absolute; top: 4px; right: 4px; margin: 0; }
+}
+@media (max-width: 820px) {
+  .tab-draft-dot { z-index: 2; top: 6px; right: calc(50% - 16px); }
+}
+@media (min-width: 680px) and (max-width: 820px) {
+  .tab-draft-dot { top: 4px; right: 6px; }
+}
+.slot-tabs.in-more ~ #action-editor { margin-top: 0; }
+.action-creator { grid-column: 1 / -1; }
+.form-actions > .action-move { margin-left: auto; border-color: transparent; color: var(--muted); }
+@media (hover: hover) {
+  .form-actions > .action-move:hover { background: var(--panel-3); color: var(--text); }
+}
+.detail .blocks > li.block.card + li.block.card { margin-top: 0; }
+.detail .blocks > li.block.card:last-child { border-bottom: 1px solid var(--line); }
+.detail .blocks > li.block.card:hover { border-color: var(--line); background: var(--panel-2); }
+.detail .block.card .card-head { padding-left: 6px; }
+.detail .blocks > li.block.card.editing { background: none; box-shadow: inset 2px 0 0 var(--accent); }
+.stages :is(#action-editor, #nested-steps) .blocks > .block > .card-head { padding-left: 0; }
+/* a number stands in a ring of the line (js/shell-wire.js, drawStageWire): this is its place, and the ring of the open one is filled */
+.stages :is(#action-editor, #nested-steps) .blocks > .block > .card-head > .step {
+  position: relative;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: max(var(--ring), calc(var(--no-w, 14px) + 8px));
+  min-width: var(--ring);
+  height: var(--ring);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--ring) / 2);
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+.stages.is-off :is(#action-editor, #nested-steps) .blocks > .block > .card-head > .step { color: var(--muted); }
+.stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .card-head > .step { background: var(--accent); color: var(--on-accent); }
+.detail .stages .blocks > li.block.card.editing { box-shadow: none; }
+.detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card:not(.editing):hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
+.detail .stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .add-form { padding-left: 36px; }
+.detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card:last-child { border-image: linear-gradient(90deg, transparent 34px, var(--line) 34px) 1; }
+@media (max-width: 640px) {
+  .detail .stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .add-form { padding-left: 30px; }
+}
+.detail .stages #nested-steps .blocks > .block > .card-head > .step-key { width: auto; min-width: max(var(--ring), calc(var(--key-ch, 2) * 1ch + 14px)); padding: 0 6px; }
+
+/* the ring with the plus: where the next one goes. The plus is as thick as the line, and exactly in the middle of it */
+.stages { --plus-ink: currentColor; }
+.stages .add-fold > summary > .btn-icon, .stages .add-fold > .add-form > .form-title::before {
+  background-image: linear-gradient(var(--plus-ink), var(--plus-ink)), linear-gradient(var(--plus-ink), var(--plus-ink));
+  background-position: center;
+  background-size: var(--plus) var(--wire-w), var(--wire-w) var(--plus);
+  background-repeat: no-repeat;
+}
+.stages .add-fold > summary { gap: 8px; padding-left: 0; }
+.stages .add-fold > summary:hover { background: none; color: var(--text); }
+.stages .add-fold > summary > .btn-icon { display: grid; place-items: center; flex: none; box-sizing: border-box; width: var(--ring); height: var(--ring); }
+.stages .add-fold > summary > .btn-icon svg { display: none; }
+.stages :is(#action-editor, #nested-steps) .add-fold > summary:hover > .btn-icon { border: var(--wire-w) solid var(--accent); border-radius: 50%; }
+
+/* its form is the next stop on the line, not a box */
+.stages .add-fold > .add-form { padding: 0 0 8px 36px; border: 0; border-radius: 0; background: none; }
+.stages .add-fold > .add-form > .form-title { display: flex; align-items: center; gap: 12px; min-height: 24px; margin: 0 0 4px -36px; font-size: 14px; }
+.stages .add-fold > .add-form > .form-title::before {
+  content: "";
+  flex: none;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  background-color: var(--accent);
+  --plus-ink: var(--on-accent);
+}
+.stages .blocks > .block > .card-head { padding-right: 0; }

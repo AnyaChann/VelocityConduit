@@ -2,16 +2,28 @@
 
 // Staying signed in: the activity heartbeat, automatic retry when the server is unreachable, the session countdown, expiry warnings and the reconnect / sign-in forms.
 
-// Keep the server's listener alive while a signed-in person is actively using the SPA, including local form edits
-// that have not generated an API mutation yet. The server still owns the deadline and independently closes the socket.
-// This is deliberately bounded: the ping only fires for 60s after real human input, and the interval itself is paused
-// while the tab is hidden, so a backgrounded or idle tab never keeps the listener alive forever.
+// Keep the session and the server's listener alive while a signed-in person is actively using the SPA, including local form
+// edits that have not generated an API mutation yet. The server still owns the deadline and independently closes the socket.
+// It takes something that a person does: that sends one request, right then, unless one was sent shortly before. Nothing is
+// sent later or by a timer, so the clock never goes back up while nobody does anything.
+var HEARTBEAT_MS = 25_000;
 var lastHumanActivityAt = 0;
 var lastActivityPingAt = 0;
 var activityTimer = null;
+var pointerFrom = { x: 0, y: 0, at: 0 };
 
-function noteHumanActivity() {
+// A hand that rests on the mouse moves it by a pixel now and then: that is nobody who does something. The pointer has to go some
+// way within a second.
+function pointerWentFar(event) {
+  var now = Date.now(), late = now - pointerFrom.at > 1000, far = Math.abs(event.clientX - pointerFrom.x) + Math.abs(event.clientY - pointerFrom.y) >= 8;
+  if (late || far) pointerFrom = { x: event.clientX, y: event.clientY, at: now };
+  return far && !late;
+}
+
+function noteHumanActivity(event) {
+  if (event && (!event.isTrusted || event.type === "pointermove" && !pointerWentFar(event))) return;
   lastHumanActivityAt = Date.now();
+  activityHeartbeat();
 }
 
 // What became of a code that waits for the console is always asked by that code. A draft that is gone says nothing: it may
@@ -56,10 +68,9 @@ function settleConsoleCode(kind, answer, saving) {
 function activityHeartbeat() {
   if (!state.session || !state.actor || document.visibilityState === "hidden") return;
   var now = Date.now();
-  if (!lastHumanActivityAt || now - lastHumanActivityAt > 60_000 || now - lastActivityPingAt < 25_000) return;
+  if (now - lastHumanActivityAt > 1000 || now - lastActivityPingAt < Math.min(HEARTBEAT_MS, sessionClock ? sessionClock.ttl / 4 : HEARTBEAT_MS)) return;
   lastActivityPingAt = now;
-  // M15c.4: with a draft open, the same bounded ping (visible tab, input in the last minute) also keeps that draft alive.
-  // An idle or hidden tab never gets here.
+  // M15c.4: with a draft open, the same ping also keeps that draft alive. An idle or hidden tab never gets here.
   var ping = (state.draftsByKind.commands || state.draftsByKind.triggers) ? api("/api/draft/touch", { method: "POST", body: {} }) : api("/api/session");
   ping.then(function (body) {
     if (body.csrfToken) state.csrf = body.csrfToken;
@@ -71,8 +82,17 @@ function activityHeartbeat() {
   });
 }
 
+// While a code waits for the console somebody is at work there: the page asks what became of it, and the session goes on.
+// That ends with the code, which runs out by itself. An answer that is lost is asked for again.
+function askWaitingCodes() {
+  if (!state.session || !(state.consoleWaits.commands || state.consoleWaits.triggers)) return;
+  Promise.all([askConsoleCode("commands"), askConsoleCode("triggers")]).catch(function (error) {
+    if (error && error.status === 401) gateT("gate.expired");
+  });
+}
+
 function startActivityHeartbeat() {
-  if (activityTimer === null) activityTimer = setInterval(activityHeartbeat, 15_000);
+  if (activityTimer === null) activityTimer = setInterval(askWaitingCodes, 3000);
 }
 
 function stopActivityHeartbeat() {
@@ -83,18 +103,17 @@ function stopActivityHeartbeat() {
 }
 
 function installActivityHeartbeat() {
-  ["pointerdown", "pointermove", "keydown", "input", "scroll", "touchstart"].forEach(function (eventName) {
+  ["pointerdown", "pointermove", "click", "keydown", "input", "wheel", "touchstart"].forEach(function (eventName) {
     document.addEventListener(eventName, noteHumanActivity, { passive: true });
   });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") {
       stopActivityHeartbeat();
     } else {
-      noteHumanActivity();
-      // Force an immediate session/draft refresh when returning from the console instead of waiting for the next timer.
+      // Whoever comes back does something, too: an immediate session/draft refresh when returning from the console.
       lastActivityPingAt = 0;
       startActivityHeartbeat();
-      activityHeartbeat();
+      noteHumanActivity();
       resumeIfSignedInElsewhere();
     }
   });
@@ -215,6 +234,34 @@ function noteAuthenticatedResponse(path, startedAt, body) {
     noteSessionRenewed(startedAt);
     if (route === "/api/draft/touch") noteDraftRemaining(body && body.draftRemainingMs, startedAt);
   }
+  tabsSend("here"); // the clocks of the other tabs go on together with this one
+}
+
+// Tabs that share a sign-in tell each other how long it still lasts (workspace.js): what is done in one renews it for all of
+// them. They know it by the moment of its limit, which is the same in each.
+function sessionForTabs() {
+  var deadline = sessionDeadline();
+  return deadline ? { left: Math.round(deadline.endsAt - nowMs()), limit: Math.round(Date.now() + sessionClock.hardAt - nowMs()) } : {};
+}
+function noteSessionElsewhere(message) {
+  var clock = sessionClock, left = timingNumber(message.left), limit = timingNumber(message.limit);
+  if (!clock || left === null || limit === null || Math.abs(Date.now() + clock.hardAt - nowMs() - limit) > 3000) return;
+  var ends = Math.min(nowMs() + left, clock.hardAt);
+  if (ends < Math.min(clock.sessionEnd, clock.idleEnd) + 1000) return;
+  clock.sessionEnd = Math.max(clock.sessionEnd, ends);
+  clock.idleEnd = Math.max(clock.idleEnd, ends);
+  scheduleSessionWarning();
+}
+
+// Nobody did anything until the time was over: the page says so by itself. Another tab may have gone on with the session, so
+// the one request that renews nothing asks first. No answer at all means that the listener has closed, too.
+var sessionOverAskedAt = null;
+function sessionOver() {
+  if (sessionOverAskedAt !== null && nowMs() - sessionOverAskedAt < 10000) return;
+  sessionOverAskedAt = nowMs();
+  rawApi("/api/overview/live").catch(function (error) {
+    if (state.session && error && (error.status === 401 || error.kind === "network")) gateT("gate.expired");
+  });
 }
 
 // When the session would end if nothing else happens, and what would end it.
@@ -227,7 +274,7 @@ function sessionDeadline() {
 }
 
 function clearSessionClock() {
-  sessionClock = null;
+  sessionClock = sessionFullAt = null;
   if (sessionWarnTimer !== null) { clearTimeout(sessionWarnTimer); sessionWarnTimer = null; }
   hideSessionBanner();
   hideSessionClock();
@@ -257,7 +304,9 @@ var sessionClockTimer = null;
 function hideSessionClock() {
   if (sessionClockTimer !== null) { clearInterval(sessionClockTimer); sessionClockTimer = null; }
   var host = document.getElementById("session-clock-host");
-  if (host) host.remove();
+  if (!host) return;
+  host.remove();
+  setPower("ok"); drawTopWire(); // without its source the line has no other colour, and does not go around anything
 }
 
 function paintSessionClock() {
@@ -282,17 +331,20 @@ function paintSessionClock() {
     }
     host.appendChild(el("span", { class: "offscreen", role: "status", "aria-live": "polite", id: "session-clock-live" }));
     var picker = tools.querySelector(".locale-picker");
-    if (picker && picker.nextSibling) tools.insertBefore(host, picker.nextSibling); else tools.insertBefore(host, tools.firstChild);
+    tools.insertBefore(host, picker || tools.firstChild); // the language stands beside the Wiki
+    drawTopWire();
     sessionAnnounced = 0;
   }
   var remaining = deadline.endsAt - nowMs();
   var control2 = document.getElementById("session-clock");
-  document.getElementById("session-clock-time").textContent = formatSessionTime(remaining);
+  var face2 = document.getElementById("session-clock-time"), words = formatSessionTime(remaining);
+  if (face2.textContent !== words) face2.textContent = words; // painted after every answer of the server, too
   var level = remaining <= 30000 ? "critical" : remaining <= SESSION_WARN_MS ? "warn" : "ok";
   control2.className = "session-clock " + level;
   control2.title = t(EXPIRY_KEYS[deadline.binding], { time: formatSessionTime(remaining) });
   // One pill: the clock and, where time can be added, the + inside it. The level colours the whole pill.
   host.className = "session-clock-host " + level;
+  setPower(level); // the line of the page follows, from the clock on
   var addButton = document.getElementById("session-clock-add");
   if (addButton) addButton.className = "session-clock-add";
   if (remaining > SESSION_WARN_MS) {
@@ -307,6 +359,7 @@ function paintSessionClock() {
   if (sessionClockTimer === null) {
     sessionClockTimer = setInterval(function () { if (document.visibilityState !== "hidden") paintSessionClock(); }, 1000);
   }
+  if (remaining < -1500) sessionOver(); // the clock is a little ahead of the server's
 }
 
 function formatSessionTime(ms) {
@@ -320,7 +373,8 @@ function hideSessionBanner() {
   if (sessionTickTimer !== null) { clearInterval(sessionTickTimer); sessionTickTimer = null; }
   sessionAnnounced = 0;
   var host = document.getElementById("session-banner");
-  if (host) { host.classList.add("hidden"); host.textContent = ""; }
+  if (!host || host.classList.contains("hidden")) return; // asked after every answer of the server
+  host.classList.add("hidden"); host.textContent = "";
   syncBannerOffset();
 }
 
@@ -366,24 +420,45 @@ function showSessionBanner() {
 }
 
 // "+": asks the server to add 15 minutes to the session and to the listener's idle shutdown (one hour ahead at most, never
-// past the sign-in cap). The answer carries the new timing, so the countdown jumps up by what was really added.
+// past the sign-in cap). The answer carries the new timing, so the countdown jumps up by what was really added. Each press sends
+// a light along the line as well (surge.js), so it may be pressed as fast as one likes: one request goes at a time, what has been
+// pressed meanwhile follows it, and when there is no more to add nothing is asked for a while. The server counts these requests
+// together with those that save, and somebody who has played with this must still be able to do that.
+var SESSION_FULL_MS = 20000;
+var sessionAdding = null; // { more: how often it has been pressed since the last request, done }
+var sessionFullAt = null; // when an answer said that there is no more to add
+
 function staySignedIn() {
-  var button = document.getElementById("session-clock-add");
-  if (button) button.disabled = true;
-  return api("/api/session/extend", { method: "POST", body: {} }).then(function (body) {
-    if (button) button.disabled = false;
-    if (body.csrfToken) state.csrf = body.csrfToken;
-    scheduleSessionWarning();
+  surgeLine();
+  if (sessionAdding) { sessionAdding.more++; return sessionAdding.done; }
+  if (sessionFullAt !== null && nowMs() - sessionFullAt < SESSION_FULL_MS) { saySessionAdded(0); return Promise.resolve(); }
+  var adding = sessionAdding = { more: 0, done: null };
+  function ask() {
+    return api("/api/session/extend", { method: "POST", body: {} }).then(function (body) {
+      var added = typeof body.addedMs === "number" ? body.addedMs : 0;
+      if (body.csrfToken) state.csrf = body.csrfToken;
+      sessionFullAt = added < 14.5 * 60000 ? nowMs() : null;
+      scheduleSessionWarning();
+      saySessionAdded(added);
+      if (adding.more && sessionFullAt === null) { adding.more--; return ask(); }
+    });
+  }
+  adding.done = ask().then(function () {
     if (state.draft) api("/api/draft/touch", { method: "POST", body: {} }).catch(function () {});
-    var added = typeof body.addedMs === "number" ? body.addedMs : 0;
-    var current = sessionDeadline();
-    var time = current ? formatSessionTime(current.endsAt - nowMs()) : "";
-    toast(added > 0 ? t("ui.expiry.added", { minutes: Math.round(added / 60000), time: time }) : t("ui.expiry.atMaximum", { time: time }), "info");
-  }).catch(function (error) {
+  }, function (error) {
     if (error && error.status === 401) { gateT("gate.expired"); return; }
-    if (button) button.disabled = false;
-    toast(error && error.status === 429 ? t("ui.expiry.tooFast") : t("ui.expiry.unreachable"), "error");
-  });
+    clearToasts("session-added");
+    toast(error && error.status === 429 ? t("ui.expiry.tooFast") : t("ui.expiry.unreachable"), "error", null, "session-added");
+  }).then(function () { sessionAdding = null; });
+  return adding.done;
+}
+
+// One message at a time, however often it is pressed. A few seconds that were still missing to the limit are nothing added.
+function saySessionAdded(added) {
+  var deadline = sessionDeadline(), minutes = Math.round(added / 60000), time = deadline ? formatSessionTime(deadline.endsAt - nowMs()) : "";
+  if (minutes <= 0 && document.querySelector('#toasts [data-toast-group="session-full"]:not(.leaving)')) return;
+  clearToasts("session-full"); clearToasts("session-added");
+  toast(minutes > 0 ? t("ui.expiry.added", { minutes: minutes, time: time }) : t("ui.expiry.atMaximum", { time: time }), "info", null, minutes > 0 ? "session-added" : "session-full");
 }
 
 // What a person may paste to sign in again: the whole printed link, "#pair=<token>", or the bare token. Only the token is

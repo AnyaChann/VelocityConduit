@@ -1,0 +1,331 @@
+/* The top bar: the tools, the clock of the session, the account, and the banners over it. */
+
+/* Each tool is a flat cell as high as the bar; the line under it marks what is open or switched on. */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: var(--banner-h, 0px);
+  z-index: 30;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  min-height: 52px;
+  gap: 16px;
+}
+
+/* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
+.brand { font-weight: 650; font-size: 15px; gap: 10px; min-height: 32px; display: flex; align-items: center; min-width: 0; }
+.brand .muted { font-weight: 400; font-size: 13px; }
+.session { position: relative; display: inline-flex; align-items: center; font-size: 13px; height: auto; }
+.session:empty { display: none; }
+
+/* M36e: the name is the button of the account panel (who, permissions, connection, times, Sign out) */
+.session-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  margin: 0;
+}
+.session-account:hover, .session-account[aria-expanded="true"] { background: var(--panel-hover); }
+.session-chevron { flex: none; display: inline-flex; color: var(--muted); }
+.session-chevron svg { width: var(--icon-sm); height: var(--icon-sm); transform: rotate(90deg); transition: transform .15s ease; }
+.session-account[aria-expanded="true"] .session-chevron svg { transform: rotate(270deg); }
+.session-account:hover .session-chevron { color: var(--text); }
+.session-panel {
+  position: absolute;
+  z-index: 1;
+  width: min(380px, calc(100vw - 28px));
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  cursor: default;
+  box-shadow: 0 12px 32px rgba(var(--shadow-rgb), .28), 0 2px 6px rgba(var(--shadow-rgb), .12);
+  right: 12px;
+  top: calc(100% + 6px);
+}
+.session-panel[hidden] { display: none; }
+.session-panel:focus { outline: none; }
+
+/* the bar rises over the review panel and the floating Wiki while the account panel hangs from it */
+.topbar:has(.session-panel:not([hidden])) { z-index: 60; }
+.session-panel-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.session-panel-head .session-avatar { width: 36px; height: 36px; font-size: 15px; }
+.session-panel-who { display: grid; gap: 2px; min-width: 0; }
+.session-panel-who strong { font-size: 14px; font-weight: 650; }
+.session-panel-id { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.session-panel-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 1.5; }
+.session-panel-facts dt { color: var(--muted); }
+.session-panel-facts dd { margin: 0; overflow-wrap: anywhere; }
+.session-panel-nav { display: none; padding: 6px 8px; border-top: 1px solid var(--line); }
+.session-panel-nav .link { justify-content: flex-start; width: 100%; min-height: 40px; padding: 0 8px; border-color: transparent; background: transparent; color: var(--text); }
+.session-panel-nav .link[aria-current="page"] { background: var(--panel-hover); }
+@media (max-width: 820px) {
+  .session-panel-nav { display: block; }
+}
+.session-panel-actions { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.session-panel-actions #session-signout { margin-left: auto; }
+.session-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+.session-identity { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.session-name { font-weight: 600; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1100px) {
+  .session-name { max-width: 24ch; }
+}
+
+/* The role sits under the name as small colored text with a status dot, not as another bordered box. */
+.session .session-role { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.2; }
+.session .session-role::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.session .session-role.ok { color: var(--ok-fg); }
+.session .session-role.muted { color: var(--muted); }
+
+/* a phone keeps the avatar alone: it is the button, and the panel has the rest */
+@media (max-width: 640px) {
+  .session-identity, .session-chevron { display: none; }
+}
+
+/* The account stands exactly over the switch of an open definition: the line of the page goes straight down through both.
+   --edge is what the page keeps free at its side (.detail), 18px half of the switch, --side what the bar keeps free. */
+.topbar-tools { display: flex; --tool-h: 51px; --cell: 44px; --edge: 28px; --side: 20px; flex: none; flex-wrap: nowrap; align-items: stretch; gap: 0; margin-right: calc(var(--edge) + 18px - var(--side) - var(--cell) / 2); }
+@media (max-width: 820px) {
+  .topbar-tools { --edge: 14px; }
+}
+
+/* Plain http from another machine (LAN path, or allow-insecure-http on a hosting panel): always in view, never a dialog. */
+.cleartext-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--tool-h);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warn);
+  background: var(--warn-surface);
+  color: var(--warn-text);
+  font-size: 13px;
+  cursor: help;
+}
+.cleartext-note.hidden { display: none; }
+.cleartext-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .cleartext-note { width: 32px; padding: 0; justify-content: center; }
+  .cleartext-label { display: none; }
+}
+.locale-picker { position: relative; display: inline-flex; align-items: center; }
+.locale-picker .locale-select { padding-left: 34px; }
+.locale-picker .select-control > .select-trigger { font-size: 13px; }
+.locale-select {
+  min-height: var(--tool-h);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+}
+.locale-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-toggle { display: inline-flex; align-items: center; cursor: pointer; }
+.theme-toggle:hover { color: var(--text); border-color: var(--border-hover); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-icon { background: currentColor; -webkit-mask: var(--ic-theme-auto) center / contain no-repeat; mask: var(--ic-theme-auto) center / contain no-repeat; }
+.theme-toggle[data-theme-choice="light"] .theme-icon { -webkit-mask-image: var(--ic-sun); mask-image: var(--ic-sun); }
+.theme-toggle[data-theme-choice="dark"] .theme-icon { -webkit-mask-image: var(--ic-moon); mask-image: var(--ic-moon); }
+
+/* Back to the previous Weditor screen (navigation.js), where an app bar puts it: first, before the title. A ghost icon
+   like the page's other icon buttons (.link.icon-btn), not a boxed button, so it does not sit as a second square beside
+   the logo. Its arrow lines up with the page's left edge. With no screen to go back to it folds to nothing; it slides
+   in and out instead of pushing the logo along at once (instant with reduced motion).
+   Folded: margin-left + width + margin-right + the brand's 10px gap = -4 + 0 - 6 + 10 = 0. */
+.nav-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: 0 -3px 0 -4px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: width .18s ease, margin .18s ease, opacity .18s ease, background-color .12s ease, color .12s ease, visibility 0s;
+}
+.nav-back svg { display: block; flex: none; width: var(--icon-lg); height: var(--icon-lg); }
+.nav-back:hover { background: var(--panel-3); color: var(--text); }
+.nav-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* where the name comes to stand on a branch of the line that goes down from it: the y on that of the wide menu, the V on that
+   of the narrow one (js/brand.js puts it on the pixel) */
+@media (min-width: 821px) {
+  .nav-back { margin-right: -5.7px; }
+}
+@media (min-width: 821px) and (max-width: 1279px) {
+  .nav-back { margin-right: -9.6px; }
+}
+.nav-back.nav-back-off {
+  width: 0;
+  margin-right: -6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: width .18s ease, margin .18s ease, opacity .18s ease, visibility 0s linear .18s;
+}
+
+/* a finger needs a larger target */
+@media (hover: none) {
+  .nav-back { width: 32px; height: 32px; }
+}
+
+/* the reduced-motion rule zeroes durations, not delays: folded, it must leave the Tab order at once */
+@media (prefers-reduced-motion: reduce) {
+  .nav-back.nav-back-off { transition-delay: 0s; }
+}
+.tool-word { white-space: nowrap; }
+
+/* M15d: expiry warning and reconnect form */
+.session-banner { position: sticky; top: var(--net-banner-h, 0px); z-index: 39; padding: 8px 12px; font-size: 13px; background: var(--warn-surface); color: var(--warn-text); border-bottom: 1px solid var(--warn); }
+.session-banner-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.session-banner-text { text-align: center; }
+.session-banner button { padding: 3px 10px; border-radius: var(--radius-sm); border: 1px solid var(--warn); background: transparent; color: inherit; cursor: pointer; }
+.session-banner button:hover { background: rgba(var(--warn-rgb), .18); }
+.event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+
+/* The name, written by the line of the page (js/brand.js): the logo without its ground, and letters made for it. These hold its place. */
+.brand-mark { position: relative; flex: none; width: 41px; height: 26px; }
+.brand-word { position: relative; flex: none; width: 151px; height: 13.5px; margin-left: 2px; }
+.brand > .muted { position: relative; top: 2px; } /* on the line that the letters stand on */
+.brand-leg-from { stop-color: color-mix(in srgb, var(--wire-b) var(--leg, 0%), var(--wire-a)); }
+.brand-foot-from { stop-color: color-mix(in srgb, var(--wire-b) var(--foot, 0%), var(--wire-a)); }
+
+html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
+  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+}
+
+/* the clock is one cell: its sign, the time and the plus stand together, and a press anywhere in it adds time */
+.session-clock-host { display: inline-flex; align-items: stretch; font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 8px; }
+.session-clock { display: inline-flex; align-items: center; color: inherit; cursor: default; padding: 0; }
+.session-clock-face { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.session-clock-icon { display: inline-flex; }
+
+/* as wide as 59:59 whatever it shows: from 10:00 to 9:59 it was a digit narrower, and the language picker beside it moved */
+.session-clock-time { text-align: right; line-height: 20px; min-width: 4.8ch; } /* 10:00 in any font, so that 9:59 moves nothing beside it */
+.session-clock-add { display: inline-flex; align-items: center; padding: 0; border-radius: 0; background: transparent; cursor: pointer; position: static; justify-content: flex-end; width: 19px; border: 0; color: inherit; }
+.session-clock-add:disabled { opacity: .5; cursor: default; }
+.session-clock-host.warn { color: var(--warn-ink); }
+.session-clock-host.critical { font-weight: 600; color: var(--out-ink); }
+@media (max-width: 640px) {
+  .locale-picker { min-width: 0; flex: none; }
+  .locale-select { width: 100%; min-width: 0; }
+  .locale-picker .select-control > .select-trigger { gap: 6px; }
+  .session-clock-host { flex: none; padding: 0 8px; }
+  .session { flex: none; margin-left: 0; }
+}
+
+/* Scrolls away with the page. Relative, not static: its line is placed in it. The banners are over it in the page, so it is not moved for them. */
+@media (max-width: 720px) {
+  .topbar { position: relative; top: 0; }
+}
+@media (max-width: 400px) {
+  .brand > .muted { display: none; }
+}
+@media (max-width: 560px) {
+  .locale-picker .locale-select { padding-left: 30px; padding-right: 4px; }
+}
+.topbar-tools > * { align-self: stretch; }
+.topbar-tools > .cleartext-note { align-self: center; height: 32px; margin-right: 12px; }
+.theme-toggle, .locale-picker .select-control > .select-trigger, .session-clock-host, .session-account {
+  position: relative;
+  height: 100%;
+  min-height: var(--tool-h);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  transition: color .12s ease;
+}
+.theme-toggle, .locale-picker .select-control > .select-trigger, .session-account { width: var(--cell); min-width: 0; padding: 0; justify-content: center; }
+.theme-toggle svg, .theme-icon { width: 20px; height: 20px; }
+:is(.theme-toggle, .session-account):hover:not(:disabled), .locale-picker:hover .locale-code { background: none; color: var(--text); }
+.locale-picker .select-control { width: var(--cell); min-width: 0; }
+.locale-picker .select-control > .select-trigger > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.locale-code { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; pointer-events: none; }
+.locale-picker .select-control > .select-trigger[aria-expanded="true"] { box-shadow: none; }
+
+/* the line under a cell */
+.theme-toggle::after, .locale-picker .select-trigger::after, .session-account::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--accent); opacity: 0; }
+.theme-toggle[aria-pressed="true"]::after, .locale-picker .select-trigger[aria-expanded="true"]::after, .session-account[aria-expanded="true"]::after { opacity: 1; }
+.theme-toggle[aria-pressed="true"], .locale-picker:has([aria-expanded="true"]) .locale-code { color: var(--accent-fg); background: none; }
+:is(.theme-toggle, .session-account, .locale-picker .select-trigger):focus-visible, .session-clock-host:has(.session-clock-add:focus-visible) { outline: 2px solid var(--accent); outline-offset: -6px; border-radius: 10px; box-shadow: none; }
+.session-clock-host .session-clock { min-width: 57px; justify-content: flex-end; }
+.session-clock-add svg { width: 12px; height: 12px; }
+.session-clock-add::before { content: ""; position: absolute; inset: 0; }
+.session-clock-add:hover:not(:disabled) { background: none; color: inherit; }
+/* pointed at, all of the cell gets stronger, in the colour of the time that is left */
+.session-clock-host:has(.session-clock-add:hover:not(:disabled)) { color: var(--text); }
+.session-clock-host.warn:has(.session-clock-add:hover:not(:disabled)) { color: var(--warn-ink-strong); }
+.session-clock-host.critical:has(.session-clock-add:hover:not(:disabled)) { color: var(--out-ink-strong); }
+
+/* the account: an avatar with a dot that says whether one may edit */
+.session-identity, .session-chevron { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.session-account .session-avatar { position: relative; width: 28px; height: 28px; }
+.session-account .session-avatar::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border: 2px solid var(--panel); border-radius: 50%; background: var(--off); }
+.session-account:has(.session-role.ok) .session-avatar::after { background: var(--ok); }
+@media (max-width: 640px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar-tools { --cell: 38px; --side: 12px; width: auto; }
+  .locale-picker .select-control { width: var(--cell); }
+  .session-account { margin: 0; }
+  .session-panel { right: 8px; }
+  .session-clock { padding: 0; }
+  .session-clock-add { width: 19px; }
+  .brand > .muted { display: none; }
+}
+@media (max-width: 480px) {
+  .brand-word { display: none; }
+}
+@media (max-width: 360px) {
+  .topbar-tools { --cell: 36px; }
+  .brand-mark { width: 32px; height: 20px; }
+  .session-clock-icon { display: none; }
+}
+
+/* the public Wiki: the browser's own list lies unseen over the letters, and its top bar goes away with the page on a phone */
+.locale-picker > .locale-select { width: var(--cell); min-width: 0; height: var(--tool-h); padding: 0; opacity: 0; cursor: pointer; }
+.locale-picker:has(> .locale-select:focus-visible) { outline: 2px solid var(--accent); outline-offset: -6px; border-radius: 10px; }
+.session-clock-add:focus-visible { outline: none; box-shadow: none; }
+
+/* The line of the page has a lane of its own at the lower edge of the bar, and goes around the session's clock (js/shell-wire.js).
+   It is thicker under a tool that is open; the account stands at its end, and the ring there is filled. */
+.topbar.is-lined { border-bottom: 0; padding-bottom: var(--wire-w); }
+.is-lined > .topbar-tools { --tool-h: calc(52px - var(--wire-w)); }
+.is-lined .topbar-tools :is(.theme-toggle, .select-trigger)::after { bottom: 0; height: var(--wire-w); background: var(--wire-b); }
+.is-lined .session-account::after { content: none; }
+.is-lined:has(.session-account[aria-expanded="true"]) > .wire .is-end { fill: var(--wire-b); }
+.is-lined .session-clock-host { margin-right: 14px; padding: 0 14px; }
+.session-clock-host:has(.session-clock-add:focus-visible) { outline: none; } /* reached by the keyboard: the line around it gets thick */
+.wire-focus { stroke: var(--accent); opacity: 0; }
+.topbar:has(.session-clock-add:focus-visible) > .wire > .wire-focus { opacity: 1; }
+@media (max-width: 640px) {
+  .is-lined .session-clock-host { margin-right: 9px; padding: 0 12px; }
+}
+.session-clock-host .session-clock-face { flex: 1; justify-content: space-between; } /* the sign stays at the side, whatever the time is wide */
+.topbar-tools .session-account[aria-expanded="true"] { background: none; }
+@media (max-width: 360px) {
+  .session-clock-host .session-clock { min-width: 38px; }
+}

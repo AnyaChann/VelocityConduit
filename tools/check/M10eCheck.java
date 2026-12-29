@@ -708,7 +708,7 @@ public class M10eCheck {
          check(css.startsWith("HTTP/1.1 200") && css.contains(".definition-preview")
                && css.contains(".action-preview") && css.contains(".select-menu")
                && css.contains(".explorer-icon-button") && css.contains(".explorer-folder-row")
-               && css.replace("\r\n", "\n").contains(".detail {\n  min-height: 0;"),
+               && css.replace("\r\n", "\n").contains(".detail { min-height: 0;"),
             "the stylesheet covers integrated editors, contextual Explorer icons and document-scrolling detail");
          check(css.contains(".type-panel") && css.contains(".select-control > .select-trigger")
                && css.contains("#trigger-settings .select-control")
@@ -731,7 +731,7 @@ public class M10eCheck {
          check(css.contains(".primary {")
                && css.contains(".switch.on .switch-track")
                && css.contains(".switch.on .switch-thumb")
-               && css.contains(".form-actions, .apply-actions"),
+               && css.contains("\n.form-actions {") && css.contains("\n.apply-actions {"),
             "primary save/apply and enable/disable actions have distinct visual hierarchy");
          check(css.contains(".link { border: 1px solid var(--line-strong); background: transparent; color: var(--text);")
                && css.contains(".link:hover:not(:disabled)")

@@ -8,13 +8,13 @@
 
 ## When the session is about to end
 
-A session ends after 30 idle minutes, or at the 8-hour sign-in limit; the listener closes after 30 minutes without browser activity. A small clock next to the language picker always shows how long is left if you do nothing: it turns amber in the last two minutes and red in the last half minute, and the **+** button beside it adds 15 minutes to the session and to the time before the web editor closes itself (press again to add more, up to one hour ahead). At the 8-hour limit it cannot be extended, so there is no **+** and a banner offers **Sign in again** instead. Any use of the page renews the time. A tab that is hidden does not keep the listener alive; the clock catches up when you return.
+A session ends after 30 idle minutes, or at the 8-hour sign-in limit; the listener closes after 30 minutes without browser activity. A clock in the top bar always shows how long is left if you do nothing: it turns amber in the last two minutes and red in the last half minute, together with the line that runs from it through the page. A press on it adds 15 minutes to the session and to the time before the web editor closes itself (press again to add more, up to one hour ahead). At the 8-hour limit it cannot be extended, so there is no **+** and a banner offers **Sign in again** instead. Whatever you do on the page renews the time, moving the mouse too. A page that is only open does not, and neither does a hidden tab; the clock catches up when you return. While a code waits for the console, the page keeps the session until the code is used or runs out.
 
-When it has ended, the page shows the command to run with a **Copy** button and a box that takes the printed link (or just the token). Paste it and you are signed in again in the same tab, back where you were. Opening the link in a new tab starts at the [Overview](editor#overview) instead.
+When the time is over, the page says so by itself and shows the command to run with a **Copy** button and a box that takes the printed link (or just the token). Paste it and you are signed in again in the same tab, back where you were. Opening the link in a new tab starts at the [Overview](editor#overview) instead.
 
 ## Your session
 
-Press your name at the top right to see your session. On a phone the name is a single letter.
+Press the round picture at the top right to see your session. It has the first letter of your name, and a dot: green when you may edit, grey when you may only look.
 
 | Row | Shows |
 |---|---|
@@ -25,11 +25,11 @@ Press your name at the top right to see your session. On a phone the name is a s
 | **Ends** | how long is left without use; any use renews it |
 | **Limit** | 8 hours after sign-in, and how long is left |
 
-**+15 minutes** extends the session like the **+** beside the clock. **Sign out** ends it at once.
+**+15 minutes** extends the session, like a press on the clock. **Sign out** ends it at once.
 
 ## Nothing is lost on a reload
 
-Weditor remembers where you were (list, open action, folds, collapsed files). Text you typed but did not save is kept in this tab and offered back with **Restore** / **Discard**; see [Commands and Triggers](editor). If the server is briefly unreachable the page retries by itself (2, 4, 8, 15, then 30 seconds, twelve attempts) and continues into the saved workspace. After the last attempt it asks for a new link. A draft lives in the server's memory: stopping and starting the listener keeps it, but it is lost after 10 minutes without activity, when the player disconnects, and when the proxy restarts — unless the administrator turned on the draft journal (`editor.drafts.journal: true`), which keeps open drafts on disk so they come back after a restart. A restored draft is an ordinary pending draft: Weditor says so, you review it, and it is refused if the file changed meanwhile. While you are using the page (it is visible and you have moved or typed in the last minute) your own draft is kept alive; a hidden or abandoned tab keeps nothing alive. After you sign in again the page tells you the draft is still open and how many minutes it has left.
+Weditor remembers where you were (list, open action, folds, collapsed files). Text you typed but did not save is kept in this tab and offered back with **Restore** / **Discard**; see [Commands and Triggers](editor). If the server is briefly unreachable the page retries by itself (2, 4, 8, 15, then 30 seconds, twelve attempts) and continues into the saved workspace. After the last attempt it asks for a new link. A draft lives in the server's memory: stopping and starting the listener keeps it, but it is lost after 10 minutes without activity, when the player disconnects, and when the proxy restarts — unless the administrator turned on the draft journal (`editor.drafts.journal: true`), which keeps open drafts on disk so they come back after a restart. A restored draft is an ordinary pending draft: Weditor says so, you review it, and it is refused if the file changed meanwhile. While you are using the page (you move the mouse, press or type) your own draft is kept alive; a hidden or abandoned tab keeps nothing alive. After you sign in again the page tells you the draft is still open and how many minutes it has left.
 
 If you saved a draft that needs the console (one with console or backend actions) and reload the page before running the command, the page shows the same command again and notices when the console confirms it.
 

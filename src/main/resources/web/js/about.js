@@ -104,7 +104,7 @@ function renderAbout() {
   host.textContent = "";
 
   var head = el("header", { class: "about-head" }, [
-    el("span", { class: "brand-mark about-mark", "aria-hidden": "true" }),
+    el("span", { id: "about-mark", class: "brand-mark about-mark", "aria-hidden": "true" }),
     el("div", { class: "about-title" }, [
       el("h2", { text: aboutText(info.name) || "VelocityConduit" }),
       el("p", { class: "about-version" }, [
@@ -169,4 +169,5 @@ function renderAbout() {
     el("p", { class: "muted small", text: t("ui.about.license") })
   ]);
   host.appendChild(el("div", { class: "about-page" }, [head, intro, versions, bug, links, credits]));
+  drawMark(document.getElementById("about-mark"));
 }

@@ -122,4 +122,4 @@ Mở **Sao lưu** và khôi phục file; xem [Sao lưu và khôi phục](backups
 
 ### Dùng lại với câu trả lời khác
 
-Chọn **Lưu thành mẫu** trong menu **⋯** của nó. Xem [Lưu thành mẫu](editor#luu-thanh-mau).
+Chọn **Lưu thành mẫu** trong menu **⋮** của nó. Xem [Lưu thành mẫu](editor#luu-thanh-mau).

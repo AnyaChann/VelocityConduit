@@ -57,7 +57,8 @@ function gameDeck(how) {
   var light = el("button", { type: "button", id: how.id + "-light", class: "link icon-btn", onclick: function () { GameScreen.light(LIGHTS[(LIGHTS.indexOf(GameScreen.light()) + 1) % 3]); tools(); draw(); } });
   var loud = el("button", { type: "button", id: how.id + "-sound", class: "link icon-btn", onclick: function () { GameSound.on(!GameSound.on()); tools(); } });
   var keep = el("button", { type: "button", id: how.id + "-gif", class: "link icon-btn", onclick: save }), saving = false;
-  var time = el("div", { class: "anim-time" }, [el("div", { class: "anim-time-head" }, [play, clocked]), el("div", { class: "anim-ruler" }, [bar]), el("div", { class: "anim-time-tools" }, [loud, light, keep])]);
+  var time = el("div", { class: "anim-time" }, [el("div", { class: "anim-time-head" }, [play, clocked]), el("div", { class: "anim-ruler" }, [bar])]), tools_ = el("div", { class: "anim-time-tools" }, [loud, light, keep]);
+  if (!how.corner) time.appendChild(tools_);
   bar.addEventListener("input", function () { pause(); clock = Number(bar.value); draw(); });
   bar.addEventListener("keydown", function (event) { if (event.key === " ") { event.preventDefault(); play.click(); } });
   screen.addEventListener("click", function (event) {
@@ -70,6 +71,22 @@ function gameDeck(how) {
     var box = game.canvas.getBoundingClientRect();
     screen.classList.toggle("on-text", !!GameScreen.at(scene, (event.clientX - box.left) / box.width * GameScreen.W, (event.clientY - box.top) / box.height * GameScreen.H));
   });
+
+  // A frame around the text that is edited, with its name: while the time stands still, and around the one under the mouse.
+  var frame = how.framed ? el("div", { class: "anim-frame-box", "aria-hidden": "true" }, [el("span")]) : null, hot = null, flash = 0;
+  if (frame) {
+    screen.addEventListener("pointermove", function (event) { var box = game.canvas.getBoundingClientRect(), place = event.pointerType === "mouse" ? GameScreen.at(scene, (event.clientX - box.left) / box.width * GameScreen.W, (event.clientY - box.top) / box.height * GameScreen.H) : null; if (place !== hot) { hot = place; around(); } });
+    screen.addEventListener("pointerleave", function () { hot = null; around(); });
+  }
+  function around() {
+    if (!frame) return;
+    var mine = how.framed(), place = mine && !still ? hot || (!playing || flash ? mine : null) : null, at = place && GameScreen.box(scene, place);
+    frame.hidden = !at;
+    if (!at) return;
+    [["left", at[0] / GameScreen.W], ["top", at[1] / GameScreen.H], ["width", at[2] / GameScreen.W], ["height", at[3] / GameScreen.H]].forEach(function (one) { frame.style[one[0]] = one[1] * 100 + "%"; });
+    frame.classList.toggle("is-other", place !== mine);
+    frame.firstChild.textContent = animPlaceName(place);
+  }
 
   function label(button, icon, words, on) {
     button.textContent = ""; button.appendChild(explorerActionIcon(icon));
@@ -98,7 +115,9 @@ function gameDeck(how) {
   function draw() {
     var all = how.lasts();
     scene = how.at(clock);
+    if (how.under && !playing && !still) scene.under = how.under(clock);
     game.draw(scene);
+    around();
     if (still) return; // something else is tried out: the time stays where it was
     bar.value = String(Math.min(clock, all));
     var share = all ? Math.min(100, clock / all * 100) : 0;
@@ -124,7 +143,7 @@ function gameDeck(how) {
     drawing = requestAnimationFrame(tick);
   }
   function show() { label(play, playing ? "pause" : "play", playing ? t("ui.screen.pause") : t("ui.screen.play")); }
-  function pause() { clearTimeout(waiting); cancelAnimationFrame(drawing); playing = false; show(); }
+  function pause() { clearTimeout(waiting); cancelAnimationFrame(drawing); playing = false; show(); around(); }
   function go(from) {
     clearTimeout(waiting); cancelAnimationFrame(drawing);
     clock = from; last = 0; playing = true;
@@ -132,10 +151,12 @@ function gameDeck(how) {
     drawing = requestAnimationFrame(tick);
   }
   return {
-    node: el("div", { class: "anim-stage" }, [screen, time]), time: time, ruler: time.children[1],
-    start: function (words) { game = GameScreen.mount(screen, words); label(keep, "picture", t("ui.screen.gif")); tools(); show(); draw(); },
+    node: el("div", { class: "anim-stage" }, how.corner ? [screen, tools_] : [screen, time]), time: time, ruler: time.children[1], toggle: function () { play.click(); },
+    start: function (words) { game = GameScreen.mount(screen, words); if (frame) screen.appendChild(frame); label(keep, "picture", t("ui.screen.gif")); tools(); show(); draw(); },
     stop: function () { saving = false; pause(); game.stop(); },
     play: go, pause: pause, playing: function () { return playing; }, clock: function () { return clock; },
+    frame: function (place) { hot = place; around(); },
+    flash: function () { clearTimeout(flash); flash = setTimeout(function () { flash = 0; around(); }, 1400); around(); },
     seek: function (to) { pause(); clock = to; draw(); },
     // Stands still at a moment while somebody types, and plays again once they stop.
     hold: function (at) { var was = playing || waiting; pause(); clock = at; draw(); waiting = was ? setTimeout(function () { waiting = 0; go(0); }, 1100) : 0; },

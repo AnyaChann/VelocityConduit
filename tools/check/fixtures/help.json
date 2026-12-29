@@ -89,7 +89,7 @@
       "steps": [
         "Under **What it does**, change the fields directly. Click an action to open it in place; the buttons on its row move, copy or remove it (on a phone, its **⋯** menu).",
         "Files made in Weditor, the plugin's default file and files written by hand are all edited the same way.",
-        "The **⋯** menu beside the **Enabled** switch renames, exports or deletes the definition. Renaming and deleting go into the draft, so nothing changes until you save.",
+        "The **⋮** menu beside the **Enabled** switch renames, exports or deletes the definition. Renaming and deleting go into the draft, so nothing changes until you save.",
         "To make a copy, export the definition and import it again under a new name."
       ]
     },
@@ -117,7 +117,7 @@
   "troubleshooting": [
     {
       "label": "The buttons to add or edit are missing",
-      "text": "Your session is read-only: press your name at the top right to see what it may do. Ask an administrator for the permission `velocityconduit.editor.edit`."
+      "text": "Your session is read-only: press the round picture at the top right to see what it may do. Ask an administrator for the permission `velocityconduit.editor.edit`."
     },
     {
       "label": "The name is refused",

@@ -4,6 +4,7 @@ import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.web.WebConfig;
+import com.bachcter.velocityconduit.web.WebLook;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.io.IOException;
@@ -39,7 +40,8 @@ public final class EditorService {
 
    private static final Set<String> CONFIG_EDITABLE_KEYS = Set.of(
       "state.prune-after", "chain.max-depth", "chain.max-runs", "chain.retries",
-      "chain.retry-delay", "editor.backups.max-per-file", "language.default", "language.follow-client"
+      "chain.retry-delay", "editor.backups.max-per-file", "language.default", "language.follow-client",
+      WebLook.NORMAL, WebLook.WARNING, WebLook.CRITICAL, WebLook.GROW_TIME, WebLook.ANIMATIONS, WebLook.SLIDING
    );
    private final Map<UUID, ConfigDraft> configDrafts = new HashMap<>();
    private volatile Supplier<List<Map<String, Object>>> integrationsView = List::of;
@@ -215,6 +217,7 @@ public final class EditorService {
       ChainSettings chain = ConfigManager.parseChain(document, problems);
       int retention = ConfigManager.parseBackupRetention(document, problems);
       WebConfig web = WebConfig.parse(document, problems);
+      WebLook look = WebLook.parse(document, problems);
 
       Map<String, Object> effective = new LinkedHashMap<>();
       java.time.Duration parsedPruneAfter = ConfigManager.parsePruneAfter(document.get("state.prune-after"), problems);
@@ -228,6 +231,7 @@ public final class EditorService {
       com.bachcter.velocityconduit.i18n.Messages.Settings languageSettings = ConfigManager.parseLanguageSettings(document, catalog, new Problems());
       effective.put("language.default", languageSettings.defaultLanguage());
       effective.put("language.follow-client", languageSettings.followClient());
+      putLook(effective, look);
 
       Map<String, Object> fields = new LinkedHashMap<>();
       Map<String, Object> explicit = new LinkedHashMap<>();
@@ -256,6 +260,7 @@ public final class EditorService {
       defaults.put("editor.backups.max-per-file", ManagedFileWriter.DEFAULT_KEEP_BACKUPS);
       defaults.put("language.default", com.bachcter.velocityconduit.i18n.LanguageCatalog.DEFAULT_LANGUAGE);
       defaults.put("language.follow-client", true);
+      putLook(defaults, WebLook.DEFAULTS);
 
       Map<String, Object> webValues = new LinkedHashMap<>();
       webValues.put("enabled", web.enabled());
@@ -297,6 +302,7 @@ public final class EditorService {
       }).toList());
       out.put("hasErrors", problems.hasErrors());
       out.put("web", webValues);
+      out.put("look", look.toMap()); // as the page got it: after an apply it can put on the new one at once
       // M16f: a read-only description of the integrations (state, version, what each provides, who depends on it).
       List<Map<String, Object>> integrationRows = List.of();
       try {
@@ -467,7 +473,7 @@ public final class EditorService {
          if (!CONFIG_EDITABLE_KEYS.contains(key)) {
             throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configurationFieldReadOnlySupported", "key", key));
          }
-         if (key.equals("language.follow-client")) {
+         if (key.equals("language.follow-client") || key.equals(WebLook.ANIMATIONS) || key.equals(WebLook.SLIDING)) {
             if (!(raw instanceof Boolean flag)) {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configBoolean", "key", key));
             }
@@ -478,6 +484,17 @@ public final class EditorService {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configLanguage", "key", key));
             }
             out.put(key, code);
+         } else if (key.equals(WebLook.NORMAL) || key.equals(WebLook.WARNING) || key.equals(WebLook.CRITICAL)) {
+            String colour = raw instanceof String text ? WebLook.colour(text) : null;
+            if (colour == null) {
+               throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configColour", "key", key));
+            }
+            out.put(key, colour);
+         } else if (key.equals(WebLook.GROW_TIME)) {
+            if (!(raw instanceof String text) || WebLook.growTime(text) < 0L) {
+               throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configGrowTime", "key", key));
+            }
+            out.put(key, text.trim());
          } else if (key.equals("state.prune-after") || key.equals("chain.retry-delay")) {
             if (!(raw instanceof String text) || text.isBlank() || text.length() > 64 || text.contains("\n") || text.contains("\r")) {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.singleLineDurationValue", "key", key));
@@ -561,6 +578,15 @@ public final class EditorService {
          throw new com.bachcter.velocityconduit.i18n.Text.LocalizedIO(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configYamlMissingRegularFile"));
       }
       return file;
+   }
+
+   private static void putLook(Map<String, Object> values, WebLook look) {
+      values.put(WebLook.NORMAL, look.normal());
+      values.put(WebLook.WARNING, look.warning());
+      values.put(WebLook.CRITICAL, look.critical());
+      values.put(WebLook.GROW_TIME, look.growTime());
+      values.put(WebLook.ANIMATIONS, look.animations());
+      values.put(WebLook.SLIDING, look.sliding());
    }
 
    private static Object displayConfigValue(Object value) {

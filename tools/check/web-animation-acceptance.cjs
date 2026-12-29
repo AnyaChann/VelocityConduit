@@ -4,7 +4,9 @@
 // Chromium against the dev mock server. Covers M41: a new animation out of an example with one's own words, animations that
 // play together opened and saved as one, a text that stood still and gets moving, times and counts that are typed, pulled or
 // stepped, frames by hand, undo and redo, a kind that is tried out under the mouse, the picture that is saved, playing it in
-// the game while it is made, a draft that refuses it, and leaving without keeping it. At a laptop's 150% scale, on a wide
+// the game while it is made, a draft that refuses it, and leaving without keeping it. M42: the gallery and its search, what
+// holds for the whole animation, the time drawn larger, the keys of its blocks, several frames together, the frame before
+// under the one that is drawn, and every example kept as it is. At a laptop's 150% scale, on a wide
 // screen, on a phone, on a very small one and, like the last, on a laptop with a wide font (Linux has one: what fits there
 // fits everywhere), in both languages and themes, with motion and without.
 //
@@ -92,7 +94,7 @@ async function run(id, port) {
       if (box.left < -1 || box.right > innerWidth + 1) out.push("beside the screen");
       document.querySelectorAll(where + " *").forEach(function (e) {
         var r = e.getBoundingClientRect(), style = getComputedStyle(e);
-        if (!r.width || style.visibility === "hidden" || e.closest("svg, .offscreen, .anim-tabs") || (innerWidth < 360 && style.textOverflow === "ellipsis")) return; // the row of tabs scrolls
+        if (!r.width || style.visibility === "hidden" || e.closest("svg, .offscreen, .anim-tabs, .anim-line-words") || (innerWidth < 360 && style.textOverflow === "ellipsis")) return; // the row of tabs scrolls, and beside a place its text only says which one it is
         if (r.right > box.right + 1 || r.left < box.left - 1) out.push("outside: " + (e.className || e.tagName) + " in " + e.parentNode.className);
         if (!e.children.length && e.textContent && style.display !== "inline" && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push("cut: " + e.textContent.slice(0, 40));
       });
@@ -123,7 +125,7 @@ async function run(id, port) {
       function all(what) { return Array.from(d.querySelectorAll(what)); }
       var box = d.getBoundingClientRect(), canvas = d.querySelector(".game-canvas"), at = d.querySelector("#anim-at"), data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, drawn = 0;
       for (var i = 0; i < data.length; i += 4) drawn = (drawn * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7) | 0;
-      return { title: text(d.querySelector("h2")), tabs: all(".anim-tabs .detail-tab").map(text), tab: d.querySelector(".anim-tabs .active").id.slice(9), lines: all(".anim-line-name:not(.is-add)").map(text), line: text(d.querySelector(".anim-line-name[aria-pressed=true]")),
+      return { title: text(d.querySelector("h2")), tabs: all(".anim-tabs .detail-tab").map(text), tab: d.classList.contains("is-gallery") ? "starts" : d.querySelector(".anim-tabs .active").id.slice(9), lines: all(".anim-line-name:not(.is-add)").map(text), line: text(d.querySelector(".anim-line-name[aria-pressed=true]")), whole: text(d.querySelector("#anim-whole")),
         blocks: all(".anim-block").length, note: text(d.querySelector(".anim-note")), wrong: text(d.querySelector(".ps-fail")), live: text(d.querySelector("#anim-live")), undo: !d.querySelector("#anim-undo").disabled, redo: !d.querySelector("#anim-redo").disabled,
         at: Number(at.value), lasts: Number(at.max), where: text(d.querySelector(".anim-where")), drawn: drawn, inside: box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 };
     });
@@ -142,7 +144,12 @@ async function run(id, port) {
     }
     return got;
   }
-  async function tab(name) { await press("#anim-tab-" + name); }
+  async function tab(name) { // the gallery is no page of a text: it opens and closes in the head
+    var shown = (await maker()).tab;
+    if (name === "starts") { if (shown !== "starts") await press("#anim-examples"); return; }
+    if (shown === "starts") await press("#anim-edit");
+    await press("#anim-tab-" + name);
+  }
   async function type(field, text) { await page.fill(field, text); await page.press(field, "Enter"); return page.inputValue(field); }
   function value(field) { return page.inputValue(field); }
   function actions(kind, name) { return page.evaluate(function (ask) { return api("/api/" + ask[0] + "/" + ask[1] + "/actions").then(function (got) { return got.actions.items; }); }, [kind, name]); }
@@ -163,7 +170,7 @@ async function run(id, port) {
     await pick("action-type", "animation");
     await page.waitForSelector("#anim-overlay");
     one = await maker();
-    say(one.tab === "starts" && one.tabs.length === 5 && one.inside && await chosen() !== "" && !one.undo && !one.redo, "choosing the type opens the creator, with ready-made ones to begin with", one);
+    say(one.tab === "starts" && one.tabs.length === 0 && one.inside && await chosen() !== "" && !one.undo && !one.redo, "choosing the type opens the creator, with ready-made ones to begin with", one);
     await page.waitForTimeout(500);
     if (how.moves) say((await maker()).at > 0, "it plays by itself", await maker());
     else say((await maker()).at === one.at && one.at > 0, "who wants no motion gets it standing still, with its text", [one, await maker()]);
@@ -190,7 +197,8 @@ async function run(id, port) {
     await page.focus("#anim-tab-text");
     await page.keyboard.press("Control+z");
     one = await maker();
-    say(one.redo && one.tab === "starts" && await chosen() !== "network" && await focus() === "anim-tab-starts", "Ctrl+Z takes one step back, to where it was changed", [one, await focus()]);
+    say(one.redo && one.tab === "starts" && await chosen() !== "network", "Ctrl+Z takes one step back, to where it was changed", one);
+    await page.focus("#anim-examples");
     await page.keyboard.press("Control+y");
     one = await maker();
     say(!one.redo && one.tab === "starts" && await chosen() === "network", "and Ctrl+Y goes there again", one);
@@ -213,11 +221,18 @@ async function run(id, port) {
     await page.waitForSelector("#anim-overlay");
     one = await maker();
     say(one.lines.length === 2 && one.line === one.lines[1] && one.tab === "text", "a press on one of them opens both, and the pressed one is chosen", one);
+    await press("#anim-whole");
+    await page.waitForSelector(".anim-whole-box");
     say(await page.locator("#anim-to-player").count() === 0 && await page.locator("#anim-only").count() === 1, "a trigger that runs for nobody in particular has no player to choose");
+    bad = await faults(".anim-whole-box", true);
+    say(!bad.length && await page.evaluate(function () { var box = document.querySelector(".popover").getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight; }), "what holds for the whole of it is one box, on the screen", bad);
+    await picture("whole");
+    await page.keyboard.press("Escape");
+    say(await maker() !== null && await page.locator(".anim-whole-box").count() === 0, "Escape closes that box, not the creator");
     await page.fill("#anim-text", "<white>Tonight</white>");
-    await press("#anim-show-actionbar");
+    await pick("anim-show", "actionbar");
     one = await maker();
-    say(one.lines[1] === await words("registry.option.show.actionbar"), "its place is changed by a press", one);
+    say(one.lines[1].indexOf(await words("registry.option.show.actionbar")) === 0 && /Tonight$/.test(one.lines[1]), "its place is changed by a press", one);
     await press("#anim-done");
     await gone();
     say(sent.length === 1 && sent[0].op === "replace" && sent[0].index === 1 && sent[0].count === 2 && sent[0].list.map(function (a) { return a.was; }).join() === "1,2" && sent[0].list[0].fields.wait === "false", "both are saved in one step, each where it stood", sent);
@@ -277,8 +292,10 @@ async function run(id, port) {
     await press(".anim-stepper button:last-child");
     typed = [await value("#anim-times"), await type("#anim-times", "250"), await type("#anim-times", "0"), await type("#anim-times", "3")];
     say(/^2\D/.test(typed[0]) && /^250\D/.test(typed[1]) && /^250\D/.test(typed[2]) && /^3\D/.test(typed[3]) && (await maker()).blocks > 6, "how often it plays is stepped or typed", typed);
-    await pick("anim-busy", "wait");
+    await press("#anim-whole");
+    await press("#anim-busy-wait");
     await press("#anim-wait");
+    await page.keyboard.press("Escape");
     await tab("while");
     await press("#anim-count");
     await tab("text");
@@ -309,7 +326,7 @@ async function run(id, port) {
     await page.waitForSelector("#anim-overlay .ps-fail");
     await page.waitForTimeout(100);
     bad = await faults("#anim-overlay .anim-dialog", false);
-    var overlaps = await page.evaluate(function () { var a = document.querySelector(".anim-time").getBoundingClientRect(), b = document.querySelector("#anim-overlay .ps-foot").getBoundingClientRect(); return a.bottom > b.top + 1; });
+    var overlaps = await page.evaluate(function () { var a = document.querySelector(".anim-body").getBoundingClientRect(), b = document.querySelector("#anim-overlay .ps-fail").getBoundingClientRect(); return b.top < a.bottom - 1 && b.bottom > a.top + 1; });
     say((await maker()).wrong === "somebody else has changed it" && !bad.length && !overlaps, "a draft that refuses it leaves it open, and says why", [await maker(), bad, overlaps]);
     await picture("refused");
     await page.unroute("**/hello-again/actions");
@@ -326,7 +343,7 @@ async function run(id, port) {
     await tab("text");
     one = await maker();
     var frames = await page.locator("#anim-frames li").count();
-    say(one.tabs.length === 3 && frames > 5 && await page.locator("#anim-text").count() === 1, "one that is drawn shows its frames, and the words in it", [one, frames]);
+    say(one.tabs.length === 2 && one.tab === "text" && frames > 5, "one that is drawn shows its frames", [one, frames]);
     await page.waitForTimeout(150);
     bad = await faults("#anim-overlay .anim-dialog", true);
     say(!bad.length, "that page is whole and in place", bad);
@@ -340,11 +357,11 @@ async function run(id, port) {
     say((await value("#anim-lines-text")).split("\n").length === frames && !/<red>\*/.test(await value("#anim-lines-text")), "as a text it is a line for each frame", await value("#anim-lines-text"));
     await tab("whole");
     bad = await faults("#anim-overlay .anim-dialog", true);
-    say(!bad.length, "and so is the page for the whole of it", bad);
+    say(!bad.length && await page.locator("#anim-text").count() === 1, "and so is the page for the whole of it, with the words that are drawn", bad);
     await press("#anim-ready");
-    say((await maker()).tabs.length === 5, "from there it goes back to the ready kinds", await maker());
+    say((await maker()).tabs.length === 4, "from there it goes back to the ready kinds", await maker());
     await press("#anim-apart");
-    say((await maker()).tabs.length === 3 && await page.locator("#anim-frames li").count() > 3, "and any of those is taken apart into frames");
+    say((await maker()).tabs.length === 2 && await page.locator("#anim-frames li").count() > 3, "and any of those is taken apart into frames");
     await page.keyboard.press("Escape");
     await page.waitForSelector(".confirm-overlay:not(#anim-overlay)");
     await picture("discard");
@@ -355,6 +372,85 @@ async function run(id, port) {
     await press(".confirm-overlay:not(#anim-overlay) .danger, .confirm-overlay:not(#anim-overlay) .confirm-actions button:last-child");
     await page.waitForSelector("#anim-overlay", { state: "detached" });
     say((await actions("triggers", "hello-again"))[0].fields.text === "<gold>Soon <count></gold>", "and who means it leaves without keeping it");
+
+    // ---- the gallery ----
+    async function made(stored, set) { // an animation that is not in the draft: what the creator would keep comes back
+      await page.evaluate(function (ask) {
+        window.keptHere = null;
+        openAnimation(ask[0], Object.assign({ editing: !!ask[0], done: function (list, asker) { window.keptHere = list.map(function (one) { return one.fields; }); asker.kept(); } }, ask[1]));
+      }, [stored, set || {}]);
+      await page.waitForSelector("#anim-overlay");
+    }
+    async function kept() { await press("#anim-done"); await page.waitForSelector("#anim-overlay", { state: "detached" }); return page.evaluate(function () { return window.keptHere; }); }
+    await made(null, { tab: "starts" });
+    await page.fill("#anim-search", "xyzzy");
+    say(await page.locator(".anim-start").count() === 0 && await page.locator(".anim-nothing").count() === 1, "a search that finds nothing says so");
+    var called_ = await page.evaluate(function () { var one = animExamples()[4]; return [one.id, foldText(one.name)]; });
+    await page.fill("#anim-search", called_[1]);
+    say(await page.locator("#anim-start-" + called_[0]).count() === 1 && await page.locator(".anim-start").count() < 20, "an example is found by its name, without the accents", [called_, await page.locator(".anim-start").count()]);
+    await page.focus("#anim-search");
+    await page.keyboard.press("Escape");
+    say(await maker() !== null && await value("#anim-search") === "", "Escape first empties the search");
+    var groups = await page.evaluate(function () { return Array.from(document.querySelectorAll(".anim-chip")).map(function (one) { return one.id; }); });
+    await page.locator("#" + groups[2]).scrollIntoViewIfNeeded();
+    await press("#" + groups[2]);
+    say(groups.length > 4 && await page.locator(".anim-starts").count() === 1 && await page.locator("#" + groups[2] + "[aria-pressed=true]").count() === 1, "a group is one press", groups);
+    await page.waitForTimeout(150);
+    bad = await faults("#anim-overlay .anim-dialog", true);
+    say(!bad.length, "and is whole and in place", bad);
+    await picture("group");
+    await page.evaluate(function () { animMaker = { changed: function () { return false; } }; });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#anim-overlay", { state: "detached" });
+    if (id === "desk") {
+      // what an example writes is what it is made of, and opened and kept without a change it is written the same
+      one = await page.evaluate(function () {
+        var wrong = [], all = animExamples();
+        function ordered(list) { return JSON.stringify(list.map(function (one) { return Object.keys(one).sort().map(function (key) { return [key, one[key]]; }); })); }
+        function run(stored, how) { var got; openAnimation(stored, Object.assign({ done: function (list, asker) { got = list; asker.kept(); } }, how)); return function () { document.getElementById("anim-done").click(); return got.map(function (one) { return one.fields; }); }; }
+        all.forEach(function (one) {
+          var keep = run(null, { tab: "starts" }); document.getElementById("anim-start-" + one.id).click();
+          var first = keep(), again = run(first.map(function (fields, at) { return { was: at, fields: fields }; }), { editing: true })();
+          if (first.length !== one.lines.length || ordered(first) !== ordered(again)) wrong.push(one.id);
+        });
+        return { all: all.length, wrong: wrong };
+      });
+      say(one.all >= 79 && !one.wrong.length, "every example is kept as it is, and written the same when it is opened again", one);
+    }
+    // ---- several frames together ----
+    var film = [{ was: 0, fields: { show: "actionbar", frames: "a\nb\nc\nd\ne\nf", speed: "100ms" } }], frame = function (n) { return ".anim-frame:nth-child(" + n + ") > button"; };
+    var several = function () { return page.locator(".anim-frame > button[aria-pressed=true]").count(); };
+    await made(film);
+    one = await kept();
+    say(one[0].frames === film[0].fields.frames && one[0].speed === "100ms", "frames that are not changed are written as they were", one);
+    await made(film);
+    if (how.touch) { await press("#anim-frame-many"); await press(frame(2)); await press(frame(3)); await press(frame(4)); }
+    else { await page.click(frame(2)); await page.click(frame(4), { modifiers: ["Shift"] }); }
+    var many = await several();
+    if (how.touch && many === 4) { await press(frame(1)); many = await several(); } // the first was chosen when it began
+    await picture("several");
+    bad = await faults("#anim-overlay .anim-dialog", true);
+    await press("#anim-frame-copy");
+    one = await kept();
+    say(many === 3 && !bad.length && one[0].frames === "a\nb\nc\nd\nb\nc\nd\ne\nf", "several frames are copied together", [many, bad, one]);
+    if (!how.touch) {
+      await made(film);
+      await page.click(frame(1));
+      await page.click(frame(3), { modifiers: ["Control"] });
+      await press("#anim-frame-remove");
+      await page.keyboard.press("Control+z");
+      many = await page.locator(".anim-frame").count();
+      await page.keyboard.press("Control+y");
+      one = await kept();
+      say(many === 6 && one[0].frames === "b\nd\ne\nf", "or removed, brought back and removed again", [many, one]);
+    }
+    await made(film);
+    await press(frame(3));
+    var single = (await maker()).drawn;
+    await press("#anim-frame-onion");
+    many = (await maker()).drawn;
+    one = await kept();
+    say(single !== many && one[0].frames === film[0].fields.frames, "the frame before is seen under the one that is drawn, and is not written", [single, many, one]);
 
     if (how.mouse) {
       // ---- the mouse: a kind is tried out before it is chosen, and the time is pulled ----
@@ -381,6 +477,40 @@ async function run(id, port) {
       await page.mouse.move(block.x + block.width / 3 + 90, block.y + 5, { steps: 6 });
       await page.mouse.up();
       say(parseFloat(await value("#anim-after-value")) > parseFloat(begins) + .2, "a line is pulled to begin later", [begins, await value("#anim-after-value")]);
+      // ---- the time drawn larger, and its keys ----
+      await press("#anim-zoom-in");
+      await press("#anim-zoom-in");
+      function strip() { return page.evaluate(function () { var s = document.querySelector("#anim-overlay .anim-time"); return { more: s.scrollWidth - s.clientWidth, names: Array.from(s.querySelectorAll(".anim-line-name")).map(function (n) { return Math.round(n.getBoundingClientRect().left - s.getBoundingClientRect().left); }) }; }); }
+      var narrow = await strip();
+      await page.evaluate(function () { document.querySelector("#anim-overlay .anim-time").scrollLeft = 150; });
+      say(narrow.more > 200 && JSON.stringify((await strip()).names) === JSON.stringify(narrow.names), "drawn larger it goes to the side, and the names stay", [narrow, await strip()]);
+      await page.evaluate(function () { document.querySelector("#anim-overlay .anim-time").scrollLeft = 0; });
+      await tab("in");
+      length = parseFloat((await value("#anim-in-time-value")).replace(",", "."));
+      grip = await page.locator(".anim-track.is-on .anim-block.is-in .anim-grip").boundingBox();
+      var per = await page.evaluate(function () { return document.querySelector("#anim-overlay .anim-track").clientWidth / Number(document.getElementById("anim-at").max); });
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + grip.width / 2 + 200 * per, grip.y + 5, { steps: 4 });
+      await page.mouse.move(grip.x + grip.width / 2 + 400 * per, grip.y + 5, { steps: 4 });
+      var says = await page.locator("#anim-overlay .anim-says").textContent();
+      await page.mouse.up();
+      var longer = parseFloat((await value("#anim-in-time-value")).replace(",", ".")) - length;
+      say(Math.abs(longer - .4) < .06 && /\d/.test(says), "pulled there it gets as much longer as it was pulled, and says how long", [length, longer, says]);
+      await press("#anim-zoom-fit");
+      say((await strip()).more <= 1, "and all of it is seen again", await strip());
+      await page.focus(".anim-track.is-on .anim-block.is-while");
+      await tab("while");
+      length = parseFloat((await value("#anim-stay-value")).replace(",", "."));
+      await page.focus(".anim-track.is-on .anim-block.is-while");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      say(Math.abs(parseFloat((await value("#anim-stay-value")).replace(",", ".")) - length - .1) < .02 && await page.evaluate(function () { return document.activeElement.classList.contains("is-while"); }), "the arrow keys change a block, which keeps the focus", [length, await value("#anim-stay-value")]);
+      one = (await maker()).lines.length;
+      await page.keyboard.press("Delete");
+      var fewer = (await maker()).lines.length;
+      await page.keyboard.press("Control+z");
+      say(fewer === one - 1 && (await maker()).lines.length === one, "Delete leaves the line out, and one step back brings it again", [one, fewer]);
       // ---- the picture ----
       var saves = page.waitForEvent("download", { timeout: 20000 });
       await press("#anim-gif");
@@ -388,10 +518,12 @@ async function run(id, port) {
       say(file.slice(0, 6).toString("latin1") === "GIF89a" && file.length > 20000 && file[file.length - 1] === 0x3b, "it is saved as a moving picture", file.length);
       // ---- the keyboard alone ----
       await page.focus("#anim-tab-text");
-      await page.keyboard.press("ArrowLeft");
-      say((await maker()).tab === "starts" && await focus() === "anim-tab-starts", "the arrows go from page to page", await focus());
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowRight");
+      say((await maker()).tab === "in" && await focus() === "anim-tab-in", "the arrows go from page to page", await focus());
+      await page.focus("#anim-examples");
+      await page.keyboard.press("Enter");
+      say(await focus() === "anim-search", "the gallery begins at its search", await focus());
+      await page.keyboard.press("ArrowDown");
       var stood = await focus();
       await page.keyboard.press("ArrowRight");
       say(/^anim-start-/.test(stood) && /^anim-start-/.test(await focus()) && await focus() !== stood, "and through the examples, which are one stop of Tab", [stood, await focus()]);

@@ -9,7 +9,7 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom (optional: node + jsdom)
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
 #     animation-runtime.cjs: what Weditor draws of an animation; M41AnimationCheck holds the plugin to the same (optional: node)
-# 4c. web-browser-acceptance.cjs, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text-, web-simple-, web-jobs- and web-long-acceptance.cjs: the real Weditor
+# 4c. web-browser-acceptance.cjs, web-line-, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text-, web-simple-, web-jobs- and web-long-acceptance.cjs: the real Weditor
 #     page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core); web-relay-acceptance.cjs (M26):
 #     the real page through the local relay against the plugin's web server with no listener (optional: + ws);
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
@@ -180,6 +180,8 @@ try {
    if (Get-Command node -ErrorAction SilentlyContinue) {
       & node (Join-Path $PSScriptRoot 'web-browser-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-line-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'Line browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m15-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'M15 browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-m16-acceptance.cjs')

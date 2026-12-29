@@ -6,10 +6,13 @@
 // 2. Serves it with the headers of its own _headers file (so its CSP is enforced) and opens it in a real Chromium:
 //    pages, languages, the reference and help pages, search, the address, the theme; nothing outside the site is asked
 //    for, no /api/ request, no script error. axe-core is used when present.
-// 3. Starts the local relay (relay/test/local-relay.mjs) pointed at it: /wiki redirects as M28a says, refuses what it
+// 3. Looks at its line at the scales that displays have, pixel by pixel (line-pixels.cjs): from the name along the bar and
+//    down the edge of the list to the open page, with the search as a branch of it, and none on a phone.
+// 4. Starts the local relay (relay/test/local-relay.mjs) pointed at it: /wiki redirects as M28a says, refuses what it
 //    must, and the relay's own page links to the Wiki.
 //
 // Needs `playwright` (with a Chromium) and `ws`, found through NODE_PATH. When one is missing it prints SKIP and exits 0.
+// VC_WIKI_LINE=1 looks at the line only.
 
 var path = require("path");
 var fs = require("fs");
@@ -18,6 +21,7 @@ var cp = require("child_process");
 var http = require("http");
 var url = require("url");
 var vm = require("vm");
+var pixels = require("./line-pixels.cjs");
 
 function skip(reason) { console.log("SKIP wiki site acceptance: " + reason); process.exit(0); }
 
@@ -42,7 +46,7 @@ console.log("  " + build.stdout.trim());
 function exists(rel) { return fs.existsSync(path.join(out, rel)); }
 var english = JSON.parse(fs.readFileSync(path.join(out, "i18n", "en.json"), "utf8"));
 var languageIndex = JSON.parse(fs.readFileSync(path.join(out, "i18n", "index.json"), "utf8"));
-check(["index.html", "style.css", "_headers", "js/core.js", "js/wiki.js", "js/borrowed.js", "js/public-wiki.js", "wiki/index.json",
+check(["index.html", "style.css", "_headers", "js/core.js", "js/wire-sheet.js", "js/brand.js", "js/wiki.js", "js/borrowed.js", "js/public-wiki.js", "wiki/index.json",
   "data/reference.json", "data/help.json"].every(exists), "the site has its page, scripts, style, Wiki index and data");
 check(languageIndex.languages.some(function (l) { return l.code === "vi"; }) && languageIndex.languages.every(function (l) { return exists("i18n/" + l.code + ".json"); }),
   "every bundled language is a file, Vietnamese included");
@@ -55,8 +59,8 @@ check(fs.readFileSync(path.join(out, "data", "reference.json"), "utf8").indexOf(
 var borrowedOk = true;
 try { new vm.Script(fs.readFileSync(path.join(out, "js", "borrowed.js"), "utf8")); } catch (e) { borrowedOk = e.message; }
 check(borrowedOk === true, "the helpers borrowed from Weditor parse", borrowedOk);
-check(fs.readFileSync(path.join(out, "js", "wiki.js"), "utf8") === fs.readFileSync(path.join(root, "src", "main", "resources", "web", "js", "wiki.js"), "utf8"),
-  "wiki.js is Weditor's, unchanged");
+check(["core.js", "wire-sheet.js", "brand.js", "wiki.js"].every(function (name) { return fs.readFileSync(path.join(out, "js", name), "utf8") === fs.readFileSync(path.join(root, "src", "main", "resources", "web", "js", name), "utf8"); }),
+  "the scripts that draw the Wiki and its name are Weditor's, unchanged");
 
 // _headers, as Cloudflare reads it: "/*" then indented "Name: value" lines.
 var headers = {};
@@ -104,8 +108,76 @@ function rawGet(address) {
   });
 }
 
+// ---- 3. the line of the page ----
+
+// Where the page draws the end of its line, in pixels of the screen, and what is beside it
+function linePlaces() {
+  var nav = document.querySelector(".wiki-nav"), pages = nav.querySelector(".wiki-pages"), open = pages.querySelector(".active"), sheet = nav.wire, stop = sheet && (sheet.stops || [])[0], under = nav.querySelector(".wiki-search").wire, find = under && (under.stops || [])[0];
+  var row = open && wireBox(open), field = nav.querySelector(".search-field"), glass = getComputedStyle(field, "::before");
+  return { lined: document.querySelector(".topbar").classList.contains("is-lined"), ring: stop ? [stop.x + sheet.x, stop.y + sheet.y] : null, row: row ? (row.top + row.bottom) / 2 : null, edge: wireBox(nav).right - wirePx.half,
+    find: find ? [find.x + under.x, find.y + under.y] : null, glass: (field.getBoundingClientRect().left + parseFloat(glass.left) + parseFloat(glass.width) / 2) * devicePixelRatio, list: wireBox(nav), bar: wireBox(document.querySelector(".topbar")).bottom, head: wireBox(document.querySelector("#wiki-article h2")).top, high: Math.round(innerHeight * devicePixelRatio) };
+}
+
+async function lineAt(base, how) {
+  var id = "the line at " + how.scale * 100 + " %, " + how.width, wrong = [], errors = [], places = {};
+  var own = await playwright.chromium.launch({ args: ["--force-device-scale-factor=" + how.scale, "--window-size=" + how.width + "," + how.height, "--disable-partial-raster"], ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    var page = await (await own.newContext({ viewport: null, colorScheme: how.theme || "dark", reducedMotion: "reduce" })).newPage(), empty = await (await own.newContext()).newPage();
+    page.on("pageerror", function (error) { errors.push(error.message); });
+    await page.goto(base + "/" + (how.lang ? "?lang=" + how.lang : ""));
+    await page.waitForSelector("#wiki-article h2", { timeout: 15000 });
+    async function look(name) { // what is really wrong is so the second time as well
+      await page.waitForLoadState("networkidle"); await page.waitForTimeout(200);
+      var got = await pixels.look(page, empty);
+      if (Object.keys(got.wrong).length) { await page.waitForTimeout(600); got = await pixels.look(page, empty); }
+      if (Object.keys(got.wrong).length) wrong.push([name, got.wrong]);
+      places[name] = Object.assign(await page.evaluate(linePlaces), { lit: got.counts.lit });
+    }
+    async function open(name) {
+      await page.click('.wiki-nav-item[data-wiki-page="' + name + '"]');
+      await page.waitForFunction(function (name) { return document.querySelector(".wiki-nav-item.active[data-wiki-page=" + name + "]") && document.querySelector("#wiki-article h3"); }, name, { timeout: 15000 });
+    }
+    await look("first");
+    if (how.width > 820) {
+      await page.keyboard.press("/"); await look("search");
+      await page.keyboard.type("relay"); await page.waitForSelector("#wiki-article .wiki-search-result, #wiki-article li a", { timeout: 15000 }); await look("found");
+      await page.evaluate(function () { window.scrollTo(0, 1e6); }); // another page begins at its top, wherever this one was
+      await open("backups"); await look("other");
+      await page.evaluate(function () { window.scrollTo(0, 1e6); }); await look("end");
+      await open("overview"); await page.evaluate(function () { document.querySelector(".wiki-pages").scrollTop = 1e6; }); await look("list");
+      await page.goto(base + "/?again#chains"); await page.waitForSelector("#wiki-article h3", { timeout: 15000 }); await look("far"); // far down in the list
+      var tools = await page.context().newCDPSession(page), win = (await tools.send("Browser.getWindowForTarget")).windowId;
+      for (var wide of [700, how.width]) { // a window that is pulled narrow and wide again, or a tablet that is turned
+        await tools.send("Browser.setWindowBounds", { windowId: win, bounds: { width: wide, height: how.height } });
+        await page.waitForFunction(function (narrow) { return innerWidth <= 820 === narrow && document.querySelector(".topbar").classList.contains("is-lined") !== narrow; }, wide <= 820, { timeout: 15000 }); await look(wide <= 820 ? "narrow" : "wide");
+      }
+      var other = places.other, near = function (at, there, by) { return at !== null && there !== null && Math.abs(at - there) <= by * how.scale; };
+      check(["first", "other", "end", "far", "wide"].every(function (name) { var at = places[name]; return at.lined && at.ring && near(at.ring[0], at.edge, .01) && near(at.ring[1], at.row, 1); }), id + ": goes down the edge of the list to a ring beside the open page", JSON.stringify(places));
+      check(places.search.find && near(places.search.find[0], places.search.glass, 1) && places.search.ring && places.found.find && !places.found.ring && !other.find, id + ": the search is a branch of it with its ring under the glass, for as long as it is used", JSON.stringify(places));
+      check(places.list.ring === null && places.list.lit > 500, id + ": a page that has been scrolled out of the list has no ring", JSON.stringify(places.list));
+      check(other.head > other.bar && ["first", "other", "end"].every(function (name) { return places[name].list.top === places[name].bar && places[name].list.bottom >= places[name].high; }), id + ": a page opens at its heading, and the list stands still to the end of it", JSON.stringify(places));
+    } else places.narrow = places.first;
+    check(!places.narrow.lined && places.narrow.lit === 0, id + ": where the list is folded there is none, nor is any left there", JSON.stringify(places.narrow));
+    check(!wrong.length, id + ": no pixel of it is missing, stray, covered or of a wrong colour, and all that is lit hangs on the name", JSON.stringify(wrong).slice(0, 900));
+    check(!errors.length, id + ": no script errors", errors.join(" | "));
+  } finally { await own.close(); }
+}
+
+async function lines(base) { // two at a time: they are pictures of still pages
+  var displays = [{ scale: 1, width: 1280, height: 800, theme: "light" }, { scale: 1.25, width: 1536, height: 760, lang: "vi" }, { scale: 1.5, width: 1280, height: 640 }, { scale: 2, width: 900, height: 700, theme: "light" }, { scale: 3, width: 390, height: 780 }];
+  async function next() { while (displays.length) await lineAt(base, displays.shift()); }
+  await Promise.all([next(), next()]);
+}
+
+function done() {
+  var failed = results.filter(function (ok) { return !ok; }).length;
+  console.log("\nwiki site acceptance: " + (results.length - failed) + " passed, " + failed + " failed");
+  process.exitCode = failed ? 1 : 0;
+}
+
 (async function main() {
   var base = await listen(site);
+  if (process.env.VC_WIKI_LINE) { await lines(base); return done(); }
   browser = await playwright.chromium.launch();
   var context = await browser.newContext({ locale: "en-US" });
   var page = await context.newPage();
@@ -131,13 +203,14 @@ function rawGet(address) {
   check(await heading() === "First steps", "the site opens on its first page");
   check(await page.title() === "Wiki · VelocityConduit", "the page is titled as the Wiki", await page.title());
   check(await page.locator(".wiki-nav-item").count() >= 15, "the page list names every page");
+  check(await page.evaluate(function () { var brand = document.querySelector(".topbar").wire.brand; return brand.markInk.childElementCount > 7 && brand.word.letters.length === 15; }), "its name is drawn as in Weditor");
   check(await page.locator("#locale-select option").count() >= 2, "the language picker offers the bundled languages");
 
   // a Markdown page with a table and an on-this-page list; the address follows
   await page.click('.wiki-nav-item[data-wiki-page="configs"]');
   await waitHeading(/Configs tab/);
   check(/#configs$/.test(page.url()), "opening a page puts it in the address", page.url());
-  check(await page.locator("#wiki-article table.wiki-table").count() >= 1 && await page.locator("#wiki-article .wiki-page-toc a").count() >= 3, "a page renders its tables and its on-this-page list");
+  check(await page.locator("#wiki-article table.wiki-table").count() >= 1 && await page.locator("#wiki-article .wiki-outline a").count() >= 3 && await page.locator("#wiki-article .wiki-outline-ring").count() === 1, "a page renders its tables and its on-this-page list");
   await page.goBack();
   await waitHeading(/First steps/);
   check(true, "Back returns to the previous page");
@@ -211,7 +284,9 @@ function rawGet(address) {
     check(violations.length === 0, "no WCAG 2 A/AA violations (axe-core) on an article, a table page, a reference page and in Vietnamese", violations.join(", "));
   }
 
-  // ---- 3. the relay leads here ----
+  await lines(base);
+
+  // ---- 4. the relay leads here ----
 
   var relayModule = await import(url.pathToFileURL(path.join(root, "relay", "test", "local-relay.mjs")).href);
   var core = await import(url.pathToFileURL(path.join(root, "relay", "src", "channel-core.js")).href);
@@ -250,10 +325,7 @@ function rawGet(address) {
   await stranger.click("#vc-relay-wiki-link");
   await stranger.waitForFunction(function () { var h = document.querySelector("#wiki-article h2"); return h && /First steps/.test(h.textContent); }, null, { timeout: 15000 });
   check(stranger.url().indexOf(base + "/") === 0, "following it opens the public Wiki", stranger.url());
-
-  var failed = results.filter(function (ok) { return !ok; }).length;
-  console.log("\nwiki site acceptance: " + (results.length - failed) + " passed, " + failed + " failed");
-  process.exitCode = failed ? 1 : 0;
+  done();
 })().catch(function (error) {
   console.error(error && error.stack || error);
   process.exitCode = 1;

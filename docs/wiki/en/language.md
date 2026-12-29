@@ -1,6 +1,6 @@
 # Language and translations
 
-Use the language selector in the top bar to switch the Weditor interface. English and Vietnamese are included.
+The letters in the top bar, **EN** or **VI**, are the language of Weditor. Press them to choose another one. English and Vietnamese are included.
 
 ## How the language is chosen
 

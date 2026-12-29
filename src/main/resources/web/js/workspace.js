@@ -5,8 +5,9 @@
 // ---- M15c.6: a second tab of the same browser -------------------------------------------------------
 // The server allows one draft per admin, so two tabs signed in as the same person share it; a change saved in one is a
 // revision conflict in the other. Tabs of one browser tell each other they exist over a BroadcastChannel (same origin,
-// nothing is sent to the server) and the page warns. Messages carry only a random tab id: no name, text or credential.
-// It does not try to synchronise the tabs. Without BroadcastChannel the feature stays off.
+// nothing is sent to the server) and the page warns. Messages carry a random tab id and how long the session still lasts
+// (session.js): no name, text or credential. It does not try to synchronise what the tabs show. Without BroadcastChannel the
+// feature stays off.
 var TAB_CHANNEL = "velocityconduit:m15-tabs:v1";
 var TAB_BEAT_MS = 10000;
 var TAB_STALE_MS = 150000; // background timers can be slowed, so a peer is only dropped after several missed beats
@@ -21,7 +22,7 @@ function tabsNewId() {
 
 function tabsSend(type) {
   if (!tabs.channel) return;
-  try { tabs.channel.postMessage({ v: 1, t: type, id: tabs.id }); } catch (e) { /* a closed channel: nothing to tell */ }
+  try { tabs.channel.postMessage(Object.assign({ v: 1, t: type, id: tabs.id }, sessionForTabs())); } catch (e) { /* a closed channel: nothing to tell */ }
 }
 
 function tabsPrune() {
@@ -36,6 +37,7 @@ function tabsReceive(event) {
   else if (m.t === "hello" || m.t === "here") {
     tabs.peers[m.id] = Date.now();
     if (m.t === "hello") tabsSend("here");
+    noteSessionElsewhere(m);
   } else return;
   tabsPaint();
 }
@@ -43,9 +45,9 @@ function tabsReceive(event) {
 function tabsPaint() {
   tabsPrune();
   var count = Object.keys(tabs.peers).length;
-  var host = document.getElementById("tabs-banner");
+  var host = document.getElementById("tabs-banner"), shown = !!host && !host.classList.contains("hidden");
   if (count === 0 || tabs.dismissed || !state.session) {
-    if (host) { host.classList.add("hidden"); host.textContent = ""; }
+    if (shown) { host.classList.add("hidden"); host.textContent = ""; drawWires(); } // with it all of the page moves, perhaps by a part of a pixel
     return;
   }
   if (!host) {
@@ -58,6 +60,7 @@ function tabsPaint() {
   host.textContent = "";
   host.appendChild(el("span", { class: "tabs-banner-text", text: t("ui.tabs.other") }));
   host.appendChild(el("button", { type: "button", id: "tabs-dismiss", text: t("ui.tabs.dismiss"), onclick: function () { tabs.dismissed = true; tabsPaint(); } }));
+  if (!shown) drawWires();
 }
 
 function tabsStart() {
@@ -419,7 +422,8 @@ function renderRecoveryBanner() {
     });
     banner.appendChild(list);
   }
-  var anchor = configs ? parent.querySelector(".configs-head") : parent.querySelector(":scope > .detail-head"); // M36: right under the head
+  // Under the tabs, beside the line of the page. Over them that comes down from the switch, and on a narrow page Form | YAML stands there.
+  var anchor = parent.querySelector(configs ? ".configs-head" : ":scope > .detail-tabs-row");
   if (anchor && anchor.nextSibling) parent.insertBefore(banner, anchor.nextSibling);
   else if (anchor) parent.appendChild(banner);
   else parent.insertBefore(banner, parent.firstChild);
@@ -754,6 +758,8 @@ function syncWorkspaceTabs() {
     configsButton.classList.toggle("active", !!state.configsOpen);
     if (state.configsOpen) configsButton.setAttribute("aria-current", "page"); else configsButton.removeAttribute("aria-current");
   }
+  drawMenuWire();
+  drawBranches();
   updateTopbarBreadcrumb();
 }
 

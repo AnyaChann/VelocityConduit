@@ -162,6 +162,7 @@ function flowRunStep(d, slots) {
   } else {
     step.title = t("ui.flow.inOrder", { count: tn("ui.count.action", items.length) });
     step.extras = flowActionChips(items, primary.key);
+    step.state = "set";
   }
   var branches = slots.slice(1).filter(function (slot) { return !partIsAway(slot.key); });
   if (branches.length) {
@@ -374,6 +375,7 @@ function renderFlow() {
     stageFill(stageFind(rail, key), infos[key]);
   });
   rail.classList.toggle("is-off", !d.enabled);
+  drawStageWire(rail);
 }
 
 // ───────── Chain map: who starts this trigger, and what it starts ─────────
@@ -491,7 +493,7 @@ function chainEdgeSentence(edge) {
   return t(edge.relation === "run_random" ? "ui.chain.startsAtRandom" : "ui.chain.startsAt", { step: chainLinkWords(edge), from: edge.from });
 }
 
-// Where the links run and where their labels sit. A link to the next column is one curve across the gap between them.
+// Where the links run and where their labels sit. A link to the next column turns off once in the gap between them.
 // Any other link would cross a card, so it goes around: between two cards of one column it bends out to their right, and
 // one that returns to an earlier column or skips one runs in a lane of its own under the cards.
 function chainRoutes(graph, pos, size) {
@@ -505,15 +507,39 @@ function chainRoutes(graph, pos, size) {
     var pair = edge.from + ">" + edge.to;
     (twins[pair] = twins[pair] || []).push(edge);
   });
-  function curveAt(c, k) {
-    var j = 1 - k;
-    return [0, 1].map(function (axis) { return j * j * j * c[0][axis] + 3 * j * j * k * c[1][axis] + 3 * j * k * k * c[2][axis] + k * k * k * c[3][axis]; });
+  // A way of level and upright stretches, its corners cut at 45° as in the logo.
+  function cut(corners) {
+    var way = [corners[0]];
+    for (var i = 1; i < corners.length - 1; i++) {
+      var before = corners[i - 1], here = corners[i], after = corners[i + 1], first = i === 1, last = i === corners.length - 2;
+      var size = Math.min(12, chainLength(before, here) / (first ? 1 : 2), chainLength(here, after) / (last ? 1 : 2));
+      way.push(towards(here, before, size), towards(here, after, size));
+    }
+    return way.concat([corners[corners.length - 1]]);
   }
-  // The label sits halfway along its link, or a little before or after it where another label or a card is in the way.
-  function placeLabel(edge, pointAt) {
+  function chainLength(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); }
+  function towards(from, to, size) { var far = chainLength(from, to) || 1; return [0, 1].map(function (axis) { return from[axis] + (to[axis] - from[axis]) * size / far; }); }
+  function along(way, k) {
+    var long = way.slice(1).map(function (p, i) { return Math.hypot(p[0] - way[i][0], p[1] - way[i][1]); }), left = k * long.reduce(function (sum, one) { return sum + one; }, 0);
+    for (var i = 0; i < long.length; i++) {
+      if (left <= long[i] || i === long.length - 1) return [0, 1].map(function (axis) { return way[i][axis] + (way[i + 1][axis] - way[i][axis]) * (long[i] ? Math.min(1, left / long[i]) : 0); });
+      left -= long[i];
+    }
+  }
+  function draw(way) { return "M" + way.map(function (p) { return p.join(" "); }).join("L"); }
+  // The cards of one column turn off at different places in the gap, so that two ways never run in one another.
+  var turning = Object.create(null);
+  graph.edges.forEach(function (edge) {
+    if (graph.level[edge.to] - graph.level[edge.from] !== 1) return;
+    var column = turning[graph.level[edge.from]] = turning[graph.level[edge.from]] || [];
+    if (column.indexOf(edge.from) < 0) column.push(edge.from);
+  });
+  function turn(edge) { var column = turning[graph.level[edge.from]]; return column.length === 1 ? 24 : 20 + (size.GX - 44) * column.indexOf(edge.from) / (column.length - 1); }
+  // The label sits halfway along its link, or on its last stretch, or a little before or after where another label or a card is in the way.
+  function placeLabel(edge, pointAt, best) {
     var halfWidth = chainEdgeLabel(edge).length * 3.3 + 10, spot = null;
-    [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].some(function (k) {
-      var at = pointAt(k), box = { left: at[0] - halfWidth, right: at[0] + halfWidth, top: at[1] - 11, bottom: at[1] + 11 };
+    [best].concat([0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(pointAt)).filter(Boolean).some(function (at) {
+      var box = { left: at[0] - halfWidth, right: at[0] + halfWidth, top: at[1] - 11, bottom: at[1] + 11 };
       var free = !taken.some(function (other) { return box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top; });
       if (free || !spot) spot = { x: at[0], y: at[1], box: box };
       return free;
@@ -522,32 +548,32 @@ function chainRoutes(graph, pos, size) {
     right = Math.max(right, spot.box.right);
     return spot;
   }
-  function add(edge, d, pointAt) { routes.push({ edge: edge, d: d, label: placeLabel(edge, pointAt) }); }
+  function add(edge, d, pointAt, best) { routes.push({ edge: edge, d: d, label: placeLabel(edge, pointAt, best) }); }
   function ends(edge) {
     var pair = twins[edge.from + ">" + edge.to];
     var shift = (pair.indexOf(edge) - (pair.length - 1) / 2) * 12; // two links between the same cards run side by side
     var own = edge.from === edge.to;
     return { x1: pos[edge.from].x + size.W, y1: pos[edge.from].y + size.H * (own ? 0.25 : 0.5) + shift, x2: pos[edge.to].x, y2: pos[edge.to].y + size.H * (own ? 0.75 : 0.5) + shift };
   }
-  function curve(c) { return "M" + c[0].join(" ") + " C" + c.slice(1).map(function (p) { return p.join(" "); }).join(" "); }
   var lanes = [];
   graph.edges.forEach(function (edge) {
     var step = graph.level[edge.to] - graph.level[edge.from], at = ends(edge), c;
     if (step === 1) {
-      c = [[at.x1, at.y1], [at.x1 + size.GX / 2, at.y1], [at.x2 - size.GX / 2, at.y2], [at.x2, at.y2]];
+      c = [[at.x1, at.y1], [at.x1 + turn(edge), at.y1], [at.x1 + turn(edge), at.y2], [at.x2, at.y2]];
     } else if (step === 0) {
       var bend = 40 + 16 * Math.min(4, Math.round(Math.abs(at.y2 - at.y1) / (size.H + size.GY)));
       c = [[at.x1, at.y1], [at.x1 + bend, at.y1], [at.x1 + bend, at.y2], [at.x1, at.y2]];
-      right = Math.max(right, at.x1 + bend * 0.75);
+      right = Math.max(right, at.x1 + bend);
     } else { lanes.push(edge); return; }
-    add(edge, curve(c), function (k) { return curveAt(c, k); });
+    c = cut(c);
+    // to the next column: on the level stretch before the card, clear of the bend and of the ring
+    add(edge, draw(c), function (k) { return along(c, k); }, step === 1 ? [(c[c.length - 2][0] + at.x2 - 10) / 2, at.y2] : null);
   });
   // The shortest way takes the lane nearest to the cards.
   function span(edge) { return Math.abs(pos[edge.from].x + size.W - pos[edge.to].x); }
   lanes.sort(function (a, b) { return span(a) - span(b); }).forEach(function (edge, index) {
     var at = ends(edge), low = bottom + 24 * (index + 1), out = at.x1 + 28, back = at.x2 - 28;
-    add(edge, "M" + at.x1 + " " + at.y1 + " C" + out + " " + at.y1 + " " + out + " " + low + " " + at.x1 + " " + low
-      + " L" + at.x2 + " " + low + " C" + back + " " + low + " " + back + " " + at.y2 + " " + at.x2 + " " + at.y2,
+    add(edge, draw(cut([[at.x1, at.y1], [out, at.y1], [out, low], [back, low], [back, at.y2], [at.x2, at.y2]])),
       function (k) { return [at.x1 + (at.x2 - at.x1) * k, low]; });
   });
   return { list: routes, width: right, height: bottom + lanes.length * 24 };
@@ -567,7 +593,7 @@ function drawChainMap(host, name, nodes) {
 
   var levels = Object.keys(graph.level).map(function (n) { return graph.level[n]; });
   var minLevel = Math.min.apply(null, levels), maxLevel = Math.max.apply(null, levels);
-  var W = 196, H = 54, GX = 112, GY = 16, PAD = 28;
+  var W = 196, H = 54, GX = 136, GY = 16, PAD = 28;
   var columns = [];
   for (var lv = minLevel; lv <= maxLevel; lv++) {
     columns.push(Object.keys(graph.level).filter(function (n) { return graph.level[n] === lv; }).sort());
@@ -600,17 +626,16 @@ function drawChainMap(host, name, nodes) {
   svg.setAttribute("aria-hidden", "true");
   var defs = document.createElementNS(NS, "defs");
   // M21: the colours are the theme's (CSS variables in a style, since SVG attributes cannot read var())
-  [["plain", "var(--chain-plain)"], ["live", "var(--accent)"], ["warn", "var(--warn)"]].forEach(function (kind) {
+  [["plain", "var(--chain-plain)"], ["live", "var(--wire)"], ["warn", "var(--warn)"]].forEach(function (kind) {
     var marker = document.createElementNS(NS, "marker");
     marker.setAttribute("id", "chain-arrow-" + kind[0]);
     marker.setAttribute("viewBox", "0 0 10 10");
-    marker.setAttribute("refX", "9"); marker.setAttribute("refY", "5");
+    marker.setAttribute("refX", "10"); marker.setAttribute("refY", "5");
     marker.setAttribute("markerUnits", "userSpaceOnUse");
     marker.setAttribute("markerWidth", "10"); marker.setAttribute("markerHeight", "10");
     marker.setAttribute("orient", "auto-start-reverse");
-    var tip = document.createElementNS(NS, "path");
-    tip.setAttribute("d", "M0 0 L10 5 L0 10 z");
-    tip.style.fill = kind[1];
+    var tip = wirePart("circle", { cx: "5", cy: "5", r: "4", "stroke-width": "2" }); // it ends in a ring at the card it starts
+    tip.style.fill = "var(--panel)"; tip.style.stroke = kind[1];
     marker.appendChild(tip);
     defs.appendChild(marker);
   });
@@ -627,8 +652,8 @@ function drawChainMap(host, name, nodes) {
     var path = document.createElementNS(NS, "path");
     path.setAttribute("d", route.d);
     path.setAttribute("fill", "none");
-    path.style.stroke = { plain: "var(--chain-plain)", live: "var(--accent)", warn: "var(--warn)" }[kind];
-    path.setAttribute("stroke-width", touches ? "2" : "1.5");
+    path.style.stroke = { plain: "var(--chain-plain)", live: "var(--wire)", warn: "var(--warn)" }[kind];
+    path.setAttribute("stroke-width", "2"); path.setAttribute("stroke-linejoin", "round");
     if (edge.relation !== "then" || reason) path.setAttribute("stroke-dasharray", "6 4");
     path.setAttribute("marker-end", "url(#chain-arrow-" + kind + ")");
     svg.appendChild(path);

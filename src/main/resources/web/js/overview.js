@@ -288,8 +288,9 @@ function overviewServers(facts) {
   if (!facts.servers.length) return overviewPanel("servers", t("ui.overview.servers"), [el("p", { class: "ov-none", text: t("ui.overview.noServers") })]);
   var list = el("ul", { class: "ov-servers" + (all ? " is-all" : ""), tabindex: all && facts.servers.length > OVERVIEW_FEW ? "0" : null, "aria-labelledby": "ov-servers-title" }, shown.map(function (one) {
     var bar = el("span", { class: "ov-bar" }), value = el("span", { class: "ov-num" });
-    overview.nodes.servers[one.name] = { bar: bar, value: value };
-    return el("li", { class: "ov-server" }, [el("span", { class: "ov-server-name", title: one.name, text: one.name }), el("span", { class: "ov-track", "aria-hidden": "true" }, [bar]), value]);
+    var row = el("li", { class: "ov-server" }, [el("span", { class: "ov-server-name", title: one.name, text: one.name }), el("span", { class: "ov-track", "aria-hidden": "true" }, [bar]), value]);
+    overview.nodes.servers[one.name] = { bar: bar, value: value, row: row };
+    return row;
   }));
   // as wide as the longest name of them all, so that the bars start at the same place with five rows and with forty
   list.style.setProperty("--ov-name", facts.servers.reduce(function (most, one) { return Math.max(most, one.name.length); }, 5) + "ch");
@@ -383,6 +384,8 @@ function overviewNumbers() {
     overviewPut(row.value, formatNumber(one.players));
     row.bar.style.width = one.players ? Math.max(2, Math.round(one.players / most * 1000) / 10) + "%" : "0";
   });
+  // the branch to a server is lit while somebody is on it
+  facts.servers.forEach(function (one) { if (nodes.servers[one.name]) nodes.servers[one.name].row.classList.toggle("is-live", one.players > 0); });
   overviewPut(nodes.rest, formatNumber(rest));
   facts.next.forEach(function (one) { overviewPut(nodes.next[one.name], overviewNextWords(one)); });
   runs.triggers.forEach(function (one) {

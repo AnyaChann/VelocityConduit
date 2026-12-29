@@ -13,9 +13,9 @@
 <body class="public-wiki">
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <header class="topbar">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>VelocityConduit <span class="muted" id="topbar-section">/ <span data-i18n="nav.wiki">Wiki</span></span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word"><span class="offscreen">VelocityConduit</span></span> <span class="muted" id="topbar-section">/ <span data-i18n="nav.wiki">Wiki</span></span></div>
   <div class="topbar-tools">
-    <label class="locale-picker" for="locale-select"><svg class="locale-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.7 2.7 3.7 2.7 6S9.8 12.3 8 14C6.2 12.3 5.3 10.3 5.3 8S6.2 3.7 8 2z"/></svg><span class="offscreen" data-i18n="shell.language">Language</span><select id="locale-select" class="locale-select" data-i18n-attr="aria-label:shell.language;title:shell.language" aria-label="Language" title="Language"><option value="en" lang="en">English</option></select></label>
+    <label class="locale-picker" for="locale-select"><span id="locale-code" class="locale-code" aria-hidden="true">EN</span><span class="offscreen" data-i18n="shell.language">Language</span><select id="locale-select" class="locale-select" data-i18n-attr="aria-label:shell.language;title:shell.language" aria-label="Language" title="Language"><option value="en" lang="en">English</option></select></label>
     <button type="button" id="theme-toggle" class="theme-toggle" data-theme-choice="auto" aria-label="Theme" title="Theme" data-i18n-attr="aria-label:shell.themeShort;title:shell.themeShort"><span class="theme-icon" aria-hidden="true"></span></button>
   </div>
 </header>
@@ -34,6 +34,8 @@
 <noscript>The Wiki needs JavaScript.</noscript>
 
 <script src="/js/core.js"></script>
+<script src="/js/wire-sheet.js"></script>
+<script src="/js/brand.js"></script>
 <script src="/js/wiki.js"></script>
 <script src="/js/borrowed.js"></script>
 <script src="/js/public-wiki.js"></script>

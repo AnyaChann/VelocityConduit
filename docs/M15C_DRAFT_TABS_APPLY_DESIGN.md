@@ -21,12 +21,14 @@ No lifetime, permission or file-write rule changes. A draft is still memory-only
 ### 2.1 Keep an actively used draft alive; say how long it has (item 4)
 
 - **Server.** `DraftSessionManager.remainingMillis(admin)` (read-only) and `EditorBrowser.draftRemainingMillis/keepDraftAlive`. `GET /api/session` adds `timing.draftRemainingMs` only when a draft exists. New `POST /api/draft/touch` (CSRF, browse permission, no body) renews **the caller's own** draft and answers `{draft, draftRemainingMs}`; with no draft it is a no-op.
-- **Page.** When a draft is open, the existing activity heartbeat calls `touch` instead of `GET /api/session`. The conditions are unchanged (visible tab, input in the last 60 s, 25 s apart), so a hidden or abandoned tab never keeps a draft alive, and nothing extends a lifetime beyond what the person is actually doing. **Stay signed in** also touches the draft.
+- **Page.** When a draft is open, the existing activity heartbeat calls `touch` instead of `GET /api/session`. The conditions are unchanged (visible tab, input in the last 60 s, 25 s apart; since 1.13.0 the input itself sends it), so a hidden or abandoned tab never keeps a draft alive, and nothing extends a lifetime beyond what the person is actually doing. **Stay signed in** also touches the draft.
 - **Message.** After a sign-in again (the gate was showing), the page says "Your draft for *name* is still open (*N* min left without activity)". *N* is rounded **up** from the server's number (never promising less than it says); an older server that sends none gets the same sentence without the time. A plain reload says nothing.
 
 ### 2.2 Second tab (item 6)
 
 Tabs of one browser announce themselves over a same-origin `BroadcastChannel` (`velocityconduit:m15-tabs:v1`): `hello` on start, `here` every 10 s, `bye` on sign-out or `pagehide`. A message is `{v:1, t, id}` with a random 64-bit tab id: no name, text or credential, and nothing goes to the server. A peer is dropped on `bye` or after 150 s without a beat (background timers can be slowed). While at least one other signed-in tab exists the page shows a dismissible note: both tabs share one draft, so a change saved in one can conflict with the other. Dismissal is per tab and lasts until it signs out. Messages that are not exactly well-formed are ignored. No synchronisation is attempted, and without `BroadcastChannel` the feature is off.
+
+Since 1.13.0 `hello` and `here` also say how long the session still lasts (`left`) and when it reaches its limit (`limit`), in milliseconds, so that the clock of a tab that is only looked at goes on with the tab that is used. A tab takes it only from one with the same limit, which is the same sign-in, and only when it is more than it knows.
 
 ### 2.3 Reload while waiting for the console (item 7)
 
@@ -38,7 +40,7 @@ Tabs of one browser announce themselves over a same-origin `BroadcastChannel` (`
 Up to 1.12.0 the heartbeat took a missing draft for the console's confirmation. A draft is also missing when it ran out, when it was discarded in another tab, or when the kind on screen has none, and the page said "confirmed" each time.
 
 - **Server.** `GET /api/draft/apply-code/<code>` answers `{status, drafts}`, with the reason as text after a failed save. `status` is `waiting` (also while the save runs), `applied`, `failed`, `changed` (the draft is another revision now), `closed` (the draft is gone) or `expired` (the code is, or it is not known to this session). `ApplyCodes` keeps the outcome of a used console code for ten minutes, for the same browser session and actor only. The request renews no draft.
-- **Page.** It remembers one code per kind (`state.consoleWaits`), and the heartbeat asks for each. Only `applied` counts as confirmed and drops the recovery copy of typed text. **Save** asks too: while the code waits it shows the command again, otherwise it goes on to a new save.
+- **Page.** It remembers one code per kind (`state.consoleWaits`), and the heartbeat asks for each. Since 1.13.0 the page asks every 3 seconds by itself while a code waits, as Backups, Import and Presets do. Only `applied` counts as confirmed and drops the recovery copy of typed text. **Save** asks too: while the code waits it shows the command again, otherwise it goes on to a new save.
 
 ## 3. Failure model
 

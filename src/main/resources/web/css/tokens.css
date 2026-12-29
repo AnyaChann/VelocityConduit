@@ -1,0 +1,320 @@
+/* The colours and sizes of both themes, and the icons that styles draw. */
+
+/* M21: the theme button beside the language picker: Automatic → Light → Dark */
+/* Search */
+/* About sits under the Wiki at the foot of the rail: it shares the Wiki tab's look, not its push to the bottom */
+/* The command type picker (editors.js commandTypePicker): the event picker's chip, floating list and cards. A card holds
+   a button (the choice) and the Wiki link beside it, since a link cannot sit inside a button; the current type is
+   marked like a picked event. One icon per type. */
+/* The icon of an action, in its row and in its chip on the flow map: by what it does (the effect the server reports), and
+   by its type where that effect is only "other". A type nobody drew yet keeps the plain ring. */
+/* M36e: the result is one card: the verdict on a tinted band, the checks with a mark each, what it would do in rows that
+   read like the editor's own (a trigger it starts is indented under its row, beside a guide line), then the notes. */
+/* A page long enough to show the button ends with room for it, so its last field is never under it (setupBackToTop). */
+/* The room is one fixed height, so setupBackToTop can leave it out when it asks how long the page is. */
+/* M42: the conduit. The logo's own language, used where something really runs from one place to the next: a thin line that bends at 45°, rings
+   where it stops, cyan going over into green. Lit is what is open, set or on; everything else stays a plain line. */
+/* three states, each with the logo's own way of going from one colour into the next: cyan to green, yellow to orange, coral to crimson */
+:root {
+  --pin: #e4b545;
+  --bg: #0d1320; /* the logo's navy */
+  --panel: #161c26;
+  --panel-2: #1d2530;
+  --panel-3: #263040;
+  --panel-hover: #263040;
+  --line: #2e3745;
+  --line-strong: #445166;
+  --text: #eef1f6;
+  --muted: #bec5cf;
+  --faint: #b6bec8; /* APCA Lc >= 60 on every dark surface (was #98a2b1, #8f99a7, #6b7482) */
+  --accent: #2ccaf2; /* the logo's cyan; text on it is --on-accent (navy), APCA Lc 66 */
+  --accent-hover: #5fdaf6;
+  --accent-soft: rgba(44, 202, 242, .14);
+  --ok: #2ea043;
+  --warn: #d29922;
+  --off: #8b949e;
+  --danger: #da3633;
+  --err: #da3633;
+  --danger-text: #ffa59f;
+  --danger-soft: rgba(248, 81, 73, .10);
+  --focus-ring: rgba(44, 202, 242, .40);
+  /* Corners: crisp, a tool rather than a toy. 4 / 6 / 8px; pills only where the shape itself means something (the switch). */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --control-h: 36px;
+  --control-h-sm: 32px; /* small buttons in bars and rows; a 16px icon sits on whole pixels in it at 125 to 175% */
+  /* Icons come in three sizes, all multiples of 4: on a screen scaled to 125, 150 or 175 % (Windows) they are still a
+    whole number of screen pixels, so an icon has one size wherever it lands. At 150 % a 15 or 17px icon is 22.5 or
+    25.5 pixels, and was drawn one pixel larger or smaller from row to row. 12 inside chips and small buttons, 16
+    everywhere else, 20 where the icon stands alone. */
+  --icon-sm: 12px;
+  --icon: 16px;
+  --icon-lg: 20px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* M21: every other colour is one of these, so the light theme below only has to redefine them. The *-rgb channels
+    feed the translucent tints: rgba(var(--accent-rgb), .14). */
+  --accent-rgb: 44, 202, 242;
+  --ok-rgb: 63, 185, 80;
+  --warn-rgb: 210, 153, 34;
+  --danger-rgb: 248, 81, 73;
+  --pin-rgb: 227, 179, 65;
+  --purple-rgb: 210, 168, 255;
+  --orange-rgb: 240, 136, 62;
+  --shadow-rgb: 0, 0, 0;
+  --overlay-rgb: 255, 255, 255;
+  --purple: #d3abff;
+  --orange: #f5ac79;
+  --on-accent: #06141c;
+  --on-danger: #fff;
+  --border-hover: #4a586b;
+  --danger-hover: #e5534b;
+  --danger-text-hover: #ffaaa5;
+  --danger-text-strong: #ffb3ad;
+  --warn-text: #f2cc60;
+  --warn-text-strong: #ffe596;
+  --warn-surface: #3a2a05;
+  --diff-add-text: #7ee787;
+  --diff-del-text: #ff9b95;
+  --diff-add-strong: #73cf80;
+  --diff-del-strong: #ffa59f;
+  --chain-plain: #5a6e8c;
+  /* M24: the conduit's second hue (brand mark, the top bar's line, the stage rail, the background) */
+  --flow: #1ee07e; /* the logo's green */
+  --flow-rgb: 30, 224, 126;
+  /* M23 (APCA): text in a colour has its own token, so fills (buttons, borders, tints) and text can differ */
+  --accent-fg: #6fd6f6;
+  --ok-fg: #73cf80;
+  --warn-fg: #e3b553;
+  --off-fg: #b7bdc3;
+  /* The Minecraft previews keep the game's dark chat background in both themes: message colours are made for it. */
+  --game-bg: #0a0d12;
+  --game-field-bg: #101318;
+  --game-text: #ffffff;
+  --game-muted: #a9b2be; /* captions and line numbers on it: the game's field is dark in both themes */
+  color-scheme: dark;
+  --ic-sun: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='4'/%3E%3Cpath%20d='M12%202v2M12%2020v2M4.9%204.9l1.4%201.4M17.7%2017.7l1.4%201.4M2%2012h2M20%2012h2M4.9%2019.1l1.4-1.4M17.7%206.3l1.4-1.4'/%3E%3C/svg%3E");
+  --ic-moon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2012.8A9%209%200%201%201%2011.2%203a7%207%200%200%200%209.8%209.8z'/%3E%3C/svg%3E");
+  --ic-theme-auto: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%203v18'/%3E%3Cpath%20d='M12%203a9%209%200%200%201%200%2018z'%20fill='black'/%3E%3C/svg%3E");
+  --ic-clear: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%3E%3Cpath%20d='M18%206%206%2018M6%206l12%2012'/%3E%3C/svg%3E");
+  --ic-terminal: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%2017%2010%2011%204%205'/%3E%3Cline%20x1='12'%20y1='19'%20x2='20'%20y2='19'/%3E%3C/svg%3E");
+  --ic-bolt: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='13%202%203%2014%2012%2014%2011%2022%2021%2010%2012%2010%2013%202'/%3E%3C/svg%3E");
+  --ic-chat: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2015a2%202%200%200%201-2%202H7l-4%204V5a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202z'/%3E%3C/svg%3E");
+  --ic-title: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='4%207%204%204%2020%204%2020%207'/%3E%3Cline%20x1='9'%20y1='20'%20x2='15'%20y2='20'/%3E%3Cline%20x1='12'%20y1='4'%20x2='12'%20y2='20'/%3E%3C/svg%3E");
+  --ic-sound: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='11%205%206%209%202%209%202%2015%206%2015%2011%2019%2011%205'/%3E%3Cpath%20d='M15.5%208.5a5%205%200%200%201%200%207'/%3E%3C/svg%3E");
+  --ic-clock: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='10'/%3E%3Cpolyline%20points='12%206%2012%2012%2016%2014'/%3E%3C/svg%3E");
+  --ic-userplus: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='9'%20cy='7'%20r='4'/%3E%3Cline%20x1='19'%20y1='8'%20x2='19'%20y2='14'/%3E%3Cline%20x1='22'%20y1='11'%20x2='16'%20y2='11'/%3E%3C/svg%3E");
+  --ic-star: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='12%202%2015.09%208.26%2022%209.27%2017%2014.14%2018.18%2021.02%2012%2017.77%205.82%2021.02%207%2014.14%202%209.27%208.91%208.26%2012%202'/%3E%3C/svg%3E");
+  --ic-shuffle: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='17%201%2021%205%2017%209'/%3E%3Cpath%20d='M3%2011V9a4%204%200%200%201%204-4h14'/%3E%3Cpolyline%20points='7%2023%203%2019%207%2015'/%3E%3Cpath%20d='M21%2013v2a4%204%200%200%201-4%204H3'/%3E%3C/svg%3E");
+  --ic-logout: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M9%2021H5a2%202%200%200%201-2-2V5a2%202%200%200%201%202-2h4'/%3E%3Cpolyline%20points='16%2017%2021%2012%2016%207'/%3E%3Cline%20x1='21'%20y1='12'%20x2='9'%20y2='12'/%3E%3C/svg%3E");
+  --ic-shield: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%2022s8-4%208-10V5l-8-3-8%203v7c0%206%208%2010%208%2010z'/%3E%3Cpolyline%20points='9%2012%2011%2014%2015%2010'/%3E%3C/svg%3E");
+  --ic-repeat: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='23%204%2023%2010%2017%2010'/%3E%3Cpath%20d='M20.49%2015a9%209%200%201%201-2.12-9.36L23%2010'/%3E%3C/svg%3E");
+  --ic-calendar: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='4'%20width='18'%20height='18'%20rx='2'/%3E%3Cline%20x1='16'%20y1='2'%20x2='16'%20y2='6'/%3E%3Cline%20x1='8'%20y1='2'%20x2='8'%20y2='6'/%3E%3Cline%20x1='3'%20y1='10'%20x2='21'%20y2='10'/%3E%3C/svg%3E");
+  --ic-link: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10%2013a5%205%200%200%200%207.54.54l3-3a5%205%200%200%200-7.07-7.07l-1.72%201.71'/%3E%3Cpath%20d='M14%2011a5%205%200%200%200-7.54-.54l-3%203a5%205%200%200%200%207.07%207.07l1.71-1.71'/%3E%3C/svg%3E");
+  --ic-filter: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='22%203%202%203%2010%2012.46%2010%2019%2014%2021%2014%2012.46%2022%203'/%3E%3C/svg%3E");
+  --ic-play: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='5%203%2019%2012%205%2021%205%203'/%3E%3C/svg%3E");
+  --ic-flag: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%2015s1-1%204-1%205%202%208%202%204-1%204-1V3s-1%201-4%201-5-2-8-2-4%201-4%201z'/%3E%3Cline%20x1='4'%20y1='22'%20x2='4'%20y2='15'/%3E%3C/svg%3E");
+  --ic-alert: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M10.29%203.86L1.82%2018a2%202%200%200%200%201.71%203h16.94a2%202%200%200%200%201.71-3L13.71%203.86a2%202%200%200%200-3.42%200z'/%3E%3Cline%20x1='12'%20y1='9'%20x2='12'%20y2='13'/%3E%3Cline%20x1='12'%20y1='17'%20x2='12.01'%20y2='17'/%3E%3C/svg%3E");
+  --ic-list: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='8'%20y1='6'%20x2='21'%20y2='6'/%3E%3Cline%20x1='8'%20y1='12'%20x2='21'%20y2='12'/%3E%3Cline%20x1='8'%20y1='18'%20x2='21'%20y2='18'/%3E%3Cline%20x1='3'%20y1='6'%20x2='3.01'%20y2='6'/%3E%3Cline%20x1='3'%20y1='12'%20x2='3.01'%20y2='12'/%3E%3Cline%20x1='3'%20y1='18'%20x2='3.01'%20y2='18'/%3E%3C/svg%3E");
+  --ic-branch: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cline%20x1='6'%20y1='3'%20x2='6'%20y2='15'/%3E%3Ccircle%20cx='18'%20cy='6'%20r='3'/%3E%3Ccircle%20cx='6'%20cy='18'%20r='3'/%3E%3Cpath%20d='M18%209a9%209%200%200%201-9%209'/%3E%3C/svg%3E");
+  --ic-user: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%2021v-2a4%204%200%200%200-4-4H8a4%204%200%200%200-4%204v2'/%3E%3Ccircle%20cx='12'%20cy='7'%20r='4'/%3E%3C/svg%3E");
+  --ic-layers: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolygon%20points='12%202%202%207%2012%2012%2022%207%2012%202'/%3E%3Cpolyline%20points='2%2017%2012%2022%2022%2017'/%3E%3Cpolyline%20points='2%2012%2012%2017%2022%2012'/%3E%3C/svg%3E");
+  --ic-grip: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%204%2016'%3E%3Ccircle%20cx='2'%20cy='2'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='8'%20r='1.5'/%3E%3Ccircle%20cx='2'%20cy='14'%20r='1.5'/%3E%3C/svg%3E");
+  --ic-info: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M12%2016v-5'/%3E%3Cpath%20d='M12%208h.01'/%3E%3C/svg%3E");
+  --ic-megaphone: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m3%2011%2018-5v12L3%2014v-3z'/%3E%3Cpath%20d='M11.6%2016.8a3%203%200%201%201-5.8-1.6'/%3E%3C/svg%3E");
+  --ic-dot: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cline%20x1='12'%20y1='12'%20x2='12.01'%20y2='12'/%3E%3C/svg%3E");
+  --ic-variable: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M8%2021s-4-3-4-9%204-9%204-9'/%3E%3Cpath%20d='M16%203s4%203%204%209-4%209-4%209'/%3E%3Cline%20x1='15'%20y1='9'%20x2='9'%20y2='15'/%3E%3Cline%20x1='9'%20y1='9'%20x2='15'%20y2='15'/%3E%3C/svg%3E");
+  --ic-package: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M21%2016V8a2%202%200%200%200-1-1.73l-7-4a2%202%200%200%200-2%200l-7%204A2%202%200%200%200%203%208v8a2%202%200%200%200%201%201.73l7%204a2%202%200%200%200%202%200l7-4A2%202%200%200%200%2021%2016z'/%3E%3Cpolyline%20points='3.27%206.96%2012%2012.01%2020.73%206.96'/%3E%3Cline%20x1='12'%20y1='22.08'%20x2='12'%20y2='12'/%3E%3C/svg%3E");
+  --ic-outside: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%2013v6a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2V8a2%202%200%200%201%202-2h6'/%3E%3Cpolyline%20points='15%203%2021%203%2021%209'/%3E%3Cline%20x1='10'%20y1='14'%20x2='21'%20y2='3'/%3E%3C/svg%3E");
+  --ic-tick: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M20%206%209%2017l-5-5'/%3E%3C/svg%3E");
+  --ic-cross: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M18%206%206%2018M6%206l12%2012'/%3E%3C/svg%3E");
+  --ic-question: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M7.5%208.5a4.5%204.5%200%201%201%206.6%204c-1.3.7-2.1%201.5-2.1%203'/%3E%3Cpath%20d='M12%2020.5h.01'/%3E%3C/svg%3E");
+  --end-room: 52px;
+  --wire-w: 2px; /* the line and its rings; js/wire-sheet.js makes them whole pixels of the screen */
+  --track: 36px;
+  --ring: 24px;
+  --stop: 16px;
+  --plus: 10px;
+  --dot: 8px;
+  --glow: .26; /* the ground of what the line goes around, where it is full */
+  /* the line while the time is ample, in the last two minutes, and at the end: both its ends, its middle, what runs along it, and
+     the clock's figures (which are plain while the time is ample). config.yaml may give others (js/look.js) */
+  --ok-a: var(--accent);
+  --ok-on: #14d3bd;
+  --ok-b: var(--flow);
+  --ok-spark: #adf0e8;
+  --wire-plain: #3a4a63;
+  --warn-a: #ffe04a;
+  --warn-on: #fbbc2c;
+  --warn-b: #ff8f2a;
+  --warn-spark: #fee8b5;
+  --warn-ink: var(--warn-text);
+  --warn-ink-strong: var(--warn-text-strong);
+  --out-a: #ff8a5c;
+  --out-on: #ff5560;
+  --out-b: #f5307a;
+  --out-spark: #ffc4c7;
+  --out-ink: var(--danger-text);
+  --out-ink-strong: var(--danger-text-strong);
+}
+
+/* M21: the light theme (GitHub Light / Primer values). Applied when the system prefers light and no theme was chosen
+   in Weditor, or when Light was chosen; Dark always wins when chosen. Both blocks hold the same values. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --pin: #835800;
+    --bg: #eceff3;
+    --panel: #f7f8fa;
+    --panel-2: #eff2f5;
+    --panel-3: #e4e8ed;
+    --panel-hover: #e4e8ed;
+    --line: #c5ced8;
+    --line-strong: #98a3af;
+    --text: #1f2328;
+    --muted: #424a53;
+    --faint: #57606a;
+    --accent: #00739a;
+    --accent-hover: #005b7a;
+    --accent-soft: rgba(0, 115, 154, .10);
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --off: #57606a;
+    --danger: #cf222e;
+    --err: #cf222e;
+    --danger-text: #a40e26;
+    --danger-soft: rgba(207, 34, 46, .08);
+    --focus-ring: rgba(0, 115, 154, .30);
+    --accent-rgb: 0, 115, 154;
+    --ok-rgb: 26, 127, 55;
+    --warn-rgb: 154, 103, 0;
+    --danger-rgb: 207, 34, 46;
+    --pin-rgb: 154, 103, 0;
+    --purple-rgb: 130, 80, 223;
+    --orange-rgb: 188, 76, 0;
+    --shadow-rgb: 31, 35, 40;
+    --overlay-rgb: 0, 0, 0;
+    --purple: #7138db;
+    --orange: #a34200;
+    --on-accent: #ffffff;
+    --on-danger: #ffffff;
+    --border-hover: #8c959f;
+    --danger-hover: #a40e26;
+    --danger-text-hover: #82071e;
+    --danger-text-strong: #82071e;
+    --warn-text: #7d4e00;
+    --warn-text-strong: #573600;
+    --warn-surface: #fff8c5;
+    --diff-add-text: #116329;
+    --diff-del-text: #82071e;
+    --diff-add-strong: #116329;
+    --diff-del-strong: #82071e;
+    --chain-plain: #8c959f;
+    --flow: #0a8f4f;
+    --flow-rgb: 10, 143, 79;
+    --accent-fg: #006a8e;
+    --ok-fg: #176e30;
+    --warn-fg: #835800;
+    --off-fg: #57606a;
+    color-scheme: light;
+    --glow: .20;
+    --ok-on: #007d80;
+    --ok-spark: #00c2d4;
+    --wire-plain: #c3cbd5;
+    --warn-a: #b38600;
+    --warn-on: #b87400;
+    --warn-b: #c25a00;
+    --warn-spark: #ffa91f;
+    --out-a: #e0492a;
+    --out-on: #d62839;
+    --out-b: #b3125a;
+    --out-spark: #ff6a75;
+  }
+}
+:root[data-theme="light"] {
+  --pin: #835800;
+  --bg: #eceff3;
+  --panel: #f7f8fa;
+  --panel-2: #eff2f5;
+  --panel-3: #e4e8ed;
+  --panel-hover: #e4e8ed;
+  --line: #c5ced8;
+  --line-strong: #98a3af;
+  --text: #1f2328;
+  --muted: #424a53;
+  --faint: #57606a;
+  --accent: #00739a;
+  --accent-hover: #005b7a;
+  --accent-soft: rgba(0, 115, 154, .10);
+  --ok: #1a7f37;
+  --warn: #9a6700;
+  --off: #57606a;
+  --danger: #cf222e;
+  --err: #cf222e;
+  --danger-text: #a40e26;
+  --danger-soft: rgba(207, 34, 46, .08);
+  --focus-ring: rgba(0, 115, 154, .30);
+  --accent-rgb: 0, 115, 154;
+  --ok-rgb: 26, 127, 55;
+  --warn-rgb: 154, 103, 0;
+  --danger-rgb: 207, 34, 46;
+  --pin-rgb: 154, 103, 0;
+  --purple-rgb: 130, 80, 223;
+  --orange-rgb: 188, 76, 0;
+  --shadow-rgb: 31, 35, 40;
+  --overlay-rgb: 0, 0, 0;
+  --purple: #7138db;
+  --orange: #a34200;
+  --on-accent: #ffffff;
+  --on-danger: #ffffff;
+  --border-hover: #8c959f;
+  --danger-hover: #a40e26;
+  --danger-text-hover: #82071e;
+  --danger-text-strong: #82071e;
+  --warn-text: #7d4e00;
+  --warn-text-strong: #573600;
+  --warn-surface: #fff8c5;
+  --diff-add-text: #116329;
+  --diff-del-text: #82071e;
+  --diff-add-strong: #116329;
+  --diff-del-strong: #82071e;
+  --chain-plain: #8c959f;
+  --flow: #0a8f4f;
+  --flow-rgb: 10, 143, 79;
+  --accent-fg: #006a8e;
+  --ok-fg: #176e30;
+  --warn-fg: #835800;
+  --off-fg: #57606a;
+  color-scheme: light;
+  --glow: .20;
+  --ok-on: #007d80;
+  --ok-spark: #00c2d4;
+  --wire-plain: #c3cbd5;
+  --warn-a: #b38600;
+  --warn-on: #b87400;
+  --warn-b: #c25a00;
+  --warn-spark: #ffa91f;
+  --out-a: #e0492a;
+  --out-on: #d62839;
+  --out-b: #b3125a;
+  --out-spark: #ff6a75;
+}
+
+/* M36: html carries the colour of the bars. It shows only where no element can paint: past the ends of an overscroll, and
+   under a scrollbar. The page's own colour is on body::before, under its wash. */
+/* Phones: the top bar's tools must fit the width. The language picker gives way first, and nothing may widen the page (a
+   page wider than the screen makes the whole UI sit shifted and cut off). */
+html { scrollbar-color: var(--line-strong) transparent; background-color: var(--panel); overflow-x: clip; }
+
+/* The scrollbar's lane is painted by the root, which no overlay covers: it takes the overlay's shade while a dialog is open. */
+@media (min-width: 821px) {
+  html:has(body > .confirm-overlay:not(.hidden)) { overflow-y: hidden; background-color: color-mix(in srgb, rgb(var(--shadow-rgb)) 64%, var(--panel)); }
+}
+html.theme-switching::view-transition-new(root) { animation: vc-theme-reveal .45s cubic-bezier(.4, 0, .2, 1); }
+html.theme-fade {
+  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+}
+
+/* the colours of what is lit: they follow the session's clock (js/current.js) */
+:root, :is(.current, .surge)[data-to="ok"] { --wire-a: var(--ok-a); --wire: var(--ok-on); --wire-b: var(--ok-b); --spark: var(--ok-spark); }
+:root[data-power="warn"], :is(.current, .surge)[data-to="warn"] { --wire-a: var(--warn-a); --wire: var(--warn-on); --wire-b: var(--warn-b); --spark: var(--warn-spark); }
+:root[data-power="critical"], :is(.current, .surge)[data-to="critical"] { --wire-a: var(--out-a); --wire: var(--out-on); --wire-b: var(--out-b); --spark: var(--out-spark); }

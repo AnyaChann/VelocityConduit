@@ -13,7 +13,7 @@ On a phone or in a narrow window (up to 820 px) the list and the page are two sc
 - The button at the end of the row folds or unfolds all files.
 - The small tab on the edge of the list hides it, and so does **Ctrl+B**. Press Ctrl+B again, or click the narrow strip that is left, to bring it back.
 - On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file, opens its backups and saves the whole file as a preset.
-- To rename or delete **one definition**, select it and use the **⋯** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
+- To rename or delete **one definition**, select it and use the **⋮** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
 - The tag on a file says where the file comes from: **Weditor** (made in this editor), **default** (the file that comes with the plugin) or **by hand** (written outside the editor). All three are edited the same way. Renaming a default or hand-written file asks you to confirm first. Deleting one also needs a one-time command in the proxy console, and a deleted default file is not made again.
 - **On a Windows server** a file made in the editor is tagged **by hand**, and is renamed or deleted with the same questions as a hand-written one. The editor can tell its own files from others only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
 
@@ -37,7 +37,7 @@ A preset is a ready-made command, trigger or group of them that asks a few quest
 
 ### Save as preset
 
-Any command or trigger can become a preset, in any file, whoever wrote it. Choose **Save as preset** in the **⋯** menu of the open definition or on its row in the list. In the **⋯** menu of a file it takes everything in that file.
+Any command or trigger can become a preset, in any file, whoever wrote it. Choose **Save as preset** in the **⋮** menu of the open definition or on its row in the list. In the **⋯** menu of a file it takes everything in that file.
 
 1. **Preset name**: it must differ from your other presets and from the built-in ones. Capitals, accents and spaces make no difference. You can replace one of your own.
 2. **What goes in**: the definition and the triggers it starts. Untick what you do not want.
@@ -74,13 +74,15 @@ A list with more than a dozen entries, such as the players, the servers or the e
 
 The **Enabled** switch does not wait for a save: it takes effect at once. It is refused while anyone has an unsaved draft for the same file.
 
+A line leads from the clock of your session to what is open, and on through its parts and actions in the order they run. While the definition is off, the light ends at the switch.
+
 ### More options
 
-A page shows the parts that a definition uses. Those that are optional and empty are in the last card, **More options**, each with a line that says when you would want it. Press one to add it to the page.
+A page shows the parts that a definition uses. Those that are optional and empty are in the last part, **More options**, each with a line that says when you would want it. Press one to add it to the page.
 
 - A part that holds something is always shown.
 - One that you added and left empty is back under **More options** the next time you open the definition.
-- **Always show every part**, at the end of the card, keeps every part on the page. Your browser remembers the choice.
+- **Always show every part**, at the end of that part, keeps every part on the page. Your browser remembers the choice.
 
 ### YAML
 
@@ -90,7 +92,7 @@ A page shows the parts that a definition uses. Those that are optional and empty
 
 - Your comments and your way of writing are kept. The rest of the file is not touched.
 - A mistake is shown with its line, and your text stays. Often it is a text with a colon or a sign such as `%` or `@` at its start: put that text in quotes.
-- Keep the first line (`commands:` or `triggers:`) and the name under it. To rename, use the **⋯** menu.
+- Keep the first line (`commands:` or `triggers:`) and the name under it. To rename, use the **⋮** menu.
 - **Tab** and **Shift+Tab** move lines in and out. **Ctrl+Enter** puts the text in the draft. To leave the text with the keyboard, press **Escape**, then **Tab**.
 - A definition that uses YAML anchors (`&name`, `*name`) has no **Edit** button: change it in its file and run `/vc reload`.
 
@@ -237,9 +239,11 @@ The book button in the top bar, or **F1**, opens the Wiki in a window over Wedit
 - **Minimize** folds it to its title bar; **Esc** or its close button closes it. It keeps its place, size and page for this browser tab, even after a reload.
 - **Open in the Wiki tab** shows the same page full size. On a phone it fills the screen.
 
+**On this page** lists the headings of the page and marks what is on the screen. It stands beside the text where there is room. In this window and on a phone it is one line at the top that names what you are reading: press it to see them all.
+
 ## Export and import
 
-Definitions, files and whole sets move between servers as YAML: **Export** is in the **⋯** menu of a definition and of a file. Over the list, **Export** takes everything as one bundle, and **Import** takes YAML in. See [Export and import](import-export).
+Definitions, files and whole sets move between servers as YAML: **Export** is in the menu of a definition (**⋮**) and of a file (**⋯**). Over the list, **Export** takes everything as one bundle, and **Import** takes YAML in. See [Export and import](import-export).
 
 ## Recovered text
 

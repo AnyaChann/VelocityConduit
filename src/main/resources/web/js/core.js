@@ -147,8 +147,7 @@ function setTheme(theme, origin) {
   } catch (ignored) {}
   var change = function () { applyTheme(theme); renderThemeToggle(); };
   var root = document.documentElement;
-  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) { change(); return; }
+  if (prefersReducedMotion()) { change(); return; }
   // M24: a circle from the button with View Transitions; a short colour fade where they are not supported
   if (typeof document.startViewTransition === "function") {
     var box = origin && origin.getBoundingClientRect ? origin.getBoundingClientRect() : null;
@@ -456,6 +455,8 @@ function renderLocalePicker() {
     var trigger = document.getElementById("locale-select-control");
     if (trigger) trigger.setAttribute("aria-label", t("shell.language"));
   }
+  var code = document.getElementById("locale-code");
+  if (code) code.textContent = I18N.locale.split("-")[0].toUpperCase();
   // One language needs no picker.
   var picker = select.closest ? select.closest(".locale-picker") : null;
   if (picker) picker.classList.toggle("hidden", I18N.languages.length < 2);
@@ -977,6 +978,11 @@ function decorateSelect(select, size, labels) {
     var maxHeight = Math.max(80, Math.min(preferredMax, available));
     var width = Math.min(rect.width, window.innerWidth - padding * 2);
     var left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
+    if (rect.width < 100) { // a control that shows only a sign: its list is as wide as its words, and ends where the control does
+      menu.style.width = "max-content";
+      width = Math.min(Math.max(rect.width, menu.offsetWidth + 1, 148), window.innerWidth - 2 * padding);
+      left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
+    }
     menu.style.left = left + "px";
     menu.style.width = width + "px";
     menu.style.maxHeight = maxHeight + "px";

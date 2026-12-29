@@ -80,6 +80,8 @@ try {
   process.exit(1);
 }
 var w = dom.window;
+function wideScreen() { return { matches: false, addEventListener: function () {} }; } // jsdom has no matchMedia
+w.matchMedia = wideScreen;
 var d = w.document;
 try {
   w.eval(src);
@@ -630,6 +632,7 @@ setTimeout(function () {
     var m15Src = src + "\nwindow.__m15 = { sanitizeRecovery: sanitizeRecovery, readRecovery: readRecovery, writeRecovery: writeRecovery, emptyRecovery: emptyRecovery, recoveryHash: recoveryHash, applyRecoveredItem: applyRecoveredItem, collectDirtyInputs: collectDirtyInputs, clearRecoveryScope: clearRecoveryScope, clearRecoveryAll: clearRecoveryAll, sanitizeDetailRoute: sanitizeDetailRoute, sanitizeCollapsedFiles: sanitizeCollapsedFiles, parsePairingInput: parsePairingInput, sessionDeadline: sessionDeadline, noteSessionTiming: noteSessionTiming, formatSessionTime: formatSessionTime, gateRetryDelay: gateRetryDelay, GATE_RETRY_MAX: GATE_RETRY_MAX, RECOVERY_KEY: RECOVERY_KEY, RECOVERY_LIMITS: RECOVERY_LIMITS, state: state, syncUnsavedInputMarker: syncUnsavedInputMarker, controlBaseline: controlBaseline, applyRecoveredConfig: applyRecoveredConfig, setConfigValue: setConfigValue, collectConfigInputs: collectConfigInputs, hashOf: recoveryHash, noteDraftRemaining: noteDraftRemaining, noteSessionRenewed: noteSessionRenewed, parseSignIn: parseSignIn, parseShortCode: parseShortCode, draftMinutesLeft: draftMinutesLeft, tabsReceive: tabsReceive, tabs: tabs, nowMs: nowMs };\n";
     var dom2 = new JSDOM(html, { url: "http://localhost/", runScripts: "outside-only", pretendToBeVisual: true });
     var w2 = dom2.window;
+    w2.matchMedia = wideScreen;
     w2.eval(m15Src);
     w2.__i18n.installLocaleBundle("en", LANGUAGES.messages.en);
     var M = w2.__m15;

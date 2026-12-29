@@ -20,7 +20,7 @@
 
 ![What a new player sees, as Weditor draws it: the name OAKVALE unfolds and shines, a greeting types itself below it, and three seconds later a line arrives in chat](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/first-welcome.gif)
 
-![The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and examples to choose from](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-animation.png)
+![The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and the settings of the chosen one beside it](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-animation.png)
 
 ## Is it for you?
 

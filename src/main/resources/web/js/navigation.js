@@ -244,20 +244,29 @@ function navShowDefinitions(kind, name) {
 }
 
 // Back where the page was scrolled on that screen, once the screen is tall enough again (a definition draws its parts
-// one after another). Scrolling, a key or a tap by the user stops it. Also used after a reload (restorePageScroll).
+// one after another). After two seconds it goes as far as the page does, and the rest of the way when what was still
+// on its way over a slow connection is there. Scrolling, a key or a tap by the user stops it. Also used after a reload
+// (restorePageScroll).
 function navRestoreScroll(y, done) {
   var seq = ++nav.scrollSeq;
   var target = typeof y === "number" && y > 0 ? y : 0;
-  var started = Date.now();
+  var started = Date.now(), last = -1, since = started, near = null; // near: the place where it waits for the rest
   var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
   nav.restoring = true;
   var step = function () {
     if (seq !== nav.scrollSeq) return;
-    var root = document.scrollingElement || document.documentElement;
+    var root = document.scrollingElement || document.documentElement, now = Date.now();
     var max = Math.max(0, root.scrollHeight - window.innerHeight);
-    if (max >= target || Date.now() - started > 2000) {
+    var there = max >= target, close = max + 1 >= target; // on a scaled display the end of a page lies between two pixels, and its height is rounded
+    var moved = near !== null && Math.abs(window.scrollY - near) > 1; // by the user, or the page got shorter
+    if (max !== last) { last = max; since = now; }
+    if (!moved && (there || near === null && (close || now - started > 2000))) {
+      window.scrollTo(0, Math.min(target, max + 1));
+      near = window.scrollY;
+      growSoon(); // before that is seen (grow.js)
+    }
+    if (there || moved || close && now - since > 500 || now - started > 20000) {
       nav.restoring = false;
-      window.scrollTo(0, Math.min(target, max));
       if (typeof done === "function") done();
       return;
     }

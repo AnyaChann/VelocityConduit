@@ -1,0 +1,50 @@
+/* The line of the logo, from the clock of the session to what is open (js/shell-wire.js), and the colour that runs through it
+   (js/current.js). It is drawn in pixels of the screen, so how thick it is and where it goes stands there (js/wire-sheet.js). */
+.wire { position: absolute; z-index: 1; left: 0; top: 0; overflow: visible; fill: none; stroke-linejoin: miter; pointer-events: none; }
+.wire-hair { stroke: var(--line); }
+.wire-plain, .wire-tree, .wire-ring.is-plain { stroke: var(--wire-plain); }
+.wire-arrows { stroke: var(--muted); }
+.wire-from { stop-color: var(--wire-a); }
+.wire-to { stop-color: var(--wire-b); }
+.wire-ring { fill: var(--panel); }
+.wire-ring.is-open { fill: none; }
+.wire-ring.is-warn { stroke: var(--warn); }
+.wire-knob.is-plain { fill: var(--off); }
+.wire-ground { stroke: none; }
+.ground-from { stop-color: var(--wire); stop-opacity: var(--glow); }
+.ground-to { stop-color: var(--wire); stop-opacity: 0; }
+.is-plain > :is(.ground-from, .ground-to) { stop-color: var(--ok-a); }
+.current-head { stroke: var(--spark); }
+/* a light that runs along it (js/surge.js): what shines around that, and the letters of the name as it comes to them */
+.surge-glow { stroke: var(--wire); stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="light"] .surge-glow { stroke: var(--spark); }
+
+/* After signing in the page grows out of the name (js/grow.js): what its branch has not come to yet is not seen. !important,
+   because a page that is opened fades in by itself, and that would win. "top" stands there from the start (index.html): only the
+   name is seen until it is known what the page shows. */
+:root[data-grow~="top"] :is(#nav-back, #topbar-section, .topbar-tools),
+:root[data-grow~="list"] .explorer-pane,
+:root[data-grow~="page"] :is(.workspace-main > section, #detail, #detail-back, .columns > .wire) { opacity: 0 !important; }
+:root[data-grow~="top"] .topbar { border-color: transparent; }
+:root[data-grow] .back-to-top { opacity: 0; } /* it comes when all is there */
+.current .wire-ring, .grow-over .wire-ring { transform-box: fill-box; transform-origin: center; }
+.grow-over { position: fixed; z-index: 45; left: 0; top: 0; pointer-events: none; }
+/* A column that stays while the page is scrolled may reach a pixel below the end of the page. On a scaled display that end lies
+   between two pixels, and would push the column up by a part of one: painted it stands where it was, measured it does not. */
+@media (min-width: 821px) {
+  :is(.nav-rail, .explorer-pane, .backups-pane, .wiki-nav) { margin-bottom: -1px; }
+}
+@media (forced-colors: active) {
+  :is(.surge, .surge-glow, .current-head) { display: none; } /* a light in the one colour that everything has then is only a thicker line */
+  .wire path { stroke: CanvasText; }
+  .wire :is(.wire-hair, .wire-plain, .wire-tree, .is-plain) { stroke: GrayText; }
+  .wire-ring { fill: Canvas; }
+  .wire :is(.wire-knob, .wire-ground) { stroke: none; }
+  .wire-knob { fill: CanvasText; }
+  .wire-ground { fill: none; }
+}
+@media print { /* it is measured for the screen. The name is drawn with it, so on paper it is a word */
+  .wire, .brand-mark { display: none; }
+  .brand > .brand-word { width: auto; height: auto; }
+  .brand-word > .offscreen { position: static; opacity: 1; }
+}
