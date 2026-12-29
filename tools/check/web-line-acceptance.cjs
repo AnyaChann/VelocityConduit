@@ -1200,9 +1200,9 @@ async function growsAt(how) {
       await page.evaluate(function () { document.getElementById("session-clock-time").style.visibility = "hidden"; }); await rest(page);
       other = await steady(page);
     }
-    var differ = [await pixels.differ(empty, after, drawn), other ? await pixels.differ(empty, after, other) : 0];
+    var differ = [await pixels.differ(empty, after, drawn), other ? await pixels.differ(empty, after, other, true) : 0];
     if (pictures) [["after", after], ["drawn", drawn], ["other", other]].forEach(function (one) { if (one[1]) fs.writeFileSync(path.join(pictures, "grow-" + how.name.replace(/\W/g, "-") + "-" + one[0] + ".png"), one[1]); });
-    check(differ.every(function (one) { return !one || one.count < 300; }), id + ": and the page is the same as without it", differ);
+    check(differ.every(function (one) { return !one || one.count < 200; }), id + ": and the page is the same as without it", differ);
     check(!page.wrong.length, id + ": no script errors", page.wrong);
   } finally { await browser.close(); }
 }

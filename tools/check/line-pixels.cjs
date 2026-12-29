@@ -275,18 +275,43 @@ exports.look = async function (page, empty, how) {
   return got;
 };
 
-// How many pixels of two pictures are not the same, by how much at the most (red, green and blue together), and where the first ones are. 0 when all are
-exports.differ = async function (empty, one, other) {
+// How many pixels of two pictures are not the same, by how much at the most (red, green and blue together), and where the first ones are. 0 when all are.
+// soft: a pixel away is the same. On Linux the letters of what has been moved or faded stand a part of a pixel beside where they were, and what lies in the middle between two
+// pixels is rounded to the one or the other. So the mean around each pixel is compared with those of its neighbours. What is missing, or further away, still counts
+exports.differ = async function (empty, one, other, soft) {
   var got = await empty.evaluate(async function (two) {
     async function load(data) { var image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()), canvas = new OffscreenCanvas(image.width, image.height), ink = canvas.getContext("2d"); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height); }
     var a = await load(two[0]), b = await load(two[1]), count = 0, most = 0, at = [];
     if (a.width !== b.width || a.height !== b.height) return { count: a.data.length, most: 765, at: [a.width, a.height, b.width, b.height] };
+    if (two[2]) return softly(a, b);
+    function means(image) { // of the 5 x 5 pixels around each one, times 25
+      var wide = image.width, high = image.height, all = [];
+      for (var c = 0; c < 3; c++) {
+        var sum = new Int32Array((wide + 1) * (high + 1)), mean = new Int32Array(wide * high);
+        for (var y = 0; y < high; y++) for (var x = 0, row = 0; x < wide; x++) { row += image.data[(y * wide + x) * 4 + c]; sum[(y + 1) * (wide + 1) + x + 1] = sum[y * (wide + 1) + x + 1] + row; }
+        for (y = 2; y < high - 2; y++) for (x = 2; x < wide - 2; x++) mean[y * wide + x] = sum[(y + 3) * (wide + 1) + x + 3] - sum[(y - 2) * (wide + 1) + x + 3] - sum[(y + 3) * (wide + 1) + x - 2] + sum[(y - 2) * (wide + 1) + x - 2];
+        all.push(mean);
+      }
+      return all;
+    }
+    function softly(a, b) {
+      var wide = a.width, high = a.height, one = means(a), other = means(b);
+      for (var y = 3; y < high - 3; y++) for (var x = 3; x < wide - 3; x++) {
+        var i = y * wide + x, least = Infinity;
+        for (var near of [0, -1, 1, -wide, wide, -wide - 1, -wide + 1, wide - 1, wide + 1]) {
+          least = Math.min(least, (Math.abs(one[0][i] - other[0][i + near]) + Math.abs(one[1][i] - other[1][i + near]) + Math.abs(one[2][i] - other[2][i + near])) / 25);
+          if (least <= 30) break;
+        }
+        if (least > 30) { count++; most = Math.max(most, Math.round(least)); if (at.length < 6) at.push([x, y]); }
+      }
+      return { count: count, most: most, at: at };
+    }
     for (var i = 0; i < a.data.length; i += 4) {
       var far = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
       if (far > 6) { count++; most = Math.max(most, far); if (at.length < 6) at.push([(i / 4) % a.width, Math.floor(i / 4 / a.width)]); }
     }
     return { count: count, most: most, at: at };
-  }, [one.toString("base64"), other.toString("base64")]);
+  }, [one.toString("base64"), other.toString("base64"), !!soft]);
   return got.count ? got : 0;
 };
 

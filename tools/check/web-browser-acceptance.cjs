@@ -116,6 +116,8 @@ waitForServer(function () { (async () => {
     if (!(await page.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await page.click('#' + id + ' > summary');
   }
   async function violations(label) {
+    // what is still fading in is paler than it will be, and axe would measure that
+    await page.waitForFunction(() => document.getAnimations().every(one => one.playState !== 'running' || one.effect.getComputedTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
     await page.evaluate(axeSource);
     const res = await page.evaluate(async () => await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } }));
     const rows = res.violations.map(v => v.id + ' (' + v.impact + ') x' + v.nodes.length + ' e.g. ' + v.nodes[0].target.join(' '));
