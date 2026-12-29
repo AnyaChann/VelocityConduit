@@ -3,7 +3,8 @@
 
 It uploads the release's jar as a Modrinth version (its GitHub release notes become the changelog), marks it as
 running on the server only, then copies docs/modrinth/DESCRIPTION.md to the project page, so the page follows the
-repository. Safe to run again: a version that is already on Modrinth is not uploaded twice.
+repository, and puts the pictures of docs/modrinth/gallery.json into the gallery. Safe to run again: a version or a
+picture that is already on Modrinth is not uploaded twice.
 
 Environment:
   MODRINTH_TOKEN       a Modrinth personal access token (scopes: Create versions, Read versions, Write versions,
@@ -13,6 +14,7 @@ Environment:
   JAR                  the jar to upload
   RELEASE_JSON         `gh release view <tag> --json name,body,isPrerelease` of that release
   DESCRIPTION          the page text (optional; docs/modrinth/DESCRIPTION.md)
+  GALLERY              the list of pictures (optional; docs/modrinth/gallery.json), their files named from the current folder
   MODRINTH_VERSION_TYPE  release, beta or alpha for every version (optional; the open beta sets beta). Without it a
                        version with a "-" (1.7.0-beta.1) is a beta and any other a release. A version already on
                        Modrinth is changed to it too.
@@ -25,6 +27,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -109,6 +112,41 @@ def version_name(release_name, version):
     return cut.rstrip(" ,;:—-") + "…"
 
 
+def same_picture(entry, content, version):
+    """Whether the picture on Modrinth is this file. One that cannot be fetched counts as the same: better old than twice."""
+    address = entry.get("raw_url") or entry.get("url")
+    try:
+        request = urllib.request.Request(address, headers={"User-Agent": user_agent(version)})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read() == content
+    except (OSError, ValueError) as error:
+        print("::warning::The gallery picture '%s' could not be compared: %s" % (entry.get("title"), error))
+        return True
+
+
+def sync_gallery(path, project, version, token):
+    """Puts the listed pictures into the gallery, known by their titles. A changed one replaces the old one once it is there;
+    pictures with other titles were added by hand and are left alone."""
+    with open(path, encoding="utf-8") as handle:
+        wanted = json.load(handle)
+    _, page = call("GET", "/project/%s" % project, version, token)
+    shown = (page or {}).get("gallery") or []
+    for place, picture in enumerate(wanted):
+        with open(picture["file"], "rb") as handle:
+            content = handle.read()
+        old = [entry for entry in shown if entry.get("title") == picture["title"]]
+        if old and same_picture(old[0], content, version):
+            continue
+        query = urllib.parse.urlencode({"ext": "png", "featured": "true" if picture.get("featured") else "false",
+                                        "title": picture["title"], "description": picture["description"], "ordering": place})
+        status, _ = call("POST", "/project/%s/gallery?%s" % (project, query), version, token, content, "image/png", soft=True)
+        if status >= 300:
+            continue
+        print("::notice::Gallery: '%s' is %s." % (picture["title"], "renewed" if old else "there"))
+        for entry in old:
+            call("DELETE", "/project/%s/gallery?%s" % (project, urllib.parse.urlencode({"url": entry["url"]})), version, token, soft=True)
+
+
 def main():
     dry_run = "--dry-run" in sys.argv[1:]
     tag = os.environ["TAG"]
@@ -121,6 +159,7 @@ def main():
     with open(os.environ["RELEASE_JSON"], encoding="utf-8") as handle:
         release = json.load(handle)
     description_path = os.environ.get("DESCRIPTION", "")
+    gallery_path = os.environ.get("GALLERY", "")
 
     prerelease = bool(release.get("isPrerelease"))
     channel = os.environ.get("MODRINTH_VERSION_TYPE", "").strip().lower()
@@ -151,6 +190,9 @@ def main():
         print(json.dumps(shown, indent=2, ensure_ascii=False))
         if description_path:
             print("would set the page text from %s (%d characters)" % (description_path, len(open(description_path, encoding="utf-8").read())))
+        if gallery_path:
+            for picture in json.load(open(gallery_path, encoding="utf-8")):
+                print("would show %s (%d bytes): %s" % (picture["file"], os.path.getsize(picture["file"]), picture["title"]))
         return
 
     _, existing = call("GET", "/project/%s/version" % project, version, token)
@@ -184,6 +226,8 @@ def main():
             page = handle.read()
         call("PATCH", "/project/%s" % project, version, token, json.dumps({"body": page}).encode("utf-8"), "application/json")
         print("::notice::The Modrinth page text now follows %s." % description_path)
+    if gallery_path:
+        sync_gallery(gallery_path, project, version, token)
 
 
 if __name__ == "__main__":

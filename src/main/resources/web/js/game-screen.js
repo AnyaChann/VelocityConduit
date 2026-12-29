@@ -155,32 +155,86 @@ var GameScreen = (function () {
       for (i = 0; i < 14; i++) box(chance(at * 3 + i) > 0.5 ? look.ground[1] : look.ground[2], gx + Math.floor(chance(at * 31 + i) * 11), top + 7 + Math.floor(chance(at * 17 + i * 5) * (h - top)), 2, 1);
     });
     for (y = far; y < h; y++) box("rgba(10,12,20," + (Math.min(1, (y - far) / 60) * look.dusk).toFixed(3) + ")", 0, y, w, 1);
-    hud(box, w, h);
+    hud(pen, box, w, h);
     return paper;
   }
 
-  var HEART = ["..#...#..", ".#r#.#r#.", "#rwr#rrr#", "#rrrrrrr#", "#rrrrrrr#", ".#rrrrr#.", "..#rrr#..", "...#r#...", "....#...."];
-  var BREAD = ["......##.", "....##bb#", "...#blbb#", "..#blbb#.", ".#blbb#..", "#blbb#...", "#bbb#....", ".###.....", "........."];
-  var RAILS = ["..ss......ss..", "bbsSbbbbbbsSbb", "bbsSbbbbbbsSbb", "..sS......sS..", "..sS......sS..", "bbsSbbbbbbsSbb", "bbsSbbbbbbsSbb", "..sS......sS..", "..sS......sS..", "bbsSbbbbbbsSbb", "bbsSbbbbbbsSbb", "..sS......sS..", "..sS......sS..", "..SS......SS.."];
-  var CART = ["..............", "..............", "s............s", "sS..........Ss", "sSkkkkkkkkkkSs", "sSSSSSSSSSSSSs", "sssssssssssssS", ".sSSSSSSSSSSs.", ".sSSSSSSSSSSs.", ".ssssssssssss.", "..kk......kk..", ".kSSk....kSSk.", ".kSSk....kSSk.", "..kk......kk.."];
-  var INKS = { "#": "#0c0c10", r: "#e02f2f", w: "#ffb3ae", b: "#9a6a3a", l: "#d9a25e", s: "#c9ced6", S: "#7d8591", k: "#2a2e35" };
-  function picture(box, rows, px, py) { rows.forEach(function (row, dy) { for (var dx = 0; dx < row.length; dx++) if (INKS[row[dx]]) box(INKS[row[dx]], px + dx, py + dy, 1, 1); }); }
-  function hud(box, w, h) {
-    var mid = Math.floor(w / 2), left = mid - 91, top = h - 22, i, half = Math.floor(h / 2);
-    box("rgba(255,255,255,.72)", mid - 4, half, 9, 1); box("rgba(255,255,255,.72)", mid, half - 4, 1, 4); box("rgba(255,255,255,.72)", mid, half + 1, 1, 4);
-    box("rgba(10,11,8,.73)", left + 1, top + 1, 180, 20);
-    box("#050506", left, top, 182, 1); box("#050506", left, top + 21, 182, 1); box("#050506", left, top, 1, 22); box("#050506", left + 181, top, 1, 22);
-    for (i = 0; i < 9; i++) {
-      var sx = left + 1 + i * 20;
-      box("#8d9096", sx, top + 1, 20, 1); box("#8d9096", sx, top + 1, 1, 20); box("#5a5d63", sx + 1, top + 2, 18, 1); box("#5a5d63", sx + 1, top + 2, 1, 18);
-      box("#74777d", sx + 1, top + 19, 19, 1); box("#5a5d63", sx, top + 20, 20, 1); box("#74777d", sx + 18, top + 2, 1, 18); box("#5a5d63", sx + 19, top + 1, 1, 20);
+  // ---- what lies over the world: its places are those of the game, the pictures are drawn for this page, . is empty
+  var INKS = {
+    heart: { "#": "#08080a", r: "#f51c1c", w: "#ffd0cc", q: "#b41515" }, food: { "#": "#08080a", l: "#d8a878", b: "#a87646", d: "#6c4522", r: "#c5372b", e: "#f6e9c6" },
+    gem: { o: "#0f4a44", d: "#1b8f80", t: "#2cc4ad", c: "#44ead2", p: "#c4fff6", n: "#4b3616", m: "#80602a", u: "#2a1f0c" }, bread: { x: "#5e4517", y: "#8d681f", z: "#b3822a", w: "#cf9f3e", v: "#3b2b0e" },
+    iron: { o: "#3a3a3d", w: "#fafafa", l: "#cdcdd1", g: "#929297", d: "#6d6d73", m: "#80602a", n: "#5f461b", u: "#2a1f0c", a: "#2547b8", b: "#3a63e0", c: "#6b90f5", y: "#ffd21f", r: "#ff9417", h: "#fff7b0" },
+    armour: { "#": "#08080a", w: "#e9eaf3", l: "#bbbcc6", d: "#6e6f75", e: "#3a3a3c" }
+  };
+  var HEART = ["..##.##..", ".#rr#rr#.", "#rwrrrrr#", "#rrrrrrr#", "#rrrrrrr#", ".#qrrrq#.", "..#qrq#..", "...#q#...", "....#...."];
+  var FOOD = ["..##.....", ".#rr#....", "#rrlb#...", "#rlbbb#..", ".#bbbd#..", "..#bdd#..", "...###e#.", "......#e#", ".......#."];
+  var ARMOUR = [".##...##.", "#wl#.#wl#", "#wllwlll#", "#dllllld#", ".#wllll#.", ".#wllll#.", ".#lllld#.", ".#ddddd#.", "..#####.."];
+  var SWORD = [".............ooo", "............opco", "...........opcto", "..........opcto.", ".........opcto..", "........opcto...", ".oo....opcto....", ".odo..opcto.....", "..odoopcto......", "..odddcto.......", "...odddo........", "...nodddo.......", "..nmuoodo.......", "oomu...oo.......", "odo.............", "ooo............."];
+  var PICKAXE = ["................", "......oooooo....", ".....optccctonn.", "......ooodttmmn.", "..........mdtco.", ".........nmudto.", "........nmu.otco", ".......nmu..odco", "......nmu...odco", ".....nmu....odto", "....nmu......oo.", "...nmu..........", "..nmu...........", ".nmu............", ".uu.............", "................"];
+  var DIAMOND = ["................", "................", "......oooo......", "....oopppcoo....", "...oppcccttco...", "..oppctppctcdo..", "..opctpppctcdo..", "..opctppcctcdo..", "..octtpcccttdo..", "..occttcctttdo..", "..odcctttttddo..", "...oddtttdddo...", "...ooddccddoo...", ".....oooooo.....", "................", "................"];
+  var BREAD = ["................", ".........xxxx...", ".......xxyzzyx..", "......xzwwwzzyv.", ".....xzyywwwzyv.", "....xzwwwyzzyyv.", "...xzwwwwzyzyxv.", "..xzyywwwzzyyxv.", "..xwwwyywzzyxv..", ".xzwwwwzyzyxv...", ".xzzwwwzzyxv....", ".xyzzzzzyxv.....", ".xyyzzyyxv......", ".vxyyyyxv.......", "..vvxxvv........", "....vv.........."];
+  var AXE = ["................", "........ooo.....", ".......owwlo....", "......owlllgo...", "......owlllggo..", ".......ogglllgo.", "........mugllgo.", ".......nmu.oggo.", "......nmu...oo..", ".....nmu........", "....nmu.........", "...nmu..........", "..nmu...........", "..uu............", "................", "................"];
+  var BUCKET = ["................", "................", ".....oooooo.....", "...oollllllgo...", "..olabbccbbago..", "..ogabcbbbbago..", "..olooabbaoogo..", "..owlloooolggo..", "..olwlllllggdo..", "..olwllllgggdo..", "...owlllllgdo...", "...olwlllggdo...", "....owlllgdo....", "....oolllgoo....", ".....oooooo.....", "................"];
+  var TORCH = ["................", "................", "................", "................", "................", "................", ".......yr.......", ".......hh.......", ".......mn.......", ".......mu.......", ".......mn.......", ".......mu.......", ".......mn.......", ".......nu.......", ".......mu.......", ".......nu......."];
+  function picture(box, rows, inks, px, py) { rows.forEach(function (row, dy) { for (var dx = 0; dx < row.length; dx++) if (inks[row[dx]]) box(inks[row[dx]], px + dx, py + dy, 1, 1); }); }
+  // A block as it lies in a slot: its top, its left side and its darker right side. `grain(x, row, y)` is how bright a dot is; row
+  // counts from the edge of the top, above it it is below 0
+  function block(box, px, py, tint, grain) {
+    for (var x = 0; x < 14; x++) {
+      var step = Math.floor(((x < 7 ? x : 13 - x) + 1) / 2), y; // where the top begins and ends in this column
+      for (y = 4 - step; y < 12 + step; y++) {
+        var row = y - 4 - step, light = grain(x, row, y) * (row < 0 ? 1.08 : x < 7 ? .84 : .62);
+        box("rgb(" + tint.map(function (one) { return Math.round(one * light); }).join(",") + ")", px + 1 + x, py + y, 1, 1);
+      }
     }
-    picture(box, CART, left + 4, top + 4); picture(box, RAILS, left + 24, top + 4);
-    box("#0a0a0c", left - 1, top - 1, 24, 1); box("#0a0a0c", left - 1, top - 1, 1, 23); box("#0a0a0c", left + 22, top - 1, 1, 23);
-    box("#e2e4e8", left, top, 22, 2); box("#e2e4e8", left, top, 2, 22); box("#e2e4e8", left + 20, top, 2, 22); box("#a4a7ad", left + 2, top + 2, 18, 1); box("#a4a7ad", left + 2, top + 19, 18, 2);
-    box("#0b1210", left, h - 29, 182, 5); box("#2a3631", left + 1, h - 28, 180, 3); box("#7dd84f", left + 1, h - 28, 74, 3); box("#b4ee8e", left + 1, h - 28, 74, 1);
-    for (i = 1; i < 18; i++) box("rgba(5,12,8,.55)", left + i * 10, h - 28, 1, 3);
-    for (i = 0; i < 10; i++) { picture(box, HEART, left + i * 8, h - 39); picture(box, BREAD, mid + 82 - i * 8, h - 39); }
+  }
+  // Three boards on each side, for the four of the game would be a pattern of dots at this size
+  function planks(box, px, py) {
+    block(box, px, py, [190, 152, 96], function (x, row, y) {
+      if (row < 0) return (x + 2 * y) % 6 === (x % 2 ? 1 : 0) ? .86 : 1;
+      return row === 2 || row === 5 ? .76 : (x + row * 5) % 7 === 3 && row % 3 === 0 ? .88 : 1;
+    });
+  }
+  function dirt(box, px, py) { block(box, px, py, [140, 100, 70], function (x, row, y) { return [1, .8, 1.16, 1, .64, 1, .86, 1.2, 1, .8, .94][(x * 7 + y * 4 + x * y * 3) % 11]; }); }
+  // The bar of somebody who plays: weapon and tools at the left, blocks and torches beside them, water, what was found and the food
+  var CARRIED = [[SWORD, "gem", 1, .86], [PICKAXE, "gem", 1, .55], [AXE, "iron", 1, .27], [planks, 64], [dirt, 37], [TORCH, "iron", 48], [BUCKET, "iron"], [DIAMOND, "gem", 7], [BREAD, "bread", 12]];
+  function hud(pen, box, w, h) {
+    var mid = Math.floor(w / 2), left = mid - 91, top = h - 22, aim = Math.floor((h - 15) / 2) + 7, i;
+    function frame(colour, x, y, wide, high) { box(colour, x, y, wide, 1); box(colour, x, y + high - 1, wide, 1); box(colour, x, y + 1, 1, high - 2); box(colour, x + wide - 1, y + 1, 1, high - 2); }
+    function text(words, x, y, colour) { write(pen, put(words.split("").map(function (c) { return { c: c, color: colour }; })), x, y, 1); }
+    box("rgba(255,255,255,.78)", mid - 4, aim, 9, 1); box("rgba(255,255,255,.78)", mid, aim - 4, 1, 4); box("rgba(255,255,255,.78)", mid, aim + 1, 1, 4);
+    frame("#000000", left, top, 182, 22);
+    box("#949494", left + 1, top + 1, 180, 1); box("#949494", left + 1, top + 2, 1, 19); box("#5e5e5e", left + 2, top + 20, 179, 1); box("#5e5e5e", left + 180, top + 2, 1, 18);
+    for (i = 0; i < 9; i++) { // each one 16 wide, with an edge around it that is lit from the lower right
+      var sx = left + 3 + i * 20;
+      frame("#5e5e5e", sx - 1, top + 2, 18, 18); box("#7e7e7e", sx, top + 19, 17, 1); box("#7e7e7e", sx + 16, top + 3, 1, 17); if (i) { box("#7e7e7e", sx - 2, top + 2, 1, 18); box("#5e5e5e", sx - 3, top + 2, 1, 18); }
+      box("rgba(30,28,6,.73)", sx, top + 3, 16, 16); box("rgba(0,0,0,.3)", sx, top + 3, 16, 1); box("rgba(0,0,0,.3)", sx, top + 4, 1, 15);
+    }
+    frame("rgba(4,4,4,.7)", left - 1, top - 1, 24, 24); box("#000000", left - 1, top - 1, 24, 1);
+    [["#dcefd7", 0], ["#a0b19c", 1], ["#5f6d5c", 2]].forEach(function (edge) { // the chosen one: light, middle and dark, on all four sides the same way round
+      box(edge[0], left + edge[1], top + edge[1], 22 - edge[1], 1); box(edge[0], left + edge[1], top + edge[1], 1, 22 - edge[1]);
+      box(edge[0], left + 19 + edge[1], top + 3, 1, 19); box(edge[0], left + 3, top + 19 + edge[1], 19, 1);
+    });
+    box("#0a110d", left + 1, h - 29, 180, 5); box("#0a110d", left, h - 28, 182, 3); box("#2b3730", left + 1, h - 28, 180, 1); box("#1d2822", left + 1, h - 27, 180, 1); box("#2b3730", left + 1, h - 26, 180, 1);
+    box("#1f3c1f", left + 1, h - 29, 117, 5); box("#7fbb51", left + 1, h - 28, 117, 1); box("#a3de76", left + 1, h - 27, 117, 1); box("#669640", left + 1, h - 26, 117, 1);
+    for (i = 1; i < 18; i++) { box("rgba(8,24,14,.5)", left + i * 10, h - 28, 1, 3); box("rgba(8,24,14,.26)", left + i * 10 - 1, h - 28, 3, 3); }
+    for (i = 0; i < 10; i++) { picture(box, HEART, INKS.heart, left + i * 8, h - 39); picture(box, FOOD, INKS.food, mid + 82 - i * 8, h - 39); }
+    // a full set of iron: 15 of 20, seven and a half
+    for (i = 0; i < 10; i++) picture(box, ARMOUR.map(function (row) { return row.replace(/[a-z]/g, function (c, at) { return at < (i < 7 ? 9 : i > 7 ? 0 : 5) ? c : "e"; }); }), INKS.armour, left + i * 8, h - 49);
+    CARRIED.forEach(function (one, slot) {
+      var x = left + 3 + slot * 20, y = top + 3, many = typeof one[0] === "function" ? one[1] : one[2], whole = one[3];
+      if (typeof one[0] === "function") one[0](box, x, y); else picture(box, one[0], INKS[one[1]], x, y);
+      if (many > 1) text(String(many), x + 17 - 6 * String(many).length, y + 9, "#ffffff");
+      if (whole) { box("#000000", x + 2, y + 13, 13, 2); box("hsl(" + Math.round(whole * 120) + ",100%,50%)", x + 2, y + 13, Math.round(whole * 13), 1); } // worn: from green to red
+    });
+    // the level stands over the middle of its bar, with a black edge all around
+    var level = "30", from = mid - 6;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (off) { outlined(pen, level, from + off[0], h - 35 + off[1], "#000000"); });
+    outlined(pen, level, from, h - 35, "#80ff20");
+  }
+  function outlined(pen, words, x, y, colour) { // without the shadow that other texts have
+    pen.fillStyle = colour;
+    words.split("").forEach(function (c, at) { glyph(c).dots.forEach(function (dot) { pen.fillRect(x + at * 6 + dot[0], y + dot[1], 1, 1); }); });
   }
 
   function shade(colour) { // the shadow is a quarter as bright

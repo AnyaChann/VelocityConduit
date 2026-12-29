@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.1 — A bar like the one in the game (Release, 2026-12-29)
+
+Only the picture of the game changes, in the animation creator, in **Show me** and in the GIF you can save. Nothing to change
+in your files. Still an open beta.
+
+- The bar at the bottom has the sizes and places of Minecraft's own: the slots and the chosen one, hearts, food, the
+  experience bar with its level, and the armour of a full iron set.
+- It carries what a player usually has with them instead of a minecart and rails: a diamond sword, a diamond pickaxe and an
+  iron axe, all a little worn, then oak planks, dirt, torches, a bucket of water, diamonds and bread.
+- All of it is drawn for VelocityConduit; none of the game's own pictures are in the plugin.
+
 ## 1.13.0 — One line through it all (Release, 2026-12-29)
 
 M42. Weditor without boxes in boxes: one surface, and one line that leads from the session's clock to what is open.

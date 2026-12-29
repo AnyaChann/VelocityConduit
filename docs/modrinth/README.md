@@ -9,8 +9,8 @@ the next release overwrites it.
 
 1. **Create the project** on [modrinth.com](https://modrinth.com) (Create a project → Plugin), with the values below. It
    starts as a draft, visible only to you.
-2. **Fill in the project settings** (below): icon, summary, categories, environment, license, links, gallery. The
-   description can stay empty: step 5 fills it in.
+2. **Fill in the project settings** (below): icon, summary, categories, environment, license, links. The
+   description and the gallery can stay empty: step 5 fills them in.
 3. **Create a personal access token** (Settings → Personal access tokens) with the scopes *Create versions*,
    *Read versions*, *Write versions*, *Read projects* and *Write projects* (*Write versions* marks each version as
    server-only). Add it to the GitHub repository as the **secret**
@@ -40,7 +40,7 @@ affected.
 | Issue tracker | https://github.com/AnyaChann/VelocityConduit/issues |
 | Wiki | https://wiki.2c2tmc.io.vn |
 | Icon | [docs/images/logo-512.png](../images/logo-512.png) |
-| Gallery | [weditor-trigger.png](../images/weditor-trigger.png) (a first-join welcome, step by step), [weditor-runs.png](../images/weditor-runs.png) (what ran, what was skipped and why), [weditor-review.png](../images/weditor-review.png) (the exact change, before it is saved), [weditor-animation.png](../images/weditor-animation.png) (a title that moves, on a game screen), [weditor-phone.png](../images/weditor-phone.png) (presets, on a phone) |
+| Gallery | the pictures listed in [gallery.json](gallery.json), uploaded with each release |
 
 What each version gets (set by `tools/release/modrinth.py`): loader **Velocity**; environment **server only**; game versions **every Minecraft
 release from 1.7.2 on**, read from Modrinth when it runs (Velocity proxies them all); version type *release*, or *beta*
@@ -50,7 +50,8 @@ for a version with a `-` (`1.7.0-beta.1`); no dependencies (VeloAuth is optional
 
 They come from a small network that really runs, not from sample data: the `pictures` scenario starts a proxy with two
 servers and LuckPerms, lets players join, and photographs Weditor in both themes. Take them again when a release changes
-what they show, look at each one, then copy them to `docs/images/`:
+what they show, look at each one, then copy them to `docs/images/`. The gallery takes them from there: a picture that has
+changed replaces the one with the same title, and pictures you add on Modrinth yourself stay:
 
 ```
 VC_PICTURES_DIR=<a folder> NODE_PATH=<tmp>/node-tools/node_modules \

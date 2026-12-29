@@ -1,5 +1,5 @@
 # Publishes a GitHub release on Modrinth: its jar as a version (the release notes become the changelog), and
-# docs/modrinth/DESCRIPTION.md as the project page. release.yml calls it after each release; run it by hand
+# docs/modrinth/DESCRIPTION.md as the project page and the pictures of docs/modrinth/gallery.json. release.yml calls it after each release; run it by hand
 # (Actions > Modrinth > Run workflow) to publish a release that is already on GitHub, such as the first one.
 #
 # Set up once (docs/modrinth/README.md): the repository secret MODRINTH_TOKEN (a Modrinth personal access token
@@ -61,5 +61,6 @@ jobs:
           gh release download "$TAG" --pattern "velocity-conduit-$version.jar" --dir dist --clobber
           gh release view "$TAG" --json name,body,isPrerelease > dist/release.json
           JAR="dist/velocity-conduit-$version.jar" RELEASE_JSON=dist/release.json DESCRIPTION=docs/modrinth/DESCRIPTION.md \
+            GALLERY=docs/modrinth/gallery.json \
             python3 tools/release/modrinth.py
           echo "### Published $TAG on [Modrinth](https://modrinth.com/plugin/$MODRINTH_PROJECT_ID)" >> "$GITHUB_STEP_SUMMARY"
