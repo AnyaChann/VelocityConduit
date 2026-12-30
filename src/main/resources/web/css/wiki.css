@@ -293,8 +293,10 @@
 @media (hover: none) {
   .event-list .event-card .wiki-ref-link { opacity: 1; }
 }
-.event-chips-many .event-chip .wiki-ref-link { display: none; }
-.event-chips-many .event-chip:hover .wiki-ref-link, .event-chips-many .event-chip:focus-within .wiki-ref-link { display: inline; }
+/* several events: the way into the Wiki is a small book that is always there. One that came with the pointer moved what is pressed next */
+.event-chips-many .event-chip .wiki-ref-link { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--muted); }
+.event-chips-many .event-chip .wiki-ref-link:hover { color: var(--accent-fg); }
+.event-chips-many .event-chip .wiki-ref-link .btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
 .long-page :is(.detail, .backups, .about, .overview, .wiki-article)::after { content: ""; display: block; height: var(--end-room); }
 
 /* M42c: On this page (js/wiki.js, wikiOutline). The nav is a lane beside the text, as tall as the article, and what is in it stays in view. Where the Wiki is narrower

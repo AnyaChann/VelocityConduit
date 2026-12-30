@@ -258,6 +258,31 @@ async function run(id, port) {
     await page.evaluate(function () { flowJump("#action-editor", "on_error"); });
     await until(function (p) { return p.tabs === "actions,on_error"; }, "a jump to a list brings it out");
 
+    // ---- a choice that is saved, and the button beside the events ----
+    await discard();
+    await open("triggers", "on-interval");
+    await press("#trigger-field-start-control");
+    var join = await page.evaluate(function () { return Array.from(document.getElementById("trigger-field-start").options).findIndex(function (one) { return one.value === "join"; }); });
+    await page.locator("#trigger-field-start-control-listbox [role=option]").nth(join).click();
+    function start() { return page.evaluate(function () { var node = document.getElementById("trigger-field-start"); return [node.value, node.getAttribute("data-unsaved-input"), !!state.draft].join(); }); }
+    await page.waitForFunction(function () { var node = document.getElementById("trigger-field-start"); return !state.busy && state.draft && node && node.value === "join" && !node.hasAttribute("data-unsaved-input"); }).catch(function () {});
+    say(await start() === "join,,true", "a choice that is saved is not marked as unsaved", await start());
+    await discard();
+    if (!how.touch) {
+      await open("triggers", "on-first-join");
+      await page.waitForTimeout(400);
+      var places = [], add = function () { return page.evaluate(function () { var r = document.getElementById("trigger-events-toggle").getBoundingClientRect(); return Math.round(r.left * 2) + "/" + Math.round(r.top * 2); }); };
+      for (var chip of await page.locator(".event-chip").all()) {
+        await chip.hover();
+        await page.waitForTimeout(150);
+        places.push(await add());
+      }
+      await page.hover("#trigger-events-toggle");
+      await page.waitForTimeout(150);
+      places.push(await add());
+      say(places.length > 2 && new Set(places).size === 1, "the button that adds an event does not move away from the mouse", places);
+    }
+
     // ---- a full list ----
     await discard();
     await open("triggers", "on-leave");

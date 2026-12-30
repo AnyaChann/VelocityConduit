@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.2 — A button that stays where it is (Release, 2026-12-30)
+
+Two repairs in Weditor. Nothing to change in your files. Still an open beta.
+
+- **+ Add event** stays in its place in a trigger with several events. It moved away as the mouse came near, so a click could
+  miss it. The link to the Wiki on each event is now a small book that is always there.
+- A choice in a list of a trigger's settings that has been saved is no longer marked as unsaved.
+
 ## 1.13.1 — A bar like the one in the game (Release, 2026-12-29)
 
 Only the picture of the game changes, in the animation creator, in **Show me** and in the GIF you can save. Nothing to change

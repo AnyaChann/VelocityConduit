@@ -776,8 +776,7 @@ function createTriggerFieldEditor(trigger, name, spec) {
       if (!option) return;
       control.appendChild(el("option", { value: String(option.value), text: tx(String(option.label)) }));
     });
-    control.value = hasValue ? String(value) : "";
-    control.defaultValue = control.value;
+    setControlBaseline(control, hasValue ? String(value) : "");
     row.appendChild(control);
     decorateSelect(control);
   } else if (kind === "condition-tree") {

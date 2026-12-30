@@ -82,7 +82,7 @@ This document summarizes the project's milestone roadmap and the implementation/
 
 ## Current State
 
-The current release is **1.13.1** (2026-12-29): the game screen of the animation creator looks as it does in the game, after 1.13.0 (M42, one surface with one line through it, *On this page* in the Wiki and a creator of animations with room), 1.12.1 (examples in the default files), 1.12.0 (M41, text that moves) and 1.11.1 (the limits measured and raised); still an open beta, by the owner's choice. [CHANGELOG.md](../../CHANGELOG.md) has every release and what it changed. The table above has one row per milestone: what it covers, its status, and links to its scope, design and acceptance documents. Those documents are history: each says what was true when it was written.
+The current release is **1.13.2** (2026-12-30): two repairs in Weditor, after 1.13.1 (the game screen of the animation creator looks as it does in the game), 1.13.0 (M42, one surface with one line through it, *On this page* in the Wiki and a creator of animations with room), 1.12.1 (examples in the default files), 1.12.0 (M41, text that moves) and 1.11.1 (the limits measured and raised); still an open beta, by the owner's choice. [CHANGELOG.md](../../CHANGELOG.md) has every release and what it changed. The table above has one row per milestone: what it covers, its status, and links to its scope, design and acceptance documents. Those documents are history: each says what was true when it was written.
 
 
 ## M10 UI/UX Implementation Record
