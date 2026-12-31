@@ -2232,7 +2232,7 @@ async function defaultsScenario(plugin, procs) {
   const text = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, text.split(/(?=^ {2}[a-z-]+:$)/m).map((part) => (/^ {2}(friday-event|lucky-evening):/.test(part) ? part : part.replace('enabled: false', 'enabled: true'))).join(''));
   const loaded = await consoleCommand(proxy, 'velocityconduit reload', 1500);
-  check(/8 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
+  check(/10 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
   const fresh = await player(`${BOT}c`), screen = fresh.screen;
   await sleep(6500);
   check(screen.said('title').includes('MY NETWORK') && screen.said('subtitle').includes(`Welcome, ${fresh.name}!`) && screen.chat.some((line) => /New here\? \[Look around\] \[See a show\]/.test(line[1])), 'welcome-show, then welcome-tips: a new player is greeted', JSON.stringify([screen.said('title').slice(-3), screen.said('subtitle').slice(-3), screen.chat]));

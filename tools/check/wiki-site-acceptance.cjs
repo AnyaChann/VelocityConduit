@@ -272,6 +272,8 @@ function done() {
     for (var target of ["/#overview", "/#configs", "/#action-types", "/?lang=vi#chains"]) {
       await scan.goto(base + target);
       await scan.waitForSelector("#wiki-article h2", { timeout: 15000 });
+      // the page fades in: until that is over its text is paler than it will be, and axe would measure that
+      await scan.waitForFunction(function () { return document.getAnimations().every(function (one) { return one.playState !== "running"; }); }, null, { timeout: 15000 });
       await scan.addScriptTag({ content: axeSource });
       var found = await scan.evaluate(function () {
         return window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }).then(function (r) {

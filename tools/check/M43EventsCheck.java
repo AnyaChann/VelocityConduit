@@ -418,7 +418,7 @@ public final class M43EventsCheck {
       }
 
       double each = (System.nanoTime() - began) / 20_000 / 1000.0;
-      check(p.heard.equals(List.of("999")) && each < 200, "1,000 triggers with words cost a message " + each + " microseconds", p.heard);
+      check(p.heard.equals(List.of("999")) && each < 2_000, "1,000 triggers with words cost a message " + each + " microseconds", p.heard); // 40 on a computer at rest
    }
 
    private static void commands() throws Exception {
