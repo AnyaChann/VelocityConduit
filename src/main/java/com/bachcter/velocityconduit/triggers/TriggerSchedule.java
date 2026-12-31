@@ -10,14 +10,23 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * When a 'schedule' trigger runs: at these times of day (minute precision), on these weekdays, in this time zone.
+ * When a 'schedule' trigger runs: at these times of day (minute precision), on these weekdays and dates, in this time zone.
  * Immutable and free of the proxy, so it can be tested with plain dates.
  *
  * @param times the times of day, sorted, without duplicates, at least one
  * @param days  the weekdays it runs on; empty means every day
  * @param zone  the time zone the times and days are read in
+ * @param dates M43e: the days it runs on; null means every day. With weekdays too, a day has to be one of both
  */
-public record TriggerSchedule(List<LocalTime> times, Set<DayOfWeek> days, ZoneId zone) {
+public record TriggerSchedule(List<LocalTime> times, Set<DayOfWeek> days, ZoneId zone, Dates dates) {
+   /** Weekdays come back every week, but a February 29 can be eight years away. */
+   private static final int NEAR_DAYS = 14;
+   private static final int FAR_DAYS = 8 * 366;
+
+   public TriggerSchedule(List<LocalTime> times, Set<DayOfWeek> days, ZoneId zone) {
+      this(times, days, zone, null);
+   }
+
    public TriggerSchedule {
       times = List.copyOf(times);
       days = Set.copyOf(days);
@@ -29,22 +38,26 @@ public record TriggerSchedule(List<LocalTime> times, Set<DayOfWeek> days, ZoneId
     */
    public boolean matches(ZonedDateTime moment) {
       ZonedDateTime local = moment.withZoneSameInstant(this.zone);
-      if (!this.days.isEmpty() && !this.days.contains(local.getDayOfWeek())) {
+      if (!this.isDay(local.toLocalDate())) {
          return false;
       }
 
       return this.times.contains(local.toLocalTime().truncatedTo(ChronoUnit.MINUTES)) && local.equals(local.withEarlierOffsetAtOverlap());
    }
 
+   private boolean isDay(LocalDate day) {
+      return (this.days.isEmpty() || this.days.contains(day.getDayOfWeek())) && (this.dates == null || this.dates.holds(day));
+   }
+
    /**
-    * M40a: when it runs next, after the minute that contains the given moment; null when that is more than two weeks away.
+    * M40a: when it runs next, after the minute that contains the given moment; null when it never does again.
     * A time that daylight saving time skips does not come on that day.
     */
    public ZonedDateTime next(ZonedDateTime moment) {
       ZonedDateTime now = moment.withZoneSameInstant(this.zone).truncatedTo(ChronoUnit.MINUTES);
-      for (int day = 0; day <= 14; day++) {
+      for (int day = 0; day <= (this.dates == null ? NEAR_DAYS : FAR_DAYS); day++) {
          LocalDate date = now.toLocalDate().plusDays(day);
-         if (!this.days.isEmpty() && !this.days.contains(date.getDayOfWeek())) {
+         if (!this.isDay(date)) {
             continue;
          }
 

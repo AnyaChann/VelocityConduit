@@ -1,0 +1,112 @@
+# M43e: a trigger for each of its events, for the mock server (VC_MOCK_EVENTS=1) and web-events-acceptance.cjs.
+triggers:
+  our-line:
+    on: server_list
+    actions:
+    - type: choose
+      branches:
+      - if:
+        - date: 12-24 - 12-26
+        actions:
+        - type: motd
+          text: |-
+            <gradient:#e74c3c:#f39c12><bold>My Network</bold></gradient> <gray>| <white>Merry Christmas
+            <white>%proxy_total_players% <gray>are unwrapping presents
+          max: "+1"
+          hover: |-
+            <yellow>Survival, SkyBlock, Minigames
+            <gray>play.example.com
+      else:
+      - type: motd
+        text: |-
+          <gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient> <gray>1.8 - 1.21
+          <white>%proxy_total_players% are playing right now
+        max: "+1"
+  closed:
+    on: server_list
+    proxy_conditions:
+    - global: closed >= 1
+    actions:
+    - type: motd
+      version: "<red>Back at 8 pm"
+      players: hidden
+  members-only:
+    on: login
+    conditions:
+    - not:
+      - permission: network.member
+    actions:
+    - type: kick
+      message: "<red>The network opens on Friday at 8 pm."
+  new-players-first:
+    on: first_server
+    conditions:
+    - first_join: true
+    actions:
+    - type: connect
+      server: [tutorial-1, tutorial-2]
+      pick: fewest
+  from-afar:
+    on: transferred
+    actions:
+    - type: message
+      message: "<green>Welcome over here, %player_name%!"
+  back-where-they-were:
+    on: cookie
+    cookie: "mynetwork:origin"
+    conditions:
+    - compare: "%cookie_value% = survival"
+    actions:
+    - type: connect
+      server: survival
+  after-the-vote:
+    on: command_done
+    commands: [vote]
+    actions:
+    - type: message
+      message: "<gray>Thank you for supporting us!"
+  how-to-join:
+    on: chat
+    words: ["ip", "how do i join"]
+    cooldown: 1m
+    actions:
+    - type: message
+      message: "<aqua>The address is <white>play.example.com"
+  arena-won:
+    on: plugin_message
+    channel: "myplugin:events"
+    conditions:
+    - compare: "%plugin_data_1% = arena_won"
+    actions:
+    - type: broadcast
+      message: "<gold>%player_name% has won on %plugin_data_2%!"
+  survival-is-back:
+    on: server_started
+    proxy_conditions:
+    - compare: "%server% = survival"
+    actions:
+    - type: broadcast
+      message: "<green>Survival is back!"
+  tell-staff:
+    on: server_down
+    actions:
+    - type: message
+      to: permission:network.staff
+      message: "<red>%server% does not answer any more."
+  crowd:
+    on: conditions_met
+    scope: proxy
+    proxy_conditions:
+    - online_players:
+        min: 100
+    actions:
+    - type: broadcast
+      message: "<gold>A hundred players at once. Thank you!"
+  christmas:
+    on: schedule
+    at: ["18:00"]
+    dates: ["12-24", "12-25"]
+    timezone: Europe/Berlin
+    actions:
+    - type: broadcast
+      message: "<red>Merry Christmas!"

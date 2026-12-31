@@ -51,6 +51,8 @@ function showPeople(anchor, people, then) {
   (long && !narrow ? find : list.children[0]).focus({ preventScroll: true });
 }
 
+// What runs for the server list alone has nothing that a player in the game could see.
+function hasShow(events) { return !events || !events.length || events.some(function (event) { return event !== "server_list"; }); }
 function showButton(id, look, press) {
   return withIcon(el("button", { type: "button", id: id, class: look, title: t("ui.show.title"), "aria-label": t("ui.show.button"), text: t("ui.show.button"), onclick: press }), "play");
 }

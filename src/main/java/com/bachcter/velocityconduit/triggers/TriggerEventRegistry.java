@@ -56,8 +56,18 @@ public final class TriggerEventRegistry {
       CANCELLABLE,
       /** M37: no other event can be listed with it. */
       STANDALONE,
-      /** M37: the trigger needs at least one entry in 'conditions'. */
-      NEEDS_CONDITIONS
+      /** M37: the trigger needs at least one entry in 'conditions' (M43e: in 'proxy_conditions' when it runs for the proxy). */
+      NEEDS_CONDITIONS,
+      /** M43e: the player's game cannot show anything yet. */
+      NOT_YET_IN,
+      /** M43e: a message in the chat; 'words' applies. */
+      CHAT,
+      /** M43e: a plugin's message; 'channel' applies. */
+      PLUGIN_MESSAGE,
+      /** M43e: a player's cookie; 'cookie' applies. */
+      COOKIE,
+      /** M43e: an entry of a game's server list; only the action 'motd' does something. */
+      SERVER_LIST
    }
 
    /**
@@ -302,6 +312,18 @@ public final class TriggerEventRegistry {
          this.add(Event.of("first_join", TriggerType.FIRST_JOIN, player, Capability.EVENT_SOURCE, Capability.SHARED_JOIN_MOMENT)
             .shown("A player joins for the first time", "Only the first time a player ever connects.", players)
             .withExample("first-welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome to the network\""));
+         this.add(Event.of("login", TriggerType.LOGIN, player, Capability.NOT_YET_IN, Capability.EVENT_SOURCE)
+            .shown("A player wants to come in", "When the proxy knows who somebody is, before they are let in. A 'kick' action turns them away, and its message is what they read. Nothing else can be shown to them yet: for that there is 'A player joins'.", players)
+            .withExample("members-only:\n  on: login\n  conditions:\n    - not:\n        - permission: network.member\n  actions:\n    - type: kick\n      message: \"<red>The network opens on Friday at 8 pm.\""));
+         this.add(Event.of("first_server", TriggerType.FIRST_SERVER, player, Capability.EVENT_SOURCE)
+            .shown("A player gets their first server", "When the proxy looks for the first server of somebody who comes in. The first 'connect' action says which one it is; one that does not answer is left out. The actions run once the player is there. Without a 'connect', Velocity decides.", players)
+            .withExample("new-players-first:\n  on: first_server\n  conditions:\n    - first_join: true\n  actions:\n    - type: connect\n      server: [tutorial-1, tutorial-2]\n      pick: fewest"));
+         this.add(Event.of("transferred", TriggerType.TRANSFERRED, player, Capability.EVENT_SOURCE)
+            .shown("A player comes from another network", "When somebody joins through a transfer from another address (Minecraft 1.20.5 and newer). Runs right after 'A player joins'.", players)
+            .withExample("from-afar:\n  on: transferred\n  actions:\n    - type: message\n      message: \"<green>Welcome over here, %player_name%!\""));
+         this.add(Event.of("cookie", TriggerType.COOKIE, player, Capability.COOKIE, Capability.EVENT_SOURCE)
+            .shown("A player's cookie is read", "As a player joins, their game is asked what the cookie named in 'cookie' holds: another network, or the action 'set_cookie', may have left one there. %cookie_value% is its text, empty when there is none or the game is older than 1.20.5.", players)
+            .withExample("back-where-they-were:\n  on: cookie\n  cookie: \"mynetwork:origin\"\n  conditions:\n    - compare: \"%cookie_value% = survival\"\n  actions:\n    - type: connect\n      server: survival").providing("cookie_value"));
          this.add(Event.of("server_switch", TriggerType.SERVER_SWITCH, player, Capability.SERVER_SWITCH, Capability.EVENT_SOURCE)
             .shown("A player changes server", "When a player moves to another backend server.", playing)
             .withExample("switch-notice:\n  on: server_switch\n  from: lobby\n  to: [survival, creative]\n  actions:\n    - type: actionbar\n      message: \"<aqua>Now on %server_name%\""));
@@ -329,6 +351,12 @@ public final class TriggerEventRegistry {
          this.add(Event.of("command", TriggerType.COMMAND, player, Capability.COMMAND, Capability.CANCELLABLE, Capability.EVENT_SOURCE)
             .shown("A player runs a command", "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.", playing)
             .withExample("no-spawn-in-arena:\n  on: command\n  commands: [spawn]\n  cancel: true\n  conditions:\n    - server: arena\n  actions:\n    - type: message\n      message: \"<red>/spawn is disabled in the arena.\"").providing("command", "command_args"));
+         this.add(Event.of("command_done", TriggerType.COMMAND_DONE, player, Capability.COMMAND, Capability.EVENT_SOURCE)
+            .shown("A player's command is done", "When a command that a player typed has been carried out. %command_result% says how it went: done, wrong (typed in a way it does not know), failed, or server when a server behind the proxy takes care of it.", playing)
+            .withExample("after-the-vote:\n  on: command_done\n  commands: [vote]\n  actions:\n    - type: message\n      message: \"<gray>Thank you for supporting us!\"").providing("command", "command_args", "command_result"));
+         this.add(Event.of("chat", TriggerType.CHAT, player, Capability.CHAT, Capability.EVENT_SOURCE)
+            .shown("A player writes in the chat", "When a player writes a message, no command. 'words' picks the messages with certain words. %chat_message% is what they wrote. The message itself goes on as it is: this event only listens.", playing)
+            .withExample("how-to-join:\n  on: chat\n  words: [\"ip\", \"how do i join\"]\n  cooldown: 1m\n  actions:\n    - type: message\n      message: \"<aqua>The address is <white>play.example.com\"").providing("chat_message"));
          this.add(Event.of("resource_pack", TriggerType.RESOURCE_PACK, player, Capability.RESOURCE_PACK, Capability.EVENT_SOURCE)
             .shown("A player answers a resource pack", "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.", playing)
             .withExample("pack-declined:\n  on: resource_pack\n  pack_status: [declined, failed]\n  actions:\n    - type: message\n      message: \"<yellow>Without the pack some items look wrong (%pack_status%).\"").providing("pack_status"));
@@ -338,6 +366,9 @@ public final class TriggerEventRegistry {
          this.add(Event.of("brand_received", TriggerType.BRAND_RECEIVED, player, Capability.EVENT_SOURCE)
             .shown("A player's client says what it is", "When the player's client reports its brand (vanilla, fabric, forge …), usually just after the join. Use it with the client_brand condition, which may still be empty at join.", playing)
             .withExample("fabric-hint:\n  on: brand_received\n  conditions:\n    - client_brand: fabric\n  actions:\n    - type: message\n      message: \"<gray>Fabric detected: %proxy_client_brand%\""));
+         this.add(Event.of("plugin_message", TriggerType.PLUGIN_MESSAGE, player, Capability.PLUGIN_MESSAGE, Capability.EVENT_SOURCE)
+            .shown("A plugin on a server sends a message", "When a plugin on a server behind the proxy sends something on the channel named in 'channel', through one of its players. %plugin_data% is all of it as text, %plugin_data_1% to %plugin_data_5% are the first texts in it. What a player's own game sends does not count.", playing)
+            .withExample("arena-won:\n  on: plugin_message\n  channel: \"myplugin:events\"\n  conditions:\n    - compare: \"%plugin_data_1% = arena_won\"\n  actions:\n    - type: broadcast\n      message: \"<gold>%player_name% has won on %plugin_data_2%!\"").providing("plugin_data", "plugin_data_1", "plugin_data_2", "plugin_data_3", "plugin_data_4", "plugin_data_5"));
          String network = "The network";
          this.add(Event.of("server_registered", TriggerType.SERVER_REGISTERED, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
             .shown("A server is added", "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.", network)
@@ -345,6 +376,15 @@ public final class TriggerEventRegistry {
          this.add(Event.of("server_unregistered", TriggerType.SERVER_UNREGISTERED, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
             .shown("A server is removed", "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.", network)
             .withExample("server-removed:\n  on: server_unregistered\n  actions:\n    - type: broadcast\n      message: \"<gray>%server% is no longer part of the network\"").providing("server"));
+         this.add(Event.of("server_started", TriggerType.SERVER_STARTED, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
+            .shown("A server comes up", "When a server that did not answer answers again. Runs once for the whole proxy; %server% names it. With such a trigger the servers are asked every 10 seconds, or as often as integrations.server-status says.", network)
+            .withExample("survival-is-back:\n  on: server_started\n  proxy_conditions:\n    - compare: \"%server% = survival\"\n  actions:\n    - type: broadcast\n      message: \"<green>Survival is back! <click:run_command:'/server survival'><aqua>[Join]</aqua></click>\"").providing("server"));
+         this.add(Event.of("server_down", TriggerType.SERVER_DOWN, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
+            .shown("A server goes down", "When a server has not answered twice in a row. Runs once for the whole proxy; %server% names it. For what becomes of the players who are on it, use 'A player's server stops'.", network)
+            .withExample("tell-staff:\n  on: server_down\n  actions:\n    - type: message\n      to: permission:network.staff\n      message: \"<red>%server% does not answer any more.\"").providing("server"));
+         this.add(Event.of("server_list", TriggerType.SERVER_LIST, ExecutionContext.PROXY, Capability.STANDALONE, Capability.SERVER_LIST, Capability.EVENT_SOURCE)
+            .shown("Somebody looks at the server list", "When a game shows the network in its server list. The first trigger whose conditions hold answers with its 'motd' action; other actions do nothing here. The answer is made once a second at most, however many ask. %hostname% is the address that was typed.", network)
+            .withExample("our-line:\n  on: server_list\n  actions:\n    - type: motd\n      text:\n        - \"<gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient> <gray>1.8 - 1.21\"\n        - \"<white>%proxy_total_players% are playing right now\"").providing("hostname"));
          this.add(Event.of("proxy_start", TriggerType.PROXY_START, ExecutionContext.PROXY, Capability.EVENT_SOURCE)
             .shown("The proxy starts", "Once, when the proxy has started and this plugin is ready. Runs once for the whole proxy.", network)
             .withExample("started:\n  on: proxy_start\n  actions:\n    - type: console_command\n      command: \"alert The network is up\""));
@@ -360,8 +400,8 @@ public final class TriggerEventRegistry {
          this.add(Event.of("schedule", TriggerType.SCHEDULE, ExecutionContext.PROXY, Capability.SCHEDULE, Capability.EVENT_SOURCE)
             .shown("At set times", "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", timer)
             .withExample("restart-warning:\n  on: schedule\n  at: \"03:55\"\n  days: [mon, thu]\n  actions:\n    - type: broadcast\n      message: \"<red>The network restarts in 5 minutes.\""));
-         this.add(Event.of("conditions_met", TriggerType.CONDITIONS_MET, player, Capability.STANDALONE, Capability.NEEDS_CONDITIONS, Capability.EVENT_SOURCE)
-            .shown("Its conditions become true", "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.", "No event of its own")
+         this.add(Event.of("conditions_met", TriggerType.CONDITIONS_MET, ExecutionContext.SCOPE, Capability.STANDALONE, Capability.NEEDS_CONDITIONS, Capability.EVENT_SOURCE)
+            .shown("Its conditions become true", "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between. With 'scope: proxy' and 'proxy_conditions' it looks at the network instead, and runs once for all of it.", "No event of its own")
             .withExample("arena-rules:\n  on: conditions_met\n  cooldown: 10m\n  conditions:\n    - server: arena\n    - not:\n        - permission: network.rules.read\n  actions:\n    - type: actionbar\n      message: \"<aqua>Type /rules to read the arena rules\""));
          this.add(Event.of("chain", TriggerType.CHAIN, player, Capability.CHAIN_TARGET, Capability.AUTH_METHOD_VALUE)
             .shown("Only when another trigger starts it", "Never fires by itself; another trigger starts it with 'After it runs' or a run_trigger action.", called)

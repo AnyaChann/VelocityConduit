@@ -1,0 +1,41 @@
+preset:
+  format: 1
+  name: Your line in the server list
+  description: What games show for your network in their server list, with another first line on days you choose.
+  inputs:
+    first:
+      type: text
+      label: First line
+      default: "<gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient> <gray>1.8 - 1.21"
+    second:
+      type: text
+      label: Second line
+      default: "<white>%proxy_total_players% are playing right now"
+    days:
+      type: text
+      label: On which days another first line?
+      help: 12-25 is one day of every year, 12-24 - 12-26 goes from one to the other.
+      default: 12-24 - 12-26
+    other:
+      type: text
+      label: The first line on those days
+      default: "<red><bold>My Network</bold> <gray>| <white>Merry Christmas!"
+
+triggers:
+  server-list:
+    on: server_list
+    actions:
+      - type: choose
+        branches:
+          - if:
+              - date: ${days}
+            actions:
+              - type: motd
+                text:
+                  - ${other}
+                  - ${second}
+        else:
+          - type: motd
+            text:
+              - ${first}
+              - ${second}

@@ -995,7 +995,7 @@ public final class M17FCheck {
          check(Visits.previous(id) == -1L, "leaving forgets it");
       } finally {
          ExtraConditions.useClock(null);
-         Visits.left(id);
+         Visits.left(id, null);
       }
 
       section("M17F.3 locale_change");

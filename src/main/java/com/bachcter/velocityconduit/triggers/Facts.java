@@ -6,7 +6,6 @@ import com.bachcter.velocityconduit.actions.ExecutionContext;
 import com.bachcter.velocityconduit.util.Problems;
 import com.velocitypowered.api.proxy.Player;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -25,20 +24,23 @@ public final class Facts {
    /** What is known of a player at this moment. */
    public static ConditionContext of(Player player) {
       Function<Player, ConditionContext> asked = standing;
-      return asked != null ? asked.apply(player) : new ConditionContext(player.getUsername(),
-         player.getCurrentServer().map(connection -> connection.getServerInfo().getName().toLowerCase(Locale.ROOT)).orElse(null), null, false, player::hasPermission, "", player.getUniqueId());
+      return asked != null ? asked.apply(player)
+         : ConditionContext.of(player, player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null), null, false, "", null);
    }
 
    /** The same for the player a list runs for, with what only the event knows. */
    static ConditionContext of(ExecutionContext context) {
       ConditionContext now = of(context.player());
       ConditionContext event = context.chain() instanceof ChainContext chain ? chain.run().conditions() : null;
-      if (event == null || !now.playerId().equals(event.playerId())) {
-         return now;
+      boolean isIts = event != null && now.playerId().equals(event.playerId());
+      Function<String, String> values = context::known;
+      if (!isIts) {
+         return new ConditionContext(now.username(), now.server(), now.previousServer(), now.firstJoin(), now.permission(), now.authMethod(), now.playerId(), now.protocol(),
+            now.locale(), now.brand(), now.player(), values);
       }
 
       return new ConditionContext(now.username(), now.server() != null ? now.server() : event.server(), event.previousServer(), event.firstJoin(), now.permission(),
-         event.authMethod(), now.playerId(), now.protocol(), now.locale() != null ? now.locale() : event.locale(), now.brand() != null ? now.brand() : event.brand());
+         event.authMethod(), now.playerId(), now.protocol(), now.locale() != null ? now.locale() : event.locale(), now.brand() != null ? now.brand() : event.brand(), now.player(), values);
    }
 
    /**
@@ -53,7 +55,7 @@ public final class Facts {
          : raw instanceof dev.dejvokep.boostedyaml.block.implementation.Section section ? List.of(section.getStringRouteMappedValues(false)) : raw;
       if (proxy) {
          ProxyCondition condition = ProxyConditionParser.parse(list, where, problems, registry);
-         return condition == null ? null : context -> condition.test(new ProxyConditionContext(VelocityConduit.instance.getProxy().getPlayerCount())) ? null : "if";
+         return condition == null ? null : context -> condition.test(new ProxyConditionContext(VelocityConduit.instance.getProxy().getPlayerCount(), context::known)) ? null : "if";
       }
 
       Condition condition = ConditionParser.parse(list, where, problems, registry);

@@ -783,3 +783,40 @@ commands:
           - open-menu
           - "%player_name%"
 ```
+
+## What another network, a plugin or a command leaves behind
+
+The other side of the example above. [cookie](trigger-events#cookie) reads the note as somebody joins, and [transferred](trigger-events#transferred) greets those who come from another address. [plugin_message](trigger-events#plugin-message) hears a plugin on a server, and [command_done](trigger-events#command-done) runs after a command, here when a server took care of it.
+
+```yaml
+triggers:
+  back-where-they-were:
+    on: cookie
+    cookie: "mynetwork:origin"
+    conditions:
+      - compare: "%cookie_value% = survival"
+    actions:
+      - type: connect
+        server: survival
+  from-afar:
+    on: transferred
+    actions:
+      - type: message
+        message: "<green>Welcome over here, %player_name%!"
+  arena-won:
+    on: plugin_message
+    channel: "myplugin:events"
+    conditions:
+      - compare: "%plugin_data_1% = arena_won"
+    actions:
+      - type: broadcast
+        message: "<gold>%player_name% has won on %plugin_data_2%!"
+  after-the-vote:
+    on: command_done
+    commands: [vote]
+    conditions:
+      - compare: "%command_result% = server"
+    actions:
+      - type: message
+        message: "<gray>Thank you for supporting us!"
+```

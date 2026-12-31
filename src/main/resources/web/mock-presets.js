@@ -615,7 +615,7 @@ module.exports = function (mock) {
       }
     } else {
       raw.on = entry.on.length === 1 ? entry.on[0] : entry.on.slice();
-      ["scope", "from", "to", "commands", "cancel", "arguments", "every", "start", "at", "days", "timezone", "cooldown", "once", "max_times", "while-running", "conditions", "proxy_conditions"].forEach(function (key) {
+      ["scope", "from", "to", "commands", "cancel", "arguments", "every", "start", "at", "days", "dates", "timezone", "words", "channel", "cookie", "cooldown", "once", "max_times", "while-running", "conditions", "proxy_conditions"].forEach(function (key) {
         var value = entry[key];
         if (value != null && value !== false && value !== "") raw[key] = Array.isArray(value) && value.length === 1 && typeof value[0] === "string" ? value[0] : value;
       });

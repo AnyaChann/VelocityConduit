@@ -59,7 +59,12 @@ public final class Clocks {
 
    /** M17F.2: how long the proxy has run, "2d 4h", "3h 12m", "12m" or "40s". */
    public static String uptime() {
-      long seconds = Math.max(0, (clock.millis() - started) / 1000);
+      return span(clock.millis() - started);
+   }
+
+   /** M43e: a length of time for a person to read, "2d 4h", "3h 12m", "12m" or "40s". */
+   public static String span(long millis) {
+      long seconds = Math.max(0, millis / 1000);
       long days = seconds / 86_400;
       long hours = seconds % 86_400 / 3600;
       long minutes = seconds % 3600 / 60;

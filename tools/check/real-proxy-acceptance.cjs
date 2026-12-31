@@ -57,6 +57,8 @@
 //             game is told of all that; with a new game and with one from 1.12
 //   actions   M43d: actions for others, only if, choose, random, repeat, for_each, wait_for, stop, log, variables of the network,
 //             links, words, cookies, and a server_command to a server that has no VelocityConduit
+//   events    M43e: turned away at login, the first server, a cookie, the line in the server list (also for 200 who ask at
+//             once), words in the chat, a command that is over, every new condition, a server that goes down and comes back
 //   overload  M43b: everything at once. A hundred players come together, each with a loop that never ends and one with a loop
 //             that never pauses; all of them type a slow command again and again while the server they are on is killed; then
 //             half of them leave. Nothing is lost, nothing comes twice, and /vc load says who costs what
@@ -101,7 +103,7 @@ const { fork, spawn, spawnSync } = require('child_process');
 const times = require('./timed.cjs');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'commands', 'actions', 'overload', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'commands', 'actions', 'events', 'overload', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const GROUP = 'crowd-group'; // not a scenario: some players of a large crowd, in a program of their own (crowdGroup)
 const PROJECT = path.resolve(__dirname, '..', '..');
@@ -2022,9 +2024,10 @@ function gameScreen(bot, version) {
 }
 
 /** A bot that stays until it is told to go; its game's screen is kept from the first packet on. */
-function player(username, version = BOT_VERSION) {
+function player(username, version = BOT_VERSION, prepared = null) {
   return new Promise((resolve, reject) => {
     const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version });
+    if (prepared) prepared(bot);
     const one = { bot, version, name: username, screen: gameScreen(bot, version), problem: null, gone: false };
     bot.on('kicked', (r) => { one.problem = typeof r === 'string' ? r : JSON.stringify(r); });
     bot.on('error', (e) => { one.problem = one.problem || String(e && e.message || e); });
@@ -2531,6 +2534,177 @@ async function actionsScenario(plugin, procs) {
   back.bot.chat('/ca-ticks');
   await sleep(1000);
   check(heard(back).join() === `ca ticks ${last}`, 'a variable of the network is still there', JSON.stringify([heard(back), last]));
+}
+
+// ---- scenario: events (M43e) --------------------------------------------------------------------------------------------
+
+const EVENT_TRIGGERS = `triggers:
+  ev-door:
+    on: login
+    conditions:
+      - username: ".*x"
+    actions:
+      - type: kick
+        message: "<red>ev closed for %player_name%"
+  ev-first:
+    on: first_server
+    conditions:
+      - username: ".*f"
+    actions:
+      - type: connect
+        server: [down, arena]
+      - type: message
+        message: "ev began on %server_name%"
+  ev-list-other:
+    on: server_list
+    proxy_conditions:
+      - hostname: localhost
+    actions:
+      - type: motd
+        text: "ev by the other name"
+        players: hidden
+  ev-list:
+    on: server_list
+    actions:
+      - type: choose
+        branches:
+          - if:
+              - compare: "%proxy_total_players% > 0"
+            actions:
+              - type: motd
+                text: ["ev <red>%proxy_total_players% here", "ev second"]
+                players: "+7"
+                max: "+1"
+                hover: "ev over"
+        else:
+          - type: motd
+            text: "ev nobody"
+  ev-chat:
+    on: chat
+    words: [ip, "how do i join"]
+    actions:
+      - type: message
+        message: "ev chat %chat_message%"
+  ev-done:
+    on: command_done
+    commands: [ev-ask, server]
+    actions:
+      - type: message
+        message: "ev done %command% %command_result%"
+  ev-cookie:
+    on: cookie
+    cookie: "ev:note"
+    actions:
+      - type: message
+        message: "ev cookie [%cookie_value%]"
+  ev-down:
+    on: server_down
+    actions:
+      - type: broadcast
+        message: "ev %server% down"
+  ev-up:
+    on: server_started
+    actions:
+      - type: broadcast
+        message: "ev %server% up"
+  ev-crowd:
+    on: conditions_met
+    scope: proxy
+    proxy_conditions:
+      - online_players: {min: 2}
+    actions:
+      - type: broadcast
+        message: "ev two at once"
+`;
+const EVENT_CHECKS = {
+  'compare: "%player_name% != Nobody"': true, 'compare: "%proxy_total_players% > 50"': false, 'online_for: "> 1s"': true, 'online_for: "> 1h"': false,
+  'playtime: "> 1s"': true, 'ping: "< 5000"': true, 'hostname: "127.0.0.1"': true, 'hostname: "*.example.com"': false, 'online_mode: false': true,
+  'date: "01-01 - 12-31"': true, 'date: "2020-01-01"': false, 'global: ev_unset': false, 'online: Nobody': false, 'online_with: ev.nobody': false
+};
+const EVENT_COMMANDS = `commands:
+  ev-ask:
+    command: /ev-ask
+    actions:
+${Object.keys(EVENT_CHECKS).map((one, at) => `      - type: message
+        if:
+          - ${one}
+        message: "ev ${at}"`).join('\n')}
+`;
+
+async function eventsScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  const arena = path.join(RUN, 'limbo-arena');
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7, down: BACKEND_PORT + 8 });
+  fs.writeFileSync(path.join(DATA, 'commands', 'events.yml'), EVENT_COMMANDS);
+  fs.writeFileSync(path.join(DATA, 'triggers', 'events.yml'), EVENT_TRIGGERS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  let backend = await limbo(arena, BACKEND_PORT + 7, 'arena');
+  procs.push(backend);
+  const proxy = startProxy('proxy-events.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const loading = linesAbout(proxy.text, /events\.yml/);
+  check(!loading, 'nothing is wrong with the files', loading);
+
+  const { ping } = require('minecraft-protocol');
+  const asks = (host = '127.0.0.1') => new Promise((done) => ping({ host, port: PROXY_PORT, version: BOT_VERSION }, (error, answer) => done(error ? { error: String(error) } : answer)));
+  const plain = (text) => typeof text === 'string' ? text : (text.text || '') + (text.extra || []).map(plain).join('');
+  const line = (answer) => plain(answer.description || '');
+  check(line(await asks()) === 'ev nobody', 'the server list: the line for nobody', JSON.stringify(await asks()));
+
+  // ---- coming in
+  let refused = null;
+  try { (await player(`${BOT}x`)).bot.quit(); } catch (e) { refused = String(e.message); }
+  if (!refused) { const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username: `${BOT}x`, auth: 'offline', version: BOT_VERSION }); refused = await new Promise((done) => { bot.on('kicked', (r) => done(typeof r === 'string' ? r : JSON.stringify(r))); setTimeout(() => done('not refused'), 8000); }); }
+  refused = refused.replace(/[{}"\[\],:]|text|extra|color|red/g, '');
+  check(refused.includes('ev closed for') && refused.includes(`${BOT}x`), 'login: turned away, and told why', refused);
+  const asked = [];
+  const one = await player(`${BOT}f`, BOT_VERSION, (bot) => bot._client.on('cookie_request', (packet) => { asked.push(packet.cookie); bot._client.write('cookie_response', { key: packet.cookie, value: Buffer.from('kept for you') }); }));
+  const heard = (who) => who.screen.chat.map((said) => said[1]).filter((text) => /^ev /.test(text));
+  await waitUntil(() => heard(one).some((text) => /^ev cookie/.test(text)), 6000);
+  check(heard(one).includes('ev began on arena'), 'first_server: past the one that is down, to the one that answers', JSON.stringify(heard(one)));
+  check(heard(one).includes('ev cookie [kept for you]'), 'cookie: what the game kept', JSON.stringify([asked, heard(one)]));
+  check(!heard(one).includes('ev two at once'), 'one player is no crowd');
+  const other = await player(`${BOT}b`);
+  await sleep(3000);
+  check(heard(other).filter((text) => text === 'ev two at once').length === 1 && !heard(other).some((text) => /^ev began/.test(text)), 'conditions_met for the whole proxy: once, as the second comes', JSON.stringify(heard(other)));
+
+  // ---- the server list with players, and by many who ask
+  const full = await asks();
+  check(line(full) === 'ev 2 here\nev second' && full.players.online === 9 && full.players.max === 10 && JSON.stringify(full.players.sample || []).includes('ev over'), 'the line with players: text, numbers, what is over them', JSON.stringify(full));
+  const named = await asks('localhost');
+  check(line(named) === 'ev by the other name' && !named.players, 'another line for another address', JSON.stringify(named));
+  const at = Date.now(), many = await Promise.all(Array.from({ length: 200 }, () => asks()));
+  const missed = many.filter((answer) => line(answer) !== 'ev 2 here\nev second');
+  check(missed.length <= 10, `200 at once all read it (${Date.now() - at} ms)`, `${missed.length} did not: ${JSON.stringify(missed[0])}`);
+
+  // ---- chat and commands
+  const typed = async (who, text, ms = 1200) => { one.screen.forget(); other.screen.forget(); who.bot.chat(text); await sleep(ms); return heard(who).join(' | '); };
+  let got = await typed(other, 'what is the IP?');
+  check(got === 'ev chat what is the IP?', 'chat: a word whatever its case', got);
+  got = await typed(other, 'a ship');
+  check(got === '', 'chat: not inside another word', got);
+  got = await typed(other, 'so, How do I join this?');
+  check(got === 'ev chat so, How do I join this?', 'chat: a phrase', got);
+  got = await typed(other, '/ev-ask', 2000);
+  const wanted = Object.keys(EVENT_CHECKS).map((name, place) => EVENT_CHECKS[name] ? `ev ${place}` : '').filter(Boolean);
+  check(got.split(' | ').filter((text) => /^ev \d+$/.test(text)).join() === wanted.join(), 'the conditions tell what is so', `${got}, wanted ${wanted.join()}`);
+  check(got.split(' | ').includes('ev done ev-ask done'), 'command_done: a command of ours', got);
+  got = await typed(other, '/server');
+  check(got === 'ev done server done', "command_done: one of Velocity's", got);
+
+  // ---- a server goes down and comes back
+  one.screen.forget();
+  other.screen.forget();
+  await backend.kill();
+  await waitUntil(() => heard(other).includes('ev arena down'), 40000);
+  check(heard(other).join() === 'ev arena down', 'server_down: once, and nothing about the one that never answered', JSON.stringify(heard(other)));
+  backend = await limbo(arena, BACKEND_PORT + 7, 'arena');
+  procs.push(backend);
+  await waitUntil(() => heard(other).includes('ev arena up'), 40000);
+  check(heard(other).join() === 'ev arena down,ev arena up', 'server_started: when it answers again', JSON.stringify(heard(other)));
+  const bad = linesAbout(proxy.text, /velocityconduit.*(ERROR|Exception)|\[velocityconduit\].*WARN/i); // Velocity itself reports the server that was killed
+  check(!bad, 'and the plugin has nothing to complain about', bad);
 }
 
 // ---- scenario: commands (M43c) ------------------------------------------------------------------------------------------
@@ -3590,6 +3764,8 @@ async function audienceScenario(plugin, procs) {
       await commandsScenario(plugin, procs);
     } else if (SCENARIO === 'actions') {
       await actionsScenario(plugin, procs);
+    } else if (SCENARIO === 'events') {
+      await eventsScenario(plugin, procs);
     } else if (SCENARIO === 'overload') {
       await overloadScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {

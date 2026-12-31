@@ -1,0 +1,1640 @@
+{
+  "options": [
+    "join",
+    "first_join",
+    "login",
+    "first_server",
+    "transferred",
+    "cookie",
+    "server_switch",
+    "server_connect",
+    "disconnect",
+    "veloauth_auth_success",
+    "online_mode_auth_success",
+    "external_auth_success",
+    "kicked",
+    "server_stopped",
+    "command",
+    "command_done",
+    "chat",
+    "resource_pack",
+    "locale_change",
+    "brand_received",
+    "plugin_message",
+    "server_registered",
+    "server_unregistered",
+    "server_started",
+    "server_down",
+    "server_list",
+    "proxy_start",
+    "proxy_reload",
+    "proxy_shutdown",
+    "interval",
+    "schedule",
+    "conditions_met",
+    "chain",
+    "luckperms_group_added",
+    "luckperms_group_removed",
+    "maintenance_changed",
+    "maintenance_server_changed",
+    "limboauth_auth_success",
+    "authmevelocity_auth_success",
+    "libertybans_punished",
+    "libertybans_pardoned",
+    "librelogin_auth_success",
+    "nuvotifier_vote",
+    "ajqueue_sent",
+    "vanish_started",
+    "vanish_ended"
+  ],
+  "scopeWhen": "capability:scope",
+  "eventContexts": {
+    "join": "player",
+    "first_join": "player",
+    "login": "player",
+    "first_server": "player",
+    "transferred": "player",
+    "cookie": "player",
+    "server_switch": "player",
+    "server_connect": "player",
+    "disconnect": "player",
+    "veloauth_auth_success": "player",
+    "online_mode_auth_success": "player",
+    "external_auth_success": "player",
+    "kicked": "player",
+    "server_stopped": "player",
+    "command": "player",
+    "command_done": "player",
+    "chat": "player",
+    "resource_pack": "player",
+    "locale_change": "player",
+    "brand_received": "player",
+    "plugin_message": "player",
+    "server_registered": "proxy",
+    "server_unregistered": "proxy",
+    "server_started": "proxy",
+    "server_down": "proxy",
+    "server_list": "proxy",
+    "proxy_start": "proxy",
+    "proxy_reload": "proxy",
+    "proxy_shutdown": "proxy",
+    "interval": "scope",
+    "schedule": "proxy",
+    "conditions_met": "scope",
+    "chain": "player",
+    "luckperms_group_added": "player",
+    "luckperms_group_removed": "player",
+    "maintenance_changed": "proxy",
+    "maintenance_server_changed": "proxy",
+    "limboauth_auth_success": "player",
+    "authmevelocity_auth_success": "player",
+    "libertybans_punished": "proxy",
+    "libertybans_pardoned": "proxy",
+    "librelogin_auth_success": "player",
+    "nuvotifier_vote": "proxy",
+    "ajqueue_sent": "player",
+    "vanish_started": "player",
+    "vanish_ended": "player"
+  },
+  "eventCapabilities": {
+    "join": [
+      "event_source",
+      "shared_join_moment"
+    ],
+    "first_join": [
+      "event_source",
+      "shared_join_moment"
+    ],
+    "login": [
+      "event_source",
+      "not_yet_in"
+    ],
+    "first_server": [
+      "event_source"
+    ],
+    "transferred": [
+      "event_source"
+    ],
+    "cookie": [
+      "event_source",
+      "cookie"
+    ],
+    "server_switch": [
+      "server_switch",
+      "event_source"
+    ],
+    "server_connect": [
+      "server_switch",
+      "event_source",
+      "cancellable"
+    ],
+    "disconnect": [
+      "event_source",
+      "player_leaving"
+    ],
+    "veloauth_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "online_mode_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "external_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "kicked": [
+      "event_source"
+    ],
+    "server_stopped": [
+      "event_source"
+    ],
+    "command": [
+      "event_source",
+      "command",
+      "cancellable"
+    ],
+    "command_done": [
+      "event_source",
+      "command"
+    ],
+    "chat": [
+      "event_source",
+      "chat"
+    ],
+    "resource_pack": [
+      "event_source",
+      "resource_pack"
+    ],
+    "locale_change": [
+      "event_source"
+    ],
+    "brand_received": [
+      "event_source"
+    ],
+    "plugin_message": [
+      "event_source",
+      "plugin_message"
+    ],
+    "server_registered": [
+      "event_source"
+    ],
+    "server_unregistered": [
+      "event_source"
+    ],
+    "server_started": [
+      "event_source"
+    ],
+    "server_down": [
+      "event_source"
+    ],
+    "server_list": [
+      "event_source",
+      "standalone",
+      "server_list"
+    ],
+    "proxy_start": [
+      "event_source"
+    ],
+    "proxy_reload": [
+      "event_source"
+    ],
+    "proxy_shutdown": [
+      "event_source"
+    ],
+    "interval": [
+      "interval",
+      "scope",
+      "event_source"
+    ],
+    "schedule": [
+      "schedule",
+      "event_source"
+    ],
+    "conditions_met": [
+      "scope",
+      "event_source",
+      "standalone",
+      "needs_conditions"
+    ],
+    "chain": [
+      "chain_target",
+      "auth_method_value"
+    ],
+    "luckperms_group_added": [
+      "event_source"
+    ],
+    "luckperms_group_removed": [
+      "event_source"
+    ],
+    "maintenance_changed": [
+      "event_source"
+    ],
+    "maintenance_server_changed": [
+      "event_source"
+    ],
+    "limboauth_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "authmevelocity_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "libertybans_punished": [
+      "event_source"
+    ],
+    "libertybans_pardoned": [
+      "event_source"
+    ],
+    "librelogin_auth_success": [
+      "event_source",
+      "auth_method_value"
+    ],
+    "nuvotifier_vote": [
+      "event_source"
+    ],
+    "ajqueue_sent": [
+      "event_source"
+    ],
+    "vanish_started": [
+      "event_source"
+    ],
+    "vanish_ended": [
+      "event_source"
+    ]
+  },
+  "conditionSchema": {
+    "player": {
+      "leaves": [
+        {
+          "id": "server",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the player's current server (one name or a list)",
+          "options": [],
+          "label": "is on server",
+          "negLabel": "is not on server",
+          "suggest": "servers",
+          "requires": ""
+        },
+        {
+          "id": "permission",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "a permission node the player has (one or a list)",
+          "options": [],
+          "label": "has permission",
+          "negLabel": "does not have permission",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "first_join",
+          "kind": "boolean",
+          "default": true,
+          "help": "whether this is the player's first ever join",
+          "options": [],
+          "label": "is joining for the first time",
+          "negLabel": "is not joining for the first time",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "auth_method",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "how the player logged in: login, register, totp, premium, session, offline, bedrock, or what the auth command named",
+          "options": [
+            "login",
+            "register",
+            "totp",
+            "premium",
+            "session",
+            "offline",
+            "bedrock",
+            "external"
+          ],
+          "label": "logged in with",
+          "negLabel": "did not log in with",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "username",
+          "kind": "text",
+          "default": "",
+          "help": "a regular expression the player's name matches",
+          "options": [],
+          "label": "has a name matching",
+          "negLabel": "has a name not matching",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "var",
+          "kind": "text",
+          "default": "",
+          "help": "a player variable: its name (it is set), or name = value, name > 5, …",
+          "options": [],
+          "label": "has the variable",
+          "negLabel": "does not have the variable",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "time",
+          "kind": "text",
+          "default": "08:00-22:00",
+          "help": "a time of day: 08:00-22:00, optionally days and a time zone (18:00-23:00 sat,sun Europe/Berlin)",
+          "options": [],
+          "label": "it is between",
+          "negLabel": "it is not between",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "chance",
+          "kind": "text",
+          "default": "50%",
+          "help": "a percentage: true about that often (25 or 25%)",
+          "options": [],
+          "label": "wins a draw of",
+          "negLabel": "does not win a draw of",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "client_version",
+          "kind": "text",
+          "default": ">= 1.20.5",
+          "help": "the player's Minecraft version: >= 1.20.5, < 1.19, or a range 1.19 - 1.20.4",
+          "options": [],
+          "label": "plays on version",
+          "negLabel": "does not play on version",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "run_count",
+          "kind": "text",
+          "default": "",
+          "help": "how often the player ran a trigger with max_times or cooldown: welcome, or welcome >= 3",
+          "options": [],
+          "label": "ran a trigger",
+          "negLabel": "did not run a trigger",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "locale",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the client's language: vi_vn, or a language alone (vi) for every country of it; one or a list",
+          "options": [],
+          "label": "plays in language",
+          "negLabel": "does not play in language",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "client_brand",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the client's brand starts with: vanilla, fabric, forge, lunarclient …; one or a list",
+          "options": [],
+          "label": "uses the client",
+          "negLabel": "does not use the client",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "server_online",
+          "kind": "text",
+          "default": "",
+          "help": "players on a server now: lobby (somebody is there), or lobby >= 5",
+          "options": [],
+          "label": "players are on server",
+          "negLabel": "players are not on server",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "last_seen",
+          "kind": "text",
+          "default": "> 7d",
+          "help": "time since the player's previous visit: > 7d, < 1h (>= and <= too); a first visit matches none",
+          "options": [],
+          "label": "was last here",
+          "negLabel": "was not last here",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "server_up",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "a backend server (or every server in a list) answered the last status ping",
+          "options": [],
+          "label": "server is up",
+          "negLabel": "server is not up",
+          "suggest": "",
+          "requires": "proxy",
+          "alone": true
+        },
+        {
+          "id": "compare",
+          "kind": "text",
+          "default": "",
+          "help": "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)",
+          "options": [],
+          "label": "it is true that",
+          "negLabel": "it is not true that",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "online_for",
+          "kind": "text",
+          "default": "> 10m",
+          "help": "how long this visit has lasted: > 10m, < 1h (>= and <= too)",
+          "options": [],
+          "label": "has been online for",
+          "negLabel": "has not been online for",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "playtime",
+          "kind": "text",
+          "default": "> 10h",
+          "help": "how long all visits of the player have lasted together: > 10h, < 1d (>= and <= too)",
+          "options": [],
+          "label": "has played for",
+          "negLabel": "has not played for",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "ping",
+          "kind": "text",
+          "default": "< 150",
+          "help": "the player's ping in milliseconds: < 150, > 300 (>= and <= too)",
+          "options": [],
+          "label": "has a ping",
+          "negLabel": "does not have a ping",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "hostname",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list",
+          "options": [],
+          "label": "uses the address",
+          "negLabel": "does not use the address",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "online_mode",
+          "kind": "boolean",
+          "default": true,
+          "help": "whether the player signed in with a bought Minecraft account",
+          "options": [],
+          "label": "has a bought account",
+          "negLabel": "does not have a bought account",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "date",
+          "kind": "text",
+          "default": "12-24 - 12-26",
+          "help": "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26",
+          "options": [],
+          "label": "it is the day",
+          "negLabel": "it is not the day",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "global",
+          "kind": "text",
+          "default": "",
+          "help": "a variable of the network: its name (it is set), or name = value, name > 5, …",
+          "options": [],
+          "label": "the network has the variable",
+          "negLabel": "the network does not have the variable",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "online",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "this player is on the network now, or one of a list; a hidden player does not count",
+          "options": [],
+          "label": "somebody is online called",
+          "negLabel": "nobody is online called",
+          "suggest": "players",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "online_with",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "somebody with this permission is on the network now, or with one of a list; hidden players do not count",
+          "options": [],
+          "label": "somebody is online with the permission",
+          "negLabel": "nobody is online with the permission",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "luckperms_group",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the player is in the LuckPerms group (or in any group of a list), directly or through inheritance",
+          "options": [],
+          "label": "is in LuckPerms group",
+          "negLabel": "is not in LuckPerms group",
+          "suggest": "",
+          "requires": "luckperms"
+        },
+        {
+          "id": "luckperms_permission",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "LuckPerms gives the player the permission (or any permission of a list), with its contexts",
+          "options": [],
+          "label": "has LuckPerms permission",
+          "negLabel": "does not have LuckPerms permission",
+          "suggest": "",
+          "requires": "luckperms"
+        },
+        {
+          "id": "bedrock",
+          "kind": "boolean",
+          "default": true,
+          "help": "the player joined from Bedrock Edition (through Geyser), as Floodgate or Geyser says",
+          "options": [],
+          "label": "plays Bedrock Edition",
+          "negLabel": "plays Java Edition",
+          "suggest": "",
+          "requires": "bedrock"
+        },
+        {
+          "id": "bedrock_linked",
+          "kind": "boolean",
+          "default": true,
+          "help": "the Bedrock player's account is linked to a Java account",
+          "options": [],
+          "label": "has a linked Java account",
+          "negLabel": "has no linked Java account",
+          "suggest": "",
+          "requires": "bedrock"
+        },
+        {
+          "id": "maintenance",
+          "kind": "boolean",
+          "default": true,
+          "help": "the whole network is in maintenance (Maintenance); false checks that it is not",
+          "options": [],
+          "label": "network is in maintenance",
+          "negLabel": "network is not in maintenance",
+          "suggest": "",
+          "requires": "maintenance",
+          "alone": true
+        },
+        {
+          "id": "maintenance_server",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the backend server (or any server of a list) is in maintenance (Maintenance)",
+          "options": [],
+          "label": "server is in maintenance",
+          "negLabel": "server is not in maintenance",
+          "suggest": "",
+          "requires": "maintenance",
+          "alone": true
+        },
+        {
+          "id": "ajqueue_queued",
+          "kind": "boolean",
+          "default": true,
+          "help": "the player waits in a queue (ajQueue); false checks that they wait in none",
+          "options": [],
+          "label": "waits in a queue",
+          "negLabel": "waits in no queue",
+          "suggest": "",
+          "requires": "ajqueue"
+        },
+        {
+          "id": "vanished",
+          "kind": "boolean",
+          "default": false,
+          "help": "the player is hidden by a vanish plugin (SayanVanish); false checks that they are not, which is true of everyone without such a plugin",
+          "options": [],
+          "label": "is vanished",
+          "negLabel": "is not vanished",
+          "suggest": "",
+          "requires": "vanish"
+        }
+      ],
+      "groups": [
+        "all",
+        "any",
+        "not"
+      ],
+      "groupInfo": {
+        "all": {
+          "help": "Every condition inside must be true.",
+          "label": "All of these"
+        },
+        "any": {
+          "help": "At least one condition inside must be true.",
+          "label": "Any of these"
+        },
+        "not": {
+          "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",
+          "label": "Not all of these"
+        }
+      },
+      "subject": "the player",
+      "maxDepth": 8,
+      "limits": {
+        "maxNodes": 1000,
+        "maxTextLength": 1000,
+        "maxValues": 1000
+      }
+    },
+    "proxy": {
+      "leaves": [
+        {
+          "id": "online_players",
+          "kind": "count_or_range",
+          "default": 0,
+          "help": "players online: an exact number, or min and/or max",
+          "options": [],
+          "label": "online players are",
+          "negLabel": "online players are not",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "time",
+          "kind": "text",
+          "default": "08:00-22:00",
+          "help": "a time of day: 08:00-22:00, optionally days and a time zone (18:00-23:00 sat,sun Europe/Berlin)",
+          "options": [],
+          "label": "it is between",
+          "negLabel": "it is not between",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "chance",
+          "kind": "text",
+          "default": "50%",
+          "help": "a percentage: true about that often (25 or 25%)",
+          "options": [],
+          "label": "wins a draw of",
+          "negLabel": "does not win a draw of",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "server_online",
+          "kind": "text",
+          "default": "",
+          "help": "players on a server now: lobby (somebody is there), or lobby >= 5",
+          "options": [],
+          "label": "players are on server",
+          "negLabel": "players are not on server",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "server_up",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "a backend server (or every server in a list) answered the last status ping",
+          "options": [],
+          "label": "server is up",
+          "negLabel": "server is not up",
+          "suggest": "",
+          "requires": "proxy",
+          "alone": true
+        },
+        {
+          "id": "compare",
+          "kind": "text",
+          "default": "",
+          "help": "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)",
+          "options": [],
+          "label": "it is true that",
+          "negLabel": "it is not true that",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "hostname",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list",
+          "options": [],
+          "label": "uses the address",
+          "negLabel": "does not use the address",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "date",
+          "kind": "text",
+          "default": "12-24 - 12-26",
+          "help": "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26",
+          "options": [],
+          "label": "it is the day",
+          "negLabel": "it is not the day",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "global",
+          "kind": "text",
+          "default": "",
+          "help": "a variable of the network: its name (it is set), or name = value, name > 5, …",
+          "options": [],
+          "label": "the network has the variable",
+          "negLabel": "the network does not have the variable",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "online",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "this player is on the network now, or one of a list; a hidden player does not count",
+          "options": [],
+          "label": "somebody is online called",
+          "negLabel": "nobody is online called",
+          "suggest": "players",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "online_with",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "somebody with this permission is on the network now, or with one of a list; hidden players do not count",
+          "options": [],
+          "label": "somebody is online with the permission",
+          "negLabel": "nobody is online with the permission",
+          "suggest": "",
+          "requires": "",
+          "alone": true
+        },
+        {
+          "id": "maintenance",
+          "kind": "boolean",
+          "default": true,
+          "help": "the whole network is in maintenance (Maintenance); false checks that it is not",
+          "options": [],
+          "label": "network is in maintenance",
+          "negLabel": "network is not in maintenance",
+          "suggest": "",
+          "requires": "maintenance",
+          "alone": true
+        },
+        {
+          "id": "maintenance_server",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the backend server (or any server of a list) is in maintenance (Maintenance)",
+          "options": [],
+          "label": "server is in maintenance",
+          "negLabel": "server is not in maintenance",
+          "suggest": "",
+          "requires": "maintenance",
+          "alone": true
+        }
+      ],
+      "groups": [
+        "all",
+        "any",
+        "not"
+      ],
+      "groupInfo": {
+        "all": {
+          "help": "Every condition inside must be true.",
+          "label": "All of these"
+        },
+        "any": {
+          "help": "At least one condition inside must be true.",
+          "label": "Any of these"
+        },
+        "not": {
+          "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",
+          "label": "Not all of these"
+        }
+      },
+      "subject": "",
+      "maxDepth": 8,
+      "limits": {
+        "maxNodes": 1000,
+        "maxTextLength": 1000,
+        "maxValues": 1000
+      }
+    }
+  },
+  "eventInfo": {
+    "join": {
+      "label": "A player joins",
+      "description": "Every time a player connects to the network.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "first_join": {
+      "label": "A player joins for the first time",
+      "description": "Only the first time a player ever connects.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "login": {
+      "label": "A player wants to come in",
+      "description": "When the proxy knows who somebody is, before they are let in. A 'kick' action turns them away, and its message is what they read. Nothing else can be shown to them yet: for that there is 'A player joins'.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "first_server": {
+      "label": "A player gets their first server",
+      "description": "When the proxy looks for the first server of somebody who comes in. The first 'connect' action says which one it is; one that does not answer is left out. The actions run once the player is there. Without a 'connect', Velocity decides.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "transferred": {
+      "label": "A player comes from another network",
+      "description": "When somebody joins through a transfer from another address (Minecraft 1.20.5 and newer). Runs right after 'A player joins'.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "cookie": {
+      "label": "A player's cookie is read",
+      "description": "As a player joins, their game is asked what the cookie named in 'cookie' holds: another network, or the action 'set_cookie', may have left one there. %cookie_value% is its text, empty when there is none or the game is older than 1.20.5.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "cookie_value"
+    },
+    "server_switch": {
+      "label": "A player changes server",
+      "description": "When a player moves to another backend server.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "server_connect": {
+      "label": "A player is about to change server",
+      "description": "Before a player moves to another server, while they are still on the old one. With 'cancel: true' the trigger can stop the move. Not for the first server of a visit.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "target_server"
+    },
+    "disconnect": {
+      "label": "A player leaves",
+      "description": "When a player disconnects from the network.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "veloauth_auth_success": {
+      "label": "A player logs in with VeloAuth",
+      "description": "After a successful VeloAuth login, once the player can play (once per visit). %auth_method% is how they logged in: premium, offline (a password, a registration or a session) or bedrock (Floodgate) with VeloAuth as published; login, register, totp, premium or session with a VeloAuth build that has its own login event. Needs VeloAuth.",
+      "group": "Logins",
+      "source": "VeloAuth",
+      "note": "Needs VeloAuth; without it the trigger is valid but never fires.",
+      "requires": "veloauth",
+      "provides": ""
+    },
+    "online_mode_auth_success": {
+      "label": "A player is verified by Mojang",
+      "description": "When the proxy runs in online mode and Mojang has verified the player's account, as the player joins. Needs integrations.online-mode-auth: true; %auth_method% is premium.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "external_auth_success": {
+      "label": "A login plugin reports a login",
+      "description": "When any other login plugin runs the console command /velocityconduit auth after a player logs in, naming the player and optionally a method and a server. %auth_method% is what the command named (external by default).",
+      "group": "Logins",
+      "source": "Other login plugins",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "kicked": {
+      "label": "A server kicks a player",
+      "description": "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "kicked_from,kick_reason"
+    },
+    "server_stopped": {
+      "label": "A player's server stops",
+      "description": "When the server a player is on stops or crashes; not when it kicks them. The first 'connect' action says where they go instead of being disconnected, and the actions run once they are there. Without one, Velocity decides. %stopped_server% names the server that stopped; the 'server' condition still sees it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "stopped_server"
+    },
+    "command": {
+      "label": "A player runs a command",
+      "description": "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "command,command_args"
+    },
+    "command_done": {
+      "label": "A player's command is done",
+      "description": "When a command that a player typed has been carried out. %command_result% says how it went: done, wrong (typed in a way it does not know), failed, or server when a server behind the proxy takes care of it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "command,command_args,command_result"
+    },
+    "chat": {
+      "label": "A player writes in the chat",
+      "description": "When a player writes a message, no command. 'words' picks the messages with certain words. %chat_message% is what they wrote. The message itself goes on as it is: this event only listens.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "chat_message"
+    },
+    "resource_pack": {
+      "label": "A player answers a resource pack",
+      "description": "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "pack_status"
+    },
+    "locale_change": {
+      "label": "A player changes language",
+      "description": "When a player switches their client to another language while online. %player_locale% is the new one, %previous_locale% the old one.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "previous_locale"
+    },
+    "brand_received": {
+      "label": "A player's client says what it is",
+      "description": "When the player's client reports its brand (vanilla, fabric, forge …), usually just after the join. Use it with the client_brand condition, which may still be empty at join.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "plugin_message": {
+      "label": "A plugin on a server sends a message",
+      "description": "When a plugin on a server behind the proxy sends something on the channel named in 'channel', through one of its players. %plugin_data% is all of it as text, %plugin_data_1% to %plugin_data_5% are the first texts in it. What a player's own game sends does not count.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "plugin_data,plugin_data_1,plugin_data_2,plugin_data_3,plugin_data_4,plugin_data_5"
+    },
+    "server_registered": {
+      "label": "A server is added",
+      "description": "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "server"
+    },
+    "server_unregistered": {
+      "label": "A server is removed",
+      "description": "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "server"
+    },
+    "server_started": {
+      "label": "A server comes up",
+      "description": "When a server that did not answer answers again. Runs once for the whole proxy; %server% names it. With such a trigger the servers are asked every 10 seconds, or as often as integrations.server-status says.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "server"
+    },
+    "server_down": {
+      "label": "A server goes down",
+      "description": "When a server has not answered twice in a row. Runs once for the whole proxy; %server% names it. For what becomes of the players who are on it, use 'A player's server stops'.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "server"
+    },
+    "server_list": {
+      "label": "Somebody looks at the server list",
+      "description": "When a game shows the network in its server list. The first trigger whose conditions hold answers with its 'motd' action; other actions do nothing here. The answer is made once a second at most, however many ask. %hostname% is the address that was typed.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "hostname"
+    },
+    "proxy_start": {
+      "label": "The proxy starts",
+      "description": "Once, when the proxy has started and this plugin is ready. Runs once for the whole proxy.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "proxy_reload": {
+      "label": "The proxy reloads",
+      "description": "When the proxy reloads its own configuration (velocity reload). Runs once for the whole proxy.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "proxy_shutdown": {
+      "label": "The proxy is shutting down",
+      "description": "Just before the proxy stops, while players are still online. Runs once for the whole proxy; delays after it may not finish. Needs Velocity 3.4.0 or newer.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "interval": {
+      "label": "Repeatedly",
+      "description": "Again and again after a fixed time, for each player or once for the whole proxy.",
+      "group": "On a timer",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "schedule": {
+      "label": "At set times",
+      "description": "At chosen times of day, optionally only on some days. Runs once for the whole proxy.",
+      "group": "On a timer",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "conditions_met": {
+      "label": "Its conditions become true",
+      "description": "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between. With 'scope: proxy' and 'proxy_conditions' it looks at the network instead, and runs once for all of it.",
+      "group": "No event of its own",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "chain": {
+      "label": "Only when another trigger starts it",
+      "description": "Never fires by itself; another trigger starts it with 'After it runs' or a run_trigger action.",
+      "group": "Started by another trigger",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": ""
+    },
+    "luckperms_group_added": {
+      "label": "A player gets a LuckPerms group",
+      "description": "When LuckPerms adds a group to a player who is online (lp user … parent add or set, or a promotion). %luckperms_changed_group% is the group. Needs LuckPerms.",
+      "group": "While playing",
+      "source": "LuckPerms",
+      "note": "",
+      "requires": "luckperms",
+      "provides": "luckperms_changed_group"
+    },
+    "luckperms_group_removed": {
+      "label": "A player loses a LuckPerms group",
+      "description": "When LuckPerms removes a group from a player who is online (lp user … parent remove, set or clear, or a demotion). %luckperms_changed_group% is the group. Needs LuckPerms.",
+      "group": "While playing",
+      "source": "LuckPerms",
+      "note": "",
+      "requires": "luckperms",
+      "provides": "luckperms_changed_group"
+    },
+    "maintenance_changed": {
+      "label": "Maintenance starts or ends",
+      "description": "When Maintenance turns maintenance mode on or off for the whole network. %maintenance_state% is on or off. Runs once for the proxy. Needs Maintenance.",
+      "group": "The network",
+      "source": "Maintenance",
+      "note": "",
+      "requires": "maintenance",
+      "provides": "maintenance_state"
+    },
+    "maintenance_server_changed": {
+      "label": "A server's maintenance starts or ends",
+      "description": "When Maintenance turns maintenance on or off for one backend server. %maintenance_server% is the server, %maintenance_state% on or off. Runs once for the proxy. Needs Maintenance.",
+      "group": "The network",
+      "source": "Maintenance",
+      "note": "",
+      "requires": "maintenance",
+      "provides": "maintenance_server,maintenance_state"
+    },
+    "limboauth_auth_success": {
+      "label": "A player logs in with LimboAuth",
+      "description": "After a LimboAuth login (in its virtual server, before the player is sent on), or when LimboAuth lets the player through without a password, as they reach a server. %auth_method% is login, register, session (remembered) or premium. Once per visit. Needs LimboAuth.",
+      "group": "Logins",
+      "source": "LimboAuth",
+      "note": "",
+      "requires": "limboauth",
+      "provides": ""
+    },
+    "authmevelocity_auth_success": {
+      "label": "A player logs in with AuthMeVelocity",
+      "description": "When AuthMeVelocity reports that AuthMe, on a backend server, logged the player in or registered them. %auth_method% is login or register. Once per visit. Needs AuthMeVelocity.",
+      "group": "Logins",
+      "source": "AuthMeVelocity",
+      "note": "",
+      "requires": "authmevelocity",
+      "provides": ""
+    },
+    "libertybans_punished": {
+      "label": "A player is punished",
+      "description": "When LibertyBans issues a ban, mute, warn or kick. %punish_type%, %punish_reason%, %punish_operator%, %punish_duration% (or permanent) and %punished_name%. The player may be offline, so it runs once for the proxy. Needs LibertyBans.",
+      "group": "The network",
+      "source": "LibertyBans",
+      "note": "",
+      "requires": "libertybans",
+      "provides": "punish_type,punish_reason,punish_operator,punish_duration,punished_name"
+    },
+    "libertybans_pardoned": {
+      "label": "A punishment is lifted",
+      "description": "When LibertyBans lifts a ban, mute or warn. The same values as libertybans_punished; %punish_operator% is who lifted it. Runs once for the proxy. Needs LibertyBans.",
+      "group": "The network",
+      "source": "LibertyBans",
+      "note": "",
+      "requires": "libertybans",
+      "provides": "punish_type,punish_reason,punish_operator,punish_duration,punished_name"
+    },
+    "librelogin_auth_success": {
+      "label": "A player logs in with LibreLogin",
+      "description": "When LibreLogin lets the player in. %auth_method% is login, register, session (remembered) or premium. Once per visit. Needs LibreLogin.",
+      "group": "Logins",
+      "source": "LibreLogin",
+      "note": "",
+      "requires": "librelogin",
+      "provides": ""
+    },
+    "nuvotifier_vote": {
+      "label": "Someone votes for the server",
+      "description": "When a voting site tells NuVotifier about a vote. %vote_player% is the name typed on the site, %vote_site% the site. The voter may be offline, so it runs once for the proxy. Needs NuVotifier.",
+      "group": "The network",
+      "source": "NuVotifier",
+      "note": "",
+      "requires": "nuvotifier",
+      "provides": "vote_player,vote_site"
+    },
+    "ajqueue_sent": {
+      "label": "A player's wait in the queue ends",
+      "description": "When ajQueue has moved the player to the server they waited for. They are on that server by then. Needs ajQueue.",
+      "group": "While playing",
+      "source": "ajQueue",
+      "note": "",
+      "requires": "ajqueue",
+      "provides": ""
+    },
+    "vanish_started": {
+      "label": "A player vanishes",
+      "description": "When a player who is online becomes hidden. Joining while hidden is not a change. Needs SayanVanish on the proxy and the servers.",
+      "group": "While playing",
+      "source": "SayanVanish",
+      "note": "",
+      "requires": "vanish",
+      "provides": ""
+    },
+    "vanish_ended": {
+      "label": "A player is visible again",
+      "description": "When a hidden player who is online shows themselves again. Needs SayanVanish on the proxy and the servers.",
+      "group": "While playing",
+      "source": "SayanVanish",
+      "note": "",
+      "requires": "vanish",
+      "provides": ""
+    }
+  },
+  "fieldSpecs": [
+    {
+      "key": "from",
+      "label": "From servers",
+      "kind": "list",
+      "placeholder": "lobby, limbo",
+      "help": "The servers the player leaves. Empty: any server.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:server_switch",
+      "options": []
+    },
+    {
+      "key": "to",
+      "label": "To servers",
+      "kind": "list",
+      "placeholder": "survival, minigames",
+      "help": "The servers the player enters. Empty: any server.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:server_switch",
+      "options": []
+    },
+    {
+      "key": "commands",
+      "label": "Commands",
+      "kind": "list",
+      "placeholder": "spawn, warp *",
+      "help": "The commands this trigger reacts to, without '/'. A name matches the command with any arguments; * matches anything. Empty: every command.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:command",
+      "options": []
+    },
+    {
+      "key": "cancel",
+      "label": "Stop it from happening",
+      "kind": "boolean",
+      "placeholder": null,
+      "help": "When the trigger runs, the command or the server move does not happen. Commands with signed arguments (such as /msg) cannot be stopped and still run.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:cancellable",
+      "options": []
+    },
+    {
+      "key": "arguments",
+      "label": "Pass the arguments",
+      "kind": "boolean",
+      "placeholder": null,
+      "help": "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:command",
+      "options": []
+    },
+    {
+      "key": "words",
+      "label": "Words",
+      "kind": "list",
+      "placeholder": "ip, how do i join",
+      "help": "Words or phrases, one of which has to be in the message. Capitals do not matter; help* also finds helper. Empty: every message.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:chat",
+      "options": []
+    },
+    {
+      "key": "channel",
+      "label": "Channel",
+      "kind": "text",
+      "placeholder": "myplugin:events",
+      "help": "The channel the plugin on the server sends on, such as myplugin:events.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": true,
+      "when": "capability:plugin_message",
+      "options": []
+    },
+    {
+      "key": "cookie",
+      "label": "Cookie",
+      "kind": "text",
+      "placeholder": "mynetwork:origin",
+      "help": "The name of the cookie to read, such as mynetwork:origin.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": true,
+      "when": "capability:cookie",
+      "options": []
+    },
+    {
+      "key": "pack_status",
+      "label": "Answers",
+      "kind": "list",
+      "placeholder": "declined, failed",
+      "help": "The answers this trigger reacts to: loaded, declined, failed, discarded. Empty: every answer.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:resource_pack",
+      "options": []
+    },
+    {
+      "key": "external",
+      "label": "Other plugins may start it",
+      "kind": "boolean",
+      "placeholder": null,
+      "help": "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:chain_target",
+      "options": []
+    },
+    {
+      "key": "every",
+      "label": "Run interval",
+      "kind": "text",
+      "placeholder": "10m",
+      "help": "How often it runs, from 1 second to 7 days, such as 30s, 10m or 1d.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": true,
+      "when": "capability:interval",
+      "options": []
+    },
+    {
+      "key": "start",
+      "label": "First run",
+      "kind": "select",
+      "placeholder": null,
+      "help": "When the first run for a player comes.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:interval&context:player",
+      "options": [
+        {
+          "value": "",
+          "label": "Default: after one interval"
+        },
+        {
+          "value": "after",
+          "label": "After one interval"
+        },
+        {
+          "value": "join",
+          "label": "When the player joins"
+        }
+      ]
+    },
+    {
+      "key": "at",
+      "label": "Times of day",
+      "kind": "list",
+      "placeholder": "09:00, 18:30",
+      "help": "One or more times of day, such as 09:00, 18:30.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": true,
+      "when": "capability:schedule",
+      "options": []
+    },
+    {
+      "key": "days",
+      "label": "Days of the week",
+      "kind": "list",
+      "placeholder": "mon, tue, wed",
+      "help": "The days it runs on: mon to sun, weekdays or weekend. Empty: every day.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:schedule",
+      "options": []
+    },
+    {
+      "key": "dates",
+      "label": "Dates",
+      "kind": "list",
+      "placeholder": "12-25, 1, last",
+      "help": "The dates it runs on: 12-25 every year, 2027-01-31 that one day, 1 or last every month, 12-24 - 12-26 from one to the other. Empty: every date.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:schedule",
+      "options": []
+    },
+    {
+      "key": "timezone",
+      "label": "Time zone",
+      "kind": "text",
+      "placeholder": "Asia/Ho_Chi_Minh",
+      "help": "An IANA name such as Asia/Ho_Chi_Minh. Empty: the time zone of the proxy's machine.",
+      "group": "Timing",
+      "placement": "event",
+      "groupHelp": "How often it runs, or at which times.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:schedule",
+      "options": []
+    },
+    {
+      "key": "once",
+      "label": "Run once per player",
+      "kind": "boolean",
+      "placeholder": null,
+      "help": "It runs a single time for each player and never again.",
+      "group": "Per-player limits",
+      "placement": "settings",
+      "groupHelp": "Keep it from running too often for the same player.",
+      "advanced": true,
+      "required": false,
+      "when": "context:player",
+      "options": []
+    },
+    {
+      "key": "max_times",
+      "label": "Maximum runs per player",
+      "kind": "number",
+      "placeholder": "3",
+      "help": "How many times it may run for each player. Empty: no limit.",
+      "group": "Per-player limits",
+      "placement": "settings",
+      "groupHelp": "Keep it from running too often for the same player.",
+      "advanced": true,
+      "required": false,
+      "when": "context:player",
+      "options": []
+    },
+    {
+      "key": "cooldown",
+      "label": "Cooldown",
+      "kind": "text",
+      "placeholder": "30m",
+      "help": "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.",
+      "group": "Per-player limits",
+      "placement": "settings",
+      "groupHelp": "Keep it from running too often for the same player.",
+      "advanced": true,
+      "required": false,
+      "when": "context:player",
+      "options": []
+    },
+    {
+      "key": "while-running",
+      "label": "When it starts again",
+      "kind": "select",
+      "placeholder": null,
+      "help": "What happens when it starts again before it is over. Each player counts on their own.",
+      "group": "If it is still running",
+      "placement": "settings",
+      "groupHelp": "What happens when it starts again before it is over.",
+      "advanced": true,
+      "required": false,
+      "when": "",
+      "options": [
+        {
+          "value": "",
+          "label": "Default: both run"
+        },
+        {
+          "value": "together",
+          "label": "Both run"
+        },
+        {
+          "value": "skip",
+          "label": "The new one is left out"
+        },
+        {
+          "value": "restart",
+          "label": "It starts over"
+        },
+        {
+          "value": "queue",
+          "label": "The new one waits its turn"
+        }
+      ]
+    },
+    {
+      "key": "conditions",
+      "label": "Player conditions",
+      "kind": "condition-tree",
+      "placeholder": null,
+      "help": "What must be true of the player for the actions to run.",
+      "group": "Only when",
+      "placement": "settings",
+      "groupHelp": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
+      "advanced": true,
+      "required": false,
+      "when": "context:player",
+      "options": []
+    },
+    {
+      "key": "proxy_conditions",
+      "label": "Proxy conditions",
+      "kind": "condition-tree",
+      "placeholder": null,
+      "help": "What must be true of the network for the actions to run, such as how many players are online.",
+      "group": "Only when",
+      "placement": "settings",
+      "groupHelp": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
+      "advanced": true,
+      "required": false,
+      "when": "context:proxy",
+      "options": []
+    },
+    {
+      "key": "then",
+      "label": "Triggers to start",
+      "kind": "list",
+      "placeholder": "after_login, give_reward",
+      "help": "The triggers to start once every action of this one has finished.",
+      "group": "After it runs",
+      "placement": "after-actions",
+      "groupHelp": "Other triggers to start once this trigger's actions have finished.",
+      "advanced": false,
+      "required": false,
+      "when": "context:player",
+      "options": []
+    }
+  ]
+}

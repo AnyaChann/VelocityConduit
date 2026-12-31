@@ -11,7 +11,7 @@
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
 #     animation-runtime.cjs: what Weditor draws of an animation; M41AnimationCheck holds the plugin to the same (optional: node)
 # 4c. web-browser-acceptance.cjs, web-line-, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text- and
-#     web-simple-, web-jobs-, web-parts-, web-branches- and web-long-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
+#     web-simple-, web-jobs-, web-parts-, web-branches-, web-events- and web-long-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
 #     wiki-site-acceptance.cjs (M28): the public Wiki built from the sources, in Chromium, and the relay's /wiki
@@ -154,7 +154,7 @@ pure_checks=(
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
    M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck M30ParityCheck M31CommandDryRunCheck M32ApiCheck M32bCheck M32cCheck M32dCheck M32eCheck M33aCheck M33bCheck M33cCheck M33dCheck M33eCheck M33fCheck M33gCheck M34aHelpCheck M34aMistakesCheck M34aLogCheck M34bGlossaryCheck M34bReloadCheck M34cFailureCheck ApiBoundaryCheck
-   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ChecksMapCheck LinkCheck WarningsCheck ReleaseVersionCheck M35aReferencesCheck M37BlankEventCheck M38aDefaultsCheck M38dCheck M38cCheck M38bPresetCheck M39bPagesCheck M40StateCheck M40NotesCheck M40PlayersCheck M40OverviewCheck M40StartCheck M40ShowCheck M40TextCheck M40SimpleCheck M40JobsCheck M41AnimationCheck M43EngineCheck M43CommandsCheck M43CommandPartsCheck M43ActionsCheck M43PlainCheck M43ChatCheck M43BranchesCheck GuardsCheck ConfigMigrationCheck InjectionGuardCheck
+   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ChecksMapCheck LinkCheck WarningsCheck ReleaseVersionCheck M35aReferencesCheck M37BlankEventCheck M38aDefaultsCheck M38dCheck M38cCheck M38bPresetCheck M39bPagesCheck M40StateCheck M40NotesCheck M40PlayersCheck M40OverviewCheck M40StartCheck M40ShowCheck M40TextCheck M40SimpleCheck M40JobsCheck M41AnimationCheck M43EngineCheck M43CommandsCheck M43CommandPartsCheck M43ActionsCheck M43PlainCheck M43ChatCheck M43ConditionsCheck M43EventsCheck M43BranchesCheck GuardsCheck ConfigMigrationCheck InjectionGuardCheck
 )
 for file in "$project"/tools/check/*Check.java; do
    name="$(basename "$file" .java)"
@@ -214,6 +214,7 @@ elif command -v node >/dev/null 2>&1; then
       node_check "Start page browser acceptance" "$project/tools/check/web-start-acceptance.cjs"
       node_check "Parts of a command browser acceptance" "$project/tools/check/web-parts-acceptance.cjs"
       node_check "Branches browser acceptance" "$project/tools/check/web-branches-acceptance.cjs"
+      node_check "Events browser acceptance" "$project/tools/check/web-events-acceptance.cjs"
       node_check "Show me browser acceptance" "$project/tools/check/web-show-acceptance.cjs"
       node_check "Animation creator browser acceptance" "$project/tools/check/web-animation-acceptance.cjs"
       node_check "Text tools browser acceptance" "$project/tools/check/web-text-acceptance.cjs"

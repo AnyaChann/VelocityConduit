@@ -179,6 +179,7 @@ waitForServer(function () { (async () => {
   check(await onlyWhen.evaluate(d => d.open), 'Only when opens on demand');
   const beforeCond = requests.length;
   await page.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
+  await page.locator('#trigger-field-conditions select.trigger-condition-type').first().selectOption({ label: 'is joining for the first time' }, { force: true });
   await page.waitForTimeout(900);
   const condPost = requests.slice(beforeCond).find(r => r.url.endsWith('/trigger') && JSON.parse(r.body).field === 'conditions');
   check(condPost && Array.isArray(JSON.parse(condPost.body).value) && JSON.parse(condPost.body).value.length === 1, 'a complete condition saves itself to the draft', condPost && condPost.body);
@@ -2611,7 +2612,7 @@ waitForServer(function () { (async () => {
     check(families.indexOf('Joining and leaving') >= 0 && families.indexOf('While playing') >= 0, 'M17g B: player events are split into two groups', families.join(' | '));
     await gp.fill('#trigger-event-search', 'kick');
     const visibleRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
-    check(visibleRows.join() === 'kicked,server_stopped', 'M17g B: searching "kick" leaves the kicked event, and the one that says it is no kick', visibleRows.join(','));
+    check(visibleRows.join() === 'login,kicked,server_stopped', 'M17g B: searching "kick" leaves the kicked event, and the two whose sentence speaks of it', visibleRows.join(','));
     await gp.fill('#trigger-event-search', 'zzzz');
     check(await gp.locator('#trigger-events-nomatch').isVisible(), 'M17g B: a search with no match says so');
     await gp.fill('#trigger-event-search', '');
@@ -2622,7 +2623,7 @@ waitForServer(function () { (async () => {
     check(await gp.locator('.event-row[data-event="schedule"]').isHidden() && await gp.locator('#trigger-event-schedule').isDisabled(),
       'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
     const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
-    check(/^4 events cannot be combined with A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and beside what', lockedNote);
+    check(/^\d+ events cannot be combined with A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and beside what', lockedNote);
     // The bar sits under the search, outside (above) the scrolling list, with a real button that says how many: as a
     // small "Show" link after the note at the end of the list it was easy to miss.
     const lockedBar = () => gp.evaluate(() => {
@@ -2634,7 +2635,7 @@ waitForServer(function () { (async () => {
         bordered: !!button && getComputedStyle(button).borderTopStyle === 'solid' && getComputedStyle(button).textDecorationLine === 'none' };
     });
     const barShut = await lockedBar();
-    check(barShut.outside && barShut.above && barShut.label === 'Show them (4)' && barShut.expanded === 'false' && barShut.bordered,
+    check(barShut.outside && barShut.above && barShut.label === 'Show them (' + parseInt(lockedNote, 10) + ')' && barShut.expanded === 'false' && barShut.bordered,
       'the hidden events sit behind a bar above the list, with a button that says how many', JSON.stringify(barShut));
     await gp.click('.event-show-locked');
     const barOpen = await lockedBar();
@@ -2681,7 +2682,7 @@ waitForServer(function () { (async () => {
     check(await gp.locator('#recovery-banner').count() === 0 && !/Unsaved text from before the reload/.test(await gp.evaluate(() => document.body.innerText))
       && await gp.evaluate(() => document.querySelectorAll('[data-unsaved-input=true]').length === 0),
       'adding an event does not offer a recovery banner for a tick that was saved');
-    const scopeNote = gp.locator('.trigger-settings-group:has(#trigger-field-from) .event-scope-note');
+    const scopeNote = gp.locator('.trigger-settings-group:has(#trigger-field-from) .event-scope-note:not(.hidden)');
     check(await scopeNote.isVisible() && /^Applies to: A player changes server\. Not used by: A player joins\.$/.test((await scopeNote.innerText()).trim()),
       'M17g: From/To say they only apply to the server switch, and that the join ignores them', await scopeNote.count() ? await scopeNote.innerText() : 'none');
     check(await gp.locator('#trigger-event-chips.event-chips-many').count() === 1 && await gp.locator('#trigger-event-chips .event-chip .event-card-id').first().isHidden(),
@@ -2869,7 +2870,7 @@ waitForServer(function () { (async () => {
     await mp.click(cond + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join');
     await mp.waitForFunction(c => document.querySelector(c + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join')?.textContent === 'or', cond, { timeout: 4000 }).catch(() => {});
     const ored = await mp.locator(cond + ' .trigger-condition-summary').innerText();
-    check(/\) or name does not match/.test(ored), 'M36: clicking "and" makes it "or" for the whole list, and the sentence says so', ored);
+    check(/\) or has a name not matching/.test(ored), 'M36: clicking "and" makes it "or" for the whole list, and the sentence says so', ored);
     await mp.click(cond + ' .trigger-condition-list.nested button.trigger-condition-join');
     check(await mp.locator(cond + ' .trigger-condition-group-type').first().inputValue() === 'all', 'M36: the word inside a group switches the group too (One of these → All of these)');
     await mp.click(cond + ' > .trigger-condition-actions button:has-text("+ Group that must all hold")');

@@ -320,8 +320,12 @@ public final class ActionParser {
 
       String typeText = scalar(fields.get("type"));
       String type = ActionTypeRegistry.normalise(typeText == null ? "" : typeText);
-      if (!types.contains(type)) {
-         if (registry.isKnown(type)) {
+      // M43e: one that makes no sense for a player (motd)
+      boolean onlyWithoutPlayer = proxyTypes(registry).contains(type) && !registry.types(ActionTypeRegistry.Scope.TRIGGER).contains(type);
+      if (!types.contains(type) && !(proxyWide && onlyWithoutPlayer)) {
+         if (onlyWithoutPlayer) {
+            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of(type.equals("motd") ? "diag.triggerFactory.motdOnlyInList" : "diag.actionParser.typeOnlyWithoutPlayer", "type", type), at.diagnostic(Diagnostic.Codes.ACTION_TYPE_SCOPE, "type"));
+         } else if (registry.isKnown(type)) {
             problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.typeOnlyAvailableTriggersValid", "type", type, "types", String.join(", ", types)), at.diagnostic(Diagnostic.Codes.ACTION_TYPE_SCOPE, "type"));
          } else {
             problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.invalidTypeValidTypes", "typeText", (typeText == null ? fields.get("type") : typeText), "hint", com.bachcter.velocityconduit.i18n.Hint.of(String.valueOf(typeText == null ? fields.get("type") : typeText), types, "diag.hint.label.actionTypes")), at.diagnostic(Diagnostic.Codes.ACTION_INVALID_TYPE, "type"));

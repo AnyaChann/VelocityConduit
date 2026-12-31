@@ -70,7 +70,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.14.0";
+   public static final String VERSION = "1.15.0";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -262,6 +262,27 @@ public class VelocityConduit {
       } catch (LinkageError | RuntimeException old) {
          Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "brand_received"));
       }
+
+      // M43e
+      this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ComingInListener(this.triggerManager));
+      try {
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.CommandDoneListener(this.triggerManager));
+      } catch (LinkageError | RuntimeException old) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "command_done"));
+      }
+
+      try {
+         this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.CookieListener(this.triggerManager));
+      } catch (LinkageError | RuntimeException old) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "cookie"));
+      }
+
+      if (!TriggerManager.tellsTransfers()) {
+         Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "transferred"));
+      }
+
+      // the proxy only shows messages of plugins on channels it was told of; one that was told of stays, for another plugin may use it too
+      this.triggerManager.channels(names -> names.forEach(name -> this.proxy.getChannelRegistrar().register(com.bachcter.velocityconduit.actions.PluginMessageAction.channel(name))));
       // Before the first load below, so triggers that listen to veloauth_auth_success only get the "VeloAuth missing" warning when it is true.
       this.triggerManager.integrations(this.integrations::report);
       this.integrations.start(new Integration.Services(
@@ -422,6 +443,7 @@ public class VelocityConduit {
          (message, error) -> this.logger.warn(message, error)
       );
       this.proxy.getScheduler().buildTask(this, this::writeWaiting).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
+      this.proxy.getScheduler().buildTask(this, () -> com.bachcter.velocityconduit.state.Visits.count(this.stateStore)).delay(5, TimeUnit.MINUTES).repeat(5, TimeUnit.MINUTES).schedule();
       this.proxy.getScheduler().buildTask(this, pruneTask).delay(1, TimeUnit.MINUTES).repeat(6, TimeUnit.HOURS).schedule();
       // Drives the interval, schedule and conditions_met triggers: one look a second. The live trigger set is read each time, so a
       // reload needs no rescheduling; with no such trigger a look does nothing.
@@ -729,6 +751,7 @@ public class VelocityConduit {
 
       if (this.stateStore != null) {
          this.writeWaiting();
+         com.bachcter.velocityconduit.state.Visits.count(this.stateStore);
          this.stateStore.close();
       }
 

@@ -22,12 +22,22 @@ public final class ServerStatus {
 
    private static final Map<String, Status> CACHE = new ConcurrentHashMap<>();
    private static volatile boolean enabled;
+   /** M43e: whether a trigger waits for a server to start or to go down, so the servers are asked although nobody has set how often. */
+   private static volatile boolean needed;
 
    private ServerStatus() {
    }
 
    private static String key(String server) {
       return server == null ? "" : server.trim().toLowerCase(Locale.ROOT);
+   }
+
+   public static void need(boolean on) {
+      needed = on;
+   }
+
+   static boolean isNeeded() {
+      return needed;
    }
 
    /** Whether the background ping is on. */

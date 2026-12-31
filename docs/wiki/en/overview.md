@@ -92,6 +92,7 @@ The reference covers every command type, action, trigger event, condition and pl
 - [How do I…?](how-do-i) — everyday jobs, each with the preset that does it.
 - [Commands in depth](commands) — arguments, several ways to type a command, subcommands, confirmations.
 - [Actions in depth](actions) — who gets an action, conditions, branches, repeats, commands on a server.
+- [Triggers in depth](triggers) — turning players away, the first server, the server list, the chat, servers that go and come.
 - [Command types](command-types) — every command type and its fields.
 - [Action types](action-types) — every action, its fields and what it does.
 - [Trigger events](trigger-events) — every starting event, its scope and the values it fills.

@@ -39,7 +39,7 @@ var CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", ".."
 var GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "help.json"), "utf8"));
 function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined, suggest: field.suggest, options: field.options, several: field.several }; }
 function isStructured(field) { return field.kind === "ordered_list" || field.kind === "keyed_step_map"; }
-var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", animation: "animation", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast",
+var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", animation: "animation", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast", motd: "motd",
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };
 var PRIVILEGED_ACTIONS = ["console_command", "player_command", "run_trigger"];
 var SCHEMAS = {};
@@ -154,8 +154,8 @@ function exampleTrigger(raw) {
   // listed like the plugin lists it (DefinitionCatalog.triggerEvents): the events, joined
   var entry = { type: events.join(", "), enabled: raw.enabled !== false, on: events, origin: "default", file: "triggers/default.yaml", actions: (raw.actions || []).map(exampleAction) };
   var list = function (value) { return Array.isArray(value) ? value.map(String) : [String(value)]; };
-  ["then", "from", "to", "at", "days"].forEach(function (key) { if (raw[key] != null) entry[key] = list(raw[key]); });
-  ["every", "scope", "start", "timezone", "cooldown", "while-running"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
+  ["then", "from", "to", "at", "days", "dates", "words", "pack_status"].forEach(function (key) { if (raw[key] != null) entry[key] = list(raw[key]); });
+  ["every", "scope", "start", "timezone", "cooldown", "while-running", "channel", "cookie"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
   if (raw.once != null) entry.once = raw.once === true;
   if (raw.max_times != null) entry.max_times = raw.max_times;
   if (raw.commands != null) entry.commands = list(raw.commands);
@@ -171,7 +171,7 @@ function exampleTrigger(raw) {
 (function loadShippedExamples() {
   try {
     var parseExampleYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs")).parseExampleYaml;
-    [["commands", EXAMPLES.commands, exampleCommand]].concat(process.env.VC_MOCK_PARTS === "1" ? [["commands", path.join(FIXTURES, "example-parts.yaml"), exampleCommand], ["commands", path.join(FIXTURES, "example-branches.yaml"), exampleCommand], ["triggers", path.join(FIXTURES, "example-branches.yaml"), exampleTrigger]] : [], [["triggers", EXAMPLES.triggers, exampleTrigger]]).forEach(function (source) {
+    [["commands", EXAMPLES.commands, exampleCommand]].concat(process.env.VC_MOCK_EVENTS === "1" ? [["triggers", path.join(FIXTURES, "example-events.yaml"), exampleTrigger]] : [], process.env.VC_MOCK_PARTS === "1" ? [["commands", path.join(FIXTURES, "example-parts.yaml"), exampleCommand], ["commands", path.join(FIXTURES, "example-branches.yaml"), exampleCommand], ["triggers", path.join(FIXTURES, "example-branches.yaml"), exampleTrigger]] : [], [["triggers", EXAMPLES.triggers, exampleTrigger]]).forEach(function (source) {
       var kind = source[0];
       var parsed = parseExampleYaml(fs.readFileSync(source[1], "utf8")) || {};
       Object.keys(parsed[kind] || {}).forEach(function (name) {
@@ -201,7 +201,9 @@ Object.keys(store).forEach(function (kind) {
   });
 });
 if (FRESH) fileRegistry.triggers["default.yaml"] = { origin: "default" }; // it is there, and holds none yet
-var TRIGGER_EVENTS = ["join", "first_join", "server_switch", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "resource_pack", "locale_change", "server_registered", "server_unregistered", "interval", "schedule", "conditions_met", "chain", "quests_plus_quest_done"];
+// The form of a trigger is the plugin's own as well, exported by M17ReferenceCheck: events, settings, conditions.
+var TRIGGER_FORM = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "trigger-form.json"), "utf8"));
+var TRIGGER_EVENTS = TRIGGER_FORM.options.concat("quests_plus_quest_done");
 // M32c: one plugin built on the API (QuestsPlus), switched off by the admin (integrations.quests_plus: off): its
 // vocabulary stays declared, so the editors list it under its own name with a "Needs QuestsPlus" badge.
 var MOCK_ADDON = { id: "quests_plus", name: "QuestsPlus", state: "disabled" };
@@ -247,7 +249,7 @@ function applyFields(target, specs, provided) {
 function summary(a) { return Object.keys(a.fields).map(function (k) { return a.fields[k]; }).join(" | "); }
 // ActionLists.line: the values of the fields the registry puts in an action's summary, in field order.
 var LINE_FIELDS = { animation: ["show", "text"], title: ["title", "subtitle"], sound: ["sound"], set_var: ["name", "value"], connect: ["server"], tablist: ["header", "footer"], clear_title: [],
-  resource_pack: ["url"], transfer: ["host"], server_command: ["command", "server"], set_global: ["name", "value"], plugin_message: ["channel", "server"], add_server: ["name", "address"], remove_server: ["name"], console_command: ["command"], player_command: ["command"], run_trigger: ["trigger"], run_random: ["triggers"], delay: ["delay"] };
+  motd: ["text", "version"], resource_pack: ["url"], transfer: ["host"], server_command: ["command", "server"], set_global: ["name", "value"], plugin_message: ["channel", "server"], add_server: ["name", "address"], remove_server: ["name"], console_command: ["command"], player_command: ["command"], run_trigger: ["trigger"], run_random: ["triggers"], delay: ["delay"] };
 function line(a) {
   return (LINE_FIELDS[a.type] || ["message"]).map(function (key) { return a.fields[key]; })
     .filter(function (value) { return !isBlank(value); }).join(a.type === "set_var" ? " = " : " / ");
@@ -321,14 +323,14 @@ function alist(entry, slot) {
   var key = slot || "actions";
   return {
     slot: entry.actions && entry.on ? "trigger_" + (key === "actions" ? "actions" : key) : "command_actions",
-    maxActions: MAX_ACTIONS, types: actionTypes(entry.on ? "trigger" : "command"), schemas: SCHEMAS, typeInfo: TYPE_INFO,
+    maxActions: MAX_ACTIONS, types: !entry.on ? actionTypes("command") : actionTypes(proxyWide(entry) ? "proxy_trigger" : "trigger").filter(function (type) { return can(entry.on, "server_list") ? ["motd", "choose", "random"].indexOf(type) >= 0 : type !== "motd"; }), schemas: SCHEMAS, typeInfo: TYPE_INFO,
     typesInside: entry.on && proxyWide(entry) ? actionTypes("trigger") : undefined,
     items: list.map(itemView)
   };
 }
 function itemView(a, i) {
   var effect = EFFECT[a.type] || "other";
-  var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0 || a.type === "animation";
+  var renderable = ["message", "title", "sound", "delay", "motd"].indexOf(effect) >= 0 || a.type === "animation";
   return Object.assign({ index: i, type: a.type, effect: effect, summary: summary(a), line: line(a), fields: a.fields, foreignFields: a.foreign,
     result: renderable ? "STATIC" : "NOT_SIMULATED", previewMode: renderable ? "rendered" : "raw" }, branches.view(a, itemView));
 }
@@ -336,7 +338,7 @@ function preview(entry) {
   return entry.actions.map(function (a, i) {
     var eff = EFFECT[a.type] || "other";
     return Object.assign({ index: i, type: a.type, effect: eff, result: eff === "command" || eff === "trigger" || a.lists || a.branches ? "NOT_SIMULATED" : "STATIC",
-      previewMode: eff === "message" || eff === "title" || a.type === "animation" ? "rendered" : "raw", line: line(a), fields: a.fields }, branches.view(a, itemView));
+      previewMode: eff === "message" || eff === "title" || eff === "motd" || a.type === "animation" ? "rendered" : "raw", line: line(a), fields: a.fields }, branches.view(a, itemView));
   });
 }
 function hasActions(entry) { return !!entry.on || entry.type === "sequence"; }
@@ -482,115 +484,41 @@ function detail(kind, name, role) {
 }
 
 // It runs for no player in particular.
-function proxyWide(e) { var on = [].concat(e.on || []); return on.indexOf("schedule") >= 0 || (on.indexOf("interval") >= 0 && e.scope === "proxy"); }
-function triggerForm(name, e) {
-  var events = (e.on || []).slice();
-  var interval = events.indexOf("interval") >= 0;
-  var schedule = events.indexOf("schedule") >= 0;
-  var serverSwitch = events.indexOf("server_switch") >= 0;
-  var forProxy = proxyWide(e);
-  var shown = ["on_failure", "on_error", "while-running"];
-  var hidden = ["scope", "every", "start", "at", "days", "timezone", "from", "to",
-    "conditions", "proxy_conditions", "once", "max_times", "cooldown", "then"];
-  if (interval) {
-    shown.push("scope", "every");
-    hidden = hidden.filter(function (f) { return f !== "scope" && f !== "every"; });
-    if (!forProxy) shown.push("start", "conditions", "once", "max_times", "cooldown", "then");
-    else shown.push("proxy_conditions");
-  } else if (schedule) {
-    shown.push("at", "days", "timezone", "proxy_conditions");
-  } else if (serverSwitch) {
-    shown.push("from", "to", "conditions", "once", "max_times", "cooldown", "then");
-  } else if (!forProxy) {
-    shown.push("conditions", "once", "max_times", "cooldown", "then");
-  }
-  if ((e.on || []).indexOf("command") >= 0 || e.on === "command") shown.push("commands", "cancel", "arguments");
-  if (!forProxy && !interval && !serverSwitch && !schedule) {
-    hidden = hidden.filter(function (f) { return f !== "conditions" && f !== "once" && f !== "max_times" && f !== "cooldown" && f !== "then"; });
-  }
-  var values = {};
-  ["scope", "every", "start", "at", "days", "timezone", "from", "to", "conditions", "proxy_conditions",
-    "once", "max_times", "cooldown", "while-running", "then", "on_failure", "on_error", "commands", "cancel", "arguments"].forEach(function (key) {
-    if (Object.prototype.hasOwnProperty.call(e, key)) values[key] = e[key];
+// EditorBrowser.markIfInactive: no other plugin is on this proxy, so what one of them brings needs it
+function needsPlugin(item, name) { return item.requires && item.requires !== "proxy" ? Object.assign(item, { needsName: name, needsState: "absent" }) : item; }
+(function (form) {
+  Object.keys(form.eventInfo).forEach(function (id) { needsPlugin(form.eventInfo[id], form.eventInfo[id].source); });
+  form.eventInfo.quests_plus_quest_done = mockAddonNeeds({ source: "QuestsPlus", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.", group: "Other", provides: "quests_plus_quest,quests_plus_reward" });
+  form.eventContexts.quests_plus_quest_done = "player";
+  form.eventCapabilities.quests_plus_quest_done = ["event_source"];
+  var names = { bedrock: "Geyser or Floodgate" };
+  Object.keys(form.eventInfo).forEach(function (id) { var info = form.eventInfo[id]; if (info.requires) names[info.requires] = info.source; });
+  ["player", "proxy"].forEach(function (scope) { form.conditionSchema[scope].leaves.forEach(function (leaf) { needsPlugin(leaf, names[leaf.requires] || leaf.requires); }); });
+  form.conditionSchema.player.leaves.push(mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" }));
+})(TRIGGER_FORM);
+function can(events, capability) { return events.some(function (event) { return (TRIGGER_FORM.eventCapabilities[event] || []).indexOf(capability) >= 0; }); }
+function proxyWide(e) {
+  return [].concat(e.on || []).some(function (event) { var context = TRIGGER_FORM.eventContexts[event]; return context === "proxy" || context === "scope" && e.scope === "proxy"; });
+}
+/** TriggerSchema.matches: whether a setting applies to these events. */
+function applies(when, e) {
+  return !when || when.split("&").every(function (condition) {
+    var at = condition.indexOf(":"), kind = condition.slice(0, at), what = condition.slice(at + 1);
+    return kind === "capability" ? can(e.on || [], what) : kind === "context" ? proxyWide(e) === (what === "proxy") : (e.on || []).indexOf(what) >= 0;
   });
-  var SPEC = {
-    from: ["From servers", "list", "The servers the player leaves. Empty: any server.", "Event details", "lobby, limbo"],
-    commands: ["Commands", "list", "The commands this trigger reacts to, without '/'. A name matches the command with any arguments; * matches anything. Empty: every command.", "Event details", "spawn, warp *"],
-    cancel: ["Stop it from happening", "boolean", "When the trigger runs, the command or the server move does not happen. Commands with signed arguments (such as /msg) cannot be stopped and still run.", "Event details"],
-    arguments: ["Pass the arguments", "boolean", "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.", "Event details"],
-    to: ["To servers", "list", "The servers the player enters. Empty: any server.", "Event details", "survival, minigames"],
-    every: ["Run interval", "text", "How often it runs, from 1 second to 7 days, such as 30s, 10m or 1d.", "Timing", "10m"],
-    start: ["First run", "select", "When the first run for a player comes.", "Timing"],
-    at: ["Times of day", "list", "One or more times of day, such as 09:00, 18:30.", "Timing", "09:00, 18:30"],
-    days: ["Days", "list", "The days it runs on: mon to sun, weekdays or weekend. Empty: every day.", "Timing", "mon, tue, wed"],
-    timezone: ["Time zone", "text", "An IANA name such as Asia/Ho_Chi_Minh. Empty: the time zone of the proxy's machine.", "Timing", "Asia/Ho_Chi_Minh"],
-    once: ["Run once per player", "boolean", "It runs a single time for each player and never again.", "Per-player limits"],
-    max_times: ["Maximum runs per player", "number", "How many times it may run for each player. Empty: no limit.", "Per-player limits", "3"],
-    cooldown: ["Cooldown", "text", "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.", "Per-player limits", "30m"],
-    "while-running": ["When it starts again", "select", "What happens when it starts again before it is over. Each player counts on their own.", "If it is still running"],
-    conditions: ["Player conditions", "condition-tree", "What must be true of the player for the actions to run.", "Only when"],
-    proxy_conditions: ["Proxy conditions", "condition-tree", "What must be true of the network for the actions to run, such as how many players are online.", "Only when"],
-    then: ["Triggers to start", "list", "The triggers to start once every action of this one has finished.", "After it runs", "after_login, give_reward"]
-  };
-  var OPTIONS = { start: [{ value: "", label: "Default: after one interval" }, { value: "after", label: "After one interval" }, { value: "join", label: "When the player joins" }],
-    "while-running": [{ value: "", label: "Default: both run" }, { value: "together", label: "Both run" }, { value: "skip", label: "The new one is left out" }, { value: "restart", label: "It starts over" }, { value: "queue", label: "The new one waits its turn" }] };
-  var GROUP_HELP = {
-    "Event details": "What the chosen event is about: the servers, the commands or the answers it is limited to.",
-    "Per-player limits": "Keep it from running too often for the same player.",
-    "If it is still running": "What happens when it starts again before it is over.",
-    "Timing": "How often it runs, or at which times.",
-    "Only when": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
-    "After it runs": "Other triggers to start once this trigger's actions have finished."
-  };
-  // as the plugin's TriggerFieldRegistry says it, so the page decides what applies to which event
-  var WHEN = { from: "capability:server_switch", to: "capability:server_switch", commands: "capability:command", cancel: "capability:command", arguments: "capability:command",
-    every: "capability:interval", start: "capability:interval&context:player", at: "capability:schedule", days: "capability:schedule", timezone: "capability:schedule" };
-  var ORDER = ["Event details", "Timing", "Per-player limits", "If it is still running", "Only when", "After it runs"];
-  var fieldSpecs = Object.keys(SPEC).filter(function (k) { return shown.indexOf(k) >= 0; }).map(function (k) {
-    var v = SPEC[k];
-    return { key: k, label: v[0], kind: v[1], placeholder: v[4] || "", help: v[2], group: v[3], groupHelp: GROUP_HELP[v[3]],
-      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Event details" ? "event" : "settings"), advanced: ["Only when", "Per-player limits", "If it is still running"].indexOf(v[3]) >= 0, required: k === "every" || k === "at" || (k === "conditions" && events.indexOf("conditions_met") >= 0), when: WHEN[k] || "", options: OPTIONS[k] || [] };
-  }).sort(function (x, y) { return ORDER.indexOf(x.group) - ORDER.indexOf(y.group); });
-  return {
-    fieldSpecs: fieldSpecs,
-    scopeWhen: "capability:scope",
-    conditionSchema: {
-      player: { groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 1000, maxValues: 1000, maxTextLength: 1000 }, leaves: [
-        { id: "first_join", kind: "boolean", default: true, help: "", label: "is joining for the first time", negLabel: "is not joining for the first time" },
-        { id: "server", kind: "text_or_list", default: "", help: "Server name", label: "is on server", negLabel: "is not on server", suggest: "servers" },
-        { id: "permission", kind: "text_or_list", default: "", help: "Permission node", label: "has permission", negLabel: "does not have permission" },
-        { id: "auth_method", kind: "text_or_list", default: "", help: "how VeloAuth authenticated the player", label: "logged in with", negLabel: "did not log in with", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
-        { id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" },
-        { id: "username", kind: "text_or_list", default: "", help: "A pattern (regular expression) for the player's name", label: "name matches", negLabel: "name does not match" },
-        mockAddonNeeds({ id: "quests_plus_has_quest", kind: "text_or_list", default: "", help: "a quest the player has started (one id or a list)", label: "has the quest", negLabel: "does not have the quest" })], subject: "the player" },
-      proxy: { subject: "", groups: ["all", "any", "not"], groupInfo: { all: { label: "All of these", help: "Every condition inside must be true." }, any: { label: "Any of these", help: "At least one condition inside must be true." }, not: { label: "Not all of these", help: "True unless every condition inside is true. With one condition inside: that condition must be false." } }, maxDepth: 4, limits: { maxNodes: 1000, maxValues: 1000, maxTextLength: 1000 }, leaves: [{ id: "online_players", kind: "count_or_range", default: 1, help: "", label: "online players are", negLabel: "online players are not" }] }
-    },
-    eventCapabilities: { join: ["event_source", "shared_join_moment"], first_join: ["event_source", "shared_join_moment"], interval: ["scope", "interval"], server_switch: ["server_switch", "event_source"], schedule: ["schedule", "event_source"], conditions_met: ["standalone", "needs_conditions", "event_source"], server_stopped: ["event_source"], command: ["command", "event_source"], resource_pack: ["resource_pack", "event_source"], chain: ["chain_target"], quests_plus_quest_done: ["event_source"] },
-    eventContexts: { join: "player", first_join: "player", server_switch: "player", disconnect: "player", veloauth_auth_success: "player", online_mode_auth_success: "player", external_auth_success: "player", kicked: "player", server_stopped: "player", command: "player", resource_pack: "player", locale_change: "player", server_registered: "proxy", server_unregistered: "proxy", interval: "scope", schedule: "proxy", conditions_met: "player", chain: "player", quests_plus_quest_done: "player" },
-    eventInfo: {
-      join: { source: "Velocity proxy", label: "A player joins", description: "Every time a player connects to the network.", group: "Joining and leaving" },
-      first_join: { source: "Velocity proxy", label: "A player joins for the first time", description: "Only the first time a player ever connects.", group: "Joining and leaving" },
-      server_switch: { source: "Velocity proxy", label: "A player changes server", description: "When a player moves to another backend server.", group: "While playing" },
-      disconnect: { source: "Velocity proxy", label: "A player leaves", description: "When a player disconnects from the network.", group: "Joining and leaving" },
-      veloauth_auth_success: { label: "A player logs in with VeloAuth", description: "After a successful VeloAuth login, once the player can play. Needs VeloAuth.", group: "Logins", source: "VeloAuth", note: "Needs VeloAuth.", requires: "veloauth", needsName: "VeloAuth", needsState: "absent" },
-      online_mode_auth_success: { label: "A player is verified by Mojang", description: "When the proxy runs in online mode and Mojang has verified the player's account, as the player joins.", group: "Joining and leaving", source: "Velocity proxy" },
-      external_auth_success: { label: "A login plugin reports a login", description: "When any other login plugin runs the console command /velocityconduit auth after a login.", group: "Logins", source: "Other login plugins" },
-      kicked: { source: "Velocity proxy", label: "A server kicks a player", description: "When a backend server kicks a player or refuses them. Velocity may then send them to another server or disconnect them. %kicked_from% names the server, %kick_reason% is its message as plain text.", group: "While playing", provides: "kicked_from,kick_reason" },
-      server_stopped: { source: "Velocity proxy", label: "A player's server stops", description: "When the server a player is on stops or crashes; not when it kicks them. The first 'connect' action says where they go instead of being disconnected, and the actions run once they are there. Without one, Velocity decides. %stopped_server% names the server that stopped; the 'server' condition still sees it.", group: "While playing", provides: "stopped_server" },
-      command: { source: "Velocity proxy", label: "A player runs a command", description: "When a player types a command, before it runs. With 'cancel: true' the trigger can stop it.", group: "While playing", provides: "command,command_args" },
-      resource_pack: { source: "Velocity proxy", label: "A player answers a resource pack", description: "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.", group: "While playing", provides: "pack_status" },
-      locale_change: { source: "Velocity proxy", label: "A player changes language", description: "When a player switches their client to another language while online. %player_locale% is the new one, %previous_locale% the old one.", group: "While playing", provides: "previous_locale" },
-      server_registered: { source: "Velocity proxy", label: "A server is added", description: "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
-      server_unregistered: { source: "Velocity proxy", label: "A server is removed", description: "When a backend server is removed from the proxy. Runs once for the whole proxy; %server% names it.", group: "The network", provides: "server" },
-      interval: { source: "Velocity proxy", label: "Repeatedly", description: "Again and again after a fixed time, for each player or once for the whole proxy.", group: "On a timer" },
-      schedule: { source: "Velocity proxy", label: "At set times", description: "At chosen times of day, optionally only on some days. Runs once for the whole proxy.", group: "On a timer" },
-      conditions_met: { source: "Velocity proxy", label: "Its conditions become true", description: "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.", group: "No event of its own" },
-      chain: { source: "Velocity proxy", label: "Only when another trigger starts it", description: "Never fires by itself; another trigger starts it.", group: "Started by another trigger" },
-      quests_plus_quest_done: mockAddonNeeds({ source: "QuestsPlus", label: "A quest is finished", description: "When a player hands in a quest. %quests_plus_quest% is the quest's id.", group: "Other", provides: "quests_plus_quest,quests_plus_reward" })
-    },
-    name: name, events: events, scope: e.scope || null, proxyWide: forProxy, options: TRIGGER_EVENTS,
+}
+var TRIGGER_VALUES = TRIGGER_FORM.fieldSpecs.map(function (spec) { return spec.key; }).concat("scope", "on_failure", "on_error");
+function triggerForm(name, e) {
+  var events = (e.on || []).slice(), values = {}, shown = ["on_failure", "on_error"], hidden = [];
+  TRIGGER_VALUES.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(e, key)) values[key] = e[key]; });
+  TRIGGER_FORM.fieldSpecs.concat({ key: "scope", when: TRIGGER_FORM.scopeWhen }).forEach(function (spec) { (applies(spec.when, e) ? shown : hidden).push(spec.key); });
+  return Object.assign({}, TRIGGER_FORM, {
+    fieldSpecs: TRIGGER_FORM.fieldSpecs.map(function (spec) {
+      return Object.assign({}, spec, { required: spec.required || /conditions$/.test(spec.key) && can(events, "needs_conditions") });
+    }),
+    name: name, events: events, scope: e.scope || null, proxyWide: proxyWide(e), options: TRIGGER_EVENTS,
     shownFields: shown, hiddenFields: hidden, values: values, actionSlots: ACTION_SLOTS, dedicatedFields: ["on", "scope", "enabled", "actions", "on_failure", "on_error"]
-  };
+  });
 }
 
 function send(res, status, body, headers) {
@@ -1148,6 +1076,8 @@ function api(req, res, url, session, body) {
       else if (match === "FAIL") lines.push(traceLine(0, "FAIL", "preview.dry.eventNoMatch", { event: assumed, list: on.join(", ") }, "event: '" + assumed + "' does not match on: " + on.join(", ")));
       else if (match === "UNDETERMINED") lines.push(traceLine(0, "UNDETERMINED", "preview.dry.eventMissing", {}, "event: (not supplied) -> whether this trigger fires is undetermined"));
       else lines.push(traceLine(0, "NOT_SIMULATED", "preview.dry.eventChain", {}, "event: 'chain' is not an event-start -> NOT_SIMULATED"));
+      var waits = { command: "commands", command_done: "commands", chat: "words", plugin_message: "channel", cookie: "cookie" }[assumed], what = waits && [].concat(e[waits] || []).join(", ");
+      if (match === "PASS" && what) lines.push(traceLine(0, "INFO", "preview.dry.only." + assumed, { list: what }, "only for: " + what));
       if (match !== "FAIL") traceBody(lines, 0, name, e, match === "PASS", [name], body);
     }
     return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: match, lines: lines,
@@ -1391,12 +1321,10 @@ function api(req, res, url, session, body) {
       if (!Array.isArray(body.events) || !body.events.length) return send(res, 400, { message: "A trigger needs at least one event." });
       e.on = body.events;
       e.type = e.on.join(", ");
-      if (body.scope && e.on.indexOf("interval") >= 0) e.scope = body.scope; else delete e.scope;
+      if (body.scope && can(e.on, "scope")) e.scope = body.scope; else delete e.scope;
     } else if (body.op === "field") {
       var key = body.field;
-      var editable = ["scope", "from", "to", "once", "max_times", "cooldown", "while-running", "every", "start", "at",
-        "days", "timezone", "conditions", "proxy_conditions", "then", "on_failure", "on_error", "commands", "cancel", "arguments"];
-      if (editable.indexOf(key) < 0) return send(res, 400, { message: "Unknown trigger field '" + key + "'." });
+      if (TRIGGER_VALUES.indexOf(key) < 0) return send(res, 400, { message: "Unknown trigger field '" + key + "'." });
       if (body.clear === true) delete e[key];
       else {
         if (key === "every" && (typeof body.value !== "string" || !/^\d+(?:ms|s|m|h|d)$/.test(body.value))) {

@@ -383,6 +383,9 @@ wiki:
     actions:
       title: "Actions in depth"
       summary: "Who gets an action, conditions, branches, repeats, commands on a server."
+    triggers:
+      title: "Triggers in depth"
+      summary: "Coming in, the server list, the chat, servers that go and come, days, conditions that compare."
 
 configs:
   field:
@@ -1739,6 +1742,11 @@ diag:
     badChannel: "'{channel}' is not a channel: write two parts with a colon between them, in lower case, such as myplugin:main"
     badAddress: "'{address}' is not an address: write a host and a port, such as 10.0.0.5:25566"
     needsServer: "this runs for no player in particular, so '{type}' needs 'server': on which server?"
+    typeOnlyWithoutPlayer: "the action '{type}' only works in a trigger that runs for the whole proxy"
+    motdEmpty: "a 'motd' action needs at least one of 'text', 'players', 'max', 'hover' and 'version'"
+    motdPlayers: "'players' is a number, a number with a + in front (+5: five more than there are) or hidden, not '{value}'"
+    motdMax: "'max' is a number, or a number with a + in front (+1: one more than the players shown), not '{value}'"
+    motdLines: "the server list shows two lines; this text has {count}, and the rest is not seen"
   animation:
     needsText: "an animation needs a 'text' that moves, or 'frames' drawn by hand"
     noEffect: "changes nothing in this animation: {keys}"
@@ -1882,7 +1890,7 @@ diag:
     onceMaxTimesCannotCombined: "'once' and 'max_times' cannot be combined ('once: true' already means 'max_times: 1')"
     fieldMaxTimesWholeNumber: "field 'max_times' must be a whole number from 1 to {maxTimesLimit} (got '{rawMax}')"
     thenNameTriggerListTrigger: "'then' must be the name of a trigger or a list of trigger names (letters, digits, '_' or '-'), got '{item}'"
-    scopeOnlyAppliesIntervalTriggers: "'scope' only applies to interval triggers; it is ignored for this trigger"
+    scopeOnlyAppliesIntervalTriggers: "'scope' only applies to 'interval' and 'conditions_met' triggers; it is ignored for this trigger"
     invalidScopeValidValuesPlayer: "invalid 'scope' '{raw}' (valid values: player, proxy)"
     scheduleTriggerAlwaysRunsProxy: "a schedule trigger always runs for the proxy; remove 'scope: player'"
     triggerRunsProxyListensExactly: "a trigger that runs for the proxy listens to exactly one thing (schedule, or interval with scope: proxy), not to {ids}"
@@ -1899,7 +1907,7 @@ diag:
     invalidDayDaysValidMon: "invalid day '{item}' in 'days' (valid: mon, tue, wed, thu, fri, sat, sun, the full English names, weekdays, weekend)"
     timezoneTimeZoneIdSuch: "'timezone' must be a time zone id such as Asia/Ho_Chi_Minh or UTC"
     unknownTimeZoneUseId: "unknown time zone '{text}' (use an id such as Asia/Ho_Chi_Minh, Europe/Berlin or UTC)"
-    eventNeedsConditions: "a '{event}' trigger needs 'conditions', at least one: it runs when they become true (for example conditions: [{server: lobby}])"
+    eventNeedsConditions: "a '{event}' trigger needs '{field}', at least one: it runs when they become true (for example conditions: [{server: lobby}], or proxy_conditions: [{online_players: {min: 50}}] with scope: proxy)"
     chanceDrawnEverySecond: "'chance' is drawn again every second in a '{event}' trigger, so it will come true sooner or later; leave it out, or use it in a trigger with another event"
     everyOnlyAppliesIntervalTriggers: "'every' only applies to interval triggers; it is ignored for this trigger"
     intervalTriggerNeedsEveryHow: "an 'interval' trigger needs 'every', how often it runs (for example every: 10m)"
@@ -1930,6 +1938,16 @@ diag:
     valueFromOtherEvent: "%{value}% is only filled for triggers on: {event}; none of this trigger's events fills it, so it stays empty"
     cancelOnlyCancellable: "'cancel' only applies to a trigger with on: command or on: server_connect; it is ignored here"
     commandCallsNothing: "starts trigger '{target}', which {reason}, so nothing happens there"
+    datesNeverCome: "'dates: {dates}' lies in the past, or never falls on one of the 'days': this trigger will not run again"
+    dateFormat: "'{value}' is no date: write 12-25 (every year), 2026-12-25 (once), 15 or last (every month), or a span like \"12-24 - 12-26\""
+    fieldOnlyFor: "'{field}' only applies to triggers with on: {event}; it is ignored here"
+    badWord: "each of 'words' is a text of at most 256 characters, not '{value}'"
+    needsChannel: "a plugin_message trigger needs 'channel', the channel the other plugin sends on (for example myplugin:events)"
+    needsCookie: "a cookie trigger needs 'cookie', the name of the cookie to ask for (for example mynetwork:origin)"
+    motdOnlyInList: "the action 'motd' only works in a trigger with on: server_list"
+    listNeedsMotd: "a server_list trigger answers with a 'motd' action; without one it does nothing"
+    onlyMotdInList: "only 'motd' does something in a server_list trigger; these actions are not run: {types}"
+    notYetIn: "on 'login' the player's game cannot show or do anything yet, so these actions are left out: {types}. Put them into a trigger with on: join, or after a delay"
   triggerEditor:
     storedContainConditionShapeBuilder: "the stored '{field}' contain a condition or shape the builder cannot represent (an unknown condition, a condition of the other scope, or a malformed node), so it is kept as written; edit it in the YAML, or clear it first"
     scopePlayerProxyGot: "'scope' must be 'player' or 'proxy', got '{requestedScope}'"
@@ -2330,6 +2348,14 @@ diag:
     serverOnlineFormat: "server_online must be a server name, optionally with a comparison (\"lobby >= 5\"), not '{value}'"
     needsTexts: "{name} needs one text or a list of texts, not '{value}'"
     lastSeenFormat: "last_seen must be a comparison with a duration, such as \"> 7d\" or \"< 1h\" (> >= < <=), not '{value}'"
+    compareFormat: "compare needs two values with one of = != > >= < <= or contains between them, such as \"%proxy_total_players% >= 50\", not '{value}'"
+    compareFixed: "compare has no placeholder in it, so '{value}' is always the same"
+    compareUnknown: "there is no placeholder %{name}%; did you mean %{near}%?"
+    compareNeedsPlayer: "%{name}% is about a player, and this trigger runs without one"
+    pingFormat: "ping must be a comparison with a number of milliseconds, such as \"< 150\" (> >= < <=), not '{value}'"
+    spanFormat: "{name} must be a comparison with a duration, such as \"> 10m\" or \"< 2h\" (> >= < <=), not '{value}'"
+    dateFormat: "'{value}' is not a day: write 12-25 (every year), 2026-12-25 (once), 15 or last (every month), or from one to another with spaces around the dash, 12-24 - 12-26"
+    needsTrueFalse: "{name} must be true or false, not '{value}'"
   argument:
     choiceEmpty: "name the words that can be chosen, such as choice(day,night)"
     takesNothing: "nothing stands in brackets after {type}"
@@ -2616,6 +2642,16 @@ ui:
     reply: "Answer a message"
     toggle: "On/off"
     block: "Block a command"
+    login: "Wants to come in"
+    first_server: "First server"
+    transferred: "From another network"
+    cookie: "Cookie read"
+    command_done: "Command done"
+    chat: "Chat message"
+    plugin_message: "Plugin message"
+    server_started: "Server up"
+    server_down: "Server down"
+    server_list: "Server list"
   fieldName:
     type: "Type"
     command: "Command"
@@ -2725,6 +2761,9 @@ ui:
     format: "Sent as"
     address: "Address"
     weight: "Weight"
+    hover: "Under the mouse"
+    max: "Out of"
+    version: "Instead of the number"
   renderDetail:
     hotEnableDisableSaves: "Enable/Disable: saves immediately with validation, backup and reload. With console or backend actions, it is confirmed in the console first."
     enabled: "Enabled"
@@ -3413,6 +3452,10 @@ ui:
     all: "Show all {count} steps"
     volume: "volume {value}"
     pitch: "pitch {value}"
+    list:
+      name: "Your network"
+      kept: "The two lines the proxy has in velocity.toml"
+      hover: "With the mouse over the number"
   actions:
     heading: "{label} ({count})"
     title: "Actions"
@@ -4239,7 +4282,7 @@ ui:
     noMatch: "No event matches."
     lockedNote: "{count} {count:event|events} cannot be combined with {events}."
     standalone: "It stands alone: no other event can be combined with it."
-    blankNote: "Runs for an online player each time the conditions under \"Only when\" become true. They are looked at about once a second."
+    blankNote: "Runs each time the conditions under \"Only when\" become true. They are looked at about once a second."
     showLocked: "Show them ({count})"
     hideLocked: "Hide them"
     remove: "Remove {event}"
@@ -4320,6 +4363,7 @@ ui:
       log: "log file console write record"
       server_command: "give eco tp console items money teleport backend diamond"
       plugin_message: "bungee channel bukkit tell plugin"
+      motd: "ping motd description server list players count"
   way:
     fold: "Fold this part"
     open: "Open this part"
@@ -4741,6 +4785,66 @@ preset:
     message:
       label: "Message"
       default: "<yellow>Welcome %player_name%, player number %global:players_ever%!"
+  server-list:
+    name: "Your line in the server list"
+    description: "What games show for your network in their server list, with another first line on days you choose."
+    first:
+      label: "First line"
+      default: "<gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient> <gray>1.8 - 1.21"
+    second:
+      label: "Second line"
+      default: "<white>%proxy_total_players% are playing right now"
+    days:
+      label: "On which days another first line?"
+      help: "12-25 is one day of every year, 12-24 - 12-26 goes from one to the other."
+    other:
+      label: "The first line on those days"
+      default: "<red><bold>My Network</bold> <gray>| <white>Merry Christmas!"
+  members-only:
+    name: "Closed, but not for everyone"
+    description: "Only players with a permission come in. The others read why, and the server list says so too."
+    permission:
+      label: "Who may come in?"
+    message:
+      label: "What the others read"
+      default: "<red>The network is not open yet. Come back on Friday!"
+    short:
+      label: "In the server list"
+      help: "Stands where the number of players would be. Keep it short."
+      default: "Opens on Friday"
+  first-server:
+    name: "New players begin elsewhere"
+    description: "Who comes for the first time begins on a server of your choice, such as a tutorial. All others go where they always do."
+    servers:
+      label: "Where do they begin?"
+      help: "More than one? Put a comma between them. The one with the fewest players is taken."
+  chat-answer:
+    name: "Answer a question in the chat"
+    description: "When a player writes certain words, they alone get the answer."
+    words:
+      label: "Which word?"
+      help: "A word or a few words in a row. Capitals do not matter; discord* also finds discords."
+    message:
+      label: "The answer"
+      default: "<aqua>Our Discord: <white>discord.example.com"
+    cooldown:
+      label: "Not again within"
+  server-watch:
+    name: "Know when a server goes down"
+    description: "Staff are told when a server stops answering, and when it is back."
+    permission:
+      label: "Permission of your staff"
+    t1: "<red>%server% does not answer any more."
+    t2: "%server% does not answer any more"
+    t3: "<green>%server% is back."
+  milestone:
+    name: "Celebrate a full house"
+    description: "Each time so many players are online at once, the whole network hears of it."
+    players:
+      label: "How many players?"
+    message:
+      label: "Message"
+      default: "<gold>%proxy_total_players% players at once. Thank you!"
 
 # The examples of the animation creator: their names (name), what their lines say (t1, t2, t3) and what a countdown shows
 # when it is over (end). Players see these, so they are MiniMessage, as in any action.
@@ -5211,6 +5315,12 @@ preview:
       already: "its conditions hold already: goes on at once"
     commandServer: "server_command '{command}' on {server} (NOT_SIMULATED)"
     theirServer: "the player's server"
+    only:
+      command: "only for these commands: {list}"
+      command_done: "only after these commands: {list}"
+      chat: "only when the message has one of these in it: {list}"
+      plugin_message: "only on the channel {list}"
+      cookie: "only when the player's game has the cookie {list}"
   fact:
     PLAYER_NAME: "the player's name"
     SERVER: "the server"
@@ -5228,6 +5338,12 @@ preview:
     SERVER_PLAYERS: "who is on a server"
     LAST_SEEN: "when the player was last seen"
     PLUGIN: "what another plugin answers"
+    VALUES: "what the values in the text are"
+    VISIT: "since when they are online"
+    PLAYTIME: "how long they have played"
+    CONNECTION: "how they are connected"
+    GLOBALS: "the network's variables"
+    OTHERS: "who else is online"
   diff:
     none: "(no changes)"
     more: "... and {count} more {count:change|changes}; {summary}"
@@ -5296,6 +5412,7 @@ runtime:
       retry: "{reason} (called by '{caller}'); trying again in {delay}"
       running: "the last run was not over yet (while-running: skip)"
       servers: "the move {from} → {to} does not match from / to"
+      neverIn: "the player was gone before they were on a server"
     stopped:
       limit: "{limit} reached (called by '{caller}'); the rest of this branch did not run"
       outOfStack: "the chain ran out of stack here; lower chain.max-depth or chain.max-runs"
@@ -5338,6 +5455,8 @@ runtime:
     tooLong: "a command for a server can be at most {max} bytes long"
     tooMany: "too many commands are waiting for '{server}'"
     oldProxy: "server_command needs Velocity 3.4.0 or newer"
+  motd:
+    onlyInList: "'motd' only works in a trigger with on: server_list"
 log:
   show:
     failed: "A step of a preview could not be shown"

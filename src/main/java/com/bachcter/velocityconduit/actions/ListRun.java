@@ -213,6 +213,10 @@ public final class ListRun {
          }
       }
 
+      if (!step.isDelay() && NotYetIn.leavesOut(step, at.context)) {
+         return After.GO_ON;
+      }
+
       if (step.isDelay()) {
          return ends && !this.isAwaited() ? After.END : this.pause(step.delayMillis());
       }

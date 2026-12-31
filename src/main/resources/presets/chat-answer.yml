@@ -1,0 +1,28 @@
+preset:
+  format: 1
+  name: Answer a question in the chat
+  description: When a player writes certain words, they alone get the answer.
+  inputs:
+    words:
+      type: text
+      label: Which word?
+      help: A word or a few words in a row. Capitals do not matter; discord* also finds discords.
+      default: discord
+    message:
+      type: text
+      label: The answer
+      default: "<aqua>Our Discord: <white>discord.example.com"
+    cooldown:
+      type: duration
+      label: Not again within
+      default: 1m
+
+triggers:
+  chat-answer:
+    on: chat
+    words:
+      - ${words}
+    cooldown: ${cooldown}
+    actions:
+      - type: message
+        message: ${message}

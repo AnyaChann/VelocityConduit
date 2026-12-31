@@ -787,3 +787,40 @@ commands:
           - open-menu
           - "%player_name%"
 ```
+
+## Điều mà mạng khác, một plugin hay một lệnh để lại
+
+Phía bên kia của ví dụ trên. [cookie](trigger-events#cookie) đọc lời nhắn khi có người vào, còn [transferred](trigger-events#transferred) chào những ai đến từ một địa chỉ khác. [plugin_message](trigger-events#plugin-message) nghe một plugin trên server, và [command_done](trigger-events#command-done) chạy sau một lệnh, ở đây là khi một server đã lo việc đó.
+
+```yaml
+triggers:
+  back-where-they-were:
+    on: cookie
+    cookie: "mynetwork:origin"
+    conditions:
+      - compare: "%cookie_value% = survival"
+    actions:
+      - type: connect
+        server: survival
+  from-afar:
+    on: transferred
+    actions:
+      - type: message
+        message: "<green>Chào mừng bạn đến đây, %player_name%!"
+  arena-won:
+    on: plugin_message
+    channel: "myplugin:events"
+    conditions:
+      - compare: "%plugin_data_1% = arena_won"
+    actions:
+      - type: broadcast
+        message: "<gold>%player_name% đã thắng ở %plugin_data_2%!"
+  after-the-vote:
+    on: command_done
+    commands: [vote]
+    conditions:
+      - compare: "%command_result% = server"
+    actions:
+      - type: message
+        message: "<gray>Cảm ơn bạn đã ủng hộ!"
+```

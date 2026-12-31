@@ -39,7 +39,7 @@ public final class PluginMessageAction implements OutcomeAction {
    }
 
    /** The channel as the game writes it: {@code name:path}, or an old name without a colon. Throws IllegalArgumentException. */
-   static ChannelIdentifier channel(String name) {
+   public static ChannelIdentifier channel(String name) {
       return name.indexOf(':') >= 0 ? MinecraftChannelIdentifier.from(name) : new LegacyChannelIdentifier(name);
    }
 

@@ -394,7 +394,7 @@ public class M38bPresetCheck {
    private static void bundled() throws Exception {
       Env env = new Env(null, null);
       List<PresetService.Preset> english = env.presets.list("en");
-      check(english.size() == 36 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 36 presets");
+      check(english.size() == 42 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 42 presets");
       for (String language : List.of("en", "vi")) {
          for (PresetService.Preset preset : env.presets.list(language)) {
             PresetService.Result result = env.presets.preview(ADMIN, use(preset, preset.base(), Map.of()));
@@ -412,7 +412,7 @@ public class M38bPresetCheck {
       for (PresetService.Preset preset : english) if (preset.name().equals(vietnamese.get(preset.id()).name())) same++;
       check(same == 0, "each has a Vietnamese name");
       check(vietnamese.get("journey").file().parts().toString().contains("Chào mừng tới ${network}") && vietnamese.get("first-join").file().input("message").fallback().startsWith("Chúc"), "the texts that players read are translated too");
-      check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("server-gift", "journey", "visit-reward", "started")), "the ones that use the console are marked");
+      check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("server-gift", "members-only", "journey", "visit-reward", "started")), "the ones that use the console are marked");
       PresetService.Preset rank = env.presets.find("rank-up", false, "en");
       check(rank.needs().size() == 1 && rank.needs().get(0).id().equals("luckperms") && !rank.needs().get(0).present(), "a preset for a plugin that is not here is listed and says so");
       Set<String> known = Set.of("luckperms", "bedrock", "maintenance", "libertybans", "nuvotifier");

@@ -38,7 +38,7 @@ public final class M16cCheck {
 
    private static void registry() {
       PlaceholderRegistry builtIn = PlaceholderRegistry.builtIn();
-      check(List.copyOf(builtIn.names()).equals(List.of("player_name", "player_id", "player_ping", "proxy_total_players", "server_name", "server_online_players", "var", "global", "time", "date", "datetime", "random", "player_locale", "run_count", "proxy_uptime")), "the six built-ins, M17F's var, time, date, datetime, random, player_locale, run_count and proxy_uptime, and M43d's global, in order");
+      check(List.copyOf(builtIn.names()).equals(List.of("player_name", "player_id", "player_ping", "proxy_total_players", "server_name", "server_online_players", "var", "global", "time", "date", "datetime", "random", "player_locale", "run_count", "online_for", "playtime", "proxy_uptime")), "the six built-ins, M17F's var, time, date, datetime, random, player_locale, run_count and proxy_uptime, M43d's global, and M43e's online_for and playtime, in order");
       check(!builtIn.needsPlayer("proxy_total_players") && !builtIn.needsPlayer("time") && !builtIn.needsPlayer("random") && builtIn.needsPlayer("player_name") && builtIn.needsPlayer("player_locale") && !builtIn.needsPlayer("nope"), "proxy_total_players and M17F's clock and random placeholders work without a player");
       check(builtIn.all().stream().allMatch(e -> e.requires().isEmpty() && !e.description().isEmpty()), "built-ins need no integration and have a description");
 
@@ -98,7 +98,7 @@ public final class M16cCheck {
       check(set.conditions().find(ConditionRegistry.Scope.PLAYER, "ajqueue_queued").requires().equals("ajqueue") && set.conditions().find(ConditionRegistry.Scope.PLAYER, "vanished").requires().equals("vanish"),
          "M38c's ajqueue_queued and vanished name their integration");
       check(set.conditions().leaves(ConditionRegistry.Scope.PLAYER).stream().filter(l -> !l.id().equals("server_up") && !l.id().startsWith("luckperms_") && !l.id().startsWith("bedrock") && !l.id().startsWith("maintenance") && !l.id().equals("ajqueue_queued") && !l.id().equals("vanished")).allMatch(l -> l.requires().isEmpty()), "the other conditions need nothing");
-      check(set.placeholders().names().size() == 15 + 9 + 2, "a built-in set carries the six placeholders, M17F's eight, M43d's global, M33's nine (LuckPerms four, Bedrock three, Maintenance two) and ajQueue's two");
+      check(set.placeholders().names().size() == 17 + 9 + 2, "a built-in set carries the six placeholders, M17F's eight, M43d's global, M43e's two, M33's nine (LuckPerms four, Bedrock three, Maintenance two) and ajQueue's two");
    }
 
    private static final class Fake implements Integration {

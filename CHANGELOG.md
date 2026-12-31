@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.15.0 — Triggers that listen (Release, 2027-01-01)
+
+M43, the second part. A trigger can now stand at the door, write your line in the server list, react to words in the chat and
+notice a server that comes back. A condition can compare any value. Every file of 1.14 works as before, word for word. Still
+an open beta.
+
+**Events**
+- `login` turns somebody away before they are in, with your reason. `first_server` chooses where a visit begins, past a server
+  that is down.
+- `server_list` writes your line in the game's server list with the new action `motd`: its text, its numbers and what stands
+  over them, by the day or by how many are playing. It is made once a second at most, so a busy list costs nothing.
+- `chat` listens for words. It never changes or stops a message. `command_done` runs when a command is over.
+- `server_started` tells you that a server answers again.
+- `plugin_message` hears a plugin on one of your servers; `transferred` and `cookie` hear another network.
+- `conditions_met` can look at the whole network with `scope: proxy`, and a `schedule` can have `dates`.
+
+**Conditions**
+- `compare` compares any value, those of integrations too: `"%player_ping% > 200"`.
+- `online_for`, `playtime`, `ping`, `hostname` and `online_mode` ask about a player, `date`, `server_up`, `online` and `global`
+  about the day and the network. Playtime counts from this version on.
+
+**In Weditor**
+- The preview shows your line in the server list while you write it.
+- **Try it** can imagine the new events too, and says what a trigger waits for.
+
+**Also**
+- Six new presets, among them *Closed, but not for everyone*, *Your line in the server list* and *Know when a server goes
+  down*, and a new Wiki page: *Triggers in depth*.
+
 ## 1.14.0 — Commands that decide (Release, 2027-01-01)
 
 M43, the first part. A command or a trigger can now choose, repeat, wait, and act for others, and it can run a command on one

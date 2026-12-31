@@ -470,7 +470,7 @@ button.trigger-condition-join:focus-visible { outline: 2px solid var(--accent); 
   .trigger-condition-subject { line-height: inherit; }
   .trigger-condition-join.is-first:empty { display: none; }
   .trigger-condition-node-head > .select-control, .trigger-condition-node-head > .trigger-condition-value-wrap, .trigger-condition-group { flex: 1 1 100%; max-width: none; }
-  .trigger-condition-node-head > .select-control:first-child { flex-basis: calc(100% - 40px); }
+  .trigger-condition-node-head > .select-control:first-child { flex-basis: 0; margin-right: 34px; } /* beside its word, and clear of the button that removes it */
   .trigger-condition-node-head > .trigger-condition-remove, .trigger-condition-group-head > .trigger-condition-remove { position: absolute; top: 4px; right: 4px; margin: 0; }
   .trigger-condition-group-head { padding-right: 34px; }
   .trigger-condition-group { padding-left: 8px; }

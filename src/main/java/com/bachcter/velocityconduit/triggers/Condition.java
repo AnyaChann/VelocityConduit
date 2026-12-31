@@ -8,6 +8,9 @@ public interface Condition {
    /** A trigger without conditions always passes. */
    Condition ALWAYS = context -> true;
 
+   /** What one says that only knows that it failed. */
+   String UNSAID = "conditions";
+
    boolean test(ConditionContext context);
 
    /**
@@ -19,7 +22,7 @@ public interface Condition {
     * failed and answers {@code "conditions"}.
     */
    default String failure(ConditionContext context) {
-      return this.test(context) ? null : "conditions";
+      return this.test(context) ? null : UNSAID;
    }
 
    /**
@@ -64,7 +67,9 @@ public interface Condition {
 
          @Override
          public String failure(ConditionContext context) {
-            return check.test(context) ? null : label;
+            String why = check.failure(context);
+            // M43e: one that compares two values says what they were
+            return why == null ? null : why.equals(UNSAID) ? label : label + " (" + (why.length() > 60 ? why.substring(0, 59) + "…" : why) + ")";
          }
       };
    }

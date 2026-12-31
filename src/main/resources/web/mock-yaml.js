@@ -6,7 +6,7 @@
 
 var branches = require("./mock-branches.js");
 var LISTS = ["aliases"];
-var TRIGGER_KEYS = ["from", "to", "every", "start", "scope", "at", "days", "timezone", "commands", "cancel", "arguments", "pack_status", "external",
+var TRIGGER_KEYS = ["from", "to", "every", "start", "scope", "at", "days", "dates", "timezone", "words", "channel", "cookie", "commands", "cancel", "arguments", "pack_status", "external",
   "cooldown", "once", "max_times", "while-running", "conditions", "proxy_conditions"];
 
 function filled(value) { return !(value === undefined || value === null || value === "" || value === false || (Array.isArray(value) && !value.length)); }

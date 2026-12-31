@@ -98,6 +98,7 @@ Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện tri
 - [Làm thế nào để…?](how-do-i): những việc hằng ngày, mỗi việc kèm mẫu làm được việc đó.
 - [Lệnh: đi sâu hơn](commands): đối số, nhiều cách gõ cho một lệnh, lệnh con, hỏi lại trước khi chạy.
 - [Hành động: đi sâu hơn](actions): ai nhận một hành động, điều kiện, rẽ nhánh, lặp lại, lệnh trên một server.
+- [Trigger: đi sâu hơn](triggers): từ chối người chơi, server đầu tiên, danh sách server, khung chat, server ngừng và trở lại.
 - [Các loại lệnh](command-types): mọi loại lệnh và các trường của chúng.
 - [Các loại hành động](action-types): mọi hành động, các trường và tác dụng của chúng.
 - [Sự kiện Trigger](trigger-events): mọi sự kiện khởi động, phạm vi và những giá trị mà sự kiện cung cấp.

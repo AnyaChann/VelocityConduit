@@ -97,9 +97,10 @@ function openSaved(made, enabled, schemas, facts) {
     var words = [savedWords(d, facts), onlyIf(d)].filter(Boolean).join(" ");
     return el("p", {}, [many ? el("strong", { class: "mono", text: named(d) }) : null, el("span", { text: words })]);
   }));
-  ui.body.appendChild(el("p", { class: "saved-see", text: t("ui.show.seeNow") }));
+  var showing = hasShow(first.events);
+  if (showing) ui.body.appendChild(el("p", { class: "saved-see", text: t("ui.show.seeNow") }));
   var done = el("button", { type: "button", class: "link", id: "saved-done", text: t("ui.saved.done"), onclick: ui.close });
-  var show = showButton("saved-show", "primary", function (event) { showMe(first.kind, first.name, event.currentTarget, ui.close); });
+  var show = showing && showButton("saved-show", "primary", function (event) { showMe(first.kind, first.name, event.currentTarget, ui.close); });
   ui.setFoot([el("button", { type: "button", class: "link", id: "saved-more", text: t("ui.saved.more"), onclick: function () {
     opened = true;
     ui.close();
@@ -107,8 +108,8 @@ function openSaved(made, enabled, schemas, facts) {
     navShowDefinitions(first.kind, first.name);
     state.revealSelection = true;
     loadList();
-  } }), done, show]);
-  show.focus();
+  } }), done].concat(show || []));
+  (show || done).focus();
 }
 
 // After Save from a preset: what lies behind shows the new definition, and the panel says what it does from now on.

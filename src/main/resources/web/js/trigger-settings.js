@@ -237,18 +237,29 @@ function conditionReader(schema) {
     }
     return { id: id, negated: false, value: value };
   }
+  // Whether a condition, or the first of a group, is a sentence of its own ("today is …"): it takes no "the player"
+  function alone(node) {
+    var row = asRow(node), inside = !row && node[Object.keys(node)[0]], leaf = row && triggerConditionLeaf(schema, row.id);
+    return row ? !!(leaf && leaf.alone) : Array.isArray(inside) && inside.length > 0 && alone(inside[0]);
+  }
+  var named = true; // who it is about has been said, and still goes for what follows
+  function who(node) {
+    var before = named;
+    named = !alone(node);
+    return named && !before ? tx(schema.subject || "") + " " : "";
+  }
   function sentence(list, joiner) {
     return joinedWords(list, function (node) {
-      var row = asRow(node);
+      var row = asRow(node), about = who(node);
       if (row) {
         var words = valueWords(row.id, row.value);
-        return leafPhrase(row.id, row.negated) + (words ? " " + words : "");
+        return about + leafPhrase(row.id, row.negated) + (words ? " " + words : "");
       }
       var type = Object.keys(node)[0];
       var children = Array.isArray(node[type]) ? node[type] : [];
-      if (type === "any") return "(" + sentence(children, t("ui.conditions.or")) + ")";
-      if (type === "not") return t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
-      return "(" + sentence(children, t("ui.flow.and")) + ")";
+      if (type === "any") return about + "(" + sentence(children, t("ui.conditions.or")) + ")";
+      if (type === "not") return about + t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
+      return about + "(" + sentence(children, t("ui.flow.and")) + ")";
     }, joiner);
   }
   // The root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows.
@@ -258,10 +269,11 @@ function conditionReader(schema) {
   }
   // The whole list with who it is about: "the player has permission x and is on server y".
   function words(tree) {
-    var level = rootLevel(tree), subject = tx(schema.subject || "");
-    return (subject ? subject + " " : "") + sentence(level.list, level.mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
+    var level = rootLevel(tree);
+    named = !schema.subject; // nobody was named yet
+    return sentence(level.list, level.mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
   }
-  return { leafPhrase: leafPhrase, hasBound: hasBound, asRow: asRow, rootLevel: rootLevel, words: words };
+  return { alone: alone, leafPhrase: leafPhrase, hasBound: hasBound, asRow: asRow, rootLevel: rootLevel, words: words };
 }
 
 // A raw condition list in words, or "" when it is empty or not in a shape the page can read.
@@ -522,7 +534,7 @@ function createTriggerConditionEditor(trigger, key) {
   function renderRow(row, list, index, path) {
     var at = path + index + "-";
     var head = el("div", { class: "trigger-condition-node-head" });
-    if (subject) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject }));
+    if (subject && !reader.alone(list[index])) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject }));
     function write() { list[index] = rowNode(row); root._conditionValue = tree; }
     // One select names the check and whether it must hold: "is on server" / "is not on server".
     var what = el("select", { id: partId(at, "kind"), class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });

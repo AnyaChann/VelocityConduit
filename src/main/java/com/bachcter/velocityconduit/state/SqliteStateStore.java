@@ -75,11 +75,11 @@ public final class SqliteStateStore extends AbstractStateStore {
    }
 
    /** One row; its JSON columns are only looked into when somebody needs them. */
-   private record Row(UUID id, long first, long last, String name, String runs, String vars) {
+   private record Row(UUID id, long first, long last, String name, String runs, String vars, long played) {
       PlayerState state() {
          return new PlayerState(this.first, this.last, this.name,
             this.runs == null ? Map.of() : StateJson.runs(JsonParser.parseString(this.runs).getAsJsonObject()),
-            this.vars == null ? Map.of() : StateJson.vars(JsonParser.parseString(this.vars)));
+            this.vars == null ? Map.of() : StateJson.vars(JsonParser.parseString(this.vars)), this.played);
       }
    }
 
@@ -91,8 +91,8 @@ public final class SqliteStateStore extends AbstractStateStore {
       T ask() throws SQLException;
    }
 
-   private static final String SELECT = "SELECT id, first, last, name, runs, vars FROM players WHERE id = ?";
-   private static final String SELECT_PAGE = "SELECT id, first, last, name, runs, vars FROM players WHERE id >= ? ORDER BY id LIMIT " + PAGE;
+   private static final String SELECT = "SELECT id, first, last, name, runs, vars, played FROM players WHERE id = ?";
+   private static final String SELECT_PAGE = "SELECT id, first, last, name, runs, vars, played FROM players WHERE id >= ? ORDER BY id LIMIT " + PAGE;
    private static final String SELECT_NAME = "SELECT id, last FROM players WHERE name = ?";
    private static final String SELECT_NAMES = "SELECT name FROM players WHERE name >= ?1 AND name < ?2 ORDER BY name LIMIT ?3";
    private static final String DELETE = "DELETE FROM players WHERE id = ?";
@@ -100,8 +100,8 @@ public final class SqliteStateStore extends AbstractStateStore {
    private static final String SELECT_NOTE_NAMES = "SELECT name FROM notes WHERE substr(name, 1, length(?1)) = ?1 ORDER BY name";
    private static final String DELETE_NOTE = "DELETE FROM notes WHERE name = ?";
    private static final String UPSERT_NOTE = "INSERT INTO notes(name, text) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET text = excluded.text";
-   private static final String UPSERT = "INSERT INTO players(id, first, last, name, runs, vars) VALUES(?, ?, ?, ?, ?, ?)"
-      + " ON CONFLICT(id) DO UPDATE SET first = excluded.first, last = excluded.last, name = excluded.name, runs = excluded.runs, vars = excluded.vars";
+   private static final String UPSERT = "INSERT INTO players(id, first, last, name, runs, vars, played) VALUES(?, ?, ?, ?, ?, ?, ?)"
+      + " ON CONFLICT(id) DO UPDATE SET first = excluded.first, last = excluded.last, name = excluded.name, runs = excluded.runs, vars = excluded.vars, played = excluded.played";
 
    private final Path file;
    private final Path json;
@@ -244,6 +244,11 @@ public final class SqliteStateStore extends AbstractStateStore {
          }
 
          this.execute("CREATE TABLE IF NOT EXISTS notes(name TEXT PRIMARY KEY, text TEXT NOT NULL)");
+         if (this.number("SELECT count(*) FROM pragma_table_info('players') WHERE name = 'played'") == 0L) {
+            // M43e: an older version names the columns it knows, so it can go on with this file and leaves this one alone
+            this.execute("ALTER TABLE players ADD COLUMN played INTEGER NOT NULL DEFAULT 0");
+         }
+
          this.copiedAt = this.number("SELECT max(value) FROM meta WHERE name = 'copied_at'");
          found[0] = this.takeOver(isNew, taken);
          if (isNew) {
@@ -416,7 +421,7 @@ public final class SqliteStateStore extends AbstractStateStore {
    }
 
    private static Row row(ResultSet row) throws SQLException {
-      return new Row(uuid(row.getBytes(1)), row.getLong(2), row.getLong(3), row.getString(4), row.getString(5), row.getString(6));
+      return new Row(uuid(row.getBytes(1)), row.getLong(2), row.getLong(3), row.getString(4), row.getString(5), row.getString(6), row.getLong(7));
    }
 
    private PlayerState row(UUID id) throws SQLException {
@@ -457,6 +462,7 @@ public final class SqliteStateStore extends AbstractStateStore {
          text(statement, 4, state.name());
          text(statement, 5, StateJson.text(state.runs()));
          text(statement, 6, StateJson.varsText(state.vars()));
+         statement.setLong(7, state.played());
       }
 
       statement.executeUpdate();

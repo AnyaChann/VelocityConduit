@@ -234,7 +234,7 @@ public final class M17ReferenceCheck {
                "commands:\n  example:\n    type: sequence\n    command: /example\n    actions:\n" + item + "\n", chainsOf(id));
          } else {
             validate(set, "action type " + id, DraftTarget.Kind.TRIGGER,
-               "triggers:\n  example:\n    on: join\n    actions:\n" + item + "\n", chainsOf(id));
+               "triggers:\n  example:\n    on: " + (id.equals("motd") ? "server_list" : "join") + "\n    actions:\n" + item + "\n", chainsOf(id));
          }
       }
 
@@ -348,33 +348,39 @@ public final class M17ReferenceCheck {
       check(!Json.write(absent).contains("Path") && !Json.write(absent).contains(".yml\""), "the catalogue names no file");
 
       // The dev mock serves this, so browser checks render the real catalogue.
-      Path fixture = Path.of("tools/check/fixtures/reference-catalog.json");
-      String expected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
-         .toJson(com.google.gson.JsonParser.parseString(Json.write(absent))) + "\n";
-      boolean same = Files.isRegularFile(fixture) && lf(Files.readString(fixture, StandardCharsets.UTF_8)).equals(expected);
-      if (!same && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
-         Files.writeString(fixture, expected, StandardCharsets.UTF_8);
-         same = true;
-      }
+      fixture("reference-catalog", absent, "the catalogue");
 
-      check(same, "tools/check/fixtures/reference-catalog.json matches the catalogue (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
+      // M43e: the mock's form of a trigger comes from here too: the events, their settings and the conditions
+      var schema = new com.bachcter.velocityconduit.editor.TriggerSchema(RegistrySet.builtIns().build());
+      Map<String, Object> form = com.bachcter.velocityconduit.web.WebViews.triggerSettings(new com.bachcter.velocityconduit.editor.EditorBrowser.TriggerSettings(
+         null, List.of(), null, false, schema.eventIds(), List.of(), List.of(), Map.of(), List.of(),
+         schema.rule(com.bachcter.velocityconduit.editor.TriggerSchema.Field.SCOPE, Set.of(), null).when(), schema.eventContexts(), schema.eventCapabilities(), schema.fieldViews(Set.of(), null),
+         schema.conditionSchema(), List.of(), List.of(), schema.eventPresentation()));
+      form.keySet().retainAll(Set.of("options", "scopeWhen", "eventContexts", "eventCapabilities", "eventInfo", "conditionSchema", "fieldSpecs"));
+      fixture("trigger-form", form, "the form of a trigger");
 
       // M28: the public Wiki's step-by-step page is this body, so it is exported and kept current the same way.
       Map<String, Object> help = com.bachcter.velocityconduit.web.WebServer.helpPayload();
       check(!((List<?>) help.get("workflows")).isEmpty() && !Json.write(help).contains("help.api."), "the help body is English text, not message keys");
-      Path helpFixture = Path.of("tools/check/fixtures/help.json");
-      String helpExpected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
-         .toJson(com.google.gson.JsonParser.parseString(Json.write(help))) + "\n";
-      boolean helpSame = Files.isRegularFile(helpFixture) && lf(Files.readString(helpFixture, StandardCharsets.UTF_8)).equals(helpExpected);
-      if (!helpSame && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
-         Files.writeString(helpFixture, helpExpected, StandardCharsets.UTF_8);
-         helpSame = true;
-      }
-
-      check(helpSame, "tools/check/fixtures/help.json matches the help body (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
+      fixture("help", help, "the help body");
    }
 
    /** A file as the repository stores it: a Windows checkout (core.autocrlf) turns its line ends into CRLF. */
+   /** Compares a file the mock reads with what the plugin says today, and writes it anew when that is asked for. */
+   private static void fixture(String name, Map<String, Object> content, String what) throws Exception {
+      Path file = Path.of("tools/check/fixtures/" + name + ".json");
+      String expected = new com.google.gson.GsonBuilder().disableHtmlEscaping().setPrettyPrinting().serializeNulls().create()
+         .toJson(com.google.gson.JsonParser.parseString(Json.write(content))) + "\n";
+      // by content: the order of the keys of an object means nothing, and differs from run to run for some of them
+      boolean same = Files.isRegularFile(file) && com.google.gson.JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).equals(com.google.gson.JsonParser.parseString(expected));
+      if (!same && "1".equals(System.getenv("VC_UPDATE_FIXTURES"))) {
+         Files.writeString(file, expected, StandardCharsets.UTF_8);
+         same = true;
+      }
+
+      check(same, "tools/check/fixtures/" + name + ".json matches " + what + " (rerun with VC_UPDATE_FIXTURES=1 to refresh it)");
+   }
+
    private static String lf(String text) {
       return text.replace("\r\n", "\n");
    }

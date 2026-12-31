@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: New players begin elsewhere
+  description: Who comes for the first time begins on a server of your choice, such as a tutorial. All others go where they always do.
+  inputs:
+    servers:
+      type: servers
+      label: Where do they begin?
+      help: More than one? Put a comma between them. The one with the fewest players is taken.
+      default: tutorial
+
+triggers:
+  new-players-first:
+    on: first_server
+    conditions:
+      - first_join: true
+    actions:
+      - type: connect
+        server: ${servers}
+        pick: fewest

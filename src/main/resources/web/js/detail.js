@@ -239,7 +239,7 @@ function renderDetail(d) {
   });
   var headSide = el("div", { class: "detail-head-side" });
   if (showPanel && (showPanel.kind !== state.kind || showPanel.name !== d.name)) closeShow(); // it belongs to the one before
-  if (state.canEdit) headSide.appendChild(showButton("definition-show", "link btn-sm page-tool", function (event) { showMe(state.kind, d.name, event.currentTarget); }));
+  if (state.canEdit && hasShow(d.trigger && d.trigger.events)) headSide.appendChild(showButton("definition-show", "link btn-sm page-tool", function (event) { showMe(state.kind, d.name, event.currentTarget); }));
   headSide.appendChild(actionMenu("definition-menu", t("ui.detail.menu", { name: d.name }), [
     // M34d: rename or delete this definition; both stage a draft, nothing is written until it is saved
     d.canEditHere ? { id: "definition-rename", icon: "pencil", label: t("ui.definitionOps.rename"), hint: t("ui.definitionOps.renameHint"), onSelect: function () { openRenameDefinitionDialog(d); } } : null,

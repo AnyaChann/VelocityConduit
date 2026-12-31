@@ -55,7 +55,7 @@ public final class EditorBrowser {
    );
    private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
       "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
-      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external", "while-running"
+      "then", "every", "start", "scope", "at", "days", "dates", "timezone", "words", "channel", "cookie", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external", "while-running"
    );
 
    /**
@@ -1423,10 +1423,18 @@ public final class EditorBrowser {
       }
 
       ActionTypeRegistry.Scope scope = this.slotScope(slot, section);
+      List<String> offered = slot.owner() == ActionSlotRegistry.Owner.TRIGGER ? this.typesFor(eventIds(section == null ? null : section.get("on")), scope) : ActionSchema.types(this.registries.actions(), scope);
       return new ActionList(
-         entry, type, route, rows, ActionSchema.types(this.registries.actions(), scope), editorWritable(entry, actor), slot.id(),
+         entry, type, route, rows, offered, editorWritable(entry, actor), slot.id(),
          scope == ActionTypeRegistry.Scope.PROXY_TRIGGER ? ActionSchema.types(this.registries.actions(), ActionTypeRegistry.Scope.TRIGGER) : List.of()
       );
+   }
+
+   /** M43e: only {@code motd} answers a server list, chosen by a condition or by chance, and nothing else needs it. */
+   private List<String> typesFor(Set<String> events, ActionTypeRegistry.Scope scope) {
+      boolean list = this.registries.events().hasCapability(events, com.bachcter.velocityconduit.triggers.TriggerEventRegistry.Capability.SERVER_LIST);
+      return ActionSchema.types(this.registries.actions(), scope).stream()
+         .filter(type -> list ? Set.of("motd", "choose", "random").contains(type) : !type.equals("motd")).toList();
    }
 
    /**

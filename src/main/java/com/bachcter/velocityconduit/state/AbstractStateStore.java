@@ -172,6 +172,16 @@ abstract class AbstractStateStore implements StateStore {
    }
 
    @Override
+   public long played(UUID id) {
+      return this.ask(id, 0L, 0L, PlayerState::played);
+   }
+
+   @Override
+   public void addPlayed(UUID id, long millis) {
+      this.tryChange(id, state -> state == null ? null : state.playedFor(millis));
+   }
+
+   @Override
    public boolean tryClaim(UUID id, String trigger, long cooldownMillis, int maxTimes) {
       long now = this.clock.getAsLong();
       boolean[] allowed = {false};

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The single source of truth for trigger conditions (M13F F6): which leaf conditions exist in the PLAYER and PROXY
@@ -89,6 +90,18 @@ public final class ConditionRegistry {
       SERVER_PLAYERS(2),
       /** M17F.3: when the player was last seen before this visit */
       LAST_SEEN(2),
+      /** M43e: any placeholder, those of other plugins too (compare) */
+      VALUES(6),
+      /** M43e: how long the player has been here */
+      VISIT(1),
+      /** M43e: how long they have played in all (state file) */
+      PLAYTIME(3),
+      /** M43e: their ping, the address they typed, a bought account */
+      CONNECTION(1),
+      /** M43e: the variables of the network */
+      GLOBALS(1),
+      /** M43e: who else is online */
+      OTHERS(2),
       /** M32c: what another plugin answers through the API; a dry run never asks it */
       PLUGIN(9),
       /** No fact declared: a preview cannot evaluate it. */
@@ -321,6 +334,37 @@ public final class ConditionRegistry {
          this.add(new Leaf("last_seen", Scope.PLAYER, ValueKind.TEXT, "> 7d", "time since the player's previous visit: > 7d, < 1h (>= and <= too); a first visit matches none", List.of())
             .checkedBy((PlayerHandler)ExtraConditions::lastSeen, Fact.LAST_SEEN)
             .withExample("conditions:\n  - last_seen: \"> 7d\""));
+         // M43e
+         this.add(new Leaf("compare", Scope.PLAYER, ValueKind.TEXT, "", "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::compare, Fact.VALUES)
+            .withExample("conditions:\n  - compare: \"%player_ping% > 200\""));
+         this.add(new Leaf("online_for", Scope.PLAYER, ValueKind.TEXT, "> 10m", "how long this visit has lasted: > 10m, < 1h (>= and <= too)", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::onlineFor, Fact.VISIT)
+            .withExample("conditions:\n  - online_for: \"> 10m\""));
+         this.add(new Leaf("playtime", Scope.PLAYER, ValueKind.TEXT, "> 10h", "how long all visits of the player have lasted together: > 10h, < 1d (>= and <= too)", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::playtime, Fact.PLAYTIME)
+            .withExample("conditions:\n  - playtime: \"> 10h\""));
+         this.add(new Leaf("ping", Scope.PLAYER, ValueKind.TEXT, "< 150", "the player's ping in milliseconds: < 150, > 300 (>= and <= too)", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::ping, Fact.CONNECTION)
+            .withExample("conditions:\n  - ping: \"> 300\""));
+         this.add(new Leaf("hostname", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::hostname, Fact.CONNECTION)
+            .withExample("conditions:\n  - hostname: play.example.com"));
+         this.add(new Leaf("online_mode", Scope.PLAYER, ValueKind.BOOLEAN, Boolean.TRUE, "whether the player signed in with a bought Minecraft account", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::onlineMode, Fact.CONNECTION)
+            .withExample("conditions:\n  - online_mode: true"));
+         this.add(new Leaf("date", Scope.PLAYER, ValueKind.TEXT, "12-24 - 12-26", "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::dateForPlayer, Fact.CLOCK)
+            .withExample("conditions:\n  - date: \"12-24 - 12-26\""));
+         this.add(new Leaf("global", Scope.PLAYER, ValueKind.TEXT, "", "a variable of the network: its name (it is set), or name = value, name > 5, …", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::globalForPlayer, Fact.GLOBALS)
+            .withExample("conditions:\n  - global: \"event = open\""));
+         this.add(new Leaf("online", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "this player is on the network now, or one of a list; a hidden player does not count", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::onlineForPlayer, Fact.OTHERS)
+            .withExample("conditions:\n  - online: Alex"));
+         this.add(new Leaf("online_with", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "somebody with this permission is on the network now, or with one of a list; hidden players do not count", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::onlineWithForPlayer, Fact.OTHERS)
+            .withExample("conditions:\n  - online_with: network.staff"));
          this.add(new Leaf("online_players", Scope.PROXY, ValueKind.COUNT_OR_RANGE, 0, "players online: an exact number, or min and/or max", List.of())
             .checkedBy((ProxyHandler)ProxyConditionParser::onlinePlayers, Fact.ONLINE_PLAYERS)
             .withExample("proxy_conditions:\n  - online_players:\n      min: 5"));
@@ -333,6 +377,24 @@ public final class ConditionRegistry {
          this.add(new Leaf("server_online", Scope.PROXY, ValueKind.TEXT, "", "players on a server now: lobby (somebody is there), or lobby >= 5", List.of())
             .checkedBy((ProxyHandler)ExtraConditions::serverOnlineForProxy, Fact.SERVER_PLAYERS)
             .withExample("proxy_conditions:\n  - server_online: \"lobby < 3\""));
+         this.add(new Leaf("compare", Scope.PROXY, ValueKind.TEXT, "", "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::compareForProxy, Fact.VALUES)
+            .withExample("proxy_conditions:\n  - compare: \"%proxy_total_players% >= 50\""));
+         this.add(new Leaf("hostname", Scope.PROXY, ValueKind.TEXT_OR_LIST, "", "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::hostnameForProxy, Fact.CONNECTION)
+            .withExample("proxy_conditions:\n  - hostname: \"*.example.com\""));
+         this.add(new Leaf("date", Scope.PROXY, ValueKind.TEXT, "12-24 - 12-26", "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::dateForProxy, Fact.CLOCK)
+            .withExample("proxy_conditions:\n  - date: \"12-24 - 12-26\""));
+         this.add(new Leaf("global", Scope.PROXY, ValueKind.TEXT, "", "a variable of the network: its name (it is set), or name = value, name > 5, …", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::globalForProxy, Fact.GLOBALS)
+            .withExample("proxy_conditions:\n  - global: \"event = open\""));
+         this.add(new Leaf("online", Scope.PROXY, ValueKind.TEXT_OR_LIST, "", "this player is on the network now, or one of a list; a hidden player does not count", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::onlineForProxy, Fact.OTHERS)
+            .withExample("proxy_conditions:\n  - online: [Alex, Steve]"));
+         this.add(new Leaf("online_with", Scope.PROXY, ValueKind.TEXT_OR_LIST, "", "somebody with this permission is on the network now, or with one of a list; hidden players do not count", List.of())
+            .checkedBy((ProxyHandler)MoreConditions::onlineWithForProxy, Fact.OTHERS)
+            .withExample("proxy_conditions:\n  - online_with: network.staff"));
          this.leafLabel("server", "is on server", "is not on server");
          this.leafSuggestions("server", "servers");
          this.leafLabel("permission", "has permission", "does not have permission");
@@ -349,6 +411,17 @@ public final class ConditionRegistry {
          this.leafLabel("client_brand", "uses the client", "does not use the client");
          this.leafLabel("server_online", "players are on server", "players are not on server");
          this.leafLabel("last_seen", "was last here", "was not last here");
+         this.leafLabel("compare", "it is true that", "it is not true that");
+         this.leafLabel("online_for", "has been online for", "has not been online for");
+         this.leafLabel("playtime", "has played for", "has not played for");
+         this.leafLabel("ping", "has a ping", "does not have a ping");
+         this.leafLabel("hostname", "uses the address", "does not use the address");
+         this.leafLabel("online_mode", "has a bought account", "does not have a bought account");
+         this.leafLabel("date", "it is the day", "it is not the day");
+         this.leafLabel("global", "the network has the variable", "the network does not have the variable");
+         this.leafLabel("online", "somebody is online called", "nobody is online called");
+         this.leafSuggestions("online", "players");
+         this.leafLabel("online_with", "somebody is online with the permission", "nobody is online with the permission");
          return this;
       }
 
@@ -507,6 +580,9 @@ public final class ConditionRegistry {
       return bounds;
    }
 
+   /** M43e: conditions whose words are a sentence without "the player": they are about the clock, the network or somebody else. */
+   private static final Set<String> SPEAK_FOR_THEMSELVES = Set.of("time", "date", "compare", "global", "online", "online_with", "online_players", "server_online", "server_up", "maintenance", "maintenance_server");
+
    /** The browser's view of the vocabulary: per scope its leaves with their shape, the groups and the depth limit. */
    public Map<String, Object> describe() {
       Map<String, Object> out = new LinkedHashMap<>();
@@ -525,6 +601,10 @@ public final class ConditionRegistry {
             item.put("negLabel", words.get(1));
             item.put("suggest", this.leafSuggestions.getOrDefault(leaf.id(), ""));
             item.put("requires", leaf.requires());
+            if (SPEAK_FOR_THEMSELVES.contains(leaf.id())) {
+               item.put("alone", true);
+            }
+
             list.add(item);
          }
 

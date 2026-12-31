@@ -21,9 +21,9 @@ public final class TriggerSet {
    private final List<Trigger> playerIntervals;
    private final Places conditionsMet;
    private final Places intervals;
-   /** The places in {@code get(COMMAND)} of the triggers that wait for a first word, by that word; and of those that wait for any. */
-   private final Map<String, int[]> byTypedName = new HashMap<>();
-   private final int[] typedAnything;
+   private final Typed typed;
+   private final Typed typedAndDone;
+   private final ChatWords chat;
    private final int disabled;
    private final int skipped;
 
@@ -62,25 +62,47 @@ public final class TriggerSet {
 
       this.proxyWide = Collections.unmodifiableList(proxy);
       this.playerIntervals = Collections.unmodifiableList(intervals);
-      this.conditionsMet = new Places(this.get(TriggerType.CONDITIONS_MET));
+      this.conditionsMet = new Places(this.get(TriggerType.CONDITIONS_MET).stream().filter(trigger -> !trigger.proxyWide()).toList());
       this.intervals = new Places(this.playerIntervals);
+      this.typed = new Typed(this.get(TriggerType.COMMAND));
+      this.typedAndDone = new Typed(this.get(TriggerType.COMMAND_DONE));
+      this.chat = new ChatWords(this.get(TriggerType.CHAT).stream().map(trigger -> trigger.wants().words()).toList());
+   }
 
-      Map<String, List<Integer>> words = new HashMap<>();
-      List<Integer> anything = new ArrayList<>();
-      List<Trigger> commands = this.get(TriggerType.COMMAND);
-      for (int place = 0; place < commands.size(); place++) {
-         Set<String> names = commands.get(place).typedNames();
-         if (names == null) {
-            anything.add(place);
-         } else {
-            for (String name : names) {
-               words.computeIfAbsent(name, word -> new ArrayList<>()).add(place);
+   /** The triggers of an event of commands, by the first word they wait for. */
+   private static final class Typed {
+      private final List<Trigger> all;
+      /** The places in {@code all} of the triggers that wait for a first word, by that word; and of those that wait for any. */
+      private final Map<String, int[]> byName = new HashMap<>();
+      private final int[] anything;
+
+      Typed(List<Trigger> all) {
+         this.all = all;
+         Map<String, List<Integer>> words = new HashMap<>();
+         List<Integer> anything = new ArrayList<>();
+         for (int place = 0; place < all.size(); place++) {
+            Set<String> names = all.get(place).typedNames();
+            if (names == null) {
+               anything.add(place);
+            } else {
+               for (String name : names) {
+                  words.computeIfAbsent(name, word -> new ArrayList<>()).add(place);
+               }
             }
          }
+
+         this.anything = numbers(anything);
+         words.forEach((word, places) -> this.byName.put(word, numbers(places)));
       }
 
-      this.typedAnything = numbers(anything);
-      words.forEach((word, places) -> this.byTypedName.put(word, numbers(places)));
+      List<Trigger> of(String name) {
+         int[] own = this.byName.get(name);
+         if (own == null) {
+            return this.anything.length == this.all.size() ? this.all : Arrays.stream(this.anything).mapToObj(this.all::get).toList();
+         }
+
+         return java.util.stream.IntStream.concat(Arrays.stream(own), Arrays.stream(this.anything)).sorted().mapToObj(this.all::get).toList();
+      }
    }
 
    /**
@@ -148,13 +170,18 @@ public final class TriggerSet {
 
    /** M43b: the command triggers that can match a line with this first word (lower case), in load order. */
    public List<Trigger> typed(String name) {
-      List<Trigger> all = this.get(TriggerType.COMMAND);
-      int[] own = this.byTypedName.get(name);
-      if (own == null) {
-         return this.typedAnything.length == all.size() ? all : Arrays.stream(this.typedAnything).mapToObj(all::get).toList();
-      }
+      return this.typed.of(name);
+   }
 
-      return java.util.stream.IntStream.concat(Arrays.stream(own), Arrays.stream(this.typedAnything)).sorted().mapToObj(all::get).toList();
+   /** M43e: the same for the command_done triggers. */
+   List<Trigger> typedAndDone(String name) {
+      return this.typedAndDone.of(name);
+   }
+
+   /** M43e: the chat triggers one of whose words is in this message, or that wait for any, in load order. */
+   List<Trigger> said(String message) {
+      List<Trigger> all = this.get(TriggerType.CHAT);
+      return this.chat.in(message).stream().mapToObj(all::get).toList();
    }
 
    /** The trigger with this name (case-insensitive), or null when there is none in this set. */

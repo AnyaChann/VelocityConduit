@@ -81,6 +81,15 @@ public interface StateStore {
     */
    int prune(long cutoffMillis, Predicate<UUID> online);
 
+   /** M43e: how long the visits of the player have lasted together (milliseconds), as far as they were counted. */
+   default long played(UUID id) {
+      return 0L;
+   }
+
+   /** M43e: that much more of the current visit is over. */
+   default void addPlayed(UUID id, long millis) {
+   }
+
    /** M17F: a player's variable, or null when it is not set (or the store keeps none). */
    default String var(UUID id, String name) {
       return null;

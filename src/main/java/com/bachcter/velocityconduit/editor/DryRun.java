@@ -21,6 +21,7 @@ import com.bachcter.velocityconduit.triggers.Condition;
 import com.bachcter.velocityconduit.triggers.Trigger;
 import com.bachcter.velocityconduit.triggers.TriggerSet;
 import com.bachcter.velocityconduit.triggers.TriggerType;
+import com.bachcter.velocityconduit.triggers.Wants;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
@@ -430,9 +431,32 @@ public final class DryRun {
             Text.of(matches ? "preview.dry.eventMatches" : "preview.dry.eventNoMatch", "event", event, "list", eventList)));
          if (!matches) {
             this.notes.add(Text.of("preview.dry.noteEventNoMatch", "event", event, "list", eventList));
+         } else {
+            this.alsoWaitsFor(trigger, type, depth);
          }
 
          return matches ? State.PASS : State.FAIL;
+      }
+
+      /** M43e: what the event has to bring along; a dry run imagines the event, not what somebody wrote or sent. */
+      private void alsoWaitsFor(Trigger trigger, TriggerType type, int depth) {
+         Wants wants = trigger.wants();
+         String commands = String.join(", ", trigger.commands().stream().map(name -> "/" + name).toList());
+         Text what = switch (type) {
+            case COMMAND -> only("preview.dry.only.command", commands);
+            case COMMAND_DONE -> only("preview.dry.only.command_done", commands);
+            case CHAT -> only("preview.dry.only.chat", String.join(", ", wants.words()));
+            case PLUGIN_MESSAGE -> only("preview.dry.only.plugin_message", wants.channel());
+            case COOKIE -> only("preview.dry.only.cookie", wants.cookie());
+            default -> null;
+         };
+         if (what != null) {
+            this.lines.add(new Line(depth, what));
+         }
+      }
+
+      private static Text only(String key, String list) {
+         return list == null || list.isEmpty() ? null : Text.of(key, "list", list);
       }
 
       /** Whether this hypothetical server_switch event uses from/to filters the dry run does not model. */

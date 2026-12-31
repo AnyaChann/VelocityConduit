@@ -25,7 +25,8 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
- * M40e: what becomes of the players of a backend server that stops.
+ * M40e: what becomes of the players of a backend server that stops. M43e: and of those who come in and have no server yet
+ * ({@code first_server}), which is the same question.
  *
  * <p>Velocity asks where a player goes when their server closes the connection, and it does so for a kick as well. A kick
  * is left to Velocity: only when the server does not answer any more have its {@code server_stopped} triggers a say. The
@@ -41,6 +42,7 @@ final class StoppedServers {
 
    /** One player between two servers. */
    private static final class Fall {
+      private final TriggerType event;
       private final String from;
       private final List<Trigger> triggers;
       private final ConditionContext conditions;
@@ -50,7 +52,8 @@ final class StoppedServers {
       private Runnable underWay = () -> {
       };
 
-      private Fall(String from, List<Trigger> triggers, ConditionContext conditions, ConnectAction connect, ExecutionContext context) {
+      private Fall(TriggerType event, String from, List<Trigger> triggers, ConditionContext conditions, ConnectAction connect, ExecutionContext context) {
+         this.event = event;
          this.from = from;
          this.triggers = triggers;
          this.conditions = conditions;
@@ -78,8 +81,12 @@ final class StoppedServers {
       }
    }
 
-   /** What a player's arrival leads to: the triggers that were let through when their server stopped. */
-   record Arrival(String from, List<Trigger> triggers, ConditionContext conditions) {
+   /**
+    * What a player's arrival leads to: the triggers that were let through when their server stopped, or when they came in.
+    *
+    * @param from the server that stopped; empty for somebody who came in
+    */
+   record Arrival(TriggerType event, String from, List<Trigger> triggers, ConditionContext conditions, ExecutionContext context) {
    }
 
    private record Asked(CompletableFuture<Boolean> answer, long at) {
@@ -144,14 +151,18 @@ final class StoppedServers {
       return said ? CompletableFuture.completedFuture(true) : this.isUp(server).thenApply(up -> !up);
    }
 
-   /** The player falls: {@code triggers} have been let through. The server to send them to, or empty when Velocity decides. */
-   CompletableFuture<Optional<RegisteredServer>> fall(Player player, String from, List<Trigger> triggers, ConditionContext conditions, ExecutionContext context) {
+   /**
+    * The player falls: {@code triggers} have been let through. The server to send them to, or empty when Velocity decides.
+    *
+    * @param from the server they lost; empty when they had none yet
+    */
+   CompletableFuture<Optional<RegisteredServer>> fall(TriggerType event, Player player, String from, List<Trigger> triggers, ConditionContext conditions, ExecutionContext context) {
       ConnectAction connect = null;
       for (Trigger trigger : triggers) {
          connect = connect == null ? connect(trigger.actions(), context) : connect;
       }
 
-      Fall fall = new Fall(from, triggers, conditions, connect, context);
+      Fall fall = new Fall(event, from, triggers, conditions, connect, context);
       this.falling.put(player.getUniqueId(), fall);
       if (!player.isActive()) {
          this.falling.remove(player.getUniqueId(), fall); // they left meanwhile, and nobody would take this away
@@ -225,7 +236,7 @@ final class StoppedServers {
          return null;
       }
       fall.arrived();
-      return new Arrival(fall.from, fall.triggers, fall.conditions);
+      return new Arrival(fall.event, fall.from, fall.triggers, fall.conditions, fall.context);
    }
 
    private static String key(String server) {

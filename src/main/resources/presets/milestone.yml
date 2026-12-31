@@ -1,0 +1,27 @@
+preset:
+  format: 1
+  name: Celebrate a full house
+  description: Each time so many players are online at once, the whole network hears of it.
+  inputs:
+    players:
+      type: number
+      label: How many players?
+      default: 100
+    message:
+      type: text
+      label: Message
+      default: "<gold>%proxy_total_players% players at once. Thank you!"
+
+triggers:
+  full-house:
+    on: conditions_met
+    scope: proxy
+    proxy_conditions:
+      - online_players:
+          min: ${players}
+    actions:
+      - type: broadcast
+        message: ${message}
+      - type: sound
+        to: everyone
+        sound: ui.toast.challenge_complete

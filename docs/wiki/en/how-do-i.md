@@ -20,6 +20,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Server-switch notice](preset:switch-notice) shows the server above the hotbar. **Further:** limit it to certain servers with **From servers** and **To servers**.
 
+### Choose where new players begin
+
+[New players begin elsewhere](preset:first-server) sends who comes for the first time straight to a tutorial, without a stop in the lobby. **Further:** any [condition](conditions) can choose the server: a permission, the version of the game, the address; see [The door](triggers#the-door).
+
 ## Greeting players
 
 ### Welcome someone who is here for the first time
@@ -41,6 +45,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 ### Announce who joins and leaves
 
 [Join and leave messages](preset:join-leave) tells everyone. **Further:** a [permission](conditions#permission) condition keeps it to staff or VIPs.
+
+### Let only some players in
+
+[Closed, but not for everyone](preset:members-only) turns away all others with a message, and says so in the server list. **Further:** switch both triggers on and off with a [variable of the network](actions#values-for-the-whole-network) in place of the permission.
 
 ### Number every new player
 
@@ -68,6 +76,18 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Big announcement](preset:headline) makes `/headline`: what staff type after it is shown to everyone in big letters, and stands in chat to read again. **Further:** open its title and choose another look; see [Animations](animations).
 
+### Change the text in the server list
+
+[Your line in the server list](preset:server-list) sets both lines, and another first line on days such as Christmas. **Further:** the number of players and the lines behind it are fields of the same action; see [Your line in the server list](triggers#your-line-in-the-server-list).
+
+### Answer what players ask in the chat
+
+[Answer a question in the chat](preset:chat-answer) watches for words such as "discord", and only the one who asked reads the answer. **Further:** add more words under **Words**.
+
+### Celebrate many players at once
+
+[Celebrate a full house](preset:milestone) tells everyone when 100 players are online, or any number you choose. **Further:** add a gift with [for each player](actions#for-each-player).
+
 ### Count down to an event
 
 [Event countdown](preset:countdown) shows everyone a bar that runs out, and then the event in big letters. **Further:** add a [console command](action-types#console-command) at the end that opens it.
@@ -78,7 +98,7 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 ### Warn before a restart
 
-[Restart warning](preset:restart) warns at a set time, counts down on a bar, and says when it happens. **Further:** pick the **Days**, and the **Time zone** if the machine's clock is not yours.
+[Restart warning](preset:restart) warns at a set time, counts down on a bar, and says when it happens. **Further:** pick the **Days of the week**, and the **Time zone** if the machine's clock is not yours.
 
 ### Announce maintenance
 
@@ -115,6 +135,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 ### See kicks and punishments
 
 [Tell staff about kicks](preset:kick-note) shows who a server kicked and why. [Punishment notice](preset:punishment) needs a supported punishment plugin; see [Integrations](integrations). **Further:** limit it to one server with the condition [server](conditions#server).
+
+### Hear of a server that went down
+
+[Know when a server goes down](preset:server-watch) tells your staff, writes it to the console, and says when the server is back. **Further:** with a condition such as `compare: "%server% = survival"` it is about one server only.
 
 ### Let players call for help
 

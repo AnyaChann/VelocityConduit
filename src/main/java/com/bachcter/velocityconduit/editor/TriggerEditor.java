@@ -214,6 +214,9 @@ public final class TriggerEditor {
             yield this.setExternal(enabled);
          }
          case "pack_status" -> this.setPackStatus(stringValues(value, key));
+         case "words" -> this.setWords(stringValues(value, key));
+         case "channel" -> this.setChannel(requireString(value, key));
+         case "cookie" -> this.setCookie(requireString(value, key));
          case "once" -> {
             if (!(value instanceof Boolean enabled)) {
                throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.onceBoolean"));
@@ -232,6 +235,7 @@ public final class TriggerEditor {
          case "start" -> this.setStart(requireString(value, key));
          case "at" -> this.setScheduleTimes(stringValues(value, key));
          case "days" -> this.setScheduleDays(stringValues(value, key));
+         case "dates" -> this.setDates(stringValues(value, key));
          case "timezone" -> this.setTimezone(requireString(value, key));
          case "conditions" -> this.setConditions(conditionValues(value, key));
          case "proxy_conditions" -> this.setProxyConditions(conditionValues(value, key));
@@ -428,6 +432,28 @@ public final class TriggerEditor {
       }
 
       return this.applyList("days", normalised, day -> day.trim().toLowerCase(Locale.ROOT));
+   }
+
+   /** M43e: the dates of a schedule, as {@link com.bachcter.velocityconduit.triggers.Dates} reads them. */
+   public EditorBrowser.Operation setDates(List<String> dates) {
+      this.requireField(TriggerSchema.Field.DATES);
+      return this.applyList("dates", dates, String::trim);
+   }
+
+   /** M43e: the words a message has to have for a {@code chat} trigger. */
+   public EditorBrowser.Operation setWords(List<String> words) {
+      this.requireField(TriggerSchema.Field.WORDS);
+      return this.applyList("words", words, String::trim);
+   }
+
+   public EditorBrowser.Operation setChannel(String channel) {
+      this.requireField(TriggerSchema.Field.CHANNEL);
+      return this.apply(EditOp.set(this.route("channel"), channel == null ? null : channel.trim()));
+   }
+
+   public EditorBrowser.Operation setCookie(String cookie) {
+      this.requireField(TriggerSchema.Field.COOKIE);
+      return this.apply(EditOp.set(this.route("cookie"), cookie == null ? null : cookie.trim()));
    }
 
    public EditorBrowser.Operation setTimezone(String zone) {

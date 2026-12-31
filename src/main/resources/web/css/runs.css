@@ -77,9 +77,27 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--
 .sim-step:last-child::before { bottom: auto; height: 27px; }
 .sim-step:only-child::before { display: none; }
 .sim-step .step { position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--panel); }
-.sim-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.sim-body { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .sim-chat { padding: 7px 10px; background: var(--game-bg); border: 1px solid var(--line); border-radius: var(--radius-sm); white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
 .sim-title { padding: 12px 14px; background: var(--game-bg); border: 1px solid var(--line); border-radius: var(--radius-sm); text-align: center; font-size: 20px; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+/* M43e: the network in a game's server list */
+.sim-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.sim-list-entry, .sim-list-tip { --muted: #a8b1bd; color: var(--game-text); } /* dark in both themes, as the game is */
+.sim-list-entry { display: flex; gap: 10px; max-width: 520px; padding: 8px 10px; background: var(--game-bg); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.sim-list-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 3px; background: color-mix(in srgb, currentColor 9%, transparent); color: var(--muted); }
+.sim-list-icon svg { width: 24px; height: 24px; }
+.sim-list-words { flex: 1 1 auto; min-width: 0; font-size: 13.5px; line-height: 1.35; }
+.sim-list-head { display: flex; align-items: center; gap: 8px; }
+.sim-list-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.sim-list-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sim-list-version { min-width: 0; overflow-wrap: anywhere; }
+.sim-list-bars { flex: none; display: flex; align-items: flex-end; gap: 1px; height: 10px; }
+.sim-list-bars i { width: 2px; background: var(--ok); }
+.sim-list-bars i:nth-child(1) { height: 2px; } .sim-list-bars i:nth-child(2) { height: 4px; } .sim-list-bars i:nth-child(3) { height: 6px; } .sim-list-bars i:nth-child(4) { height: 8px; } .sim-list-bars i:nth-child(5) { height: 10px; }
+.sim-list-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sim-list-lines.is-kept { color: var(--muted); font-style: italic; }
+.sim-list-hover { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.sim-list-tip { justify-self: start; max-width: 100%; padding: 6px 9px; background: var(--game-bg); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sim-subtitle { margin-top: 2px; font-size: 13px; font-weight: 400; }
 .sim-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--muted); font-size: 13px; word-break: break-word; }
 .sim-note > .mono { color: var(--text); font-size: 12.5px; }
@@ -146,7 +164,7 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--
 /* M31: a command's line spans the whole row */
 .dryrun-field-wide { grid-column: 1 / -1; }
 .dryrun-field-wide input { width: 100%; }
-.dryrun-field[hidden] { display: none; }
+.dryrun-field[hidden], .dryrun-tick[hidden] { display: none; }
 .dryrun-more { margin: 10px 0 0; }
 .dryrun-more > summary { font-size: 13px; color: var(--muted); }
 .dryrun-more[open] > .dryrun-grid { margin: 8px 0 6px; }

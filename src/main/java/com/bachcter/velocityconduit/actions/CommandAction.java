@@ -75,6 +75,10 @@ public final class CommandAction implements OutcomeAction {
                   yield CompletableFuture.completedFuture(ActionOutcome.success());
                }
 
+               if (context.chain() != null) {
+                  OwnCommands.about(player.getUniqueId(), withoutSlash(line), context.chain().triggers());
+               }
+
                // false can mean FORWARDED, which is an expected result for player-originated commands.
                yield this.execute(proxy, player, withoutSlash(line), false);
             }

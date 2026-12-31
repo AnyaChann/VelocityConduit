@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
 import com.bachcter.velocityconduit.actions.LoadBook;
 import com.bachcter.velocityconduit.actions.OneAtATime;
+import com.bachcter.velocityconduit.actions.OwnCommands;
 import com.bachcter.velocityconduit.actions.WaitingRuns;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.state.StateStore;
@@ -126,6 +127,13 @@ public final class TriggerManager {
    private final LongSupplier clock;
    /** M20: what was decided about each trigger recently (memory only, bounded). */
    private final RunHistory history;
+   /** M43e: the answer for the server list. */
+   private final ServerList serverList;
+   /** M43e: the cookies players have been asked for and have not answered yet. */
+   private final Map<UUID, Set<String>> askedCookies = new ConcurrentHashMap<>();
+   /** M43e: told of the channels that triggers listen to, when something is loaded. */
+   private volatile java.util.function.Consumer<Set<String>> channels = names -> {
+   };
    /** M43b: the look at everybody once a second: intervals, schedules and conditions_met. */
    private final Looks looks = new Looks(this);
    /** How long an authentication report waits for the player to arrive on the server it names. */
@@ -195,6 +203,7 @@ public final class TriggerManager {
       this.scheduler = scheduler;
       this.clock = clock;
       this.stopped = new StoppedServers(clock);
+      this.serverList = new ServerList(this, clock);
       this.history = new RunHistory(clock);
    }
 
@@ -282,6 +291,21 @@ public final class TriggerManager {
    public void apply(TriggerSet set, ChainSettings chain) {
       this.live = new Live(set, chain);
       this.saidOfLoops.clear();
+      this.serverList.loaded();
+      com.bachcter.velocityconduit.integration.ServerStatus.need(!set.get(TriggerType.SERVER_STARTED).isEmpty() || !set.get(TriggerType.SERVER_DOWN).isEmpty());
+      this.tellChannels(this.channels);
+   }
+
+   /** M43e: who makes the proxy hear plugin messages on these channels; told now and after every load. */
+   public void channels(java.util.function.Consumer<Set<String>> hears) {
+      this.channels = hears;
+      this.tellChannels(hears);
+   }
+
+   private void tellChannels(java.util.function.Consumer<Set<String>> hears) {
+      Set<String> names = new java.util.TreeSet<>();
+      this.live.set().get(TriggerType.PLUGIN_MESSAGE).forEach(trigger -> names.add(trigger.wants().channel()));
+      hears.accept(names);
    }
 
    public TriggerSet current() {
@@ -334,7 +358,7 @@ public final class TriggerManager {
    public void connected(Player player, String previousServer) {
       try {
          StoppedServers.Arrival arrival = this.stopped.over(player);
-         if (previousServer == null && arrival != null) {
+         if (previousServer == null && arrival != null && !arrival.from().isEmpty()) {
             previousServer = arrival.from(); // they have been here all along
          }
 
@@ -361,6 +385,11 @@ public final class TriggerManager {
             }
 
             this.fire(TriggerType.JOIN, player, null, first);
+            if (!this.live.set().get(TriggerType.TRANSFERRED).isEmpty() && cameByTransfer(player)) {
+               this.fire(TriggerType.TRANSFERRED, player, null, first);
+            }
+
+            this.askCookies(player);
             this.looks.timersStart(player, this.clock.getAsLong());
             this.looks.conditionsStart(player);
             // M17i: on an online-mode proxy Mojang has already checked the account; the option makes that the login
@@ -389,10 +418,7 @@ public final class TriggerManager {
          this.pendingAuth.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
          this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
          this.looks.left(player);
-         StoppedServers.Arrival lost = this.stopped.over(player);
-         if (lost != null) {
-            lost.triggers().forEach(trigger -> this.record(trigger.name(), player, TriggerType.SERVER_STOPPED.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.nowhere", "server", lost.from())));
-         }
+         this.nowhere(player);
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
@@ -401,11 +427,235 @@ public final class TriggerManager {
          OneAtATime.all().left(player);
          com.bachcter.velocityconduit.util.CommandRegisterer.left(player);
          com.bachcter.velocityconduit.animation.Animations.all().left(player);
-         com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId());
+         com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId(), this.store);
          this.locales.remove(player.getUniqueId());
       } catch (Exception e) {
          this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
       }
+   }
+
+   /** M43e: somebody who was let in, or not even that, is gone before they were on any server: only {@code login} and {@code first_server} know of them. */
+   public void turnedAway(Player player) {
+      try {
+         this.nowhere(player);
+         WaitingRuns.all().left(player);
+         OneAtATime.all().left(player);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   private void nowhere(Player player) {
+      this.askedCookies.remove(player.getUniqueId());
+      StoppedServers.Arrival lost = this.stopped.over(player);
+      if (lost != null) {
+         Text why = lost.from().isEmpty() ? Text.of("runtime.history.skipped.neverIn") : Text.of("runtime.history.skipped.nowhere", "server", lost.from());
+         lost.triggers().forEach(trigger -> this.record(trigger.name(), player, lost.event().id, RunHistory.Outcome.SKIPPED, why));
+      }
+   }
+
+   // ---------------------------------------------------------------- M43e: coming in
+
+   /** The proxy knows who the player is, and they are not in yet. What the triggers do is done when this returns, a kick too. */
+   public void login(Player player) {
+      try {
+         if (!this.live.set().get(TriggerType.LOGIN).isEmpty()) {
+            this.fire(TriggerType.LOGIN, player, null, !this.store.hasSeen(player.getUniqueId()));
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /**
+    * The player's first server of this visit is looked for. Null when no trigger has a say; else the server, or empty to
+    * leave it to Velocity. When that server does not take them, {@link #serverLost} has the next one.
+    */
+   public java.util.concurrent.CompletableFuture<java.util.Optional<com.velocitypowered.api.proxy.server.RegisteredServer>> firstServer(Player player) {
+      List<Trigger> listening = this.live.set().get(TriggerType.FIRST_SERVER);
+      if (listening.isEmpty()) {
+         return null;
+      }
+
+      boolean first = !this.store.hasSeen(player.getUniqueId());
+      Map<String, String> values = Map.of("trigger", TriggerType.FIRST_SERVER.id, "first_join", String.valueOf(first), "previous_server", "", "auth_method", "");
+      ConditionContext conditions = ConditionContext.of(player, null, null, first, "", values::get);
+      List<Trigger> admitted = this.admitted(TriggerType.FIRST_SERVER, player, conditions);
+      return admitted.isEmpty() ? null : this.stopped.fall(TriggerType.FIRST_SERVER, player, "", admitted, conditions, new ExecutionContext(player, values::get));
+   }
+
+   /** The triggers of an event whose conditions and limits say yes; the others are recorded. */
+   private List<Trigger> admitted(TriggerType type, Player player, ConditionContext conditions) {
+      List<Trigger> admitted = new ArrayList<>();
+      for (Trigger trigger : this.live.set().get(type)) {
+         Decision decision = this.conditions(trigger, conditions);
+         decision = decision == null ? this.limits(trigger, player) : decision;
+         if (decision == null) {
+            admitted.add(trigger);
+         } else {
+            this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, decision.detail());
+         }
+      }
+
+      return admitted;
+   }
+
+   /** Whether this Velocity says who was sent here by another network; 3.3.0 does not. */
+   public static boolean tellsTransfers() {
+      try {
+         Player.class.getMethod("getHandshakeIntent");
+         return true;
+      } catch (NoSuchMethodException | LinkageError old) {
+         return false;
+      }
+   }
+
+   /** Whether another network sent the player here. An old Velocity cannot tell. */
+   private static boolean cameByTransfer(Player player) {
+      try {
+         return "TRANSFER".equals(player.getHandshakeIntent().name());
+      } catch (LinkageError | RuntimeException unknown) {
+         return false;
+      }
+   }
+
+   private void askCookies(Player player) {
+      Set<String> wanted = new java.util.TreeSet<>();
+      this.live.set().get(TriggerType.COOKIE).forEach(trigger -> wanted.add(trigger.wants().cookie()));
+      if (wanted.isEmpty()) {
+         return;
+      }
+
+      // all of them before the first question: an answer may come at once
+      this.askedCookies.computeIfAbsent(player.getUniqueId(), id -> ConcurrentHashMap.newKeySet()).addAll(wanted);
+      for (String cookie : wanted) {
+         try {
+            player.requestCookie(net.kyori.adventure.key.Key.key(cookie));
+         } catch (LinkageError | RuntimeException old) {
+            this.cookie(player, cookie, null); // a game that knows no cookies has none
+         }
+      }
+   }
+
+   /** The player's game answers. @return false when this was asked by somebody else */
+   public boolean cookie(Player player, String cookie, byte[] data) {
+      Set<String> asked = this.askedCookies.get(player.getUniqueId());
+      if (asked == null || !asked.remove(cookie)) {
+         return false;
+      }
+
+      try {
+         String text = data == null ? "" : oneLine(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+         List<Trigger> listening = this.live.set().get(TriggerType.COOKIE).stream().filter(trigger -> cookie.equals(trigger.wants().cookie())).toList();
+         this.fire(TriggerType.COOKIE, listening, player, null, this.isFirstVisit(player), "", Map.of("cookie_value", text), trigger -> null);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+
+      return true;
+   }
+
+   private static String oneLine(String text) {
+      return PlaceholderRegistry.cut(text.replaceAll("[\\r\\n]+", " ").trim());
+   }
+
+   // ---------------------------------------------------------------- M43e: while playing
+
+   /** A player wrote in the chat. A message with none of the words is not recorded: that would be nearly every one. */
+   public void chat(Player player, String message) {
+      try {
+         List<Trigger> listening = this.live.set().said(message);
+         if (!listening.isEmpty()) {
+            this.fire(TriggerType.CHAT, listening, player, null, false, "", Map.of("chat_message", oneLine(message)), trigger -> null);
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /** A player's command has been carried out. @param result done, wrong, failed or server */
+   public void commandDone(Player player, String line, String result) {
+      try {
+         TriggerSet set = this.live.set();
+         if (set.get(TriggerType.COMMAND_DONE).isEmpty()) {
+            return;
+         }
+
+         String typed = Trigger.typed(line);
+         List<Trigger> listening = set.typedAndDone(Trigger.firstWord(typed)).stream()
+            .filter(trigger -> trigger.matchesTyped(typed) && !OwnCommands.ledTo(player.getUniqueId(), typed, trigger.name())).toList();
+         if (listening.isEmpty()) {
+            return;
+         }
+
+         String args = argumentsOf(line);
+         // the arguments reach the actions only for a trigger that asks for them; conditions may look at them in any case
+         for (boolean withArguments : new boolean[]{false, true}) {
+            List<Trigger> some = listening.stream().filter(trigger -> trigger.arguments() == withArguments).toList();
+            if (!some.isEmpty()) {
+               this.fire(TriggerType.COMMAND_DONE, some, player, null, false, "",
+                  Map.of("command", Trigger.firstWord(typed), "command_result", result, "command_args", withArguments ? args : ""), trigger -> null, args);
+            }
+         }
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   private static String argumentsOf(String line) {
+      String text = line == null ? "" : line.trim().replaceFirst("^/+", "");
+      return text.contains(" ") ? PlaceholderRegistry.cut(text.substring(text.indexOf(' ') + 1).trim()) : "";
+   }
+
+   /** A plugin on the server the player is on sent something on a channel. */
+   public void pluginMessage(Player player, String channel, byte[] data) {
+      try {
+         List<Trigger> listening = this.live.set().get(TriggerType.PLUGIN_MESSAGE).stream().filter(trigger -> channel.equalsIgnoreCase(trigger.wants().channel())).toList();
+         if (listening.isEmpty()) {
+            return;
+         }
+
+         List<String> texts = textsIn(data);
+         Map<String, String> values = new java.util.HashMap<>();
+         values.put("plugin_data", oneLine(String.join(" ", texts)));
+         for (int number = 1; number <= 5; number++) {
+            values.put("plugin_data_" + number, number <= texts.size() ? oneLine(texts.get(number - 1)) : "");
+         }
+
+         this.fire(TriggerType.PLUGIN_MESSAGE, listening, player, null, false, "", values, trigger -> null);
+      } catch (Exception e) {
+         this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", player.getUsername()), e);
+      }
+   }
+
+   /** The texts in a message, as {@code writeUTF} writes them one after another; the whole as one text when it is something else. */
+   static List<String> textsIn(byte[] data) {
+      List<String> texts = new ArrayList<>();
+      java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(data));
+      try {
+         while (in.available() > 0) {
+            texts.add(in.readUTF());
+         }
+
+         return texts;
+      } catch (java.io.IOException other) {
+         return List.of(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+      }
+   }
+
+   // ---------------------------------------------------------------- M43e: the server list
+
+   /**
+    * What the network's entry in a server list says, or null to leave it as the proxy has it. Costs next to nothing, however
+    * often it is asked.
+    */
+   public com.bachcter.velocityconduit.actions.MotdAction.Answer serverList(String host, int online) {
+      return this.serverList.answer(this.live.set(), host, online);
+   }
+
+   /** A trigger answers the server list; said once a minute. */
+   void answered(Trigger trigger) {
+      this.record(trigger.name(), null, TriggerType.SERVER_LIST.id, RunHistory.Outcome.RAN, null);
    }
 
    /**
@@ -576,23 +826,10 @@ public final class TriggerManager {
 
       String name = server.getServerInfo().getName();
       return this.stopped.stopped(server, said).thenComposeAsync(down -> {
-         List<Trigger> admitted = new ArrayList<>();
-         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(name), null, false, player::hasPermission, "",
-            player.getUniqueId(), protocol(player), locale(player), brand(player));
-         if (down && player.isActive()) {
-            for (Trigger trigger : this.live.set().get(TriggerType.SERVER_STOPPED)) {
-               Decision decision = this.conditions(trigger, conditions);
-               decision = decision == null ? this.limits(trigger, player) : decision;
-               if (decision == null) {
-                  admitted.add(trigger);
-               } else {
-                  this.record(trigger.name(), player, TriggerType.SERVER_STOPPED.id, RunHistory.Outcome.SKIPPED, decision.detail());
-               }
-            }
-         }
-
+         ConditionContext conditions = ConditionContext.of(player, name, null, false, "", stoppedValues(name)::get);
+         List<Trigger> admitted = down && player.isActive() ? this.admitted(TriggerType.SERVER_STOPPED, player, conditions) : List.of();
          return admitted.isEmpty() ? java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.empty())
-            : this.stopped.fall(player, name, admitted, conditions, new ExecutionContext(player, stoppedValues(name)::get));
+            : this.stopped.fall(TriggerType.SERVER_STOPPED, player, name, admitted, conditions, new ExecutionContext(player, stoppedValues(name)::get));
       });
    }
 
@@ -605,12 +842,11 @@ public final class TriggerManager {
       return Map.of("trigger", TriggerType.SERVER_STOPPED.id, "first_join", "false", "previous_server", server, "auth_method", "", "stopped_server", server);
    }
 
-   /** The player whose server stopped has arrived: the actions of the triggers that were let through then. */
+   /** The player whose server stopped, or who came in, has arrived: the actions of the triggers that were let through then. */
    private void arrived(Player player, StoppedServers.Arrival arrival) {
-      ExecutionContext context = new ExecutionContext(player, stoppedValues(arrival.from())::get);
       for (Trigger trigger : arrival.triggers()) {
-         // their conditions and limits said yes when the server stopped
-         Start start = new Start(trigger, player, context, arrival.conditions(), TriggerType.SERVER_STOPPED.id, null);
+         // their conditions and limits said yes before
+         Start start = new Start(trigger, player, arrival.context(), arrival.conditions(), arrival.event().id, null);
          Gate gate = this.whileRunning(trigger, player, ticket -> this.run(start, ticket));
          if (gate.isOpen()) {
             this.run(start, gate.ticket());
@@ -768,8 +1004,7 @@ public final class TriggerManager {
       Map<String, String> variables = Map.of("trigger", TriggerType.SERVER_CONNECT.id, "first_join", "false", "previous_server", previous,
          "auth_method", "", "target_server", target);
       ExecutionContext context = new ExecutionContext(player, variables::get);
-      ConditionContext conditionContext = new ConditionContext(player.getUsername(), lower(previous), null, false, player::hasPermission, "",
-         player.getUniqueId(), protocol(player), locale(player), brand(player));
+      ConditionContext conditionContext = ConditionContext.of(player, previous, null, false, "", variables::get);
       List<String> cancelling = new ArrayList<>();
       String event = TriggerType.SERVER_CONNECT.id;
       for (Trigger trigger : listening) {
@@ -792,7 +1027,17 @@ public final class TriggerManager {
     */
    private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
                      java.util.function.Function<Trigger, Text> unwanted) {
-      List<Trigger> listening = this.live.set().get(type);
+      this.fire(type, this.live.set().get(type), player, previousServer, firstJoin, authMethod, extra, unwanted);
+   }
+
+   private void fire(TriggerType type, List<Trigger> listening, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
+                     java.util.function.Function<Trigger, Text> unwanted) {
+      this.fire(type, listening, player, previousServer, firstJoin, authMethod, extra, unwanted, null);
+   }
+
+   /** @param args M43e: the arguments of a command, which conditions may look at although the actions do not get them; or null */
+   private void fire(TriggerType type, List<Trigger> listening, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
+                     java.util.function.Function<Trigger, Text> unwanted, String args) {
       if (listening.isEmpty()) {
          return;
       }
@@ -804,10 +1049,8 @@ public final class TriggerManager {
       ));
       variables.putAll(extra);
       ExecutionContext context = new ExecutionContext(player, variables::get);
-      ConditionContext conditionContext = new ConditionContext(
-         player.getUsername(), lower(currentServer), lower(previousServer), firstJoin, player::hasPermission, authMethod,
-         player.getUniqueId(), protocol(player), locale(player), brand(player)
-      );
+      ConditionContext conditionContext = ConditionContext.of(player, currentServer, previousServer, firstJoin, authMethod,
+         args == null ? variables::get : key -> key.equals("command_args") ? args : variables.get(key));
 
       for (Trigger trigger : listening) {
          Text notForIt = type == TriggerType.SERVER_SWITCH && !trigger.matchesServers(previousServer, currentServer)
@@ -842,7 +1085,9 @@ public final class TriggerManager {
       // M43b: of a thousand watched commands only those are looked at that begin with this word.
       // M20: a command no trigger watches is not recorded: that would be every command every player types
       String typed = Trigger.typed(line);
-      List<Trigger> listening = set.typed(Trigger.firstWord(typed)).stream().filter(trigger -> trigger.matchesTyped(typed)).toList();
+      List<Trigger> listening = set.typed(Trigger.firstWord(typed)).stream()
+         // M43e: a command that a trigger lets the player run does not start the same trigger again
+         .filter(trigger -> trigger.matchesTyped(typed) && !OwnCommands.ledTo(player.getUniqueId(), typed, trigger.name())).toList();
       if (listening.isEmpty()) {
          return List.of();
       }
@@ -855,11 +1100,10 @@ public final class TriggerManager {
          "trigger", TriggerType.COMMAND.id, "first_join", "false", "previous_server", "", "auth_method", "", "command", name
       );
       ExecutionContext context = new ExecutionContext(player, variables::get);
-      ConditionContext conditionContext = new ConditionContext(
-         player.getUsername(), lower(currentServer), null, false, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player)
-      );
       // decision 4: the arguments reach the actions only for a trigger that asks for them, as plain text
-      String args = text.contains(" ") ? PlaceholderRegistry.cut(text.substring(text.indexOf(' ') + 1).trim()) : "";
+      String args = argumentsOf(line);
+      // M43e: its conditions may look at them in any case: that shows them to nobody
+      ConditionContext conditionContext = ConditionContext.of(player, currentServer, null, false, "", key -> key.equals("command_args") ? args : variables.get(key));
       ExecutionContext withArguments = context.withValues(Map.of("command_args", args));
       List<String> cancelling = new ArrayList<>();
       String event = TriggerType.COMMAND.id;
@@ -1050,7 +1294,7 @@ public final class TriggerManager {
 
    /** What a player's conditions can look at between two events. */
    static ConditionContext onlineContext(Player player, String server, boolean firstJoin) {
-      return new ConditionContext(player.getUsername(), lower(server), null, firstJoin, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
+      return ConditionContext.of(player, server, null, firstJoin, "", null);
    }
 
    /** An interval trigger is due for a player. */
@@ -1068,11 +1312,20 @@ public final class TriggerManager {
 
    /** A trigger that runs for the proxy is due: by its clock, or by an event of the proxy. */
    void proxyWide(Trigger trigger, TriggerType type, int onlinePlayers, Map<String, String> extra) {
-      if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers))) {
+      if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers, extra::get))) {
          this.record(trigger.name(), null, type.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.proxyConditions", "players", onlinePlayers));
          return;
       }
 
+      this.beginProxyWide(trigger, type, extra);
+   }
+
+   /** M43e: the conditions of a conditions_met trigger of the proxy have become true. They were just asked. */
+   void proxyConditionsMet(Trigger trigger) {
+      this.beginProxyWide(trigger, TriggerType.CONDITIONS_MET, Map.of());
+   }
+
+   private void beginProxyWide(Trigger trigger, TriggerType type, Map<String, String> extra) {
       Map<String, String> variables = new java.util.HashMap<>(extra);
       variables.put("trigger", type.id);
       Gate gate = this.whileRunning(trigger, null, ticket -> this.runProxyWide(trigger, type, variables, ticket));

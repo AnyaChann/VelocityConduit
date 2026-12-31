@@ -41,7 +41,11 @@ public final class ActionSlotRegistry {
       // M40e
       new CommandParameter("stopped_server", "string"),
       // M33b
-      new CommandParameter("luckperms_changed_group", "string")
+      new CommandParameter("luckperms_changed_group", "string"),
+      // M43e
+      new CommandParameter("cookie_value", "string"), new CommandParameter("command_result", "string"), new CommandParameter("chat_message", "string"),
+      new CommandParameter("plugin_data", "string"), new CommandParameter("plugin_data_1", "string"), new CommandParameter("plugin_data_2", "string"),
+      new CommandParameter("plugin_data_3", "string"), new CommandParameter("plugin_data_4", "string"), new CommandParameter("plugin_data_5", "string")
    );
    /** The only placeholder a trigger that runs for the proxy can use besides the built-in ones: it has no player. */
    public static final List<CommandParameter> PROXY_TRIGGER_VARIABLES = List.of(new CommandParameter("trigger", "string"), new CommandParameter("server", "string"),
@@ -51,7 +55,9 @@ public final class ActionSlotRegistry {
       new CommandParameter("punish_type", "string"), new CommandParameter("punish_reason", "string"), new CommandParameter("punish_operator", "string"),
       new CommandParameter("punish_duration", "string"), new CommandParameter("punished_name", "string"),
       // M38c: NuVotifier's event
-      new CommandParameter("vote_player", "string"), new CommandParameter("vote_site", "string"));
+      new CommandParameter("vote_player", "string"), new CommandParameter("vote_site", "string"),
+      // M43e: server_list
+      new CommandParameter("hostname", "string"));
    /** What a failure or error handler can additionally read. */
    public static final List<CommandParameter> FAILURE_VARIABLES = List.of(
       new CommandParameter("failed_action", "string"),

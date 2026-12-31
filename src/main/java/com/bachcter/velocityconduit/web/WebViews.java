@@ -112,7 +112,7 @@ public final class WebViews {
     */
    public static Map<String, Object> triggerSettings(EditorBrowser.TriggerSettings settings) {
       Map<String, Object> out = new LinkedHashMap<>();
-      out.put("name", settings.entry().name());
+      out.put("name", settings.entry() == null ? null : settings.entry().name());
       out.put("events", settings.events());
       out.put("scope", settings.scope());
       out.put("proxyWide", settings.proxyWide());

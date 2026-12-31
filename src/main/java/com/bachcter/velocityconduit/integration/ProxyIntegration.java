@@ -34,6 +34,10 @@ public final class ProxyIntegration implements Integration {
    private final java.util.function.LongSupplier statusInterval;
    private volatile Object plugin;
    private volatile boolean stopped;
+   /** M43e: how often the servers are asked when a trigger waits for one of them and nobody has set it. */
+   private static final long WHEN_NEEDED_MILLIS = 10_000L;
+   private volatile Services services;
+   private final ServerWatch watch = new ServerWatch();
 
    public ProxyIntegration() {
       this(() -> 0L);
@@ -96,6 +100,7 @@ public final class ProxyIntegration implements Integration {
    @Override
    public void start(Context context, Services services, java.util.function.BiConsumer<String, Throwable> errors) {
       this.plugin = context.plugin();
+      this.services = services;
       this.stopped = false;
       this.schedule(0L);
    }
@@ -118,10 +123,12 @@ public final class ProxyIntegration implements Integration {
 
    /** One round: ping every registered server (each answer lands on its own), then plan the next round. */
    private void pingRound() {
-      long interval = this.statusInterval.getAsLong();
+      long set = this.statusInterval.getAsLong();
+      long interval = set > 0 ? set : ServerStatus.isNeeded() ? WHEN_NEEDED_MILLIS : 0L;
       if (interval <= 0) {
          ServerStatus.setEnabled(false);
-         this.schedule(30_000L);
+         this.watch.forget();
+         this.schedule(WHEN_NEEDED_MILLIS);
          return;
       }
 
@@ -137,17 +144,28 @@ public final class ProxyIntegration implements Integration {
                   int online = ping.getPlayers().map(players -> players.getOnline()).orElse(0);
                   int max = ping.getPlayers().map(players -> players.getMax()).orElse(0);
                   ServerStatus.update(name, new ServerStatus.Status(true, online, max, now));
+                  this.seen(name, true);
                } else {
                   ServerStatus.update(name, new ServerStatus.Status(false, 0, 0, now));
+                  this.seen(name, false);
                }
             });
          } catch (RuntimeException e) {
             ServerStatus.update(name, new ServerStatus.Status(false, 0, 0, System.currentTimeMillis()));
+            this.seen(name, false);
          }
       }
 
       ServerStatus.retain(names);
+      this.watch.retain(names);
       this.schedule(interval);
+   }
+
+   private void seen(String server, boolean answers) {
+      com.bachcter.velocityconduit.triggers.TriggerType event = this.watch.seen(server, answers);
+      if (event != null && !this.stopped) {
+         this.services.events().proxy(event, java.util.Map.of("server", server));
+      }
    }
 
    @Override

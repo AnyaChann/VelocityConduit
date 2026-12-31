@@ -20,6 +20,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Báo khi đổi server](preset:switch-notice) hiện tên server phía trên thanh vật phẩm. **Làm thêm:** giới hạn ở những server bạn chọn bằng **Từ server** và **Đến server**.
 
+### Chọn nơi người mới bắt đầu
+
+[Người mới bắt đầu ở nơi khác](preset:first-server) đưa người vào lần đầu thẳng tới server hướng dẫn, không phải ghé sảnh. **Làm thêm:** bất kỳ [điều kiện](conditions) nào cũng chọn được server: quyền, phiên bản game, địa chỉ; xem [Cửa vào](triggers#cua-vao).
+
 ## Chào người chơi
 
 ### Chào người mới vào lần đầu
@@ -41,6 +45,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 ### Báo ai vừa vào, ai vừa rời
 
 [Tin nhắn vào và rời](preset:join-leave) báo cho mọi người. **Làm thêm:** thêm điều kiện [permission](conditions#permission) để chỉ báo khi đó là nhân viên hoặc VIP.
+
+### Chỉ cho một số người vào
+
+[Đóng cửa, nhưng không phải với mọi người](preset:members-only) từ chối những người còn lại kèm một tin nhắn, và ghi rõ trong danh sách server. **Làm thêm:** bật tắt cả hai trigger bằng một [biến của mạng](actions#gia-tri-chung-cho-ca-mang) thay cho quyền.
 
 ### Đánh số mỗi người chơi mới
 
@@ -68,6 +76,18 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Thông báo chữ lớn](preset:headline) tạo lệnh `/headline`: những gì nhân viên gõ sau nó hiện cho mọi người bằng chữ lớn, và nằm trong chat để đọc lại. **Làm thêm:** mở tiêu đề của nó và chọn kiểu khác; xem [Hoạt ảnh](animations).
 
+### Đổi chữ trong danh sách server
+
+[Dòng của bạn trong danh sách server](preset:server-list) đặt cả hai dòng, và dòng đầu khác vào những ngày như Giáng Sinh. **Làm thêm:** số người chơi và những dòng phía sau nó là các trường của cùng hành động đó; xem [Dòng của bạn trong danh sách server](triggers#dong-cua-ban-trong-danh-sach-server).
+
+### Trả lời điều người chơi hỏi trong khung chat
+
+[Trả lời câu hỏi trong khung chat](preset:chat-answer) để ý những từ như "discord", và chỉ người hỏi đọc được câu trả lời. **Làm thêm:** thêm từ khác ở ô **Từ**.
+
+### Ăn mừng khi đông người cùng lúc
+
+[Mừng khi đông đủ](preset:milestone) báo cho mọi người khi có 100 người online, hoặc con số bạn chọn. **Làm thêm:** thêm quà bằng [cho từng người chơi](actions#cho-tung-nguoi-choi).
+
 ### Đếm ngược tới một sự kiện
 
 [Đếm ngược sự kiện](preset:countdown) hiện cho mọi người một thanh vơi dần, rồi tên sự kiện bằng chữ lớn. **Làm thêm:** thêm một [lệnh console](action-types#console-command) ở cuối để mở sự kiện đó.
@@ -78,7 +98,7 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 ### Báo trước khi khởi động lại
 
-[Báo trước khi khởi động lại](preset:restart) báo vào giờ đã định, đếm ngược trên một thanh, và báo khi đến lúc. **Làm thêm:** chọn **Ngày**, và **Múi giờ** nếu đồng hồ của máy chủ không theo giờ của bạn.
+[Báo trước khi khởi động lại](preset:restart) báo vào giờ đã định, đếm ngược trên một thanh, và báo khi đến lúc. **Làm thêm:** chọn **Ngày trong tuần**, và **Múi giờ** nếu đồng hồ của máy chủ không theo giờ của bạn.
 
 ### Báo bảo trì
 
@@ -115,6 +135,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 ### Biết ai bị đẩy ra hay bị phạt
 
 [Báo nhân viên khi có người bị đẩy ra](preset:kick-note) cho biết ai bị server đẩy ra và vì sao. [Báo hình phạt](preset:punishment) cần một plugin hình phạt được hỗ trợ; xem [Tích hợp](integrations). **Làm thêm:** giới hạn ở một server bằng điều kiện [server](conditions#server).
+
+### Biết khi một server ngừng
+
+[Biết khi một server ngừng](preset:server-watch) báo cho nhân viên, ghi vào console, và báo khi server trở lại. **Làm thêm:** với điều kiện như `compare: "%server% = survival"`, nó chỉ nói về một server.
 
 ### Cho người chơi gọi trợ giúp
 

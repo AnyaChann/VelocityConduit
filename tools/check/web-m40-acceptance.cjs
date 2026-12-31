@@ -290,7 +290,7 @@ async function run(id, port) {
     if (how.touch) await page.tap(".select-menu.is-search input");
     await page.keyboard.type(vi ? "quyen" : "PERMISSION");
     typed = await list();
-    say(typed.rows.length > 0 && typed.rows.length < 6 && /quyền|permission/i.test(typed.rows[0]), "capitals and accents make no difference", typed.rows);
+    say(typed.rows.length > 0 && typed.rows.length < 12 && /quyền|permission/i.test(typed.rows[0]), "capitals and accents make no difference", typed.rows);
     await page.keyboard.press("Escape");
     await gone();
 

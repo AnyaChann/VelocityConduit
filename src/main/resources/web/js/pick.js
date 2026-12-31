@@ -25,7 +25,7 @@ var ACT_ICONS = {
   globe: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M3 12h18", "M12 3c5 5 5 13 0 18", "M12 3c-5 5-5 13 0 18"], cookie: ["M12 3a9 9 0 1 0 9 9 4 4 0 0 1-5-4 4 4 0 0 1-4-5", "M8.5 9.5h.01", "M8.5 15h.01", "M14 15.5h.01", "M12.5 11.5h.01"],
   filetext: ["M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5", "M9 13h6", "M9 17h4"], plug: ["M12 22v-5", "M9 8V2", "M15 8V2", "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"],
   person: ["M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2"],
-  tick: ["M20 6 9 17l-5-5"], glass: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"], close: ["M18 6 6 18", "M6 6l12 12"], plus: ["M12 5v14", "M5 12h14"]
+  listing: ["M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", "M6.5 9h3v3h-3z", "M13 9h5", "M13 12.5h5", "M6.5 15.5h11.5"], tick: ["M20 6 9 17l-5-5"], glass: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4"], close: ["M18 6 6 18", "M6 6l12 12"], plus: ["M12 5v14", "M5 12h14"]
 };
 function actIcon(name) {
   var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -36,7 +36,7 @@ function actIcon(name) {
 
 // The groups of the search, in the order somebody looks for them. A kind another plugin added stands in a last group of its own.
 var ACT_GROUPS = [
-  ["show", { message: "chat", title: "title", actionbar: "actionbar", bossbar: "bossbar", sound: "sound", animation: "motion", broadcast: "megaphone", tablist: "list", resource_pack: "package", server_links: "link", suggestions: "wand", stop_sound: "mute", clear_title: "eraser", clear_bossbar: "eraser", clear_chat: "eraser" }], // ids: looks only
+  ["show", { message: "chat", title: "title", actionbar: "actionbar", bossbar: "bossbar", sound: "sound", animation: "motion", broadcast: "megaphone", tablist: "list", resource_pack: "package", server_links: "link", suggestions: "wand", stop_sound: "mute", clear_title: "eraser", clear_bossbar: "eraser", clear_chat: "eraser", motd: "listing" }], // ids: looks only
   ["move", { connect: "shuffle", kick: "logout", transfer: "outside", add_server: "serverplus", remove_server: "serverminus" }],
   ["decide", { delay: "clock", choose: "branch", random: "dice", repeat: "repeat", for_each: "users", wait_for: "hourglass", stop: "stop" }], // ids: looks only
   ["remember", { set_var: "variable", set_global: "globe", set_cookie: "cookie", log: "filetext" }],

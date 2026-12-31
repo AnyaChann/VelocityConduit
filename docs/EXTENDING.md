@@ -199,7 +199,7 @@ this.leafLabel("name_starts", "has a name starting with", "has a name not starti
 - `ValueKind` (`TEXT`, `TEXT_OR_LIST`, `BOOLEAN`, `COUNT_OR_RANGE`) decides the editor's value control. `options`
   lists known values, which become suggestions; the parser should only warn about unknown ones.
 - `leafLabel(id, positive, negated)` gives the phrase used in the editor's sentence ("The player *is on server* lobby")
-  and its "is not" form.
+  and its "is not" form. A phrase that is a sentence without the player ("today is …") goes into `SPEAK_FOR_THEMSELVES`.
 - `leafSuggestions(id, "servers")` offers the proxy's registered servers as values (`"players"` for online players).
 
 You get for free: the runtime check (`ConditionParser` / `ProxyConditionParser` call the leaf's handler), the dry-run
@@ -239,6 +239,8 @@ This is the largest of the four, because something has to fire the event.
      are also `SERVER_SWITCH`, `INTERVAL`, `SCHEDULE`, `CHAIN_TARGET`, `AUTH_METHOD_VALUE` and
      `SHARED_JOIN_MOMENT`. Settings in `TriggerFieldRegistry` apply through `capability:…` rules, so a new event that
      declares the right capabilities gets the right settings without new rules.
+   - **A setting only this event reads** (M43e: `words`, `channel`, `cookie`, `dates`) is a field of its own in
+     `TriggerFieldRegistry` and `TriggerSchema`, and a part of `Wants`; a dry run names it (`DryRun.alsoWaitsFor`).
    - **`.shown(label, description, group)`:** how the editor lists it. Without it the event is listed by its id under
      "Other".
 3. **Fire it:** listen to the Velocity event (a `@Subscribe` method; see `VelocityConduit` and the

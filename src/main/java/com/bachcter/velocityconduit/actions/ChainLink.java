@@ -17,6 +17,11 @@ public interface ChainLink {
     */
    void call(String target, ExecutionContext context);
 
+   /** M43e: the triggers that led here, the first one first. */
+   default java.util.Collection<String> triggers() {
+      return java.util.List.of();
+   }
+
    /**
     * M43b: a list of the chain pauses. {@link #goesOn} follows when the pause is over, also when nothing comes after it.
     *

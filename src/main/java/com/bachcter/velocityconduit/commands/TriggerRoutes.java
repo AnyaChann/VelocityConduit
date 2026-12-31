@@ -220,10 +220,14 @@ final class TriggerRoutes {
          case "start" -> editor.setStart(value);
          case "at" -> editor.setScheduleTimes(split(value));
          case "days" -> editor.setScheduleDays(split(value));
+         case "dates" -> editor.setDates(split(value));
          case "timezone" -> editor.setTimezone(value);
+         case "words" -> editor.setWords(split(value));
+         case "channel" -> editor.setChannel(value);
+         case "cookie" -> editor.setCookie(value);
          case "then" -> editor.setThen(value.equalsIgnoreCase("clear") ? List.of() : split(value));
          default -> throw new EditorBrowser.EditorOperationException(
-            EditorCommand.tr(source, "chat.trigger.unknownField", "field", field, "fields", "on, scope, from, to, commands, cancel, arguments, pack_status, once, max_times, cooldown, while-running, every, start, at, days, timezone, then")
+            EditorCommand.tr(source, "chat.trigger.unknownField", "field", field, "fields", "on, scope, from, to, commands, cancel, arguments, pack_status, once, max_times, cooldown, while-running, every, start, at, days, dates, timezone, words, channel, cookie, then")
          );
       };
    }

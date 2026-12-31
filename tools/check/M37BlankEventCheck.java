@@ -202,8 +202,10 @@ public final class M37BlankEventCheck {
          "the error names the event that stands alone");
       check(load(trigger("t", "conditions:\n  - server: arena\n  - chance: 10\n")).warning("'chance' is drawn again every second"), "a chance warns that it is drawn every second");
       check(!load(trigger("t", ARENA)).warning("chance"), "and nothing else does");
-      check(load(trigger("t", ARENA + "every: 10s\n")).warning("'every'") && load(trigger("t", ARENA + "scope: proxy\n")).warning("'scope'"),
-         "timing and scope do not apply to it");
+      check(load(trigger("t", ARENA + "every: 10s\n")).warning("'every'"), "timing does not apply to it");
+      // M43e: with scope: proxy the conditions are those of the whole proxy
+      check(load(trigger("t", ARENA + "scope: proxy\n")).problems().hasErrors() && !load("t:\n  on: conditions_met\n  scope: proxy\n  proxy_conditions:\n    - server_up: arena\n  actions:\n    - type: log\n      message: up\n").problems().hasErrors(),
+         "for the whole proxy it takes conditions about the proxy, not about a player");
 
       section("the editors read the same rules");
       TriggerSchema schema = new TriggerSchema(RegistrySet.builtIns().build());

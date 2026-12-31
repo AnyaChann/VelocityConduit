@@ -40,7 +40,8 @@ public class M11cCheck {
       "stop_sound", "clear_chat", "clear_bossbar", "suggestions", "server_links", "set_cookie", "set_global", "log", "server_command", "plugin_message", "add_server", "remove_server", "choose", "random", "repeat", "for_each", "wait_for", "stop", "delay"
    );
    private static final List<String> COMMAND_TYPES = TRIGGER_TYPES;
-   private static final List<String> PROXY_TYPES = TRIGGER_TYPES.stream().filter(type -> !type.equals("run_trigger") && !type.equals("run_random")).toList();
+   private static final List<String> PROXY_TYPES = TRIGGER_TYPES.stream().filter(type -> !type.equals("run_trigger") && !type.equals("run_random"))
+      .flatMap(type -> type.equals("choose") ? java.util.stream.Stream.of("motd", type) : java.util.stream.Stream.of(type)).toList();
 
    /** The one test-only type registered for the proof. */
    private static final String TEST_TYPE = "tts_note";
@@ -88,7 +89,7 @@ public class M11cCheck {
    private static void backwardsCompatible() throws Exception {
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers every built-in action and delay");
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.TRIGGER).equals(TRIGGER_TYPES), "a trigger offers the same");
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers all but those that start a trigger for the player");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers all but those that start a trigger for the player, and motd (M43e)");
 
       // Representative YAML: several existing types plus a bare delay parse identically through the registry dispatch.
       Problems problems = parseSequence("""

@@ -381,6 +381,9 @@ wiki:
     actions:
       title: "Hành động: đi sâu hơn"
       summary: "Ai nhận một hành động, điều kiện, rẽ nhánh, lặp lại, lệnh trên một server."
+    triggers:
+      title: "Trigger: đi sâu hơn"
+      summary: "Lúc vào mạng, danh sách server, khung chat, server ngừng và trở lại, ngày, điều kiện so sánh."
 
 configs:
   field:
@@ -1737,6 +1740,11 @@ diag:
     badChannel: "'{channel}' không phải kênh hợp lệ: ghi hai phần chữ thường cách nhau bằng dấu hai chấm, như myplugin:main"
     badAddress: "'{address}' không phải địa chỉ hợp lệ: ghi host và cổng, như 10.0.0.5:25566"
     needsServer: "phần này không chạy cho người chơi cụ thể nào, nên '{type}' cần 'server': chạy ở server nào?"
+    typeOnlyWithoutPlayer: "hành động '{type}' chỉ dùng được trong trigger chạy cho cả proxy"
+    motdEmpty: "hành động 'motd' cần ít nhất một trong 'text', 'players', 'max', 'hover' và 'version'"
+    motdPlayers: "'players' là một số, một số có dấu + ở trước (+5: hơn số người thật năm người) hoặc hidden, không phải '{value}'"
+    motdMax: "'max' là một số, hoặc một số có dấu + ở trước (+1: hơn số người đang hiện một người), không phải '{value}'"
+    motdLines: "danh sách server chỉ hiện hai dòng; nội dung này có {count} dòng nên phần còn lại không ai thấy"
   animation:
     needsText: "hoạt ảnh cần 'text' là chữ sẽ chuyển động, hoặc 'frames' là các khung vẽ tay"
     noEffect: "không làm hoạt ảnh này khác đi: {keys}"
@@ -1880,7 +1888,7 @@ diag:
     onceMaxTimesCannotCombined: "không thể kết hợp 'once' và 'max_times' ('once: true' đã có nghĩa là 'max_times: 1')"
     fieldMaxTimesWholeNumber: "trường 'max_times' phải là số nguyên từ 1 đến {maxTimesLimit} (nhận được '{rawMax}')"
     thenNameTriggerListTrigger: "'then' phải là tên một trigger hoặc danh sách tên trigger (chữ cái, chữ số, '_' hoặc '-'), nhận được '{item}'"
-    scopeOnlyAppliesIntervalTriggers: "'scope' chỉ áp dụng cho trigger interval; nó bị bỏ qua ở trigger này"
+    scopeOnlyAppliesIntervalTriggers: "'scope' chỉ áp dụng cho trigger interval và conditions_met; nó bị bỏ qua ở trigger này"
     invalidScopeValidValuesPlayer: "'scope' không hợp lệ '{raw}' (giá trị hợp lệ: player, proxy)"
     scheduleTriggerAlwaysRunsProxy: "trigger schedule luôn chạy cho proxy; hãy bỏ 'scope: player'"
     triggerRunsProxyListensExactly: "trigger chạy cho proxy chỉ nghe đúng một thứ (schedule, hoặc interval với scope: proxy), không phải {ids}"
@@ -1897,7 +1905,7 @@ diag:
     invalidDayDaysValidMon: "ngày không hợp lệ '{item}' trong 'days' (hợp lệ: mon, tue, wed, thu, fri, sat, sun, tên tiếng Anh đầy đủ, weekdays, weekend)"
     timezoneTimeZoneIdSuch: "'timezone' phải là id múi giờ như Asia/Ho_Chi_Minh hoặc UTC"
     unknownTimeZoneUseId: "múi giờ không xác định '{text}' (dùng id như Asia/Ho_Chi_Minh, Europe/Berlin hoặc UTC)"
-    eventNeedsConditions: "trigger '{event}' cần 'conditions', ít nhất một điều kiện: nó chạy khi các điều kiện trở thành đúng (ví dụ conditions: [{server: lobby}])"
+    eventNeedsConditions: "trigger '{event}' cần '{field}', ít nhất một điều kiện: nó chạy khi các điều kiện trở thành đúng (ví dụ conditions: [{server: lobby}], hoặc proxy_conditions: [{online_players: {min: 50}}] khi có scope: proxy)"
     chanceDrawnEverySecond: "'chance' được rút lại mỗi giây trong trigger '{event}', nên sớm muộn gì cũng đúng; hãy bỏ nó, hoặc dùng nó trong trigger có sự kiện khác"
     everyOnlyAppliesIntervalTriggers: "'every' chỉ áp dụng cho trigger interval; nó bị bỏ qua ở trigger này"
     intervalTriggerNeedsEveryHow: "trigger 'interval' cần 'every', tần suất chạy (ví dụ every: 10m)"
@@ -1928,6 +1936,16 @@ diag:
     valueFromOtherEvent: "%{value}% chỉ được điền cho trigger on: {event}; không sự kiện nào của trigger này điền nó, nên nó luôn rỗng"
     cancelOnlyCancellable: "'cancel' chỉ áp dụng cho trigger có on: command hoặc on: server_connect; ở đây nó bị bỏ qua"
     commandCallsNothing: "khởi động trigger '{target}', nhưng trigger này {reason}, nên không có gì xảy ra ở bước đó"
+    datesNeverCome: "'dates: {dates}' đã qua, hoặc không bao giờ rơi vào một trong các 'days': trigger này sẽ không chạy nữa"
+    dateFormat: "'{value}' không phải ngày: hãy viết 12-25 (mỗi năm), 2026-12-25 (một lần), 15 hoặc last (mỗi tháng), hoặc một khoảng như \"12-24 - 12-26\""
+    fieldOnlyFor: "'{field}' chỉ áp dụng cho trigger có on: {event}; ở đây nó bị bỏ qua"
+    badWord: "mỗi mục của 'words' là một đoạn chữ dài tối đa 256 ký tự, không phải '{value}'"
+    needsChannel: "trigger plugin_message cần 'channel', kênh mà plugin kia gửi (ví dụ myplugin:events)"
+    needsCookie: "trigger cookie cần 'cookie', tên của cookie cần hỏi (ví dụ mynetwork:origin)"
+    motdOnlyInList: "hành động 'motd' chỉ dùng được trong trigger có on: server_list"
+    listNeedsMotd: "trigger server_list trả lời bằng hành động 'motd'; không có nó thì trigger không làm gì"
+    onlyMotdInList: "trong trigger server_list chỉ 'motd' có tác dụng; các hành động này không chạy: {types}"
+    notYetIn: "ở 'login' game của người chơi chưa hiện hay làm được gì, nên các hành động này bị bỏ qua: {types}. Hãy đặt chúng vào trigger có on: join, hoặc sau một delay"
   triggerEditor:
     storedContainConditionShapeBuilder: "'{field}' đã lưu chứa một điều kiện hoặc cấu trúc mà trình dựng không biểu diễn được (điều kiện không xác định, điều kiện thuộc phạm vi khác, hoặc nút bị hỏng), nên được giữ nguyên; hãy sửa trong YAML, hoặc xoá nó trước"
     scopePlayerProxyGot: "'scope' phải là 'player' hoặc 'proxy', nhận được '{requestedScope}'"
@@ -2328,6 +2346,14 @@ diag:
     serverOnlineFormat: "server_online phải là tên server, có thể kèm phép so sánh (\"lobby >= 5\"), không phải '{value}'"
     needsTexts: "{name} cần một chuỗi hoặc một danh sách chuỗi, không phải '{value}'"
     lastSeenFormat: "last_seen phải là phép so sánh với một khoảng thời gian, như \"> 7d\" hoặc \"< 1h\" (> >= < <=), không phải '{value}'"
+    compareFormat: "compare cần hai giá trị, ở giữa là một trong = != > >= < <= hoặc contains, như \"%proxy_total_players% >= 50\", không phải '{value}'"
+    compareFixed: "compare không có placeholder nào, nên '{value}' lúc nào cũng cho một kết quả"
+    compareUnknown: "không có placeholder %{name}%; có phải bạn muốn viết %{near}%?"
+    compareNeedsPlayer: "%{name}% nói về một người chơi, còn trigger này chạy mà không có người chơi nào"
+    pingFormat: "ping phải là phép so sánh với một số mili giây, như \"< 150\" (> >= < <=), không phải '{value}'"
+    spanFormat: "{name} phải là phép so sánh với một khoảng thời gian, như \"> 10m\" hoặc \"< 2h\" (> >= < <=), không phải '{value}'"
+    dateFormat: "'{value}' không phải là ngày: hãy viết 12-25 (hằng năm), 2026-12-25 (một lần), 15 hoặc last (hằng tháng), hoặc từ ngày này đến ngày kia, có dấu cách quanh dấu gạch, 12-24 - 12-26"
+    needsTrueFalse: "{name} phải là true hoặc false, không phải '{value}'"
   argument:
     choiceEmpty: "hãy ghi các từ để chọn, ví dụ choice(day,night)"
     takesNothing: "{type} không có gì trong ngoặc"
@@ -2614,6 +2640,16 @@ ui:
     reply: "Trả lời tin nhắn"
     toggle: "Bật/tắt"
     block: "Chặn lệnh"
+    login: "Xin vào mạng"
+    first_server: "Server đầu tiên"
+    transferred: "Từ mạng khác"
+    cookie: "Đọc cookie"
+    command_done: "Lệnh xong"
+    chat: "Tin nhắn chat"
+    plugin_message: "Tin của plugin"
+    server_started: "Server hoạt động"
+    server_down: "Server ngừng"
+    server_list: "Danh sách server"
   fieldName:
     type: "Loại"
     command: "Lệnh"
@@ -2723,6 +2759,9 @@ ui:
     format: "Gửi dạng"
     address: "Địa chỉ"
     weight: "Trọng số"
+    hover: "Khi rê chuột"
+    max: "Trên tổng"
+    version: "Thay cho con số"
   renderDetail:
     hotEnableDisableSaves: "Bật/Tắt: lưu ngay kèm kiểm tra, sao lưu và tải lại. Nếu có hành động console hoặc backend thì cần xác nhận trong console trước."
     enabled: "Bật"
@@ -3411,6 +3450,10 @@ ui:
     all: "Hiện tất cả {count} bước"
     volume: "âm lượng {value}"
     pitch: "cao độ {value}"
+    list:
+      name: "Mạng của bạn"
+      kept: "Hai dòng mà proxy đang có trong velocity.toml"
+      hover: "Khi rê chuột lên con số"
   actions:
     heading: "{label} ({count})"
     title: "Hành động"
@@ -4237,7 +4280,7 @@ ui:
     noMatch: "Không có sự kiện nào khớp."
     lockedNote: "{count} sự kiện không dùng chung được với {events}."
     standalone: "Sự kiện này đứng một mình, không dùng chung được với sự kiện khác."
-    blankNote: "Chạy cho người chơi đang online mỗi khi các điều kiện ở mục \"Chỉ khi\" trở thành đúng. Điều kiện được kiểm tra khoảng mỗi giây một lần."
+    blankNote: "Chạy mỗi khi các điều kiện ở mục \"Chỉ khi\" trở thành đúng. Điều kiện được kiểm tra khoảng mỗi giây một lần."
     showLocked: "Hiện ra ({count})"
     hideLocked: "Ẩn đi"
     remove: "Bỏ {event}"
@@ -4318,6 +4361,7 @@ ui:
       log: "ghi file nhật ký console"
       server_command: "give eco tp console cho đồ tiền dịch chuyển kim cương"
       plugin_message: "kênh báo plugin server con"
+      motd: "ping motd mô tả danh sách server số người chơi"
   way:
     fold: "Gập phần này"
     open: "Mở phần này"
@@ -4490,7 +4534,7 @@ registry:
       description: "Vào các giờ đã chọn trong ngày, có thể chỉ vào một số ngày. Chạy một lần cho cả proxy."
     conditions_met:
       label: "Điều kiện trở thành đúng"
-      description: "Mỗi khi mọi điều kiện của trigger trở thành đúng với một người chơi đang online, hoặc khi họ vào mạng mà điều kiện đã đúng sẵn. Đây là sự kiện trống (blank event): không có gì khác khởi động trigger, nên nó cần 'conditions' và không khai báo cùng sự kiện nào khác được. Điều kiện được kiểm tra khoảng mỗi giây một lần; trigger chỉ chạy lại sau khi có lúc điều kiện không còn đúng."
+      description: "Mỗi khi mọi điều kiện của trigger trở thành đúng với một người chơi đang online, hoặc khi họ vào mạng mà điều kiện đã đúng sẵn. Đây là sự kiện trống (blank event): không có gì khác khởi động trigger, nên nó cần 'conditions' và không khai báo cùng sự kiện nào khác được. Điều kiện được kiểm tra khoảng mỗi giây một lần; trigger chỉ chạy lại sau khi có lúc điều kiện không còn đúng. Với 'scope: proxy' và 'proxy_conditions', nó xét cả mạng thay vì từng người, và chạy một lần cho tất cả."
     chain:
       label: "Chỉ khi trigger khác khởi động nó"
       description: "Không tự chạy; một trigger khác khởi động nó bằng 'Sau khi chạy' hoặc hành động run_trigger."
@@ -4530,6 +4574,36 @@ registry:
     proxy_shutdown:
       label: "Proxy sắp tắt"
       description: "Ngay trước khi proxy dừng, khi người chơi vẫn còn online. Chạy một lần cho cả proxy; các delay sau đó có thể không kịp chạy. Cần Velocity 3.4.0 trở lên."
+    login:
+      label: "Có người muốn vào mạng"
+      description: "Khi proxy vừa biết người chơi là ai, trước khi cho vào. Hành động 'kick' sẽ từ chối họ, và nội dung của nó là thứ họ đọc được. Lúc này chưa hiện được gì khác cho họ: muốn vậy hãy dùng 'Người chơi vào mạng'."
+    first_server:
+      label: "Người chơi nhận server đầu tiên"
+      description: "Khi proxy tìm server đầu tiên cho người vừa vào. Hành động 'connect' đầu tiên quyết định đó là server nào; server không trả lời thì được bỏ qua. Các hành động chạy khi người chơi đã tới nơi. Không có 'connect' thì Velocity tự quyết định."
+    transferred:
+      label: "Người chơi từ mạng khác chuyển sang"
+      description: "Khi có người vào bằng cách được chuyển (transfer) từ một địa chỉ khác (Minecraft 1.20.5 trở lên). Chạy ngay sau 'Người chơi vào mạng'."
+    cookie:
+      label: "Đọc cookie của người chơi"
+      description: "Khi người chơi vào mạng, game của họ được hỏi cookie có tên ghi ở 'cookie' đang giữ gì: một mạng khác, hoặc hành động 'set_cookie', có thể đã để lại. %cookie_value% là nội dung của nó, trống khi không có gì hoặc game cũ hơn 1.20.5."
+    command_done:
+      label: "Lệnh của người chơi chạy xong"
+      description: "Khi lệnh người chơi gõ đã được thực hiện. %command_result% cho biết kết quả: done (xong), wrong (gõ sai cách), failed (lỗi), hoặc server khi một server phía sau proxy lo lệnh đó."
+    chat:
+      label: "Người chơi nhắn trong khung chat"
+      description: "Khi người chơi gửi một tin nhắn, không phải lệnh. 'words' chọn ra những tin nhắn có từ nhất định. %chat_message% là nội dung họ viết. Tin nhắn vẫn đi tiếp như thường: sự kiện này chỉ lắng nghe."
+    plugin_message:
+      label: "Một plugin trên server gửi tin"
+      description: "Khi một plugin trên server phía sau proxy gửi dữ liệu qua kênh ghi ở 'channel', thông qua một người chơi của server đó. %plugin_data% là toàn bộ dưới dạng chữ, %plugin_data_1% đến %plugin_data_5% là những đoạn chữ đầu tiên. Thứ do game của người chơi tự gửi thì không tính."
+    server_started:
+      label: "Một server hoạt động trở lại"
+      description: "Khi một server không trả lời đã trả lời lại. Chạy một lần cho cả proxy; %server% là tên của nó. Có trigger như vậy thì các server được hỏi mỗi 10 giây, hoặc theo nhịp ghi ở integrations.server-status."
+    server_down:
+      label: "Một server ngừng hoạt động"
+      description: "Khi một server không trả lời hai lần liên tiếp. Chạy một lần cho cả proxy; %server% là tên của nó. Muốn lo cho những người đang ở đó, hãy dùng 'Server của người chơi dừng'."
+    server_list:
+      label: "Có người xem danh sách server"
+      description: "Khi một game hiện mạng của bạn trong danh sách server. Trigger đầu tiên có điều kiện đúng sẽ trả lời bằng hành động 'motd' của nó; hành động khác không có tác dụng ở đây. Câu trả lời được tạo nhiều nhất mỗi giây một lần, dù bao nhiêu người hỏi. %hostname% là địa chỉ họ đã gõ."
   eventSource:
     velocity-proxy: "Proxy Velocity"
     veloauth: "VeloAuth"
@@ -4619,8 +4693,8 @@ registry:
       negLabel: "server không chạy"
       help: "một server backend (hoặc mọi server trong danh sách) đã trả lời lần ping trạng thái gần nhất"
     time:
-      label: "đang trong khoảng giờ"
-      negLabel: "không trong khoảng giờ"
+      label: "bây giờ trong khoảng"
+      negLabel: "bây giờ không trong khoảng"
       help: "một khoảng giờ trong ngày: 08:00-22:00, có thể kèm ngày và múi giờ (18:00-23:00 sat,sun Asia/Ho_Chi_Minh)"
     chance:
       label: "trúng xác suất"
@@ -4650,6 +4724,46 @@ registry:
       label: "lần trước ở đây cách đây"
       negLabel: "lần trước ở đây không cách đây"
       help: "thời gian từ lần ghé trước của người chơi: > 7d, < 1h (cả >= và <=); lần đầu vào thì không khớp"
+    compare:
+      label: "đúng là"
+      negLabel: "không đúng là"
+      help: "hai giá trị, mỗi bên là chữ, số hoặc bất kỳ placeholder nào: %proxy_total_players% >= 50 (có cả = != > < <= và contains)"
+    online_for:
+      label: "đã online được"
+      negLabel: "chưa online được"
+      help: "lần vào này đã kéo dài bao lâu: > 10m, < 1h (có cả >= và <=)"
+    playtime:
+      label: "đã chơi được"
+      negLabel: "chưa chơi được"
+      help: "tổng thời gian mọi lần vào của người chơi: > 10h, < 1d (có cả >= và <=)"
+    ping:
+      label: "có ping"
+      negLabel: "không có ping"
+      help: "ping của người chơi, tính bằng mili giây: < 150, > 300 (có cả >= và <=)"
+    hostname:
+      label: "dùng địa chỉ"
+      negLabel: "không dùng địa chỉ"
+      help: "địa chỉ đã gõ để vào: play.example.com, hoặc *.example.com cho mọi địa chỉ có đuôi như vậy; một hoặc một danh sách"
+    online_mode:
+      label: "có tài khoản bản quyền"
+      negLabel: "không có tài khoản bản quyền"
+      help: "người chơi có đăng nhập bằng tài khoản Minecraft bản quyền hay không"
+    date:
+      label: "hôm nay là ngày"
+      negLabel: "hôm nay không phải ngày"
+      help: "ngày: 12-25 là hằng năm, 2026-12-25 là một lần, 15 hoặc last là hằng tháng, hoặc từ ngày này đến ngày kia: 12-24 - 12-26"
+    global:
+      label: "mạng có biến"
+      negLabel: "mạng không có biến"
+      help: "một biến của mạng: chỉ ghi tên (đã được đặt), hoặc tên = giá trị, tên > 5, …"
+    online:
+      label: "có người online tên là"
+      negLabel: "không có ai online tên là"
+      help: "người chơi này đang ở trên mạng, hoặc một trong danh sách; người đang ẩn không được tính"
+    online_with:
+      label: "có người online có quyền"
+      negLabel: "không ai online có quyền"
+      help: "có người mang quyền này đang ở trên mạng, hoặc một trong danh sách quyền; người đang ẩn không được tính"
   conditionGroup:
     all:
       label: "Tất cả các điều kiện sau"
@@ -4681,7 +4795,7 @@ registry:
       label: "Giờ trong ngày"
       help: "Một hoặc nhiều giờ trong ngày, ví dụ 09:00, 18:30."
     days:
-      label: "Ngày"
+      label: "Ngày trong tuần"
       help: "Những ngày trigger chạy: mon đến sun, weekdays hoặc weekend. Để trống: mọi ngày."
     timezone:
       label: "Múi giờ"
@@ -4728,6 +4842,18 @@ registry:
     external:
       label: "Plugin khác có thể khởi động"
       help: "Một plugin khác trên proxy có thể khởi động trigger này cho người chơi qua API của VelocityConduit. Điều kiện và giới hạn của nó vẫn áp dụng. Tắt: chỉ các trigger khác khởi động nó."
+    dates:
+      label: "Ngày cụ thể"
+      help: "Những ngày nó chạy: 12-25 là ngày đó hằng năm, 2027-01-31 là đúng một ngày, 1 hoặc last là mỗi tháng, 12-24 - 12-26 là từ ngày này tới ngày kia. Để trống: mọi ngày."
+    words:
+      label: "Từ khoá"
+      help: "Những từ hoặc cụm từ, tin nhắn phải có ít nhất một. Không phân biệt chữ hoa, chữ thường; help* tìm cả helper. Để trống: mọi tin nhắn."
+    channel:
+      label: "Kênh"
+      help: "Kênh mà plugin trên server dùng để gửi, ví dụ myplugin:events."
+    cookie:
+      label: "Cookie"
+      help: "Tên của cookie cần đọc, ví dụ mynetwork:origin."
   triggerGroup:
     timing:
       label: "Thời gian"
@@ -4746,7 +4872,7 @@ registry:
       help: "Các trigger khác sẽ khởi động khi hành động của trigger này đã xong."
     event-details:
       label: "Chi tiết sự kiện"
-      help: "Sự kiện đã chọn áp dụng cho gì: các server, lệnh hoặc câu trả lời mà nó giới hạn."
+      help: "Sự kiện đã chọn nói về điều gì: chỉ những server, lệnh, từ khoá hoặc câu trả lời nào."
   action:
     message:
       message:
@@ -4989,6 +5115,17 @@ registry:
     remove_server:
       name:
         help: "tên server trên proxy (dùng được placeholder)"
+    motd:
+      text:
+        help: "hai dòng nằm dưới tên của mạng (dùng được biến của mạng)"
+      players:
+        help: "số người chơi hiện ra: một con số, +5 để thêm năm người so với thực tế, hoặc hidden để ẩn"
+      max:
+        help: "con số đứng sau: một con số, hoặc +1 để hơn số người chơi đang hiện một đơn vị"
+      hover:
+        help: "những dòng hiện ra khi rê chuột lên con số"
+      version:
+        help: "một đoạn chữ ngắn thay cho con số; khi đó game đánh dấu mạng là phiên bản khác, nhưng người chơi vẫn vào được"
   slot:
     command_actions:
       label: "Hành động"
@@ -5220,6 +5357,9 @@ registry:
     remove_server:
       label: "Gỡ server"
       description: "Cho proxy quên một server cho tới khi khởi động lại. Ai đang ở đó vẫn ở lại. File velocity.toml giữ nguyên."
+    motd:
+      label: "Dòng trong danh sách server"
+      description: "Quyết định game hiện gì về mạng của bạn trong danh sách server. Chỉ dùng trong trigger có 'on: server_list'; phần nào bỏ trống thì giữ như proxy đang có."
   option:
     pick:
       first: "Server đầu tiên trả lời"
@@ -5463,6 +5603,12 @@ registry:
     global:
       label: "Một biến của mạng"
       description: "một biến của cả mạng, do set_global đặt, viết là %global:record%"
+    online_for:
+      label: "Đã online được bao lâu"
+      description: "lần vào này của người chơi đã kéo dài bao lâu, 1h 5m"
+    playtime:
+      label: "Tổng thời gian đã chơi"
+      description: "mọi lần vào của người chơi cộng lại được bao lâu, 3d 4h"
   value:
     trigger:
       label: "Sự kiện đã khởi động lần chạy"
@@ -5495,8 +5641,8 @@ registry:
       label: "Ngôn ngữ trước đó của họ"
       description: "ngôn ngữ client của người chơi trước khi đổi, ví dụ en_us"
     server:
-      label: "Server vừa được thêm hoặc gỡ"
-      description: "server backend vừa được thêm vào hoặc gỡ khỏi proxy"
+      label: "Server đang nói tới"
+      description: "server vừa được thêm hoặc gỡ, vừa hoạt động trở lại hoặc vừa ngừng"
     failed_action:
       label: "Hành động không thực hiện được"
       description: "hành động đã thất bại hoặc gặp lỗi, ví dụ connect hoặc console_command"
@@ -5522,7 +5668,7 @@ registry:
       label: "Bảo trì bật hay tắt"
       description: "on khi chế độ bảo trì vừa được bật, off khi vừa tắt (maintenance_changed, maintenance_server_changed)"
     maintenance_server:
-      label: "Server có thay đổi bảo trì"
+      label: "Server đang nói tới"
       description: "server backend vừa đổi trạng thái bảo trì (maintenance_server_changed)"
     punish_type:
       label: "Loại hình phạt"
@@ -5545,6 +5691,36 @@ registry:
     vote_site:
       label: "Trang vote"
       description: "trang bình chọn, theo tên nó tự gọi (nuvotifier_vote)"
+    cookie_value:
+      label: "Nội dung của cookie"
+      description: "nội dung của cookie mà trigger hỏi; trống khi không có gì (cookie)"
+    command_result:
+      label: "Lệnh chạy thế nào"
+      description: "done (xong), wrong (gõ theo cách lệnh không hiểu), failed (lỗi), hoặc server khi một server phía sau lo lệnh đó (command_done)"
+    chat_message:
+      label: "Điều họ viết"
+      description: "nội dung người chơi viết trong khung chat, dạng chữ thường (chat)"
+    plugin_data:
+      label: "Nội dung plugin gửi"
+      description: "mọi đoạn chữ trong tin của plugin, cách nhau một dấu cách (plugin_message)"
+    plugin_data_1:
+      label: "Đoạn chữ thứ nhất plugin gửi"
+      description: "đoạn chữ thứ nhất trong tin của plugin; trống khi tin có ít đoạn hơn (plugin_message)"
+    plugin_data_2:
+      label: "Đoạn chữ thứ hai plugin gửi"
+      description: "đoạn chữ thứ hai trong tin của plugin; trống khi tin có ít đoạn hơn (plugin_message)"
+    plugin_data_3:
+      label: "Đoạn chữ thứ ba plugin gửi"
+      description: "đoạn chữ thứ ba trong tin của plugin; trống khi tin có ít đoạn hơn (plugin_message)"
+    plugin_data_4:
+      label: "Đoạn chữ thứ tư plugin gửi"
+      description: "đoạn chữ thứ tư trong tin của plugin; trống khi tin có ít đoạn hơn (plugin_message)"
+    plugin_data_5:
+      label: "Đoạn chữ thứ năm plugin gửi"
+      description: "đoạn chữ thứ năm trong tin của plugin; trống khi tin có ít đoạn hơn (plugin_message)"
+    hostname:
+      label: "Địa chỉ họ đã gõ"
+      description: "địa chỉ người xem đã gõ để tới mạng, trong danh sách server (server_list)"
 preset:
   group:
     commands: "Lệnh"
@@ -5865,6 +6041,66 @@ preset:
     message:
       label: "Tin nhắn"
       default: "<yellow>Chào mừng %player_name%, người chơi thứ %global:players_ever%!"
+  server-list:
+    name: "Dòng của bạn trong danh sách server"
+    description: "Điều game hiện về mạng của bạn trong danh sách server, với dòng đầu khác vào những ngày bạn chọn."
+    first:
+      label: "Dòng đầu"
+      default: "<gradient:#4CAF87:#8BD8BD><bold>Tên mạng</bold></gradient> <gray>1.8 - 1.21"
+    second:
+      label: "Dòng thứ hai"
+      default: "<white>%proxy_total_players% người đang chơi"
+    days:
+      label: "Ngày nào thì đổi dòng đầu?"
+      help: "12-25 là một ngày của mọi năm, 12-24 - 12-26 là từ ngày này đến ngày kia."
+    other:
+      label: "Dòng đầu vào những ngày đó"
+      default: "<red><bold>Tên mạng</bold> <gray>| <white>Giáng Sinh vui vẻ!"
+  members-only:
+    name: "Đóng cửa, nhưng không phải với mọi người"
+    description: "Chỉ người có quyền mới vào được. Người khác đọc được lý do, và danh sách server cũng ghi rõ."
+    permission:
+      label: "Ai được vào?"
+    message:
+      label: "Người khác đọc gì"
+      default: "<red>Mạng chưa mở cửa. Hẹn bạn thứ Sáu nhé!"
+    short:
+      label: "Trong danh sách server"
+      help: "Đứng ở chỗ của số người chơi. Nên thật ngắn."
+      default: "Mở cửa thứ Sáu"
+  first-server:
+    name: "Người mới bắt đầu ở nơi khác"
+    description: "Ai vào lần đầu thì bắt đầu ở server bạn chọn, ví dụ server hướng dẫn. Những người khác vẫn vào như mọi khi."
+    servers:
+      label: "Họ bắt đầu ở đâu?"
+      help: "Có nhiều server? Đặt dấu phẩy giữa chúng. Server ít người nhất sẽ được chọn."
+  chat-answer:
+    name: "Trả lời câu hỏi trong khung chat"
+    description: "Khi một người chơi viết những từ nhất định, chỉ họ nhận được câu trả lời."
+    words:
+      label: "Từ nào?"
+      help: "Một từ hoặc vài từ liền nhau. Không phân biệt hoa thường; discord* cũng khớp với discords."
+    message:
+      label: "Câu trả lời"
+      default: "<aqua>Discord của mạng: <white>discord.example.com"
+    cooldown:
+      label: "Không trả lời lại trong"
+  server-watch:
+    name: "Biết khi một server ngừng"
+    description: "Nhân viên được báo khi một server không trả lời nữa, và khi nó trở lại."
+    permission:
+      label: "Quyền của nhân viên"
+    t1: "<red>%server% không còn trả lời nữa."
+    t2: "%server% không còn trả lời nữa"
+    t3: "<green>%server% đã trở lại."
+  milestone:
+    name: "Mừng khi đông đủ"
+    description: "Mỗi khi có chừng ấy người online cùng lúc, cả mạng đều được báo."
+    players:
+      label: "Bao nhiêu người chơi?"
+    message:
+      label: "Tin nhắn"
+      default: "<gold>%proxy_total_players% người chơi cùng lúc. Cảm ơn mọi người!"
 
 # Các mẫu của trình tạo hoạt ảnh: tên (name), chữ của từng dòng (t1, t2, t3) và chữ hiện khi hết giờ (end). Người chơi
 # nhìn thấy những chữ này, nên chúng là MiniMessage như trong mọi hành động.
@@ -6335,6 +6571,12 @@ preview:
       already: "điều kiện của nó đã đúng: đi tiếp ngay"
     commandServer: "server_command '{command}' ở {server} (KHÔNG_MÔ_PHỎNG)"
     theirServer: "server của người chơi"
+    only:
+      command: "chỉ với các lệnh: {list}"
+      command_done: "chỉ sau các lệnh: {list}"
+      chat: "chỉ khi tin nhắn có một trong các từ: {list}"
+      plugin_message: "chỉ trên kênh {list}"
+      cookie: "chỉ khi game của người chơi có cookie {list}"
   fact:
     PLAYER_NAME: "tên người chơi"
     SERVER: "server"
@@ -6352,6 +6594,12 @@ preview:
     SERVER_PLAYERS: "ai đang ở một server"
     LAST_SEEN: "lần cuối người chơi được thấy"
     PLUGIN: "câu trả lời của plugin khác"
+    VALUES: "giá trị của các biến trong câu"
+    VISIT: "họ online từ lúc nào"
+    PLAYTIME: "họ đã chơi bao lâu"
+    CONNECTION: "họ kết nối thế nào"
+    GLOBALS: "biến của mạng"
+    OTHERS: "ai khác đang online"
   diff:
     none: "(không có thay đổi)"
     more: "... và {count} thay đổi nữa; {summary}"
@@ -6420,6 +6668,7 @@ runtime:
       retry: "{reason} (được gọi bởi '{caller}'); thử lại sau {delay}"
       running: "lần chạy trước chưa xong (while-running: skip)"
       servers: "lượt chuyển {from} → {to} không khớp from / to"
+      neverIn: "người chơi đã rời đi trước khi vào được server nào"
     stopped:
       limit: "đã chạm {limit} (được gọi bởi '{caller}'); phần còn lại của nhánh này không chạy"
       outOfStack: "chuỗi hết stack ở đây; hãy giảm chain.max-depth hoặc chain.max-runs"
@@ -6462,6 +6711,8 @@ runtime:
     tooLong: "một lệnh cho server dài tối đa {max} byte"
     tooMany: "có quá nhiều lệnh đang chờ '{server}'"
     oldProxy: "server_command cần Velocity 3.4.0 trở lên"
+  motd:
+    onlyInList: "'motd' chỉ dùng được trong trigger có on: server_list"
 log:
   show:
     failed: "Không phát được một bước của bản xem thử"

@@ -51,6 +51,8 @@ final class Looks {
    private final Map<String, Long> scheduleMinutes = new ConcurrentHashMap<>();
    /** The local minute each schedule trigger last ran in, so the repeated hour when daylight saving time ends runs it once. */
    private final Map<String, LocalDateTime> scheduleFired = new ConcurrentHashMap<>();
+   /** M43e: the conditions_met triggers of the proxy whose conditions held at the last look. */
+   private final Set<String> proxyHeld = ConcurrentHashMap.newKeySet();
    /** M40f: the look under way, or null. */
    private final AtomicReference<Look> under = new AtomicReference<>();
    /** M40f: the triggers that hold up a look which was given up; left out until they come back, or a reload replaces them. */
@@ -504,11 +506,14 @@ final class Looks {
          List<Trigger> list = set.proxyWide();
          Set<String> scheduleKeys = new HashSet<>();
          Set<String> intervalKeys = new HashSet<>();
+         Set<String> conditionKeys = new HashSet<>();
          for (Trigger trigger : list) {
             if (trigger.schedule() != null) {
                scheduleKeys.add(trigger.stateKey());
             } else if (trigger.listensToInterval()) {
                intervalKeys.add(trigger.stateKey());
+            } else if (trigger.on().contains(TriggerType.CONDITIONS_MET)) {
+               conditionKeys.add(trigger.stateKey());
             }
          }
 
@@ -516,6 +521,7 @@ final class Looks {
          this.scheduleMinutes.keySet().removeIf(key -> !scheduleKeys.contains(key));
          this.scheduleFired.keySet().removeIf(key -> !scheduleKeys.contains(key));
          this.proxyTimers.keySet().removeIf(key -> !intervalKeys.contains(key));
+         this.proxyHeld.removeIf(key -> !conditionKeys.contains(key));
 
          long minute = Math.floorDiv(now, 60_000L);
          for (Trigger trigger : list) {
@@ -533,6 +539,8 @@ final class Looks {
                } else if (trigger.listensToInterval()) {
                   // M17F.2: proxy-wide event triggers (server_registered …) have no clock; their event runs them
                   this.proxyInterval(trigger, now, onlinePlayers);
+               } else if (trigger.on().contains(TriggerType.CONDITIONS_MET)) {
+                  this.proxyConditions(trigger, onlinePlayers);
                }
             } catch (Exception e) {
                this.manager.say(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
@@ -564,6 +572,15 @@ final class Looks {
             this.manager.proxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers, Map.of());
          }
          return;
+      }
+   }
+
+   /** M43e: as for a player: what holds at the first look has become true, and what a reload keeps does not begin again. */
+   private void proxyConditions(Trigger trigger, int onlinePlayers) {
+      if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers))) {
+         this.proxyHeld.remove(trigger.stateKey());
+      } else if (this.proxyHeld.add(trigger.stateKey())) {
+         this.manager.proxyConditionsMet(trigger);
       }
    }
 

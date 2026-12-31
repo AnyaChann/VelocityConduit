@@ -18,6 +18,9 @@ welcome:
   - first-join
   - welcome-back
   - rank-greeting
+  - first-server
+  - members-only
+  - server-list
   - after-login
   - journey
 daily:
@@ -28,9 +31,12 @@ daily:
   - countdown
   - visit-reward
   - player-count
+  - chat-answer
+  - milestone
 upkeep:
   - restart
   - server-stops
+  - server-watch
   - kick-note
   - started
 plugins:

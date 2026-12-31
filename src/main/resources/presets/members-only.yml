@@ -1,0 +1,33 @@
+preset:
+  format: 1
+  name: Closed, but not for everyone
+  description: Only players with a permission come in. The others read why, and the server list says so too.
+  inputs:
+    permission:
+      type: permission
+      label: Who may come in?
+      default: network.member
+    message:
+      type: text
+      label: What the others read
+      default: "<red>The network is not open yet. Come back on Friday!"
+    short:
+      type: text
+      label: In the server list
+      help: Stands where the number of players would be. Keep it short.
+      default: Opens on Friday
+
+triggers:
+  members-only:
+    on: login
+    conditions:
+      - not:
+          - permission: ${permission}
+    actions:
+      - type: kick
+        message: ${message}
+  members-only-list:
+    on: server_list
+    actions:
+      - type: motd
+        version: <red>${short}

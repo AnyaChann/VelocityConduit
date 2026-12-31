@@ -20,6 +20,8 @@ import java.util.Map;
  */
 public final class ProxyConditionParser {
    public static final List<String> NAMES = List.of("online_players", "time", "chance", "server_online", "server_up",
+      // M43e
+      "compare", "hostname", "date", "global", "online", "online_with",
       // M33e: Maintenance's
       "maintenance", "maintenance_server", "all", "any", "not");
    /** The nesting limit for proxy conditions; public so the editor's tree builder uses the same one (M8d). */

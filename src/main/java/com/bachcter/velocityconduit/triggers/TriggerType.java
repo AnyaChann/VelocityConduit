@@ -13,6 +13,14 @@ public enum TriggerType {
    JOIN("join"),
    /** Like JOIN, but only for a player the proxy has never seen before. */
    FIRST_JOIN("first_join"),
+   /** M43e: the proxy knows who the player is, and nobody has let them in yet; a {@code kick} turns them away. */
+   LOGIN("login"),
+   /** M43e: the player's first server of this visit is chosen; a {@code connect} says which one. */
+   FIRST_SERVER("first_server"),
+   /** M43e: the player joined through a transfer from another address (Minecraft 1.20.5). */
+   TRANSFERRED("transferred"),
+   /** M43e: the player's game said what the cookie a trigger asks for holds. */
+   COOKIE("cookie"),
    /** The player moved from one backend server to another. */
    SERVER_SWITCH("server_switch"),
    /** M17i: a player is about to move to another server (before it happens; a trigger may stop it). */
@@ -34,16 +42,28 @@ public enum TriggerType {
    SERVER_STOPPED("server_stopped"),
    /** M17F: a player runs a command (before it runs). Kept in the registry's display order. */
    COMMAND("command"),
+   /** M43e: a player's command has run on the proxy. */
+   COMMAND_DONE("command_done"),
+   /** M43e: a player wrote in the chat. The message goes on as it is. */
+   CHAT("chat"),
    /** M17F.2: a player answered a resource pack offer (loaded, declined, failed, discarded). */
    RESOURCE_PACK("resource_pack"),
    /** M17F.3: a player's client switched to another language. */
    LOCALE_CHANGE("locale_change"),
    /** M17i: a player's client reported its brand (vanilla, fabric …), which happens after the join. */
    BRAND_RECEIVED("brand_received"),
+   /** M43e: a plugin on a server behind sent a message on a channel. */
+   PLUGIN_MESSAGE("plugin_message"),
    /** M17F.2: a backend server was added to the proxy (runs for the proxy). */
    SERVER_REGISTERED("server_registered"),
    /** M17F.2: a backend server was removed from the proxy (runs for the proxy). */
    SERVER_UNREGISTERED("server_unregistered"),
+   /** M43e: a backend server answers again (runs for the proxy). */
+   SERVER_STARTED("server_started"),
+   /** M43e: a backend server does not answer any more (runs for the proxy). */
+   SERVER_DOWN("server_down"),
+   /** M43e: a game asks what to show in its server list (runs for the proxy; see {@link ServerList}). */
+   SERVER_LIST("server_list"),
    /** M17i: the proxy has started (runs for the proxy, once the plugin is ready). */
    PROXY_START("proxy_start"),
    /** M17i: the proxy reloaded its own configuration (velocity reload). */
@@ -63,6 +83,7 @@ public enum TriggerType {
    /**
     * Not an event: runs for a player who is online each time the trigger's conditions become true for them (or are
     * already true when they join). Looked at about once a second. It needs conditions and is listed alone in 'on'.
+    * M43e: with 'scope: proxy' it runs for the proxy, when its proxy_conditions become true.
     */
    CONDITIONS_MET("conditions_met"),
    /** Not an event: the trigger is started by another trigger ('then' or 'run_trigger'). */

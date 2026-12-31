@@ -49,7 +49,6 @@ public final class M38aDefaultsCheck {
 
    /** What the default files, the presets and the Wiki's worked examples do not show, and why. New vocabulary goes into one of them, or here. */
    private static final Map<String, String> NOT_SHOWN = new TreeMap<>(Map.ofEntries(
-      Map.entry("action kick", "disconnects a player; not something to switch on by accident"),
       Map.entry("action player_command", "the alias type does the same for a command, and it depends on the backend's commands"),
       Map.entry("event brand_received", "for finding out about clients; there is nothing to show the player"),
       Map.entry("event locale_change", "for servers with their own translations"),
@@ -69,7 +68,7 @@ public final class M38aDefaultsCheck {
       Set<String> triggerNames = names(triggers);
 
       System.out.println("-- the default files");
-      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate")) && triggerNames.size() == 10, "a new server has ten commands and ten triggers to look at " + commandNames + " " + triggerNames);
+      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate")) && triggerNames.size() == 12, "a new server has ten commands and twelve triggers to look at " + commandNames + " " + triggerNames);
       check(enabled(commands).size() == 8 && !enabled(commands).contains("celebrate") && !enabled(commands).contains("callstaff") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the ones that reach others and the triggers are not " + enabled(commands) + " " + enabled(triggers));
       List<String> reaching = new ArrayList<>();
       for (String name : enabled(commands)) {

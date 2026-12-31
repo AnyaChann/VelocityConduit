@@ -81,12 +81,16 @@ public final class TriggerFieldRegistry {
          this.add(new Field("start", "capability:interval&context:player", "'start' only applies to per-player interval-style triggers", false));
          this.add(new Field("at", "capability:schedule", "'at'/'days'/'timezone' only apply to schedule-style triggers", false));
          this.add(new Field("days", "capability:schedule", "'at'/'days'/'timezone' only apply to schedule-style triggers", false));
+         this.add(new Field("dates", "capability:schedule", "'dates' only applies to schedule-style triggers", false));
          this.add(new Field("timezone", "capability:schedule", "'at'/'days'/'timezone' only apply to schedule-style triggers", false));
          this.add(new Field("from", "capability:server_switch", "'from'/'to' only apply to server-switch-style triggers", false));
          this.add(new Field("to", "capability:server_switch", "'from'/'to' only apply to server-switch-style triggers", false));
          this.add(new Field("commands", "capability:command", "'commands'/'cancel' only apply to command triggers", false));
          this.add(new Field("cancel", "capability:cancellable", "'cancel' only applies to command and server_connect triggers", false));
          this.add(new Field("arguments", "capability:command", "'arguments' only applies to command triggers", false));
+         this.add(new Field("words", "capability:chat", "'words' only applies to chat triggers", false));
+         this.add(new Field("channel", "capability:plugin_message", "'channel' only applies to plugin_message triggers", false));
+         this.add(new Field("cookie", "capability:cookie", "'cookie' only applies to cookie triggers", false));
          this.add(new Field("pack_status", "capability:resource_pack", "'pack_status' only applies to resource_pack triggers", false));
          this.add(new Field("external", "capability:chain_target", "'external' only applies to a trigger another one can start (on: chain)", false));
          this.add(new Field("once", "context:player", "per-player run limits", false));

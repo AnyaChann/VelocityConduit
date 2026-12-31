@@ -2101,6 +2101,56 @@
       ],
       "privileged": "never",
       "example": "- type: stop"
+    },
+    {
+      "id": "motd",
+      "label": "Entry in the server list",
+      "description": "Says what a game shows for the network in its server list. Only in a trigger with 'on: server_list'; what you leave out stays as the proxy has it.",
+      "scopes": [
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "text",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "the two lines under the network's name (placeholders of the network allowed)",
+          "formatted": true
+        },
+        {
+          "key": "players",
+          "required": false,
+          "kind": "string",
+          "help": "the number of players shown: a number, +5 for five more than there are, or hidden",
+          "formatted": false
+        },
+        {
+          "key": "max",
+          "required": false,
+          "kind": "string",
+          "help": "the number behind it: a number, or +1 for one more than the players shown",
+          "formatted": false
+        },
+        {
+          "key": "hover",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "the lines shown when the mouse is over the number",
+          "formatted": true
+        },
+        {
+          "key": "version",
+          "required": false,
+          "kind": "string",
+          "help": "a short text where the number would be; the game marks the network as another version then, but players can still join",
+          "formatted": true
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: motd\n  text:\n    - \"<gold><bold>My Network</bold> <gray>since 2015\"\n    - \"<white>%proxy_total_players% are playing right now\"\n  max: \"+1\"\n  hover:\n    - \"<yellow>Survival, SkyBlock, Minigames\"\n    - \"<gray>example.com\""
     }
   ],
   "commonActionFields": [
@@ -2185,6 +2235,97 @@
       "provides": [],
       "requires": "",
       "example": "first-welcome:\n  on: first_join\n  actions:\n    - type: title\n      title: \"<gold>Welcome to the network\""
+    },
+    {
+      "id": "login",
+      "label": "A player wants to come in",
+      "description": "When the proxy knows who somebody is, before they are let in. A 'kick' action turns them away, and its message is what they read. Nothing else can be shown to them yet: for that there is 'A player joins'.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "members-only:\n  on: login\n  conditions:\n    - not:\n        - permission: network.member\n  actions:\n    - type: kick\n      message: \"<red>The network opens on Friday at 8 pm.\""
+    },
+    {
+      "id": "first_server",
+      "label": "A player gets their first server",
+      "description": "When the proxy looks for the first server of somebody who comes in. The first 'connect' action says which one it is; one that does not answer is left out. The actions run once the player is there. Without a 'connect', Velocity decides.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "new-players-first:\n  on: first_server\n  conditions:\n    - first_join: true\n  actions:\n    - type: connect\n      server: [tutorial-1, tutorial-2]\n      pick: fewest"
+    },
+    {
+      "id": "transferred",
+      "label": "A player comes from another network",
+      "description": "When somebody joins through a transfer from another address (Minecraft 1.20.5 and newer). Runs right after 'A player joins'.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [],
+      "requires": "",
+      "example": "from-afar:\n  on: transferred\n  actions:\n    - type: message\n      message: \"<green>Welcome over here, %player_name%!\""
+    },
+    {
+      "id": "cookie",
+      "label": "A player's cookie is read",
+      "description": "As a player joins, their game is asked what the cookie named in 'cookie' holds: another network, or the action 'set_cookie', may have left one there. %cookie_value% is its text, empty when there is none or the game is older than 1.20.5.",
+      "group": "Joining and leaving",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "cookie",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "cookie_value"
+      ],
+      "requires": "",
+      "example": "back-where-they-were:\n  on: cookie\n  cookie: \"mynetwork:origin\"\n  conditions:\n    - compare: \"%cookie_value% = survival\"\n  actions:\n    - type: connect\n      server: survival"
     },
     {
       "id": "server_switch",
@@ -2406,6 +2547,59 @@
       "example": "no-spawn-in-arena:\n  on: command\n  commands: [spawn]\n  cancel: true\n  conditions:\n    - server: arena\n  actions:\n    - type: message\n      message: \"<red>/spawn is disabled in the arena.\""
     },
     {
+      "id": "command_done",
+      "label": "A player's command is done",
+      "description": "When a command that a player typed has been carried out. %command_result% says how it went: done, wrong (typed in a way it does not know), failed, or server when a server behind the proxy takes care of it.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "commands",
+        "arguments",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "command",
+        "command_args",
+        "command_result"
+      ],
+      "requires": "",
+      "example": "after-the-vote:\n  on: command_done\n  commands: [vote]\n  actions:\n    - type: message\n      message: \"<gray>Thank you for supporting us!\""
+    },
+    {
+      "id": "chat",
+      "label": "A player writes in the chat",
+      "description": "When a player writes a message, no command. 'words' picks the messages with certain words. %chat_message% is what they wrote. The message itself goes on as it is: this event only listens.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "words",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "chat_message"
+      ],
+      "requires": "",
+      "example": "how-to-join:\n  on: chat\n  words: [\"ip\", \"how do i join\"]\n  cooldown: 1m\n  actions:\n    - type: message\n      message: \"<aqua>The address is <white>play.example.com\""
+    },
+    {
       "id": "resource_pack",
       "label": "A player answers a resource pack",
       "description": "When a player has loaded, declined or failed to load a resource pack, or it was discarded. %pack_status% says which; 'pack_status' picks the answers to react to.",
@@ -2477,6 +2671,36 @@
       "example": "fabric-hint:\n  on: brand_received\n  conditions:\n    - client_brand: fabric\n  actions:\n    - type: message\n      message: \"<gray>Fabric detected: %proxy_client_brand%\""
     },
     {
+      "id": "plugin_message",
+      "label": "A plugin on a server sends a message",
+      "description": "When a plugin on a server behind the proxy sends something on the channel named in 'channel', through one of its players. %plugin_data% is all of it as text, %plugin_data_1% to %plugin_data_5% are the first texts in it. What a player's own game sends does not count.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "channel",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "plugin_data",
+        "plugin_data_1",
+        "plugin_data_2",
+        "plugin_data_3",
+        "plugin_data_4",
+        "plugin_data_5"
+      ],
+      "requires": "",
+      "example": "arena-won:\n  on: plugin_message\n  channel: \"myplugin:events\"\n  conditions:\n    - compare: \"%plugin_data_1% = arena_won\"\n  actions:\n    - type: broadcast\n      message: \"<gold>%player_name% has won on %plugin_data_2%!\""
+    },
+    {
       "id": "server_registered",
       "label": "A server is added",
       "description": "When a backend server is added to the proxy while it runs (by a plugin or a reload). Runs once for the whole proxy; %server% names it.",
@@ -2515,6 +2739,66 @@
       ],
       "requires": "",
       "example": "server-removed:\n  on: server_unregistered\n  actions:\n    - type: broadcast\n      message: \"<gray>%server% is no longer part of the network\""
+    },
+    {
+      "id": "server_started",
+      "label": "A server comes up",
+      "description": "When a server that did not answer answers again. Runs once for the whole proxy; %server% names it. With such a trigger the servers are asked every 10 seconds, or as often as integrations.server-status says.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "while-running",
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "server"
+      ],
+      "requires": "",
+      "example": "survival-is-back:\n  on: server_started\n  proxy_conditions:\n    - compare: \"%server% = survival\"\n  actions:\n    - type: broadcast\n      message: \"<green>Survival is back! <click:run_command:'/server survival'><aqua>[Join]</aqua></click>\""
+    },
+    {
+      "id": "server_down",
+      "label": "A server goes down",
+      "description": "When a server has not answered twice in a row. Runs once for the whole proxy; %server% names it. For what becomes of the players who are on it, use 'A player's server stops'.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "while-running",
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "server"
+      ],
+      "requires": "",
+      "example": "tell-staff:\n  on: server_down\n  actions:\n    - type: message\n      to: permission:network.staff\n      message: \"<red>%server% does not answer any more.\""
+    },
+    {
+      "id": "server_list",
+      "label": "Somebody looks at the server list",
+      "description": "When a game shows the network in its server list. The first trigger whose conditions hold answers with its 'motd' action; other actions do nothing here. The answer is made once a second at most, however many ask. %hostname% is the address that was typed.",
+      "group": "The network",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "proxy",
+      "settings": [
+        "while-running",
+        "proxy_conditions",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "hostname"
+      ],
+      "requires": "",
+      "example": "our-line:\n  on: server_list\n  actions:\n    - type: motd\n      text:\n        - \"<gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient> <gray>1.8 - 1.21\"\n        - \"<white>%proxy_total_players% are playing right now\""
     },
     {
       "id": "proxy_start",
@@ -2607,6 +2891,7 @@
       "settings": [
         "at",
         "days",
+        "dates",
         "timezone",
         "while-running",
         "proxy_conditions",
@@ -2620,17 +2905,19 @@
     {
       "id": "conditions_met",
       "label": "Its conditions become true",
-      "description": "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between.",
+      "description": "Each time all its conditions become true for an online player, or when they join with them already true. A blank event: nothing else starts the trigger, so it needs 'conditions' and no other event can be listed with it. Looked at about once a second; it runs again only after a condition was false in between. With 'scope: proxy' and 'proxy_conditions' it looks at the network instead, and runs once for all of it.",
       "group": "No event of its own",
       "source": "Velocity proxy",
       "note": "",
-      "context": "player",
+      "context": "scope",
       "settings": [
+        "scope",
         "once",
         "max_times",
         "cooldown",
         "while-running",
         "conditions",
+        "proxy_conditions",
         "then",
         "on_failure",
         "on_error"
@@ -3185,6 +3472,126 @@
         "example": "conditions:\n  - server_up: survival"
       },
       {
+        "id": "compare",
+        "scope": "player",
+        "label": "it is true that",
+        "negLabel": "it is not true that",
+        "help": "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - compare: \"%player_ping% > 200\""
+      },
+      {
+        "id": "online_for",
+        "scope": "player",
+        "label": "has been online for",
+        "negLabel": "has not been online for",
+        "help": "how long this visit has lasted: > 10m, < 1h (>= and <= too)",
+        "kind": "text",
+        "default": "> 10m",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - online_for: \"> 10m\""
+      },
+      {
+        "id": "playtime",
+        "scope": "player",
+        "label": "has played for",
+        "negLabel": "has not played for",
+        "help": "how long all visits of the player have lasted together: > 10h, < 1d (>= and <= too)",
+        "kind": "text",
+        "default": "> 10h",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - playtime: \"> 10h\""
+      },
+      {
+        "id": "ping",
+        "scope": "player",
+        "label": "has a ping",
+        "negLabel": "does not have a ping",
+        "help": "the player's ping in milliseconds: < 150, > 300 (>= and <= too)",
+        "kind": "text",
+        "default": "< 150",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - ping: \"> 300\""
+      },
+      {
+        "id": "hostname",
+        "scope": "player",
+        "label": "uses the address",
+        "negLabel": "does not use the address",
+        "help": "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - hostname: play.example.com"
+      },
+      {
+        "id": "online_mode",
+        "scope": "player",
+        "label": "has a bought account",
+        "negLabel": "does not have a bought account",
+        "help": "whether the player signed in with a bought Minecraft account",
+        "kind": "boolean",
+        "default": true,
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - online_mode: true"
+      },
+      {
+        "id": "date",
+        "scope": "player",
+        "label": "it is the day",
+        "negLabel": "it is not the day",
+        "help": "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26",
+        "kind": "text",
+        "default": "12-24 - 12-26",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - date: \"12-24 - 12-26\""
+      },
+      {
+        "id": "global",
+        "scope": "player",
+        "label": "the network has the variable",
+        "negLabel": "the network does not have the variable",
+        "help": "a variable of the network: its name (it is set), or name = value, name > 5, …",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - global: \"event = open\""
+      },
+      {
+        "id": "online",
+        "scope": "player",
+        "label": "somebody is online called",
+        "negLabel": "nobody is online called",
+        "help": "this player is on the network now, or one of a list; a hidden player does not count",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - online: Alex"
+      },
+      {
+        "id": "online_with",
+        "scope": "player",
+        "label": "somebody is online with the permission",
+        "negLabel": "nobody is online with the permission",
+        "help": "somebody with this permission is on the network now, or with one of a list; hidden players do not count",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - online_with: network.staff"
+      },
+      {
         "id": "luckperms_group",
         "scope": "player",
         "label": "is in LuckPerms group",
@@ -3364,6 +3771,78 @@
         "requires": "proxy",
         "requiresName": "Velocity",
         "example": "proxy_conditions:\n  - server_up: [survival, creative]"
+      },
+      {
+        "id": "compare",
+        "scope": "proxy",
+        "label": "it is true that",
+        "negLabel": "it is not true that",
+        "help": "two values, each a text, a number or any placeholder: %proxy_total_players% >= 50 (= != > < <= and contains too)",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - compare: \"%proxy_total_players% >= 50\""
+      },
+      {
+        "id": "hostname",
+        "scope": "proxy",
+        "label": "uses the address",
+        "negLabel": "does not use the address",
+        "help": "the address typed to join: play.example.com, or *.example.com for all that end like this; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - hostname: \"*.example.com\""
+      },
+      {
+        "id": "date",
+        "scope": "proxy",
+        "label": "it is the day",
+        "negLabel": "it is not the day",
+        "help": "days: 12-25 every year, 2026-12-25 once, 15 or last every month, or from one to another: 12-24 - 12-26",
+        "kind": "text",
+        "default": "12-24 - 12-26",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - date: \"12-24 - 12-26\""
+      },
+      {
+        "id": "global",
+        "scope": "proxy",
+        "label": "the network has the variable",
+        "negLabel": "the network does not have the variable",
+        "help": "a variable of the network: its name (it is set), or name = value, name > 5, …",
+        "kind": "text",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - global: \"event = open\""
+      },
+      {
+        "id": "online",
+        "scope": "proxy",
+        "label": "somebody is online called",
+        "negLabel": "nobody is online called",
+        "help": "this player is on the network now, or one of a list; a hidden player does not count",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - online: [Alex, Steve]"
+      },
+      {
+        "id": "online_with",
+        "scope": "proxy",
+        "label": "somebody is online with the permission",
+        "negLabel": "nobody is online with the permission",
+        "help": "somebody with this permission is on the network now, or with one of a list; hidden players do not count",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "proxy_conditions:\n  - online_with: network.staff"
       },
       {
         "id": "maintenance",
@@ -3586,6 +4065,30 @@
       "parameterised": true,
       "requires": "",
       "example": "message: \"Daily rewards claimed: %run_count:daily-reward%\""
+    },
+    {
+      "id": "online_for",
+      "token": "%online_for%",
+      "scope": "player",
+      "topic": "player",
+      "label": "How long they have been online",
+      "sample": "1h 5m",
+      "description": "how long the player's visit has lasted, 1h 5m",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"You have been online for %online_for%\""
+    },
+    {
+      "id": "playtime",
+      "token": "%playtime%",
+      "scope": "player",
+      "topic": "player",
+      "label": "How long they have played in all",
+      "sample": "3d 4h",
+      "description": "how long all visits of the player have lasted together, 3d 4h",
+      "parameterised": false,
+      "requires": "",
+      "example": "message: \"You have played for %playtime%\""
     },
     {
       "id": "proxy_uptime",
@@ -4053,7 +4556,8 @@
       "withoutPlayer": false,
       "description": "the name of the command the player ran, without / and without its arguments",
       "events": [
-        "command"
+        "command",
+        "command_done"
       ],
       "example": "message: \"/%command% is disabled here\""
     },
@@ -4066,7 +4570,8 @@
       "withoutPlayer": false,
       "description": "the arguments of the command, as plain text, only for a command trigger with arguments: true",
       "events": [
-        "command"
+        "command",
+        "command_done"
       ],
       "example": "message: \"You asked for %command_args%\""
     },
@@ -4286,16 +4791,148 @@
       "example": "message: \"A vote on %vote_site%\""
     },
     {
+      "id": "cookie_value",
+      "token": "%cookie_value%",
+      "group": "event",
+      "label": "What the cookie holds",
+      "sample": "survival",
+      "withoutPlayer": false,
+      "description": "the text of the cookie the trigger asks for; empty when there is none (cookie)",
+      "events": [
+        "cookie"
+      ],
+      "example": "message: \"You come from %cookie_value%\""
+    },
+    {
+      "id": "command_result",
+      "token": "%command_result%",
+      "group": "event",
+      "label": "How the command went",
+      "sample": "done",
+      "withoutPlayer": false,
+      "description": "done, wrong (typed in a way the command does not know), failed, or server when a server behind takes care of it (command_done)",
+      "events": [
+        "command_done"
+      ],
+      "example": "message: \"/%command%: %command_result%\""
+    },
+    {
+      "id": "chat_message",
+      "token": "%chat_message%",
+      "group": "event",
+      "label": "What they wrote",
+      "sample": "how do i join?",
+      "withoutPlayer": false,
+      "description": "what the player wrote in the chat, as plain text (chat)",
+      "events": [
+        "chat"
+      ],
+      "example": "message: \"You asked: %chat_message%\""
+    },
+    {
+      "id": "plugin_data",
+      "token": "%plugin_data%",
+      "group": "event",
+      "label": "What the plugin sent",
+      "sample": "arena_won castle",
+      "withoutPlayer": false,
+      "description": "all texts of a plugin's message, with a space between them (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"The server says: %plugin_data%\""
+    },
+    {
+      "id": "plugin_data_1",
+      "token": "%plugin_data_1%",
+      "group": "event",
+      "label": "The first text the plugin sent",
+      "sample": "arena_won",
+      "withoutPlayer": false,
+      "description": "the first text of a plugin's message; empty when it has fewer (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"Text 1: %plugin_data_1%\""
+    },
+    {
+      "id": "plugin_data_2",
+      "token": "%plugin_data_2%",
+      "group": "event",
+      "label": "The second text the plugin sent",
+      "sample": "castle",
+      "withoutPlayer": false,
+      "description": "the second text of a plugin's message; empty when it has fewer (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"Text 2: %plugin_data_2%\""
+    },
+    {
+      "id": "plugin_data_3",
+      "token": "%plugin_data_3%",
+      "group": "event",
+      "label": "The third text the plugin sent",
+      "sample": "120",
+      "withoutPlayer": false,
+      "description": "the third text of a plugin's message; empty when it has fewer (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"Text 3: %plugin_data_3%\""
+    },
+    {
+      "id": "plugin_data_4",
+      "token": "%plugin_data_4%",
+      "group": "event",
+      "label": "The fourth text the plugin sent",
+      "sample": "gold",
+      "withoutPlayer": false,
+      "description": "the fourth text of a plugin's message; empty when it has fewer (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"Text 4: %plugin_data_4%\""
+    },
+    {
+      "id": "plugin_data_5",
+      "token": "%plugin_data_5%",
+      "group": "event",
+      "label": "The fifth text the plugin sent",
+      "sample": "Alex",
+      "withoutPlayer": false,
+      "description": "the fifth text of a plugin's message; empty when it has fewer (plugin_message)",
+      "events": [
+        "plugin_message"
+      ],
+      "example": "message: \"Text 5: %plugin_data_5%\""
+    },
+    {
+      "id": "hostname",
+      "token": "%hostname%",
+      "group": "event",
+      "label": "The address they typed",
+      "sample": "play.example.com",
+      "withoutPlayer": true,
+      "description": "the address somebody typed to reach the network, in the server list (server_list)",
+      "events": [
+        "server_list"
+      ],
+      "example": "message: \"This is %hostname%\""
+    },
+    {
       "id": "server",
       "token": "%server%",
       "group": "event",
-      "label": "The server that was added or removed",
+      "label": "The server in question",
       "sample": "survival",
       "withoutPlayer": true,
-      "description": "the backend server that was added to or removed from the proxy",
+      "description": "the server that was added or removed, that came up or went down",
       "events": [
         "server_registered",
-        "server_unregistered"
+        "server_unregistered",
+        "server_started",
+        "server_down"
       ],
       "example": "message: \"%server% joined the network\""
     },

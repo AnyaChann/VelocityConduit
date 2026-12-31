@@ -84,6 +84,13 @@ function renderDryRunForm(d, body) {
   }
   event.addEventListener("change", syncFirstJoin);
   syncFirstJoin();
+  // nobody is there when something happens to the whole proxy
+  function syncWho() {
+    var nobody = !!event.value && triggerExecutionContext([event.value], d.trigger && d.trigger.scope, d.trigger && d.trigger.eventContexts) === "proxy";
+    [player, auth, firstJoin, permissions.mode].forEach(function (control) { control.closest(".dryrun-field, .dryrun-tick").hidden = nobody; });
+    if (nobody) { player.value = auth.value = ""; firstJoin.checked = false; permissions.mode.value = "none"; permissions.mode.dispatchEvent(new Event("change")); }
+  }
+  event.addEventListener("change", syncWho);
 
   var grid = el("div", { class: "dryrun-grid" }, [
     dryRunField(t("ui.dryRun.event"), event),
@@ -102,6 +109,7 @@ function renderDryRunForm(d, body) {
     el("label", { class: "dryrun-tick", for: "dryrun-firstjoin" }, [firstJoin, el("span", { text: t("ui.dryRun.firstJoin") })]),
     firstJoinHint
   ]);
+  syncWho();
   var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
   var result = el("div", { id: "dryrun-result", class: "dryrun-result", "aria-live": "polite" });
   run.addEventListener("click", function () {
@@ -354,6 +362,12 @@ var DRY_RUN_CHECKS = {
 var DRY_RUN_DETAILS = {
   "preview.dry.missingFacts": function (p) { return t("ui.dryRun.check.alsoAssume", { list: p("list") }); },
   "preview.dry.unassumableFacts": function (p) { return t("ui.dryRun.check.cannotAssume", { list: p("list") }); },
+  // what the event has to bring along
+  "preview.dry.only.command": function (p, line) { return dryRunServerWords(line); },
+  "preview.dry.only.command_done": function (p, line) { return dryRunServerWords(line); },
+  "preview.dry.only.chat": function (p, line) { return dryRunServerWords(line); },
+  "preview.dry.only.plugin_message": function (p, line) { return dryRunServerWords(line); },
+  "preview.dry.only.cookie": function (p, line) { return dryRunServerWords(line); },
   "preview.dry.cmd.argument": function (p) { return p("name") + " = " + p("value"); },
   "preview.dry.cmd.argumentLeftOut": function (p) { return t("ui.dryRun.check.argumentEmpty", { name: p("name") }); }
 };

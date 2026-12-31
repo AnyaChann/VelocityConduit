@@ -111,6 +111,11 @@ public class M13F7Check {
          }
       }
 
+      // M43e: at least one of its fields, whichever
+      if (type.id().equals("motd")) {
+         entry.put("text", "hi");
+      }
+
       // M43d: without a player it has to be said who gets it, or which server does it
       if (proxyWide && type.acceptedKeys().contains("to") && !type.id().equals("animation")) {
          entry.put("to", "everyone");
@@ -262,7 +267,8 @@ public class M13F7Check {
                boolean isOffered = offered.contains(id);
                Problems problems = parseSlot(slot, proxyWide, validEntry(registry.find(id), proxyWide));
                boolean rejectedByType = problems.entries().stream().anyMatch(e -> e.level() == Problems.Level.ERROR
-                  && (e.message().contains("invalid type") || e.message().contains("only available in triggers") || e.message().contains("needs a player")));
+                  && (e.message().contains("invalid type") || e.message().contains("only available in triggers") || e.message().contains("needs a player")
+                     || e.message().contains("only works in a trigger with on: server_list")));
                if (isOffered && problems.hasErrors()) {
                   offenders.add(slot.id() + (proxyWide ? " [proxy]" : "") + " offers '" + id + "' but the parser rejects it: " + problems.entries().get(0));
                } else if (!isOffered && !rejectedByType) {

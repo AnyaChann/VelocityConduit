@@ -12,26 +12,31 @@ import java.util.Map;
  * @param name  their last known user name, or null
  * @param runs  how often each trigger ran for them, by the trigger's name
  * @param vars  M17F: their variables, by name
+ * @param played M43e: how long all their visits have lasted together (milliseconds), since the plugin counts it
  */
-record PlayerState(long first, long last, String name, Map<String, Run> runs, Map<String, String> vars) {
+record PlayerState(long first, long last, String name, Map<String, Run> runs, Map<String, String> vars, long played) {
    /** How often a trigger ran for one player, and when it last did. */
    record Run(int count, long last) {
    }
 
    static PlayerState metAt(long now) {
-      return new PlayerState(now, now, null, Map.of(), Map.of());
+      return new PlayerState(now, now, null, Map.of(), Map.of(), 0L);
    }
 
    PlayerState activeAt(long now) {
-      return new PlayerState(this.first, now, this.name, this.runs, this.vars);
+      return new PlayerState(this.first, now, this.name, this.runs, this.vars, this.played);
    }
 
    PlayerState named(String name) {
-      return name.equals(this.name) ? this : new PlayerState(this.first, this.last, name, this.runs, this.vars);
+      return name.equals(this.name) ? this : new PlayerState(this.first, this.last, name, this.runs, this.vars, this.played);
    }
 
    PlayerState withVars(Map<String, String> vars) {
-      return vars.equals(this.vars) ? this : new PlayerState(this.first, this.last, this.name, this.runs, vars);
+      return vars.equals(this.vars) ? this : new PlayerState(this.first, this.last, this.name, this.runs, vars, this.played);
+   }
+
+   PlayerState playedFor(long millis) {
+      return millis <= 0L ? this : new PlayerState(this.first, this.last, this.name, this.runs, this.vars, this.played + millis);
    }
 
    /** Whether a trigger's limits let it run for the player now (0 means no limit). */
@@ -62,7 +67,7 @@ record PlayerState(long first, long last, String name, Map<String, Run> runs, Ma
    }
 
    private PlayerState withRuns(Map<String, Run> runs) {
-      return new PlayerState(this.first, this.last, this.name, Map.copyOf(runs), this.vars);
+      return new PlayerState(this.first, this.last, this.name, Map.copyOf(runs), this.vars, this.played);
    }
 
    /** About how much memory this takes: a player with 200 variables takes sixty times that of one with none. */
@@ -98,7 +103,7 @@ record PlayerState(long first, long last, String name, Map<String, Run> runs, Ma
       }
 
       if (here.latest() <= copiedAt) {
-         return there; // all that is known here was in the copy
+         return there.played >= here.played ? there : there.playedFor(here.played - there.played); // all else that is known here was in the copy; a version before 1.15 does not write the playtime
       }
 
       Map<String, Run> runs = new HashMap<>(there.runs);
@@ -108,6 +113,7 @@ record PlayerState(long first, long last, String name, Map<String, Run> runs, Ma
          }
       });
       PlayerState newer = there.last >= here.last ? there : here;
-      return new PlayerState(Math.min(here.first, there.first), newer.last, newer.name == null ? here.name : newer.name, Map.copyOf(runs), newer.vars);
+      return new PlayerState(Math.min(here.first, there.first), newer.last, newer.name == null ? here.name : newer.name, Map.copyOf(runs), newer.vars,
+         Math.max(here.played, there.played));
    }
 }

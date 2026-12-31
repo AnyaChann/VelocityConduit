@@ -719,7 +719,7 @@ function reviewChangeKind(kind) {
 }
 
 // M40f: a list too long to look through (players, servers, events) has a field to type in. However many entries it has, it
-// draws a few dozen and says how many more there are, and it keeps its place and its height while someone types.
+// draws a few dozen (or all, when that is not twice as many) and says how many more there are, and it keeps its place and its height while someone types.
 var SEARCH_FROM = 13;  // a drop-down with so many entries gets the field
 var SEARCH_DRAWN = 50;
 var SEARCH_ROOM = 200; // where neither side of the control has as much, the list lies over it
@@ -752,7 +752,7 @@ function openSearchList(anchor, how) {
   }
   function draw() {
     var typed = foldText(find.value.trim()), found = matches(typed);
-    drawn = found.slice(0, SEARCH_DRAWN);
+    drawn = found.length <= SEARCH_DRAWN * 2 ? found : found.slice(0, SEARCH_DRAWN);
     active = -1;
     list.textContent = "";
     drawn.forEach(function (place, row) {

@@ -73,6 +73,11 @@ final class ChainContext implements ChainLink {
    }
 
    @Override
+   public List<String> triggers() {
+      return this.path;
+   }
+
+   @Override
    public boolean waits(long millis) {
       this.rest = Math.min(MOST_REST_MILLIS, this.rest + millis);
       return this.manager.waits(this.run, this.path.get(this.path.size() - 1));

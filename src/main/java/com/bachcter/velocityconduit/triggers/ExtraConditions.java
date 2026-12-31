@@ -113,8 +113,12 @@ public final class ExtraConditions {
 
       ZoneId where = zone;
       Set<DayOfWeek> allowed = Set.copyOf(days);
+      return oncePerSecond(now -> inRange(ZonedDateTime.now(where == null ? now : now.withZone(where)), from, to, allowed));
+   }
+
+   /** M43b: a thousand players ask the same thing in the same second; it is worked out once. */
+   static BooleanSupplier oncePerSecond(java.util.function.Predicate<Clock> question) {
       return new BooleanSupplier() {
-         /** M43b: a thousand players ask the same thing in the same second. */
          private volatile Answer last;
 
          @Override
@@ -123,7 +127,7 @@ public final class ExtraConditions {
             long second = Math.floorDiv(now.millis(), 1000L);
             Answer known = this.last;
             if (known == null || known.second() != second || known.clock() != now) {
-               known = new Answer(now, second, inRange(ZonedDateTime.now(where == null ? now : now.withZone(where)), from, to, allowed));
+               known = new Answer(now, second, question.test(now));
                this.last = known;
             }
 
@@ -132,7 +136,7 @@ public final class ExtraConditions {
       };
    }
 
-   /** What {@code time} said in one second of a clock. */
+   /** What was answered in one second of a clock. */
    private record Answer(Clock clock, long second, boolean holds) {
    }
 
@@ -422,7 +426,7 @@ public final class ExtraConditions {
       return check == null ? null : context -> check.getAsBoolean();
    }
 
-   private static boolean compare(int actual, String op, int expected) {
+   static boolean compare(long actual, String op, long expected) {
       return switch (op) {
          case "=", "==" -> actual == expected;
          case "!=" -> actual != expected;
@@ -434,7 +438,7 @@ public final class ExtraConditions {
    }
 
    /** One text or a list of texts; null after reporting an error. */
-   private static List<String> texts(Object value, String name, String at, Problems problems) {
+   static List<String> texts(Object value, String name, String at, Problems problems) {
       List<?> items = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
       List<String> result = new java.util.ArrayList<>();
       for (Object item : items) {
@@ -524,7 +528,7 @@ public final class ExtraConditions {
       };
    }
 
-   private static String scalar(Object raw) {
+   static String scalar(Object raw) {
       if (raw == null || raw instanceof Map || raw instanceof List) {
          return null;
       }

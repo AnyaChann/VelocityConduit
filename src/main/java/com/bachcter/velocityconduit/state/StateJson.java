@@ -32,7 +32,7 @@ import java.util.function.BiConsumer;
  *   "_warning": "...",
  *   "players": {
  *     "&lt;uuid&gt;": {"first": &lt;epoch millis&gt;, "last": &lt;epoch millis&gt;, "name": "&lt;last known name, optional&gt;",
- *                "triggers": {"&lt;name&gt;": {"count": 2, "last": &lt;epoch millis&gt;}}, "vars": {"&lt;name&gt;": "&lt;text&gt;"}}
+ *                "triggers": {"&lt;name&gt;": {"count": 2, "last": &lt;epoch millis&gt;}}, "vars": {"&lt;name&gt;": "&lt;text&gt;"}, "played": &lt;millis&gt;}
  *   } }
  * </pre>
  * Version 1 files ({@code "seen": { "<uuid>": <first seen> }}) are still read. Files are read and written one player
@@ -156,7 +156,8 @@ final class StateJson {
          entry.has("last") ? entry.get("last").getAsLong() : first,
          name(entry),
          entry.has("triggers") ? runs(entry.getAsJsonObject("triggers")) : Map.of(),
-         vars(entry.get("vars"))
+         vars(entry.get("vars")),
+         played(entry.get("played"))
       );
    }
 
@@ -167,6 +168,14 @@ final class StateJson {
          return name == null || name.isJsonNull() ? null : name.getAsString();
       } catch (RuntimeException e) {
          return null;
+      }
+   }
+
+   private static long played(JsonElement entry) {
+      try {
+         return entry == null ? 0L : Math.max(0L, entry.getAsLong());
+      } catch (RuntimeException e) {
+         return 0L;
       }
    }
 
@@ -234,7 +243,8 @@ final class StateJson {
       return "    \"" + id + "\": {\"first\": " + state.first() + ", \"last\": " + state.last()
          + (state.name() == null ? "" : ", \"name\": " + quoted(state.name()))
          + (runs == null ? "" : ", \"triggers\": " + runs)
-         + (vars == null ? "" : ", \"vars\": " + vars) + "}";
+         + (vars == null ? "" : ", \"vars\": " + vars)
+         + (state.played() == 0L ? "" : ", \"played\": " + state.played()) + "}";
    }
 
    /** Writes a file: first beside the old one, then in its place, so a crash never leaves half a file. */

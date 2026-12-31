@@ -1,8 +1,8 @@
 # M43 — Commands and Triggers Overload: Scope
 
 **Status:** Approved on 2026-12-29, with all recommendations of section 10; `webhook` comes later. M43a is done: the load is
-measured, everything that was uncertain has been tried, and the look of the branches was chosen on 2026-12-30. M43b, M43c
-and M43d went out with 1.14.0 (2027-01-01); M43e is next.
+measured, everything that was uncertain has been tried, and the look of the branches was chosen on 2026-12-30. M43b to M43d
+went out with 1.14.0 and M43e with 1.15.0 (both 2027-01-01); M43f is next.
 **Milestone:** M43.
 **Audience:** Project owner, contributors.
 **Primary outcome:** Whatever a proxy can do for a player, a command or a trigger can do, without code. It stays easy to
@@ -332,6 +332,17 @@ On which servers:
 | `online` | whether a certain player, or anybody with a permission, is on |
 
 Each of them comes with its placeholder where it has a value.
+
+**Built 2026-12-30.** Tried on a real Velocity (scenario `events` of `real-proxy-acceptance.cjs`): turned away at `login`, the
+first server past one that is down, a cookie, the line in the server list (200 who ask at once get it in the same second), words
+in the chat, `command_done`, every new condition, a server that is killed and comes back. The plugin starts on Velocity 3.3.0 too.
+What was decided on the way:
+
+- A trigger with `server_list` gives an answer that is made once a second at most; only `motd`, `choose` and `random` mean
+  something there, and Weditor offers nothing else.
+- `server_down` waits for two answers that are missing: a server that saves its world may be late once.
+- In Weditor a condition about the network or the clock no longer reads as if it were about the player.
+- A dry run imagines the event, not what was written or sent, and says what the trigger waits for.
 
 ## 7. M43f: below the API
 

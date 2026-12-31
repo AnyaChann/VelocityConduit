@@ -121,8 +121,13 @@ public final class ExecutionContext {
 
    /** Value of the named argument, or "" when it is missing. */
    public String argument(String name) {
-      String value = this.over.containsKey(name) ? this.over.get(name) : this.arguments.apply(name);
+      String value = this.known(name);
       return value == null ? "" : value;
+   }
+
+   /** M43e: the same, but null when it is missing. */
+   public String known(String name) {
+      return this.over.containsKey(name) ? this.over.get(name) : this.arguments.apply(name);
    }
 
    /** Returns the same context with temporary variables layered over the existing trigger/command variables. */
@@ -249,7 +254,9 @@ public final class ExecutionContext {
       // M33g: what staff typed into LibertyBans (a reason, the target's name) may hold anything
       "punish_reason", "punished_name",
       // M38c: a voting site passes on whatever name was typed there
-      "vote_player", "vote_site");
+      "vote_player", "vote_site",
+      // M43e: what a player wrote, what their game holds, what a server's plugin says (it may well pass on a player's words), what was typed as an address
+      "chat_message", "cookie_value", "plugin_data", "plugin_data_1", "plugin_data_2", "plugin_data_3", "plugin_data_4", "plugin_data_5", "hostname");
 
    private Filled fill(String template, List<CommandParameter> parameters, boolean console) {
       if (template == null || template.indexOf('%') < 0) {

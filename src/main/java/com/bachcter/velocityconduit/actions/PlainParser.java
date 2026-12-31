@@ -112,6 +112,61 @@ final class PlainParser {
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> serverList(fields, parameters, proxyWide, false, at, problems))
          .shown("Remove a server", "Makes the proxy forget a server until it restarts. Players who are on it stay there. velocity.toml stays as it is.")
          .withExample("- type: remove_server\n  name: event"));
+      builder.add(new ActionTypeRegistry.Type("motd", EnumSet.of(ActionTypeRegistry.Scope.PROXY_TRIGGER),
+         List.of(
+            ActionTypeRegistry.Field.optional("text", "the two lines under the network's name (placeholders of the network allowed)").of(FieldKind.MULTILINE_TEXT).playerText().inSummary(),
+            ActionTypeRegistry.Field.optional("players", "the number of players shown: a number, +5 for five more than there are, or hidden").inSummary("players "),
+            ActionTypeRegistry.Field.optional("max", "the number behind it: a number, or +1 for one more than the players shown").inSummary("of "),
+            ActionTypeRegistry.Field.optional("hover", "the lines shown when the mouse is over the number").of(FieldKind.MULTILINE_TEXT).playerText(),
+            ActionTypeRegistry.Field.optional("version", "a short text where the number would be; the game marks the network as another version then, but players can still join").playerText().inSummary()
+         ),
+         (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> motd(fields, parameters, at, problems))
+         .withPreview("motd", true)
+         .shown("Entry in the server list", "Says what a game shows for the network in its server list. Only in a trigger with 'on: server_list'; what you leave out stays as the proxy has it.")
+         .withExample("- type: motd\n  text:\n    - \"<gold><bold>My Network</bold> <gray>since 2015\"\n    - \"<white>%proxy_total_players% are playing right now\"\n  max: \"+1\"\n  hover:\n    - \"<yellow>Survival, SkyBlock, Minigames\"\n    - \"<gray>example.com\""));
+   }
+
+   private static Action motd(Map<String, Object> fields, List<CommandParameter> parameters, ActionLocation at, Problems problems) {
+      String text = lines(fields, "text", at, problems);
+      String hover = lines(fields, "hover", at, problems);
+      String version = ActionParser.optionalText(fields, "version", at, problems);
+      String players = ActionParser.optionalText(fields, "players", at, problems);
+      String max = ActionParser.optionalText(fields, "max", at, problems);
+      if (text == null && hover == null && version == null && players == null && max == null) {
+         problems.error(at.where(), Text.of("diag.actionParser.motdEmpty"), at.diagnostic(Diagnostic.Codes.FIELD_MISSING, "text"));
+         return null;
+      }
+
+      for (String key : List.of("players", "max")) {
+         String count = key.equals("players") ? players : max;
+         if (count != null && count.indexOf('%') < 0 && !MotdAction.COUNT.matcher(count.trim()).matches() && !(key.equals("players") && MotdAction.HIDDEN.equalsIgnoreCase(count.trim()))) {
+            invalid(key, Text.of(key.equals("players") ? "diag.actionParser.motdPlayers" : "diag.actionParser.motdMax", "value", count), at, problems);
+            return null;
+         }
+      }
+
+      if (text != null && text.lines().count() > MotdAction.LINES) {
+         problems.warn(at.where(), Text.of("diag.actionParser.motdLines", "count", text.lines().count()), at.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, "text"));
+      }
+
+      MotdAction action = new MotdAction(text, players, max, hover == null ? null : hover.lines().toList(), version, parameters);
+      for (String one : action.texts()) {
+         forProxy(one, "text", true, at, problems);
+         CommandValidator.warnUnknownPlaceholders(one, parameters, "text", at.where(), problems);
+      }
+
+      return action;
+   }
+
+   /** Lines below each other or as a list, empty ones too; null when there are none. */
+   private static String lines(Map<String, Object> fields, String key, ActionLocation at, Problems problems) {
+      Object raw = fields.get(key);
+      if (raw == null) {
+         return null;
+      }
+
+      String text = raw instanceof List<?> list ? list.stream().map(line -> line == null ? "" : String.valueOf(line)).collect(java.util.stream.Collectors.joining("\n")) : ActionParser.optionalText(fields, key, at, problems);
+      return text == null || text.isBlank() ? null : text.stripTrailing();
    }
 
    private static Action stopSound(Map<String, Object> fields, ActionLocation at, Problems problems) {

@@ -28,6 +28,7 @@ import java.util.Set;
  * @param onFailure      optional handler for a normal action failure
  * @param onError        optional handler for an action exception
  * @param whileRunning   what happens when it starts again for the same player before it is over
+ * @param wants          M43e: what else it waits for in its events
  */
 public record Trigger(
    String name,
@@ -51,8 +52,20 @@ public record Trigger(
    boolean arguments,
    List<String> packStatuses,
    boolean external,
-   OneAtATime.Mode whileRunning
+   OneAtATime.Mode whileRunning,
+   Wants wants
 ) {
+   /** Every field but M43e's {@code wants}. */
+   public Trigger(
+      String name, String file, Set<TriggerType> on, Set<String> from, Set<String> to, Condition condition, long cooldownMillis,
+      int maxTimes, ActionSequence actions, long everyMillis, boolean startOnJoin, boolean proxyWide, TriggerSchedule schedule,
+      ProxyCondition proxyCondition, ActionSequence onFailure, ActionSequence onError, List<String> commands, boolean cancel,
+      boolean arguments, List<String> packStatuses, boolean external, OneAtATime.Mode whileRunning
+   ) {
+      this(name, file, on, from, to, condition, cooldownMillis, maxTimes, actions, everyMillis, startOnJoin, proxyWide, schedule,
+         proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external, whileRunning, Wants.NOTHING);
+   }
+
    /** Every field but M43b's {@code whileRunning} (what happens when it starts again before it is over). */
    public Trigger(
       String name, String file, Set<TriggerType> on, Set<String> from, Set<String> to, Condition condition, long cooldownMillis,
@@ -105,6 +118,7 @@ public record Trigger(
       commands = commands == null ? List.of() : List.copyOf(commands);
       packStatuses = packStatuses == null ? List.of() : List.copyOf(packStatuses);
       whileRunning = whileRunning == null ? OneAtATime.Mode.TOGETHER : whileRunning;
+      wants = wants == null ? Wants.NOTHING : wants;
    }
 
    /** M17F.2: whether a {@code resource_pack} trigger reacts to this answer (loaded, declined, failed, discarded). */

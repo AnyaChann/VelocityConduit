@@ -29,7 +29,7 @@ public class M13F5Check {
    private static int passed;
    private static int failed;
 
-   private static final List<String> EVENT_IDS = List.of("join", "first_join", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "resource_pack", "locale_change", "brand_received", "server_registered", "server_unregistered", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
+   private static final List<String> EVENT_IDS = List.of("join", "first_join", "login", "first_server", "transferred", "cookie", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "command_done", "chat", "resource_pack", "locale_change", "brand_received", "plugin_message", "server_registered", "server_unregistered", "server_started", "server_down", "server_list", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
       // M33b: LuckPerms' events, after the core ones
       "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
       "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned",
@@ -40,9 +40,12 @@ public class M13F5Check {
     * The core events (up to chain): every combination of them is swept, as before M33. M37: conditions_met stands alone,
     * so it is swept alone and in pairs, like a plugin's event; another core event would double the sweep for nothing. M40e:
     * server_stopped too, which the registry describes exactly as kicked (checked below), and kicked is in every combination.
+    * M43e: its ten events too, alone and in pairs.
     */
+   private static final Set<String> IN_PAIRS = Set.of("conditions_met", "server_stopped", "login", "first_server", "transferred", "cookie", "command_done", "chat", "plugin_message",
+      "server_started", "server_down", "server_list");
    private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1).stream()
-      .filter(id -> !id.equals("conditions_met") && !id.equals("server_stopped")).toList();
+      .filter(id -> !IN_PAIRS.contains(id)).toList();
 
    /**
     * The event combinations the sweeps cover: every combination of the core events and, M33, each plugin integration's
@@ -91,6 +94,10 @@ public class M13F5Check {
       SAMPLES.put("at", "[\"09:00\"]");
       SAMPLES.put("days", "[mon]");
       SAMPLES.put("timezone", "UTC");
+      SAMPLES.put("dates", "[12-25]");
+      SAMPLES.put("words", "[ip]");
+      SAMPLES.put("channel", "\"a:b\"");
+      SAMPLES.put("cookie", "\"a:b\"");
    }
 
    private static final TriggerSchema SCHEMA = new TriggerSchema(RegistrySet.builtIns().build());
@@ -222,7 +229,7 @@ public class M13F5Check {
    private static void fields() throws Exception {
       TriggerFieldRegistry registry = TriggerFieldRegistry.builtIn();
       check(registry.keys().equals(new LinkedHashSet<>(List.of(
-            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "external", "once", "max_times", "cooldown", "while-running",
+            "on", "enabled", "scope", "every", "start", "at", "days", "dates", "timezone", "from", "to", "commands", "cancel", "arguments", "words", "channel", "cookie", "pack_status", "external", "once", "max_times", "cooldown", "while-running",
             "conditions", "proxy_conditions", "then", "on_failure", "on_error", "actions"))),
          "the registry lists every top-level trigger field");
       check(registry.find("on").required() && registry.find("actions").required() && !registry.find("every").required(), "required fields are marked");
@@ -246,7 +253,7 @@ public class M13F5Check {
    private static void gateA() {
       var dupEvent = message(() -> RegistrySet.builtIns().event(TriggerEventRegistry.Event.of("join", TriggerType.JOIN, TriggerEventRegistry.ExecutionContext.PLAYER)).build());
       check(dupEvent.contains("duplicate trigger event id 'join'"), "a duplicate event id fails the build");
-      var dupTag = message(() -> RegistrySet.builtIns().event(TriggerEventRegistry.Event.of("login", TriggerType.JOIN, TriggerEventRegistry.ExecutionContext.PLAYER)).build());
+      var dupTag = message(() -> RegistrySet.builtIns().event(TriggerEventRegistry.Event.of("another_join", TriggerType.JOIN, TriggerEventRegistry.ExecutionContext.PLAYER)).build());
       check(dupTag.contains("registered twice"), "a second id for one runtime tag fails the build");
       check(message(() -> RegistrySet.builtIns().triggerField(new TriggerFieldRegistry.Field("every", "", "", false)).build()).contains("duplicate trigger field 'every'"),
          "a duplicate field key fails the build");
@@ -313,6 +320,23 @@ public class M13F5Check {
       check(SCHEMA.startsFromEvent(Set.of("join")) && !SCHEMA.startsFromEvent(Set.of("chain")), "the editor asks the registry whether an event starts a trigger");
    }
 
+   /** What these events cannot do without (M43e). */
+   private static void needed(Set<String> events, String scope, Map<String, String> fields) {
+      TriggerEventRegistry registry = TriggerEventRegistry.builtIn();
+      if (registry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS)) {
+         boolean proxy = "proxy".equals(scope);
+         fields.put(proxy ? "proxy_conditions" : "conditions", proxy ? "[{online_players: 1}]" : "[{permission: vc.x}]");
+      }
+
+      if (registry.hasCapability(events, TriggerEventRegistry.Capability.PLUGIN_MESSAGE)) {
+         fields.put("channel", "\"a:b\"");
+      }
+
+      if (registry.hasCapability(events, TriggerEventRegistry.Capability.COOKIE)) {
+         fields.put("cookie", "\"a:b\"");
+      }
+   }
+
    private static com.bachcter.velocityconduit.triggers.Trigger triggerOf(Set<String> events) throws Exception {
       Map<String, String> fields = new LinkedHashMap<>();
       TriggerEventRegistry registry = TriggerEventRegistry.builtIn();
@@ -324,10 +348,7 @@ public class M13F5Check {
          fields.put("at", "[\"09:00\"]");
       }
 
-      if (registry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS)) {
-         fields.put("conditions", "[{permission: vc.x}]");
-      }
-
+      needed(events, null, fields);
       StringBuilder yaml = new StringBuilder("t:\n  on: [" + String.join(", ", events) + "]\n");
       fields.forEach((key, value) -> yaml.append("  ").append(key).append(": ").append(value).append('\n'));
       yaml.append("  actions:\n    - type: broadcast\n      message: hi\n");
@@ -448,10 +469,7 @@ public class M13F5Check {
          fields.put("at", "[\"09:00\"]");
       }
 
-      if (registry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS)) {
-         fields.put("conditions", "[{permission: vc.x}]");
-      }
-
+      needed(events, scope == null ? extra.get("scope") : scope, fields);
       fields.putAll(extra);
       StringBuilder yaml = new StringBuilder("t:\n  on: [" + String.join(", ", events) + "]\n");
       fields.forEach((key, value) -> yaml.append("  ").append(key).append(": ").append(value).append('\n'));

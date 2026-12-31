@@ -170,7 +170,7 @@ public class M43EngineCheck {
             sleep(100L);
          }
          Later.Load load = later.now();
-         for (int i = 0; i < 100 && load.slow() < 256; i++) { // on a busy computer the threads come one after the other
+         for (int i = 0; i < 100 && (load.slow() < 256 || load.behind() > 44); i++) { // on a busy computer the threads begin one after the other
             sleep(100L);
             load = later.now();
          }

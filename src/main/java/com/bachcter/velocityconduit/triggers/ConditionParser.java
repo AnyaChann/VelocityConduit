@@ -31,6 +31,8 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class ConditionParser {
    public static final List<String> NAMES = List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up",
+      // M43e
+      "compare", "online_for", "playtime", "ping", "hostname", "online_mode", "date", "global", "online", "online_with",
       // M33: the built-in plugin integrations' conditions
       "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server",
       // M38c
@@ -318,6 +320,23 @@ public final class ConditionParser {
     * anything else as text, ignoring case.
     */
    static Condition var(Object value, String at, Problems problems) {
+      Variable variable = variable(value, at, problems);
+      return variable == null ? null : context -> variable.holds(com.bachcter.velocityconduit.state.PlayerVars.get(context.playerId(), variable.name()));
+   }
+
+   /**
+    * M43e: what {@code var} and {@code global} ask of a variable.
+    *
+    * @param op null: only whether it is set
+    */
+   record Variable(String name, String op, String expected) {
+      /** @param actual null when it is not set */
+      boolean holds(String actual) {
+         return this.op == null ? actual != null : actual == null ? "!=".equals(this.op) : MoreConditions.holds(actual, this.op, this.expected);
+      }
+   }
+
+   static Variable variable(Object value, String at, Problems problems) {
       String text = scalar(value);
       Matcher matcher = text == null ? null : VAR.matcher(text);
       if (matcher == null || !matcher.matches() || (matcher.group(2) != null && matcher.group(3).isEmpty())) {
@@ -325,7 +344,6 @@ public final class ConditionParser {
          return null;
       }
 
-      String name = matcher.group(1);
       String op = matcher.group(2);
       String expected = matcher.group(3) == null ? null : matcher.group(3).replaceAll("^\"(.*)\"$", "$1");
       if (op != null && !"=".equals(op) && !"==".equals(op) && !"!=".equals(op) && com.bachcter.velocityconduit.state.PlayerVars.number(expected, false) == null) {
@@ -333,27 +351,7 @@ public final class ConditionParser {
          return null;
       }
 
-      return context -> {
-         String actual = com.bachcter.velocityconduit.state.PlayerVars.get(context.playerId(), name);
-         if (op == null) {
-            return actual != null;
-         }
-
-         if (actual == null) {
-            return "!=".equals(op);
-         }
-
-         java.math.BigDecimal left = com.bachcter.velocityconduit.state.PlayerVars.number(actual, false);
-         java.math.BigDecimal right = com.bachcter.velocityconduit.state.PlayerVars.number(expected, false);
-         return switch (op) {
-            case "=", "==" -> left != null && right != null ? left.compareTo(right) == 0 : actual.equalsIgnoreCase(expected);
-            case "!=" -> left != null && right != null ? left.compareTo(right) != 0 : !actual.equalsIgnoreCase(expected);
-            case ">" -> left != null && left.compareTo(right) > 0;
-            case ">=" -> left != null && left.compareTo(right) >= 0;
-            case "<" -> left != null && left.compareTo(right) < 0;
-            default -> left != null && left.compareTo(right) <= 0;
-         };
-      };
+      return new Variable(matcher.group(1), op, expected);
    }
 
    private static Condition group(String kind, Object value, String at, Problems problems, int depth, ConditionRegistry registry) {

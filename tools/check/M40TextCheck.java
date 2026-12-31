@@ -236,7 +236,7 @@ public final class M40TextCheck {
       }
       System.out.println("  -- texts " + found.get("text") + "\n  -- others " + found.get("plain"));
       check(found.get("text").contains("link.label") && !found.get("text").contains("link.url"), "the words of a link are a text, its address is not");
-      check(found.get("plain").stream().allMatch(id -> id.matches(".*\\.(url|kit|command|sound|name|reward|prize|item)")), "no other text question is left out " + found.get("plain"));
+      check(found.get("plain").stream().allMatch(id -> id.matches(".*\\.(url|kit|command|sound|name|reward|prize|item|words|days)")), "no other text question is left out " + found.get("plain"));
 
       PresetFile made = PresetFile.read("""
          preset:

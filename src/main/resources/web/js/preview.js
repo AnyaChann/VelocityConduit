@@ -98,7 +98,8 @@ function actionPreviewFromList(alist, place) {
       title.appendChild(text(fields.title || t("ui.preview.noTitle"), rendered));
       if (fields.subtitle) title.appendChild(el("div", { class: "sim-subtitle" }, [text(fields.subtitle, rendered)]));
       content.appendChild(title);
-    } else {
+    } else if (effect === "motd") content.appendChild(listEntry(fields, text));
+    else {
       content.appendChild(el("div", { class: "sim-chat" }, [text(fields.message || t("ui.preview.noText"), rendered)]));
     }
 
@@ -136,6 +137,25 @@ function actionPreviewFromList(alist, place) {
     wrap.appendChild(all);
   }
   return wrap;
+}
+
+// M43e: the network as a game lists it. 12 of 100 players are there; what the action leaves out stays as the proxy has it.
+function listEntry(fields, text) {
+  var there = 12, given = str(fields.players).trim(), most = str(fields.max).trim(), dynamic = /%/;
+  var shown = /^hidden$/i.test(given) ? null : /^\+\d+$/.test(given) ? there + Number(given) : given || there;
+  var number = shown === null ? el("span", { class: "sim-list-count", text: "???" })
+    : el("span", { class: "sim-list-count", text: shown + "/" + (/^\+\d+$/.test(most) ? dynamic.test(shown) ? shown + most : Number(shown) + Number(most) : most || 100) });
+  var lines = str(fields.text).split("\n").slice(0, 2);
+  return el("div", { class: "sim-list" }, [
+    el("div", { class: "sim-list-entry" }, [
+      el("span", { class: "sim-list-icon", "aria-hidden": "true" }, [actIcon("server")]),
+      el("div", { class: "sim-list-words" }, [
+        el("div", { class: "sim-list-head" }, [el("span", { class: "sim-list-name", text: t("ui.preview.list.name") }), fields.version ? el("span", { class: "sim-list-version" }, [text(fields.version, true)]) : number, el("span", { class: "sim-list-bars", "aria-hidden": "true" }, [1, 2, 3, 4, 5].map(function () { return el("i"); }))]),
+        el("div", { class: "sim-list-lines" + (fields.text ? "" : " is-kept") }, fields.text ? lines.map(function (one) { return el("div", null, [text(one || " ", true)]); }) : [el("div", { text: t("ui.preview.list.kept") })])
+      ])
+    ]),
+    fields.hover ? el("div", { class: "sim-list-hover" }, [el("span", { class: "muted small", text: t("ui.preview.list.hover") }), el("div", { class: "sim-list-tip" }, [text(fields.hover, true)])]) : null
+  ]);
 }
 
 // What is wrong with a text that mixes legacy codes and MiniMessage tags, or "" when none does.

@@ -114,7 +114,7 @@ waitForServer(function () { (async function () {
   if (await conditionAdd.count()) {
     await conditionAdd.click();
     var optionTexts = await page.locator("#trigger-field-conditions select.trigger-condition-type").last().locator("option").allInnerTexts();
-    check(optionTexts.indexOf("logged in with (Needs VeloAuth: Not installed)") >= 0 && optionTexts.indexOf("did not log in with (Needs VeloAuth: Not installed)") >= 0, "a condition of that integration is marked in the condition picker, both ways", optionTexts.join(" | "));
+    check(optionTexts.indexOf("is in LuckPerms group (Needs LuckPerms: Not installed)") >= 0 && optionTexts.indexOf("is not in LuckPerms group (Needs LuckPerms: Not installed)") >= 0, "a condition of an integration is marked in the condition picker, both ways", optionTexts.join(" | "));
     check(optionTexts.indexOf("is on server") >= 0, "other conditions are not marked", optionTexts.join(" | "));
   } else {
     check(false, "the condition builder offers + Condition");

@@ -79,6 +79,7 @@ integrations:
   # How often the proxy asks each backend server whether it is up (5s-10m), for the %proxy_server_status:<server>%,
   # %proxy_server_players:<server>% and %proxy_server_max:<server>% placeholders and the server_up condition.
   # off (the default) sends no ping: the placeholders say unknown and server_up is false. A reload applies a change.
+  # Triggers with server_started or server_down need the pings: while one is on and this is off, they come every 10s.
   server-status: off
   # Whether a player whose account Mojang has checked (online mode) counts as logged in when they join: online_mode_auth_success
   # triggers then run for them with %auth_method% premium. Other login plugins can report logins with the console

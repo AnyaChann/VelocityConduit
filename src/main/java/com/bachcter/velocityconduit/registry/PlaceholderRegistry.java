@@ -325,9 +325,20 @@ public final class PlaceholderRegistry {
                com.bachcter.velocityconduit.state.StateStore store = com.bachcter.velocityconduit.state.PlayerVars.store();
                return store == null ? "0" : String.valueOf(store.runCount(player.getUniqueId(), trigger.toLowerCase(java.util.Locale.ROOT)));
             }).withExample("message: \"Daily rewards claimed: %run_count:daily-reward%\"").called("How often they ran a trigger", "3"));
+         // M43e: how long the player has been here
+         this.add(new Entry("online_for", Scope.PLAYER, "how long the player's visit has lasted, 1h 5m",
+            player -> length(com.bachcter.velocityconduit.state.Visits.lasted(player.getUniqueId())))
+            .withExample("message: \"You have been online for %online_for%\"").called("How long they have been online", "1h 5m"));
+         this.add(new Entry("playtime", Scope.PLAYER, "how long all visits of the player have lasted together, 3d 4h",
+            player -> length(com.bachcter.velocityconduit.state.Visits.playtime(player.getUniqueId())))
+            .withExample("message: \"You have played for %playtime%\"").called("How long they have played in all", "3d 4h"));
          this.add(new Entry("proxy_uptime", Scope.PROXY, "how long the proxy has run, 3h 12m",
             player -> Clocks.uptime()).withExample("message: \"The network has been up for %proxy_uptime%\"").called("How long the network has been up", "3h 12m"));
          return this;
+      }
+
+      private static String length(long millis) {
+         return millis < 0L ? "" : Clocks.span(millis);
       }
 
       public PlaceholderRegistry build() {

@@ -193,7 +193,7 @@ async function run(id, port) {
     say(seen.facts.indexOf(facts.version) > 0 && /Velocity 3\.4\.0[, ]/.test(seen.facts) && !/SNAPSHOT/.test(seen.facts), "the version, the proxy and since when", seen.facts);
     // a new server has the examples of the default files: eight commands are on, the two that reach others and all triggers are off
     var off = fresh ? "2 are off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
-    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "10 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
+    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "12 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
 
     // M43b: what kept the plugin busy
     if (fresh) say(seen.load.title === null, "nothing ran, so there is no word about load");

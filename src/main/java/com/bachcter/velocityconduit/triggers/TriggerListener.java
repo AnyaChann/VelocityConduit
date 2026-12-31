@@ -172,6 +172,8 @@ public final class TriggerListener {
       // the ClickEvent.Action.OPEN_URL crash on 4.2.1). Only count players who actually got in.
       if ("SUCCESSFUL_LOGIN".equals(event.getLoginStatus().name())) {
          this.manager.disconnected(event.getPlayer());
+      } else {
+         this.manager.turnedAway(event.getPlayer());
       }
    }
 }

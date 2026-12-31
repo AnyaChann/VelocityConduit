@@ -393,7 +393,7 @@ async function runFresh(id, port) {
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     // as the explorer sorts them: in the order of the file
     var expected = { commands: ["showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate"],
-      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "rank-greeting", "friday-event", "lucky-evening", "hide-plugins"] };
+      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "rank-greeting", "friday-event", "lucky-evening", "hide-plugins", "our-line", "how-to-join"] };
     for (var kind of ["triggers", "commands"]) {
       await page.click('.tab[data-kind="' + kind + '"]');
       await page.waitForFunction(function (want) { return state.kind === want.kind && document.getElementById("count").textContent.replace(/\D/g, "") === String(want.names.length); }, { kind: kind, names: expected[kind] }, { timeout: 5000 });

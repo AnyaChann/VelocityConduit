@@ -179,3 +179,35 @@ triggers:
     - type: message
       message: <red>Only our staff can use /%command%.
     enabled: false
+  
+  # What games show for the network in their server list; at Christmas with another first line.
+  our-line:
+    on: server_list
+    actions:
+    - type: choose
+      branches:
+      - if:
+        - date: 12-24 - 12-26
+        actions:
+        - type: motd
+          text:
+          - <red><bold>My Network</bold> <gray>| <white>Merry Christmas!
+          - <white>%proxy_total_players% are unwrapping presents
+      else:
+      - type: motd
+        text:
+        - <gradient:#4CAF87:#8BD8BD><bold>My Network</bold></gradient>
+        - <white>%proxy_total_players% are playing right now
+    enabled: false
+  
+  # An answer for whoever asks for the address in the chat, for them alone.
+  how-to-join:
+    on: chat
+    words:
+    - ip
+    - how do i join
+    cooldown: 1m
+    actions:
+    - type: message
+      message: <aqua>The address is <white>play.example.com
+    enabled: false

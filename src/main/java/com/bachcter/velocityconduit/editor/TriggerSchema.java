@@ -46,12 +46,16 @@ public final class TriggerSchema {
       START,
       AT,
       DAYS,
+      DATES,
       TIMEZONE,
       FROM,
       TO,
       COMMANDS,
       CANCEL,
       ARGUMENTS,
+      WORDS,
+      CHANNEL,
+      COOKIE,
       PACK_STATUS,
       EXTERNAL,
       ONCE,
@@ -259,8 +263,8 @@ public final class TriggerSchema {
          if (field == Field.ON || field == Field.SCOPE || field == Field.ACTIONS || field == Field.ON_FAILURE || field == Field.ON_ERROR) continue;
          Rule rule = this.rule(field, events, scope);
          FieldView view = presentation(field, rule.when());
-         // M37: a trigger whose event is its conditions cannot do without them
-         boolean needed = field == Field.CONDITIONS && this.eventRegistry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS);
+         // M37: a trigger whose event is its conditions cannot do without them, M43e: the proxy's no more than a player's
+         boolean needed = (field == Field.CONDITIONS || field == Field.PROXY_CONDITIONS) && this.eventRegistry.hasCapability(events, TriggerEventRegistry.Capability.NEEDS_CONDITIONS);
          views.add(needed ? view.asRequired() : view);
       }
       // Read in the order the questions come up: where, when, how often, only if, and finally what follows the actions.
@@ -284,6 +288,15 @@ public final class TriggerSchema {
          case ARGUMENTS -> view(key, "Pass the arguments", "boolean", null,
             "The command's arguments reach the actions as %command_args% (plain text). Off: only the command's name is passed.",
             "Event details", false, false, when);
+         case WORDS -> view(key, "Words", "list", "ip, how do i join",
+            "Words or phrases, one of which has to be in the message. Capitals do not matter; help* also finds helper. Empty: every message.",
+            "Event details", false, false, when);
+         case CHANNEL -> view(key, "Channel", "text", "myplugin:events",
+            "The channel the plugin on the server sends on, such as myplugin:events.",
+            "Event details", false, true, when);
+         case COOKIE -> view(key, "Cookie", "text", "mynetwork:origin",
+            "The name of the cookie to read, such as mynetwork:origin.",
+            "Event details", false, true, when);
          case EXTERNAL -> view(key, "Other plugins may start it", "boolean", null,
             "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
             "Event details", false, false, when);
@@ -319,8 +332,11 @@ public final class TriggerSchema {
          case AT -> view(key, "Times of day", "list", "09:00, 18:30",
             "One or more times of day, such as 09:00, 18:30.",
             "Timing", false, true, when);
-         case DAYS -> view(key, "Days", "list", "mon, tue, wed",
+         case DAYS -> view(key, "Days of the week", "list", "mon, tue, wed",
             "The days it runs on: mon to sun, weekdays or weekend. Empty: every day.",
+            "Timing", false, false, when);
+         case DATES -> view(key, "Dates", "list", "12-25, 1, last",
+            "The dates it runs on: 12-25 every year, 2027-01-31 that one day, 1 or last every month, 12-24 - 12-26 from one to the other. Empty: every date.",
             "Timing", false, false, when);
          case TIMEZONE -> view(key, "Time zone", "text", "Asia/Ho_Chi_Minh",
             "An IANA name such as Asia/Ho_Chi_Minh. Empty: the time zone of the proxy's machine.",
@@ -364,7 +380,7 @@ public final class TriggerSchema {
    /** One sentence for the browser saying what a settings group is for; {@code ""} for an unknown group. */
    public static String groupHelp(String group) {
       return switch (group) {
-         case "Event details" -> "What the chosen event is about: the servers, the commands or the answers it is limited to.";
+         case "Event details" -> "What the chosen event is about: the servers, commands, words or answers it is limited to.";
          case "Per-player limits" -> "Keep it from running too often for the same player.";
          case "If it is still running" -> "What happens when it starts again before it is over.";
          case "Timing" -> "How often it runs, or at which times.";

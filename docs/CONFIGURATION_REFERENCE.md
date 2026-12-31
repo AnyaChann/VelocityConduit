@@ -359,6 +359,7 @@ triggers:
 
 | `on` | When |
 |---|---|
+| `login`, `first_server` | Before the player is let in; when their first server is chosen (M43e, [below](#coming-in-the-server-list-the-chat-and-servers-events-of-m43e)) |
 | `join` | Player joins the proxy (after reaching the first server) |
 | `first_join` | First time this UUID joins the proxy; runs before `join` |
 | `server_switch` | Server change; use `from` / `to` (a name or list) to filter |
@@ -368,7 +369,8 @@ triggers:
 | `online_mode_auth_success` | The proxy is in online mode and Mojang verified the player's account, as they join (needs `integrations.online-mode-auth: true`; see below) |
 | `external_auth_success` | Another login plugin reported a login through `/velocityconduit auth` (see below) |
 | `interval` | Repeats according to `every`: per player by default, or once for the whole proxy with `scope: proxy` (see below) |
-| `schedule` | Runs at fixed times of day (`at`, `days`, `timezone`), once for the whole proxy (see below) |
+| `transferred`, `cookie`, `chat`, `command_done`, `plugin_message`, `server_started`, `server_down`, `server_list` | M43e, [below](#coming-in-the-server-list-the-chat-and-servers-events-of-m43e) |
+| `schedule` | Runs at fixed times of day (`at`, `days`, `dates`, `timezone`), once for the whole proxy (see below) |
 | `conditions_met` | No event of its own: each time the trigger's `conditions` become true for an online player (see below) |
 | `chain` | Runs only when called by another trigger (see below) |
 
@@ -384,6 +386,8 @@ A list, with exactly one key per entry; a list used as a value means "any of the
 - `username: "^Admin_.*"`: regex matching the **entire** name, case-sensitive
 - `auth_method: [login, session]`: authentication method (case-insensitive)
 - `all: [...]`, `any: [...]`, `not: [...]`: combine conditions, nested up to 8 levels
+
+More of them: [time, chance, version, runs](#time-chance-client-version-run-count-conditions-m17f), `locale`, `client_brand`, `server_online` and `last_seen` (further below), [values, time played, address, days, the network](#conditions-of-m43e).
 
 When a condition fails, the trigger does not run and **does not** count as a run. On `disconnect` triggers, `server` and `permission` may be unreliable (data may already be gone when the player leaves), so a warning is emitted during load.
 
@@ -564,14 +568,72 @@ triggers:
         message: "<red>Restarting now."
 ```
 
-- `days`: `mon`..`sun`, full names (`monday`), `weekdays`, `weekend`, case-insensitive, and can be combined. `timezone` uses an IANA time zone name. An invalid name or invalid `at` format (`24:00`, `9:5`, `21:30:00`) is a **load-time error**.
-- **`proxy_conditions`** is optional on proxy-wide `schedule` and `interval` triggers and evaluates proxy-wide facts without a player context. The supported fact is `online_players`, either as an exact value or with `min` / `max`; nested `all`, `any`, and `not` groups are supported up to 8 levels. A failed proxy condition skips that occurrence; interval timers still advance and schedule occurrences are not backfilled.
-- **Only** `broadcast`, `console_command`, and `delay` actions are allowed; `message`, `title`, `player_command`, `run_trigger`, etc. require a player and therefore are errors. `%player_*%` and `%server_*%` placeholders are also errors, while `%proxy_total_players%`, `%proxy_server_count%`, `%proxy_server_online:<server>%` and `%trigger%` are allowed. The following are also errors: `conditions`, `once`, `max_times`, `cooldown`, `then`, and multiple `on` values. Proxy-wide triggers therefore do not use player-based limits.
+- `days`: `mon`..`sun`, full names (`monday`), `weekdays`, `weekend`, case-insensitive, and can be combined. `dates` (M43e): `12-25` every year, `2026-12-25` once, `15` or `last` every month, or a span with both ends, `12-24 - 12-26`; one or a list. With both, a day has to match both. Dates that are all over are a warning. `timezone` uses an IANA time zone name. An invalid name or invalid `at` format (`24:00`, `9:5`, `21:30:00`) is a **load-time error**.
+- **`proxy_conditions`** is optional on proxy-wide `schedule` and `interval` triggers and evaluates proxy-wide facts without a player context. `online_players` is an exact value or `min` / `max`; `time`, `date`, `chance`, `server_online`, `server_up`, `compare`, `global`, `online`, `online_with` and `hostname` work here too; nested `all`, `any`, and `not` groups are supported up to 8 levels. A failed proxy condition skips that occurrence; interval timers still advance and schedule occurrences are not backfilled.
+- There is no player here. An action that is for a player needs a [`to`](#for-whom-only-if-and-wait-to-if-wait-m43d) that names somebody (`everyone`, `server:lobby`, `permission:…`); without it, it is an error, and so are `run_trigger` and `then`. `%player_*%` and `%server_*%` placeholders are also errors, while `%proxy_total_players%`, `%proxy_server_count%`, `%proxy_server_online:<server>%` and `%trigger%` are allowed. The following are also errors: `conditions`, `once`, `max_times`, `cooldown`, `then`, and multiple `on` values. Proxy-wide triggers therefore do not use player-based limits.
 - `start` only applies to player-scoped `interval`; `every` only applies to `interval`; `at`, `days`, and `timezone` only apply to `schedule`. Putting them in the wrong place only produces a warning.
 - **`schedule`** runs when the clock **enters** a minute matching `at` (and `days` in the selected `timezone`); it checks every second, so it may be delayed by about one second, and a delayed tick that still occurs within the matching minute runs once. When the proxy was too busy to check during that minute, the trigger runs once as soon as it can, up to five minutes late (M40f). A trigger loaded during the matching minute **does not** run for that minute; a minute completely missed while the proxy was offline is not backfilled. During a daylight-saving transition that skips a local time, the trigger does not run that day; when the clock moves backward and repeats an hour, the trigger runs **only once**.
 - **`interval` with `scope: proxy`** counts from when the trigger is loaded (the first run is after one `every` from the first tick that sees it); a late tick runs once and is not backfilled; changing `every` or removing the trigger resets the timer. The timer is in memory and therefore restarts when the proxy restarts.
 - When no one is online, `broadcast` has no recipients (no error), while `console_command` and `delay` continue to run normally.
 - Each run is its own chain, but `run_trigger`/`then` are not available, so a proxy-wide trigger cannot call another trigger.
+
+### Coming in, the server list, the chat and servers: events of M43e
+
+| `on` | When | Settings and values |
+|---|---|---|
+| `login` | The proxy knows who it is, before the player is let in. A `kick` turns them away with its message | no server yet |
+| `first_server` | The proxy looks for the first server. The first `connect` chooses it; the other actions run once the player is there | |
+| `transferred` | The player came through a transfer from another address (1.20.5+), right after `join`; needs Velocity 3.4.0 or newer | |
+| `cookie` | The game's answer to the question for a cookie, asked as the player joins (1.20.5+) | `cookie: "name:path"`, `%cookie_value%` (empty when there is none) |
+| `chat` | A player wrote in the chat. Listens only | `words` (one or a list), `%chat_message%` |
+| `command_done` | A player's command was carried out | `commands`, `%command%`, `%command_args%`, `%command_result%`: `done`, `wrong`, `failed`, `server` |
+| `plugin_message` | A plugin on a backend server sent something | `channel`, `%plugin_data%`, `%plugin_data_1%` to `%plugin_data_5%` |
+| `server_started`, `server_down` | A server answers again; it did not answer twice in a row. Once for the whole proxy | `%server%` |
+| `server_list` | A game asks for the entry in the server list. Once for the whole proxy | `motd`, `%hostname%` |
+
+```yaml
+triggers:
+  members-only:
+    on: login
+    conditions:
+      - not:
+          - permission: network.member
+    actions:
+      - type: kick
+        message: "<red>The network opens on Friday at 8 pm."
+  our-line:
+    on: server_list
+    actions:
+      - type: motd
+        text: "<gold><bold>My Network</bold>\n<white>%proxy_total_players% are playing right now"
+        max: "+1"
+```
+
+- **`login`**: the player's game cannot show or do anything yet, so actions that need it (`message`, `title`, `connect`, …) are left out, with a warning when loading. After a `delay` they run.
+- **`first_server`**: servers that do not answer are passed over; when none is left, or there is no `connect`, Velocity uses its own `try` list.
+- **`chat`**: `words` are found in any case and only as whole words; a phrase is several in a row, and `*` stands for any letters. A message that another plugin has stopped is not seen.
+- **`plugin_message`**: only what a backend server sends counts, never what a player's game sends.
+- **`server_started` / `server_down`**: with such a trigger the servers are asked every 10 seconds, or as often as `integrations.server-status` says. What is found at the first question after a start is no news.
+- **`server_list`**: the first trigger whose `proxy_conditions` hold and that reaches a `motd`, also inside `choose` and `random`, answers. `motd` has `text` (two lines), `players` (a number, `+5` or `hidden`), `max` (a number or `+1`), `hover` and `version`; what is left out stays as the proxy has it. The answer is made at most once a second and shared by all who ask; when `%hostname%` or `hostname` is used, once for each address. No other action runs here, and `motd` works nowhere else. Another plugin that writes the list, such as MiniMOTD, is heard first: a trigger that answers has the last word, and where none does, that plugin's entry stays. While Maintenance is on, its entry is the one that is seen.
+- **`conditions_met` with `scope: proxy`** and `proxy_conditions` runs once for the whole proxy each time they become true.
+
+### Conditions of M43e
+
+```yaml
+conditions:
+  - compare: "%player_ping% > 200"     # = != > < >= <= contains; texts, numbers, any placeholder
+  - online_for: "> 10m"                # this visit
+  - playtime: "> 10h"                  # all visits together, counted from 1.15.0 on
+  - ping: "< 150"                      # milliseconds
+  - hostname: "*.example.com"          # the address that was typed; one or a list
+  - online_mode: true                  # signed in with a bought account
+  - date: "12-24 - 12-26"              # the same as `dates` of a schedule
+  - global: "event = open"             # a variable of the network; a name alone: it is set
+  - online: [Alex, Steve]              # one of them is on the network
+  - online_with: network.staff         # somebody with this permission is
+```
+
+`compare`, `hostname`, `date`, `global`, `online` and `online_with` also work in `proxy_conditions`. Hidden players do not count for `online` and `online_with`. `%online_for%` and `%playtime%` show the two times.
 
 ### Integrations (`integrations`, M16b)
 
