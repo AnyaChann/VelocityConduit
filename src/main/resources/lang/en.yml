@@ -5484,6 +5484,7 @@ log:
     soundFailed: "Failed to play sound!"
     soundMissing: "Sound likely doesn't exist."
     notBlocked: "/{command} is blocked for a player, but the game signed what they typed with it, and Velocity would disconnect them for it, so it ran. From the next time they change servers it is blocked. Said once."
+    notBlockedUnknown: "/{command} is blocked for a player, but this Velocity build does not say whether the command is signed, so it ran to keep the player connected. It is only left out of the suggestions; blocking it needs Velocity 3.4.0 or newer. Said once."
   register:
     greedyLast: "{parameter} must be the last parameter!"
     skipped: "{command} will not be registered."

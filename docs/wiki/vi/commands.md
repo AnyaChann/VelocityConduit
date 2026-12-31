@@ -115,4 +115,4 @@ Chỉ lần chạy đã bắt đầu mới tính vào `once`, `max_times` và `c
 | [toggle](command-types#toggle) | bật và tắt một biến của người chơi; trigger có thể hỏi biến đó |
 | [block](command-types#block) | ẩn một lệnh của mạng với những ai không có quyền |
 
-`block` ẩn lệnh ghi ở dòng `command:`; tên của chính định nghĩa không quan trọng. Lệnh đó có thể vẫn còn trong gợi ý của người đang trực tuyến cho tới khi họ sang server khác.
+`block` ẩn lệnh ghi ở dòng `command:`; tên của chính định nghĩa không quan trọng. Lệnh đó có thể vẫn còn trong gợi ý của người đang trực tuyến cho tới khi họ sang server khác. Trên Velocity 3.3.0 lệnh chỉ biến mất khỏi gợi ý chứ vẫn chạy; muốn chặn được thì cần 3.4.0 trở lên.

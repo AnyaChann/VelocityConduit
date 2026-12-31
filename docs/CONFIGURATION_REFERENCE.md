@@ -43,7 +43,7 @@ A command says who may use it, what can be typed, and what happens. With `action
 | `toggle` | turns a variable of the player `on` and `off` | `variable`, `message_on`, `message_off`, `starts_on` (`false`) |
 | `block` | hides a command of the network from those without `permission` | `message` |
 
-Hidden players are left out of `list`, and `find` calls them offline. `block` hides the command its `command` line names, whatever the key is; several can hide the same one. It takes no arguments, usages or subcommands and is no subcommand itself. What a player sees in the suggestions changes with the next server they go to; the command itself is refused from the reload on. When the game signed the line and the proxy cannot stop it without disconnecting the player, it runs that once, and the console says so.
+Hidden players are left out of `list`, and `find` calls them offline. `block` hides the command its `command` line names, whatever the key is; several can hide the same one. It takes no arguments, usages or subcommands and is no subcommand itself. What a player sees in the suggestions changes with the next server they go to; the command itself is refused from the reload on. When the game signed the line and the proxy cannot stop it without disconnecting the player, it runs that once, and the console says so. On Velocity 3.3.0 the command only leaves the suggestions and still runs; stopping it needs 3.4.0 or newer.
 
 ### Arguments
 

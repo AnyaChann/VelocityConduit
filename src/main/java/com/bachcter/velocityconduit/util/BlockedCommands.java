@@ -151,7 +151,7 @@ public final class BlockedCommands {
       String signed = signed(event);
       if (!canStop(signed)) {
          if (this.told.add(block.name)) {
-            this.console.accept("\u001b[93m--> " + Messages.server("log.command.notBlocked", "command", name));
+            this.console.accept("\u001b[93m--> " + Messages.server(signed.equals("SIGNED_WITH_ARGS") ? "log.command.notBlocked" : "log.command.notBlockedUnknown", "command", name));
          }
          return;
       }

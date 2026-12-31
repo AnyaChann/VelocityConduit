@@ -6608,6 +6608,7 @@ log:
     soundFailed: "Không phát được âm thanh!"
     soundMissing: "Có thể âm thanh không tồn tại."
     notBlocked: "/{command} bị chặn với một người chơi, nhưng game đã ký nội dung họ gõ và Velocity sẽ ngắt kết nối họ nếu chặn, nên lệnh vẫn chạy. Từ lần đổi server tiếp theo lệnh sẽ bị chặn. Chỉ báo một lần."
+    notBlockedUnknown: "/{command} bị chặn với một người chơi, nhưng bản Velocity này không cho biết lệnh có được ký hay không, nên lệnh vẫn chạy để người chơi không bị ngắt kết nối. Lệnh chỉ biến mất khỏi gợi ý; muốn chặn được thì cần Velocity 3.4.0 trở lên. Chỉ báo một lần."
   register:
     greedyLast: "{parameter} phải là đối số cuối cùng!"
     skipped: "{command} sẽ không được đăng ký."

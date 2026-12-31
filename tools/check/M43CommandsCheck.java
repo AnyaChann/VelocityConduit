@@ -16,6 +16,7 @@ import com.bachcter.velocityconduit.util.Confirmations;
 import com.bachcter.velocityconduit.util.HiddenPlayers;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.util.ProxyFacts;
+import com.bachcter.velocityconduit.util.Usefuls;
 import com.bachcter.velocityconduit.util.Warmups;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -51,6 +52,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
@@ -372,7 +374,7 @@ public class M43CommandsCheck {
       List<String> out = new ArrayList<>();
       ClickEvent click = component.clickEvent();
       if (click != null) {
-         out.add(click.value());
+         out.add(Clicks.value(click));
       }
 
       component.children().forEach(child -> out.addAll(clicks(child)));
@@ -444,17 +446,21 @@ public class M43CommandsCheck {
       check(problems.entries().isEmpty() && parsed.commands().size() == 3, "three blocked commands load " + problems.entries());
       BlockedCommands blocked = BlockedCommands.all();
       blocked.replace(parsed.commands());
+      List<String> said = new ArrayList<>();
+      console(blocked, said::add);
       try {
          steve.server = "lobby";
          for (String line : List.of("plugins", "PLUGINS", "/plugins", "bukkit:plugins", "minecraft:plugins x", "pl", "? 2", "bukkit:help", "me hi")) {
-            check(!runs(blocked, steve, line, "UNSIGNED", "PLAYER") && steve.last instanceof TranslatableComponent unknown && unknown.key().equals("command.unknown.command"), "/" + line + " does not exist for them");
+            check(!runs(blocked, steve, line, "UNSIGNED", "PLAYER") && (!SIGNED_STATE || steve.last instanceof TranslatableComponent unknown && unknown.key().equals("command.unknown.command")), "/" + line + " does not exist for them");
             steve.read();
          }
 
          check(runs(blocked, steve, "plug", "UNSIGNED", "PLAYER") && runs(blocked, steve, "help", "UNSIGNED", "PLAYER") && runs(blocked, steve, "velocityconduit", "UNSIGNED", "PLAYER"), "others run");
-         check(!runs(blocked, steve, "seed", "UNSIGNED", "PLAYER") && steve.read().equals(List.of("No seed for Steve")), "words of one's own");
-         check(runs(blocked, steve, "plugins", "UNSIGNED", "API"), "what a trigger runs as the player is not typed");
-         check(runs(blocked, steve, "me hi", "SIGNED_WITH_ARGS", "PLAYER"), "a signed line cannot be stopped without throwing the player out, so it runs");
+         check(!runs(blocked, steve, "seed", "UNSIGNED", "PLAYER") && steve.read().equals(SIGNED_STATE ? List.of("No seed for Steve") : List.of()), "words of one's own");
+         check(!SIGNED_STATE || runs(blocked, steve, "plugins", "UNSIGNED", "API"), "what a trigger runs as the player is not typed");
+         check(ran(blocked, steve, "me hi", "SIGNED_WITH_ARGS", "PLAYER") && ran(blocked, steve, "me again", "SIGNED_WITH_ARGS", "PLAYER"), "a signed line cannot be stopped without throwing the player out, so it runs");
+         List<String> why = said.stream().filter(line -> line.contains("/me ")).toList();
+         check(why.size() == 1 && why.get(0).contains(SIGNED_STATE ? "the game signed" : "3.4.0"), "the console says why, once: " + said);
          check(runs(blocked, null, "plugins", "UNSIGNED", "PLAYER"), "the console runs everything");
          steve.server = "arena";
          check(runs(blocked, steve, "me hi", "UNSIGNED", "PLAYER"), "who fulfils the conditions may");
@@ -476,6 +482,7 @@ public class M43CommandsCheck {
          blocked.onSuggestions(after);
          check(names.getSuggestions().equals(List.of("/help")) && after.getSuggestions().isEmpty(), "older games ask for the names, and nothing is said behind one");
       } finally {
+         console(blocked, Usefuls::log);
          blocked.replace(List.of());
       }
 
@@ -497,11 +504,52 @@ public class M43CommandsCheck {
       check(parse("out: {type: block, command: /vc}", locked).commands().isEmpty() && locked.hasErrors(), "the plugin's own command cannot be blocked: " + locked.entries());
    }
 
+   /** Velocity 3.4.0 and newer say how a command was signed; 3.3.0 has no InvocationInfo. */
+   private static final boolean SIGNED_STATE = hasClass("com.velocitypowered.api.event.command.CommandExecuteEvent$InvocationInfo");
+
+   private static boolean hasClass(String name) {
+      try {
+         Class.forName(name, false, M43CommandsCheck.class.getClassLoader());
+         return true;
+      } catch (ClassNotFoundException missing) {
+         return false;
+      }
+   }
+
+   /**
+    * Whether somebody may run a line. Velocity 3.3.0 does not say how a command was signed, so the plugin stops none there (it would
+    * throw a player out whose line is signed): then this is what the definitions say, and that the line ran all the same.
+    */
    private static boolean runs(BlockedCommands blocked, One who, String line, String signed, String source) {
-      CommandExecuteEvent event = new CommandExecuteEvent(who == null ? fake(ConsoleCommandSource.class, (method, args) -> null) : who.player, line,
-         new CommandExecuteEvent.InvocationInfo(CommandExecuteEvent.SignedState.valueOf(signed), CommandExecuteEvent.Source.valueOf(source)));
+      boolean ran = ran(blocked, who, line, signed, source);
+      if (SIGNED_STATE) {
+         return ran;
+      }
+
+      check(ran, "Velocity 3.3.0: /" + line + " is not stopped");
+      return who == null || blocked.keepsFrom(who.player, line.replaceFirst("^/+", "").split(" ")[0]) == null;
+   }
+
+   private static boolean ran(BlockedCommands blocked, One who, String line, String signed, String source) {
+      CommandExecuteEvent event = event(who == null ? fake(ConsoleCommandSource.class, (method, args) -> null) : who.player, line, signed, source);
       blocked.onCommand(event);
       return event.getResult().isAllowed();
+   }
+
+   private static CommandExecuteEvent event(CommandSource who, String line, String signed, String source) {
+      if (!SIGNED_STATE) {
+         return new CommandExecuteEvent(who, line);
+      }
+
+      CommandExecuteEvent.InvocationInfo info = new CommandExecuteEvent.InvocationInfo(CommandExecuteEvent.SignedState.valueOf(signed), CommandExecuteEvent.Source.valueOf(source));
+      return new CommandExecuteEvent(who, line, info);
+   }
+
+   /** Reads what the blocked commands tell the console. */
+   private static void console(BlockedCommands blocked, Consumer<String> reader) throws Exception {
+      java.lang.reflect.Field console = BlockedCommands.class.getDeclaredField("console");
+      console.setAccessible(true);
+      console.set(blocked, reader);
    }
 
    // ---------------------------------------------------------------- many

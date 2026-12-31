@@ -56,7 +56,7 @@
 3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 36 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
-You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and a command trigger cannot stop a command, because Velocity does not say whether the command is signed.
+You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 two things are missing: `proxy_shutdown` triggers do not run, and no command can be stopped, neither by a command trigger nor by `block`, because Velocity does not say whether the command is signed.
 
 ## Works with the plugins you already run
 

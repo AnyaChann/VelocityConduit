@@ -1355,7 +1355,7 @@ async function stateScenario(plugin, procs) {
   for (const player of [anna, ben, cleo]) await joins(`this build again, ${player[0]}`, player, 'every');
   quiet(proxy, 'this build again');
   await proxy.stop();
-  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}` && hidden() === '.editor-backups .internal' && fs.readdirSync(kept).length === 1, 'one database, one copy, nothing left over', `${files()} | ${hidden()} | ${fs.readdirSync(kept).join(' ')}`);
+  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}` && hidden() === '.editor-backups .internal' && fs.readdirSync(kept).length === 3, 'one database, one copy of it, one of config.yaml for each change of version, nothing left over', `${files()} | ${hidden()} | ${fs.readdirSync(kept).join(' ')}`);
   check(language('vi.yml') === translated && language('en.yml') === shippedEnglish, 'and the language files are as they were', fs.readdirSync(path.join(DATA, 'lang')).join(' '));
   check(fs.readdirSync(path.join(internal, 'native')).length === 1, 'the native library was unpacked once', fs.readdirSync(path.join(internal, 'native')).join(' '));
 }

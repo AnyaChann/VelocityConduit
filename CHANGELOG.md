@@ -21,7 +21,8 @@ of your servers. Every file of 1.13 works as before, word for word. Still an ope
 - Arguments that are a number, a time, a server, a choice, yes or no, or a player who may be offline. The game suggests the
   values and marks a wrong one.
 - `conditions`, `once`, `confirm`, `warmup` and `on_failure` for commands too.
-- New kinds: `list` (who is online), `find`, `reply`, `toggle`, and `block`, which hides a command from players.
+- New kinds: `list` (who is online), `find`, `reply`, `toggle`, and `block`, which hides a command from players and stops it
+  (on Velocity 3.3.0 it only hides it).
 
 **More actions**
 - `set_global` keeps a value for the whole network, `log` writes to a file, and there are `server_links`, `suggestions`,

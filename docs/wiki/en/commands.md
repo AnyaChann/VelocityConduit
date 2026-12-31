@@ -115,4 +115,4 @@ Only a run that starts counts for `once`, `max_times` and `cooldown`.
 | [toggle](command-types#toggle) | turns a variable of the player on and off; a trigger can ask for it |
 | [block](command-types#block) | hides a command of the network from those without the permission |
 
-`block` hides the command that its `command:` line names; the name of the definition itself does not matter. It can stay in the suggestions of players who are online already, until they go to another server.
+`block` hides the command that its `command:` line names; the name of the definition itself does not matter. It can stay in the suggestions of players who are online already, until they go to another server. On Velocity 3.3.0 it only leaves the suggestions and still runs; stopping it needs 3.4.0 or newer.
