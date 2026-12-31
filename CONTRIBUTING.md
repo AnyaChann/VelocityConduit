@@ -45,7 +45,7 @@ VC_STEPS=web tools/check/run.sh
 ```
 
 The plugin is built against the Velocity API in `pom.xml` (`velocity.version`), and the suite also runs the built
-plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.3.1, step 7). When a new Velocity is released,
+plugin on the oldest and the newest Velocity it supports (3.3.0 and 4.4.2, step 7). When a new Velocity is released,
 raise `velocity_newest` in `run.sh` and `$velocityNewest` in `run.ps1` together, and the Java version next to them
 (and CI's JDK in `checks.yml`) if its API needs a newer one.
 

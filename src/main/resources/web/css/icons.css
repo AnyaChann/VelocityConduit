@@ -33,7 +33,7 @@
 @keyframes ic-out { 0% { translate: -5px -5px; } }
 .block-icon { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; color: var(--muted); }
 .block-icon::before { width: var(--icon); height: var(--icon); --ic: var(--ic-dot); }
-.flow-icon::before, .flow-chip-icon::before, .flow-branch-icon::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.flow-icon::before, .flow-chip-icon::before { content: ""; display: block; width: 100%; height: 100%; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 .flow-icon { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: var(--accent-soft); border: 1px solid rgba(var(--accent-rgb), .45); color: var(--accent-fg); }
 .flow-icon[data-icon="user"]::before { --ic: var(--ic-user); }
 .flow-icon[data-icon="list"]::before { --ic: var(--ic-list); }

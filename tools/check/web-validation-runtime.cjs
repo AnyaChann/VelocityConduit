@@ -54,7 +54,7 @@ var src = scriptFiles.map(function (file) { return fs.readFileSync(file, "utf8")
 // Drop the DOMContentLoaded boot (it would call the /api endpoints) and expose the functions under test.
 src = src.replace(/document\.addEventListener\("DOMContentLoaded"[\s\S]*$/, "");
 src += "\nwindow.__i18n = { installLocaleBundle: installLocaleBundle, installLanguageList: installLanguageList, t: t, tx: tx, diagText: diagText, feedbackDetail: feedbackDetail, tn: tn, I18N: I18N, normalizeLocale: normalizeLocale, renderWikiMarkdown: renderWikiMarkdown, sanitizeWikiPageId: sanitizeWikiPageId, wikiSlug: wikiSlug, referenceEntries: referenceEntries, sanitizeWikiIndex: sanitizeWikiIndex };\n";
-src += "\nwindow.__t = { tree: function () { return tree; }, showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, currentActionSlot: currentActionSlot, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
+src += "\nwindow.__t = { tree: function () { return tree; }, showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
 
 var html = [
   "<!doctype html><body>",
@@ -519,25 +519,19 @@ setTimeout(function () {
 
   T.state.kind = "triggers";
   T.state.detail = { name: "t", trigger: { actionSlots: [{ key: "actions", label: "Actions" }, { key: "on_failure", label: "On failure" }, { key: "on_error", label: "On error" }] } };
-  T.state.actionSlotFor = "triggers:t";
-  T.state.actionSlot = "actions";
-  var tabs = d.createElement("div");
-  tabs.innerHTML = '<button id="action-slot-tab-actions" class="slot-tab" aria-pressed="true"></button><button id="action-slot-tab-on_failure" class="slot-tab" aria-pressed="false"></button>';
-  d.body.appendChild(tabs);
+  var lists = d.createElement("div");
+  lists.innerHTML = '<div id="way-on-failure"></div>';
+  d.body.appendChild(lists);
   var handlerRow = { level: "ERROR", detail: "x", field: "on_failure.1.message", actionIndex: 1 };
   var primaryRow = { level: "ERROR", detail: "x", field: "actions.1.message", actionIndex: 1 };
   check(T.diagnosticListKey(handlerRow) === "on_failure" && T.diagnosticListKey(primaryRow) === "actions", "44a. a diagnostic names the action list it is about");
-  check(T.findValidationTarget(handlerRow, { area: "Action form" }) === d.getElementById("action-slot-tab-on_failure"),
-    "44b. while the primary list shows, a handler diagnostic targets the handler's tab, not an action block of the wrong list");
+  check(T.findValidationTarget(handlerRow, { area: "Action form" }) === d.getElementById("way-on-failure"),
+    "44b. a handler diagnostic whose action is not showing targets the branch of its list, not an action of the wrong list");
   check(T.findValidationTarget(primaryRow, { area: "Action form" }) === d.getElementById("action-block-1"),
-    "44c. a diagnostic about the showing list targets its action block");
-  T.state.actionSlot = "on_failure";
-  check(T.findValidationTarget(handlerRow, { area: "Action form" }) === d.getElementById("action-block-1")
-    && T.findValidationTarget(primaryRow, { area: "Action form" }) === d.getElementById("action-slot-tab-actions"),
-    "44d. with the handler list showing, the roles swap");
+    "44c. a diagnostic about the actions targets its action block");
+  lists.innerHTML = '<div id="way-on-failure"><div id="action-block-on-failure-1"></div></div>';
+  check(T.findValidationTarget(handlerRow, { area: "Action form" }) === d.getElementById("action-block-on-failure-1"), "44d. and one about the branch the action in it");
   T.state.detail = null;
-  T.state.actionSlotFor = null;
-  T.state.actionSlot = "actions";
 
   // 45 (M13F F8): problems inside a console step or a subcommand target that step or child.
   var nestedHost = d.createElement("div");
@@ -730,9 +724,9 @@ setTimeout(function () {
     check(M.applyRecoveredConfig({ host: "configs", id: "chain.unknown", v: 1, b: "1:1", l: "x" }) === "gone", "48z. an unknown Configs key is a conflict");
 
     // 49: route v2
-    var route = M.sanitizeDetailRoute({ kind: "triggers", name: "on-join", slot: "on_failure", edit: { slot: "actions", index: 2, type: "message" }, folds: { "preview-fold": true, "BAD ID": true, "x": "yes" }, testPlayer: "Steve" });
-    check(route && route.slot === "on_failure" && route.edit.index === 2 && route.folds["preview-fold"] === true && Object.keys(route.folds).length === 1 && route.testPlayer === "Steve", "49a. a valid detail route is accepted and bad folds are dropped");
-    check(M.sanitizeDetailRoute({ kind: "triggers", name: "x", slot: "evil", edit: { slot: "actions", index: -1, type: "m" }, testPlayer: "<b>" }).slot === null, "49b. an unknown slot is dropped");
+    var route = M.sanitizeDetailRoute({ kind: "triggers", name: "on-join", edit: { slot: "on_failure", index: 2, type: "message" }, folds: { "preview-fold": true, "BAD ID": true, "x": "yes" }, testPlayer: "Steve" });
+    check(route && route.edit.slot === "on_failure" && route.edit.index === 2 && route.folds["preview-fold"] === true && Object.keys(route.folds).length === 1 && route.testPlayer === "Steve", "49a. a valid detail route is accepted and bad folds are dropped");
+    check(M.sanitizeDetailRoute({ kind: "triggers", name: "x", edit: { slot: "evil", index: 1, type: "m" }, testPlayer: "<b>" }).edit === null, "49b. an unknown slot is dropped");
     var oddRoute = M.sanitizeDetailRoute({ kind: "triggers", name: "x", slot: "evil", edit: { slot: "actions", index: -1, type: "m" }, testPlayer: "<b>" });
     check(oddRoute.edit === null && oddRoute.testPlayer === "", "49c. a bad edit index and a bad player name are dropped");
     check(M.sanitizeDetailRoute({ kind: "other", name: "x" }) === null && M.sanitizeDetailRoute(null) === null && M.sanitizeDetailRoute({ kind: "commands", name: "a".repeat(300) }) === null, "49d. a route for an unknown kind or a huge name is refused");

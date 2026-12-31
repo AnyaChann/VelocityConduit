@@ -6,7 +6,7 @@
 
     <groupId>com.bachcter</groupId>
     <artifactId>velocity-conduit</artifactId>
-    <version>1.15.0</version>
+    <version>1.16.0</version>
     <packaging>jar</packaging>
     <name>VelocityConduit</name>
     <licenses>
@@ -43,6 +43,13 @@
             <groupId>com.velocitypowered</groupId>
             <artifactId>velocity-api</artifactId>
             <version>${velocity.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- M43f: menus, sidebars and dialogs are packets of their own; every Velocity carries netty -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-transport</artifactId>
+            <version>4.1.106.Final</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

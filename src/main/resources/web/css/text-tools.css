@@ -33,6 +33,11 @@
 .text-letter.is-strikethrough { text-decoration: line-through; }
 .text-tool-name { white-space: nowrap; }
 .text-drop { flex: none; width: var(--icon); height: var(--icon); border-radius: var(--radius-sm); background: conic-gradient(from 200deg, #55ffff, #5555ff, #ff55ff, #ff5555, #ffaa00, #55ff55, #55ffff); }
+/* A field whose placeholders are filled when it runs, such as a command: "Insert" stands at the end of its line */
+.fillable { position: relative; min-width: 0; --insert-w: 84px; }
+.fillable > :is(input[type], textarea.field-textarea) { width: 100%; padding-right: calc(var(--insert-w) + 8px); }
+.fillable > .text-tool { position: absolute; top: calc((var(--control-h) - 28px) / 2); right: 0; height: 28px; max-width: var(--insert-w); color: var(--muted); }
+.fillable > .text-tool:is(:hover, :focus-visible, [aria-expanded="true"]), .fillable:focus-within > .text-tool { color: var(--text); }
 .text-codes { display: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; color: var(--muted); font-size: 12.5px; line-height: 18px; }
 .text-codes .link { flex: none; }
 .text-bar.has-codes .text-tools { display: none; }

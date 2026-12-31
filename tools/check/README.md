@@ -122,6 +122,7 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M43EngineCheck.java` | M43b, the engine: the one clock and its lanes, lists inside lists, while-running of triggers and commands, chains without a limit on their runs, the look at everybody spread over its second, and the book that says what all of it costs. | Java only |
 | `M43EventsCheck.java` | M43e: login, first_server, transferred, cookie, chat, command_done, plugin_message, server_list, dates, and conditions_met for the proxy. | Java only |
 | `M43PlainCheck.java` | M43d, the plain actions (stop_sound, clear_chat, clear_bossbar, suggestions, server_links, set_cookie, set_global, log, plugin_message, add_server, remove_server, server_command), and both ends of what the proxy and a server write to... | Java only |
+| `M43ScreensCheck.java` | M43f, what VelocityConduit puts on the screen itself: menus, dialogs, sidebars and books. | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
 | `M6bCheck.java` | Pure-logic checks for M6b: the 'schedule' trigger type, TriggerSchedule (times, weekdays, time zones, daylight saving time), the 'at' / 'days' / 'timezone' / 'scope' fields, what a trigger that runs for the proxy cannot have (it has no... | Java only |
@@ -208,6 +209,7 @@ Not checks: measurements, shared helpers and readers the checks use.
 | `web-events-acceptance.cjs` | M43e browser acceptance (optional tool, like web-m16-acceptance.cjs): drives the events, conditions and settings of M43e in the real Weditor page in a real Chromium against the dev mock server, whose definitions are... | Node |
 | `web-layout-snapshot.cjs` | M17a: layout snapshots of Weditor, to prove that a stylesheet change moves nothing it did not mean to move. | Node, playwright with Chromium (not run by the suite) |
 | `web-line-acceptance.cjs` | One surface and one line, browser acceptance (optional tool, like web-show-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
+| `web-screens-acceptance.cjs` | Menu, dialog and sidebar creator browser acceptance (optional tool, like web-animation-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
 | `web-style.cjs` | M42: Weditor's stylesheet as the browser gets it. web/style.css lists the files of web/css as @import lines, and the plugin (StyleSheet.java) sends them as one; the mock server, the public Wiki's build and the checks do the same here. | Node |
 | `WebSources.java` | M22: Weditor's page script is split into src/main/resources/web/js/*.js, loaded by index.html in a fixed order. | Java only |
 

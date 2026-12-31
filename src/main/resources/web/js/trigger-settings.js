@@ -255,25 +255,38 @@ function conditionReader(schema) {
         var words = valueWords(row.id, row.value);
         return about + leafPhrase(row.id, row.negated) + (words ? " " + words : "");
       }
-      var type = Object.keys(node)[0];
-      var children = Array.isArray(node[type]) ? node[type] : [];
-      if (type === "any") return about + "(" + sentence(children, t("ui.conditions.or")) + ")";
-      if (type === "not") return about + t("ui.conditions.notGroup", { inner: sentence(children, t("ui.flow.and")) });
-      return about + "(" + sentence(children, t("ui.flow.and")) + ")";
+      var gate = readGate(node), inner = gateWords(gate);
+      return about + (gate.inverted ? t("ui.conditions.notGroup", { inner: inner }) : gate.kind === "one" ? inner : "(" + inner + ")");
     }, joiner);
   }
-  // The root list holds when all its items hold; one 'any' group at the root reads as "or" between its rows.
+  function gateWords(gate) {
+    if (gate.kind === "one") return t("ui.conditions.oneGroup", { inner: sentence(gate.list, ", ") });
+    return sentence(gate.list, gate.kind === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
+  }
+  // A group as the page shows it: a gate (all of them, any of them, exactly one) and whether what comes out is turned round. The file says that
+  // as "not" (not all of these), or as that around another gate.
+  function readGate(node) {
+    var type = Object.keys(node)[0], list = Array.isArray(node[type]) ? node[type] : (node[type] = []);
+    if (type !== "not") return { kind: type, inverted: false, list: list, inside: "" };
+    var inner = list.length === 1 ? Object.keys(list[0])[0] : "";
+    if (inner && inner !== "not" && groups.indexOf(inner) >= 0 && Array.isArray(list[0][inner])) return { kind: inner, inverted: true, list: list[0][inner], inside: "0-" };
+    return { kind: "all", inverted: true, list: list, inside: "" };
+  }
+  // The root list holds when all its items hold; where one group is all there is, its gate is that of the whole list (ConditionProbe.rows
+  // reads it the same way).
   function rootLevel(tree) {
-    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && tree[0].any.length) return { mode: "any", list: tree[0].any };
-    return { mode: "all", list: tree };
+    var gate = tree.length === 1 && !asRow(tree[0]) ? readGate(tree[0]) : null;
+    if (gate && (gate.kind === "any" && !gate.inverted && gate.list.length || (gate.kind === "one" || gate.inverted) && gate.list.length > 1)) return gate;
+    return { kind: "all", inverted: false, list: tree, inside: "" };
   }
   // The whole list with who it is about: "the player has permission x and is on server y".
   function words(tree) {
     var level = rootLevel(tree);
     named = !schema.subject; // nobody was named yet
-    return sentence(level.list, level.mode === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
+    var inner = gateWords(level);
+    return level.inverted ? t("ui.conditions.notGroup", { inner: inner }) : inner;
   }
-  return { alone: alone, leafPhrase: leafPhrase, hasBound: hasBound, asRow: asRow, rootLevel: rootLevel, words: words };
+  return { readGate: readGate, alone: alone, leafPhrase: leafPhrase, hasBound: hasBound, asRow: asRow, rootLevel: rootLevel, words: words };
 }
 
 // A raw condition list in words, or "" when it is empty or not in a shape the page can read.
@@ -347,7 +360,7 @@ function createTriggerConditionEditor(trigger, key) {
   var groupInfo = schema.groupInfo || {};
   var subject = tx(schema.subject || "");
   var reader = conditionReader(schema);
-  var leafPhrase = reader.leafPhrase, hasBound = reader.hasBound, asRow = reader.asRow;
+  var leafPhrase = reader.leafPhrase, hasBound = reader.hasBound, asRow = reader.asRow, readGate = reader.readGate;
 
   function rowNode(row) {
     var leaf = triggerConditionLeaf(schema, row.id);
@@ -360,27 +373,49 @@ function createTriggerConditionEditor(trigger, key) {
   // an event that is nothing but its conditions (conditions_met) cannot do without them
   var needed = (Array.isArray(trigger.fieldSpecs) ? trigger.fieldSpecs : []).some(function (spec) { return spec && spec.key === key && spec.required; });
   function rootLevel() { return reader.rootLevel(tree); }
-  function setRootMode(mode) {
-    var level = rootLevel();
-    if (level.mode === mode) return;
-    tree = mode === "any" ? [{ any: level.list }] : level.list;
-    commit();
+  function setRootGate(kind, inverted, goTo) {
+    var list = rootLevel().list;
+    tree = kind === "all" && !inverted ? list : [writeGate(kind, inverted, list)];
+    commit(goTo);
   }
   // Every control has an id by its place among the conditions ("0-1-value": in the first one, a group, the value of the
   // second), so the focus is found again after they were painted anew.
   function partId(at, part) { return "condition-" + key + "-" + at + part; }
-  // After a change to the conditions: an emptied 'any' at the root is no condition at all. The focus stays where it was, or
-  // goes to the control named here: in what was added, or in what has taken the place of what was removed.
+  // After a change to the conditions: a group that is all there is needs no group when it asks for all of them, or holds a single condition,
+  // and with nothing in it it is no condition at all. The focus stays where it was, or goes to the control named here: in what was added, or in
+  // what has taken the place of what was removed.
   function commit(goTo) {
-    if (tree.length === 1 && Object.keys(tree[0])[0] === "any" && Array.isArray(tree[0].any) && !tree[0].any.length) tree = [];
+    while (tree.length === 1 && !asRow(tree[0])) {
+      var gate = readGate(tree[0]);
+      if (gate.list.length > 1 && (gate.inverted || gate.kind !== "all")) break;
+      tree = gate.inverted ? gate.list.map(turned) : gate.list;
+    }
     root._conditionValue = tree;
     repaint();
     var control = goTo ? document.getElementById(goTo + "-control") || document.getElementById(goTo) : null;
     if (control) control.focus({ preventScroll: true });
+    if (control && control.select && /-value$/.test(goTo)) control.select(); // it holds an example: what is typed now takes its place
   }
-  function removeAt(list, index, path) {
+  // up: where the list stands when it is a group: { list, index, path, up, inverted }. A group goes with its last condition,
+  // and what is left alone in one needs no gate.
+  function removeAt(list, index, path, up) {
     list.splice(index, 1);
+    if (up && !list.length) { removeAt(up.list, up.index, up.path, up.up); return; }
+    if (up && list.length === 1) {
+      up.list[up.index] = up.inverted ? turned(list[0]) : list[0];
+      commit(partId(up.path + up.index + "-", "remove"));
+      return;
+    }
     commit(list.length ? partId(path + Math.min(index, list.length - 1) + "-", "remove") : partId(path, "add"));
+  }
+  function writeGate(kind, inverted, list) {
+    var node = {};
+    node[kind] = list;
+    return !inverted ? node : { not: kind === "all" ? list : [node] };
+  }
+  function turned(node) { // the opposite of a condition or a group
+    var row = asRow(node), gate = row ? null : readGate(node);
+    return row ? rowNode({ id: row.id, negated: !row.negated, value: row.value }) : writeGate(gate.kind, !gate.inverted, gate.list);
   }
   function summaryText() {
     if (!tree.length) return t(needed ? "ui.createTriggerConditionEditor.needsConditions" : "ui.createTriggerConditionEditor.noConditionsActionsRun");
@@ -478,64 +513,136 @@ function createTriggerConditionEditor(trigger, key) {
     if (offered) host.appendChild(offered);
   }
 
-  // ---- M36: one builder. Each condition is a sentence; the word before it ("and" / "or") belongs to its list and
-  // switches with a click; a group is an indented block that says in words when it holds. ----
-  var GROUP_WORDS = {
-    all: "ui.createTriggerConditionEditor.groupAll",
-    any: "ui.createTriggerConditionEditor.groupAny",
-    not: "ui.createTriggerConditionEditor.groupNot"
-  };
-  function joinCell(index, mode, setMode, isRoot, at) {
-    if (index === 0) return el("span", { class: "trigger-condition-join is-first", text: isRoot ? t("ui.conditions.joinIf") : "" });
-    var words = mode === "any" ? t("ui.conditions.joinOr") : t("ui.conditions.joinAnd");
-    if (!setMode) return el("span", { class: "trigger-condition-join", text: words });
-    var other = mode === "any" ? "all" : "any";
-    return el("button", {
-      type: "button", id: partId(at, "join"),
-      class: "trigger-condition-join is-switch",
-      text: words,
-      title: other === "any" ? t("ui.conditions.switchToOr") : t("ui.conditions.switchToAnd"),
-      onclick: function () { setMode(other); }
-    });
+  // ---- One builder, drawn as a circuit on the line of the page (gates.js): a condition is a stop, its list has a gate, the last one lights
+  // the lamp. The words before a condition are for who listens; who sees reads the sentence at the lamp. An alternative is added at the
+  // condition it can stand in for, which puts a gate of its own there. ----
+  function joinWord(kind) { return kind === "all" ? t("ui.conditions.joinAnd") : t("ui.conditions.joinOr"); }
+  function joinCell(list, index, mode, isRoot) {
+    var named = index ? !reader.alone(list[index - 1]) : !isRoot, about = subject && !named && !reader.alone(list[index]) ? subject : "";
+    var cell = el("span", { class: "trigger-condition-join offscreen" + (index ? "" : " is-first") }, [index ? joinWord(mode) : isRoot ? el("span", { class: "trigger-condition-if", text: t("ui.conditions.joinIf") }) : null]);
+    if (about) { if (cell.firstChild) cell.appendChild(document.createTextNode(" ")); cell.appendChild(el("span", { class: "trigger-condition-subject", text: about })); }
+    return cell;
   }
-  // path: where the list stands among the conditions, "" for the whole of them, "0-" inside the first one.
-  function renderLevel(list, mode, setMode, depth, isRoot, path) {
+  // The gate of a list says how many of it have to hold. It opens a menu, as its arrow says, with the kinds of gate.
+  // gate: { kind, inverted, set(kind, inverted, goTo) }, without set where it stays what it is
+  var GATES = [
+    { kind: "all", icon: "gateAll", word: t("ui.conditions.joinAnd"), help: t("ui.conditions.gateAll") },
+    { kind: "any", icon: "gateAny", word: t("ui.conditions.joinOr"), help: t("ui.conditions.gateAny") },
+    { kind: "one", icon: "gateOne", word: t("ui.conditions.joinOne"), help: t("ui.conditions.gateOne") }
+  ];
+  function gateButton(gate, path) {
+    var id = partId(path, "gate"), now = GATES.filter(function (one) { return one.kind === gate.kind; })[0], face = [el("span", { class: "gate-name", text: now.word })];
+    var says = (gate.inverted ? t("ui.conditions.not") + " " : "") + now.word + ": " + now.help;
+    if (!gate.set) return el("div", { class: "logic-gate", dataset: { kind: gate.kind }, title: says }, face);
+    face.push(el("span", { class: "gate-caret", "aria-hidden": "true" }, [explorerActionIcon("chevron")]));
+    var menu = actionMenu(id, t("ui.conditions.gateMenu", { gate: says }), function () {
+      return GATES.filter(function (one) { return groups.indexOf(one.kind) >= 0; }).map(function (one) {
+        return { id: id + "-" + one.kind, icon: one.icon, label: one.word, help: one.help, checked: one.kind === gate.kind, onSelect: function () { if (one.kind !== gate.kind) gate.set(one.kind, gate.inverted, id); } };
+      });
+    }, true, face);
+    menu.classList.add("logic-gate");
+    menu.dataset.kind = gate.kind;
+    ["mouseenter", "mouseleave"].forEach(function (name, leaves) { menu.addEventListener(name, function () { if (menu._shape) menu._shape.classList.toggle("is-near", !leaves); }); });
+    return menu;
+  }
+  // What turns a condition, or what comes out of a gate, round and back: one word to press, always at the same place. What is turned round
+  // carries the sign of a NOT, where the line goes into it or where it comes out of the gate (gates.js).
+  function turnButton(on, words, path, set) {
+    var id = partId(path, "turn");
+    return el("button", { type: "button", id: id, class: "link trigger-condition-other gate-turn" + (on ? " is-on" : ""), title: words, text: on ? t("ui.conditions.dropNot") : t("ui.conditions.addNot"), onclick: function () { set(id); } });
+  }
+  function notSign(words) { return el("span", { class: "not-sign", title: words, "aria-hidden": "true" }); }
+  // The search for a condition: under the row whose kind is changed, or where a new one goes. finding: the open one
+  var finding = null;
+  function endFind(back) {
+    var was = finding;
+    finding = null;
+    if (!was) return;
+    was.node.remove();
+    was.opener.setAttribute("aria-expanded", "false");
+    if (was.hides) was.hides.classList.remove("hidden");
+    if (back) was.opener.focus({ preventScroll: true });
+    drawBranches();
+    drawWaiting();
+  }
+  function find(opener, place, now, pick, hides) {
+    var again = finding && finding.opener === opener;
+    endFind(again);
+    if (again) return;
+    var all = conditionChoices(schema, leafPhrase, now);
+    var node = pickSearch({
+      label: t("ui.pick.condition"), groups: all.groups, items: all.items, now: now && now.replace(/:no$/, ":yes"), close: function () { endFind(true); }, drawn: drawBranches,
+      often: pickOften("conditions", all.items.filter(function (item) { return !item.hidden; }).map(function (item) { return { id: item.id.split(":")[0] }; })).map(function (id) { return id + ":yes"; }),
+      pick: function (item) { var parts = item.id.split(":"); pickNote("conditions", parts[0]); endFind(true); pick(parts[0], parts[1] === "no"); }
+    });
+    finding = { node: node, opener: opener, hides: hides };
+    opener.setAttribute("aria-expanded", "true");
+    if (hides) hides.classList.add("hidden");
+    place(node);
+    node.start();
+  }
+  // The control somebody goes on with after a condition was picked: its value, or what it is when it has none
+  function nextOf(at, id) { var leaf = triggerConditionLeaf(schema, id); return partId(at, leaf && leaf.kind === "boolean" ? "kind" : "value"); }
+  // path: where the list stands among the conditions, "" for the whole of them, "0-" inside the first one; raw: the same in the file.
+  function renderLevel(list, gate, depth, isRoot, path, up, raw, actions) {
+    var gated = list.length > 1 || !isRoot, turn = gated && gate.set && groups.indexOf("not") >= 0 ? turnButton(gate.inverted, t(gate.inverted ? "ui.conditions.turnBack" : "ui.conditions.turnGroup"), path, function (id) { gate.set(gate.kind, !gate.inverted, id); }) : null;
+    if (turn) actions.appendChild(turn);
     var container = el("div", { class: "trigger-condition-list" + (isRoot ? " is-root" : " nested") });
-    if (!list.length && !isRoot) container.appendChild(el("p", { class: "muted small trigger-condition-group-empty", text: t("ui.createTriggerConditionEditor.groupNeedsAtLeast") }));
     list.forEach(function (node, index) {
       var row = asRow(node);
-      var item = el("div", { class: "trigger-condition-node" + (row ? "" : " is-group") });
-      item.appendChild(joinCell(index, mode, setMode, isRoot, path + index + "-"));
-      item.appendChild(row ? renderRow(row, list, index, path) : renderGroup(node, list, index, depth, path));
+      var item = el("div", { class: "trigger-condition-node" + (row ? "" : " is-group"), dataset: { at: raw + index } });
+      item.appendChild(joinCell(list, index, gate.kind, isRoot));
+      if (row) item.appendChild(renderRow(item, row, list, index, path, up, otherWay(list, index, gate, depth, path, item)));
+      else renderGroup(item, node, list, index, depth, path, up, raw);
       container.appendChild(item);
     });
-    return container;
+    return el("div", { class: "gate-level" + (isRoot ? " is-root" : "") + (gate.inverted ? " is-turned" : "") }, [el("div", { class: "gate-in" }, [container, actions]), gated ? gateButton(gate, path) : null, gate.inverted ? notSign(t("ui.conditions.turnedGroup")) : null]);
   }
-  // "+ Condition", and a group of the other kind: alternatives in a list that needs all, all-of in a list of alternatives.
-  function levelActions(list, mode, depth, path) {
+  // "+ or" beside a condition of a list that needs all, "+ and" beside one of a list of alternatives. The two make a group;
+  // where nothing else is in the list, the list itself changes.
+  function otherWay(list, index, gate, depth, path, item) {
+    var other = gate.kind === "any" ? "all" : "any", at = path + index + "-", whole = list.length === 1 && gate.set;
+    if (groups.indexOf(other) < 0 || !whole && depth >= (schema.maxDepth || 8) - 1) return null;
+    var button = limitAdd(el("button", {
+      type: "button", id: partId(at, "other"), class: "link trigger-condition-other", text: other === "any" ? t("ui.conditions.orElse") : t("ui.conditions.andAlso"),
+      title: other === "any" ? t("ui.conditions.orElseHelp") : t("ui.conditions.andAlsoHelp"),
+      onclick: function () {
+        find(button, function (node) { item.appendChild(node); }, null, function (id, negated) {
+          var added = rowNode({ id: id, negated: negated, value: defaultTriggerConditionNode(id, schema)[id] });
+          if (whole) { list.push(added); gate.set(other, gate.inverted, nextOf(path + "1-", id)); return; }
+          var group = {};
+          group[other] = [list[index], added];
+          list[index] = group;
+          commit(nextOf(at + "1-", id));
+        });
+      }
+    }), whole ? 1 : 2);
+    return button;
+  }
+  // One more condition, with the word that joins it to those above
+  function levelActions(list, path) {
     var add = limitAdd(el("button", {
       type: "button", id: partId(path, "add"), class: "link add-link", text: t("ui.createTriggerConditionEditor.condition"),
-      onclick: function () { list.push(defaultTriggerConditionNode(firstLeafId, schema)); commit(partId(path + (list.length - 1) + "-", "kind")); }
+      onclick: function () {
+        var row = add.parentNode;
+        find(add, function (node) { row.parentNode.insertBefore(node, row); }, null, function (id, negated) {
+          list.push(rowNode({ id: id, negated: negated, value: defaultTriggerConditionNode(id, schema)[id] }));
+          commit(nextOf(path + (list.length - 1) + "-", id));
+        }, row); // where there is a gate its place stays
+      }
     }), 1);
-    var actions = [add];
-    var groupType = mode === "any" ? "all" : "any";
-    if (groups.indexOf(groupType) >= 0 && depth < (schema.maxDepth || 8) - 1) {
-      actions.push(limitAdd(el("button", {
-        type: "button", id: partId(path, "add-group"), class: "link add-link",
-        text: groupType === "any" ? t("ui.createTriggerConditionEditor.addAnyGroup") : t("ui.createTriggerConditionEditor.addAllGroup"),
-        onclick: function () { list.push(defaultTriggerConditionNode(groupType, schema)); commit(partId(path + (list.length - 1) + "-0-", "kind")); }
-      }), 2));
-    }
-    return actions;
+    return [add];
   }
   // In a very long list a condition brings the checks it could be only when its list is opened: together they would be
   // most of the page.
   var many = false;
-  function renderRow(row, list, index, path) {
+  function renderRow(item, row, list, index, path, up, other) {
     var at = path + index + "-";
     var head = el("div", { class: "trigger-condition-node-head" });
-    if (subject && !reader.alone(list[index])) head.appendChild(el("span", { class: "trigger-condition-subject", text: subject }));
     function write() { list[index] = rowNode(row); root._conditionValue = tree; }
+    // the same question the other way round
+    var turn = turnButton(row.negated, t("ui.conditions.turn", { phrase: leafPhrase(row.id, !row.negated) }), at, function (id) { set(row.id, !row.negated, id); });
+    if (row.negated) head.appendChild(notSign(t("ui.conditions.turned")));
     // One select names the check and whether it must hold: "is on server" / "is not on server".
     var what = el("select", { id: partId(at, "kind"), class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
     var choices = [];
@@ -556,13 +663,23 @@ function createTriggerConditionEditor(trigger, key) {
     what.value = chosen;
     what.addEventListener("change", function () {
       var parts = what.value.split(":");
-      var changedLeaf = parts[0] !== row.id;
-      row.id = parts[0];
-      row.negated = parts[1] === "no";
-      if (changedLeaf) row.value = defaultTriggerConditionNode(row.id, schema)[row.id];
-      write();
-      commit();
+      set(parts[0], parts[1] === "no");
     });
+    function set(id, negated, goTo) {
+      if (id !== row.id) row.value = defaultTriggerConditionNode(id, schema)[id];
+      row.id = id;
+      row.negated = negated;
+      write();
+      commit(goTo);
+    }
+    // it is chosen with the search, not in a list
+    what._opens = function (opener, typed) {
+      find(opener, function (node) { head.parentNode.appendChild(node); }, row.id + (row.negated ? ":no" : ":yes"), function (id, negated) {
+        if (id === row.id && negated === row.negated) return;
+        set(id, negated, nextOf(at, id));
+      });
+      if (typed && finding) finding.node.type(typed);
+    };
     head.appendChild(what);
     var leaf = triggerConditionLeaf(schema, row.id);
     if (!(leaf && leaf.kind === "boolean")) {
@@ -574,37 +691,20 @@ function createTriggerConditionEditor(trigger, key) {
       }, at);
       head.appendChild(valueHost);
     }
-    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () { removeAt(list, index, path); }, true);
+    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeCondition"), false, function () { removeAt(list, index, path, up); }, true);
     remove.id = partId(at, "remove");
     remove.classList.add("trigger-condition-remove");
-    head.appendChild(remove);
+    head.appendChild(el("div", { class: "trigger-condition-tools" }, [other, turn, remove]));
     return head;
   }
-  function renderGroup(node, list, index, depth, path) {
-    var at = path + index + "-";
-    var type = Object.keys(node)[0];
-    if (!Array.isArray(node[type])) node[type] = [];
-    var children = node[type];
-    var mode = type === "any" ? "any" : "all";
-    function retype(next) { var fresh = {}; fresh[next] = children; list[index] = fresh; commit(); }
-    var box = el("div", { class: "trigger-condition-group" });
-    var head = el("div", { class: "trigger-condition-group-head" });
-    var kind = el("select", { id: partId(at, "kind"), class: "trigger-condition-group-type", "aria-label": t("ui.createTriggerConditionEditor.groupHolds") });
-    groups.forEach(function (option) {
-      if (GROUP_WORDS[option]) kind.appendChild(el("option", { value: option, text: t(GROUP_WORDS[option]) }));
-    });
-    kind.value = type;
-    kind.addEventListener("change", function () { retype(kind.value); });
-    head.appendChild(kind);
-    var remove = iconButton("trash", t("ui.createTriggerConditionEditor.removeGroup"), false, function () { removeAt(list, index, path); }, true);
-    remove.id = partId(at, "remove");
-    remove.classList.add("trigger-condition-remove");
-    head.appendChild(remove);
-    box.appendChild(head);
-    // Inside "not all of these" the word stays "and": switching it would change what the group means.
-    box.appendChild(renderLevel(children, mode, type === "not" ? null : retype, depth + 1, false, at));
-    box.appendChild(el("div", { class: "trigger-condition-actions" }, levelActions(children, mode, depth + 1, at)));
-    return box;
+  function renderGroup(item, node, list, index, depth, path, up, raw) {
+    var at = path + index + "-", gate = readGate(node), children = gate.list;
+    gate.set = function (kind, inverted, goTo) { list[index] = writeGate(kind, inverted, children); commit(goTo); };
+    var remove = withIcon(el("button", { type: "button", id: partId(at, "remove"), class: "link trigger-condition-remove", title: t("ui.createTriggerConditionEditor.removeGroup"), text: t("ui.createTriggerConditionEditor.removeGroup"), onclick: function () { removeAt(list, index, path, up); } }), "trash");
+    var actions = el("div", { class: "trigger-condition-actions" }, levelActions(children, at).concat(remove));
+    item.appendChild(el("div", { class: "trigger-condition-group" }, [
+      renderLevel(children, gate, depth + (gate.inside ? 2 : 1), false, at, { list: list, index: index, path: path, up: up, inverted: gate.inverted }, raw + index + "-" + gate.inside, actions)
+    ]));
   }
 
   // A complete tree saves itself shortly after a change; one with an empty value waits until it is filled in, so adding
@@ -625,18 +725,22 @@ function createTriggerConditionEditor(trigger, key) {
       return false;
     });
   }
+  function tellWaiting() {
+    var waiting = root.querySelector(".trigger-condition-waiting");
+    var was = waiting && waiting.classList.contains("hidden");
+    if (waiting && was === incomplete(tree)) { waiting.classList.toggle("hidden", !was); draw(false); } // a wire begins after it
+  }
   function scheduleSave() {
     cancelDraftWrite(saveKey);
-    var waiting = root.querySelector(".trigger-condition-waiting");
-    if (waiting) waiting.classList.toggle("hidden", !incomplete(tree));
+    tellWaiting();
     if (incomplete(tree)) return;
     deferDraftWrite(saveKey, function () {
-      if (typing) scheduleSave(); // the page is drawn again after a save: not while someone types here
+      if (typing) scheduleSave(); // the page is drawn again after a save: not while someone types here (a search holds that back by itself, see holdsRedraw)
       else if (typeof root._onCommit === "function") root._onCommit();
     }, 400);
   }
   var typing = false;
-  root.addEventListener("input", function () { typing = true; });
+  root.addEventListener("input", function () { typing = true; tellWaiting(); });
   root.addEventListener("focusout", function () { typing = false; });
   root.addEventListener("change", function () { typing = false; scheduleSave(); });
 
@@ -654,26 +758,31 @@ function createTriggerConditionEditor(trigger, key) {
     })(tree);
     return found;
   }
-  function markRows() {
+  // What a try found out: a word for who listens at the rows of a list that needs all, and the wires (flow: they fill from the left)
+  function markRows(flow) {
     var rows = root.querySelectorAll(".trigger-condition-list.is-root > .trigger-condition-node");
     Array.prototype.forEach.call(rows, function (row, index) {
       row.classList.remove("test-pass", "test-fail");
       var old = row.querySelector(".test-mark");
       if (old) old.remove();
-      if (!lastTest || rootLevel().mode !== "all" || !Array.isArray(lastTest.rows) || index >= lastTest.rows.length) return;
+      if (!lastTest || !Array.isArray(lastTest.rows) || index >= lastTest.rows.length) return;
       var ok = lastTest.rows[index] === true;
       row.classList.add(ok ? "test-pass" : "test-fail");
-      var head = row.querySelector(".trigger-condition-node-head, .trigger-condition-group-head");
-      var verdict = ok ? t("ui.createTriggerConditionEditor.trueTest") : t("ui.createTriggerConditionEditor.falseTest");
-      if (head) head.insertBefore(el("span", { class: "test-mark", role: "img", "aria-label": verdict, title: verdict }, [explorerActionIcon(ok ? "check" : "close")]), head.firstChild);
+      row.querySelector(".trigger-condition-join").appendChild(el("span", { class: "test-mark", text: ": " + t(ok ? "ui.createTriggerConditionEditor.trueTest" : "ui.createTriggerConditionEditor.falseTest") }));
     });
+    draw(flow === true);
   }
+  function draw(flow) {
+    var held = (lastTest && lastTest.held) || {};
+    drawGates(root, function (item) { return held[item.dataset.at]; }, lastTest ? lastTest.pass === true : undefined, flow);
+  }
+  // With nobody there to try it with it says only that.
   function renderTest() {
     var box = el("div", { class: "trigger-condition-test" });
     var result = el("p", { class: "trigger-condition-test-result muted small", "aria-live": "polite" });
-    var run = withIcon(el("button", { type: "button", class: "link btn-sm condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.testNow") : t("ui.createTriggerConditionEditor.test")) }), "play");
+    var run = withIcon(el("button", { type: "button", class: "link btn-sm condition-test-run", text: (proxy ? t("ui.createTriggerConditionEditor.wouldRunNow") : t("ui.createTriggerConditionEditor.wouldRun")) }), "play");
     var body = { field: key };
-    var controls = [el("span", { class: "trigger-condition-test-title", text: (proxy ? t("ui.createTriggerConditionEditor.wouldRunNow") : t("ui.createTriggerConditionEditor.wouldRun")) })];
+    var controls = [];
     var who = null, firstJoin = null, optionLeaf = null, optionSelect = null;
     if (!proxy) {
       who = el("select", { id: "condition-test-player-" + key, "aria-label": t("ui.createTriggerConditionEditor.onlinePlayerTest") });
@@ -697,10 +806,10 @@ function createTriggerConditionEditor(trigger, key) {
         players.forEach(function (name) { who.appendChild(el("option", { value: name, text: name })); });
         if (players.indexOf(state.conditionTestPlayer) >= 0) who.value = state.conditionTestPlayer;
         if (who._selectUiSync) who._selectUiSync();
-        if (!players.length) {
-          run.disabled = true;
-          result.textContent = t("ui.createTriggerConditionEditor.noPlayersOnlineTest");
-        }
+        box.classList.toggle("is-alone", !players.length);
+        box.classList.remove("is-asking");
+        if (!players.length) result.textContent = t("ui.createTriggerConditionEditor.noPlayersOnlineTest");
+        draw(false);
       });
       who.addEventListener("change", function (event) { event.stopPropagation(); state.conditionTestPlayer = who.value; });
     }
@@ -717,14 +826,9 @@ function createTriggerConditionEditor(trigger, key) {
       run.disabled = true;
       api("/api/conditions/test", { method: "POST", body: body }).then(function (answer) {
         lastTest = answer;
-        var where = answer.server ? t("ui.test.onServer", { server: answer.server }) : "";
-        result.textContent = "";
-        result.appendChild(explorerActionIcon(answer.pass ? "check" : "close"));
-        result.appendChild(el("span", { text: proxy
-          ? t(answer.pass ? "ui.test.runsNow" : "ui.test.notNow", { online: answer.onlinePlayers })
-          : t(answer.pass ? "ui.test.runsFor" : "ui.test.notFor", { player: answer.player, where: where }) }));
-        result.className = "trigger-condition-test-result small " + (answer.pass ? "test-pass" : "test-fail");
-        markRows();
+        state.conditionTried = { key: key, tree: conditionsText(tree), answer: answer, at: Date.now() };
+        tell(answer);
+        markRows(true);
       }).catch(function (error) {
         lastTest = null;
         markRows();
@@ -732,27 +836,49 @@ function createTriggerConditionEditor(trigger, key) {
         result.className = "trigger-condition-test-result small test-fail";
       }).then(function () { run.disabled = false; });
     });
+    function tell(answer) {
+        var where = answer.server ? t("ui.test.onServer", { server: answer.server }) : "";
+        result.textContent = "";
+        result.appendChild(explorerActionIcon(answer.pass ? "check" : "close"));
+        result.appendChild(el("span", { text: proxy
+          ? t(answer.pass ? "ui.test.runsNow" : "ui.test.notNow", { online: answer.onlinePlayers })
+          : t(answer.pass ? "ui.test.runsFor" : "ui.test.notFor", { player: answer.player, where: where }) }));
+        result.className = "trigger-condition-test-result small " + (answer.pass ? "test-pass" : "test-fail");
+    }
+    if (!proxy) box.classList.add("is-asking"); // who is there is on its way
+    if (lastTest) tell(lastTest);
     box.appendChild(el("div", { class: "trigger-condition-test-row" }, controls));
     box.appendChild(result);
     return box;
   }
 
+  function sums(seen) { return el("p", { class: "trigger-condition-summary" + (tree.length ? "" : " is-empty") + (seen ? "" : " offscreen"), "aria-live": "polite", text: summaryText() }); }
   function repaint() {
     var restoreFocus = rememberFocus();
+    finding = null;
     root.textContent = "";
     root._conditionValue = tree;
     many = countNodes(tree) > LONG_LIST;
     var level = rootLevel();
-    root.appendChild(renderLevel(level.list, level.mode, groups.indexOf("any") >= 0 ? setRootMode : null, 0, true, ""));
-    var actions = levelActions(level.list, level.mode, 0, "");
+    if (groups.indexOf("any") >= 0) level.set = setRootGate;
+    if (!tree.length) root.appendChild(sums(true));
+    var actions = levelActions(level.list, "");
     if (!hasRoom(1)) actions.push(el("span", { class: "muted small", text: limitText() }));
     actions.push(el("span", { class: "muted small trigger-condition-waiting hidden", text: t("ui.createTriggerConditionEditor.fillEveryValueSave") }));
-    root.appendChild(el("div", { class: "trigger-condition-actions" }, actions));
-    // M36: the sentence sums the rows up under them; the count shows only near the limit, the test once there is something to test.
-    root.appendChild(el("p", { class: "trigger-condition-summary" + (tree.length ? "" : " is-empty"), "aria-live": "polite", text: summaryText() }));
+    actions = el("div", { class: "trigger-condition-actions" + (tree.length ? "" : " is-first") }, actions);
+    if (tree.length) {
+      root.appendChild(renderLevel(level.list, level, level.inside ? 1 : 0, true, "", null, "", actions));
+    } else {
+      root.appendChild(actions);
+    }
+    // At the lamp: the circuit in words, and whether it would run for somebody. The count shows only near the limit.
+    var out = tree.length ? el("div", { class: "gate-out" }, [sums(true)]) : null;
+    if (out) root.appendChild(out);
     if (maxNodes && countNodes(tree) >= maxNodes * 0.8) root.appendChild(el("p", { class: "muted small trigger-condition-count", text: t("ui.createTriggerConditionEditor.count", { count: countNodes(tree), max: maxNodes }) }));
-    lastTest = null;
-    if (tree.length) root.appendChild(renderTest());
+    // tried a moment ago, and then the page was drawn again because a change was kept: that is still the answer
+    var tried = state.conditionTried;
+    lastTest = tried && tried.key === key && Date.now() - tried.at < 4000 && tried.tree === conditionsText(tree) ? tried.answer : null;
+    if (out) out.appendChild(renderTest());
     decorateSelects(root.querySelectorAll("select"));
     markRows();
     restoreFocus();
@@ -761,6 +887,9 @@ function createTriggerConditionEditor(trigger, key) {
   }
 
   repaint();
+  // Its place and size are known only on the page, and change with it; this is told before anything is painted
+  Promise.resolve().then(function () { draw(false); }); // it stands on the page by then, as a rule
+  if (window.ResizeObserver) new ResizeObserver(function () { draw(false); }).observe(root);
   if (kept) scheduleSave();
   return root;
 }
@@ -953,11 +1082,6 @@ function triggerSettingWords(spec, value) {
   return value === true ? label : label + ": " + words;
 }
 
-// The event list floats under the chosen events; one page-wide listener closes whichever one is open.
-var eventPickerDismiss = null;
-document.addEventListener("pointerdown", function (event) { if (eventPickerDismiss) eventPickerDismiss(event); }, true);
-document.addEventListener("keydown", function (event) { if (event.key === "Escape" && eventPickerDismiss) eventPickerDismiss(event); });
-
 function renderTriggerSettings(t, name) {
   var host = document.getElementById("trigger-settings");
   if (!host) return;
@@ -972,86 +1096,43 @@ function renderTriggerSettings(t, name) {
   var wrap = el("div", { class: "block-editor inline-editor trigger-settings-editor" });
   wrap.appendChild(el("p", { id: "trigger-validation", class: "validation" }));
 
-  // Events are listed by what happens, in the groups the server names, with the YAML id kept small for reference.
-  // M17g: one short line per event in a searchable list, folded behind the chosen events once there are some.
+  // What starts the trigger: the chosen events as chips, and the search of pick.js to add one or to put another one in the place of a chip.
   var info = t.eventInfo || {};
   var contexts = t.eventContexts || {};
   var eventCaps = t.eventCapabilities || {};
   function eventCan(event, capability) { return Array.isArray(eventCaps[event]) && eventCaps[event].indexOf(capability) >= 0; }
   function eventStandsAlone(event) { return eventCan(event, "standalone"); }
   function eventNeedsConditions(event) { return eventCan(event, "needs_conditions"); }
-  var eventSelect = el("div", { id: "trigger-events", class: "event-group event-list", role: "group", "aria-label": i18nT("ui.renderTriggerSettings.startsWhen") });
+  // The choice itself: a box for each event, out of sight. What is saved, brought back and looked up is there
+  var eventSelect = el("div", { id: "trigger-event-boxes", class: "hidden" });
   var current = {};
   (t.events || []).forEach(function (event) { current[event] = true; });
-  // Two levels: who raises the event (the proxy, VeloAuth, another login plugin ...), then what kind of moment it is.
-  // Each source keeps its own events, so a plugin that adds a similar one later never gets mixed into another's list.
-  var groupHosts = Object.create(null);
-  var sourceHosts = Object.create(null);
   (t.options || []).forEach(function (opt) {
-    var meta = info[opt] || {};
-    var groupName = meta.group || i18nT("ui.trigger.events");
-    var sourceName = meta.source || "";
-    var groupKey = sourceName + "\u0000" + groupName;
-    if (!sourceHosts[sourceName]) {
-      sourceHosts[sourceName] = el("div", { class: "event-source" }, sourceName ? [el("h5", { class: "event-source-title", text: tx(sourceName) })] : []);
-      eventSelect.appendChild(sourceHosts[sourceName]);
-    }
-    if (!groupHosts[groupKey]) {
-      groupHosts[groupKey] = el("div", { class: "event-cards" });
-      sourceHosts[sourceName].appendChild(el("div", { class: "event-family" }, [el("p", { class: "event-family-title", text: tx(groupName) }), groupHosts[groupKey]]));
-    }
     // a restored tick is sent on, like a click: the chips follow it and the choice is saved
-    var box = el("input", { type: "checkbox", value: opt, id: "trigger-event-" + opt, "data-recover-commit": "true" });
-    box.checked = !!current[opt];
-    box.defaultChecked = box.checked;
-    var fullText = tx(meta.description || "");
-    groupHosts[groupKey].appendChild(el("label", { class: "event-choice event-card event-row", for: "trigger-event-" + opt, title: [fullText, tx(meta.note || "")].filter(Boolean).join(" "), dataset: { event: opt, search: (tx(meta.label || opt) + " " + opt + " " + fullText).toLowerCase() } }, [
-      box,
-      el("span", { class: "event-card-icon", "aria-hidden": "true" }), el("span", { class: "event-card-text" }, [
-        el("span", { class: "event-card-label" }, [el("strong", { text: tx(meta.label || opt) }), el("code", { class: "event-card-id", text: opt })]),
-        meta.needsState ? el("span", { class: "badge integration-needs " + (meta.needsState === "failed" || meta.needsState === "incompatible" ? "err" : "warn"), text: integrationNeedsText(meta) }) : null,
-        fullText ? el("span", { class: "event-card-desc" }, codeChips(firstSentence(fullText))) : null,
-        wikiReferenceLink("trigger-events", opt)
-      ])
-    ]));
+    var box = el("input", { type: "checkbox", value: opt, id: "trigger-event-" + opt, "aria-label": eventName(opt), "data-recover-commit": "true" });
+    box.checked = box.defaultChecked = !!current[opt];
+    eventSelect.appendChild(box);
   });
+  function eventName(event) { return tx((info[event] || {}).label || event); }
 
   var whenSection = el("section", { class: "trigger-settings-group trigger-when" });
   whenSection.appendChild(el("h4", { text: i18nT("ui.renderTriggerSettings.startsWhen") }));
 
-  // A: the chosen events as chips. A chip opens the list to swap that event, "Add event" opens it to add one; the
-  // list floats under the chips, so nothing below moves. While nothing is chosen it sits open in the page instead.
+  // A chip opens the search to swap that event, "Add event" opens it to add one. While nothing is chosen it stands open and is not to be closed.
   var openKey = "trigger-events-" + name;
   var pickerOpen = !(t.events || []).length || !!(state.openFolds && state.openFolds[openKey]);
   var pickerInline = !(t.events || []).length;
   var replaceTarget = state.eventReplace && state.eventReplace.name === name && current[state.eventReplace.event] ? state.eventReplace.event : null;
   // the chip drawn as being picked by the last renderChosen (a redraw of the page restores it without a turn)
   var chipPickingShown = pickerOpen ? replaceTarget : null;
-  var showLocked = false;
+  var lockedWhy = Object.create(null); // why an event cannot be chosen beside the others
+  var picker = null; // the open search
   var chips = el("ul", { id: "trigger-event-chips", class: "event-chips", "aria-label": i18nT("ui.events.chosen") });
-  var toggle = el("button", { type: "button", id: "trigger-events-toggle", class: "event-toggle", "aria-controls": "trigger-event-picker", "aria-haspopup": "true" });
-  var pickerTitle = el("p", { id: "trigger-event-picker-title", class: "event-picker-title" });
-  var pickerDone = el("button", { type: "button", id: "trigger-events-done", class: "event-picker-done", text: i18nT("ui.events.done") });
-  // a filter, not data: it is never kept as unsaved text nor offered for recovery
-  var search = el("input", { type: "search", id: "trigger-event-search", class: "event-search", maxlength: "40", autocomplete: "off", spellcheck: "false", "data-no-recovery": "true",
-    placeholder: i18nT("ui.events.find"), "aria-label": i18nT("ui.events.find") });
-  var noMatch = el("p", { class: "muted small hidden", id: "trigger-events-nomatch", text: i18nT("ui.events.noMatch") });
-  // Events the choice locks are hidden behind one bar. It sits under the search, outside the scrolling list, with a
-  // real button: as a small "Show" link after the note at the end of the list it was easy to miss.
-  var hiddenNote = el("span", { id: "trigger-events-hidden", class: "event-locked-note" });
-  var lockedLabel = el("span");
-  var lockedChevron = el("span", { class: "event-show-locked-chevron", "aria-hidden": "true" });
-  lockedChevron.appendChild(explorerActionIcon("chevron"));
-  var lockedToggle = el("button", { type: "button", class: "event-show-locked", "aria-controls": "trigger-events" }, [lockedLabel, lockedChevron]);
-  var lockedIcon = el("span", { class: "event-locked-icon", "aria-hidden": "true" });
-  lockedIcon.appendChild(explorerActionIcon("lock"));
-  var hiddenRow = el("div", { class: "event-hidden-row", role: "group", "aria-labelledby": "trigger-events-hidden" }, [lockedIcon, hiddenNote, lockedToggle]);
-  var pickerScroll = el("div", { class: "event-picker-scroll" }, [eventSelect, noMatch]);
-  var picker = el("div", { id: "trigger-event-picker", class: "event-picker" }, [el("div", { class: "event-picker-head" }, [pickerTitle, pickerDone]), search, hiddenRow, pickerScroll]);
+  var toggle = el("button", { type: "button", id: "trigger-events-toggle", class: "event-toggle" });
   var anyNote = el("p", { id: "trigger-events-any", class: "muted small event-any-note" });
   var momentNote = el("p", { id: "trigger-events-moment", class: "validation warn event-moment-note", role: "note" });
   var valuesRow = el("p", { id: "trigger-event-values", class: "event-values small" });
-  var chosenWrap = el("div", { class: "event-chosen" }, [el("div", { class: "event-chosen-row" }, [chips, toggle]), picker]);
+  var chosenWrap = el("div", { id: "trigger-events", class: "event-chosen", role: "group", "aria-label": i18nT("ui.renderTriggerSettings.startsWhen") }, [el("div", { class: "event-chosen-row" }, [chips, toggle]), eventSelect]);
   whenSection.appendChild(chosenWrap);
   whenSection.appendChild(anyNote);
   whenSection.appendChild(momentNote);
@@ -1061,88 +1142,55 @@ function renderTriggerSettings(t, name) {
   var selectedSummary = el("p", { id: "trigger-selected-events", class: "muted small", "aria-live": "polite" });
   whenSection.appendChild(selectedSummary);
 
-  // target: the chosen event the list is opened to swap; without one, ticking adds to the choice.
-  function setPickerOpen(open, target) {
+  function choices() {
+    return eventChoices((t.options || []).map(function (event) { return Object.assign({ id: event }, info[event]); }), {
+      chosen: checkedEvents(eventSelect), locked: function (event) { return lockedWhy[event] || ""; }
+    });
+  }
+  // target: the chosen event the search is opened to swap; without one, what is picked is added. byHand: somebody opened it, it was not
+  // only drawn again with the page
+  function setPickerOpen(open, target, byHand) {
     var chosen = checkedEvents(eventSelect);
     pickerOpen = open;
     replaceTarget = open && target && chosen.indexOf(target) >= 0 ? target : null;
-    if (!open || chosen.length) pickerInline = !chosen.length && open;
+    pickerInline = !chosen.length && open;
     state.openFolds = state.openFolds || Object.create(null);
     state.openFolds[openKey] = open && !pickerInline;
     state.eventReplace = replaceTarget ? { name: name, event: replaceTarget } : null;
-    picker.classList.toggle("hidden", !open);
-    picker.classList.toggle("event-picker-inline", pickerInline);
-    picker.classList.toggle("event-picker-replace", !!replaceTarget);
-    pickerDone.classList.toggle("hidden", pickerInline);
-    pickerTitle.textContent = replaceTarget
-      ? i18nT("ui.events.replaceTitle", { event: tx((info[replaceTarget] || {}).label || replaceTarget) })
-      : i18nT(pickerInline ? "ui.events.chooseTitle" : "ui.events.addTitle");
+    if (picker) picker.remove();
+    picker = null;
     updateSelectedSummary();
+    if (open) {
+      var all = choices();
+      picker = pickSearch({
+        label: replaceTarget ? i18nT("ui.events.replaceWith", { event: eventName(replaceTarget) }) : i18nT("ui.events.find"),
+        groups: all.groups, items: all.items, often: pickOften("events", all.items), now: replaceTarget, fixed: pickerInline,
+        pick: function (item) { pickEvent(item.id); }, close: function () { closePicker(replaceTarget); }, drawn: drawBranches
+      });
+      picker.id = "trigger-event-picker";
+      chosenWrap.appendChild(picker);
+      if (byHand) picker.start();
+    } else drawWaiting();
+    drawBranches();
   }
   function closePicker(focusEvent) {
     setPickerOpen(false);
     var back = focusEvent ? chips.querySelector('.event-chip[data-event="' + focusEvent + '"] .event-chip-pick') : null;
     (back || toggle).focus();
   }
-  // opened by hand: bring the whole list into view (it may reach below the window) and start in the search box
-  function openPicker(target) {
-    setPickerOpen(true, target);
-    if (picker.scrollIntoView) picker.scrollIntoView({ block: "nearest" });
-    search.focus({ preventScroll: true });
+  // One is picked and the search closes: it is added, or takes the place of the chip that opened it. One that is chosen already stays
+  function pickEvent(event) {
+    var box = document.getElementById("trigger-event-" + event), old = replaceTarget && replaceTarget !== event ? document.getElementById("trigger-event-" + replaceTarget) : null;
+    var changed = !box.checked || !!old;
+    if (!box.checked) pickNote("events", event);
+    if (old) old.checked = false;
+    box.checked = true;
+    if (changed) box.dispatchEvent(new Event("change", { bubbles: true }));
+    closePicker(event);
   }
   toggle.addEventListener("click", function () {
-    if (pickerOpen && !replaceTarget) { setPickerOpen(false); return; }
-    openPicker(null);
+    if (pickerOpen && !replaceTarget) closePicker(null); else setPickerOpen(true, null, true);
   });
-  pickerDone.addEventListener("click", function () { closePicker(replaceTarget); });
-  pickerScroll.addEventListener("scroll", function () { state.eventPickerScroll = pickerScroll.scrollTop; });
-  eventPickerDismiss = function (event) {
-    if (!pickerOpen || pickerInline || !document.body.contains(picker)) return;
-    if (event.type === "keydown") { event.preventDefault(); closePicker(replaceTarget); }
-    else if (!chosenWrap.contains(event.target)) setPickerOpen(false);
-  };
-  lockedToggle.addEventListener("click", function () {
-    showLocked = !showLocked;
-    applyEventVisibility();
-    // The rows appear in their own groups, maybe out of sight in the list: bring the first one into view.
-    var first = showLocked ? eventSelect.querySelector(".event-row:not(.hidden) input:disabled") : null;
-    var row = first ? first.closest(".event-row") : null;
-    if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
-  });
-  search.addEventListener("input", function () {
-    // the filter text is never "unsaved": it is not a setting and must not raise the recovery offer
-    search.defaultValue = search.value;
-    applyEventVisibility();
-  });
-  search.addEventListener("keydown", function (event) { if (event.key === "Escape" && search.value) { search.value = ""; applyEventVisibility(); event.stopPropagation(); } });
-
-  // B/C: the search filters rows; events the choice locks stay out of sight behind one note.
-  function applyEventVisibility() {
-    var query = String(search.value || "").trim().toLowerCase();
-    var lockedCount = 0;
-    var shown = 0;
-    Array.prototype.forEach.call(eventSelect.querySelectorAll(".event-row"), function (row) {
-      var box = row.querySelector("input");
-      var locked = !!(box && box.disabled);
-      if (locked) lockedCount++;
-      var matches = !query || String(row.dataset.search || "").indexOf(query) >= 0;
-      var visible = matches && (!locked || showLocked);
-      row.classList.toggle("hidden", !visible);
-      if (visible) shown++;
-    });
-    Array.prototype.forEach.call(eventSelect.querySelectorAll(".event-family"), function (family) {
-      family.classList.toggle("hidden", !family.querySelector(".event-row:not(.hidden)"));
-    });
-    Array.prototype.forEach.call(eventSelect.querySelectorAll(".event-source"), function (source) {
-      source.classList.toggle("hidden", !source.querySelector(".event-row:not(.hidden)"));
-    });
-    noMatch.classList.toggle("hidden", shown > 0 || !query);
-    hiddenRow.classList.toggle("hidden", lockedCount === 0);
-    var chosen = checkedEvents(eventSelect).map(function (event) { return tx((info[event] || {}).label || event); });
-    hiddenNote.textContent = lockedCount ? i18nT("ui.events.lockedNote", { count: lockedCount, events: chosen.join(", ") }) : "";
-    lockedLabel.textContent = showLocked ? i18nT("ui.events.hideLocked") : i18nT("ui.events.showLocked", { count: lockedCount });
-    lockedToggle.setAttribute("aria-expanded", showLocked ? "true" : "false");
-  }
 
   // A/E/H: the chips, the "any of these" note, the same-moment warning and the values the chosen events fill.
   function renderChosen(selected) {
@@ -1163,16 +1211,15 @@ function renderTriggerSettings(t, name) {
         box.checked = false;
         box.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      // the chip is the control: it opens the list to put another event in this one's place
-      var pick = el("button", { type: "button", class: "event-chip-pick", "aria-haspopup": "true", "aria-controls": "trigger-event-picker",
-        "aria-expanded": pickerOpen && replaceTarget === event ? "true" : "false", title: i18nT("ui.events.changeOne", { event: tx(meta.label || event) }) }, [
-        el("span", { class: "event-card-icon", "aria-hidden": "true" }),
+      // the chip is the control: it opens the search to put another event in this one's place
+      var pick = el("button", { type: "button", class: "event-chip-pick", "aria-expanded": pickerOpen && replaceTarget === event ? "true" : "false", title: i18nT("ui.events.changeOne", { event: tx(meta.label || event) }) }, [
+        el("span", { class: "event-card-icon", "aria-hidden": "true" }, [actIcon(eventIcon(event))]),
         el("strong", { text: tx(meta.label || event) }), el("code", { class: "event-card-id", text: event }),
         el("span", { class: "event-chip-caret", "aria-hidden": "true" })
       ]);
       pick.addEventListener("click", function () {
         if (pickerOpen && replaceTarget === event) { closePicker(event); return; }
-        openPicker(event);
+        setPickerOpen(true, event, true);
       });
       var wasPicking = chipPickingShown === event;
       var chipItem = el("li", { class: "event-chip" + (wasPicking ? " is-picking" : ""), dataset: { event: event } }, [
@@ -1255,15 +1302,10 @@ function renderTriggerSettings(t, name) {
   // A trigger that runs for the whole proxy listens to exactly one event, so other choices are locked while it is picked;
   // so are they beside an event that stands alone (conditions_met).
   function lockIncompatibleEvents(selected, context) {
-    Array.prototype.forEach.call(eventSelect.querySelectorAll("input[type=checkbox]"), function (box) {
+    Array.prototype.forEach.call(eventSelect.children, function (box) {
       var standalone = eventStandsAlone(box.value) || selected.some(eventStandsAlone);
-      var locked = !box.checked && selected.length > 0 && (standalone || context === "proxy" || contexts[box.value] === "proxy");
-      box.disabled = locked;
-      var card = box.closest ? box.closest(".event-card") : null;
-      if (card) {
-        card.classList.toggle("locked", locked);
-        if (locked) card.title = i18nT(standalone ? "ui.events.standalone" : "ui.renderTriggerSettings.triggerRunsOnceWhole");
-      }
+      box.disabled = !box.checked && selected.length > 0 && (standalone || context === "proxy" || contexts[box.value] === "proxy");
+      lockedWhy[box.value] = box.disabled ? i18nT(standalone ? "ui.events.standalone" : "ui.renderTriggerSettings.triggerRunsOnceWhole") : "";
     });
   }
 
@@ -1286,8 +1328,12 @@ function renderTriggerSettings(t, name) {
       });
       // An optional group stays folded until it is needed; one that already holds a value opens by itself.
       var optional = !fieldSpecs.some(function (candidate) { return candidate.advanced && candidate.group === spec.group && candidate.required; });
-      var held = configured.map(function (candidate) { return triggerSettingWords(candidate, triggerFieldValue(t, String(candidate.key))); }).filter(Boolean);
-      var summary = el("summary", { text: [optional ? i18nT("ui.common.optionalLabel", { label: tx(title) }) : tx(title)].concat(held).join(" · ") });
+      // Folded away it says what it holds, the conditions word for word; opened, they stand under it.
+      var held = configured.map(function (candidate) {
+        var value = triggerFieldValue(t, String(candidate.key)), tall = candidate.kind === "condition-tree";
+        return { tall: tall, text: tall && conditionWords(t, String(candidate.key), value) || triggerSettingWords(candidate, value) };
+      }).filter(function (one) { return one.text; });
+      var summary = el("summary", {}, [el("span", { class: "fold-name", text: tx(title) })].concat(held.map(function (one) { return el("span", { class: "fold-says" + (one.tall ? " is-tall" : ""), text: one.text }); })));
       var foldId = "trigger-group-" + name + "-" + title;
       // Required and still empty: open even if it was folded away while it was optional.
       section.open = (!optional && !configured.length) || (state.openFolds && foldId in state.openFolds ? !!state.openFolds[foldId] : configured.length > 0 || !optional);
@@ -1341,7 +1387,7 @@ function renderTriggerSettings(t, name) {
     var kept = replaceTarget ? selectedEvents.filter(function (event) { return event !== replaceTarget; }) : selectedEvents;
     lockIncompatibleEvents(kept, replaceTarget ? triggerExecutionContext(kept, scopeSelect.value, t.eventContexts || {}) : context);
     renderChosen(selectedEvents);
-    applyEventVisibility();
+    if (picker) picker.redraw(choices().items);
     toggle.textContent = selectedEvents.length ? i18nT("ui.events.add") : i18nT("ui.events.choose");
     toggle.setAttribute("aria-expanded", pickerOpen && !replaceTarget ? "true" : "false");
     // nothing can be added beside an event that stands alone; its chip swaps it
@@ -1390,23 +1436,10 @@ function renderTriggerSettings(t, name) {
     arrangeParts();
   }
 
-  eventSelect.addEventListener("change", function (change) {
-    var box = change.target;
-    if (box && box.type === "checkbox" && pickerOpen && (replaceTarget || pickerInline)) {
-      // one pick and the list closes: the first event of a trigger, or the one that takes a chip's place
-      var swapped = replaceTarget;
-      if (swapped && box.checked && box.value !== swapped) {
-        var old = document.getElementById("trigger-event-" + swapped);
-        if (old) old.checked = false;
-      } else if (swapped) box.checked = true; // an event that is already chosen stays chosen
-      if (box.checked) {
-        clearValidationForInput(eventSelect);
-        closePicker(box.value);
-        return;
-      }
-    }
-    clearValidationForInput(eventSelect);
-    updateSelectedSummary();
+  eventSelect.addEventListener("change", function () {
+    clearValidationForInput(chosenWrap);
+    if (pickerInline && checkedEvents(eventSelect).length) setPickerOpen(false); // brought back
+    else updateSelectedSummary();
   });
   scopeSelect.addEventListener("change", function () {
     clearValidationForInput(scopeSelect);
@@ -1421,7 +1454,6 @@ function renderTriggerSettings(t, name) {
   eventSelect.addEventListener("change", saveSettingsSoon);
   scopeSelect.addEventListener("change", saveSettingsSoon);
   host.appendChild(wrap);
-  if (pickerOpen && !pickerInline && state.eventPickerScroll) pickerScroll.scrollTop = state.eventPickerScroll;
   var restoredCount = restoreUnsavedInputs(host, carried);
   if (afterHost) restoredCount += restoreUnsavedInputs(afterHost, carried);
   reportRestoredInputs(restoredCount);
@@ -1434,23 +1466,6 @@ function firstSentence(text) {
   var value = String(text || "");
   var match = /^(.+?[.!?])(\s|$)/.exec(value);
   return match ? match[1] : value;
-}
-
-/** M17g: text with %placeholders% and 'yaml: keys' shown as code, never as markup. */
-function codeChips(text) {
-  var parts = [];
-  var pattern = /(%[A-Za-z0-9_:.-]+%|'[^']{1,40}')/g;
-  var last = 0;
-  var value = String(text || "");
-  var match;
-  while ((match = pattern.exec(value))) {
-    if (match.index > last) parts.push(document.createTextNode(value.slice(last, match.index)));
-    var token = match[0].charAt(0) === "'" ? match[0].slice(1, -1) : match[0];
-    parts.push(el("code", { class: "inline-code", text: token }));
-    last = match.index + match[0].length;
-  }
-  if (last < value.length) parts.push(document.createTextNode(value.slice(last)));
-  return parts;
 }
 
 function checkedEvents(group) {

@@ -1,0 +1,28 @@
+preset:
+  format: 1
+  name: Sidebar for the network
+  description: Lines at the right side of the screen, the same on every server, with numbers that stay up to date.
+  inputs:
+    network:
+      type: text
+      label: Name of your network
+      default: "<gold><bold>MY NETWORK"
+    address:
+      type: text
+      label: Last line
+      default: "<yellow>play.example.com"
+
+triggers:
+  network-sidebar:
+    on: join
+    actions:
+      - type: sidebar
+        title: ${network}
+        lines:
+          - ""
+          - "<gray>You are on <white>%server_name%"
+          - "<gray>Here: <green>%server_online_players%"
+          - "<gray>Everywhere: <aqua>%proxy_total_players%"
+          - "<gray>Ping: <white>%player_ping% ms"
+          - ""
+          - ${address}

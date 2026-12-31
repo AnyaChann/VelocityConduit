@@ -50,7 +50,7 @@ final class FlowParser {
          .withExample("- type: random\n  branches:\n    - weight: 9\n      actions:\n        - type: message\n          message: \"<gray>Nothing this time.\"\n    - weight: 1\n      actions:\n        - type: message\n          message: \"<gold>You have won!\""));
       builder.add(new ActionTypeRegistry.Type("repeat", EVERYWHERE,
          List.of(
-            ActionTypeRegistry.Field.optional("times", "how often: a number, or an argument that holds one; without it, for good").of(FieldKind.NUMBER).inSummary("x "),
+            ActionTypeRegistry.Field.optional("times", "how often: a number, or an argument that holds one; without it, for good").withPlaceholders().of(FieldKind.NUMBER).inSummary("x "),
             ActionTypeRegistry.Field.optional(WHILE, "conditions: it goes on as long as they hold").of(FieldKind.CONDITION_TREE),
             ActionTypeRegistry.Field.optional(EVERY, "the pause between two turns, e.g. 1s").inSummary(),
             ActionTypeRegistry.Field.required(ACTIONS, "what runs in every turn; its texts can use %turn% and %turns_left%").of(FieldKind.ACTIONS)
@@ -250,7 +250,7 @@ final class FlowParser {
       return given == null ? 0L : given.toMillis();
    }
 
-   private static List<CommandParameter> with(List<CommandParameter> parameters, List<CommandParameter> more) {
+   static List<CommandParameter> with(List<CommandParameter> parameters, List<CommandParameter> more) {
       List<CommandParameter> all = new ArrayList<>(more);
       parameters.stream().filter(one -> more.stream().noneMatch(own -> own.name.equals(one.name))).forEach(all::add);
       return List.copyOf(all);

@@ -45,6 +45,11 @@ public record FieldSpec(String key, boolean required, String help, FieldKind kin
 
    /** The same field with something to choose from. */
    public FieldSpec offering(FieldOffer offer) {
-      return new FieldSpec(this.key, this.required, this.help, this.kind, this.formatted, offer);
+      return new FieldSpec(this.key, this.required, this.help, this.kind, this.formatted, this.offer.placeholders() ? offer.withPlaceholders() : offer);
+   }
+
+   /** The same field, marked as one whose placeholders are filled when it runs: the page offers them. */
+   public FieldSpec withPlaceholders() {
+      return new FieldSpec(this.key, this.required, this.help, this.kind, this.formatted, this.offer.withPlaceholders());
    }
 }

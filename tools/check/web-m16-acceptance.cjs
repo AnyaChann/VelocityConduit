@@ -104,15 +104,20 @@ waitForServer(function () { (async function () {
   // ---- the pickers say when something needs an integration that is not active ----
   await page.click('.tab[data-kind="triggers"]');
   await page.locator("#list").getByText("on-join", { exact: true }).first().click();
-  await page.waitForSelector("#trigger-events .event-card", { timeout: 8000, state: "attached" });
-  var authCard = page.locator('#trigger-events .event-card[data-event="veloauth_auth_success"]');
-  check((await authCard.locator(".integration-needs").textContent()) === "Needs VeloAuth: Not installed", "an event of an integration that is not installed says so");
-  check((await page.locator('#trigger-events .event-card[data-event="join"] .integration-needs').count()) === 0, "an event that needs nothing has no badge");
+  await page.click("#trigger-events-toggle");
+  await page.locator("#trigger-event-picker .pick-group").last().click();
+  var authCard = page.locator('#trigger-event-picker .pick-item[data-id="veloauth_auth_success"]');
+  check((await authCard.locator(".pick-needs").textContent()) === "Needs VeloAuth: Not installed", "an event of an integration that is not installed says so");
+  await page.fill("#trigger-event-picker .pick-input", "join");
+  check(await page.locator('#trigger-event-picker .pick-item[data-id="join"]').count() === 1 && await page.locator('#trigger-event-picker .pick-item[data-id="join"] .pick-needs').count() === 0, "an event that needs nothing has no badge");
   var onlyWhen = page.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
-  if (await onlyWhen.count() && await onlyWhen.evaluate(function (d) { return !d.open; })) await onlyWhen.locator("summary").click();
+  if (await onlyWhen.count()) await onlyWhen.evaluate(function (d) { bringOutPartOf(d); d.open = true; }); // while it holds nothing it is a word to press
   var conditionAdd = page.locator('#trigger-field-conditions button:has-text("+ Condition")').first();
   if (await conditionAdd.count()) {
     await conditionAdd.click();
+    await page.fill("#trigger-field-conditions .pick-input", "luckperms_group");
+    check((await page.locator('#trigger-field-conditions .pick-item[data-id="luckperms_group:yes"] .pick-needs').textContent()) === "Needs LuckPerms: Not installed", "the search for a condition says it, too");
+    await page.click('#trigger-field-conditions .pick-item[data-id="luckperms_group:yes"]');
     var optionTexts = await page.locator("#trigger-field-conditions select.trigger-condition-type").last().locator("option").allInnerTexts();
     check(optionTexts.indexOf("is in LuckPerms group (Needs LuckPerms: Not installed)") >= 0 && optionTexts.indexOf("is not in LuckPerms group (Needs LuckPerms: Not installed)") >= 0, "a condition of an integration is marked in the condition picker, both ways", optionTexts.join(" | "));
     check(optionTexts.indexOf("is on server") >= 0, "other conditions are not marked", optionTexts.join(" | "));

@@ -91,6 +91,7 @@ public final class TriggerFieldRegistry {
          this.add(new Field("words", "capability:chat", "'words' only applies to chat triggers", false));
          this.add(new Field("channel", "capability:plugin_message", "'channel' only applies to plugin_message triggers", false));
          this.add(new Field("cookie", "capability:cookie", "'cookie' only applies to cookie triggers", false));
+         this.add(new Field("after", "capability:afk", "'after' only applies to afk and back triggers", false));
          this.add(new Field("pack_status", "capability:resource_pack", "'pack_status' only applies to resource_pack triggers", false));
          this.add(new Field("external", "capability:chain_target", "'external' only applies to a trigger another one can start (on: chain)", false));
          this.add(new Field("once", "context:player", "per-player run limits", false));

@@ -33,7 +33,7 @@ triggers:
 ## Khi một liên kết không chạy được
 
 - **Trigger đích không tồn tại, đang tắt, bị loại vì lỗi, hoặc không lắng nghe `chain`:** cả chuỗi dừng lại và console ghi lý do. Plugin đã cảnh báo ngay khi nạp cấu hình, và chế độ xem luồng của trình chỉnh sửa cũng đánh dấu liên kết đó.
-- **Trigger đích không chạy do điều kiện không thoả mãn hoặc vẫn đang trong thời gian chờ:** plugin sẽ thử kích hoạt lại tối đa `chain.retries` lần. Mỗi lần thử cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng.
+- **Trigger đích không chạy do điều kiện không thoả mãn hoặc vẫn đang trong thời gian chờ:** plugin sẽ thử kích hoạt lại tối đa `chain.retries` lần. Mỗi lần thử cách nhau `chain.retry-delay`. Hết số lần thử lại thì chuỗi dừng. Sau mỗi lần nạp cấu hình, console chỉ báo điều này một lần; thẻ **Lần chạy gần đây** ghi đủ mọi lần.
 - **Trigger đích đã dùng hết `once` hoặc `max_times`:** chuỗi dừng ngay, không thử lại. Vì vậy, hãy đặt `once` và `max_times` ở trigger đầu chuỗi chứ không đặt ở một trigger giữa chuỗi.
 
 ## Được plugin khác khởi chạy

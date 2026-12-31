@@ -65,6 +65,10 @@ function explorerActionIcon(name) {
     dice: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", "M8 8h.01", "M16 8h.01", "M12 12h.01", "M8 16h.01", "M16 16h.01"],
     picture: ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7", "M3 5v14a2 2 0 0 0 2 2h7", "M3 16l5-5 4 4", "M18 15v7", "M15 19l3 3 3-3"],
     outline: ["M4 6h16", "M8 12h12", "M8 18h12", "M4 11v8"],
+    // the logic gates of the conditions (gates.js), looking to the right
+    gateAll: ["M6 5h6a7 7 0 0 1 0 14H6z", "M2 9h4", "M2 15h4", "M19 12h3"],
+    gateAny: ["M5 5h5c4.5 0 7.5 3 9 7-1.5 4-4.5 7-9 7H5c2.5-4.5 2.5-9.5 0-14z", "M2 9h4", "M2 15h4", "M19 12h3"],
+    gateOne: ["M8 5h3c4 0 7 3 8.5 7-1.5 4-4.5 7-8.5 7H8c2.5-4.5 2.5-9.5 0-14z", "M4 5c2.5 4.5 2.5 9.5 0 14", "M19.5 12H22"],
     undo: ["M4 9h11a5 5 0 0 1 0 10h-4", "M8 5 4 9l4 4"],
     redo: ["M20 9H9a5 5 0 0 0 0 10h4", "M16 5l4 4-4 4"],
     user: ["M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M4 21c.8-4.2 4-6 8-6s7.2 1.8 8 6"],

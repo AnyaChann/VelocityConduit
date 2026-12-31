@@ -191,9 +191,9 @@ async function run(id, port) {
     say(JSON.stringify(seen.servers) === JSON.stringify(wants.servers), "the servers, the fullest first, with bars in proportion", [seen.servers, wants.servers]);
     say(JSON.stringify(seen.ran.map(function (row) { return row.slice(0, 3); })) === JSON.stringify(wants.ran), "what ran, the last one first", [seen.ran, wants.ran]);
     say(seen.facts.indexOf(facts.version) > 0 && /Velocity 3\.4\.0[, ]/.test(seen.facts) && !/SNAPSHOT/.test(seen.facts), "the version, the proxy and since when", seen.facts);
-    // a new server has the examples of the default files: eight commands are on, the two that reach others and all triggers are off
+    // a new server has the examples of the default files: twelve commands are on, the two that reach others and all triggers are off
     var off = fresh ? "2 are off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
-    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "12 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
+    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "15 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
 
     // M43b: what kept the plugin busy
     if (fresh) say(seen.load.title === null, "nothing ran, so there is no word about load");
@@ -204,7 +204,7 @@ async function run(id, port) {
 
     if (fresh) {
       // ---- a new server ----
-      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "8 commands and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
+      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "12 commands and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
       say(seen.tiles.runs.value === "0" && !seen.tiles.runs.way && !seen.ran.length && !seen.next.length && await page.locator(".ov-none").count() === 1, "nothing has run and nothing is planned", seen.tiles.runs);
       // the first run ever, while somebody looks
       await happens("overview/run/welcome");

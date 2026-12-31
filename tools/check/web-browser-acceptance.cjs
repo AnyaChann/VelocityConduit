@@ -76,6 +76,11 @@ async function openAdd(pg, type) {
   }, type || 'message');
   await pg.waitForSelector('#action-add .act-form');
 }
+// What starts a trigger, the type of a command and a condition are chosen with the same search: opened by what opens it, then by its id
+async function pickIn(pg, host, id) {
+  await pg.fill(host + ' .pick-input', id.replace(/:.*/, ''));
+  await pg.locator(host + ' .pick-item[data-id="' + id + '"]').click();
+}
 async function openFoldIn(pg, id) {
   if (!(await pg.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await pg.click('#' + id + ' > summary');
 }
@@ -140,18 +145,17 @@ waitForServer(function () { (async () => {
   await page.click('.tab[data-kind="commands"]');
   await open('welcome');
   await page.waitForSelector('#action-editor .block-editor');
-  check(await page.locator('#action-slot-tabs').count() === 0, 'sequence command shows no action-list tabs');
+  check(await page.locator('#action-editor #action-add').count() === 1, 'a sequence command shows its actions');
   check(await page.locator('#nested-steps').count() === 0, 'a sequence has no step list (decided by the form capabilities, not the type id)');
   check(await page.locator('#nested-subcommands').count() === 1, 'every command has the subcommand builder');
 
-  // ---- 2. a trigger: tabs for actions, on_failure, on_error ----
+  // ---- 2. a trigger: its actions, and what follows a failure or an error under them ----
   await page.click('.tab[data-kind="triggers"]');
   await page.waitForTimeout(300);
   await open('on-join');
-  await page.waitForSelector('#action-slot-tabs');
-  const tabs = await page.locator('#action-slot-tabs button').allTextContents();
-  check(tabs.length === 3 && /Actions/.test(tabs[0]) && /On failure/.test(tabs[1]) && /On error/.test(tabs[2]), 'trigger shows the three action lists as tabs', tabs.join(' | '));
-  check(await page.locator('#action-slot-tab-actions').getAttribute('aria-pressed') === 'true', 'the primary tab is pressed');
+  await page.waitForSelector('#action-editor .ways-foot');
+  const adds = await page.locator('#action-editor .ways-foot .way-add').allTextContents();
+  check(adds.length === 2 && /On failure/.test(adds[0]) && /On error/.test(adds[1]), 'under the actions of a trigger stand what may follow a failure and an error', adds.join(' | '));
   const order = await page.evaluate(() => {
     const pos = id => { const n = document.getElementById(id); return n ? n.getBoundingClientRect().top : -1; };
     return { events: pos('trigger-events'), editor: pos('action-editor'), after: pos('trigger-field-then'), preview: pos('preview-fold') };
@@ -173,13 +177,17 @@ waitForServer(function () { (async () => {
   check(await page.locator('#trigger-event-schedule').isDisabled(), 'an event that runs once for the whole proxy is locked while another event is picked');
   check(await page.locator('#trigger-settings button:has-text("Save conditions")').count() === 0, 'the condition builder has no Save button');
   const onlyWhen = page.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
-  check(await onlyWhen.count() === 1 && /^Only when \(optional\)/.test(await onlyWhen.locator('summary').innerText()), 'Only when is marked optional');
-  check(await onlyWhen.evaluate(d => !d.open), 'Only when stays folded while the trigger has no condition');
-  await onlyWhen.locator('summary').click();
-  check(await onlyWhen.evaluate(d => d.open), 'Only when opens on demand');
+  const onlyAdd = page.locator('#part-adds .way-add', { hasText: 'Only when' });
+  check(await onlyWhen.count() === 1 && !await onlyWhen.isVisible() && await onlyAdd.count() === 1, 'Only when is one word to press while the trigger has no condition');
+  await onlyAdd.click();
+  check(await onlyWhen.evaluate(d => d.open) && await onlyWhen.isVisible() && /^Only when$/.test((await onlyWhen.locator('summary').innerText()).trim()) && await onlyAdd.count() === 0, 'Only when opens on demand, under its own name');
   const beforeCond = requests.length;
   await page.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
-  await page.locator('#trigger-field-conditions select.trigger-condition-type').first().selectOption({ label: 'is joining for the first time' }, { force: true });
+  await page.waitForTimeout(100);
+  const asked = await page.evaluate(() => { const pick = document.querySelector('#trigger-field-conditions .pick'); return { focus: document.activeElement === pick.querySelector('input'), tabs: pick.querySelectorAll('.pick-group').length, shown: pick.querySelectorAll('.pick-item').length,
+    line: pick.classList.contains('on-line'), none: document.querySelectorAll('#trigger-field-conditions .trigger-condition-node').length }; });
+  check(asked.focus && asked.tabs >= 6 && asked.shown === 6 && asked.line && asked.none === 0, '"+ Condition" opens the search on the line of the page, with groups and what is often used, and adds nothing yet', JSON.stringify(asked));
+  await pickIn(page, '#trigger-field-conditions', 'first_join:yes');
   await page.waitForTimeout(900);
   const condPost = requests.slice(beforeCond).find(r => r.url.endsWith('/trigger') && JSON.parse(r.body).field === 'conditions');
   check(condPost && Array.isArray(JSON.parse(condPost.body).value) && JSON.parse(condPost.body).value.length === 1, 'a complete condition saves itself to the draft', condPost && condPost.body);
@@ -194,12 +202,8 @@ waitForServer(function () { (async () => {
   check(await page.locator('#stage-run').evaluate(n => !n.classList.contains('is-collapsed')) && await page.locator('#stage-run .stage-head').getAttribute('aria-expanded') === 'true', 'a stage starts open and exposes that state');
   await page.locator('#stage-run .stage-head').click();
   check(await page.locator('#stage-body-run').evaluate(n => n.hidden) && await page.locator('#stage-run .stage-head').getAttribute('aria-expanded') === 'false', 'a stage folds down to its summary');
-  check(await page.locator('#stage-run .flow-branch').count() === 2, 'a folded actions stage still shows the failure and error lists as branches off the actions');
-  await page.locator('#stage-run .flow-branch').first().click();
-  check(await page.locator('#stage-body-run').evaluate(n => !n.hidden), 'selecting a branch opens the stage that holds it');
-  check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true', 'and switches the editor to that action list');
-  check(/failure|fails/i.test(await page.locator('#action-slot-help').innerText()), 'the selected action list says when it runs');
-  await page.locator('#action-slot-tab-actions').click();
+  await page.locator('#stage-run .stage-head').click();
+  check(await page.locator('#stage-body-run').evaluate(n => !n.hidden), 'and opens again');
   // This click was lost once on a busy computer (2026-12-24), and could not be made to fail again: say where it went.
   await page.evaluate(() => { window.vcClicks = []; ['mousedown', 'mouseup', 'click'].forEach(type => addEventListener(type, e => window.vcClicks.push(type + ' ' + (e.target.className || e.target.id || e.target.tagName) + ' @' + Math.round(scrollY)), { capture: true })); });
   await page.locator('#stage-when .stage-head').click();
@@ -227,10 +231,10 @@ waitForServer(function () { (async () => {
   await page.locator('#detail-tab-does').click();
 
   const beforeNeg = requests.length;
-  await page.locator('#trigger-field-conditions select.trigger-condition-type').first().selectOption('first_join:no');
+  await page.locator('#trigger-field-conditions .trigger-condition-tools > .gate-turn').first().click();
   await page.waitForTimeout(900);
   const negPost = requests.slice(beforeNeg).find(r => r.url.endsWith('/trigger') && JSON.parse(r.body).field === 'conditions');
-  check(negPost && JSON.stringify(JSON.parse(negPost.body).value) === '[{"first_join":false}]', 'choosing "is not" on a yes/no condition stores its false value', negPost && negPost.body);
+  check(negPost && JSON.stringify(JSON.parse(negPost.body).value) === '[{"first_join":false}]', 'turning a yes/no condition round stores its false value', negPost && negPost.body);
   check(/is not joining for the first time/.test(await page.locator('#trigger-field-conditions .trigger-condition-summary').innerText()), 'and the sentence reads the negation');
   await page.waitForSelector('#condition-test-player-conditions option', { state: 'attached' });
   await page.selectOption('#condition-test-player-conditions', 'Steve');
@@ -240,56 +244,43 @@ waitForServer(function () { (async () => {
   check(/Would run for Steve/.test(await page.locator('#trigger-field-conditions .trigger-condition-test-result').innerText()), 'the conditions can be tested against an online player', await page.locator('#trigger-field-conditions .trigger-condition-test-result').innerText());
   check(!requests.slice(beforeTest).some(r => /\/trigger$/.test(r.url)), 'testing saves nothing');
   check(await page.locator('#trigger-field-conditions .test-mark').count() === 1, 'each row shows whether it held for that player');
-  await page.waitForSelector('#action-slot-tabs');
-  await page.waitForSelector('#action-slot-tabs');
-  await page.waitForSelector('#action-slot-tabs');
-  // Per-player limits is folded while the trigger has none of its own (M17g R5); open it to type a cooldown
-  const limitsFold = page.locator('details[data-flow-group="Per-player limits"]');
-  if (await limitsFold.evaluate(d => !d.open)) await limitsFold.locator('summary').click();
+  // Per-player limits is a word to press while the trigger has none of its own; press it to type a cooldown
+  check(!await page.locator('details[data-flow-group="Per-player limits"]').isVisible() && await page.locator('#part-adds .way-add').count() >= 1, 'settings that hold nothing take no row each, they stand in one line');
+  await page.locator('#part-adds .way-add', { hasText: 'Per-player limits' }).click();
+  await page.waitForSelector('#trigger-field-cooldown', { state: 'visible' });
   const beforeAuto = requests.length;
   await page.fill('#trigger-field-cooldown', '45s');
   await page.press('#trigger-field-cooldown', 'Tab');
   await page.waitForTimeout(600);
   const auto = requests.slice(beforeAuto).find(r => r.url.endsWith('/trigger'));
   check(auto && JSON.parse(auto.body).op === 'field' && JSON.parse(auto.body).field === 'cooldown' && JSON.parse(auto.body).value === '45s', 'leaving a changed setting saves it to the draft', auto && auto.body);
-  await page.waitForSelector('#action-slot-tabs');
   const primaryCount = await page.locator('#action-editor li.block, #action-editor .block[id^="action-block-"]').count();
   await page.screenshot({ path: out + '/01-trigger-tabs.png' });
-  await page.click('#action-slot-tab-on_failure');
-  await page.waitForFunction(() => /On failure \(0\)/.test(document.querySelector('#action-editor h3')?.textContent || ''));
-  check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true' && await page.locator('#action-slot-tab-actions').getAttribute('aria-pressed') === 'false', 'switching tabs moves the pressed state');
-  check(await page.locator('#action-editor .block').count() === 0 && /Add action/.test(await page.locator('#action-add').innerText()), 'an absent handler list is shown empty, and says what can be added');
-
+  const mainRows = () => page.locator('#action-editor > .act-tree > .blocks > li.block').count();
+  await page.focus('#action-editor .ways-foot .way-add');
+  check(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' || s.boxShadow !== 'none'; }), 'what may follow a failure is reached by keyboard and shows the focus');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#way-on-failure .pick-input');
+  check(await page.locator('#way-on-failure .block').count() === 0 && await page.evaluate(() => document.activeElement.classList.contains('pick-input')), 'pressed, it is a branch under the actions, and asks what is done then');
   // add a message action to on_failure through the real form
-  check(await page.locator('#action-add > .act-plus').isVisible() && !await page.locator('#action-add .act-form').count(), 'the form of a new action starts behind one button');
-  await openAdd(page);
-  const messageField = page.locator('#action-fields input, #action-fields textarea').first();
-  await messageField.fill('handler says hi');
+  await page.locator('#way-on-failure .pick-input').fill('message');
+  await page.locator('#way-on-failure .pick-item[data-id="message"]').click();
+  await page.locator('#action-fields input, #action-fields textarea').first().fill('handler says hi');
   const before = requests.length;
   await page.locator('#action-editor .action-submit').click();
-  await page.waitForFunction(() => /On failure \(1\)/.test(document.querySelector('#action-editor h3')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForSelector('#action-block-on-failure-1', { timeout: 8000 }).catch(() => {});
   const post = requests.slice(before).find(r => r.url.endsWith('/actions'));
   check(post && JSON.parse(post.body).slot === 'on_failure' && typeof JSON.parse(post.body).revision === 'number', 'the add request names the on_failure slot and carries the Draft revision', post && post.body);
-  check(/On failure \(1\)/.test(await page.locator('#action-editor h3').first().textContent()), 'the handler list now has one action');
-  await page.click('#action-slot-tab-actions');
-  await page.waitForFunction(() => /Actions \((\d+)\)/.test(document.querySelector('#action-editor h3')?.textContent || ''));
-  const after = await page.locator('#action-editor li.block, #action-editor .block[id^="action-block-"]').count();
-  check(after === primaryCount, 'the primary list is untouched by a handler edit', primaryCount + ' vs ' + after);
+  check(await page.locator('#way-on-failure .block').count() === 1, 'the branch now has one action');
+  check(await mainRows() === primaryCount, 'the actions themselves are untouched by it', primaryCount + ' vs ' + await mainRows());
+  check(/On failure: 1 action/.test(await page.locator('#stage-run .stage-detail').textContent()), 'the head of the actions says that something follows a failure', await page.locator('#stage-run .stage-detail').textContent());
   await page.screenshot({ path: out + '/02-trigger-handler-added.png' });
-
-  // keyboard: Tab onto the tabs and activate with Enter / Space
-  await page.focus('#action-slot-tab-actions');
-  await page.keyboard.press('Tab');
-  const focusedId = await page.evaluate(() => document.activeElement && document.activeElement.id);
-  check(focusedId === 'action-slot-tab-on_failure', 'Tab moves focus to the next list tab', focusedId);
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.getElementById('action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true');
-  check(true, 'Enter activates the focused tab');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => document.getElementById('action-slot-tab-on_error').getAttribute('aria-pressed') === 'true');
-  check(true, 'Space activates the next tab');
-  check(await page.evaluate(() => { const el = document.activeElement; const s = getComputedStyle(el); return el.id === 'action-slot-tab-on_error' && (s.outlineStyle !== 'none' || s.boxShadow !== 'none'); }), 'the focused tab has a visible focus indicator');
+  // and away again as a whole
+  await page.evaluate(() => document.querySelector('#way-on-failure > .way-head .act-danger, #way-on-failure > .way-head .block-controls button:last-child').click());
+  await page.locator('#confirm-overlay-host .confirm-dialog .danger, #confirm-overlay-host .confirm-dialog .primary').first().click();
+  await page.waitForFunction(() => !document.getElementById('way-on-failure'), null, { timeout: 5000 }).catch(() => {});
+  const cleared = requests.filter(r => r.url.endsWith('/actions')).pop();
+  check(JSON.parse(cleared.body).op === 'clear' && await page.locator('#way-on-failure').count() === 0 && await mainRows() === primaryCount && await page.locator('#action-editor .ways-foot .way-add').count() === 2, 'the whole branch can be taken away, and is offered again', cleared.body);
   const axeTrigger = await violations('trigger');
   console.log('axe (trigger):', axeTrigger.length ? axeTrigger.join('\n  ') : 'no violations');
 
@@ -493,7 +484,7 @@ waitForServer(function () { (async () => {
   await page.waitForFunction(() => document.documentElement.lang === 'vi' && /Điều kiện/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Lệnh' && await page.locator('.wiki-nav-group').first().innerText() !== 'GETTING STARTED', 'switching to Vietnamese relabels the shell and the open Wiki page');
   check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server', JSON.stringify(requests.slice(postsBeforeLocale).map(r => r.url.replace(base, '') + ' ' + r.body)));
-  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(key => !['vc-weditor-all-parts', 'vc-weditor-chosen-actions'].includes(key)))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
+  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(key => key !== 'vc-weditor-all-parts' && !key.startsWith('vc-weditor-chosen-')))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
   await page.click('.wiki-nav-item[data-wiki-page="text-formats"]');
   await page.waitForFunction(() => /Định dạng tin nhắn/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(true, 'Vietnamese Wiki pages load from the bundle');
@@ -509,9 +500,8 @@ waitForServer(function () { (async () => {
   // Step 3: registry text (event labels, settings groups, condition phrases) follows the language too.
   await page.click('.tab[data-kind="triggers"]');
   await open('on-join');
-  // M17g: an existing trigger shows its events as chips; the list is folded but still holds every event.
   await page.waitForSelector('#trigger-event-chips .event-chip');
-  const eventLabels = await page.locator('#trigger-settings .event-card-label strong').allTextContents();
+  const eventLabels = await page.locator('#trigger-event-chips strong').allTextContents();
   check(eventLabels.indexOf('Người chơi vào mạng') >= 0, 'event labels from the registry are Vietnamese', eventLabels.join(' | '));
   check(await page.locator('#trigger-settings .event-card-id', { hasText: 'join' }).first().textContent() === 'join', 'event ids stay untranslated');
   const settingsText = await page.locator('#trigger-settings').innerText();
@@ -949,7 +939,7 @@ waitForServer(function () { (async () => {
       await toList(sp);
       await sp.locator('#list').getByText(name, { exact: true }).first().click();
       await sp.waitForSelector('#detail h2:has-text("' + name + '")');
-      await sp.evaluate(() => { const d = document.querySelector('details[data-flow-group="Per-player limits"]'); if (d) d.open = true; });
+      await sp.evaluate(() => { const d = document.querySelector('details[data-flow-group="Per-player limits"]'); bringOutPartOf(d); d.open = true; });
       await sp.waitForSelector('#trigger-field-cooldown');
     };
     const setCooldown = async (value, commit) => {
@@ -1497,21 +1487,15 @@ waitForServer(function () { (async () => {
     await toList(ap);
     await ap.locator('#list').getByText('on-interval', { exact: true }).first().click();
     await ap.waitForSelector('#detail h2:has-text("on-interval")');
-    // the event list is folded behind the chosen events: open it
-    await ap.waitForSelector('#trigger-events', { state: 'attached' });
-    if (!(await ap.locator('#trigger-events').isVisible())) await ap.click('#trigger-events-toggle');
-    await ap.waitForSelector('#trigger-events');
     await ap.waitForSelector('#trigger-event-quests_plus_quest_done', { state: 'attached' });
-    const event = await ap.evaluate(() => {
-      const box = document.getElementById('trigger-event-quests_plus_quest_done');
-      const source = box.closest('.event-source');
-      const card = box.closest('.event-card');
-      return { source: (source.querySelector('.event-source-title') || {}).textContent || '', label: (card.querySelector('.event-card-label strong') || {}).textContent || '',
-        badge: (card.querySelector('.integration-needs') || {}).textContent || '', otherSources: Array.from(document.querySelectorAll('#trigger-events .event-source-title')).map(h => h.textContent) };
-    });
-    check(event.source === 'QuestsPlus' && event.label === 'A quest is finished' && event.otherSources.indexOf('VeloAuth') >= 0,
-      scheme + ': another plugin\'s event is listed under its own name, beside VeloAuth\'s', JSON.stringify(event));
-    check(event.badge === 'Needs QuestsPlus: Off in config.yaml', scheme + ': with a badge saying it is switched off', event.badge);
+    await ap.locator('#trigger-event-chips .event-chip-pick').first().click(); // this one runs for the whole proxy: nothing can be added beside it
+    const heads = await ap.locator('#trigger-events .pick-group').allInnerTexts();
+    await ap.locator('#trigger-events .pick-group').last().click();
+    const event = await ap.evaluate(() => { const item = document.querySelector('#trigger-events .pick-item[data-id="quests_plus_quest_done"]');
+      return item ? { name: item.querySelector('.pick-name').textContent, needs: (item.querySelector('.pick-needs') || {}).textContent || '', beside: Array.from(document.querySelectorAll('#trigger-events .pick-item')).map(i => i.dataset.id) } : { beside: [] }; });
+    check(heads[heads.length - 1] === 'From other plugins' && event.name === 'A quest is finished' && event.beside.indexOf('veloauth_auth_success') >= 0,
+      scheme + ': another plugin\'s event stands with those of the other plugins, beside VeloAuth\'s', JSON.stringify({ heads, event }));
+    check(event.needs === 'Needs QuestsPlus: Off in config.yaml', scheme + ': and says that it is switched off', event.needs);
     const conditionOption = await ap.evaluate(() => Array.from(document.querySelectorAll('#detail select.trigger-condition-type option')).map(o => o.textContent)
       .find(text => /has the quest/.test(text)) || '');
     check(conditionOption === 'has the quest (Needs QuestsPlus: Off in config.yaml)', scheme + ': its condition is offered beside the built-ins, with the badge', conditionOption);
@@ -1792,20 +1776,10 @@ waitForServer(function () { (async () => {
     await pp.waitForSelector('#workspace:not(.hidden)');
     await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
 
-    // An event row's Wiki link is an icon in its corner: shown as text on hover it took a line and the row grew.
     await pp.click('.tab[data-kind="triggers"]');
     await toList(pp);
     await pp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await pp.waitForSelector('#detail h2:has-text("on-join")');
-    if (!(await pp.locator('#trigger-event-picker').isVisible())) await pp.click('#trigger-events-toggle');
-    const row = pp.locator('.event-row[data-event="locale_change"]');
-    await row.scrollIntoViewIfNeeded();
-    await pp.mouse.move(2, 2); await pp.waitForTimeout(150);
-    const rowRest = await row.evaluate(r => Math.round(r.getBoundingClientRect().height));
-    await row.hover(); await pp.waitForTimeout(250);
-    const rowHover = await row.evaluate(r => { const l = r.querySelector('.wiki-ref-link'); return { height: Math.round(r.getBoundingClientRect().height), shown: getComputedStyle(l).opacity === '1', named: !!l.title }; });
-    check(rowHover.height === rowRest && rowHover.shown && rowHover.named, 'an event row keeps its height when its Wiki link shows on hover', JSON.stringify({ rowRest, rowHover }));
-    await pp.click('#trigger-events-done').catch(() => {});
 
     // Add trigger is a floating dialog over the open trigger; a refused name keeps it open, a new one opens the trigger.
     await toList(pp);
@@ -1816,6 +1790,12 @@ waitForServer(function () { (async () => {
     await pp.click('#confirm-overlay-host .add-dialog .apply-actions .primary');
     await pp.waitForTimeout(700);
     const refused = { open: await pp.locator('#confirm-overlay-host .add-dialog').count() === 1, marked: await pp.getAttribute('#add-name', 'aria-invalid') };
+    // its event is chosen with the same search as on the page of a trigger
+    await pp.click('#add-event-control');
+    const inDialog = await pp.evaluate(() => { const pick = document.querySelector('.add-dialog .pick'); return { focus: document.activeElement === pick.querySelector('input'), on: (pick.querySelector('.pick-item.is-on') || {}).dataset?.id, underline: getComputedStyle(pick.querySelector('.pick-head'), '::after').height }; });
+    await pickIn(pp, '.add-dialog', 'server_switch');
+    check(inDialog.focus && inDialog.on === 'join' && inDialog.underline === '2px' && await pp.inputValue('#add-event') === 'server_switch' && await pp.locator('.add-dialog .pick').count() === 0,
+      'the event of a new trigger is chosen with the search', JSON.stringify(inDialog));
     await pp.fill('#add-name', 'made-in-dialog');
     await pp.press('#add-name', 'Enter');
     await pp.waitForSelector('#detail h2:has-text("made-in-dialog")', { timeout: 6000 }).catch(() => {});
@@ -1831,20 +1811,19 @@ waitForServer(function () { (async () => {
     await pp.waitForSelector('#detail h2:has-text("messageother")');
     await pp.waitForFunction(() => /Message another player/.test((document.getElementById('form-type-toggle') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
     await pp.click('#form-type-toggle');
-    const list = await pp.evaluate(() => ({
-      open: !document.getElementById('form-type-picker').classList.contains('hidden'),
-      cards: document.querySelectorAll('#form-type-picker .type-card').length,
-      described: document.querySelectorAll('#form-type-picker .type-card .event-card-desc').length,
-      current: (document.querySelector('#form-type-picker .type-card.is-current') || {}).dataset ? document.querySelector('#form-type-picker .type-card.is-current').dataset.commandType : null,
-      focus: document.activeElement && document.activeElement.getAttribute('aria-current') === 'true' }));
+    await pp.waitForTimeout(100);
+    const list = await pp.evaluate(() => { const pick = document.getElementById('form-type-picker'); return {
+      cards: pick.querySelectorAll('.pick-item').length, described: pick.querySelectorAll('.pick-say').length, tabs: pick.querySelectorAll('.pick-group').length,
+      icons: new Set(Array.from(pick.querySelectorAll('.pick-icon')).map(i => i.innerHTML)).size, current: (pick.querySelector('.pick-item.is-on') || { dataset: {} }).dataset.id,
+      focus: document.activeElement === pick.querySelector('input'), line: pick.classList.contains('on-line') }; });
     await pp.keyboard.press('Escape');
-    const closed = await pp.evaluate(() => document.getElementById('form-type-picker').classList.contains('hidden') && document.activeElement.id === 'form-type-toggle');
+    const closed = await pp.evaluate(() => !document.getElementById('form-type-picker') && document.activeElement.id === 'form-type-toggle');
     await pp.click('#form-type-toggle');
     const before = posts.length;
-    await pp.locator('#form-type-picker .type-card[data-command-type="message_self"] .type-card-pick').click();
+    await pickIn(pp, '#form-type-picker', 'message_self');
     await pp.waitForTimeout(800);
     const saved = posts.slice(before).find(p => /\/form$/.test(p.url));
-    check(list.open && list.cards >= 5 && list.described >= 5 && list.current === 'message_other_player' && list.focus && closed
+    check(list.cards >= 12 && list.described === list.cards && list.icons >= 11 && list.tabs === 0 && list.current === 'message_other_player' && list.focus && list.line && closed
       && saved && JSON.parse(saved.body).type === 'message_self' && /Reply to the player/.test(await pp.locator('#form-type-toggle').innerText()),
       'a command\'s type is picked from a list like a trigger\'s events: names, sentences, the current one marked; a pick saves it', JSON.stringify({ list, closed, saved: saved && saved.body }));
     await pp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}));
@@ -2524,13 +2503,15 @@ waitForServer(function () { (async () => {
     await toList(gp);
     await gp.locator('#list').getByText('on-join', { exact: true }).first().click();
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
+    const swap = async (from, to) => { await gp.locator('#trigger-event-chips .event-chip[data-event="' + from + '"] .event-chip-pick').click(); await pickIn(gp, '#trigger-event-picker', to); };
+    const inSearch = () => gp.evaluate(() => !!document.querySelector('#trigger-event-picker') && document.activeElement === document.querySelector('#trigger-event-picker .pick-input'));
     check(!(await gp.locator('#trigger-event-picker').isVisible()) && /Add event/.test(await gp.locator('#trigger-events-toggle').innerText()),
       'M17g A: a trigger with an event shows it as a chip, with the list closed and "Add event" beside it');
     const folded = await gp.evaluate(() => document.querySelector('.trigger-when').getBoundingClientRect().height);
     check(folded < 400, 'M17g A: the folded "When it runs" step is short', String(Math.round(folded)) + 'px');
     check(await gp.locator('#trigger-event-chips .event-chip-remove').first().isHidden(), 'M17g A: the only chosen event cannot be removed from its chip');
 
-    // the chip is the picker: it opens a floating list to swap its event; "Add event" sits right beside the chips
+    // the chip is the control: it opens the search to swap its event; "Add event" sits right beside the chips
     const joinPick = gp.locator('#trigger-event-chips .event-chip[data-event="join"] .event-chip-pick');
     const beside = await gp.evaluate(() => {
       const chip = document.querySelector('#trigger-event-chips .event-chip:last-child').getBoundingClientRect();
@@ -2540,10 +2521,8 @@ waitForServer(function () { (async () => {
     check(beside.sameRow && beside.gap >= 0 && beside.gap <= 24, 'picker: "Add event" sits right beside the last chip', JSON.stringify(beside));
     check(await gp.locator('#stage-when .stage-title').isHidden() && await gp.locator('#stage-when .stage-detail').isVisible(),
       'picker: the open step does not repeat the event name above its chip');
-    const limitsTop = () => gp.evaluate(() => Math.round(document.querySelector('details[data-flow-group="Per-player limits"] > summary').getBoundingClientRect().top + window.scrollY));
-    // let the redraw that follows the last tick settle first, so only the opening of the list is measured
+    // let the redraw that follows the last tick settle first
     await gp.waitForTimeout(800);
-    const topBefore = await limitsTop();
     // the chips are drawn again when the list opens: the caret must still turn (a transition, measured at once since it
     // is short), like the command type chip's. This context asks for reduced motion, which turns transitions off (as it
     // should), so motion is allowed for this one click.
@@ -2552,98 +2531,108 @@ waitForServer(function () { (async () => {
     const caretTurns = await gp.evaluate(() => { const caret = document.querySelector('#trigger-event-chips .event-chip.is-picking .event-chip-caret');
       return !!caret && caret.getAnimations().some(a => a.transitionProperty === 'transform'); });
     await gp.emulateMedia({ reducedMotion: 'reduce' });
-    check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search'
-          && /Replace "A player joins"/.test(await gp.locator('#trigger-event-picker-title').innerText()) && await joinPick.getAttribute('aria-expanded') === 'true',
-      'picker: a chip opens the list to replace its event, with the cursor in the search box');
+    check(await inSearch() && await gp.getAttribute('#trigger-event-picker .pick-input', 'placeholder') === 'Replace "A player joins" with …' && await joinPick.getAttribute('aria-expanded') === 'true',
+      'picker: a chip opens the search to replace its event, with the cursor in it');
     check(caretTurns, 'picker: the chip\'s caret turns as the list opens');
-    check(await limitsTop() === topBefore, 'picker: the open list floats, so the settings below do not move', topBefore + ' -> ' + await limitsTop());
-    const listBox = await gp.evaluate(() => { const scroll = document.querySelector('.event-picker-scroll'); return { h: Math.round(document.getElementById('trigger-event-picker').getBoundingClientRect().height), scrolls: scroll.scrollHeight > scroll.clientHeight }; });
-    check(listBox.h <= 460 && listBox.scrolls, 'picker: the list has a fixed height and scrolls inside', JSON.stringify(listBox));
+    // the line under a search that is opened runs to its cross; for one who wants nothing to move it is there at once
+    const slide = () => gp.evaluate(() => new Promise(done => {
+      const far = () => Math.max(...Array.from(document.querySelectorAll('#stages .wire-rings > *')).map(r => r.getBoundingClientRect().right)), seen = [];
+      setTimeout(() => { document.getElementById('trigger-events-toggle').click();
+        const cross = document.querySelector('#trigger-event-picker .pick-close').getBoundingClientRect(), left = document.getElementById('trigger-event-picker').getBoundingClientRect().left, began = performance.now();
+        (function look() { seen.push(Math.round(far())); if (performance.now() - began < 1500) requestAnimationFrame(look);
+          else done({ first: seen[0], left: Math.round(left), last: seen[seen.length - 1], cross: Math.round((cross.left + cross.right) / 2), steps: new Set(seen).size, back: seen.some((x, i) => i && x < seen[i - 1] - 1) }); })(); }, 50);
+    }));
+    await gp.keyboard.press('Escape');
+    await gp.emulateMedia({ reducedMotion: 'no-preference' });
+    const runs = await slide();
+    await gp.keyboard.press('Escape');
+    await gp.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await slide();
+    await gp.keyboard.press('Escape');
+    await joinPick.click();
+    check(runs.first < (runs.left + runs.cross) / 2 && runs.steps >= 5 && !runs.back && Math.abs(runs.last - runs.cross) <= 8, 'the line under a search that is opened runs to its cross', JSON.stringify(runs));
+    check(still.steps <= 2 && Math.abs(still.last - still.cross) <= 8, 'and is there at once for one who wants less motion', JSON.stringify(still));
+    await gp.waitForTimeout(100);
+    const looks = await gp.evaluate(() => { const pick = document.getElementById('trigger-event-picker'), items = pick.querySelector('.pick-items'), style = getComputedStyle(pick), box = pick.getBoundingClientRect(), chips = document.getElementById('trigger-event-chips').getBoundingClientRect();
+      return { line: pick.classList.contains('on-line'), flat: style.borderTopWidth === '0px' && style.boxShadow === 'none' && style.position !== 'absolute', columns: getComputedStyle(items).gridTemplateColumns.split(' ').length, under: box.top >= chips.bottom - 4, high: Math.round(box.height), on: (pick.querySelector('.pick-item.is-on') || { dataset: {} }).dataset.id }; });
+    check(looks.line && looks.flat && looks.columns === 2 && looks.under && looks.high <= 460 && looks.on === 'join', 'picker: it stands on the line of the page as the search for an action does: flat, two columns, the chosen one marked', JSON.stringify(looks));
     check(await gp.locator('#trigger-event-schedule').isEnabled(), 'picker: while the only event is being replaced, no event is locked out');
     await gp.keyboard.press('Escape');
-    check(await gp.locator('#trigger-event-picker').isHidden() && await gp.evaluate(() => document.activeElement && document.activeElement.classList.contains('event-chip-pick')),
+    check(await gp.locator('#trigger-event-picker').count() === 0 && await gp.evaluate(() => document.activeElement && document.activeElement.classList.contains('event-chip-pick')),
       'picker: Esc closes the list and returns to the chip');
-    await joinPick.click();
-    await gp.locator('#detail h2').first().click();
-    check(await gp.locator('#trigger-event-picker').isHidden(), 'picker: a click outside closes the list');
-    await joinPick.click();
-    await gp.click('label[for="trigger-event-first_join"]');
+    await swap('join', 'first_join');
     check(await gp.locator('#trigger-event-picker').isHidden() && (await gp.locator('#trigger-event-chips .event-chip').evaluateAll(c => c.map(x => x.dataset.event))).join() === 'first_join',
       'picker: picking another event swaps the chip and closes the list');
     await gp.waitForTimeout(1500);
     check(await gp.locator('#trigger-event-picker').isHidden() && await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"]').count() === 1, 'picker: the swap is saved and the list stays closed');
-    await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"] .event-chip-pick').click();
-    await gp.click('label[for="trigger-event-join"]');
+    await swap('first_join', 'join');
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
 
     // M37: the blank event stands alone and needs a condition; swapped in and out again through its chip. It gets one here:
     // what the condition editor's checks above added went with the draft they threw away.
     const itsConditions = gp.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
-    if (!(await itsConditions.evaluate(d => d.open))) await itsConditions.locator('> summary').click();
+    await itsConditions.evaluate(d => { bringOutPartOf(d); d.open = true; });
     await gp.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
+    await pickIn(gp, '#trigger-field-conditions', 'server:yes');
+    const nextUp = await gp.evaluate(() => document.activeElement.id);
+    check(/^condition-conditions-\d+-value$/.test(nextUp), 'a condition that was picked is there, and its value is next', nextUp);
+    // the second time the search shows what it says turned round to who looks for that, and picking it changes only that
+    await gp.locator('#trigger-field-conditions [id$="-kind-control"]').last().click();
+    await gp.fill('#trigger-field-conditions .pick-input', 'not on server');
+    const turned = await gp.locator('#trigger-field-conditions .pick-item').first().getAttribute('data-id');
+    await gp.keyboard.press('Enter');
+    check(turned === 'server:no' && await gp.locator('#trigger-field-conditions select.trigger-condition-type').last().inputValue() === 'server:no', 'the search finds a condition turned round too', String(turned));
+    await gp.locator('#trigger-field-conditions .trigger-condition-tools > .gate-turn.is-on').last().click();
+    check(await gp.locator('#trigger-field-conditions select.trigger-condition-type').last().inputValue() === 'server:yes', 'and "− not" beside it turns it back');
     await gp.waitForTimeout(900);
     await gp.locator('#trigger-event-chips .event-chip[data-event="join"] .event-chip-pick').click();
-    await gp.fill('#trigger-event-search', 'blank');
-    const blankRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
+    await gp.fill('#trigger-event-picker .pick-input', 'blank');
+    const blankRows = await gp.locator('#trigger-event-picker .pick-item').evaluateAll(rows => rows.map(r => r.dataset.id));
     check(blankRows.join() === 'conditions_met', 'M37: searching "blank" finds the blank event', blankRows.join(','));
-    await gp.click('label[for="trigger-event-conditions_met"]');
+    await gp.keyboard.press('Enter');
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="conditions_met"]');
     const blank = await gp.evaluate(() => {
       const only = Array.from(document.querySelectorAll('#detail details.trigger-settings-advanced')).find(d => d.getAttribute('data-flow-group') === 'Only when');
       const boxes = Array.from(document.querySelectorAll('#trigger-events input[type=checkbox]'));
       return { note: document.getElementById('trigger-events-any').innerText, open: only.open, title: only.querySelector('summary').innerText, says: only.querySelector('.trigger-condition-summary').innerText,
+        offered: Array.from(document.querySelectorAll('#part-adds > button')).map(b => b.innerText.trim()), // what holds nothing yet is a word to press
         free: boxes.filter(b => !b.disabled).map(b => b.value), groups: Array.from(document.querySelectorAll('#detail [data-flow-group]')).filter(g => g.offsetParent).map(g => g.getAttribute('data-flow-group')) };
     });
     check(/become true/.test(blank.note) && blank.open && !/optional/i.test(blank.title), 'M37: with the blank event a note says when it runs, and Only when is open and not optional', JSON.stringify(blank));
     check(/^Runs only if /.test(blank.says), 'M37: the condition it already had stays and is summed up as before', blank.says);
     check(blank.free.join() === 'conditions_met' && await gp.locator('#trigger-events-toggle').isHidden(), 'M37: every other event is locked beside it, and "Add event" is not offered', blank.free.join(','));
-    check(blank.groups.indexOf('Timing') < 0 && blank.groups.indexOf('Event details') < 0 && blank.groups.indexOf('Per-player limits') >= 0, 'M37: it has the per-player limits, no event details and no timing', blank.groups.join(','));
-    await gp.locator('#trigger-event-chips .event-chip[data-event="conditions_met"] .event-chip-pick').click();
-    await gp.click('label[for="trigger-event-join"]');
+    const has = blank.groups.concat(blank.offered);
+    check(has.indexOf('Timing') < 0 && has.indexOf('Event details') < 0 && has.indexOf('Per-player limits') >= 0, 'M37: it has the per-player limits, no event details and no timing', has.join(','));
+    await swap('conditions_met', 'join');
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
 
     await gp.click('#trigger-events-toggle');
-    check(await gp.locator('#trigger-event-picker').isVisible() && await gp.evaluate(() => document.activeElement && document.activeElement.id) === 'trigger-event-search',
-      'M17g B: "Add event" opens the list and puts the cursor in the search box');
-    const families = await gp.locator('#trigger-events .event-family-title').allInnerTexts();
-    check(families.indexOf('Joining and leaving') >= 0 && families.indexOf('While playing') >= 0, 'M17g B: player events are split into two groups', families.join(' | '));
-    await gp.fill('#trigger-event-search', 'kick');
-    const visibleRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
-    check(visibleRows.join() === 'login,kicked,server_stopped', 'M17g B: searching "kick" leaves the kicked event, and the two whose sentence speaks of it', visibleRows.join(','));
-    await gp.fill('#trigger-event-search', 'zzzz');
-    check(await gp.locator('#trigger-events-nomatch').isVisible(), 'M17g B: a search with no match says so');
-    await gp.fill('#trigger-event-search', '');
-    const kickedDesc = gp.locator('.event-row[data-event="kicked"] .event-card-desc');
-    check((await kickedDesc.locator('code').count()) === 0 && !/%kicked_from%/.test(await kickedDesc.innerText()), 'M17g F: a row shows one short sentence, the details stay in its tooltip');
-    check(await gp.locator('.event-row[data-event="command"] .event-card-desc').count() === 1, 'M17g F: every event has its sentence');
+    check(await inSearch(), 'M17g B: "Add event" opens the search and puts the cursor in it');
+    const families = await gp.locator('#trigger-event-picker .pick-group').allInnerTexts();
+    check(families.join() === 'Often used,Joining and leaving,While playing,The network,Other ways,From other plugins', 'M17g B: the events stand in groups by what happens, those that stand alone in one together', families.join(' | '));
+    await gp.fill('#trigger-event-picker .pick-input', 'kick');
+    const visibleRows = await gp.locator('#trigger-event-picker .pick-item').evaluateAll(rows => rows.map(r => r.dataset.id));
+    check(visibleRows[0] === 'kicked' && visibleRows.length < 8, 'M17g B: searching "kick" finds the kicked event first', visibleRows.join(','));
+    const kickedDesc = await gp.locator('#trigger-event-picker .pick-item[data-id="kicked"] .pick-say').innerText();
+    check(kickedDesc && !/%kicked_from%/.test(kickedDesc), 'M17g F: a row shows one short sentence', kickedDesc);
+    await gp.fill('#trigger-event-picker .pick-input', 'zzzz');
+    check(await gp.locator('#trigger-event-picker .pick-none').isVisible(), 'M17g B: a search with no match says so');
+    // one that cannot be combined with the choice stands there with the reason, and is not to be picked
+    await gp.fill('#trigger-event-picker .pick-input', 'schedule');
+    const lockedRow = gp.locator('#trigger-event-picker .pick-item[data-id="schedule"]'), why = await lockedRow.locator('.pick-say').innerText();
+    await lockedRow.click({ force: true }); await gp.keyboard.press('Enter');
+    check(await lockedRow.getAttribute('aria-disabled') === 'true' && /once for the whole proxy/i.test(why) && await gp.locator('#trigger-event-schedule').isDisabled() && !(await gp.locator('#trigger-event-schedule').isChecked()) && await inSearch(),
+      'M17g C: an event that cannot be combined with the choice says why, and picking it does nothing', why);
+    await gp.fill('#trigger-event-picker .pick-input', '');
+    await gp.locator('#trigger-event-picker .pick-group').nth(1).click();
+    const axeOpen = async () => { if (!axeSource) return []; await gp.evaluate(axeSource); return gp.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations.map(v => v.id + ': ' + v.nodes.slice(0, 4).map(n => n.target.join(' ') + ' ' + (n.any[0] && n.any[0].message || '')).join(' ;; '))); };
+    const found = await axeOpen();
+    check(found.length === 0, 'M17g: no accessibility violations with the search for an event open' + (axeSource ? '' : ' (axe-core not installed, skipped)'), found.join(' | '));
 
-    check(await gp.locator('.event-row[data-event="schedule"]').isHidden() && await gp.locator('#trigger-event-schedule').isDisabled(),
-      'M17g C: an event that cannot be combined with the choice is hidden (and still locked)');
-    const lockedNote = await gp.locator('#trigger-events-hidden').innerText();
-    check(/^\d+ events cannot be combined with A player joins/.test(lockedNote), 'M17g C: one note says how many are hidden and beside what', lockedNote);
-    // The bar sits under the search, outside (above) the scrolling list, with a real button that says how many: as a
-    // small "Show" link after the note at the end of the list it was easy to miss.
-    const lockedBar = () => gp.evaluate(() => {
-      const row = document.querySelector('#trigger-event-picker .event-hidden-row');
-      const scroll = document.querySelector('#trigger-event-picker .event-picker-scroll');
-      const button = row && row.querySelector('button.event-show-locked');
-      return { outside: !!row && !scroll.contains(row), above: !!row && !!(row.compareDocumentPosition(scroll) & Node.DOCUMENT_POSITION_FOLLOWING),
-        label: button ? button.innerText.trim() : '', expanded: button ? button.getAttribute('aria-expanded') : null,
-        bordered: !!button && getComputedStyle(button).borderTopStyle === 'solid' && getComputedStyle(button).textDecorationLine === 'none' };
-    });
-    const barShut = await lockedBar();
-    check(barShut.outside && barShut.above && barShut.label === 'Show them (' + parseInt(lockedNote, 10) + ')' && barShut.expanded === 'false' && barShut.bordered,
-      'the hidden events sit behind a bar above the list, with a button that says how many', JSON.stringify(barShut));
-    await gp.click('.event-show-locked');
-    const barOpen = await lockedBar();
-    check(await gp.locator('.event-row[data-event="schedule"]').isVisible() && barOpen.label === 'Hide them' && barOpen.expanded === 'true',
-      'M17g C: "Show" lists them, locked, and the button then hides them', JSON.stringify(barOpen));
-    await gp.click('.event-show-locked');
-
-    await gp.click('label[for="trigger-event-first_join"]');
+    await pickIn(gp, '#trigger-event-picker', 'first_join');
     await gp.waitForTimeout(150);
     check(await gp.locator('#trigger-events-any').isVisible() && /any of these/.test(await gp.locator('#trigger-events-any').innerText()), 'M17g H: two events say the trigger runs on any of them');
     check(await gp.locator('#trigger-events-moment').isVisible() && /same moment/.test(await gp.locator('#trigger-events-moment').innerText()), 'M17g H: join with first_join warns right there');
@@ -2652,16 +2641,13 @@ waitForServer(function () { (async () => {
     await gp.waitForTimeout(150);
     check(!(await gp.locator('#trigger-event-first_join').isChecked()) && await gp.locator('#trigger-events-moment').isHidden(), 'M17g A: the chip\'s × removes the event');
     await gp.waitForTimeout(900);
-    let found = [];
-    if (axeSource) { await gp.evaluate(axeSource); found = (await gp.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } })).violations.map(v => v.id + ': ' + v.nodes.slice(0, 4).map(n => n.target.join(' ') + ' ' + (n.any[0] && n.any[0].message || '')).join(' ;; ')))); }
-    check(found.length === 0, 'M17g: no accessibility violations with the event list open' + (axeSource ? '' : ' (axe-core not installed, skipped)'), found.join(' | '));
 
-    // follow-up: the search box is never unsaved text; a recovered event tick is applied, not left in the folded list
-    await gp.fill('#trigger-event-search', 'kick');
-    check(await gp.locator('#trigger-event-search').getAttribute('data-unsaved-input') === null
-          && await gp.evaluate(() => !collectDirtyInputs().hosts['trigger-settings']), 'M17g: text in the event search box is not unsaved input and is never offered for recovery');
-    await gp.fill('#trigger-event-search', '');
+    // follow-up: the search is never unsaved text; a recovered event tick is applied
     await gp.click('#trigger-events-toggle');
+    await gp.fill('#trigger-event-picker .pick-input', 'kick');
+    check(await gp.locator('#trigger-event-picker .pick-input').getAttribute('data-unsaved-input') === null
+          && await gp.evaluate(() => !collectDirtyInputs().hosts['trigger-settings']), 'M17g: text in the search for an event is not unsaved input and is never offered for recovery');
+    await gp.keyboard.press('Escape'); await gp.keyboard.press('Escape');
     const restored = await gp.evaluate(() => {
       const box = document.getElementById('trigger-event-first_join');
       return applyRecoveredItem({ host: 'trigger-settings', id: box.id, v: true, b: baselineToken(box) }, null);
@@ -2672,10 +2658,10 @@ waitForServer(function () { (async () => {
     await gp.waitForTimeout(1500);
     await gp.locator('#trigger-event-chips .event-chip[data-event="first_join"] .event-chip-remove').click();
     await gp.waitForTimeout(1500);
-    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
+    await gp.click('#trigger-events-toggle');
 
     // follow-up: a setting only one of the chosen events reads says so; many chips stay compact
-    await gp.click('label[for="trigger-event-server_switch"]');
+    await pickIn(gp, '#trigger-event-picker', 'server_switch');
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-field-from');
     // the tick was recorded for recovery before the save made it the baseline; that stale copy must not come back as a banner
@@ -2701,25 +2687,6 @@ waitForServer(function () { (async () => {
     if (await confirmDiscard.count()) await confirmDiscard.first().click();
     await gp.waitForTimeout(500);
 
-    // a disabled trigger dims its cards; the floating event list must still sit above the cards below it
-    const wasOn = await gp.getAttribute('#enabled-toggle', 'aria-checked') === 'true';
-    if (wasOn) await gp.click('#enabled-toggle');
-    await gp.waitForSelector('.stages.is-off', { timeout: 6000 }).catch(() => {});
-    await gp.waitForTimeout(500);
-    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
-    await gp.waitForTimeout(400);
-    const pickerTop = await gp.evaluate(() => {
-      const p = document.getElementById('trigger-event-picker'); p.scrollIntoView({ block: 'start' });
-      const r = p.getBoundingClientRect();
-      const hits = [0.5, 0.9, 0.98].map(f => { const h = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height * f, window.innerHeight - 2)); return !!h && p.contains(h); });
-      const card = p.closest('.stage-card');
-      // a dimmed card is a stacking context that would trap the list under the next card, so the open one must not be dimmed
-      return { inside: hits.every(Boolean) && !!card && getComputedStyle(card).opacity === '1', hits: hits, off: !!document.querySelector('.stages.is-off') };
-    });
-    check(pickerTop.off && pickerTop.inside, 'a disabled trigger: the floating event list stays above the cards below it', JSON.stringify(pickerTop));
-    if (wasOn) { await gp.click('#enabled-toggle'); await gp.waitForTimeout(1200); }
-    if (!(await gp.locator('#trigger-event-picker').isVisible())) await gp.click('#trigger-events-toggle');
-
     await toList(gp);
     await gp.locator('#list').getByText('on-command', { exact: true }).first().click();
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="command"]');
@@ -2727,14 +2694,14 @@ waitForServer(function () { (async () => {
     check(values.join(' ') === '%command% %command_args%', 'M17g E: the values the chosen event fills are listed', values.join(' '));
     const spots = await gp.evaluate(() => {
       const top = sel => { const n = document.querySelector(sel); return n ? n.getBoundingClientRect().top : -1; };
-      return { chips: top('#trigger-event-chips'), commands: top('#trigger-field-commands'), limits: top('details[data-flow-group="Per-player limits"] > summary') };
+      return { chips: top('#trigger-event-chips'), commands: top('#trigger-field-commands'), limits: top('#part-adds') };
     });
     check(spots.chips >= 0 && spots.commands > spots.chips && spots.commands < spots.limits && spots.commands - spots.chips < 260,
       "M17g D: the event's own settings sit right under its chip, before the limits", JSON.stringify(spots));
     const limits = gp.locator('details[data-flow-group="Per-player limits"]');
-    check(await limits.count() === 1 && await limits.evaluate(d => !d.open) && /^Per-player limits \(optional\)$/.test(await limits.locator('summary').innerText()),
-      'M17g: Per-player limits is optional and folded while the trigger has no limit', await limits.count() ? await limits.locator('summary').innerText() : 'none');
-    await limits.locator('summary').click();
+    check(await limits.count() === 1 && !await limits.isVisible() && await gp.locator('#part-adds .way-add', { hasText: 'Per-player limits' }).count() === 1,
+      'M17g: Per-player limits is optional, and a word to press while the trigger has no limit');
+    await gp.locator('#part-adds .way-add', { hasText: 'Per-player limits' }).click();
     check(await gp.locator('#trigger-field-max_times').isVisible(), 'M17g: Per-player limits opens on demand');
     // a set limit is listed on the limits' own summary, and only there
     await gp.fill('#trigger-field-cooldown', '10s');
@@ -2754,26 +2721,24 @@ waitForServer(function () { (async () => {
     await gp.click('#trigger-events-toggle');
     await gp.waitForTimeout(200);
     const overflow = await gp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    const searchBox = await gp.locator('#trigger-event-search').boundingBox();
-    check(overflow <= 0 && searchBox && searchBox.x >= 0 && searchBox.x + searchBox.width <= 390, 'M17g: on a phone the open list and its search box fit the screen', 'overflow ' + overflow);
+    const searchBox = await gp.locator('#trigger-event-picker').boundingBox(), columns = await gp.evaluate(() => getComputedStyle(document.querySelector('#trigger-event-picker .pick-items')).gridTemplateColumns.split(' ').length);
+    check(overflow <= 0 && searchBox && searchBox.x >= 0 && searchBox.x + searchBox.width <= 390 && columns === 1, 'M17g: on a phone the open search fits the screen, in one column', 'overflow ' + overflow);
     // M37: a trigger without any condition, whose Only when was folded away by hand before the blank event was picked
     await gp.setViewportSize({ width: 1280, height: 900 });
     await toList(gp);
     await gp.locator('#list').getByText('after-welcome', { exact: true }).first().click();
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="chain"]');
     const onlyWhen = gp.locator('details[data-flow-group="Only when"]');
+    await gp.locator('#part-adds .way-add', { hasText: 'Only when' }).click();
     await onlyWhen.locator('> summary').click();
-    await onlyWhen.locator('> summary').click();
-    await gp.locator('#trigger-event-chips .event-chip[data-event="chain"] .event-chip-pick').click();
-    await gp.click('label[for="trigger-event-conditions_met"]');
+    await swap('chain', 'conditions_met');
     // the changes to on-join are still a draft: this definition asks for it first
     await gp.locator('.draft-switch-dialog button', { hasText: 'Discard and continue' }).click({ timeout: 8000 });
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="conditions_met"]');
     await gp.waitForTimeout(1500);
     const needed = await gp.locator('#trigger-field-conditions .trigger-condition-summary').textContent();
     check(await onlyWhen.evaluate(d => d.open) && /needs at least one/.test(needed), 'M37: without a condition, Only when opens even if it was folded, and says one is needed', needed);
-    await gp.locator('#trigger-event-chips .event-chip[data-event="conditions_met"] .event-chip-pick').click();
-    await gp.click('label[for="trigger-event-chain"]');
+    await swap('conditions_met', 'chain');
     await gp.waitForTimeout(1500);
     await gctx.close();
   }
@@ -2859,22 +2824,75 @@ waitForServer(function () { (async () => {
       const rows = Array.from(root.querySelectorAll('.trigger-condition-list.is-root > .trigger-condition-node'));
       return {
         joins: rows.map(r => r.querySelector(':scope > .trigger-condition-join').textContent),
-        group: (root.querySelector('.trigger-condition-group-type') || {}).value,
+        group: (root.querySelector('.trigger-condition-group .logic-gate') || { dataset: {} }).dataset.kind,
+        said: root.querySelectorAll('button.trigger-condition-join').length,
         inner: Array.from(root.querySelectorAll('.trigger-condition-list.nested > .trigger-condition-node > .trigger-condition-join')).map(j => j.textContent),
         modeSwitch: root.querySelectorAll('.trigger-condition-match, .add-link.subtle').length,
-        summaryLast: root.querySelector('.trigger-condition-actions + .trigger-condition-summary') !== null
+        summaryLast: root.querySelector('.gate-level ~ .gate-out > .trigger-condition-summary') !== null
       };
     }, cond);
-    check(JSON.stringify(builder.joins) === '["If","and"]' && builder.group === 'any' && JSON.stringify(builder.inner) === '["","or"]' && builder.modeSwitch === 0 && builder.summaryLast,
-      'M36: a trigger\'s conditions read "If … and …", a group says "One of these is true", and there is no simple / advanced switch', JSON.stringify(builder));
-    await mp.click(cond + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join');
-    await mp.waitForFunction(c => document.querySelector(c + ' .trigger-condition-list.is-root > .trigger-condition-node > button.trigger-condition-join')?.textContent === 'or', cond, { timeout: 4000 }).catch(() => {});
+    check(JSON.stringify(builder.joins) === '["If the player","and"]' && builder.group === 'any' && JSON.stringify(builder.inner) === '["","or"]' && builder.modeSwitch === 0 && builder.said === 0 && builder.summaryLast,
+      'M43: conditions are inputs of a circuit: a gate for the list, one for the group, and the words between them for who listens', JSON.stringify(builder));
+    // the line of the page goes through every condition, the gates and the lamp, on to what is done
+    const drawn = await mp.evaluate(c => {
+      const root = document.querySelector(c), box = root.getBoundingClientRect(), circuit = root._circuit, middle = (node) => { const r = node.getBoundingClientRect(); return r.top + r.height / 2; };
+      const rows = Array.from(root.querySelectorAll('.trigger-condition-type')).map(s => middle(s.closest('.select-control'))), stops = Array.from(root.querySelectorAll('.gate-sheet .gate-ring, .gate-sheet path.gate-not')).map(middle);
+      // what is turned round has the sign of a NOT in its block, before words that say no themselves, and the line goes on up to it
+      const turned = Array.from(root.querySelectorAll('.not-sign + .select-control')).map(s => { const block = s.parentNode.getBoundingClientRect(), y = middle(s), sign = Array.from(root.querySelectorAll('.gate-sheet path.gate-not')).map(n => n.getBoundingClientRect()).find(r => Math.abs(r.top + r.height / 2 - y) <= 1) || { left: 0, right: 0 };
+        const tap = circuit.taps.map(p => [Math.abs(p[0] / devicePixelRatio + box.top - y), p[1] / devicePixelRatio + box.left]).sort((a, b) => a[0] - b[0])[0][1];
+        return sign.left > block.left + 2 && sign.right < s.getBoundingClientRect().left && Math.abs(sign.left - tap) <= 2 && / not /.test(' ' + s.querySelector('select').selectedOptions[0].textContent + ' '); });
+      const lane = (document.querySelector('#stages > .wire').getBoundingClientRect(), circuit.x / devicePixelRatio + box.left), lamp = root.querySelector('.gate-lamp').getBoundingClientRect();
+      return { turned: turned.join(), joined: root.classList.contains('is-joined'), wires: circuit && circuit.wires.length, rows: rows.length, off: rows.map(y => Math.round(Math.min(...stops.map(s => Math.abs(s - y))))), lamp: Math.round(lamp.left + lamp.width / 2 - lane), taps: circuit && circuit.taps.length, shapes: root.querySelectorAll('.gate-sheet .gate-shape').length,
+        names: Array.from(root.querySelectorAll('.logic-gate')).map(g => { const w = g.querySelector('.gate-name').getBoundingClientRect(), r = g.getBoundingClientRect(); return w.left >= r.left && w.right <= r.right && w.top >= r.top && w.bottom <= r.bottom; }) };
+    }, cond);
+    check(drawn.turned === 'true', 'M43: a condition that is turned round has the sign of a NOT inside its block, where the line comes in, and its words say no', JSON.stringify(drawn));
+    check(drawn.joined && drawn.wires >= 4 && drawn.taps === 3 && drawn.rows === 3 && drawn.off.every(d => d <= 1) && Math.abs(drawn.lamp) <= 1 && drawn.shapes === 2 && drawn.names.every(Boolean),
+      'M43: the line of the page runs through the circuit, with a stop at every condition and the lamp on it, and each gate holds its name', JSON.stringify(drawn));
+    const value = () => mp.evaluate(c => JSON.stringify(document.querySelector(c)._conditionValue), cond);
+    const gate = (at) => mp.locator('#condition-conditions-' + at + 'gate'), kind = (at) => gate(at).evaluate(b => b.parentNode.dataset.kind);
+    const turn = async (at, to) => { await gate(at).click(); await mp.click('#condition-conditions-' + at + 'gate-' + to); };
+    // that it can be another gate is seen: an arrow, and a menu that says what each of them does
+    await gate('').click();
+    const choice = await mp.evaluate(() => Array.from(document.querySelectorAll('#condition-conditions-gate-list [role^="menuitem"]')).map(i => [i.id.split('-').pop(), i.getAttribute('aria-checked'), i.querySelector('small').textContent.length > 8].join()).join(' '));
+    check(choice === 'all,true,true any,false,true one,false,true' && await gate('').locator('.gate-caret').isVisible(), 'M43: a gate shows that it can be chosen, and its menu says what each kind does', choice);
+    await mp.keyboard.press('Escape');
+    check(await mp.evaluate(() => document.activeElement.id) === 'condition-conditions-gate' && await mp.locator('#condition-conditions-gate-list').count() === 0, 'M43: Esc closes the menu of the gate and goes back to it');
+    await turn('', 'any');
+    await mp.waitForFunction(c => document.querySelectorAll(c + ' .is-root > .trigger-condition-node > .trigger-condition-join')[1].textContent === 'or', cond, { timeout: 4000 }).catch(() => {});
     const ored = await mp.locator(cond + ' .trigger-condition-summary').innerText();
-    check(/\) or has a name not matching/.test(ored), 'M36: clicking "and" makes it "or" for the whole list, and the sentence says so', ored);
-    await mp.click(cond + ' .trigger-condition-list.nested button.trigger-condition-join');
-    check(await mp.locator(cond + ' .trigger-condition-group-type').first().inputValue() === 'all', 'M36: the word inside a group switches the group too (One of these → All of these)');
-    await mp.click(cond + ' > .trigger-condition-actions button:has-text("+ Group that must all hold")');
-    check(await mp.locator(cond + ' .trigger-condition-list.is-root > .trigger-condition-node.is-group').count() === 2, 'M36: a list of alternatives offers a group that must all hold');
+    check(/\) or has a name not matching/.test(ored), 'M43: the last gate as OR makes the whole list alternatives, and the sentence says so', ored);
+    await turn('', 'one');
+    check(/^Runs only if exactly one of \(/.test(await mp.locator(cond + ' .trigger-condition-summary').innerText()) && /^\[\{"one":\[/.test(await value()) && await kind('') === 'one', 'M43: and as XOR exactly one of them', await value());
+    check(await gate('').innerText() === 'XOR', 'M43: the gate has the name that logic gives it', await gate('').innerText());
+    await mp.click('#condition-conditions-turn');
+    check(/^\[\{"not":\[\{"one":\[/.test(await value()) && await mp.innerText('#condition-conditions-turn') === '− not' && await mp.locator(cond + ' > .gate-level > .not-sign').count() === 1 && await mp.locator(cond + ' > .gate-level > .logic-gate').count() === 1, 'M43: the last gate can be turned round too', await value());
+    await mp.click('#condition-conditions-turn');
+    await turn('', 'all');
+    await turn('0-', 'all');
+    check(await kind('0-') === 'all' && await kind('') === 'all', 'M43: the gate of a group is its own');
+    await turn('0-', 'any');
+    // what comes out of a group can be turned round, and back
+    const before = await value();
+    await mp.click('#condition-conditions-0-turn');
+    check(/^\[\{"not":\[\{"any":/.test(await value()) && await mp.locator('#condition-conditions-0-turn.is-on').count() === 1, 'M43: "+ not" beside the gate of a group turns it round', await value());
+    await mp.click('#condition-conditions-0-turn');
+    check(await value() === before, 'M43: and pressed again it is as before', await value());
+    // an alternative is added at the condition it can stand in for
+    await mp.click('#condition-conditions-1-other');
+    await pickIn(mp, cond, 'first_join:yes');
+    const both = JSON.parse(await value());
+    check(both.length === 2 && both[1].any && both[1].any.length === 2 && both[1].any[1].first_join === true && await mp.evaluate(() => document.activeElement.id) === 'condition-conditions-1-1-kind-control',
+      'M43: "+ or" beside a condition puts the two together, and goes on there', await value());
+    await mp.click('#condition-conditions-1-1-remove');
+    const one = JSON.parse(await value());
+    check(one.length === 2 && !one[1].any && await mp.evaluate(() => document.activeElement.id) === 'condition-conditions-1-remove', 'M43: what is left alone in a group needs no group', await value());
+    await mp.click('#condition-conditions-0-remove');
+    check(await mp.locator(cond + ' .logic-gate').count() === 0 && await mp.locator(cond + ' .gate-lamp').count() === 1, 'M43: one condition needs no gate, the line goes on to the lamp');
+    await mp.click('#condition-conditions-0-other');
+    await pickIn(mp, cond, 'first_join:yes');
+    const pair = JSON.parse(await value());
+    check(pair.length === 1 && pair[0].any.length === 2 && await mp.locator(cond + ' .trigger-condition-group').count() === 0 && await kind('') === 'any',
+      'M43: "+ or" beside the only condition makes the list one of alternatives, without a group in it', await value());
     await mp.waitForTimeout(900); // the builder saves 400ms after a change; let that land before discarding
     await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
 
@@ -3246,13 +3264,13 @@ waitForServer(function () { (async () => {
       tabRows.push(await tp.evaluate(([w, font]) => {
         const cut = node => Array.from(node.children).filter(n => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().right > innerWidth + 0.5).length;
         const lines = node => new Set(Array.from(node.children).map(n => Math.round(n.getBoundingClientRect().top))).size;
-        const top = document.getElementById('detail-tabs'), lists = document.getElementById('action-slot-tabs');
-        for (const row of [top, lists]) row.style.fontFamily = font;
-        return { width: w, wide: !!font, tabs: top.children.length, lists: lists.children.length, lines: [lines(top), lines(lists)], cut: [cut(top), cut(lists)], scroll: top.scrollWidth - top.clientWidth };
+        const top = document.getElementById('detail-tabs');
+        top.style.fontFamily = font;
+        return { width: w, wide: !!font, tabs: top.children.length, lines: lines(top), cut: cut(top), scroll: top.scrollWidth - top.clientWidth };
       }, [width, font]));
     }
-    check(tabRows.every(r => r.tabs === 4 && r.lists === 3 && r.lines.join() === '1,1' && r.cut.join() === '0,0' && r.scroll <= 0),
-      'M36e: on a phone the page tabs and the action list tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
+    check(tabRows.every(r => r.tabs === 4 && r.lines === 1 && r.cut === 0 && r.scroll <= 0),
+      'M36e: on a phone the page tabs keep one whole line, in Vietnamese too', JSON.stringify(tabRows));
     await tctx.close();
 
     // The Wiki's step-by-step page: in the reader's language, names in bold, commands to copy, and it fits the floating Wiki

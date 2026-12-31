@@ -303,7 +303,7 @@
 .import-drop-button:hover { background: var(--panel-3); border-color: var(--border-hover); }
 #import-file:focus-visible + .import-drop-button { outline: 2px solid var(--accent); outline-offset: 2px; }
 #import-file:disabled + .import-drop-button { opacity: .55; cursor: default; }
-.import-rename input { height: var(--control-h); padding: 0 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-family: var(--mono); }
+.import-rename input { font-family: var(--mono); }
 .import-summary { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .import-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; color: var(--muted); }
 .import-files li { display: flex; align-items: flex-start; gap: 8px; }
@@ -355,7 +355,7 @@
 .reconnect-command code { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: var(--control-h); padding: 7px 10px 5px; overflow-wrap: anywhere; }
 .reconnect label { font-size: 12.5px; color: var(--muted); }
 .reconnect-paste { display: flex; gap: 8px; }
-.reconnect-paste input { flex: 1 1 auto; min-width: 0; height: var(--control-h); padding: 0 10px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); font-family: var(--mono); }
+.reconnect-paste input { flex: 1 1 auto; min-width: 0; font-family: var(--mono); }
 .reconnect-paste button, .reconnect-command button { height: var(--control-h); padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel-3); color: var(--text); cursor: pointer; }
 .reconnect-paste button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .reconnect-paste button:disabled { opacity: .5; cursor: not-allowed; }

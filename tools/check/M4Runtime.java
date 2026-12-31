@@ -160,6 +160,11 @@ public class M4Runtime {
       M1Runtime.runClock();
       M1Runtime.expect("refused call: the whole chain stops, later steps and 'then' of the caller never run", "t=0 message:a1");
       expectErrors("refused call: reported once, naming root, target and reason", "Chain of trigger 'a'|stopped|trigger 'b' (called from 'a')|conditions did not pass");
+      start("lobby");
+      manager.connected(alex, null);
+      M1Runtime.runClock();
+      M1Runtime.expect("refused call: the chain of the next player stops there as well", "t=0 message:a1");
+      expectErrors("refused call: the console has read it already, so it is not told again");
 
       // a stopped chain also silences branches that are waiting on a delay; the other roots of the event are separate chains
       ChainSettings noRetries = new ChainSettings(8, 32, 0, 1000L);

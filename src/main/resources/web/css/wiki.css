@@ -263,35 +263,12 @@
 .wiki-ref-label { margin: 0 0 4px !important; font-size: 12px; font-weight: 600; color: var(--muted); }
 .wiki-ref-link { color: var(--accent-fg); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
 .wiki-ref-link:hover { color: var(--accent-hover); }
-.event-card .wiki-ref-link { align-self: flex-start; margin-top: 2px; }
 .event-chip .wiki-ref-link { font-size: 12px; white-space: nowrap; }
 
 /* The event's name needs the room: the link is its icon, and its words stay for a screen reader. */
 @media (max-width: 640px) {
   .event-chip .wiki-ref-link { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; }
   .event-chip .wiki-ref-link .btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
-}
-.event-list .event-card .wiki-ref-link {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  text-decoration: none;
-  opacity: 0;
-  transition: opacity .12s ease, background-color .12s ease;
-}
-.event-list .event-card .wiki-ref-link .btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.event-list .event-card .wiki-ref-link .btn-icon svg { width: var(--icon); height: var(--icon); }
-.event-list .event-card:hover .wiki-ref-link, .event-list .event-card:focus-within .wiki-ref-link, .event-list .event-card:has(input:checked) .wiki-ref-link { opacity: 1; }
-.event-list .event-card .wiki-ref-link:hover, .event-list .event-card .wiki-ref-link:focus-visible { background: var(--panel-3); color: var(--accent-fg); }
-@media (hover: none) {
-  .event-list .event-card .wiki-ref-link { opacity: 1; }
 }
 /* several events: the way into the Wiki is a small book that is always there. One that came with the pointer moved what is pressed next */
 .event-chips-many .event-chip .wiki-ref-link { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; color: var(--muted); }

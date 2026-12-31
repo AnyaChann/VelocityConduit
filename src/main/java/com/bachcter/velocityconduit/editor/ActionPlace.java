@@ -18,13 +18,22 @@ import java.util.regex.Pattern;
  * @param way  from the slot's list down to the list meant; empty for the slot itself
  */
 public record ActionPlace(String slot, List<Turn> way) {
-   private static final Pattern PLACE = Pattern.compile("([^.]*)((?:\\.\\d{1,9}\\.(?:branches\\.\\d{1,9}\\.)?[a-z_-]+)*)");
-   private static final Pattern TURN = Pattern.compile("\\.(\\d+)\\.(?:branches\\.(\\d+)\\.)?([a-z_-]+)");
+   private static final Pattern PLACE = Pattern.compile("([^.]*)((?:\\.\\d{1,9}\\.(?:(?:branches|items|parts)\\.\\d{1,9}\\.)?[a-z_-]+)*)");
+   private static final Pattern TURN = Pattern.compile("\\.(\\d+)\\.(?:(branches|items|parts)\\.(\\d+)\\.)?([a-z_-]+)");
    /** Between the route of a slot and the way inside; no name of a definition can hold it. */
    private static final char INSIDE = '\u001f';
 
-   /** Into the action at {@code index}, there into {@code branch} (-1 for none), and to the list {@code key}; counted from 0. */
-   public record Turn(int index, int branch, String key) {
+   /**
+    * Into the action at {@code index}, there into {@code branch} of the field {@code group} (-1 and null for none), and to the
+    * list {@code key}; counted from 0.
+    *
+    * @param group {@code branches}, or {@code items} of a menu, or {@code parts} of a dialog
+    */
+   public record Turn(int index, String group, int branch, String key) {
+      /** How a message names it below the action, counted from 1: {@code branches.1.actions}. */
+      String path() {
+         return this.branch < 0 ? this.key : this.group + "." + (this.branch + 1) + "." + this.key;
+      }
    }
 
    public ActionPlace {
@@ -48,7 +57,7 @@ public record ActionPlace(String slot, List<Turn> way) {
       List<Turn> way = new ArrayList<>();
       Matcher turn = TURN.matcher(text);
       while (turn.find()) {
-         way.add(new Turn(Integer.parseInt(turn.group(1)) - 1, turn.group(2) == null ? -1 : Integer.parseInt(turn.group(2)) - 1, turn.group(3)));
+         way.add(new Turn(Integer.parseInt(turn.group(1)) - 1, turn.group(2), turn.group(2) == null ? -1 : Integer.parseInt(turn.group(3)) - 1, turn.group(4)));
       }
       return way;
    }
@@ -63,11 +72,7 @@ public record ActionPlace(String slot, List<Turn> way) {
       if (this.isInside()) {
          route.append(INSIDE);
          for (Turn turn : this.way) {
-            route.append('.').append(turn.index() + 1).append('.');
-            if (turn.branch() >= 0) {
-               route.append("branches.").append(turn.branch() + 1).append('.');
-            }
-            route.append(turn.key());
+            route.append('.').append(turn.index() + 1).append('.').append(turn.path());
          }
       }
       return route.toString();
@@ -119,11 +124,11 @@ public record ActionPlace(String slot, List<Turn> way) {
          return entry;
       }
 
-      List<Map<String, Object>> branches = ActionLists.listOf(entry.get("branches"));
+      List<Map<String, Object>> branches = ActionLists.listOf(entry.get(turn.group()));
       if (turn.branch() >= branches.size()) {
          throw gone();
       }
-      entry.put("branches", branches);
+      entry.put(turn.group(), branches);
       return branches.get(turn.branch());
    }
 
@@ -136,7 +141,7 @@ public record ActionPlace(String slot, List<Turn> way) {
 
    private static void requireList(ActionTypeRegistry registry, String type, Turn turn) {
       boolean there = turn.branch() >= 0
-         ? turn.key().equals("actions") && ActionSchema.holds(registry, type, "branches", FieldKind.BRANCHES)
+         ? turn.key().equals("actions") && ActionSchema.holds(registry, type, turn.group(), turn.group().equals("branches") ? FieldKind.BRANCHES : FieldKind.PIECES)
          : ActionSchema.holds(registry, type, turn.key(), FieldKind.ACTIONS);
       if (!there) {
          throw gone();

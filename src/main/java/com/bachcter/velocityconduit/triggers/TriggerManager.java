@@ -136,6 +136,7 @@ public final class TriggerManager {
    };
    /** M43b: the look at everybody once a second: intervals, schedules and conditions_met. */
    private final Looks looks = new Looks(this);
+   private final AwayWatch away = new AwayWatch();
    /** How long an authentication report waits for the player to arrive on the server it names. */
    private static final long PENDING_AUTH_MILLIS = 30_000L;
 
@@ -163,8 +164,8 @@ public final class TriggerManager {
       TriggerType.LIBRELOGIN_AUTH_SUCCESS);
 
    private volatile Live live = new Live(TriggerSet.EMPTY, ChainSettings.DEFAULTS);
-   /** What was said about chains without a limit since the last reload: a loop that every player is in is told of once, not a thousand times. */
-   private final java.util.Set<String> saidOfLoops = java.util.concurrent.ConcurrentHashMap.newKeySet();
+   /** What was said about chains since the last reload and is said only once: it may be the same with every player who joins. */
+   private final java.util.Set<String> saidOnce = java.util.concurrent.ConcurrentHashMap.newKeySet();
    /** Players whose current connection to the proxy was their first ever; lets a login event know about first_join. */
    private final Set<UUID> firstJoinConnections = ConcurrentHashMap.newKeySet();
    /** Authentication reports whose player has not reached the named server yet. */
@@ -290,7 +291,7 @@ public final class TriggerManager {
    /** Makes the given set and chain limits the live ones, together. */
    public void apply(TriggerSet set, ChainSettings chain) {
       this.live = new Live(set, chain);
-      this.saidOfLoops.clear();
+      this.saidOnce.clear();
       this.serverList.loaded();
       com.bachcter.velocityconduit.integration.ServerStatus.need(!set.get(TriggerType.SERVER_STARTED).isEmpty() || !set.get(TriggerType.SERVER_DOWN).isEmpty());
       this.tellChannels(this.channels);
@@ -418,6 +419,7 @@ public final class TriggerManager {
          this.pendingAuth.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
          this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
          this.looks.left(player);
+         this.away.left(player);
          this.nowhere(player);
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
@@ -427,6 +429,8 @@ public final class TriggerManager {
          OneAtATime.all().left(player);
          com.bachcter.velocityconduit.util.CommandRegisterer.left(player);
          com.bachcter.velocityconduit.animation.Animations.all().left(player);
+         com.bachcter.velocityconduit.actions.LiveScreens.all().left(player);
+         com.bachcter.velocityconduit.game.Screens.all().left(player);
          com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId(), this.store);
          this.locales.remove(player.getUniqueId());
       } catch (Exception e) {
@@ -1278,6 +1282,19 @@ public final class TriggerManager {
       this.looks.atOnce(players, now);
    }
 
+   /** M43f: starts the triggers of those who have just gone away from the keyboard, or are back. Never throws. */
+   public void away(Collection<? extends Player> players, java.util.function.ToLongFunction<Player> idle) {
+      for (AwayWatch.Start start : this.away.look(this.live.set(), players, idle)) {
+         try {
+            // whole seconds: nobody wants to read of milliseconds
+            this.fire(start.type(), List.of(start.trigger()), start.player(), null, false, "",
+               Map.of("afk_for", com.bachcter.velocityconduit.registry.Clocks.span(start.idle() / 1000L * 1000L)), trigger -> null);
+         } catch (Exception e) {
+            this.onError.accept(Messages.server("log.trigger.handlingFailed", "username", start.player().getUsername()), e);
+         }
+      }
+   }
+
    void say(String message, Throwable error) {
       this.onError.accept(message, error);
    }
@@ -1523,7 +1540,7 @@ public final class TriggerManager {
 
          if (from.isOutOfBreath()) {
             LoadBook.all().of(LoadBook.Kind.TRIGGER, target.name()).slowed();
-            this.sayOfLoop(Messages.server("log.trigger.chainSlowed", "target", target.name(), "file", target.file(), "pause", DurationParser.write(ChainContext.BREATH_MILLIS)));
+            this.sayOnce(Messages.server("log.trigger.chainSlowed", "target", target.name(), "file", target.file(), "pause", DurationParser.write(ChainContext.BREATH_MILLIS)));
             this.later(run, target, context, ChainContext.BREATH_MILLIS, "log.trigger.chainCallFailed", () -> this.attempt(from, targetName, context, 0, true));
             return;
          }
@@ -1611,7 +1628,7 @@ public final class TriggerManager {
          ConditionContext who = run.conditions();
          this.history.record(trigger, who == null ? null : who.playerId(), who == null ? null : who.username(), TriggerType.CHAIN.id,
             RunHistory.Outcome.STOPPED, Text.of("log.trigger.chainGrows", "count", ChainRun.MOST_WAITING));
-         this.sayOfLoop(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(),
+         this.sayOnce(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(),
             "reason", Messages.server("log.trigger.chainGrows", "count", ChainRun.MOST_WAITING)));
       }
 
@@ -1702,7 +1719,11 @@ public final class TriggerManager {
       this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.SKIPPED,
          Text.of(head == null ? "runtime.history.skipped.chainStopped" : "runtime.history.skipped.chainLoop", "reason", decision.detail(), "caller", caller));
       if (head == null) {
-         this.abort(run, Messages.server("log.trigger.chainRefused", "target", target.name(), "caller", caller, "reason", Messages.server(refusal.reason)));
+         // a trigger that does not want to start is no fault: the console hears it once, and the history has every time
+         if (run.abort()) {
+            this.sayOnce(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(),
+               "reason", Messages.server("log.trigger.chainRefused", "target", target.name(), "caller", caller, "reason", Messages.server(refusal.reason))));
+         }
       } else if (!ChainGraph.key(head).equals(ChainGraph.key(target.name()))) {
          // a later trigger of the loop was refused: start over at the first one (a new call, so it counts and is checked)
          this.attempt(from, head, context, 0, false);
@@ -1720,14 +1741,14 @@ public final class TriggerManager {
    /** Something about a chain. Loops without a limit all end at once when their trigger is switched off: one line is enough for that. */
    private void tell(ChainRun run, String message) {
       if (run.settings().isEndless()) {
-         this.sayOfLoop(message);
+         this.sayOnce(message);
       } else {
          this.onError.accept(message, null);
       }
    }
 
-   private void sayOfLoop(String message) {
-      if (this.saidOfLoops.add(message)) {
+   private void sayOnce(String message) {
+      if (this.saidOnce.add(message)) {
          this.onError.accept(message, null);
       }
    }

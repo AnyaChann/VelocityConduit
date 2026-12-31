@@ -3,14 +3,17 @@
 // here is { type, fields, foreign, conditions: { if, until, … }, branches: [{ if | weight, actions }], lists: { else, actions, … } }.
 // Development only: the build leaves this file out of the JAR.
 
-var TURN = /\.(\d+)\.(?:branches\.(\d+)\.)?([a-z_-]+)/g;
+var TURN = /\.(\d+)\.(?:(branches|items|parts)\.(\d+)\.)?([a-z_-]+)/g;
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 
 module.exports = function (mock) {
   function specs(type, kind) { return (mock.schemas[type] || []).filter(function (spec) { return spec.kind === kind; }); }
-  function isInside(type, key) { return ["ACTIONS", "BRANCHES", "CONDITION_TREE"].some(function (kind) { return specs(type, kind).some(function (spec) { return spec.key === key; }); }); }
-  function plain(list) { return list.filter(function (spec) { return ["ACTIONS", "BRANCHES", "CONDITION_TREE"].indexOf(spec.kind) < 0; }); }
+  function isInside(type, key) { return ["ACTIONS", "BRANCHES", "CONDITION_TREE", "PIECES"].some(function (kind) { return specs(type, kind).some(function (spec) { return spec.key === key; }); }); }
+  function plain(list) { return list.filter(function (spec) { return ["ACTIONS", "BRANCHES", "CONDITION_TREE", "PIECES"].indexOf(spec.kind) < 0; }); }
   function freshBranch(type) { return type === "choose" ? { "if": [], actions: [] } : { weight: "1", actions: [] }; }
+
+  // M43f: the items of a menu, the parts of a dialog: as they are written, but their actions are actions of the mock
+  function piece(raw) { return raw && raw.actions ? Object.assign({}, raw, { actions: raw.actions.map(mock.action) }) : raw; }
 
   return {
     isInside: isInside,
@@ -22,6 +25,7 @@ module.exports = function (mock) {
       specs(type, "CONDITION_TREE").forEach(function (spec) { if (raw[spec.key]) out.conditions[spec.key] = raw[spec.key]; });
       if (specs(type, "BRANCHES").length) out.branches = (raw.branches || []).map(function (one) { return Object.assign(type === "choose" ? { "if": one["if"] || [] } : { weight: String(one.weight || 1) }, { actions: (one.actions || []).map(action) }); });
       specs(type, "ACTIONS").forEach(function (spec) { if (raw[spec.key]) { out.lists = out.lists || {}; out.lists[spec.key] = raw[spec.key].map(action); } });
+      specs(type, "PIECES").forEach(function (spec) { out.pieces = out.pieces || {}; out.pieces[spec.key] = (Array.isArray(raw[spec.key]) ? raw[spec.key] : []).map(piece); });
       return out;
     },
     // as the form sends it; was: the action before
@@ -33,16 +37,17 @@ module.exports = function (mock) {
       });
       if (specs(type, "BRANCHES").length) out.branches = same ? was.branches : type === "random" ? [freshBranch(type), freshBranch(type)] : [freshBranch(type)];
       specs(type, "ACTIONS").forEach(function (spec) { if (same && (was.lists || {})[spec.key] || spec.required) { out.lists = out.lists || {}; out.lists[spec.key] = same && was.lists[spec.key] || []; } });
+      specs(type, "PIECES").forEach(function (spec) { out.pieces = out.pieces || {}; out.pieces[spec.key] = fields && fields[spec.key] ? fields[spec.key].map(piece) : same && (was.pieces || {})[spec.key] || []; });
       return out;
     },
     find: function (list, slot) {
       var match;
       TURN.lastIndex = 0;
       while (list && (match = TURN.exec(slot || ""))) {
-        var action = list[Number(match[1]) - 1], branch = action && match[2] ? (action.branches || [])[Number(match[2]) - 1] : null;
+        var action = list[Number(match[1]) - 1], all = match[2] === "branches" ? (action || {}).branches : ((action || {}).pieces || {})[match[2]], branch = action && match[2] ? (all || [])[Number(match[3]) - 1] : null;
         if (!action || match[2] && !branch) return null;
         if (branch) list = branch.actions;
-        else { action.lists = action.lists || {}; list = action.lists[match[3]] = action.lists[match[3]] || []; }
+        else { action.lists = action.lists || {}; list = action.lists[match[4]] = action.lists[match[4]] || []; }
       }
       return list;
     },
@@ -67,6 +72,11 @@ module.exports = function (mock) {
         });
       });
       specs(action.type, "ACTIONS").forEach(function (spec) { var list = (action.lists || {})[spec.key]; parts.push({ key: spec.key, path: spec.key, there: !!list && (spec.required || list.length > 0), items: (list || []).map(row) }); });
+      specs(action.type, "PIECES").forEach(function (spec) {
+        out.pieces = out.pieces || {};
+        out.pieces[spec.key] = (action.pieces[spec.key] || []).map(rawPiece);
+        action.pieces[spec.key].forEach(function (one, at) { if (one && one.actions) parts.push({ key: spec.key, number: at + 1, path: spec.key + "." + (at + 1) + ".actions", there: true, items: one.actions.map(row) }); });
+      });
       if (parts.length) out.parts = parts;
       return out;
     },
@@ -97,6 +107,11 @@ module.exports = function (mock) {
         var turns = f.times ? { key: "preview.dry.branch.times", params: { times: String(f.times) } } : { key: "preview.dry.branch." + (own["while"] ? "while" : "forGood"), params: {} };
         if (f.every) add("every", { what: turns, every: f.every }, own["while"] ? self.ask(own["while"], facts) : "INFO", own["while"], lists.actions);
         else add(turns.key.split(".").pop(), turns.params, own["while"] ? self.ask(own["while"], facts) : "INFO", own["while"], lists.actions);
+      } else if (action.pieces) {
+        Object.keys(action.pieces).forEach(function (key) { action.pieces[key].forEach(function (one, at) { // ids: looks only
+          if (one && one.actions) add(key === "items" ? "item" : "button", { number: String(at + 1), name: String(one.button || [].concat(one.name || one.item)[0]).replace(/<[^>]*>/g, "").trim() }, one["if"] ? self.ask(one["if"], facts) : "INFO", one["if"], one.actions);
+        }); });
+        if (lists.on_close) add("closed", {}, "INFO", null, lists.on_close);
       } else if (action.type === "for_each") add("each", { who: f.players || "" }, own.matching ? "UNKNOWN" : "INFO", own.matching, lists.actions);
       else if (action.type === "wait_for") {
         add("waits", {}, "UNKNOWN", own.until);
@@ -119,11 +134,14 @@ module.exports = function (mock) {
   };
 };
 
+function rawPiece(one) { return one && one.actions ? Object.assign({}, one, { actions: one.actions.map(require("./mock-yaml.js").rawAction) }) : one; }
+
 // For the YAML of a definition
 module.exports.raw = function (action, raw) {
   var out = {};
   Object.keys(action.conditions || {}).forEach(function (key) { out[key] = action.conditions[key]; });
   if (action.branches) out.branches = action.branches.map(function (one) { return Object.assign(one["if"] ? { "if": one["if"] } : { weight: Number(one.weight) }, { actions: one.actions.map(raw) }); });
   Object.keys(action.lists || {}).forEach(function (key) { if (action.lists[key].length || key === "actions") out[key] = action.lists[key].map(raw); });
+  Object.keys(action.pieces || {}).forEach(function (key) { out[key] = action.pieces[key].map(rawPiece); });
   return out;
 };

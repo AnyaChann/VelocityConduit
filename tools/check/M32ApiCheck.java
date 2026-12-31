@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * before it is ready, the registration window (plugin lookup, namespace, refusals, closing), the read-only snapshots
  * against definitions parsed by the real parsers (and a reload seen by the next read), the history queries,
  * ConduitReadyEvent, and the two-phase start: the effective order of VelocityConduit's two ProxyInitializeEvent handlers
- * computed the way Velocity computes it, with the Velocity API on the classpath (so step 7 checks 3.3.0 and 4.3.1).
+ * computed the way Velocity computes it, with the Velocity API on the classpath (so step 7 checks 3.3.0 and 4.4.2).
  */
 public final class M32ApiCheck {
    private static int passed;

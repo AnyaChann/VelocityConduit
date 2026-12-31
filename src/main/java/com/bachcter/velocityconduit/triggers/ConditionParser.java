@@ -33,10 +33,12 @@ public final class ConditionParser {
    public static final List<String> NAMES = List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up",
       // M43e
       "compare", "online_for", "playtime", "ping", "hostname", "online_mode", "date", "global", "online", "online_with",
+      // M43f
+      "afk", "world", "game_mode", "health",
       // M33: the built-in plugin integrations' conditions
       "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server",
       // M38c
-      "ajqueue_queued", "vanished", "all", "any", "not");
+      "ajqueue_queued", "vanished", "all", "any", "one", "not");
    /** The methods VeloAuth reports today; another value is allowed (a newer VeloAuth may add one) but draws a warning. */
    public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "offline", "bedrock", "external");
    /**
@@ -225,6 +227,9 @@ public final class ConditionParser {
       }
 
       Condition check = leaf.player().parse(value, at, problems);
+      if (leaf.fact() == ConditionRegistry.Fact.GAME) {
+         problems.readsGame(true);
+      }
       // M20: a leaf names itself as written when it fails, so the run history can say which condition stopped a trigger
       return check == null ? null : Condition.labeled(describe(key, value), check, leaf.fact().cost);
    }
@@ -376,7 +381,9 @@ public final class ConditionParser {
          return null;
       }
 
-      if (kind.equals("any")) {
+      if (kind.equals("any") || kind.equals("one")) {
+         boolean alone = kind.equals("one"); // exactly one of them has to hold, not more
+         String label = describe(kind, value);
          int errorsBefore = problems.errors();
          List<Condition> parts = new ArrayList<>();
 
@@ -419,28 +426,41 @@ public final class ConditionParser {
 
             @Override
             public boolean test(ConditionContext context) {
+               boolean found = false;
                for (Condition condition : quick) {
                   if (condition.test(context)) {
-                     return true;
+                     if (!alone) {
+                        return true;
+                     }
+                     if (found) {
+                        return false; // a second one
+                     }
+                     found = true;
                   }
                }
 
-               return false;
+               return found;
             }
 
             @Override
             public String failure(ConditionContext context) {
-               // every entry was tried and failed: name them all, each as it failed
+               // every entry was tried and failed: name them all, each as it failed; where more than one held, the group itself
                List<String> failed = new ArrayList<>();
                for (Condition condition : any) {
                   String reason = condition.failure(context);
-                  if (reason == null) {
+                  if (reason != null) {
+                     failed.add(reason);
+                  } else if (!alone) {
                      return null;
                   }
-                  failed.add(reason);
                }
 
-               String text = "any: [" + String.join("; ", failed) + "]";
+               int held = any.size() - failed.size();
+               if (held > 0) {
+                  return held == 1 ? null : label;
+               }
+
+               String text = kind + ": [" + String.join("; ", failed) + "]";
                return text.length() <= 160 ? text : text.substring(0, 159) + "…";
             }
          };

@@ -110,6 +110,9 @@ public class CommandsManager {
       }
 
       boolean applied = initial || !problems.hasErrors();
+      if (applied && problems.usesGame() && com.bachcter.velocityconduit.game.Screens.missing() != null) {
+         problems.warn("Velocity", com.bachcter.velocityconduit.i18n.Text.of("runtime.screens.velocity", "missing", com.bachcter.velocityconduit.game.Screens.missing()));
+      }
       LoadReport.Change change = null;
       if (applied) {
          this.commands = parsed.commands();
@@ -123,6 +126,9 @@ public class CommandsManager {
          }
          this.lastSignatures = now;
          com.bachcter.velocityconduit.actions.LiveDefinitions.are(now);
+         com.bachcter.velocityconduit.game.Screens.all().want(problems.readsGame(), this.plugin.getProxy().getAllPlayers());
+         com.bachcter.velocityconduit.actions.LiveScreens.all().reloaded(java.util.stream.Stream.concat(
+            parsed.sequences().stream(), triggerManager.current().all().stream().flatMap(trigger -> trigger.lists().stream())).toList());
          this.loads++;
       }
 
@@ -242,6 +248,7 @@ public class CommandsManager {
 
             Section section = root.getSection(key);
             BaseCommand command = null;
+            boolean usesGame = problems.usesGame(), readsGame = problems.readsGame();
             try {
                command = CommandFactory.create(registries, key, section, where, problems);
             } catch (StackOverflowError e) {
@@ -252,6 +259,7 @@ public class CommandsManager {
             if (command == null) {
                skipped++;
             } else if (!command.isEnabled()) {
+               problems.neverRuns(usesGame, readsGame);
                disabled++;
             } else {
                command.loadedFrom(source.file());
@@ -302,12 +310,25 @@ public class CommandsManager {
       }
 
       private static void collect(BaseCommand command, List<com.bachcter.velocityconduit.actions.RunTriggerAction> calls) {
+         List<com.bachcter.velocityconduit.actions.ActionSequence> lists = new ArrayList<>();
+         sequences(command, lists);
+         lists.forEach(list -> calls.addAll(list.calls()));
+      }
+
+      /** M43f: the list of every command, of its usages and of its subcommands. */
+      public List<com.bachcter.velocityconduit.actions.ActionSequence> sequences() {
+         List<com.bachcter.velocityconduit.actions.ActionSequence> lists = new ArrayList<>();
+         this.commands.forEach(command -> sequences(command, lists));
+         return lists;
+      }
+
+      private static void sequences(BaseCommand command, List<com.bachcter.velocityconduit.actions.ActionSequence> lists) {
          if (command.action() instanceof com.bachcter.velocityconduit.actions.ActionSequence sequence) {
-            calls.addAll(sequence.calls());
+            lists.add(sequence);
          }
 
-         command.usages().forEach(usage -> collect(usage, calls));
-         command.children().forEach(child -> collect(child, calls));
+         command.usages().forEach(usage -> sequences(usage, lists));
+         command.children().forEach(child -> sequences(child, lists));
       }
    }
 

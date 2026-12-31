@@ -164,7 +164,8 @@ public final class BlockedCommands {
       }
    }
 
-   private static boolean typed(CommandExecuteEvent event) {
+   /** Whether the player typed it, and no plugin ran it for them. */
+   public static boolean typed(CommandExecuteEvent event) {
       try {
          return !event.getInvocationInfo().source().name().equals("API");
       } catch (LinkageError | RuntimeException unknown) {

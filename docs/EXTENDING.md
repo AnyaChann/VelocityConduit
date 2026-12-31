@@ -140,6 +140,9 @@ What to write:
      reported as unknown.
      - `.playerText()` marks text a player sees. Its MiniMessage / legacy format is checked when it loads, the editor
        renders it and puts the text tools above it, and it is part of the summary. A `MULTILINE_TEXT` field also accepts a list of lines.
+     - `.withPlaceholders()` marks a field that is no such text but whose placeholders are filled when the action runs, such
+       as a command or a value to store: the editor puts **Insert** at the end of its line. Fields of an add-on's action
+       always are.
      - `.inSummary()` or `.inSummary("-> ")` puts a field in the one-line summary shown in the editor's block list.
    - **Preview:** `.withPreview(effect, renderable)`. `effect` is the kind of card (`message`, `title`, `sound`,
      `command`, `trigger`, …). `renderable` is true when the preview can show the result statically and false for
@@ -165,7 +168,10 @@ What to write:
      *More options* in Weditor while it is empty. The line beside it is `ui.optionWhy.<key>` in both language files
      (`M40SimpleCheck` asks for it); a type that comes from an add-on shows its help text instead.
 
-   - **In the search of Weditor (M43c):** *Add action* lists the types in groups. Give yours a group and an icon in `web/js/pick.js`;
+   - **In the searches of Weditor (M43):** events, conditions and command types are chosen the same way. Their icons, and the groups of the
+     conditions, are in `web/js/pick-lists.js`; an event stands in the group its registration names. Further words people look for are
+     `ui.pick.findEvent.<event>` and `ui.pick.findCondition.<condition>`. Nothing of that is needed: without it a sign for all stands there.
+     *Add action* lists the types in groups. Give yours a group and an icon in `web/js/pick.js`;
      one without stands in the last group. The words people look for are `ui.pick.find.<type>` in both language files.
 
 You get for free: the action in every list it is allowed in (and only those: primary, `on_failure`, `on_error`, proxy
@@ -178,6 +184,20 @@ Also check:
 - `M13F7Check` compares, for every slot and context, the action types the editor offers with the ones the parser
   accepts. `M13F9Check` registers a synthetic action and proves the format check, summary and web rows need no other
   code.
+
+### A new version of the game (M43f)
+
+Menus, dialogs, sidebars and books are packets that the plugin writes itself (package `game`). Their numbers, and those of the items,
+are in `src/main/resources/game/packets.txt` and `items.txt`, by protocol version. A version that is not in them gets nothing of the
+four and one line in the console; nothing is guessed. To add one:
+
+1. Add it to `VERSIONS` and `NAMES` in `tools/game-table/make.cjs`.
+2. Run `tools/game-table/reports.cjs <folder> <version>`, which lets the game's own server write down its numbers, and then `make.cjs`. Where another source knows the
+   packets as well the two are compared, and a difference ends the script.
+3. Run `M43ScreensCheck` with `VC_UPDATE_FIXTURES=1` for the fixture of Weditor's items, and once more without it.
+4. Try a menu, a dialog, a sidebar and a book with a player of that version: a table can be right while the shape of a packet changed.
+
+New items get a picture in Weditor from their name (`web/js/game-items.js`); one that needs a drawing of its own gets it there.
 
 ## 3. A condition
 

@@ -345,6 +345,19 @@ public final class M17ReferenceCheck {
          "interval accepts scope and every, and both condition lists (by scope)");
       check(((List<String>) schedule.get("settings")).containsAll(List.of("at", "days", "timezone")) && !((List<String>) schedule.get("settings")).contains("conditions"),
          "schedule accepts at/days/timezone and no player conditions");
+      // M43: a field that takes placeholders is either a text players see or marked, or the page would not offer them
+      List<String> unmarked = new ArrayList<>();
+      for (String types : List.of("actionTypes", "commandTypes")) {
+         for (Map<String, Object> type : (List<Map<String, Object>>) absent.get(types)) {
+            for (Map<String, Object> field : (List<Map<String, Object>>) type.get("fields")) {
+               boolean takes = String.valueOf(field.get("help")).contains("placeholders allowed") || String.valueOf(type.get("id")).endsWith("_command") && "actionTypes".equals(types) && "command".equals(field.get("key"));
+               if (takes && !Boolean.TRUE.equals(field.get("formatted")) && !Boolean.TRUE.equals(field.get("placeholders"))) {
+                  unmarked.add(type.get("id") + "." + field.get("key"));
+               }
+            }
+         }
+      }
+      check(unmarked.isEmpty(), "every field that takes placeholders offers them " + unmarked);
       check(!Json.write(absent).contains("Path") && !Json.write(absent).contains(".yml\""), "the catalogue names no file");
 
       // The dev mock serves this, so browser checks render the real catalogue.

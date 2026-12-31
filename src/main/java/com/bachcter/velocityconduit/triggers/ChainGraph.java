@@ -57,7 +57,7 @@ final class ChainGraph {
       for (Trigger trigger : this.byName.values()) {
          Set<String> targets = new LinkedHashSet<>();
 
-         for (RunTriggerAction call : calls(trigger)) {
+         for (RunTriggerAction call : trigger.actions() == null ? List.<RunTriggerAction>of() : trigger.actions().callsByItself()) {
             Trigger callee = this.byName.get(key(call.target()));
             if (callee != null && callee.listensToChain()) {
                targets.add(key(callee.name()));

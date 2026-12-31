@@ -34,7 +34,7 @@ Weditor chỉ hiển thị trạng thái của các tích hợp. Muốn bật, t
 | NuVotifier | có, NuVotifier 2.7.3, bằng lượt bình chọn thử của nó | chưa | một lượt bình chọn từ trang thật |
 | ajQueue | có, ajQueue 2.9.1 | chưa | nhóm server, độ ưu tiên |
 | SayanVanish | có, SayanVanish 1.7.2, ẩn từ proxy | chưa | `/vanish` trên server backend |
-| TAB | có, TAB 6.3.0, phần header | chưa | scoreboard, name tag |
+| TAB | có, TAB 6.3.0: phần header, và scoreboard của nó bên cạnh một bảng bên phải (Velocity 4.4.1) | chưa | name tag |
 
 Script khởi động một proxy Velocity thật cùng plugin kia và kiểm tra những gì VelocityConduit đọc được. Nếu bạn dùng thử
 một tích hợp trên máy chủ của mình, hãy báo cho chúng tôi qua issue [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md),
@@ -219,6 +219,11 @@ phải dùng chung một cơ sở dữ liệu (`database.yml` của nó). Tắt 
 Khi proxy có TAB, văn bản của nó hiện được các placeholder của VelocityConduit, với `velocityconduit_` ở phía trước:
 `%velocityconduit_player_name%`, `%velocityconduit_var:coins%`, `%velocityconduit_proxy_server_status:survival%`. Chúng được
 hỏi lại mỗi giây và luôn là chữ thường. Nếu bạn dùng MiniPlaceholders thì TAB đã có sẵn chúng.
+
+Scoreboard của TAB và [bảng bên phải](menus#bang-ben-phai) của bạn dùng chung một chỗ trên màn hình. Bảng của bạn hiện chừng
+nào nó còn ở đó, rồi scoreboard của TAB trở lại. Phía trên và dưới danh sách người chơi thì ngược lại: TAB viết phần đầu và
+phần cuối của nó liên tục, nên phần của hành động [tablist](action-types#tablist) mất ngay. Hãy viết chúng trong TAB, hoặc tắt
+phần của TAB (`header-footer`).
 
 ## Plugin mở rộng các thành phần cấu hình
 

@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.16.0 — Something to click (Release, 2027-01-01)
+
+M43, the third part, which completes it. VelocityConduit puts things of its own on a player's screen, on every server of your
+network and with nothing to install there. Every file of 1.15 works as before, word for word. Still an open beta.
+
+**On the player's screen**
+- `menu` is a chest of one to six rows. Every item has a name, lines, conditions for who sees it, and its own actions.
+- `dialog` is a window with texts, fields, switches and buttons, from Minecraft 1.21.6 on. What is typed can be used in the
+  actions. Older games get its texts and buttons in chat.
+- `sidebar` keeps up to 15 lines at the right side up to date. What your server or TAB shows there comes back when it goes.
+  `book` opens pages to read.
+- Menus, books and sidebars work with games from 1.8 on. Everybody sees the items their own game has, also with ViaVersion on
+  the proxy.
+- `afk` and `back` start when a player goes quiet and when they are there again. New conditions: `afk`, `world`, `game_mode`
+  and `health`.
+- The plugin reads along only while something you have loaded needs it, and for people who may open Weditor, so that
+  **Show me** can put back what your server shows there.
+
+**A creator for them**
+- You build on a picture of the game's screen: begin with an example, look an item up among those of every version, pull it
+  over several slots, lay a border. **Try it** clicks as a player does.
+
+**Conditions as a circuit**
+- **Only when** is drawn as logic gates on the line of the page. The line goes through every condition, into AND, OR or XOR, and
+  on to the actions. Every condition and every gate can be turned round.
+- **Would it run?** lights what holds, and the line is dark from the place where it says no.
+- New in the file: `one`, which is XOR: exactly one of several conditions holds.
+
+**Weditor**
+- What starts a trigger, a condition, the kind of a command and **More options** are chosen with the search that actions have.
+- Fields have lost their frames, and **Insert** puts a value into every field that takes one.
+- **On failure** and **On error** hang from the line under the actions.
+
+**Also**
+- Five new presets, among them *Server menu*, *Report form* and *Sidebar for the network*, new default examples for new servers
+  (`/menu`, `/feedback`, `/handbook`, `/panel`), and a new Wiki page: *Menus, dialogs and sidebars*.
+- A chain that ends because the next trigger did not want to start, by its conditions or limits, is told to the console once
+  after each load, not again with every player. *Recent runs* has every time.
+
 ## 1.15.0 — Triggers that listen (Release, 2027-01-01)
 
 M43, the second part. A trigger can now stand at the door, write your line in the server list, react to words in the chat and

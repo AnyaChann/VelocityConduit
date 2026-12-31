@@ -32,7 +32,7 @@ An **integration** is a connection between this plugin and something outside it:
 | NuVotifier | yes, NuVotifier 2.7.3, with its test vote | no | a vote from a real site |
 | ajQueue | yes, ajQueue 2.9.1 | no | server groups, priorities |
 | SayanVanish | yes, SayanVanish 1.7.2, hidden from the proxy | no | `/vanish` on a backend server |
-| TAB | yes, TAB 6.3.0, its header | no | scoreboard, name tags |
+| TAB | yes, TAB 6.3.0: its header, and its scoreboard beside a sidebar (Velocity 4.4.1) | no | name tags |
 
 A script starts a real Velocity proxy with the other plugin and checks what VelocityConduit reads from it. If you try one
 on your server, tell us with the [I tried an integration](https://github.com/AnyaChann/VelocityConduit/issues/new?template=field_test.md)
@@ -215,6 +215,11 @@ database (its `database.yml`). Switch it off with `integrations.vanish: off`.
 With TAB on the proxy, its texts can show VelocityConduit's placeholders, with `velocityconduit_` in front:
 `%velocityconduit_player_name%`, `%velocityconduit_var:coins%`, `%velocityconduit_proxy_server_status:survival%`. They are
 asked again every second and arrive as plain text. If you use MiniPlaceholders you have them in TAB already.
+
+TAB's scoreboard and a [sidebar](menus#a-sidebar) of yours share one place on the screen. Yours is shown while it is there,
+and TAB's comes back when it goes. Over and under the list of players it is the other way round: TAB writes its header and
+footer again and again, so those of the action [tablist](action-types#tablist) are gone at once. Write them in TAB, or switch
+its own off (`header-footer`).
 
 ## Plugins that add to the vocabulary
 

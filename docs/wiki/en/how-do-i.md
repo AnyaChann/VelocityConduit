@@ -8,6 +8,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Lobby command](preset:lobby) makes `/lobby`. Name one lobby, or several with a comma between them, and choose which one comes first: the one with the fewest players, the first that answers, or any of them. A lobby that does not take the player is passed over. **Further:** give it a second name such as `hub` under **Aliases**.
 
+### Open a menu with your servers
+
+[Server menu](preset:server-menu) makes `/servers`: a chest with an item for each server and the number of players in it. **Further:** add an item for every other server; see [Menus](menus#a-menu).
+
 ### Keep players online when a server stops
 
 [When a server stops](preset:server-stops) moves its players to another server instead of disconnecting them, and tells them why. A kick or a ban is left alone. **Further:** to do this for some servers only, add the condition [server](conditions#server) with their names; see also [the event](trigger-events#server-stopped).
@@ -62,6 +66,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [VIP thank-you](preset:vip-thanks) looks at a permission, [Vote thank-you](preset:vote-thanks) needs NuVotifier and [Rank-up message](preset:rank-up) needs LuckPerms. **Further:** add another action, such as a [sound](action-types#sound).
 
+### Hand new players a book
+
+[Guide book](preset:guide-book) opens by itself for who is new, and with `/guide` for everybody. **Further:** a line with only `---` begins another page; see [Books](menus#a-book).
+
 ### Say something to Bedrock players only
 
 [Tip for Bedrock players](preset:bedrock-tip) sends a message only they get. **Further:** the same condition fits any other trigger.
@@ -71,6 +79,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 ### Repeat a message every few minutes
 
 [Repeating announcement](preset:announcement) goes to the whole network while enough players are online, and [Reminder on one server](preset:server-reminder) to one server. **Further:** to take turns between several messages, start one of several triggers with [run_random](action-types#run-random).
+
+### Keep lines at the right side of the screen
+
+[Sidebar for the network](preset:network-sidebar) shows the server, the players and the ping, and stays when somebody changes servers. **Further:** another sidebar for one server, or none there; see [Sidebars](menus#a-sidebar).
 
 ### Say something in big letters
 
@@ -144,9 +156,17 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Call the staff](preset:call-staff) makes `/helpme`: staff read the reason, hear a bell, and `logs/helpme.log` keeps it. **Further:** add a [link](action-types#message) staff can click to go to that server.
 
+### Let players report something with a form
+
+[Report form](preset:report-form) makes `/report`: a window with two fields. Staff read it at once, and `logs/reports.log` keeps it. **Further:** add a choice or a switch; see [Dialogs](menus#a-dialog).
+
 ### Let players write to each other across servers
 
 [Private message](preset:private-message) works on any server of the network, and `/r` answers the last one. **Further:** a **Cooldown** slows down spam.
+
+### Move those who are away from the keyboard
+
+[Away from the keyboard](preset:away) takes who has done nothing for ten minutes to another server, and tells them when they are back. **Further:** put a [kick](action-types#kick) in place of the move, or only a message; see [Away and back](menus#away-and-back).
 
 ### Ask where a player is
 

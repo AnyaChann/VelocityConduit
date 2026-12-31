@@ -217,6 +217,7 @@ public final class TriggerEditor {
          case "words" -> this.setWords(stringValues(value, key));
          case "channel" -> this.setChannel(requireString(value, key));
          case "cookie" -> this.setCookie(requireString(value, key));
+         case "after" -> this.setAfter(requireString(value, key));
          case "once" -> {
             if (!(value instanceof Boolean enabled)) {
                throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.onceBoolean"));
@@ -449,6 +450,16 @@ public final class TriggerEditor {
    public EditorBrowser.Operation setChannel(String channel) {
       this.requireField(TriggerSchema.Field.CHANNEL);
       return this.apply(EditOp.set(this.route("channel"), channel == null ? null : channel.trim()));
+   }
+
+   /** M43f: empty takes it out, so that the usual time counts. */
+   public EditorBrowser.Operation setAfter(String duration) {
+      this.requireField(TriggerSchema.Field.AFTER);
+      boolean none = duration == null || duration.isBlank();
+      if (!none) {
+         this.requireDuration(duration, "after");
+      }
+      return this.apply(none ? EditOp.remove(this.route("after")) : EditOp.set(this.route("after"), duration.trim()));
    }
 
    public EditorBrowser.Operation setCookie(String cookie) {

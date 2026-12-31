@@ -12,13 +12,8 @@ function flowStore() {
   return state.flow;
 }
 
-// Opens the fold around a target, scrolls it to the middle of the view and flashes it once. A slot key first switches
-// the action list tab, so a branch step lands on the list it describes.
-function flowJump(selector, slotKey) {
-  if (slotKey) {
-    var tab = document.getElementById("action-slot-tab-" + slotKey);
-    if (tab && !tab.classList.contains("active")) tab.click();
-  }
+// Opens the fold around a target, scrolls it to the middle of the view and flashes it once.
+function flowJump(selector) {
   var target = document.querySelector(selector);
   if (!target) return;
   revealDetailNode(target);
@@ -123,7 +118,7 @@ function stageFill(root, info) {
 }
 
 // The ordered actions of a list as small numbered chips joined by arrows; more than six fold into a "+n more" chip.
-function flowActionChips(items, slotKey) {
+function flowActionChips(items) {
   var list = el("ol", { class: "flow-chips", "aria-label": t("ui.flowActionChips.actionsOrder") });
   var shown = items.slice(0, 6);
   shown.forEach(function (item, i) {
@@ -133,12 +128,12 @@ function flowActionChips(items, slotKey) {
       el("span", { class: "flow-chip-icon is-drawn", "aria-hidden": "true" }, [actIcon(actTypeIcon(item.type))]),
       el("span", { class: "flow-chip-text", text: flowShort((item.type === "animation" ? animText(item.fields) : (item.parts || []).length ? "" : item.line) || actionTypeWords(item.type), 26) })
     ]);
-    chip.addEventListener("click", function () { flowJump("#action-block-" + (index + 1), slotKey); });
+    chip.addEventListener("click", function () { flowJump("#action-block-" + (index + 1)); });
     list.appendChild(el("li", {}, [chip]));
   });
   if (items.length > shown.length) {
     var more = el("button", { type: "button", class: "flow-chip flow-more", text: t("ui.flowActionChips.more", { shown: (items.length - shown.length) }) });
-    more.addEventListener("click", function () { flowJump("#action-editor", slotKey); });
+    more.addEventListener("click", function () { flowJump("#action-editor"); });
     list.appendChild(el("li", {}, [more]));
   }
   return list;
@@ -151,7 +146,7 @@ function flowFieldText(spec, value) {
   return words && spec.kind === "condition-tree" ? t("ui.flow.onlyIf", { checks: tn("ui.flow.conditionsMet", Array.isArray(value) ? value.length : 1) }) : words;
 }
 
-// The editable list of the primary action slot, with the handler lists below it as branches.
+// What it does, and how much follows when that fails.
 function flowRunStep(d, slots) {
   var store = flowStore();
   var primary = slots[0] || { key: "actions", label: t("ui.flowRunStep.actions") };
@@ -171,30 +166,11 @@ function flowRunStep(d, slots) {
     step.state = "warn";
   } else {
     step.title = t("ui.flow.inOrder", { count: tn("ui.count.action", items.length) });
-    step.extras = flowActionChips(items, primary.key);
+    step.extras = flowActionChips(items);
     step.state = "set";
   }
-  var branches = slots.slice(1).filter(function (slot) { return !partIsAway(slot.key); });
-  if (branches.length) {
-    var list = el("ul", { class: "flow-branches" });
-    branches.forEach(function (slot) {
-      var own = store.actions[slot.key];
-      var count = own ? own.length : (Array.isArray(triggerFieldValue(d.trigger, slot.key)) ? triggerFieldValue(d.trigger, slot.key).length : 0);
-      var help = tx(String(slot.help || "")).replace(/^optional:\s*/i, "");
-      var button = el("button", {
-        type: "button", class: "flow-branch" + (count ? " is-set" : ""), title: help,
-        "aria-label": t(help ? "ui.flow.branchAriaHelp" : "ui.flow.branchAria", { label: tx(slot.label), count: count ? tn("ui.count.action", count) : t("ui.flow.noneLower"), help: help })
-      }, [
-        el("span", { class: "flow-branch-icon", "aria-hidden": "true" }),
-        el("span", { class: "flow-branch-label", text: tx(slot.label) }),
-        el("span", { class: "flow-branch-count", text: (count ? tn("ui.count.action", count) : t("ui.flowRunStep.none")) }),
-        help ? el("span", { class: "flow-branch-help", text: capitalFirst(help) }) : null
-      ]);
-      button.addEventListener("click", function () { flowJump("#action-editor", slot.key); });
-      list.appendChild(el("li", {}, [button]));
-    });
-    step.extras = step.extras ? el("div", {}, [step.extras, list]) : list;
-  }
+  var after = slots.slice(1).filter(function (slot) { return (store.actions[slot.key] || []).length; }).map(function (slot) { return tx(slot.label) + ": " + tn("ui.count.action", store.actions[slot.key].length); });
+  if (after.length) step.detail = [step.detail].concat(after).filter(Boolean).join(" · ");
   return step;
 }
 

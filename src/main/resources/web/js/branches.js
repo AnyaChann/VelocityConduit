@@ -5,7 +5,7 @@
 // quiet words in its form, a row once they say something, and a word at the end of its row.
 // A list inside an action has a place like any other: its slot names the way to it, counted from 1 ("actions.2.branches.1.actions").
 
-var SLOT_TURN = /\.(\d+)\.((?:branches\.\d+\.)?[a-z_-]+)/g;
+var SLOT_TURN = /\.(\d+)\.((?:(?:branches|items|parts)\.\d+\.)?[a-z_-]+)/g; // items of a menu and parts of a dialog can have actions, too
 function slotOuter(slot) { return slot.split(".")[0]; }
 function slotTurns(slot) { // the way down: [{ index, path }]
   var turns = [], match;
@@ -20,7 +20,7 @@ function branchId(place, index, path) { return placeId(innerPlace(place, index, 
 
 // Whether what stands there runs for no player. Below "for_each" there always is one
 function placeAlone(place) {
-  if (place.player || !animAlone()) return false;
+  if (place.player || tree.local || !animAlone()) return false;
   var list = itemsAt({ part: place.part, slot: slotOuter(place.slot) });
   return !slotTurns(place.slot).some(function (turn) {
     var item = list[turn.index], part = partOf(item, turn.path);
@@ -28,7 +28,7 @@ function placeAlone(place) {
     return item && item.type === "for_each";
   });
 }
-function placeTypes(place) { return (animAlone() && !placeAlone(place) && tree.alist.typesInside) || tree.alist.types || []; }
+function placeTypes(place) { var list = listAt(place); return (animAlone() && !placeAlone(place) && list.typesInside) || list.types || []; }
 
 // ---- conditions in words
 var offeredConditions = null; // what a preset came with: it is read while no definition is open
@@ -95,6 +95,7 @@ function whomControl(id, value, choices, named) {
 
 // ---- what a row says of an action that is not a text of its own
 function rowSays(item, place) {
+  if (isScreen(item.type)) return screenSays(item);
   var f = item.fields || {}, own = item.conditions || {}, words = [];
   if (item.type === "choose") return t("ui.branch.says.choose"); // ids: looks only
   if (item.type === "random") return t("ui.branch.says.random", { count: item.parts.length });
@@ -128,7 +129,8 @@ function actChips(item, place, open) {
 }
 
 // ---- the branches of an action
-function branchKind(one) { return one.number ? (one.conditions === undefined ? "weight" : "if") : one.key; }
+function isPiece(one) { return one.number > 0 && one.key !== "branches"; } // an item of a menu, or a button of a dialog
+function branchKind(one) { return isPiece(one) ? "piece" : one.number ? (one.conditions === undefined ? "weight" : "if") : one.key; }
 function branchShare(item, one) {
   function weight(part) { return part.number ? Math.max(0, Number(part.weight || 1)) || 0 : 0; }
   var all = item.parts.reduce(function (sum, part) { return sum + weight(part); }, 0);
@@ -140,7 +142,8 @@ function branchHead(item, one, place) {
   var kind = branchKind(one);
   if (kind === "if") return { key: t("ui.branch.if"), says: conditionSays(one.conditions, place, true), empty: Array.isArray(one.conditions) && one.conditions.length ? t("ui.way.conditions") : t("ui.branch.which") };
   if (kind === "weight") return { says: shareWords(branchShare(item, one)) };
-  return { key: t(kind === "else" ? "ui.branch.else" : kind === "otherwise" ? "ui.branch.late" : item.type === "for_each" ? "ui.branch.eachPlayer" : "ui.branch.each") };
+  if (kind === "piece") return { key: t("ui.menu.clicked"), says: screenPieceName(item, one) };
+  return { key: t(kind === "on_close" ? "ui.menu.closed" : kind === "else" ? "ui.branch.else" : kind === "otherwise" ? "ui.branch.late" : item.type === "for_each" ? "ui.branch.eachPlayer" : "ui.branch.each") };
 }
 function branchWords(item, one, place) {
   var head = branchHead(item, one, place), nodes = [];
@@ -158,7 +161,7 @@ function shownInside(place, index, path) { return !!tree.shown[place.part + "|" 
 // What hangs below an action that has lists of its own, or null
 function actWays(item, index, place) {
   if (!(item.parts || []).length) return null;
-  var many = item.parts.filter(function (one) { return one.number; }).length, late = item.type === "wait_for" && !!(item.fields || {}).within; // ids: looks only
+  var many = item.parts.filter(function (one) { return one.number && !isPiece(one); }).length, late = item.type === "wait_for" && !!(item.fields || {}).within; // ids: looks only
   var nodes = item.parts.map(function (one) {
     return one.there || one.number || one.key === "actions" || shownInside(place, index, one.path) ? actWay(item, index, place, one, many) : null;
   }).filter(Boolean), links = [];
@@ -168,7 +171,7 @@ function actWays(item, index, place) {
   }));
   item.parts.forEach(function (one) {
     if (one.there || one.number || one.key === "actions" || shownInside(place, index, one.path) || one.key === "otherwise" && !late) return;
-    links.push(wayAdd(t(one.key === "else" ? "ui.branch.else" : "ui.branch.late"), function () {
+    links.push(wayAdd(t(one.key === "on_close" ? "ui.menu.closed" : one.key === "else" ? "ui.branch.else" : "ui.branch.late"), function () {
       var inner = innerPlace(place, index, one.path);
       tree.shown[inner.part + "|" + inner.slot] = true;
       tree.opening = function () { openAdd(inner); };
@@ -181,6 +184,10 @@ function actWays(item, index, place) {
 
 function actWay(item, index, place, one, many) {
   var inner = innerPlace(place, index, one.path), items = one.items || [], head = branchHead(item, one, place), name = [head.key, head.says || head.empty].filter(Boolean).join(" "), at = one.number - 1;
+  if (isPiece(one)) return wayNode({ // it is made with the rest of the window; what it does can be changed here, too
+    id: branchId(place, index, one.path), words: branchWords(item, one, place), label: t("ui.way.edit", { line: name }), inside: items, body: actList(inner), shut: true,
+    open: function () { openMaker(item.type, itemsAt(place), index, place, one.number); }
+  });
   function run(change, delta) { mutate({ op: "branch", part: place.part, slot: place.slot, index: index, change: change, branch: at, delta: delta }); }
   function away() {
     if (one.number) run("remove");
@@ -231,16 +238,16 @@ function saveBranch(at, values) {
   var name = state.detail.name, kind = state.kind, detailSeq = state.detailSeq, mine = tree, place = at.place;
   function isCurrent() { return tree === mine && detailSeq === state.detailSeq && treeHere(); }
   mine.saving = mine.saving.then(function () {
-    return api("/api/" + kind + "/" + encodeURIComponent(name) + "/actions", { method: "POST", body: Object.assign({ op: "branch", slot: at.place.slot, index: at.index, change: "set", branch: at.branch, values: values }, at.place.part ? { part: at.place.part } : {}) });
+    return treePost(Object.assign({ op: "branch", slot: at.place.slot, index: at.index, change: "set", branch: at.branch, values: values }, at.place.part ? { part: at.place.part } : {}));
   }).then(function (resp) {
+    if (mine.local) {
+      if (tree === mine) { looseTake(resp); branchSaid(at); } else { mine.local.list = resp.list; mine.local.changed(resp.list); }
+      return;
+    }
     state.draft = resp.draft;
     if (isCurrent()) {
       takeLists(resp, at.place);
-      var item = itemsAt(at.place)[at.index];
-      (item ? item.parts : []).forEach(function (one) {
-        var node = one.number && document.getElementById(branchId(at.place, at.index, one.path)), words = node && node.querySelector(":scope > .way-head > .way-open");
-        if (words) words.replaceChildren.apply(words, branchWords(item, one, at.place));
-      });
+      branchSaid(at);
       drawBranches();
       drawActionPreview();
       renderFlow();
@@ -251,11 +258,20 @@ function saveBranch(at, values) {
   }).catch(function (error) { if (isCurrent()) formError(error, { definition: name, area: "Action form", place: place, actionIndex: at.index + 1 }); else if (error && error.status === 401) fail(error); });
   return mine.saving;
 }
+function branchSaid(at) {
+  var item = itemsAt(at.place)[at.index];
+  (item ? item.parts : []).forEach(function (one) {
+    var node = one.number && document.getElementById(branchId(at.place, at.index, one.path)), words = node && node.querySelector(":scope > .way-head > .way-open");
+    if (words) words.replaceChildren.apply(words, branchWords(item, one, at.place));
+  });
+}
 // The lists of the definition as a change left them
 function takeLists(resp, place) {
   if (resp.parts) tree.parts = resp.parts;
   var outer = slotOuter(place.slot);
-  if (resp.actions && (state.kind !== "commands" ? outer === currentActionSlot() : !place.part && outer === "actions")) tree.alist = resp.actions;
+  if (!resp.actions || place.part) return;
+  if (outer === "actions") tree.alist = resp.actions;
+  else if (tree.handlers) tree.handlers[outer] = resp.actions;
 }
 
 // ---- after a change the numbers are others: where what is open stands now. An address is the slot of a list, with the number of a
@@ -290,7 +306,7 @@ function renumberTree(body, place) {
 
 // ---- in the form of an action: what it is set to besides its texts. Conditions, for whom, whether the next one waits
 function isMoreSpec(spec) { return !!spec.common || spec.kind === "CONDITION_TREE" || isActionLists(spec); }
-function isActionLists(spec) { return spec.kind === "ACTIONS" || spec.kind === "BRANCHES"; }
+function isActionLists(spec) { return spec.kind === "ACTIONS" || spec.kind === "BRANCHES" || spec.kind === "PIECES"; }
 var MORE_LOOKS = { to: ["users", "ui.whom.title"], "if": ["filter", "ui.branch.onlyIf"], wait: ["clock", "ui.fieldName.wait"], "while": ["filter", "ui.branch.while"] }; // ids: looks only
 function moreLabel(spec) { return MORE_LOOKS[spec.key] ? t(MORE_LOOKS[spec.key][1]) : fieldLabel(spec); }
 
@@ -330,7 +346,7 @@ function actMore(specs, stored, place) {
       } else if (spec.suggest === "recipients") {
         control = el("div", { class: "field-control" }, [whomControl(id, values[spec.key], alone ? ["everyone"] : (spec.options || []).map(function (option) { return option.value; }), needs(spec) ? null : takeAway(spec))]);
       } else {
-        control = el("div", { class: "field-control act-plain" }, [createFieldControl(spec, { id: id, type: "text", placeholder: fieldPlaceholder(spec) }, values[spec.key]), needs(spec) ? null : takeAway(spec), fieldHint(spec)]);
+        control = el("div", { class: "field-control act-plain" }, withTextTools(spec, createFieldControl(spec, { id: id, type: "text", placeholder: fieldPlaceholder(spec) }, values[spec.key]), function () { return textPlaceHere(formState.place); }).concat(needs(spec) ? null : takeAway(spec), fieldHint(spec)));
       }
       rows.appendChild(el(tall(spec) ? "span" : "label", { class: (tall(spec) ? "act-if-label" : "") + (spec.required ? " required" : ""), for: tall(spec) ? null : spec.suggest === "recipients" ? id + "-who-control" : id, title: spec.key, text: moreLabel(spec) }));
       rows.appendChild(control);

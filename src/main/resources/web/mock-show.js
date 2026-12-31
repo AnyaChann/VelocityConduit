@@ -14,7 +14,7 @@ var vm = require("vm");
 var page = vm.createContext({ mcColourOf: function () { return ""; } });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "js", "animation.js"), "utf8"), page);
 
-var VISIBLE = ["title", "message", "broadcast", "actionbar", "bossbar", "sound", "clear_title", "clear_chat", "clear_bossbar", "stop_sound", "animation"];
+var VISIBLE = ["title", "message", "broadcast", "actionbar", "bossbar", "sound", "clear_title", "clear_chat", "clear_bossbar", "stop_sound", "animation", "menu", "close_menu", "dialog", "book", "sidebar", "clear_sidebar"];
 var UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
 var MAX_WAIT = 5000, MAX_SHOWN = 10000; // ShowPlan.java
 
@@ -94,6 +94,8 @@ module.exports = function (mock) {
         steps.push({ type: action.type, everyone: action.type === "broadcast" || (moves && (page.animWord(fields.to) || (mock.proxyWide(entry) ? "everyone" : "player")) !== "player"),
           wait: 0, shown: Math.min(takes, MAX_SHOWN), joins: moves && groups[at + 1] === groups[at], really: takes > MAX_SHOWN ? takes : null, fields: fields });
         if (known) steps[steps.length - 1].values = known;
+        if (action.pieces) steps[steps.length - 1].pieces = mock.pieces(action);
+        Object.keys(action.pieces || {}).forEach(function (key) { var pressed = action.pieces[key].filter(function (one) { return one && one.actions; }).length; if (pressed) left.push({ type: action.type, line: "", branches: pressed, pressed: true }); });
       } else left.push({ type: action.type, line: mock.line(action) });
     }); })(actions, "", null);
     (played.then || []).forEach(function (target) { left.push({ type: "run_trigger", line: target }); });

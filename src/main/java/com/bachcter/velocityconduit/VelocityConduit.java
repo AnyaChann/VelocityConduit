@@ -70,7 +70,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.15.0";
+   public static final String VERSION = "1.16.0";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -263,6 +263,9 @@ public class VelocityConduit {
          Usefuls.log(Messages.server("log.trigger.eventUnavailable", "events", "brand_received"));
       }
 
+      // M43f
+      this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ScreensListener());
+
       // M43e
       this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ComingInListener(this.triggerManager));
       try {
@@ -448,6 +451,8 @@ public class VelocityConduit {
       // Drives the interval, schedule and conditions_met triggers: one look a second. The live trigger set is read each time, so a
       // reload needs no rescheduling; with no such trigger a look does nothing.
       this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.look(this.proxy.getAllPlayers())).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
+      this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.away(this.proxy.getAllPlayers(), com.bachcter.velocityconduit.game.Screens.all()::idleMillis))
+         .delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
       // M17i: proxy_start, now that the triggers are loaded (the plugin starts inside the proxy's own start event)
       this.triggerManager.proxyEvent(com.bachcter.velocityconduit.triggers.TriggerType.PROXY_START, this.proxy.getPlayerCount(), java.util.Map.of());
       // Discards idle editor drafts. The sweep is thread-safe with command callbacks and disconnects, and any
@@ -745,6 +750,8 @@ public class VelocityConduit {
       }
 
       com.bachcter.velocityconduit.animation.Animations.all().stop();
+      com.bachcter.velocityconduit.actions.LiveScreens.all().stop();
+      com.bachcter.velocityconduit.game.Screens.all().stop();
       if (this.integrations != null) {
          this.integrations.stop();
       }

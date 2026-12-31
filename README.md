@@ -4,13 +4,13 @@
 
 **Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-**Current version:** `1.15.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.16.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 46 events, 34 conditions and 37 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 48 events, 38 conditions and 43 actions to combine.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-trigger-light.png">
@@ -40,6 +40,20 @@
   <img src="docs/images/weditor-animation.png" alt="The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and the settings of the chosen one beside it">
 </picture>
 
+**5. It puts things of its own on the screen.** A chest with items to click, a window with fields to fill in, a book, lines at the right side that stay up to date. They work on every server of your network, for games from 1.8 on (windows from 1.21.6 on), and nothing has to be installed there. You build them on a picture of the game's screen, and try a click before any player does.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-menu-light.png">
+  <img src="docs/images/weditor-menu.png" alt="The creator of menus: a chest in the game with the rules, a lobby and a survival server to click, the text over one of them with the players who are there now, and beside it the name and the lines of that item">
+</picture>
+
+**6. Its conditions are a circuit you can read.** The line runs through each of them, into gates such as AND and OR, and on to the actions. One press shows whether it would run for a player, and where it stops.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/weditor-conditions-light.png">
+  <img src="docs/images/weditor-conditions.png" alt="Only when, drawn as a circuit: the line of the page runs through three conditions, two of them into an OR gate, the one that is turned round past it, all of them into an AND gate, and from there back to the actions. It was tried with a player who is online: the way that is true for them is green">
+</picture>
+
 ## Is it for you?
 
 **Yes, if** you run several servers behind Velocity and want more than one or two of these things without writing Java.
@@ -53,7 +67,7 @@
 
 1. Download `velocity-conduit-<version>.jar` from the [Releases page](https://github.com/AnyaChann/VelocityConduit/releases) into the proxy's `plugins/` folder, and restart the proxy. A `.sha256` file next to it lets you check the download.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 42 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 47 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 You need **Velocity 3.3.0 or newer** (3.4.0 or newer recommended). The plugin runs on Java 17 or newer; Velocity itself needs Java 21 from 3.5 and Java 25 from 4.0. On 3.3.0 a few things are missing: sounds stay silent, `proxy_shutdown` and `transferred` triggers do not run, `server_command` reaches no server, and no command can be stopped, neither by a command trigger nor by `block`, because Velocity does not say whether the command is signed.
@@ -250,7 +264,7 @@ Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.15.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.16.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (stable since 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,

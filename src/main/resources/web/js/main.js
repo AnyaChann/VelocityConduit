@@ -229,7 +229,7 @@ function bind() {
   setupBackToTop();
   watchScale();
   window.addEventListener("beforeunload", function (e) {
-    if (hasUnsavedInput() || (animMaker && animMaker.changed())) { e.preventDefault(); e.returnValue = ""; }
+    if (hasUnsavedInput() || (animMaker && animMaker.changed()) || screenMakers.some(function (one) { return one.changed(); })) { e.preventDefault(); e.returnValue = ""; }
   });
   if (navigator.onLine === false) net(false);
 }

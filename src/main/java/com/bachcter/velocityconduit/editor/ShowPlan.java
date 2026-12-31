@@ -70,10 +70,11 @@ public final class ShowPlan {
     * @param fields what is written there, for a page that draws it; empty for a wait
     * @param others M43d: whether others get it, or get it too, in a real run
     * @param values M43d: what only this step knows: the turn of the repeat it stands in
+    * @param pieces M43f: the items of a menu and the parts of a dialog, as they are written
     */
-   public record Step(String type, VisibleAction action, long millis, Map<String, String> fields, boolean others, Map<String, String> values) {
+   public record Step(String type, VisibleAction action, long millis, Map<String, String> fields, boolean others, Map<String, String> values, Map<String, Object> pieces) {
       public Step(String type, VisibleAction action, long millis, Map<String, String> fields) {
-         this(type, action, millis, fields, false, Map.of());
+         this(type, action, millis, fields, false, Map.of(), Map.of());
       }
 
       public boolean isWait() {
@@ -106,15 +107,23 @@ public final class ShowPlan {
    }
 
    /** One entry of a list as the editor shows it: the line that names it, and its fields as text. */
-   public record Written(String line, Map<String, String> fields) {
+   public record Written(String line, Map<String, String> fields, Map<String, Object> pieces) {
+      public Written(String line, Map<String, String> fields) {
+         this(line, fields, Map.of());
+      }
    }
 
    /**
     * Something that is not played: its action type and, when there is one, the line that names it.
     *
     * @param branches M43d: of an action with several lists, how many of them are not played; else 0
+    * @param pressed  M43f: whether those lists are what a click in a menu or a dialog would do; it is shown, they are not
     */
-   public record LeftOut(String type, String line, int branches) {
+   public record LeftOut(String type, String line, int branches, boolean pressed) {
+      public LeftOut(String type, String line, int branches) {
+         this(type, line, branches, false);
+      }
+
       public LeftOut(String type, String line) {
          this(type, line, 0);
       }
@@ -419,16 +428,22 @@ public final class ShowPlan {
             Map<String, Object> entry = index < entries.size() ? entries.get(index) : null;
             if (step.isDelay()) {
                this.steps.add(new Step("delay", null, step.delayMillis(), Map.of()));
-            } else if (step.action() instanceof FlowAction flow) {
+            } else if (step.action() instanceof FlowAction flow && !flow.runsWhenPressed()) {
                End end = this.flow(flow, entry == null ? Map.of() : entry, at + (index + 1), others, values);
                if (end != End.THROUGH) {
                   return end;
                }
             } else {
                Written shown = entry != null ? this.written.apply(entry) : new Written(step.action() instanceof RunTriggerAction call ? call.target() : "", Map.of());
-               this.one(step.action(), shown.line(), shown.fields(), others || step.to() != null, values);
+               this.one(step.action(), shown, others || step.to() != null, values);
                if (entry != null && step.action() instanceof VisibleAction) {
                   this.texts.append(entry.values()).append('\n');
+               }
+               if (step.action() instanceof FlowAction flow && !flow.parts().isEmpty()) {
+                  LeftOut clicks = new LeftOut(ActionNames.typeOf(flow), "", flow.parts().size(), true);
+                  if (!this.leftOut.contains(clicks)) {
+                     this.leftOut.add(clicks);
+                  }
                }
             }
          }
@@ -507,7 +522,7 @@ public final class ShowPlan {
          int one = asked == null || asked < 0 || asked >= parts.size() ? usual : asked;
          if (parts.size() > 1) {
             this.choices.putIfAbsent(at, new Choice(at, ActionNames.typeOf(action), one, parts.stream().map(part -> {
-               Map<String, Object> written = part.number() > 0 ? ActionLists.branch(entry, part.number()) : Map.of();
+               Map<String, Object> written = part.number() > 0 ? ActionLists.branch(entry, part.key(), part.number()) : Map.of();
                return new Branch(part.key(), written.get("if"), action instanceof RandomAction random ? String.valueOf(random.branches().get(part.number() - 1).weight()) : null);
             }).toList()));
          }
@@ -515,15 +530,15 @@ public final class ShowPlan {
       }
 
       private void one(Action action, String line, Map<String, String> fields) {
-         this.one(action, line, fields, false, Map.of());
+         this.one(action, new Written(line, fields), false, Map.of());
       }
 
-      private void one(Action action, String line, Map<String, String> fields, boolean others, Map<String, String> values) {
+      private void one(Action action, Written written, boolean others, Map<String, String> values) {
          String type = ActionNames.typeOf(action);
          if (action instanceof VisibleAction visible) {
-            this.steps.add(new Step(type, visible, visible.shownMillis(), fields, others, values));
+            this.steps.add(new Step(type, visible, visible.shownMillis(), written.fields(), others, values, written.pieces()));
          } else {
-            LeftOut left = new LeftOut(type, line == null ? "" : line);
+            LeftOut left = new LeftOut(type, written.line() == null ? "" : written.line());
             if (values.isEmpty() || !this.leftOut.contains(left)) { // every turn of a repeat leaves it out again
                this.leftOut.add(left);
             }

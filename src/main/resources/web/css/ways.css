@@ -3,8 +3,8 @@
 .act-i { flex: none; width: var(--icon); height: var(--icon); }
 
 /* ---- the tree. Only the row under the pointer answers to it, not the rows that it stands in */
-.detail .stages :is(#action-editor, #nested-subcommands) .act-tree .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands) .act-tree .blocks > li.block.card:not(.editing):hover { background: none; z-index: auto; }
-.detail .stages :is(#action-editor, #nested-subcommands) .act-tree .block:not(.editing) > .card-head:hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
+.detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .act-tree .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .act-tree .blocks > li.block.card:not(.editing):hover { background: none; z-index: auto; }
+.detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .act-tree .block:not(.editing) > .card-head:hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
 .detail .act-tree .card-head .block-controls { opacity: 0; }
 .detail .act-tree .card-head:is(:hover, :focus-within) > .block-controls, .detail .act-tree .editing > .card-head > .block-controls { opacity: 1; }
 @media (hover: none) {
@@ -96,12 +96,12 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 
 /* what a branch does */
 .way-body { margin-left: calc(var(--half) + 18px); }
-.detail .stages :is(#action-editor, #nested-subcommands) .way-body .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands) .way-body .blocks > li.block.card:last-child { border: 0; border-image: none; }
+.detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .way-body .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .way-body .blocks > li.block.card:last-child { border: 0; border-image: none; }
 .detail .act-tree .way-body .block.card > .card-head { min-height: 38px; padding: 0; border-radius: var(--radius-sm); }
-.stages :is(#action-editor, #nested-subcommands) .way-body .blocks > .block > .card-head > .step { display: none; }
+.stages :is(#action-editor, #nested-subcommands, .loose-tree) .way-body .blocks > .block > .card-head > .step { display: none; }
 .act-tree .way-body .block-open { min-height: 34px; margin-left: 0; padding-left: 0; }
 .act-tree .way-body .block-type { font-weight: 500; }
-.detail .stages :is(#action-editor, #nested-subcommands) .way-body .block:not(.editing) > .card-head:hover { background: var(--panel-2); box-shadow: -7px 0 0 var(--panel-2); }
+.detail .stages :is(#action-editor, #nested-subcommands, .loose-tree) .way-body .block:not(.editing) > .card-head:hover { background: var(--panel-2); box-shadow: -7px 0 0 var(--panel-2); }
 
 .act-tree .way-body .block.editing > .card-head .block-icon { color: var(--accent-fg); }
 /* a search or a form that is open in it keeps to the same two columns: the icon, and the words */
@@ -151,17 +151,9 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .way-weight > label { color: var(--muted); font-size: 13px; font-weight: 500; }
 .way-weight > input { width: 90px; }
 /* the conditions of a branch or an action: the head of it says them in words, so here they are only what can be changed, without frames */
-.is-inner > :is(.trigger-condition-summary, .trigger-condition-test) { display: none; }
-.trigger-condition-editor.is-inner { gap: 4px; }
-.is-inner > .trigger-condition-list.is-root:not(.nested) > .trigger-condition-node, .is-inner > .trigger-condition-list.is-root:not(.nested) > .trigger-condition-node:hover { padding: 3px 0; border: 0; background: none; }
-.is-inner > .is-root > .trigger-condition-node > .trigger-condition-join.is-first { visibility: hidden; }
-.is-inner > .is-root > .trigger-condition-node:only-child { grid-template-columns: minmax(0, 1fr); }
-.is-inner > .is-root > .trigger-condition-node:only-child > .trigger-condition-join { display: none; }
-.is-inner > .trigger-condition-actions { margin-left: -6px; }
+.is-inner > :is(.trigger-condition-summary, .gate-out) { display: none; }
+.trigger-condition-editor.is-inner { gap: 2px; }
 .trigger-condition-actions[hidden] { display: none; }
-@container conditions (max-width: 520px) {
-  .is-inner > .is-root > .trigger-condition-node > .trigger-condition-node-head > .trigger-condition-remove { top: -1px; right: 0; }
-}
 
 /* ---- where the next one goes: the plus on the line, and beside it the search or the form */
 .act-add { margin-top: 10px; }
@@ -198,13 +190,22 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .act-add:is(.is-open, .is-form) > .act-plus > .btn-icon { border: 0; background-color: var(--accent); --plus-ink: var(--on-accent); }
 
 /* the search */
-.pick { min-width: 0; padding-bottom: 6px; }
+.pick { min-width: 0; padding-bottom: 6px; container: pick / inline-size; }
 .block.editing > .pick { padding-left: 36px; }
-.pick-head { display: flex; align-items: center; gap: 10px; height: 38px; }
+.pick-head { position: relative; display: flex; align-items: center; gap: 10px; height: 38px; }
 .pick-glass { display: none; color: var(--muted); }
 .pick .pick-input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 auto; height: 38px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; }
 .pick-close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
 .pick-close:hover { color: var(--text); }
+.pick.is-fixed .pick-close { visibility: hidden; }
+/* the line under it, where it does not stand on the one of the page */
+.pick:not(.on-line) > .pick-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--wire-a), var(--wire-b)); transform-origin: 0 50%; }
+.pick.is-new:not(.on-line) > .pick-head::after { animation: pick-run .48s cubic-bezier(.3, .3, .1, 1) both; }
+.pick.is-new .pick-input { animation: pick-words .45s cubic-bezier(.3, .3, .1, 1) both; }
+.pick.is-new .pick-close > svg { animation: pick-cross .32s cubic-bezier(.3, 1.5, .5, 1) .22s both; }
+@keyframes pick-run { from { transform: scaleX(0); } }
+@keyframes pick-words { from { opacity: 0; text-indent: -10px; } }
+@keyframes pick-cross { from { opacity: 0; transform: rotate(-90deg) scale(.4); } }
 .pick-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pick-groups { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 0 6px -10px; }
 .pick-group { min-height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
@@ -212,13 +213,21 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .pick-group.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .pick-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pick-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; max-height: 336px; margin-left: -10px; overflow-y: auto; scrollbar-width: thin; }
+.pick-head + .pick-items { margin-top: 10px; }
+.add-dialog .pick-items { max-height: 232px; }
 .pick-item { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 46px; padding: 4px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .pick-item.is-at { background: var(--panel-2); }
 .pick-icon { display: grid; flex: none; color: var(--muted); }
-.pick-item.is-at .pick-icon { color: var(--accent-fg); }
+.pick-item:is(.is-at, .is-on) .pick-icon { color: var(--accent-fg); }
+.pick-item.is-locked { cursor: default; }
+.pick-item.is-locked :is(.pick-icon, .pick-name) { color: var(--faint); }
+.pick-on { display: grid; flex: none; color: var(--accent-fg); }
+.pick-needs { color: var(--warn-text); }
+@container pick (max-width: 520px) { .pick-items { grid-template-columns: minmax(0, 1fr); } }
 .pick-words { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.35; }
 .pick-name { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .pick-say { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+@container pick (max-width: 360px) { .pick-name { white-space: normal; } } /* a long name is read whole on a small phone */
 .pick-none { margin: 8px 0; color: var(--muted); font-size: 13px; }
 .pick-none:empty { display: none; }
 
@@ -245,7 +254,12 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .act-to > .trigger-condition-suggest { flex: 1 1 100%; }
 .act-if { flex-wrap: nowrap; align-items: start; }
 .act-if > .trigger-condition-editor { flex: 1 1 auto; min-width: 0; }
-.act-plain > :is(.select-control, input) { flex: 1 1 0; min-width: 0; }
+/* on a phone the whole width is for the conditions: what takes them away stands beside their name */
+@container stage-body (max-width: 560px) {
+  .act-if { position: relative; }
+  .act-if > .trigger-condition-editor + .icon-btn { position: absolute; right: 0; bottom: 100%; margin-bottom: -4px; }
+}
+.act-plain > :is(.select-control, input, .fillable) { flex: 1 1 0; min-width: 0; }
 .act-plain > .field-hint { flex: 1 1 100%; margin: 0; }
 .act-if-label { align-self: start; padding-top: 11px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .act-server { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
@@ -293,7 +307,6 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .try-takes { color: var(--ok-fg); font-weight: 600; }
 .try-value b { color: var(--text); font-family: var(--mono); font-weight: 600; }
 .try-said:empty { display: none; }
-.try-game { margin: 4px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--game-bg); color: #ff5555; font-size: 13px; white-space: pre-line; }
 
 @container stage-body (max-width: 560px) {
   /* a row: its number, what it is over what it says, and one menu; for whom and only if stand under them */
@@ -320,7 +333,6 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
   .way-head > .way-open { flex: 1 1 0; }
   .way-head > .act-chips { order: 10; flex: 1 1 100%; max-width: 100%; margin: -4px 0 2px calc(var(--half) + 15px); }
   .act-more-links { margin-left: -8px; }
-  .pick-items { grid-template-columns: minmax(0, 1fr); }
   .way-head > .block-controls { display: none; }
   .way-head > .block-menu { display: block; margin-left: auto; }
   .way-set { margin-left: calc(var(--half) + 21px); }
@@ -343,6 +355,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 
 /* the same tree for somebody who may only look: no line and no buttons, each branch a step further in */
 .timeline .act-chip { cursor: default; }
+@media (max-width: 420px) { span.act-chip > span { white-space: normal; } } /* there is nothing to press, so all of it is read here */
 .timeline .block > .card-head > .block-open { flex: 0 1 auto; }
 .read-way { margin: 6px 0 14px 42px; padding-left: 16px; border-left: 2px solid var(--line); }
 .timeline > .read-way { margin-left: 0; }

@@ -249,9 +249,9 @@ var GameScreen = (function () {
     return glyph(some[Math.floor(Math.random() * some.length)]);
   }
   // letters: [{c, x, color, bold, italic, underline, strike, obf}], x and y in pixels of the game, `size` as the game enlarges titles
-  function write(pen, letters, x, y, size) {
+  function write(pen, letters, x, y, size, flat) { // flat: without the shadow, as in windows and the sidebar
     var shapes = letters.map(function (one) { return one.c === " " ? { dots: [], wide: 4 } : one.obf ? hidden(one.c) : glyph(one.c); });
-    [size, 0].forEach(function (off) {
+    (flat ? [0] : [size, 0]).forEach(function (off) {
       letters.forEach(function (one, at) {
         var colour = one.color || "#ffffff", shape = shapes[at], wide = shape.wide + (one.bold ? 1 : 0), left = x + one.x * size + off;
         pen.fillStyle = off ? shade(colour) : colour;
@@ -326,6 +326,8 @@ var GameScreen = (function () {
       write(pen, one.letters, Math.floor(W / 2) - Math.floor(one.width / 2) * size, top, size);
       pen.globalAlpha = 1;
     }
+    if (scene.side) scene.side(pen); // the lines at the right side lie under everything else
+    if (scene.over) { scene.over(pen); return; } // a window lies over the world (game-windows.js)
     var under = scene.under || {}; // the frame before, faintly, for whoever draws the next one
     function faint(one) { return one ? Object.assign({}, one, { alpha: .3 }) : null; }
     middle(faint(under.actionbar), H - 72, 1); middle(faint(under.title), Math.floor(H / 2) - 40, 4); middle(faint(under.subtitle), Math.floor(H / 2) + 10, 2);

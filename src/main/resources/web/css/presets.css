@@ -83,8 +83,8 @@
 .ps-field .select-control { width: 100%; max-width: none; }
 .ps-field input.ps-short:not([type="checkbox"]) { width: 128px; }
 .ps-slash { position: relative; }
-.ps-slash > span { position: absolute; top: 50%; left: 11px; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
-.ps-slash input:not([type="checkbox"]) { padding-left: 22px; }
+.ps-slash > span { position: absolute; top: 50%; left: 0; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
+.ps-slash input:not([type="checkbox"]) { padding-left: 10px; }
 .ps-switch .switch { min-height: 32px; }
 .confirm-dialog .ps-note { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; line-height: 19px; }
 .confirm-dialog .ps-note.warn { border-color: rgba(var(--warn-rgb), .45); background: rgba(var(--warn-rgb), .10); color: var(--text); }

@@ -55,7 +55,7 @@ public final class EditorBrowser {
    );
    private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
       "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
-      "then", "every", "start", "scope", "at", "days", "dates", "timezone", "words", "channel", "cookie", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external", "while-running"
+      "then", "every", "start", "scope", "at", "days", "dates", "timezone", "words", "channel", "cookie", "after", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external", "while-running"
    );
 
    /**
@@ -183,18 +183,19 @@ public final class EditorBrowser {
     */
    public record ActionRow(
       int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable,
-      List<String> textFields, String line, Map<String, Object> conditions, List<RowPart> parts
+      List<String> textFields, String line, Map<String, Object> conditions, List<RowPart> parts, Map<String, Object> pieces
    ) {
       public ActionRow {
          conditions = conditions == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(conditions));
          parts = parts == null ? List.of() : List.copyOf(parts);
+         pieces = pieces == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(pieces));
          textFields = textFields == null ? List.of() : List.copyOf(textFields);
          line = line == null ? "" : line;
       }
 
       /** M43d: a row without conditions, and no list of actions inside it. */
       public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable, List<String> textFields, String line) {
-         this(index, type, summary, fields, foreignFields, effect, renderable, textFields, line, Map.of(), List.of());
+         this(index, type, summary, fields, foreignFields, effect, renderable, textFields, line, Map.of(), List.of(), Map.of());
       }
 
       /** A row with preview metadata but no player-visible text fields named. */
@@ -211,8 +212,8 @@ public final class EditorBrowser {
    /**
     * M43d: a list of actions inside an action.
     *
-    * @param key        the field it belongs to: branches, else, otherwise or actions
-    * @param number     which branch it is, counted from 1; 0 when it is none
+    * @param key        the field it belongs to: branches, items, parts, else, otherwise, on_close or actions
+    * @param number     which branch, item or part it is, counted from 1; 0 when it is none
     * @param path       where it stands below the action, as {@link ActionPlace} reads it: {@code branches.1.actions}
     * @param conditions what a branch needs to run, as the form for conditions reads it; null when it has none of its own
     * @param weight     how often a branch is drawn; empty when it is not
@@ -683,7 +684,7 @@ public final class EditorBrowser {
       ActionRow row = this.actionRow(0, item);
       Map<String, String> fields = new LinkedHashMap<>(row.fields());
       fields.remove("type");
-      return new ShowPlan.Written(row.line(), fields);
+      return new ShowPlan.Written(row.line(), fields, row.pieces());
    }
 
    /**
@@ -1334,7 +1335,7 @@ public final class EditorBrowser {
       List<String> types = whole.types();
       for (ActionPlace.Turn turn : place.way()) {
          ActionRow row = turn.index() >= 0 && turn.index() < rows.size() ? rows.get(turn.index()) : null;
-         String path = turn.branch() < 0 ? turn.key() : "branches." + (turn.branch() + 1) + "." + turn.key();
+         String path = turn.path();
          RowPart part = row == null ? null : row.parts().stream().filter(one -> one.path().equals(path)).findFirst().orElse(null);
          if (part == null) {
             throw ActionPlace.gone();
@@ -1378,11 +1379,14 @@ public final class EditorBrowser {
       String type = ActionLists.typeOf(item);
       Map<String, String> values = new LinkedHashMap<>();
       Map<String, Object> conditions = new LinkedHashMap<>();
+      Map<String, Object> pieces = new LinkedHashMap<>();
       List<RowPart> parts = new ArrayList<>();
       for (Map.Entry<String, Object> field : item.entrySet()) {
          FieldKind kind = ActionSchema.kindOf(this.registries.actions(), type, field.getKey());
          if (kind == FieldKind.CONDITION_TREE) {
             conditions.put(field.getKey(), webValue(field.getValue()));
+         } else if (kind == FieldKind.PIECES) {
+            pieces.put(field.getKey(), webValue(field.getValue()));
          } else if (kind != FieldKind.ACTIONS && kind != FieldKind.BRANCHES) {
             values.put(field.getKey(), FieldCodec.display(kind, field.getValue()));
          }
@@ -1393,13 +1397,21 @@ public final class EditorBrowser {
       }
       ActionTypeRegistry.Preview preview = this.registries.actions().previewOf(type);
       return new ActionRow(index, type, ActionLists.describe(item, this.registries.actions()), values, ActionLists.foreignKeys(this.registries.actions(), item), preview.effect(), preview.renderable(), this.registries.actions().formattedKeys(type),
-         ActionLists.line(this.registries.actions(), type, values), conditions, parts);
+         ActionLists.line(this.registries.actions(), type, values), conditions, parts, pieces);
    }
 
    /** The lists of actions a field holds. What is no list at all is left to the messages of the check. */
    private void addParts(FieldSpec spec, String type, Object written, List<RowPart> parts) {
       if (spec.kind() == FieldKind.ACTIONS) {
          parts.add(new RowPart(spec.key(), 0, spec.key(), null, "", written != null, this.actionRowsOf(written)));
+      } else if (spec.kind() == FieldKind.PIECES && written instanceof List<?> pieces) {
+         int number = 0;
+         for (Object one : pieces) {
+            number++;
+            if (EditOp.deepCopy(one) instanceof Map<?, ?> piece && piece.get("actions") != null) { // only what can be pressed has any
+               parts.add(new RowPart(spec.key(), number, spec.key() + "." + number + ".actions", null, "", true, this.actionRowsOf(piece.get("actions"))));
+            }
+         }
       } else if (spec.kind() == FieldKind.BRANCHES && written instanceof List<?> branches) {
          int number = 0;
          for (Object one : branches) {
@@ -1597,9 +1609,59 @@ public final class EditorBrowser {
       });
    }
 
+   /** M43f: takes away a whole list that a definition may do without, as what follows a failure. */
+   public Operation clearActions(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> {
+         if (slot.required() || ActionPlace.of(slotKey).isInside()) {
+            throw ActionPlace.gone();
+         }
+         return ActionLists.read(document, route).isEmpty() ? List.of() : List.of(EditOp.remove(route));
+      });
+   }
+
    /** M43d: adds, removes, copies or moves a branch of an action, or sets what it needs to run. */
    public Operation changeBranch(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index, ActionLists.BranchChange change) {
       return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.branch(this.registries.actions(), document, route, index, change)));
+   }
+
+   /** M43f: actions that stand in no definition yet, as they would be written and as the page shows them. */
+   public record Loose(Object written, ActionList list) {
+   }
+
+   /** One change to them: the same edits a list in a file takes. */
+   public interface LooseChange {
+      EditOp on(ActionTypeRegistry registry, YamlDocument document, String route, ActionTypeRegistry.Scope scope);
+   }
+
+   /**
+    * M43f: the actions of an item or a button while its creator is open. They are changed as those of a definition are, but
+    * nothing is kept here: what comes back goes into the draft with the whole menu. Whoever clicks is a player, so whatever a
+    * player can have done is offered, also in a trigger that runs for nobody.
+    *
+    * @param change what to do with the list {@code slot} names, or null to only read them
+    */
+   public Loose looseActions(EditorActor actor, DraftTarget.Kind kind, Object written, String slot, LooseChange change) {
+      this.requireEdit(actor);
+      ActionTypeRegistry.Scope scope = kind == DraftTarget.Kind.COMMAND ? ActionTypeRegistry.Scope.COMMAND : ActionTypeRegistry.Scope.TRIGGER;
+      List<Map<String, Object>> entries = ActionLists.readList(written);
+      if (change != null) {
+         try {
+            YamlDocument document = YamlDocument.create(new java.io.ByteArrayInputStream(new byte[0]));
+            document.set("loose.actions", entries);
+            ActionPlace place = ActionPlace.of(slot);
+            change.on(this.registries.actions(), document, place.on("loose.actions"), place.scope(this.registries.actions(), scope, entries)).apply(document);
+            entries = ActionLists.readList(document.get("loose.actions"));
+         } catch (java.io.IOException impossible) {
+            throw new java.io.UncheckedIOException(impossible); // it reads nothing
+         }
+      }
+
+      List<ActionRow> rows = new ArrayList<>();
+      for (int index = 0; index < entries.size(); index++) {
+         rows.add(this.actionRow(index, entries.get(index)));
+      }
+      List<String> types = ActionSchema.types(this.registries.actions(), scope).stream().filter(type -> !type.equals("motd")).toList();
+      return new Loose(webValue(entries), new ActionList(null, "", "", rows, types, true, "actions", List.of()));
    }
 
    /** Moves one action by {@code delta} (-1 up, +1 down). */

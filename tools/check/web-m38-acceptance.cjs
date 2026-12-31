@@ -86,7 +86,7 @@ async function run(id, port) {
       dialog.querySelectorAll("*").forEach(function (e) {
         var style = getComputedStyle(e), r = e.getBoundingClientRect();
         if (!r.width || style.visibility === "hidden" || e.closest("svg, .offscreen")) return;
-        if (e.scrollWidth > e.clientWidth + 1 && style.display !== "inline" && !e.matches("input, .ps-ask-value")) out.push("cut: " + e.tagName + "." + e.className + " " + e.scrollWidth + ">" + e.clientWidth);
+        if (e.scrollWidth > e.clientWidth + 1 && style.display !== "inline" && !e.matches("input, .ps-ask-value")) out.push("cut: " + e.tagName + "." + e.className + " \"" + e.textContent.slice(0, 40) + "\" in ." + e.parentNode.className + " " + e.scrollWidth + ">" + e.clientWidth);
         if (r.right > box.right + 1 || r.left < box.left - 1) out.push("outside: " + e.tagName + "." + e.className);
       });
       if (/\b(ui|diag|preset)\.[a-z]+\.[A-Za-z.]+/.test(dialog.textContent)) out.push("key shown: " + /\b(ui|diag|preset)\.[a-z]+\.[A-Za-z.]+/.exec(dialog.textContent)[0]);
@@ -392,8 +392,8 @@ async function runFresh(id, port) {
     await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     // as the explorer sorts them: in the order of the file
-    var expected = { commands: ["showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate"],
-      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "rank-greeting", "friday-event", "lucky-evening", "hide-plugins", "our-line", "how-to-join"] };
+    var expected = { commands: ["showcase", "train", "liftoff", "fortune", "chest", "menu", "handbook", "feedback", "panel", "network", "note", "online", "callstaff", "celebrate"],
+      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "rank-greeting", "friday-event", "lucky-evening", "team-call", "fell-asleep", "woke-up", "hide-plugins", "our-line", "how-to-join"] };
     for (var kind of ["triggers", "commands"]) {
       await page.click('.tab[data-kind="' + kind + '"]');
       await page.waitForFunction(function (want) { return state.kind === want.kind && document.getElementById("count").textContent.replace(/\D/g, "") === String(want.names.length); }, { kind: kind, names: expected[kind] }, { timeout: 5000 });
@@ -460,7 +460,7 @@ async function runCooldown(id, port) {
     // the cooldown: a field of every command, and a note under a dry run
     await page.evaluate(function () { navShowDefinitions("commands", "spawn"); });
     await page.click("#stage-more .stage-head", { timeout: 5000 });
-    await page.click("#more-part-cooldown");
+    await page.click('#stage-more .pick-item[data-id="cooldown"]');
     await page.waitForSelector("#field-cooldown", { timeout: 5000 });
     await page.fill("#field-cooldown", "30s");
     await page.locator("#field-cooldown").blur();

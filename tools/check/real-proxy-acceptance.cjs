@@ -115,10 +115,10 @@ const LIMBO = path.join(RUN, 'limbo');
 const AUTH_LIMBO = path.join(RUN, 'limbo-auth');
 const SURVIVAL_LIMBO = path.join(RUN, 'limbo-survival');
 const DATA = path.join(PROXY, 'plugins', 'velocityconduit');
-// VeloAuth, Maintenance 5.1 and LimboAPI 1.2 need Velocity 4 (on 3.5.1 Maintenance 5.1 does not load, it is built for
-// Adventure 5, and LimboAPI asks for a newer Velocity)
+// VeloAuth, Maintenance 5.1, LimboAPI 1.2 and what TAB needs for its scoreboard ask for Velocity 4 (on 3.5.1 Maintenance 5.1
+// does not load, it is built for Adventure 5, and the other two say so)
 const VELOCITY_VERSION = process.env.VC_VELOCITY_VERSION
-  || (SCENARIO === 'limboauth' ? '4.4.1' : ['veloauth', 'maintenance'].includes(SCENARIO) ? '4.3.1' : '3.5.1');
+  || (['limboauth', 'tab'].includes(SCENARIO) ? '4.4.1' : ['veloauth', 'maintenance'].includes(SCENARIO) ? '4.3.1' : '3.5.1');
 const BOT_VERSION = process.env.VC_BOT_VERSION || '1.21.4';
 const PROXY_PORT = Number(process.env.VC_PROXY_PORT || 25599);
 const BACKEND_PORT = Number(process.env.VC_BACKEND_PORT || 30066);
@@ -160,6 +160,18 @@ try {
 // ---- downloads, verified --------------------------------------------------------------------------------------------
 
 const digest = (algorithm, bytes) => crypto.createHash(algorithm).update(bytes).digest('hex');
+
+/** A site that does not answer at once is asked twice more: one lost connection is no fault of the plugin. */
+async function fetch(url) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await globalThis.fetch(url);
+    } catch (e) {
+      if (tries === 3) throw new Error(`${new URL(url).host} does not answer: ${e.cause && e.cause.code || e.message}`);
+      await sleep(3000 * tries);
+    }
+  }
+}
 
 async function download(url, file, expected, algorithm = 'sha256') {
   if (fs.existsSync(file) && digest(algorithm, fs.readFileSync(file)) === expected) return file;
@@ -211,6 +223,7 @@ const libreLoginJar = () => modrinthJar('libre-login', 'LibreLogin', process.env
 const ajQueueJar = () => modrinthJar('ajqueue', 'ajQueue', process.env.VC_AJQUEUE_VERSION || '*');
 const sayanVanishJar = () => modrinthJar('sayanvanish', 'SayanVanish', process.env.VC_SAYANVANISH_VERSION);
 const tabJar = () => modrinthJar('tab-was-taken', 'TAB', process.env.VC_TAB_VERSION);
+const scoreboardApiJar = () => modrinthJar('velocityscoreboardapi', 'VelocityScoreboardAPI', process.env.VC_SCOREBOARD_API_VERSION);
 
 /** Floodgate or Geyser for Velocity from GeyserMC's download API (not on Modrinth for Velocity): the newest build, sha256 as listed. */
 async function geyserMcJar(project) {
@@ -1242,11 +1255,24 @@ async function vanishScenario(plugin, procs) {
 }
 
 async function tabScenario(plugin, procs) {
-  const tab = await tabJar();
-  await prepareProxy([plugin.jar, tab.jar]);
+  const tab = await tabJar(), boards = await scoreboardApiJar(); // TAB asks it for its scoreboard; it needs Velocity 4.4.1
+  await prepareProxy([plugin.jar, tab.jar, boards.jar]);
   patchVelocityToml({ lobby: BACKEND_PORT });
   const config = path.join(PROXY, 'plugins', 'tab', 'config.yml');
   patchConfig(config, /(\n {4}default:\r?\n {6}header:\r?\n)/, '$1        - "vc name=%velocityconduit_player_name% here=%velocityconduit_proxy_server_online:lobby% none=[%velocityconduit_no_such%]"\n', "a line of ours in TAB's header");
+  patchConfig(config, /^(scoreboard:\r?\n {2}enabled:) false/m, '$1 true', "TAB's scoreboard");
+  fs.writeFileSync(path.join(DATA, 'commands', 'bar.yml'), `commands:
+  tb-on:
+    command: /tb-on
+    actions:
+      - type: sidebar
+        title: "Ours"
+        lines: ["one line"]
+  tb-off:
+    command: /tb-off
+    actions:
+      - type: clear_sidebar
+`);
   procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
   const proxy = startProxy('proxy-tab.log');
   procs.push(proxy);
@@ -1261,6 +1287,20 @@ async function tabScenario(plugin, procs) {
       await consoleCommand(proxy, 'btab reload', 2500);
       await waitUntil(() => header() === want, 8000);
       check(header() === want && /reload/i.test(proxy.text), 'and still does after TAB reloads', header());
+
+      const bar = () => (bot.scoreboard[1] || {}).name || '';
+      await waitUntil(() => /^TAB/.test(bar()), 8000);
+      const theirs = bar();
+      check(/^TAB/.test(theirs), "TAB's scoreboard is shown", theirs);
+      for (const time of ['', ', and once more']) {
+        bot.chat('/tb-on');
+        await waitUntil(() => /^vc/.test(bar()), 4000);
+        await sleep(2500);
+        check(/^vc/.test(bar()), `a sidebar of ours takes its place and stays${time}`, bar());
+        bot.chat('/tb-off');
+        await waitUntil(() => bar() === theirs, 4000);
+        check(bar() === theirs, `TAB's comes back when ours goes${time}`, bar());
+      }
     },
   });
   check(!/TAB: a call failed|Integration TAB/.test(proxy.text), 'no error while working with TAB');
@@ -2023,10 +2063,13 @@ function gameScreen(bot, version) {
   return screen;
 }
 
-/** A bot that stays until it is told to go; its game's screen is kept from the first packet on. */
+/**
+ * A bot that stays until it is told to go; its game's screen is kept from the first packet on. It stands still: a NanoLimbo has no
+ * ground, so by the rules of the game a bot would fall there for ever, and nobody who moves is away.
+ */
 function player(username, version = BOT_VERSION, prepared = null) {
   return new Promise((resolve, reject) => {
-    const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version });
+    const bot = mineflayer.createBot({ host: '127.0.0.1', port: PROXY_PORT, username, auth: 'offline', version, physicsEnabled: false });
     if (prepared) prepared(bot);
     const one = { bot, version, name: username, screen: gameScreen(bot, version), problem: null, gone: false };
     bot.on('kicked', (r) => { one.problem = typeof r === 'string' ? r : JSON.stringify(r); });
@@ -2226,13 +2269,48 @@ async function defaultsScenario(plugin, procs) {
   check(/Write one with/.test(note[0]) && /Noted: buy bread/.test(note[1]) && /Your note: buy bread/.test(note[2]), '/note: what was written is there again', JSON.stringify(note));
   const online = (await typed('/online', 700)).chat.map((line) => line[1]).join(' ');
   check(/Online now: 2 \(page 1 of 1\)/.test(online) && online.includes(`${other.name} on lobby`), '/online: who is there', online);
+
+  // what stands on the screen of the game: a chest to click, a book, a window, lines at the side (M43f)
+  const packets = [], got = (name) => packets.filter(([each]) => each === name).map(([, data]) => data);
+  one.bot._client.on('packet', (data, meta) => packets.push([meta.name, data]));
+  const click = (slot) => {
+    const nothing = require('prismarine-item')(one.bot.registry).toNotch(null), hashed = JSON.stringify(require('minecraft-data')(BOT_VERSION).protocol).includes('HashedSlot');
+    one.bot._client.write('window_click', { windowId: one.bot.currentWindow.id, stateId: 0, slot, mouseButton: 0, action: 7, mode: 0, changedSlots: [], item: nothing, cursorItem: hashed ? undefined : nothing });
+  };
+  await typed('/menu', 900);
+  const rows = one.bot.currentWindow, seen = (slot) => (rows && rows.slots[slot] ? `${rows.slots[slot].name} ${rows.slots[slot].count}` : '');
+  check([4, 10, 12, 31].map(seen).join() === 'player_head 1,firework_rocket 1,clock 2,barrier 1' && /glass_pane/.test(seen(0)), '/menu: a chest, and the clock in it counts who is online', JSON.stringify([4, 10, 12, 31, 0].map(seen)));
+  if (rows) {
+    packets.length = 0;
+    click(16);
+    const sounds = () => packets.filter(([name]) => /sound_effect$/.test(name)).length;
+    await waitUntil(sounds, 3000);
+    check(sounds() === 1 && !!one.bot.currentWindow, 'a click on the bell rings it, and the menu stays', packets.map(([name]) => name).join());
+    click(31);
+    await waitUntil(() => !one.bot.currentWindow, 3000);
+    check(!one.bot.currentWindow, 'a click on Close closes it');
+  }
+  packets.length = 0;
+  await typed('/handbook', 700);
+  check(got('open_book').length === 1, '/handbook: a book opens', packets.map(([name]) => name).join());
+  const windowed = require('minecraft-data')(BOT_VERSION).version.version >= 771; // 1.21.6 is the first game that has them
+  packets.length = 0;
+  const asked = (await typed('/feedback', 700)).chat.map((line) => line[1]).join(' ');
+  check(windowed ? got('show_dialog').length === 1 : /What do you think of us\?/.test(asked) && /Send/.test(asked), `/feedback: ${windowed ? 'a window' : 'its texts and buttons in chat for an older game'}`, asked);
+  packets.length = 0;
+  await typed('/panel', 900);
+  const ChatMessage = require('prismarine-chat')(BOT_VERSION), words = (text) => (text ? ChatMessage.fromNotch(text).toString() : '');
+  const lines = got('scoreboard_objective').map((one) => words(one.displayText)).concat(got('scoreboard_score').sort((a, b) => b.value - a.value).map((one) => words(one.display_name)));
+  check(got('scoreboard_display_objective').length === 1 && lines[0] === 'MY NETWORK' && lines.includes('Server: lobby') && lines.some((line) => /^Everywhere: 2/.test(line)), '/panel: lines at the right side', JSON.stringify(lines));
+  const off = (await typed('/panel off', 700)).chat.map((line) => line[1]).join(' ');
+  check(/The panel is gone/.test(off), 'and /panel off takes them away', off);
   check(!quiet.length, 'nobody else sees any of it', JSON.stringify(quiet));
 
-  // somebody switches the triggers on, but for the two that wait for an evening
+  // somebody switches the triggers on, but for the two that wait for an evening; who does nothing falls asleep sooner here
   const text = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, text.split(/(?=^ {2}[a-z-]+:$)/m).map((part) => (/^ {2}(friday-event|lucky-evening):/.test(part) ? part : part.replace('enabled: false', 'enabled: true'))).join(''));
+  fs.writeFileSync(file, text.replace(/after: 10m/g, 'after: 20s').split(/(?=^ {2}[a-z-]+:$)/m).map((part) => (/^ {2}(friday-event|lucky-evening):/.test(part) ? part : part.replace('enabled: false', 'enabled: true'))).join(''));
   const loaded = await consoleCommand(proxy, 'velocityconduit reload', 1500);
-  check(/10 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
+  check(/13 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
   const fresh = await player(`${BOT}c`), screen = fresh.screen;
   await sleep(6500);
   check(screen.said('title').includes('MY NETWORK') && screen.said('subtitle').includes(`Welcome, ${fresh.name}!`) && screen.chat.some((line) => /New here\? \[Look around\] \[See a show\]/.test(line[1])), 'welcome-show, then welcome-tips: a new player is greeted', JSON.stringify([screen.said('title').slice(-3), screen.said('subtitle').slice(-3), screen.chat]));
@@ -2245,6 +2323,20 @@ async function defaultsScenario(plugin, procs) {
   fresh.bot.chat('/plugins');
   await sleep(1000);
   check(screen.chat.some((line) => /Only our staff can use \/plugins/.test(line[1])), 'hide-plugins: a player is told no', JSON.stringify(screen.chat));
+  screen.forget();
+  fresh.bot.chat('how do i join from home?');
+  await waitUntil(() => screen.chat.some((line) => /The address is play\.example\.com/.test(line[1])), 3000);
+  check(screen.chat.some((line) => /The address is play\.example\.com/.test(line[1])), 'how-to-join: who asks for the address gets it', JSON.stringify(screen.chat));
+  check(!screen.chat.some((line) => /Your team is gathering/.test(line[1])), 'team-call: not for somebody without a team');
+  const list = await new Promise((done) => require('minecraft-protocol').ping({ host: '127.0.0.1', port: PROXY_PORT, version: BOT_VERSION }, (error, answer) => done(JSON.stringify(error ? String(error) : answer.description))));
+  check(/are playing right now|are unwrapping presents/.test(list), 'our-line: what a game shows for this network', list);
+  // the other two have done nothing for a while; one of them writes something
+  await waitUntil(() => one.screen.chat.some((line) => /has fallen asleep/.test(line[1])), 25000);
+  check(one.screen.chat.some((line) => /has fallen asleep/.test(line[1])), 'fell-asleep: the others hear of it', JSON.stringify(one.screen.chat.slice(-4)));
+  one.screen.forget();
+  one.bot.chat('here again');
+  await waitUntil(() => one.screen.chat.some((line) => /You were away for/.test(line[1])), 4000);
+  check(one.screen.chat.some((line) => /You were away for/.test(line[1])), 'woke-up: and they are told how long it was', JSON.stringify(one.screen.chat.slice(-4)));
   screen.forget();
   await arena.kill();
   await waitUntil(() => screen.chat.some((line) => /arena has stopped/.test(line[1])), 15000);
@@ -3106,6 +3198,43 @@ const PICTURE_COMMANDS = `commands:
     type: message_self
     command: /rules
     message: "<gold>1. <white>Be kind.<newline><gold>2. <white>No cheating.<newline><gold>3. <white>Have fun."
+  servers:
+    command: /servers
+    actions:
+      - type: menu
+        title: "<dark_aqua><b>Where to?"
+        rows: 3
+        items:
+          - slot: border
+            item: cyan_stained_glass_pane
+            name: " "
+          - slot: 12
+            item: book
+            name: "<gold><b>Rules"
+            lines: "<gray>Read them once, please"
+            actions:
+              - type: message
+                message: "<gold>Be kind, <white>and have fun."
+          - slot: 14
+            item: grass_block
+            name: "<green><b>Lobby"
+            lines:
+              - "<gray>Playing now: <white>%proxy_server_online:lobby%"
+              - ""
+              - "<yellow>Click to go there"
+            actions:
+              - type: connect
+                server: lobby
+          - slot: 16
+            item: diamond_pickaxe
+            name: "<aqua><b>Survival"
+            lines:
+              - "<gray>Playing now: <white>%proxy_server_online:survival%"
+              - ""
+              - "<yellow>Click to go there"
+            actions:
+              - type: connect
+                server: survival
 `;
 const PICTURE_WELCOME = `triggers:
   first-welcome:
@@ -3147,6 +3276,20 @@ const PICTURE_WELCOME = `triggers:
     actions:
       - type: broadcast
         message: "<gold>%player_name% <yellow>is back. Welcome, VIP!"
+  daily-gift:
+    on: join
+    conditions:
+      - any:
+          - permission: oakvale.vip
+          - playtime: "> 10h"
+      - not:
+          - first_join: true
+    cooldown: 1d
+    actions:
+      - type: message
+        message: "<yellow>Your gift for today is waiting at the spawn."
+      - type: sound
+        sound: entity.player.levelup
 `;
 const PICTURE_NETWORK = `triggers:
   restart-warning:
@@ -3225,8 +3368,7 @@ async function picturesScenario(plugin, procs) {
       try {
         await page.goto(link[1]);
         await page.waitForSelector('#overview-host .ov-tiles', { timeout: 15000 });
-        await steps(page);
-        await page.mouse.move(0, 0); // nothing looks hovered
+        if (await steps(page) !== 'pointed') await page.mouse.move(0, 0); // nothing looks hovered
         for (const theme of ['dark', 'light']) {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
           await page.waitForTimeout(900);
@@ -3276,6 +3418,29 @@ async function picturesScenario(plugin, procs) {
       await page.click('#preset-add');
       await page.waitForSelector('#preset-first-join');
     });
+    await shoot('weditor-menu', { width: 1280, height: 720 }, async (page) => {
+      await page.click('.tab[data-kind="commands"]');
+      await page.locator('#list .row-name', { hasText: 'servers' }).first().click();
+      await page.waitForSelector('#detail-tab-does');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.locator('#action-editor li.block .block-open').first().click();
+      await page.waitForSelector('.mm-maker .game-canvas');
+      await page.locator('.mm-maker [data-slot="15"]').first().click(); // slot 16: its name and its lines stand beside the screen
+      return 'pointed'; // and the text on it is seen as in the game
+    });
+    // Last, because it is one more join: with Alex there the circuit shows which way it would go for them
+    let taken = null;
+    const seen = new Promise((resolve) => { taken = resolve; }), there = visit('Alex stays', { username: 'Alex', script: () => seen });
+    await sleep(2500);
+    await shoot('weditor-conditions', laptop, async (page) => {
+      await open(page, 'daily-gift');
+      await page.evaluate(() => window.scrollBy(0, Math.round(document.querySelector('.trigger-condition-editor').getBoundingClientRect().top) - 150)); // the whole circuit, and the actions it leads to
+      await page.locator('.condition-test-run').click();
+      await page.waitForSelector('.trigger-condition-test-result:not(:empty)', { timeout: 10000 });
+      await page.waitForTimeout(1200);
+    });
+    taken();
+    await there;
   } finally {
     if (browser) await browser.close();
   }

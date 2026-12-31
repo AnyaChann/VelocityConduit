@@ -434,14 +434,14 @@ function prepareRecoveredActionForm(action) {
   if (!action) return "ok";
   if (!treeHere()) return "wait";
   var place = { part: action.part || "", slot: action.slot }, open = formState.select && samePlace(formState.place, place);
-  if (state.kind === "triggers" && place.slot !== currentActionSlot()) return "fail";
   if (action.mode === "edit") {
     var item = itemsAt(place)[action.index];
     if (!item || item.type !== action.type) return "fail";
     return open && formState.editIndex === action.index || openAction(place, action.index) ? "ok" : "fail";
   }
   if (open && formState.editIndex === null && formState.select.value === action.type) return "ok";
-  if (formState.select || !(tree.alist.schemas || {})[action.type] || !addHost(place)) return "fail";
+  if (!addHost(place) && !place.part && handlerSlots().some(function (slot) { return slot.key === place.slot; })) { tree.shown["|" + place.slot] = true; drawTree(); } // it was only just begun
+  if (formState.select || !actionSpecs(place)[action.type] || !addHost(place)) return "fail";
   closeAct();
   tree.at = { place: place, index: null };
   return openForm(place, null, action.type) ? "ok" : "fail";
@@ -551,7 +551,7 @@ function sanitizeDetailRoute(raw) {
   var kind = raw.kind === "triggers" ? "triggers" : (raw.kind === "commands" ? "commands" : null);
   var name = typeof raw.name === "string" && raw.name.length > 0 && raw.name.length <= 256 ? raw.name : null;
   if (!kind || !name) return null;
-  var out = { kind: kind, name: name, slot: RECOVERY_SLOTS[raw.slot] === true ? raw.slot : null, edit: null, folds: Object.create(null), testPlayer: "" };
+  var out = { kind: kind, name: name, edit: null, folds: Object.create(null), testPlayer: "" };
   var edit = raw.edit;
   if (edit && typeof edit === "object" && RECOVERY_SLOTS[edit.slot] === true && typeof edit.index === "number" && edit.index >= 0 && edit.index < 10000 && Math.floor(edit.index) === edit.index
     && typeof edit.type === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(edit.type)) {
@@ -573,16 +573,14 @@ function currentDetailRoute() {
   if (!state.selected || !state.detail || state.detail.name !== state.selected || state.detailKind !== state.kind) return null;
   var folds = {};
   Object.keys(state.openFolds || {}).slice(0, 64).forEach(function (id) { if (/^[a-z0-9-]{1,64}$/.test(id) && typeof state.openFolds[id] === "boolean") folds[id] = state.openFolds[id]; });
-  var slot = state.kind === "triggers" && state.actionSlotFor === state.kind + ":" + state.detail.name ? state.actionSlot : null;
   var edit = formState.editIndex !== null && formState.editType && formState.place ? { part: formState.place.part, slot: formState.place.slot, index: formState.editIndex, type: formState.editType } : null;
-  return { kind: state.kind, name: state.detail.name, slot: slot, edit: edit, folds: folds, testPlayer: state.conditionTestPlayer || "" };
+  return { kind: state.kind, name: state.detail.name, edit: edit, folds: folds, testPlayer: state.conditionTestPlayer || "" };
 }
 
 function applySavedDetailRoute(saved) {
   state.restoreEdit = null;
   var route = saved && saved.detail;
   if (!route || route.kind !== state.kind || route.name !== state.restoreSelection) return;
-  if (route.slot && state.kind === "triggers") { state.actionSlotFor = state.kind + ":" + route.name; state.actionSlot = route.slot; }
   state.openFolds = state.openFolds || Object.create(null);
   Object.keys(route.folds).forEach(function (id) { state.openFolds[id] = route.folds[id]; });
   if (route.testPlayer) state.conditionTestPlayer = route.testPlayer;
@@ -596,7 +594,7 @@ function pollRestoreEdit(attempts) {
   if (!edit) return;
   // The selection is applied after the list loads, so "nothing selected yet" is still waiting; a different one is not.
   if (!state.session || attempts > 30 || (state.selected && state.selected !== edit.name)) { state.restoreEdit = null; return; }
-  if (state.detail && state.detail.name === edit.name && treeHere() && (state.kind !== "triggers" || currentActionSlot() === edit.slot)) {
+  if (state.detail && state.detail.name === edit.name && treeHere()) {
     state.restoreEdit = null;
     var place = { part: edit.part || "", slot: edit.slot }, item = itemsAt(place)[edit.index];
     if (item && item.type === edit.type && !tree.at && !hasUnsavedInput()) openAction(place, edit.index);

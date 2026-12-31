@@ -54,6 +54,11 @@
       "status": "ready"
     },
     {
+      "id": "menus",
+      "group": "editor",
+      "status": "ready"
+    },
+    {
       "id": "import-export",
       "group": "editor",
       "status": "ready"

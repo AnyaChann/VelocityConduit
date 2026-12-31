@@ -23,6 +23,8 @@
   border-radius: 0;
 }
 .type-control { min-width: 0; }
+.type-panel:has(> .pick) { max-width: none; }
+.type-panel > .pick { grid-column: 1 / -1; }
 .type-control .select-control { width: 100%; max-width: none; }
 .type-turn { grid-column: 2; margin: 0 0 0 -12px; }
 .type-hint { grid-column: 2; margin: 0; line-height: 1.4; color: var(--muted); font-size: 12.5px; } /* AA on the type panel (5.5:1) */
@@ -109,9 +111,6 @@
 }
 .card:hover { border-color: var(--line-strong); background: var(--panel-3); }
 
-/* Action list tabs: a segmented control, not underlined links. */
-.slot-tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 4px 0 10px; width: max-content; max-width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-md); overflow: hidden; }
-.slot-tab.active { font-weight: 600; text-decoration: underline; }
 .step-key { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-fold { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sub-fold > summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
@@ -133,18 +132,7 @@
 
 /* The stage's heading names the list; its count is the numbered rows below, so the repeated "Actions (n)" is read aloud only. */
 #action-editor > .block-editor > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.slot-tabs .slot-tab { border: 0; border-radius: 0; min-height: 32px; padding: 0 14px; color: var(--muted); font-weight: 500; }
-.slot-tabs .slot-tab + .slot-tab { border-left: 1px solid var(--line-strong); }
-.slot-tabs .slot-tab.active { background: var(--accent-soft); color: var(--text); font-weight: 600; text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
-.slot-tab-note { white-space: pre; }
-@media (max-width: 820px) {
-  .slot-tabs { width: 100%; }
-  .slot-tabs .slot-tab { flex: 1 1 auto; min-height: 36px; padding: 0 8px; }
-}
-.type-picker-wrap { position: relative; min-width: 0; }
 .type-chip { max-width: 100%; }
-.type-card-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.type-card-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .block.card:hover { border-color: var(--line-strong); }
 .add-fold > summary:hover { border-color: var(--accent); background: var(--panel-2); }
 @container stage-body (max-width: 560px) {
@@ -154,15 +142,9 @@
      five buttons (a title wrapped every 12 characters) */
   .block.card .card-head { flex-wrap: wrap; }
   .block-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
-  /* The three action lists stay on one line, a third each: "(optional)" is then read aloud only (with it the third tab
-     fell on a line of its own) */
-  .slot-tabs { flex-wrap: nowrap; width: 100%; }
-  .slot-tabs .slot-tab { flex: 1 1 0; min-width: 0; padding: 0 6px; }
-  .slot-tab-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .type-panel > label.required::after { content: " *"; color: var(--danger-text); }
 .type-panel > label { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.type-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 3px; }
 .type-id { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
 
 /* fields the file holds that this type does not use: a list of their own under the form, each with its Remove */
@@ -250,7 +232,6 @@
 .block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--faint); white-space: nowrap; }
 .block-open.is-static { cursor: default; }
 .detail .block.card .card-head .step-key { flex: 0 0 auto; min-width: max(20px, calc(var(--key-ch, 2) * 1ch)); width: auto; font-family: var(--mono); }
-.block-note { margin: -6px 0 0; padding: 0 16px 10px calc(52px + var(--no-w, 20px)); font-size: 12.5px; color: var(--faint); }
 .block-editor > .validation:empty { display: none; }
 .tab-draft-dot { flex: 0 0 auto; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--warn-fg); box-shadow: 0 0 0 2px var(--panel); }
 @media (max-width: 1279px) {
@@ -262,8 +243,6 @@
 @media (min-width: 680px) and (max-width: 820px) {
   .tab-draft-dot { top: 4px; right: 6px; }
 }
-.slot-tabs.in-more ~ #action-editor { margin-top: 0; }
-.action-creator { grid-column: 1 / -1; }
 .form-actions > .action-move { margin-left: auto; border-color: transparent; color: var(--muted); }
 @media (hover: hover) {
   .form-actions > .action-move:hover { background: var(--panel-3); color: var(--text); }
@@ -273,9 +252,9 @@
 .detail .blocks > li.block.card:hover { border-color: var(--line); background: var(--panel-2); }
 .detail .block.card .card-head { padding-left: 6px; }
 .detail .blocks > li.block.card.editing { background: none; box-shadow: inset 2px 0 0 var(--accent); }
-.stages :is(#action-editor, #nested-steps) .blocks > .block > .card-head { padding-left: 0; }
+.stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block > .card-head { padding-left: 0; }
 /* a number stands in a ring of the line (js/shell-wire.js, drawStageWire): this is its place, and the ring of the open one is filled */
-.stages :is(#action-editor, #nested-steps) .blocks > .block > .card-head > .step {
+.stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block > .card-head > .step {
   position: relative;
   z-index: 2;
   display: inline-grid;
@@ -294,14 +273,14 @@
   line-height: 1;
   text-align: center;
 }
-.stages.is-off :is(#action-editor, #nested-steps) .blocks > .block > .card-head > .step { color: var(--muted); }
-.stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .card-head > .step { background: var(--accent); color: var(--on-accent); }
+.stages.is-off :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block > .card-head > .step { color: var(--muted); }
+.stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block.editing > .card-head > .step { background: var(--accent); color: var(--on-accent); }
 .detail .stages .blocks > li.block.card.editing { box-shadow: none; }
-.detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card:not(.editing):hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
-.detail .stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .add-form { padding-left: 36px; }
-.detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-steps) .blocks > li.block.card:last-child { border-image: linear-gradient(90deg, transparent 34px, var(--line) 34px) 1; }
+.detail .stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > li.block.card:not(.editing):hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
+.detail .stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block.editing > .add-form { padding-left: 36px; }
+.detail .stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > li.block.card:last-child { border-image: linear-gradient(90deg, transparent 34px, var(--line) 34px) 1; }
 @media (max-width: 640px) {
-  .detail .stages :is(#action-editor, #nested-steps) .blocks > .block.editing > .add-form { padding-left: 30px; }
+  .detail .stages :is(#action-editor, #nested-steps, .loose-tree) .blocks > .block.editing > .add-form { padding-left: 30px; }
 }
 .detail .stages #nested-steps .blocks > .block > .card-head > .step-key { width: auto; min-width: max(var(--ring), calc(var(--key-ch, 2) * 1ch + 14px)); padding: 0 6px; }
 
@@ -317,7 +296,7 @@
 .stages .add-fold > summary:hover { background: none; color: var(--text); }
 .stages .add-fold > summary > .btn-icon { display: grid; place-items: center; flex: none; box-sizing: border-box; width: var(--ring); height: var(--ring); }
 .stages .add-fold > summary > .btn-icon svg { display: none; }
-.stages :is(#action-editor, #nested-steps) .add-fold > summary:hover > .btn-icon { border: var(--wire-w) solid var(--accent); border-radius: 50%; }
+.stages :is(#action-editor, #nested-steps, .loose-tree) .add-fold > summary:hover > .btn-icon { border: var(--wire-w) solid var(--accent); border-radius: 50%; }
 
 /* its form is the next stop on the line, not a box */
 .stages .add-fold > .add-form { padding: 0 0 8px 36px; border: 0; border-radius: 0; background: none; }

@@ -361,7 +361,7 @@ wiki:
     conditions:
       title: "Điều kiện"
       summary: "Các loại điều kiện, nhóm all/any/not và cách đánh giá."
-      lead: "Điều kiện giới hạn khi nào trigger chạy. Các điều kiện trong cùng một danh sách đều phải đúng; các nhóm `all`, `any` và `not` kết hợp chúng theo cách khác và có thể lồng nhau."
+      lead: "Điều kiện giới hạn khi nào trigger chạy. Các điều kiện trong cùng một danh sách đều phải đúng; các nhóm `all`, `any`, `one` và `not` kết hợp chúng theo cách khác và có thể lồng nhau."
     chains:
       title: "Chuỗi Trigger"
       summary: "then, run_trigger, on: chain, giới hạn và thử lại."
@@ -384,6 +384,9 @@ wiki:
     triggers:
       title: "Trigger: đi sâu hơn"
       summary: "Lúc vào mạng, danh sách server, khung chat, server ngừng và trở lại, ngày, điều kiện so sánh."
+    menus:
+      title: "Menu, hộp thoại và bảng bên phải"
+      summary: "Rương để bấm, cửa sổ để điền, sách, các dòng bên màn hình, và người chơi đang vắng."
 
 configs:
   field:
@@ -554,6 +557,7 @@ chat:
     nothing: "{name} không có gì để xem."
     leftOut: "Bỏ qua, vì sẽ xảy ra thật:"
     forYou: "Một admin đang cho bạn xem thử. Chỉ mình bạn thấy."
+    clicks: "những gì một cú bấm trong đó làm"
   files:
     heading: "{kind}: {count} file YAML"
     row: "{origin}, {count} định nghĩa"
@@ -1373,6 +1377,7 @@ diag:
       actionTypes: "loại action"
       conditions: "điều kiện"
       proxyConditions: "điều kiện proxy"
+      items: "món"
   addon:
     conditionText: "{condition} nhận một đoạn chữ, không nhận danh sách"
     conditionTexts: "{condition} nhận một đoạn chữ hoặc một danh sách"
@@ -1745,6 +1750,24 @@ diag:
     motdPlayers: "'players' là một số, một số có dấu + ở trước (+5: hơn số người thật năm người) hoặc hidden, không phải '{value}'"
     motdMax: "'max' là một số, hoặc một số có dấu + ở trước (+1: hơn số người đang hiện một người), không phải '{value}'"
     motdLines: "danh sách server chỉ hiện hai dòng; nội dung này có {count} dòng nên phần còn lại không ai thấy"
+    itemAmount: "'amount' phải là số nguyên từ 1 đến 99, hoặc một đối số chứa số; không phải '{raw}'"
+    itemSlot: "'{raw}' không phải là một ô của menu: ghi một số tính từ 1 (góc trên bên trái), một khoảng như 10-17, nhiều số, border hoặc rest"
+    itemOutside: "ô {slot} nằm ngoài menu này: với rows: {rows} thì ô cuối là {max}"
+    itemUnknown: "chưa có phiên bản Minecraft nào được biết ở đây có món '{item}' ({hint}); người chơi có game không biết món đó sẽ thấy ô trống"
+    partName: "'{raw}' không đặt làm tên ô nhập được: dùng chữ không dấu, số và _, ví dụ reason"
+    partNameTaken: "'{name}' là giá trị VelocityConduit tự điền; hãy đặt tên khác cho ô nhập"
+    partNameTwice: "hai ô nhập của hộp thoại này cùng tên '{name}'"
+    dialogNoButton: "hộp thoại này có ô nhập nhưng không có nút nào, nên những gì người chơi ghi không dùng được vào việc gì"
+    partKind: "mỗi phần của hộp thoại là một trong text, field, switch, range, choice hoặc button ({hint})"
+    partRange: "thanh kéo đi từ số nhỏ đến số lớn, và 'start' nằm giữa hai số đó; ở đây là {from} đến {to}"
+    partOptions: "choice cần 'options': danh sách những gì chọn được"
+    partStart: "'start: {raw}' không có trong các lựa chọn ({valid}), nên lúc mở sẽ chọn sẵn cái đầu tiên"
+    sidebarLines: "game chỉ hiện tối đa {max} dòng ở bảng bên phải; bảng này có {count} dòng nên phần còn lại không thấy được"
+    bookPages: "một cuốn sách có tối đa {max} trang; cuốn này có {count} trang nên phần còn lại không thấy được"
+    pieces: "mục '{key}' phải là một danh sách, mỗi phần tử là một mục riêng"
+    tooManyPieces: "'{key}' có {count} phần tử, nhiều hơn mức {max} của một hành động"
+    wholeNumber: "'{key}' phải là số nguyên từ {min} đến {max}, không phải '{raw}'"
+    refreshShort: "'refresh' ngắn nhất là {min}, bằng một tick của game; ghi never nếu không có gì thay đổi"
   animation:
     needsText: "hoạt ảnh cần 'text' là chữ sẽ chuyển động, hoặc 'frames' là các khung vẽ tay"
     noEffect: "không làm hoạt ảnh này khác đi: {keys}"
@@ -1946,6 +1969,7 @@ diag:
     listNeedsMotd: "trigger server_list trả lời bằng hành động 'motd'; không có nó thì trigger không làm gì"
     onlyMotdInList: "trong trigger server_list chỉ 'motd' có tác dụng; các hành động này không chạy: {types}"
     notYetIn: "ở 'login' game của người chơi chưa hiện hay làm được gì, nên các hành động này bị bỏ qua: {types}. Hãy đặt chúng vào trigger có on: join, hoặc sau một delay"
+    badAfter: "after '{raw}' không hợp lệ: người chơi không làm gì bao lâu thì tính là vắng, ít nhất 1s (ghi số kèm đơn vị: {examples})"
   triggerEditor:
     storedContainConditionShapeBuilder: "'{field}' đã lưu chứa một điều kiện hoặc cấu trúc mà trình dựng không biểu diễn được (điều kiện không xác định, điều kiện thuộc phạm vi khác, hoặc nút bị hỏng), nên được giữ nguyên; hãy sửa trong YAML, hoặc xoá nó trước"
     scopePlayerProxyGot: "'scope' phải là 'player' hoặc 'proxy', nhận được '{requestedScope}'"
@@ -2354,6 +2378,8 @@ diag:
     spanFormat: "{name} phải là phép so sánh với một khoảng thời gian, như \"> 10m\" hoặc \"< 2h\" (> >= < <=), không phải '{value}'"
     dateFormat: "'{value}' không phải là ngày: hãy viết 12-25 (hằng năm), 2026-12-25 (một lần), 15 hoặc last (hằng tháng), hoặc từ ngày này đến ngày kia, có dấu cách quanh dấu gạch, 12-24 - 12-26"
     needsTrueFalse: "{name} phải là true hoặc false, không phải '{value}'"
+    gameMode: "'{value}' không phải chế độ chơi (có {valid})"
+    healthFormat: "health so với một con số, mỗi trái tim là hai: \"< 6\" hoặc \">= 20\"; không phải '{value}'"
   argument:
     choiceEmpty: "hãy ghi các từ để chọn, ví dụ choice(day,night)"
     takesNothing: "{type} không có gì trong ngoặc"
@@ -2487,6 +2513,7 @@ ui:
       onlyIf: "Chỉ chạy khi {conditions}; những gì đã giả định chưa đủ để biết."
       waits: "Chờ ở đây đến khi {conditions}."
       already: "Đi tiếp ngay: {conditions}."
+      again: "bắt đầu lại {name}"
     branch: "Nhánh {number}"
   history:
     player:
@@ -2650,6 +2677,8 @@ ui:
     server_started: "Server hoạt động"
     server_down: "Server ngừng"
     server_list: "Danh sách server"
+    afk: "Người chơi vắng"
+    back: "Người chơi trở lại"
   fieldName:
     type: "Loại"
     command: "Lệnh"
@@ -2762,6 +2791,12 @@ ui:
     hover: "Khi rê chuột"
     max: "Trên tổng"
     version: "Thay cho con số"
+    esc: "Đóng bằng phím Esc"
+    items: "Các món"
+    on_close: "Khi bị đóng"
+    parts: "Các phần"
+    refresh: "Đọc lại số liệu"
+    rows: "Số hàng"
   renderDetail:
     hotEnableDisableSaves: "Bật/Tắt: lưu ngay kèm kiểm tra, sao lưu và tải lại. Nếu có hành động console hoặc backend thì cần xác nhận trong console trước."
     enabled: "Bật"
@@ -2780,7 +2815,6 @@ ui:
     actionsOrder: "Các hành động theo thứ tự"
   flowRunStep:
     actions: "Hành động"
-    none: "không có"
     loadingActions: "Đang tải hành động…"
     noActionsYet: "Chưa có hành động nào"
     nothingHappensWhenRuns: "Không có gì xảy ra khi chạy. Hãy thêm một hành động bên dưới."
@@ -3102,12 +3136,6 @@ ui:
     createCommand: "Tạo lệnh"
     targetYamlFile: "File sẽ chứa nó"
   createTriggerConditionEditor:
-    addAnyGroup: "+ Nhóm lựa chọn thay thế"
-    addAllGroup: "+ Nhóm phải đúng cả"
-    groupAll: "Tất cả điều sau đều đúng"
-    groupAny: "Một trong các điều sau đúng"
-    groupNot: "Không phải tất cả điều sau đều đúng"
-    groupHolds: "Khi nào nhóm đúng"
     howMany: "Cách so sánh con số"
     modeExact: "đúng bằng"
     modeLeast: "ít nhất"
@@ -3125,23 +3153,20 @@ ui:
     limitReached: "Đã đạt giới hạn {max} điều kiện và nhóm. Hãy xoá bớt trước khi thêm."
     tooManyValues: "Chỉ cho phép tối đa {max} giá trị ở đây."
     valueTooLong: "Mỗi giá trị tối đa {max} ký tự."
-    groupNeedsAtLeast: "Nhóm này cần ít nhất một điều kiện."
     condition: "+ Điều kiện"
     trueTest: "Đúng khi thử"
     falseTest: "Sai khi thử"
-    testNow: "Thử ngay"
-    test: "Thử"
     wouldRunNow: "Bây giờ có chạy không?"
-    wouldRun: "Có chạy cho"
+    wouldRun: "Có chạy không?"
     asTheirFirstJoin: "như lần vào đầu tiên của họ"
     fillEveryValueSave: "Điền đủ mọi giá trị để lưu."
-    noPlayersOnlineTest: "Không có người chơi online để thử."
+    noPlayersOnlineTest: "Chưa có ai online để thử"
     fillEveryValueTest: "Điền đủ mọi giá trị để thử."
     testCouldNotRun: "Không chạy thử được."
     between: "trong khoảng {value} đến {value2}"
     atLeast: "ít nhất {value}"
     atMost: "tối đa {value}"
-    noConditionsActionsRun: "Không có điều kiện: hành động luôn chạy."
+    noConditionsActionsRun: "Lần nào cũng chạy. Thêm điều kiện nếu chỉ muốn chạy trong một số trường hợp."
     needsConditions: "Chưa có điều kiện. Trigger này cần ít nhất một điều kiện: nó chạy khi các điều kiện trở thành đúng."
     runsOnlyIf: "Chỉ chạy nếu {conditions}."
     removeGroup: "Xoá nhóm"
@@ -3257,8 +3282,6 @@ ui:
   rawApi:
     serverTookTooLong: "Máy chủ phản hồi quá lâu."
     cannotReachServerCheck: "Không kết nối được máy chủ. Hãy kiểm tra proxy có đang chạy không."
-  actionSlotTabs:
-    actionLists: "Danh sách hành động"
   renderBackups:
     filesBackups: "Các file có bản sao lưu"
   conflict:
@@ -3301,7 +3324,6 @@ ui:
     addCommandTo: "Thêm lệnh vào {file}"
   common:
     unknown: "không rõ"
-    optionalLabel: "{label} (tuỳ chọn)"
     cancel: "Huỷ"
     continue: "Tiếp tục"
     confirm: "Xác nhận"
@@ -3318,7 +3340,6 @@ ui:
     yaml: "YAML"
   more:
     title: "Tuỳ chọn khác"
-    add: "Thêm"
     all: "Luôn hiện đủ mọi phần"
     allShown: "đang hiện đủ mọi phần"
   optionWhy:
@@ -3401,16 +3422,13 @@ ui:
     perPlayer: "riêng cho từng người chơi"
     conditionsMet:
       one: "điều kiện của nó đúng"
-      other: "{count} điều kiện của nó đều đúng"
+      other: "đạt {count} điều kiện của nó"
     onlyIf: "chỉ khi {checks}"
     and: " và "
     noLimits: "không có giới hạn hay điều kiện"
     starts: "Khởi động {count}"
     nothingFollows: "Không có gì tiếp theo"
     none: "Không có"
-    branchAria: "{label}: {count}. Tới đó."
-    branchAriaHelp: "{label}: {count}. {help}. Tới đó."
-    noneLower: "không có"
     afterActions: "sau các hành động của nó"
     orOthers: "{first} hoặc {count} sự kiện khác"
     anyone: "ai cũng dùng được"
@@ -3433,8 +3451,6 @@ ui:
       solid: "khởi động sau khi mọi hành động đã xong"
       dashed: "khởi động khi tới hành động đó; trigger gọi không chờ"
       warn: "không chạy: trigger đích đang tắt hoặc không được đặt để khởi động từ trigger khác"
-  slot:
-    helpLine: "{help}. Các hành động chạy từ trên xuống dưới."
   preview:
     title: "Xem trước"
     titleSteps: "Xem trước · {steps}"
@@ -3680,6 +3696,7 @@ ui:
     minute: "Khi xem thử, hoạt ảnh dừng sau một phút."
     branch: "Xem nhánh nào"
     branchOf: "Hành động {number}, {action}: nhánh muốn xem"
+    pressed: "những việc khi bấm vào"
   animation:
     countdown: "Đếm ngược"
     move: "Thêm chuyển động"
@@ -3975,6 +3992,7 @@ ui:
       line: "Vạch đứng"
       heavyArrow: "Mũi tên đậm"
       cloud: "Đám mây"
+    clicked: "Họ bấm thế nào: left, right, shift hoặc other"
   import:
     open: "Nhập YAML"
     title: "Nhập YAML"
@@ -4134,12 +4152,28 @@ ui:
     joinIf: "Nếu"
     joinAnd: "và"
     joinOr: "hoặc"
-    switchToOr: "Đổi thành hoặc"
-    switchToAnd: "Đổi thành và"
     notGroup: "không ({inner})"
     more: ", … (còn {count} nữa)"
     anyOption: "{phrase}: không có"
     notPhrase: "không {phrase}"
+    turn: "Đổi thành “{phrase}”"
+    orElse: "+ hoặc"
+    orElseHelp: "Thêm một điều kiện khác có thể thay cho điều kiện này"
+    andAlso: "+ và"
+    andAlsoHelp: "Thêm một điều kiện phải đúng cùng với điều kiện này"
+    gateAll: "phải đúng tất cả"
+    gateAny: "chỉ cần một, nhiều hơn cũng được"
+    turnGroup: "Đảo cả cụm: chạy khi cụm này không đạt"
+    turnBack: "Bỏ KHÔNG"
+    not: "không"
+    joinOne: "XOR"
+    oneGroup: "đúng một trong ({inner})"
+    gateOne: "đúng một, không hơn"
+    gateMenu: "{gate}. Chọn cổng khác"
+    addNot: "+ không"
+    dropNot: "− không"
+    turned: "Đã đảo: điều kiện này phải sai"
+    turnedGroup: "Đã đảo: cổng ở trên phải không đạt"
   test:
     onServer: " (trên {server})"
     runsNow: "Sẽ chạy bây giờ ({online} người online)."
@@ -4159,7 +4193,6 @@ ui:
     no: "Không"
     notSet: "Chưa đặt"
   trigger:
-    events: "Sự kiện"
     scopeDefault: "player (mặc định)"
     scopeProxy: "proxy (cả server)"
     settings: "Thiết lập"
@@ -4265,24 +4298,15 @@ ui:
   commandType:
     choose: "Chọn loại lệnh"
     change: "Loại: {type}. Bấm để đổi"
-    list: "Các loại lệnh"
   events:
     chosen: "Sự kiện đã chọn"
     none: "Chưa chọn sự kiện nào"
     choose: "Chọn sự kiện"
     add: "+ Thêm sự kiện"
     changeOne: "Đổi: {event}"
-    replaceTitle: "Thay \"{event}\" bằng"
-    addTitle: "Thêm sự kiện. Bất kỳ sự kiện nào xảy ra thì trigger chạy."
-    chooseTitle: "Chọn điều khởi động trigger này"
-    done: "Xong"
     find: "Tìm sự kiện"
-    noMatch: "Không có sự kiện nào khớp."
-    lockedNote: "{count} sự kiện không dùng chung được với {events}."
     standalone: "Sự kiện này đứng một mình, không dùng chung được với sự kiện khác."
     blankNote: "Chạy mỗi khi các điều kiện ở mục \"Chỉ khi\" trở thành đúng. Điều kiện được kiểm tra khoảng mỗi giây một lần."
-    showLocked: "Hiện ra ({count})"
-    hideLocked: "Ẩn đi"
     remove: "Bỏ {event}"
     anyOf: "Chạy khi bất kỳ sự kiện nào trong số này xảy ra."
     sameMoment: "{events} xảy ra cùng lúc khi người chơi vào lần đầu, nên khi đó hành động chạy hai lần."
@@ -4290,6 +4314,7 @@ ui:
     copyValue: "Chép {value}"
     copied: "Đã chép {value}"
     onlyFor: "Áp dụng cho: {events}. Không dùng cho: {others}."
+    replaceWith: "Đổi \"{event}\" thành …"
   paramType:
     string: "một từ, hoặc chữ trong ngoặc kép"
     greedy_string: "phần còn lại của dòng"
@@ -4323,6 +4348,12 @@ ui:
       remember: "Ghi nhớ"
       tell: "Chạy việc khác"
       other: "Của plugin khác"
+      loose: "Cách khác"
+      person: "Người chơi"
+      game: "Trong game"
+      network: "Mạng"
+      time: "Thời gian, may rủi"
+      values: "Giá trị"
     find:
       message: "chat nhắn tin nói chữ"
       title: "chữ to giữa màn hình phụ đề"
@@ -4362,6 +4393,34 @@ ui:
       server_command: "give eco tp console cho đồ tiền dịch chuyển kim cương"
       plugin_message: "kênh báo plugin server con"
       motd: "ping motd mô tả danh sách server số người chơi"
+      menu: "rương túi đồ gui ô món chọn cửa hàng server"
+      close_menu: "đóng menu rương cửa sổ gui"
+      dialog: "cửa sổ biểu mẫu ô nhập câu hỏi nút hỏi điền"
+      sidebar: "bảng điểm scoreboard bên phải dòng thông tin"
+      clear_sidebar: "xoá ẩn tắt bảng điểm scoreboard bên phải"
+      book: "sách đọc trang nội quy hướng dẫn"
+    condition: "Tìm điều kiện"
+    findEvent:
+      join: "kết nối vào game đăng nhập online"
+      first_join: "người mới lần đầu"
+      server_switch: "chuyển sảnh"
+      disconnect: "thoát rời out"
+      interval: "mỗi phút hẹn giờ lặp lại"
+      schedule: "giờ hằng ngày lịch hẹn"
+      afk: "treo máy vắng"
+      server_down: "sập mất"
+      server_list: "motd danh sách"
+      conditions_met: "trống khi nào"
+    findCondition:
+      permission: "quyền rank nhân viên admin vip"
+      server: "sảnh ở đâu"
+      chance: "ngẫu nhiên phần trăm may mắn"
+      compare: "bằng lớn hơn số điểm so sánh"
+      afk: "treo máy vắng"
+      online_mode: "bản quyền premium crack"
+      time: "giờ đồng hồ đêm"
+      date: "ngày lễ tháng tuần"
+    option: "Tìm tuỳ chọn"
   way:
     fold: "Gập phần này"
     open: "Mở phần này"
@@ -4462,6 +4521,238 @@ ui:
     different: "Điều sẽ khác đi"
     confirm: "Đổi"
     done: "Giờ đây là một danh sách hành động. Hãy lưu khi bạn đã sẵn sàng."
+  menu:
+    addLine: "Thêm một dòng"
+    air: "Ô này để trống."
+    amount: "Số lượng"
+    anyGame: "Bản nào cũng được"
+    barLines: "Các dòng"
+    barTooMany: "Game chỉ hiện nhiều nhất 15 dòng, các dòng sau không thấy."
+    border: "Viền"
+    rest: "Lấp ô trống"
+    spread: "Chia đều các món"
+    change: "Đổi món"
+    clicked: "Khi bấm"
+    closed: "Khi đóng menu"
+    close: "Đóng menu sau khi bấm"
+    copy: "Chép sang ô trống kế tiếp"
+    drop: "Xoá khỏi ô này"
+    dropPart: "Xoá phần này"
+    earlier: "Đưa lên trước"
+    later: "Đưa ra sau"
+    empty: "trống"
+    esc: "Phím Esc đóng được"
+    find: "Tìm món"
+    glint: "Lấp lánh như đồ phù phép"
+    head: "Đầu của"
+    inventory: "Túi đồ"
+    keepItem: "Giữ món cũ"
+    label: "Câu hỏi"
+    lay: "Bấm hoặc rê qua các ô để đặt {item}"
+    lines: "Các dòng bên dưới"
+    long: "Số chữ nhiều nhất"
+    tall: "Số dòng để viết"
+    model: "Mẫu trong gói tài nguyên"
+    notFound: "Không có món nào tên như vậy. Game mới hơn vẫn có thể có: gõ đủ tên rồi nhấn Enter."
+    oldest: "Bản game cũ nhất cần hỗ trợ"
+    olderDialog: "Game trước 1.21.6 chưa có hộp thoại: ở đó các đoạn chữ và nút hiện trong chat."
+    checked: "Đánh dấu sẵn"
+    onButton: "Chữ trên nút"
+    screen: "Màn hình game"
+    shelf: "Món hay dùng"
+    slot: "Ô {slot}: {item}"
+    start: "Điền sẵn"
+    tip: "Khi rê chuột tới"
+    unknown: "Bảng món của plugin chưa có tên này. Game nào cũng không biết thì hiện tờ giấy."
+    until: "Chỉ có đến bản {version}"
+    versions: "Các món trong ô này"
+    wait: "Đợi đóng menu rồi mới làm tiếp"
+    itemWords: "kính=glass, kiếm=sword, cúp=pickaxe, rìu=axe, xẻng=shovel, cuốc=hoe, nón=helmet, mũ=helmet, áo=chestplate, quần=leggings, giày=boots, cung=bow, nỏ=crossbow, tên=arrow, khiên=shield, giường=bed, cửa=door, cửa sập=trapdoor, rương=chest, sách=book, giấy=paper, đồng hồ=clock, la bàn=compass, bản đồ=map, đầu=head, thảm=carpet, len=wool, gỗ=wood, ván=planks, khúc gỗ=log, lá=leaves, đá=stone, đất=dirt, cỏ=grass, cát=sand, sỏi=gravel, gạch=bricks, bê tông=concrete, vàng=gold, sắt=iron, đồng=copper, kim cương=diamond, ngọc lục bảo=emerald, than=coal, đá đỏ=redstone, táo=apple, bánh mì=bread, bánh=cake, thịt=beef, cá=cod, trứng=egg, nến=candle, đuốc=torch, đèn lồng=lantern, đèn=lamp, chuông=bell, chìa khoá=trial_key, tiền=gold, sao=star, bình=potion, thuốc=potion, xô=bucket, thuyền=boat, xe mỏ=minecart, yên=saddle, dây=lead, bảng tên=name_tag, biển=sign, biển báo=sign, cờ=banner, hoa=tulip, hoa hồng=rose, nấm=mushroom, xương=bone, xương rồng=cactus, rào=fence, tường=wall, cầu thang=stairs, cổng=gate, nút=button, cần gạt=lever, thang=ladder, băng=ice, tuyết=snow, lửa=fire, dung nham=lava, nước=water, mắt=eye, ngọc=pearl, pháo hoa=firework, đĩa nhạc=music_disc, khung=frame, tranh=painting, trắng=white, đen=black, đỏ=red, xanh lá=green, xanh dương=blue, xanh lam=cyan, vàng chanh=yellow, cam=orange, hồng=pink, tím=purple, xám=gray, nâu=brown"
+    title:
+      menu: "Menu"
+      dialog: "Hộp thoại"
+      sidebar: "Bảng bên phải"
+      words: "Tên trên cùng"
+    tab:
+      menu: "Cả menu"
+      item: "Món"
+      only: "Ai thấy"
+      dialog: "Cả hộp thoại"
+      part: "Phần"
+      lines: "Nội dung"
+      when: "Khi nào, ai thấy"
+    part:
+      text: "Đoạn chữ"
+      field: "Ô nhập"
+      switch: "Ô đánh dấu"
+      range: "Thanh kéo"
+      choice: "Lựa chọn"
+      button: "Nút"
+    range:
+      from: "Từ"
+      to: "Đến"
+      step: "Mỗi nấc"
+      start: "Ban đầu"
+    busy:
+      menu: "Khi server đang mở menu"
+      sidebar: "Khi server cũng có bảng"
+      server: "nhường server"
+    refresh:
+      label: "Cập nhật số liệu"
+      second: "mỗi giây"
+      some: "mỗi {n} giây"
+      never: "không"
+    how:
+      label: "Bấm bằng"
+      any: "nút nào cũng được"
+      left: "chuột trái"
+      right: "chuột phải"
+      shift: "Shift và chuột"
+      hint: "Các cách bấm khác không làm gì."
+    instead:
+      add: "Thêm món thay cho game cũ"
+      drop: "Bỏ {item}"
+      hint: "Chỉ các món mà game trước {version} đã có."
+    options:
+      label: "Để chọn, mỗi dòng một thứ"
+      hint: "Viết “mã = chữ” nếu muốn hành động nhận mã ngắn thay cho chữ hiện ra."
+    others:
+      short: "Người khác"
+      see: "Người khác thấy"
+      none: "Ô trống"
+      item: "Món khác"
+      hint: "Chọn nó ở trên để sửa."
+      last: "Món này dành cho những người không thấy các món đứng trước."
+    shown:
+      label: "Hiện"
+      always: "Đến khi được gỡ"
+      while: "Trong một lúc"
+      for: "Trong bao lâu"
+      hint: "Hành động “Gỡ bảng bên phải” làm việc đó. Người chơi rời mạng thì bảng cũng mất."
+    since:
+      short: "từ {version}"
+      all: "Game từ {version} thấy một trong các món này, cũ hơn thấy tờ giấy."
+      paper: "Có từ {version}. Game cũ hơn thấy tờ giấy."
+    try:
+      button: "Thử bấm"
+      hint: "Bấm vào một món như người chơi"
+      nothing: "không làm gì"
+      closes: "rồi đóng menu"
+    value:
+      label: "Dùng trong hành động"
+      hint: "Trong hành động của các nút, chỗ đó là những gì người chơi đã điền."
+    new:
+      text: "Một đoạn chữ mới"
+      field: "Tên của bạn?"
+      switch: "Đồng ý"
+      choice: "Lựa chọn"
+      options: "Một\nHai\nBa"
+      button: "Nút mới"
+    discard:
+      new: "Thoát mà không thêm?"
+      edited: "Thoát mà không giữ thay đổi?"
+    missing:
+      title: "Hãy đặt tên trên cùng trước."
+      items: "Hãy đặt ít nhất một món vào menu."
+      parts: "Hãy thêm ít nhất một phần."
+      options: "Hãy viết các thứ để chọn."
+    found:
+      one: "{count} món"
+      other: "{count} món"
+    below:
+      one: "{count} món nằm dưới hàng cuối nên không hiện."
+      other: "{count} món nằm dưới hàng cuối nên không hiện."
+    odd:
+      one: "{count} mục có vị trí không đọc được, được giữ nguyên như đã viết."
+      other: "{count} mục có vị trí không đọc được, được giữ nguyên như đã viết."
+    count:
+      items:
+        one: "{count} món bấm được"
+        other: "{count} món bấm được"
+      buttons:
+        one: "{count} nút"
+        other: "{count} nút"
+      lines:
+        one: "{count} dòng"
+        other: "{count} dòng"
+      rows:
+        one: "{count} hàng"
+        other: "{count} hàng"
+    line:
+      empty: "Dòng trống"
+      name: "Tên"
+      server: "Đang ở"
+      network: "Cả mạng"
+      time: "Giờ"
+      played: "Đã chơi"
+      address: "Địa chỉ mạng"
+    example:
+      servers: "Chọn server"
+      whereTo: "Bạn muốn đi đâu?"
+      playing: "{value} đang chơi"
+      click: "Bấm để vào"
+      help: "Trợ giúp"
+      rules: "Luật chơi"
+      rulesTip: "Đọc trước khi chơi"
+      rule1: "Không gian lận"
+      rule2: "Tôn trọng người khác"
+      rule3: "Không quảng cáo"
+      profile: "Hồ sơ của bạn"
+      discordTip: "Gửi đường dẫn vào chat"
+      staff: "Gọi đội ngũ"
+      staffTip: "Họ thấy ngay lập tức"
+      needsHelp: "%player_name% ở %server_name% cần giúp"
+      told: "Đã báo cho đội ngũ."
+      sure: "Hỏi lại cho chắc"
+      areYouSure: "Bạn chắc chứ?"
+      agreed: "Đồng ý"
+      refused: "Thôi"
+      pvp: "Vào khu PvP"
+      pvpTip: "Chết sẽ rơi đồ"
+      pvpText: "Vào khu PvP, chết sẽ rơi hết đồ."
+      stays: "Bạn ở lại đây."
+      ranks: "Danh hiệu"
+      daily: "Quà hằng ngày"
+      take: "Nhận quà"
+      onceADay: "Một lần mỗi ngày"
+      empty: "Trống"
+      newMenu: "Menu mới"
+      newDialog: "Hộp thoại mới"
+      done: "Xong"
+      report: "Báo lỗi"
+      reportText: "Kể cho đội ngũ biết chuyện gì đã xảy ra. Bạn đang ở %server_name%."
+      reportWhat: "Chuyện gì vậy?"
+      reportUrgent: "Mức gấp"
+      reportTell: "Báo tôi khi xong"
+      send: "Gửi"
+      thanks: "Cảm ơn bạn!"
+      cancel: "Thôi"
+      rulesText: "Chào %player_name%! Đọc qua ba điều này trước khi chơi."
+      agree: "Tôi đồng ý"
+      haveFun: "Chúc bạn chơi vui!"
+      leave: "Rời mạng"
+      mustAgree: "Bạn cần đồng ý với luật để chơi ở đây."
+      enter: "Vào"
+      stay: "Ở lại"
+      online: "{value} người đang chơi"
+      news: "Có gì mới"
+      newsHead: "Mùa mới"
+      newsText: "Đảo mới, cửa hàng mới và một con rồng đang đợi."
+      newsGo: "Tới xem"
+      later: "Để sau"
+      facts: "Thông tin"
+      hi: "Chào"
+      youAreOn: "Đang ở"
+      network: "Cả mạng"
+      serverList: "Các server"
+      event: "Sự kiện"
+      eventTitle: "SỰ KIỆN"
+      eventWhat: "Giải đấu tối nay"
+      eventAt: "Bắt đầu lúc"
+      eventNow: "Bây giờ là"
+      small: "Gọn"
+    page: "Trang {page} / {pages}"
+    bookDone: "Xong"
 
 registry:
   event:
@@ -4604,6 +4895,12 @@ registry:
     server_list:
       label: "Có người xem danh sách server"
       description: "Khi một game hiện mạng của bạn trong danh sách server. Trigger đầu tiên có điều kiện đúng sẽ trả lời bằng hành động 'motd' của nó; hành động khác không có tác dụng ở đây. Câu trả lời được tạo nhiều nhất mỗi giây một lần, dù bao nhiêu người hỏi. %hostname% là địa chỉ họ đã gõ."
+    afk:
+      label: "Người chơi vắng (AFK)"
+      description: "Khi người chơi không di chuyển, không quay nhìn, không bấm, không nhắn và không gõ lệnh trong một lúc. 'after' cho biết là bao lâu (không ghi thì 5m)."
+    back:
+      label: "Người chơi trở lại"
+      description: "Khi một người chơi đang vắng lại làm gì đó. 'after' cho biết họ phải vắng ít nhất bao lâu (không ghi thì 5m), %afk_for% là họ đã vắng bao lâu."
   eventSource:
     velocity-proxy: "Proxy Velocity"
     veloauth: "VeloAuth"
@@ -4764,6 +5061,22 @@ registry:
       label: "có người online có quyền"
       negLabel: "không ai online có quyền"
       help: "có người mang quyền này đang ở trên mạng, hoặc một trong danh sách quyền; người đang ẩn không được tính"
+    afk:
+      label: "không làm gì đã"
+      negLabel: "không phải không làm gì đã"
+      help: "người chơi đã không làm gì bao lâu: > 5m, < 1m (có cả >= và <=), hoặc true là lâu hơn 5m"
+    world:
+      label: "đang ở thế giới"
+      negLabel: "không ở thế giới"
+      help: "thế giới người chơi đang ở, theo tên server của họ đặt: overworld, the_nether, the_end hoặc tên khác; một tên hoặc một danh sách"
+    game_mode:
+      label: "đang chơi chế độ"
+      negLabel: "không chơi chế độ"
+      help: "chế độ chơi: survival, creative, adventure hoặc spectator; một chế độ hoặc một danh sách"
+    health:
+      label: "có máu"
+      negLabel: "không có máu"
+      help: "máu của người chơi, mỗi trái tim là hai, nên đầy là 20: < 6, >= 20 (có cả > và <=)"
   conditionGroup:
     all:
       label: "Tất cả các điều kiện sau"
@@ -4774,6 +5087,9 @@ registry:
     not:
       label: "Không phải tất cả các điều kiện sau"
       help: "Đúng trừ khi mọi điều kiện bên trong đều đúng. Với một điều kiện bên trong: điều kiện đó phải sai."
+    one:
+      label: "Đúng một trong các điều kiện sau"
+      help: "Đúng một điều kiện bên trong phải đúng, không hơn."
   triggerField:
     from:
       label: "Từ server"
@@ -4854,6 +5170,9 @@ registry:
     cookie:
       label: "Cookie"
       help: "Tên của cookie cần đọc, ví dụ mynetwork:origin."
+    after:
+      label: "Vắng sau"
+      help: "Người chơi không làm gì bao lâu thì tính là vắng, ví dụ 90s hoặc 10m. Để trống: 5 phút."
   triggerGroup:
     timing:
       label: "Thời gian"
@@ -5126,6 +5445,42 @@ registry:
         help: "những dòng hiện ra khi rê chuột lên con số"
       version:
         help: "một đoạn chữ ngắn thay cho con số; khi đó game đánh dấu mạng là phiên bản khác, nhưng người chơi vẫn vào được"
+    menu:
+      title:
+        help: "chữ ở phía trên"
+      rows:
+        help: "bao nhiêu hàng, mỗi hàng chín ô, từ 1 đến 6 (mặc định 3)"
+      items:
+        help: "mỗi món có slot, item, name, lines và actions; thêm được amount, glint, head, if, click và close"
+      refresh:
+        help: "bao lâu đọc lại các giá trị trong đó một lần, ví dụ 5s, hoặc never để không đọc lại (mặc định 1s)"
+      if-busy:
+        help: "khi server đang mở một menu ở đó: replace là thay thế (mặc định), skip là bỏ qua"
+      wait:
+        help: "hành động sau đợi đến khi menu đóng (true hoặc false; mặc định false)"
+      on_close:
+        help: "hành động chạy khi người chơi tự đóng menu mà không bấm gì"
+    dialog:
+      title:
+        help: "chữ ở phía trên"
+      parts:
+        help: "mỗi phần là một trong text, field, switch, range, choice hoặc button; nút có actions, và ở đó dùng được những gì người chơi đã điền"
+      esc:
+        help: "phím Esc có đóng nó không (true hoặc false; mặc định true)"
+    sidebar:
+      title:
+        help: "chữ phía trên các dòng"
+      lines:
+        help: "các dòng, tối đa 15 (dùng được biến: chúng tự cập nhật)"
+      refresh:
+        help: "bao lâu đọc lại các giá trị trong đó một lần, ví dụ 5s, hoặc never để không đọc lại (mặc định 1s)"
+      duration:
+        help: "bảng ở đó bao lâu, ví dụ 30s (mặc định: đến khi có clear_sidebar hoặc người chơi thoát)"
+      if-busy:
+        help: "khi server đang hiện một bảng ở đó: replace là thay thế (mặc định), skip là bỏ qua"
+    book:
+      text:
+        help: "nội dung sách; dòng chỉ có --- bắt đầu một trang mới"
   slot:
     command_actions:
       label: "Hành động"
@@ -5360,6 +5715,24 @@ registry:
     motd:
       label: "Dòng trong danh sách server"
       description: "Quyết định game hiện gì về mạng của bạn trong danh sách server. Chỉ dùng trong trigger có 'on: server_list'; phần nào bỏ trống thì giữ như proxy đang có."
+    menu:
+      label: "Menu"
+      description: "Mở một rương có các món để bấm. Mỗi món có hành động riêng, và điều kiện quyết định ai thấy món đó."
+    close_menu:
+      label: "Đóng menu"
+      description: "Đóng menu, hộp thoại hoặc sách người chơi đang mở, kể cả của server."
+    dialog:
+      label: "Hộp thoại"
+      description: "Mở một cửa sổ có đoạn chữ, ô để điền và nút (Minecraft 1.21.6 trở lên; game cũ hơn nhận đoạn chữ và nút trong chat)."
+    sidebar:
+      label: "Bảng bên phải"
+      description: "Hiện các dòng chữ ở bên phải màn hình người chơi. Bảng vẫn còn khi họ đổi server."
+    clear_sidebar:
+      label: "Gỡ bảng bên phải"
+      description: "Gỡ bảng của VelocityConduit. Bảng của server hiện trở lại."
+    book:
+      label: "Sách"
+      description: "Mở một cuốn sách trên màn hình người chơi. Không ai nhận được sách, nó chỉ hiện ra để đọc."
   option:
     pick:
       first: "Server đầu tiên trả lời"
@@ -5721,6 +6094,9 @@ registry:
     hostname:
       label: "Địa chỉ họ đã gõ"
       description: "địa chỉ người xem đã gõ để tới mạng, trong danh sách server (server_list)"
+    afk_for:
+      label: "Đã vắng bao lâu"
+      description: "người chơi đã không làm gì bao lâu, hoặc đã vắng bao lâu trước khi trở lại, 12m hoặc 1h 5m (afk, back)"
 preset:
   group:
     commands: "Lệnh"
@@ -6101,6 +6477,74 @@ preset:
     message:
       label: "Tin nhắn"
       default: "<gold>%proxy_total_players% người chơi cùng lúc. Cảm ơn mọi người!"
+  server-menu:
+    name: "Menu server"
+    description: "Một lệnh mở chiếc rương có các server của bạn. Số người chơi trong đó tự cập nhật."
+    title:
+      label: "Trên cùng của menu"
+      default: "<dark_aqua><bold>Bạn muốn đi đâu?"
+    first:
+      label: "Server thứ nhất"
+    second:
+      label: "Server thứ hai"
+    online:
+      label: "Dưới mỗi tên"
+      help: "Số người chơi ở đó đứng ngay sau."
+      default: "<gray>Đang chơi:"
+  guide-book:
+    name: "Sách hướng dẫn"
+    description: "Quyển sách tự mở cho người chơi mới, và cho mọi người bằng /guide."
+    network:
+      label: "Tên mạng của bạn"
+      default: "Tên mạng"
+    first:
+      label: "Trang đầu"
+      default: "Mọi thứ bắt đầu ở sảnh.<br><br>Gõ /servers để đi xem."
+    second:
+      label: "Trang thứ hai"
+      default: "1. Tôn trọng nhau.<br>2. Không phá hoại.<br>3. Chơi vui."
+  report-form:
+    name: "Đơn báo cáo"
+    description: "Người chơi điền đơn bằng /report. Nhân viên đang trực tuyến đọc được ngay, và đơn được ghi vào một file."
+    permission:
+      label: "Quyền của nhân viên"
+    title:
+      label: "Trên cùng của đơn"
+      default: "<gold>Có chuyện gì vậy?"
+    thanks:
+      label: "Sau đó người chơi đọc gì"
+      default: "<green>Cảm ơn bạn. Nhân viên sẽ xem ngay."
+    t1: "Chuyện về ai?"
+    t2: "Đã xảy ra chuyện gì?"
+    t3: "<green>Gửi"
+    t4: "<yellow>%player_name% ở %server_name% báo cáo <white>%who%</white>: <white>%reason%"
+    t5: "%player_name% ở %server_name% báo cáo %who%: %reason%"
+    t6: "<gray>Thôi"
+  network-sidebar:
+    name: "Bảng bên phải cho cả mạng"
+    description: "Các dòng ở bên phải màn hình, giống nhau trên mọi server, với những con số tự cập nhật."
+    network:
+      label: "Tên mạng của bạn"
+      default: "<gold><bold>TÊN MẠNG"
+    address:
+      label: "Dòng cuối"
+      default: "<yellow>play.example.com"
+    t1: "<gray>Bạn ở <white>%server_name%"
+    t2: "<gray>Ở đây: <green>%server_online_players%"
+    t3: "<gray>Cả mạng: <aqua>%proxy_total_players%"
+  away:
+    name: "Khi người chơi vắng"
+    description: "Ai không làm gì một lúc sẽ được đưa sang server khác, và được báo khi trở lại."
+    after:
+      label: "Sau bao lâu?"
+    server:
+      label: "Sang server nào?"
+    permission:
+      label: "Ai được ở lại?"
+      help: "Người có quyền này không bị chuyển đi."
+    message:
+      label: "Họ đọc gì khi trở lại"
+      default: "<gray>Bạn đã vắng <white>%afk_for%</white> nên được đưa tới đây."
 
 # Các mẫu của trình tạo hoạt ảnh: tên (name), chữ của từng dòng (t1, t2, t3) và chữ hiện khi hết giờ (end). Người chơi
 # nhìn thấy những chữ này, nên chúng là MiniMessage như trong mọi hành động.
@@ -6569,6 +7013,9 @@ preview:
       each: "với từng người trong: {who}"
       waits: "chờ đến khi điều kiện của nó đúng"
       already: "điều kiện của nó đã đúng: đi tiếp ngay"
+      item: "khi bấm vào món {number}: {name}"
+      button: "khi bấm nút {number}: {name}"
+      closed: "khi người chơi tự đóng mà không bấm gì"
     commandServer: "server_command '{command}' ở {server} (KHÔNG_MÔ_PHỎNG)"
     theirServer: "server của người chơi"
     only:
@@ -6577,6 +7024,7 @@ preview:
       chat: "chỉ khi tin nhắn có một trong các từ: {list}"
       plugin_message: "chỉ trên kênh {list}"
       cookie: "chỉ khi game của người chơi có cookie {list}"
+    again: "chạy lại '{target}'"
   fact:
     PLAYER_NAME: "tên người chơi"
     SERVER: "server"
@@ -6600,6 +7048,7 @@ preview:
     CONNECTION: "họ kết nối thế nào"
     GLOBALS: "biến của mạng"
     OTHERS: "ai khác đang online"
+    GAME: "họ đang làm gì trong game"
   diff:
     none: "(không có thay đổi)"
     more: "... và {count} thay đổi nữa; {summary}"
@@ -6713,6 +7162,9 @@ runtime:
     oldProxy: "server_command cần Velocity 3.4.0 trở lên"
   motd:
     onlyInList: "'motd' chỉ dùng được trong trigger có on: server_list"
+  screens:
+    velocity: "bản Velocity này có phần bên trong khác, nên không hiện được menu, hộp thoại, bảng bên phải và sách (thiếu: {missing})"
+    version: "VelocityConduit chưa biết Minecraft {version} nên chưa hiện được ở đó; bản VelocityConduit mới hơn có thể đã biết"
 log:
   show:
     failed: "Không phát được một bước của bản xem thử"
@@ -6952,3 +7404,5 @@ log:
     info: "THÔNG TIN"
     error: "LỖI"
     warn: "CẢNH BÁO"
+  screens:
+    failed: "Không cập nhật được một menu hoặc bảng bên phải"

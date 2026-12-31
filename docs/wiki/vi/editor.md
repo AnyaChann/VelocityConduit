@@ -78,7 +78,7 @@ Một đường nối chạy từ đồng hồ của phiên tới những gì đ
 
 ### Tuỳ chọn khác
 
-Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần không bắt buộc và còn trống nằm trong phần cuối cùng, **Tuỳ chọn khác**, mỗi phần kèm một dòng cho biết khi nào bạn cần tới nó. Nhấn vào một phần để thêm nó vào trang.
+Trang chỉ hiện những phần mà định nghĩa đang dùng. Các phần không bắt buộc và còn trống nằm trong phần cuối cùng, **Tuỳ chọn khác**. Nhấn vào đó thì ô tìm kiếm trượt ra, như khi thêm hành động: mỗi phần kèm một dòng cho biết khi nào bạn cần tới nó. Chọn một phần để thêm nó vào trang.
 
 - Phần đang có nội dung luôn được hiện.
 - Phần bạn đã thêm nhưng để trống sẽ trở lại **Tuỳ chọn khác** trong lần mở định nghĩa sau.
@@ -109,14 +109,25 @@ Nút **Sửa** cho bạn gõ thẳng vào đó. **Đưa vào bản nháp** kiể
 ## Một trigger
 
 1. **Khi nào chạy**: ở mục **Bắt đầu khi**, chọn một hoặc nhiều sự kiện, rồi đặt chi tiết và thời gian cho những sự kiện có các mục đó. **Chỉ khi** và giới hạn theo người chơi nằm trong [Tuỳ chọn khác](#tuy-chon-khac) cho tới khi bạn dùng tới.
-2. **Hành động**: những việc trigger làm, từ trên xuống dưới. **Khi thất bại** và **Khi có lỗi** trong **Tuỳ chọn khác** (`on_failure` và `on_error` trong YAML) thêm một danh sách riêng, ở một thẻ phía trên các hành động: những việc cần làm khi một hành động không thành công hoặc gặp lỗi lúc chạy.
+2. **Hành động**: những việc trigger làm, từ trên xuống dưới. **Khi thất bại** và **Khi có lỗi** trong **Tuỳ chọn khác** (`on_failure` và `on_error` trong YAML) thêm một nhánh ngay dưới các hành động, có danh sách riêng: những việc cần làm khi một hành động không thành công hoặc gặp lỗi lúc chạy.
 3. **Sau khi chạy**: các trigger được khởi động khi mọi hành động đã chạy xong; phần này cũng nằm trong **Tuỳ chọn khác** cho tới khi bạn dùng tới.
 
 ### Chỉ khi
 
-Các điều kiện của một trigger đọc như một câu, bắt đầu bằng *Chỉ chạy nếu*. **+ Điều kiện** thêm một điều kiện, **+ Nhóm lựa chọn thay thế** thêm một nhóm mà chỉ cần một điều đúng, còn **+ Nhóm phải đúng cả** thêm một nhóm mà mọi điều đều phải đúng. Có thể đặt nhóm trong nhóm.
+Sự kiện của trigger, điều kiện và loại lệnh đều được chọn giống như chọn hành động: một ô tìm mở ra ngay tại chỗ, đầu tiên là những thứ hay dùng, phần còn lại chia theo nhóm. Bạn gõ điều mình muốn, ví dụ `kick` hoặc `rank`, hoặc chọn trong một nhóm. Phím **Esc** đóng ô tìm.
 
-Phía dưới, dòng **Có chạy cho** kiểm tra các điều kiện với một người chơi đang online. Không có gì được chạy; mỗi điều kiện cho thấy nó đúng hay không.
+Các điều kiện được vẽ như một mạch logic nằm ngay trên đường sáng của trang. Đường sáng đi vào mỗi điều kiện ở bên trái và đi ra ở bên phải. Từ đó, nó qua các cổng, quay về đèn, rồi đi tiếp xuống các hành động.
+
+- **+ Điều kiện** thêm một điều kiện. Khi có từ hai điều kiện, các đường của chúng chập lại ở một cổng.
+- Bấm vào cổng để chọn loại. **VÀ**: phải đúng tất cả. **HOẶC**: chỉ cần một. **XOR**: đúng một, không hơn.
+- **+ hoặc** cạnh một điều kiện cho nó một cổng riêng, để một điều kiện khác có thể thay cho nó. Trong danh sách dùng cổng HOẶC, nút đó là **+ và**. Khi cổng như vậy chỉ còn một điều kiện thì cổng tự mất.
+- **+ không** cạnh một điều kiện sẽ đảo điều kiện đó. Câu của nó đổi theo, ví dụ *không ở server*, và đường sáng đi vào qua một hình tam giác nhỏ có vòng tròn, ký hiệu của cổng NOT. Nút này ở cạnh một cổng thì đảo cả cụm, để trigger chạy khi cụm đó không đạt. **− không** ở cùng chỗ sẽ bỏ nó.
+
+Câu cạnh đèn nói lại đúng như thế bằng chữ: *Chỉ chạy nếu người chơi đang ở server lobby và có quyền vip*.
+
+Khi đang gấp lại, **Chỉ khi** ghi ngay cạnh tên những điều cần đúng.
+
+Dưới câu đó, chọn một người chơi đang online rồi bấm **Có chạy không?**. Không có gì được chạy. Điều kiện nào đúng thì sáng lên; nếu câu trả lời là không thì đường sáng tắt từ chỗ đó trở đi. Khi chưa có ai online thì chưa thử được.
 
 > Điều kiện quyết định trigger có được chạy hay không. Khi các điều kiện không thoả mãn thì không có gì chạy, kể cả danh sách **Khi thất bại**.
 
@@ -137,13 +148,15 @@ Trên mỗi trường chứa nội dung người chơi sẽ thấy có một hà
 - **Màu**: 16 màu của game, bốn kiểu chuyển từ màu này sang màu khác, hoặc màu của riêng bạn.
 - **B**, *I*, U và S: đậm, nghiêng, gạch chân, gạch ngang. Trên điện thoại, chúng nằm trong **Kiểu**.
 - **Liên kết**: mở một trang web, chạy một lệnh, điền lệnh vào ô chat, hoặc hiện chữ khi rê chuột. Bấm vào một liên kết để đổi hoặc gỡ nó.
-- **Chèn**: những gì đoạn chữ có thể nói về lần chạy này, chẳng hạn tên người chơi hay server họ đang ở, liệt kê theo ý nghĩa và kèm ví dụ.
+- **Chèn**: những gì đoạn chữ có thể nói về lần chạy này, chẳng hạn tên người chơi hay server họ đang ở, liệt kê theo ý nghĩa và kèm ví dụ. Ô lệnh, ô giá trị cần lưu và mọi ô khác dùng được placeholder cũng có **Chèn**, ở cuối dòng của ô.
 
 Các công cụ viết ra thẻ như `<gold>`, và bạn vẫn sửa bằng tay được. **Ctrl+Z** lấy lại thay đổi vừa rồi. Đoạn dùng mã `&` thì hiện nút **Đổi sang thẻ**: nút này viết lại các mã thành thẻ, còn hình thức của đoạn chữ giữ nguyên.
 
 Placeholder nằm trong địa chỉ hoặc lệnh của liên kết không được điền, nên Weditor không nhận nó ở đó.
 
 **Thêm chuyển động**, nằm dưới tiêu đề, thanh hành động hoặc thanh boss, mở đoạn chữ đó trong trình tạo [hoạt ảnh](animations).
+
+**Menu**, **Hộp thoại** và **Bảng bên phải** được tạo trên một màn hình game riêng: xem [Menu, hộp thoại và bảng bên phải](menus#tạo-một-cái).
 
 ## Xem trước
 

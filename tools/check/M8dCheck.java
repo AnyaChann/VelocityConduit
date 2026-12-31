@@ -522,7 +522,7 @@ public class M8dCheck {
       check(sched.proxyConditions() == null && sched.conditionsUnsupported(true), "a player condition under proxy_conditions is unsupported");
       check(refusal(() -> sched.addProxyCondition(sched.proxyConditions(), List.of(), ConditionTree.leaf("online_players", 3))).contains("cannot represent"),
          "the proxy tree is protected the same way");
-      check(refusal(() -> sched.addProxyConditionGroup(List.of(), List.of(), "maybe")).contains("a group is one of all, any, not"),
+      check(refusal(() -> sched.addProxyConditionGroup(List.of(), List.of(), "maybe")).contains("a group is one of all, any, one, not"),
          "a group operator outside the registry is refused");
    }
 

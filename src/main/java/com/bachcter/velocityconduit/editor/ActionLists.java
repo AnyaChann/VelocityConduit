@@ -146,15 +146,18 @@ public final class ActionLists {
       return write(document, route, entries);
    }
 
-   /** A branch of an entry, counted from 1; empty when it is not there. For those who read beside the parser. */
-   static Map<String, Object> branch(Map<String, Object> entry, int number) {
-      return entry.get("branches") instanceof List<?> branches && number >= 1 && number <= branches.size() && EditOp.deepCopy(branches.get(number - 1)) instanceof Map<?, ?>
+   /**
+    * One of the branches of an entry, of the items of its menu or of the parts of its dialog, counted from 1; empty when it is
+    * not there. For those who read beside the parser.
+    */
+   static Map<String, Object> branch(Map<String, Object> entry, String group, int number) {
+      return entry.get(group) instanceof List<?> branches && number >= 1 && number <= branches.size() && EditOp.deepCopy(branches.get(number - 1)) instanceof Map<?, ?>
          ? asMap(branches.get(number - 1)) : Map.of();
    }
 
-   /** The entries of a list inside an entry: of its field {@code key}, or of the branch {@code number}. */
+   /** The entries of a list inside an entry: of its field {@code key}, or of the one with that number there. */
    static List<Map<String, Object>> inside(Map<String, Object> entry, String key, int number) {
-      Object list = number > 0 ? branch(entry, number).get("actions") : entry.get(key);
+      Object list = number > 0 ? branch(entry, key, number).get("actions") : entry.get(key);
       return list instanceof List<?> ? readList(list) : List.of();
    }
 
@@ -177,17 +180,19 @@ public final class ActionLists {
       }
 
       found.accept(number, map);
-      for (String key : List.of("actions", "else", "otherwise")) {
+      for (String key : List.of("actions", "else", "otherwise", "on_close")) {
          if (map.get(key) instanceof List<?> inner) {
             inner.forEach(one -> everyEntry(one, number, depth + 1, found));
          }
       }
 
-      if (map.get("branches") instanceof List<?> branches) {
-         for (Object branch : branches) {
-            Object held = branch instanceof Section ? EditOp.deepCopy(branch) : branch;
-            if (held instanceof Map<?, ?> one && one.get("actions") instanceof List<?> inner) {
-               inner.forEach(action -> everyEntry(action, number, depth + 1, found));
+      for (String group : List.of("branches", "items", "parts")) {
+         if (map.get(group) instanceof List<?> branches) {
+            for (Object branch : branches) {
+               Object held = branch instanceof Section ? EditOp.deepCopy(branch) : branch;
+               if (held instanceof Map<?, ?> one && one.get("actions") instanceof List<?> inner) {
+                  inner.forEach(action -> everyEntry(action, number, depth + 1, found));
+               }
             }
          }
       }

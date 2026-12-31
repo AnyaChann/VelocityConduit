@@ -113,6 +113,7 @@
 @media (min-width: 821px) {
   .list-ends, .list-foot { overflow: hidden; scrollbar-gutter: stable; scrollbar-width: thin; }
   .list-foot { scrollbar-gutter: stable both-edges; } /* in the middle of the pane, not of what the lane leaves of it */
+  .explorer-pane > .list { margin-bottom: 1px; } /* where the pane ends between two pixels the foot ends at the upper one: no row of the list shows under it */
 }
 .list-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 68px; padding: 31px 12px 19px; text-align: center; pointer-events: none; }
 .list-foot::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--panel) 28px); }

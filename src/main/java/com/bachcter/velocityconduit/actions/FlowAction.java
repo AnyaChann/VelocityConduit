@@ -21,6 +21,14 @@ public interface FlowAction extends Action {
    /** Every list in it, for those who read a definition without running it: who calls whom, previews, warnings. */
    List<ActionSequence> lists();
 
+   /**
+    * M43f: whether its lists run when the player presses something, some time later or never, and not with the list it stands in:
+    * a menu, a dialog.
+    */
+   default boolean runsWhenPressed() {
+      return false;
+   }
+
    /** M43d: the same lists with what each of them is. */
    default List<Part> parts() {
       List<Part> parts = new ArrayList<>();
@@ -31,8 +39,8 @@ public interface FlowAction extends Action {
    /**
     * One list of the action.
     *
-    * @param key    the field it stands in: {@code actions}, {@code branches}, {@code else}, {@code otherwise}
-    * @param number which one of {@code branches}, from 1; 0 for the others
+    * @param key    the field it stands in: {@code actions}, {@code branches}, {@code items}, {@code parts}, {@code else}, {@code otherwise}
+    * @param number which one of {@code branches}, {@code items} or {@code parts}, from 1; 0 for the others
     * @param check  what has to hold for it, or null
     */
    record Part(String key, int number, ActionCheck check, ActionSequence list) {

@@ -4,7 +4,7 @@
 
 ## Why VelocityConduit?
 
-**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 46 events, 34 conditions and 37 actions to combine.
+**1. It works for the network, not for one server.** A trigger starts when a player joins, changes server, votes or gets a new rank, at 03:55 on Mondays, or every 30 minutes. Conditions decide who it runs for, and one trigger can start the next. There are 48 events, 38 conditions and 43 actions to combine.
 
 ![Weditor with the trigger first-welcome open: it starts when a player joins for the first time, then shows the network's name in big moving letters, plays a sound, waits three seconds and sends a chat message](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-trigger.png)
 
@@ -22,6 +22,14 @@
 
 ![The animation creator: a game screen with the title and the greeting below it, a time bar for each of them, and the settings of the chosen one beside it](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-animation.png)
 
+**5. It puts things of its own on the screen.** A chest with items to click, a window with fields to fill in, a book, lines at the right side that stay up to date. They work on every server of your network, for games from 1.8 on (windows from 1.21.6 on), and nothing has to be installed there. You build them on a picture of the game's screen, and try a click before any player does.
+
+![The creator of menus: a chest in the game with the rules, a lobby and a survival server to click, the text over one of them with the players who are there now, and beside it the name and the lines of that item](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-menu.png)
+
+**6. Its conditions are a circuit you can read.** The line runs through each of them, into gates such as AND and OR, and on to the actions. One press shows whether it would run for a player, and where it stops.
+
+![Only when, drawn as a circuit: the line of the page runs through three conditions, two of them into an OR gate, the one that is turned round past it, all of them into an AND gate, and from there back to the actions. It was tried with a player who is online: the way that is true for them is green](https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-conditions.png)
+
 ## Is it for you?
 
 **Yes, if** you run several servers behind Velocity and want more than one or two of these things without writing Java.
@@ -35,7 +43,7 @@
 
 1. Drop the jar into your proxy's `plugins/` folder and restart the proxy.
 2. Run `/vc weditor` in the proxy console and open the link it prints.
-3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 42 ready-made presets.
+3. Weditor asks what you want to do. Choose **Welcome new players**, or **All presets** to see the 47 ready-made presets.
 4. Answer the two or three questions and press **Save**. It is on at once, and the next new player is greeted.
 
 <img src="https://raw.githubusercontent.com/AnyaChann/VelocityConduit/master/docs/images/weditor-phone.png" width="300" alt="Weditor on a phone: Add something new, with a list of presets such as First-join welcome and Join and leave messages">
@@ -87,7 +95,7 @@ Measured on a laptop, with and without the plugin:
 
 ## Good to know
 
-- **Requires** Velocity 3.3.0 or newer (3.4.0+ recommended, tested up to 4.3) and Java 17+. No other plugin is required.
+- **Requires** Velocity 3.3.0 or newer (3.4.0+ recommended, tested up to 4.4) and Java 17+. No other plugin is required.
 - **Permissions:** `velocityconduit.admin` for `/vc`, plus `velocityconduit.editor`, `.editor.edit` and `.editor.privileged` for the editors. Each of your commands can have its own permission.
 - **Network use:** no telemetry, no update check. The proxy connects out only while Weditor is open in relay mode (the default). The relay at `relay.2c2tmc.io.vn` is experimental, run by the author, and sees only encrypted data. Its address, like the Wiki's, is temporary and may change in a later version. Run your own copy, or use `/vc weditor mode local` to keep the editor on your machine. "Report a bug" only opens a pre-filled GitHub issue.
 - **Open source** under the MIT License, with an automated test suite run on every change.

@@ -1338,6 +1338,7 @@ public final class WebServer {
 
       out.put("pass", result.pass());
       out.put("rows", result.rows());
+      out.put("held", result.held());
       this.send(exchange, 200, out, null);
    }
 
@@ -1636,6 +1637,12 @@ public final class WebServer {
          return;
       }
 
+      if (path.equals(DefinitionRoutes.LOOSE)) {
+         this.requireMethod(exchange, method, "POST");
+         this.definitionRoutes.handleLooseActions(exchange, actor);
+         return;
+      }
+
       if (path.equals("/api/reference")) {
          this.requireMethod(exchange, method, "GET");
          this.handleReference(exchange, actor);
@@ -1651,6 +1658,12 @@ public final class WebServer {
       if (path.equals(OverviewRoutes.PAGE) || path.equals(OverviewRoutes.LIVE)) {
          this.requireMethod(exchange, method, "GET");
          this.overviewRoutes.handle(exchange, path, actor);
+         return;
+      }
+
+      if (path.equals(GameItems.PATH)) {
+         this.requireMethod(exchange, method, "GET");
+         this.send(exchange, 200, GameItems.page(), null);
          return;
       }
 

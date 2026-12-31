@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.triggers;
 
 import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.game.Screens;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.state.Globals;
@@ -275,6 +276,73 @@ public final class MoreConditions {
    /** {@code playtime: "> 10h"}: how long all visits together have lasted, this one too. */
    static Condition playtime(Object value, String at, Problems problems) {
       return span(value, "playtime", at, problems, context -> Visits.playtime(context.playerId()));
+   }
+
+   // ---- what goes on in their game ------------------------------------------------------------------------------------
+
+   /** {@code afk: "> 10m"}, or {@code true} for longer than the usual time. Of whom nothing is known, nobody says that they are away. */
+   static Condition afk(Object value, String at, Problems problems) {
+      Boolean usual = CommandValidator.toBoolean(value);
+      String usually = (Boolean.TRUE.equals(usual) ? "> " : "<= ") + DurationParser.write(Wants.AWAY_AFTER);
+      return span(usual == null ? value : usually, "afk", at, problems, context -> context.player() == null ? 0L : Math.max(0L, Screens.all().idleMillis(context.player())));
+   }
+
+   /** {@code world: the_nether} or a list. Unknown until the server has said it: then none matches. */
+   static Condition world(Object value, String at, Problems problems) {
+      List<String> texts = ExtraConditions.texts(value, "world", at, problems);
+      if (texts == null) {
+         return null;
+      }
+
+      List<String> names = texts.stream().map(text -> worldName(text.trim().toLowerCase(Locale.ROOT).replace(' ', '_'))).toList();
+      return context -> {
+         String world = context.player() == null ? null : Screens.all().world(context.player());
+         return world != null && (names.contains(world) || names.contains(world.substring(world.indexOf(':') + 1)));
+      };
+   }
+
+   private static String worldName(String name) {
+      return switch (name) {
+         case "nether" -> "the_nether";
+         case "end" -> "the_end";
+         default -> name;
+      };
+   }
+
+   /** {@code game_mode: creative} or a list. */
+   static Condition gameMode(Object value, String at, Problems problems) {
+      List<String> texts = ExtraConditions.texts(value, "game_mode", at, problems);
+      if (texts == null) {
+         return null;
+      }
+
+      List<String> modes = texts.stream().map(text -> text.trim().toLowerCase(Locale.ROOT)).toList();
+      for (String mode : modes) {
+         if (!Screens.MODES.contains(mode)) {
+            problems.error(at, Text.of("diag.conditions.gameMode", "value", mode, "valid", String.join(", ", Screens.MODES)));
+            return null;
+         }
+      }
+      return context -> context.player() != null && modes.contains(String.valueOf(Screens.all().gameMode(context.player())));
+   }
+
+   private static final Pattern HEALTH = Pattern.compile("\\s*(>=|<=|>|<)\\s*(\\d{1,6}(?:\\.\\d{1,3})?)\\s*");
+
+   /** {@code health: "< 6"}: two for each heart. */
+   static Condition health(Object value, String at, Problems problems) {
+      String text = ExtraConditions.scalar(value);
+      Matcher matcher = text == null ? null : HEALTH.matcher(text);
+      if (matcher == null || !matcher.matches()) {
+         problems.error(at, Text.of("diag.conditions.healthFormat", "value", String.valueOf(value)));
+         return null;
+      }
+
+      String operator = matcher.group(1);
+      double limit = Double.parseDouble(matcher.group(2));
+      return context -> {
+         float health = context.player() == null ? -1.0F : Screens.all().health(context.player());
+         return health >= 0.0F && ExtraConditions.compare(Double.compare(health, limit), operator, 0);
+      };
    }
 
    // ---- date ---------------------------------------------------------------------------------------------------------

@@ -31,8 +31,9 @@ public final class DidYouMean {
    /**
     * The option nearest to {@code typed}, if one is near enough: a transposition or a missing, extra or wrong letter
     * (at most one for a word of three letters or fewer, two for a longer one), or a word that starts like the other (at
-    * least three letters shared). {@code -} and {@code _} count the same, and case does not matter. The first of equally
-    * near options in iteration order wins, so a caller that wants a preference passes its options in that order.
+    * least three letters shared). {@code -} and {@code _} count the same, and case does not matter. Of two equally near
+    * ones the one with fewer letters changed wins, then the first in iteration order, so a caller that wants a preference
+    * passes its options in that order.
     */
    public static Optional<String> nearest(String typed, Collection<String> options) {
       if (typed == null || options == null || options.isEmpty()) {
@@ -46,7 +47,7 @@ public final class DidYouMean {
 
       int allowed = word.length() <= 3 ? 1 : 2;
       String best = null;
-      int bestDistance = Integer.MAX_VALUE;
+      int bestDistance = Integer.MAX_VALUE, bestLetters = Integer.MAX_VALUE;
       for (String option : options) {
          if (option == null) {
             continue;
@@ -57,14 +58,15 @@ public final class DidYouMean {
             return Optional.of(option);
          }
 
-         int distance = distance(word, candidate);
+         int letters = distance(word, candidate), distance = letters;
          if (word.length() >= 3 && candidate.length() >= 3 && (candidate.startsWith(word) || word.startsWith(candidate))) {
             distance = Math.min(distance, 1);
          }
 
-         if (distance <= allowed && distance < bestDistance) {
+         if (distance <= allowed && (distance < bestDistance || distance == bestDistance && letters < bestLetters)) {
             best = option;
             bestDistance = distance;
+            bestLetters = letters;
          }
       }
 

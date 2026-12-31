@@ -451,6 +451,9 @@ public final class M13I18nWikiCheck {
       en.keySet().stream().filter(key -> key.startsWith("ui.optionWhy.")).forEach(used::add);
       // M43c: ... and the search for an action by "ui.pick.find." + the type and "ui.pick.group." + the group, and for whom by "ui.whom."; the same check knows them
       en.keySet().stream().filter(key -> key.startsWith("ui.pick.find.") || key.startsWith("ui.pick.group.") || key.startsWith("ui.whom.")).forEach(used::add);
+      // ... an event or a condition by further words: "ui.pick.findEvent." and "ui.pick.findCondition." + its id, for those that are there
+      com.bachcter.velocityconduit.triggers.TriggerEventRegistry.builtIn().ids().forEach(id -> used.add("ui.pick.findEvent." + id));
+      com.bachcter.velocityconduit.triggers.ConditionParser.NAMES.forEach(id -> used.add("ui.pick.findCondition." + id));
       // M40c: ... and names a colour by "ui.text.colours." + its tag
       Set<String> colours = net.kyori.adventure.text.format.NamedTextColor.NAMES.keys().stream().map(id -> "ui.text.colours." + id).collect(Collectors.toCollection(TreeSet::new));
       used.addAll(colours);
@@ -463,7 +466,7 @@ public final class M13I18nWikiCheck {
       while (example.find()) {
          examples.add(example.group(1));
       }
-      Matcher family = Pattern.compile("\\bt\\(\"((?:animation\\.group|ui\\.(?:animation|screen|text))\\.[A-Za-z.]*)\" \\+").matcher(app);
+      Matcher family = Pattern.compile("\\bt\\(\"((?:animation\\.group|ui\\.(?:animation|screen|text|menu\\.(?:title|part|range|line|example)))\\.[A-Za-z.]*)\" \\+").matcher(app);
       Set<String> families = new TreeSet<>();
       while (family.find()) {
          families.add(family.group(1));

@@ -79,8 +79,7 @@ function loadDetail(item) {
   var base = "/api/" + state.kind + "/" + encodeURIComponent(item.name);
   var wanted = [];
   if (state.canEdit) {
-    var slot = inPlace ? currentActionSlot() : "actions";
-    var actionsUrl = base + "/actions" + (slot === "actions" ? "" : "?slot=" + encodeURIComponent(slot));
+    var actionsUrl = base + "/actions";
     if (state.kind === "triggers") wanted.push(actionsUrl);
     else {
       wanted.push(actionsUrl, base + "/parts");
@@ -324,8 +323,8 @@ function renderDetail(d) {
   }
 
   if (hasEditableActions) {
-    // Order follows the work: invocation fields (sequence only), the action list tabs and block editor, then the
-    // preview of the selected list, so the preview reads as the result of what was just edited.
+    // Order follows the work: invocation fields (sequence only), the actions, then their preview, so the preview reads as the
+    // result of what was just edited.
     var sequenceCommandHost = null;
     if (sequenceInvocationOnly) {
       sequenceCommandHost = el("div", { id: "command-form", class: "editor" });
@@ -341,11 +340,6 @@ function renderDetail(d) {
       runStage.body.appendChild(el("div", { id: "nested-steps", class: "editor" }, [el("p", { class: "muted", text: t("ui.renderDetail.loadingSteps") })]));
       nestedState.stepEdit = null;
       loadNested("steps");
-    }
-    var slotTabs = actionSlotTabs();
-    if (slotTabs) {
-      runStage.body.appendChild(slotTabs);
-      runStage.body.appendChild(el("p", { id: "action-slot-help", class: "muted small slot-help", text: actionSlotHelp(currentActionSlot()) }));
     }
     runStage.body.appendChild(el("div", { id: "action-editor", class: "editor" }, hasActions ? [
       el("p", { class: "muted", text: t("ui.renderDetail.loadingActionBlocks") })

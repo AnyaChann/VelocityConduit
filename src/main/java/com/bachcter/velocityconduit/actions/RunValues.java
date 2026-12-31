@@ -88,6 +88,8 @@ public final class RunValues {
          "message: \"/%command%: %command_result%\""),
       new Value("chat_message", Group.EVENT, "What they wrote", "how do i join?", "what the player wrote in the chat, as plain text (chat)",
          "message: \"You asked: %chat_message%\""),
+      new Value("afk_for", Group.EVENT, "How long they were away", "12m", "how long the player has done nothing, or had done nothing before they came back, 12m or 1h 5m (afk, back)",
+         "message: \"You were away for %afk_for%\""),
       new Value("plugin_data", Group.EVENT, "What the plugin sent", "arena_won castle", "all texts of a plugin's message, with a space between them (plugin_message)",
          "message: \"The server says: %plugin_data%\""),
       new Value("plugin_data_1", Group.EVENT, "The first text the plugin sent", "arena_won", "the first text of a plugin's message; empty when it has fewer (plugin_message)",

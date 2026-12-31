@@ -35,7 +35,33 @@ public final class Problems {
    }
 
    private final List<Entry> entries = new ArrayList<>();
+   private boolean usesGame;
+   private boolean readsGame;
    private final List<String> path = new ArrayList<>();
+
+   /**
+    * M43f: what was read shows something in the players' games by itself (a menu, a sidebar).
+    *
+    * @param along whether it has to know what goes on there too: whether they do something, in which world they are
+    */
+   public void readsGame(boolean along) {
+      this.usesGame = true;
+      this.readsGame |= along;
+   }
+
+   /** What was read since then is switched off, so it needs nothing of that. @param uses,reads what {@link #usesGame} and {@link #readsGame} said before it */
+   public void neverRuns(boolean uses, boolean reads) {
+      this.usesGame = uses;
+      this.readsGame = reads;
+   }
+
+   public boolean usesGame() {
+      return this.usesGame;
+   }
+
+   public boolean readsGame() {
+      return this.readsGame;
+   }
 
    /**
     * A nested location whose problems are addressed by it: while the scope is open, every problem recorded gets the

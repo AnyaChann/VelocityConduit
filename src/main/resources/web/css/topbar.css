@@ -204,7 +204,7 @@
 .session-banner-text { text-align: center; }
 .session-banner button { padding: 3px 10px; border-radius: var(--radius-sm); border: 1px solid var(--warn); background: transparent; color: inherit; cursor: pointer; }
 .session-banner button:hover { background: rgba(var(--warn-rgb), .18); }
-.event-card-icon::before, .block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.block-icon::before { content: ""; display: inline-block; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 
 /* The name, written by the line of the page (js/brand.js): the logo without its ground, and letters made for it. These hold its place. */
 .brand-mark { position: relative; flex: none; width: 41px; height: 26px; }

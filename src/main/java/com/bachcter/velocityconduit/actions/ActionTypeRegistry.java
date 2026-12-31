@@ -104,7 +104,15 @@ public final class ActionTypeRegistry {
 
       /** The same field with something to choose from. */
       public Field offering(FieldOffer offer) {
-         return new Field(this.key, this.required, this.help, this.kind, this.formatted, this.summary, offer);
+         return new Field(this.key, this.required, this.help, this.kind, this.formatted, this.summary, this.offer.placeholders() ? offer.withPlaceholders() : offer);
+      }
+
+      /**
+       * The same field, marked as one whose placeholders are filled when the action runs, such as a command or a value to
+       * store: the page offers them. A text a player sees ({@link #playerText()}) offers them without this.
+       */
+      public Field withPlaceholders() {
+         return new Field(this.key, this.required, this.help, this.kind, this.formatted, this.summary, this.offer.withPlaceholders());
       }
    }
 
@@ -465,7 +473,7 @@ public final class ActionTypeRegistry {
       builder.add(new Type("set_var", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("name", "the variable: lower case letters, digits and _").inSummary(),
-            Field.optional("value", "the value to store, or the number to add (placeholders allowed)").inSummary("= "),
+            Field.optional("value", "the value to store, or the number to add (placeholders allowed)").withPlaceholders().inSummary("= "),
             Field.optional("op", "set (default), add or remove").offering(FieldOffer.SET_ADD_REMOVE)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseSetVar(fields, parameters, at, problems))
@@ -473,7 +481,7 @@ public final class ActionTypeRegistry {
          .withExample("- type: set_var\n  name: visits\n  op: add\n  value: 1").addressed());
       builder.add(new Type("connect", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
-            Field.required("server", "the backend server to send the player to (placeholders allowed), or several, separated by commas").of(FieldKind.STRING_LIST).inSummary("-> ").offering(FieldOffer.SERVERS),
+            Field.required("server", "the backend server to send the player to (placeholders allowed), or several, separated by commas").withPlaceholders().of(FieldKind.STRING_LIST).inSummary("-> ").offering(FieldOffer.SERVERS),
             Field.optional(ServerChoice.PICK, "which of several servers comes first: first, fewest or random").offering(FieldOffer.PICK)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseConnect(fields, parameters, at, problems))
@@ -510,7 +518,7 @@ public final class ActionTypeRegistry {
          .withExample("- type: resource_pack\n  url: \"https://example.com/packs/network.zip\"\n  hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12\n  prompt: \"<gold>Our pack adds the custom items\"").addressed());
       builder.add(new Type("transfer", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
-            Field.required("host", "the address of the other server (placeholders allowed)").inSummary("-> "),
+            Field.required("host", "the address of the other server (placeholders allowed)").withPlaceholders().inSummary("-> "),
             Field.optional("port", "its port (default 25565)").of(FieldKind.NUMBER)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseTransfer(fields, parameters, at, problems))
@@ -530,13 +538,13 @@ public final class ActionTypeRegistry {
          .shown("Start a random trigger", "Starts one of several triggers that listen to the chain event, picked at random each time; weights make some more likely.")
          .withExample("- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"));
       builder.add(new Type("console_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
-         List.of(Field.required("command", "console command text (no leading '/')").inSummary()),
+         List.of(Field.required("command", "console command text (no leading '/')").withPlaceholders().inSummary()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseCommand(fields, parameters, true, proxyWide, at, problems)).withPreview("command", false)
          .shown("Console command", "Runs a command as the proxy console.")
          .withExample("- type: console_command\n  command: \"send %player_name% lobby\"").awaited());
       builder.add(new Type("player_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
-            Field.required("command", "command the player runs").inSummary(),
+            Field.required("command", "command the player runs").withPlaceholders().inSummary(),
             Field.optional("runs-on", "velocity (default) or backend")
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseCommand(fields, parameters, false, proxyWide, at, problems)).withPreview("command", false)
@@ -544,6 +552,7 @@ public final class ActionTypeRegistry {
          .withExample("- type: player_command\n  command: \"spawn\"\n  runs-on: velocity").addressed().awaited());
       PlainParser.register(builder);
       FlowParser.register(builder);
+      ScreenParser.register(builder);
    }
 
    /**

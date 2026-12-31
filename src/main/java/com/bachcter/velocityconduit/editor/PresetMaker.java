@@ -59,7 +59,7 @@ public final class PresetMaker {
    }
 
    /** What holds conditions: of a trigger or command, of an action (M43d), and the groups of them. */
-   private static final Set<String> CONDITIONS = Set.of("conditions", "proxy_conditions", "any", "all", "not", "if", "while", "until", "matching");
+   private static final Set<String> CONDITIONS = Set.of("conditions", "proxy_conditions", "any", "one", "all", "not", "if", "while", "until", "matching");
    private final DraftValidator.Context context;
 
    PresetMaker(DraftValidator.Context context) {
@@ -159,7 +159,7 @@ public final class PresetMaker {
    private static PresetFile.InputType typeOf(String key) {
       return switch (key) {
          case "server", "from", "to" -> PresetFile.InputType.SERVER;
-         case "delay", "every", "cooldown", "within" -> PresetFile.InputType.DURATION;
+         case "delay", "every", "cooldown", "within", "after" -> PresetFile.InputType.DURATION;
          case "at" -> PresetFile.InputType.TIME;
          case "message", "title", "subtitle" -> PresetFile.InputType.TEXT;
          default -> key.endsWith("permission") ? PresetFile.InputType.PERMISSION : null;

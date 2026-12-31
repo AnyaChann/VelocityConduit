@@ -129,6 +129,10 @@ body:has(#gate.hidden) > .foot { display: none; }
 }
 .action-menu-item svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .action-menu-item span { white-space: nowrap; }
+.action-menu-item small { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.action-menu-item[role^="menuitem"][aria-checked] > .i-check { margin-left: auto; color: var(--accent-fg); }
+.action-menu-item[aria-checked] > svg:first-child { width: 20px; height: 20px; }
+.action-menu-item[aria-checked] > span::first-letter { text-transform: uppercase; }
 .action-menu-item kbd { margin-left: auto; padding-left: 14px; color: var(--muted); font: 500 12px var(--mono); }
 .action-menu-line { margin: 4px 6px; border-top: 1px solid var(--line); }
 .action-menu-item:hover, .action-menu-item:focus-visible { background: var(--panel-3); outline: none; }

@@ -192,6 +192,152 @@ commands:
           stay: 4s
     enabled: true
   
+  # A real chest to click, on any server and without a plugin there. A 'slot' is a number from 1 (top left), a span such as
+  # 20-26, 'border' or 'rest'. The values in it stay up to date, 'if' says who sees an item, and 'close: false' keeps the
+  # menu open after a click.
+  menu:
+    command: /menu
+    actions:
+    - type: menu
+      title: <dark_aqua><bold>Our network
+      rows: 4
+      items:
+      - slot: 5
+        item: player_head
+        head: '%player_name%'
+        name: <aqua>%player_name%
+        lines:
+        - <gray>Server <white>%server_name%
+        - <gray>Ping <white>%player_ping% ms
+      - slot: 11
+        item: firework_rocket
+        name: <gradient:#55ffff:#0088ff>The show
+        lines: <gray>Titles, a bar and a train
+        glint: true
+        actions:
+        - type: player_command
+          command: showcase
+          runs-on: velocity
+      - slot: 13
+        item: clock
+        amount: '%proxy_total_players%'
+        name: <yellow><white>%proxy_total_players%</white> online
+        lines: <gray>Click for their names
+        actions:
+        - type: player_command
+          command: online
+          runs-on: velocity
+      - slot: 15
+        item: book
+        name: <gold>Handbook
+        actions:
+        - type: player_command
+          command: handbook
+          runs-on: velocity
+      - slot: 17
+        item: note_block
+        name: <light_purple>Play a note
+        lines: <gray>The menu stays open
+        close: false
+        actions:
+        - type: sound
+          sound: block.note_block.bell
+          pitch: 1.2
+      - slot: 23
+        item: writable_book
+        name: <green>Tell us what you think
+        actions:
+        - type: player_command
+          command: feedback
+          runs-on: velocity
+      - slot: 32
+        item: barrier
+        name: <red>Close
+        actions:
+        - type: close_menu
+      - slot: border
+        item: light_blue_stained_glass_pane, glass_pane
+        name: ' '
+    enabled: true
+  
+  # A book that opens on the player's screen; nobody gets an item. A line with only --- begins a new page.
+  handbook:
+    command: /handbook
+    actions:
+    - type: book
+      text:
+      - <dark_aqua><bold>Welcome!
+      - ''
+      - Hello %player_name%.
+      - ''
+      - <click:run_command:'/menu'><blue><u>Open the menu</u></click>
+      - '---'
+      - <dark_red><bold>Rules
+      - ''
+      - 1. Be kind.
+      - 2. No griefing.
+      - 3. Have fun.
+    enabled: true
+  
+  # A window with fields to fill in (Minecraft 1.21.6 and newer; older games get its texts and buttons in chat). What the
+  # player gave stands in the actions of a button as %stars%, %idea% and so on.
+  feedback:
+    command: /feedback
+    actions:
+    - type: dialog
+      title: <green>What do you think of us?
+      parts:
+      - text: <gray>It takes a minute, and only you see it.
+      - range: stars
+        label: Stars
+        from: 1
+        to: 5
+        start: 5
+      - choice: best
+        label: What do you like most?
+        options:
+        - The players
+        - The builds
+        - The games
+      - switch: again
+        label: I will come back
+        on: true
+      - field: idea
+        label: An idea of yours
+        lines: 3
+      - button: <green>Send
+        tip: <gray>Shows what you wrote
+        actions:
+        - type: message
+          message: |
+            <green>Thank you! <gray>You gave <gold>%stars% stars</gold> and like <white>%best%</white> most.
+            <gray>Your idea: <white>%idea%
+      - button: <gray>Not now
+    enabled: true
+  
+  # Lines at the right side of the screen. They stay up to date, also after a change of server: /panel shows them, and
+  # /panel off takes them away.
+  panel:
+    command: /panel
+    actions:
+    - type: sidebar
+      title: <gradient:#55ffff:#0088ff><bold>MY NETWORK</bold></gradient>
+      lines:
+      - ''
+      - '<gray>Server: <white>%server_name%'
+      - '<gray>Here: <green>%server_online_players%'
+      - '<gray>Everywhere: <aqua>%proxy_total_players%'
+      - '<gray>Ping: <white>%player_ping% ms'
+      - ''
+      - <dark_gray>/panel off
+    subcommands:
+      off:
+        actions:
+        - type: clear_sidebar
+        - type: message
+          message: <gray>The panel is gone. <click:run_command:'/panel'><aqua>[Show it again]</aqua></click>
+    enabled: true
+  
   # A menu to click. Each entry under 'subcommands' is a command of its own: /network players, /network ping.
   network:
     type: message_self

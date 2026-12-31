@@ -374,6 +374,7 @@ function buildAddDialog(kind, files) {
   if (eventSelect) {
     eventSelect.addEventListener("change", function () { clearValidationForInput(eventSelect); });
     decorateSelect(eventSelect);
+    eventByPick(eventSelect);
   }
   showConfirmDialog({
     title: isTrigger ? t("ui.buildAddDialog.addTrigger") : t("ui.buildAddDialog.addCommand"),
@@ -395,6 +396,28 @@ function buildAddDialog(kind, files) {
     var create = document.querySelector("#confirm-overlay-host .add-dialog .apply-actions .primary");
     if (create) create.click();
   });
+}
+
+// The event of a new trigger, with the search of pick.js, once the reference has said what each of them is
+function eventByPick(select) {
+  loadReference().then(function (reference) {
+    var list = (reference.events || []).filter(function (one) { return one && select.querySelector('option[value="' + CSS.escape(one.id) + '"]'); }), open = null;
+    if (!list.length) return;
+    function end(trigger) { if (open) open.remove(); open = null; trigger.setAttribute("aria-expanded", "false"); trigger.focus(); }
+    select._opens = function (trigger) {
+      if (open) { end(trigger); return; }
+      var all = eventChoices(list, { chosen: [select.value] });
+      open = pickSearch({ label: t("ui.events.find"), groups: all.groups, items: all.items, often: pickOften("events", all.items), now: select.value, close: function () { end(trigger); }, pick: function (item) {
+        pickNote("events", item.id);
+        select.value = item.id;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        end(trigger);
+      } });
+      trigger.setAttribute("aria-expanded", "true");
+      trigger.closest(".select-control").insertAdjacentElement("afterend", open);
+      open.start();
+    };
+  }).catch(function () { /* the plain list does */ });
 }
 
 function showAddError(message, targetId) {
@@ -448,12 +471,14 @@ function submitAdd(kind, nameInput, eventSelect, targetFileSelect, done, close) 
 // list pane) needs it, as the box would cut a list inside it off.
 var openFloatingMenu = null; // closes the one that is open; the box can be rebuilt while its menu shows
 
-function actionMenu(id, label, items, floating) {
+// An item can say more (help), or be one of several that is chosen now (checked).
+// face: what the button shows in place of the three dots.
+function actionMenu(id, label, items, floating, face) {
   var wrap = el("div", { class: "action-menu" });
   var trigger = el("button", {
-    type: "button", id: id, class: "link icon-btn action-menu-button", title: label, "aria-label": label,
+    type: "button", id: id, class: face ? "action-menu-face" : "link icon-btn action-menu-button", title: label, "aria-label": label,
     "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id + "-list"
-  }, [explorerActionIcon("more")]);
+  }, face || [explorerActionIcon("more")]);
   var menu = el("div", { id: id + "-list", class: "action-menu-list", role: "menu", "aria-label": label, hidden: true });
   function fill() {
     var divided = false;
@@ -464,19 +489,22 @@ function actionMenu(id, label, items, floating) {
       if (divided) menu.appendChild(el("div", { class: "action-menu-line", role: "separator" }));
       divided = false;
       var entry = el("button", {
-        type: "button", role: "menuitem", id: item.id || null, tabindex: "-1", title: item.hint || null,
+        type: "button", role: item.checked === undefined ? "menuitem" : "menuitemradio", "aria-checked": item.checked === undefined ? null : String(item.checked), id: item.id || null, tabindex: "-1", title: item.hint || null,
         "aria-keyshortcuts": item.keys ? item.keys.replace("Ctrl", "Control") : null,
         class: "action-menu-item" + (item.danger ? " danger" : "")
-      }, [explorerActionIcon(item.icon), el("span", { text: item.label }), item.keys ? el("kbd", { "aria-hidden": "true", text: item.keys }) : null]);
+      }, [explorerActionIcon(item.icon), el("span", { text: item.label }, item.help ? [el("small", { text: item.help })] : null), item.checked ? explorerActionIcon("check") : null, item.keys ? el("kbd", { "aria-hidden": "true", text: item.keys }) : null]);
       // focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes
       entry.addEventListener("click", function () { close(true); item.onSelect(); });
       menu.appendChild(entry);
     });
   }
   fill();
-  function entries() { return Array.prototype.slice.call(menu.querySelectorAll("[role=menuitem]:not(:disabled)")); }
+  function entries() { return Array.prototype.slice.call(menu.querySelectorAll('[role^="menuitem"]:not(:disabled)')); }
   function outside(event) { if (!wrap.contains(event.target) && !menu.contains(event.target)) close(false); }
+  // It goes when its button moves away from under it. A page that comes to rest just as it is pressed still tells of its last scrolling
+  var opened = null;
   function dismiss() { close(true); }
+  function scrolled() { var box = trigger.getBoundingClientRect(); if (Math.abs(box.top - opened.top) + Math.abs(box.left - opened.left) > 2) dismiss(); }
   function place() {
     var box = trigger.getBoundingClientRect();
     var height = menu.offsetHeight, below = window.innerHeight - box.bottom;
@@ -492,9 +520,10 @@ function actionMenu(id, label, items, floating) {
     }
     menu.hidden = false;
     if (floating) {
+      opened = trigger.getBoundingClientRect();
       place();
       openFloatingMenu = function () { close(false); };
-      window.addEventListener("scroll", dismiss, true);
+      window.addEventListener("scroll", scrolled, true);
       window.addEventListener("resize", dismiss);
     }
     trigger.setAttribute("aria-expanded", "true");
@@ -512,7 +541,7 @@ function actionMenu(id, label, items, floating) {
     document.removeEventListener("mousedown", outside, true);
     if (floating) {
       openFloatingMenu = null;
-      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", dismiss);
     }
     if (refocus && trigger.isConnected) trigger.focus({ preventScroll: true });

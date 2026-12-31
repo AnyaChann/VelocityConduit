@@ -281,6 +281,8 @@ public final class DryRun {
       private final Set<String> onPath = new LinkedHashSet<>();
       private State rootMatch = State.PASS;
       private int budget;
+      /** How many menus or dialogs we are inside of. */
+      private int pressed;
 
       private Walk(TriggerSet set, ChainSettings chain, DryRunContext context, Conditions conditions) {
          this.set = set;
@@ -582,6 +584,11 @@ public final class DryRun {
             return this.choose(action, entry, depth, level);
          }
 
+         if (action.runsWhenPressed()) {
+            this.pressed(action, entry, depth, level);
+            return PathOutcome.CONTINUE; // the list goes on without waiting for a click
+         }
+
          DryRunContext own = this.context;
          PathOutcome all = PathOutcome.CONTINUE;
          for (FlowAction.Part part : action.parts()) {
@@ -639,11 +646,26 @@ public final class DryRun {
          return all;
       }
 
+      /** M43f: what each item of a menu and each button of a dialog would do; whatever comes of it, the list around it goes on. */
+      private void pressed(FlowAction action, Map<String, Object> entry, int depth, int level) {
+         this.pressed++;
+         for (FlowAction.Part part : action.parts()) {
+            Map<String, Object> piece = part.number() > 0 ? ActionLists.branch(entry, part.key(), part.number()) : Map.of();
+            Object raw = piece.get("if");
+            FlowPreview.Result seen = raw == null ? FlowPreview.Result.PASS : this.ask(raw);
+            this.lines.add(new Line(depth, raw == null ? State.INFO : state(seen), pressedText(part, piece), null, raw));
+            if (seen != FlowPreview.Result.FAIL) {
+               this.steps(part.list(), ActionLists.inside(entry, part.key(), part.number()), depth + 1, level);
+            }
+         }
+         this.pressed--;
+      }
+
       /** The first branch whose conditions hold; from one on that nobody can tell, all of them are possible. */
       private PathOutcome choose(FlowAction action, Map<String, Object> entry, int depth, int level) {
          boolean certain = true;
          for (FlowAction.Part part : action.parts()) {
-            Object raw = part.number() > 0 ? ActionLists.branch(entry, part.number()).get("if") : null;
+            Object raw = part.number() > 0 ? ActionLists.branch(entry, part.key(), part.number()).get("if") : null;
             FlowPreview.Result result = part.number() > 0 ? this.ask(raw) : FlowPreview.Result.PASS;
             this.lines.add(new Line(depth, part.number() > 0 ? state(result) : State.INFO, partText(action, part, raw == null ? "?" : describeConditions(raw)), null, raw));
             if (result == FlowPreview.Result.FAIL) {
@@ -687,6 +709,11 @@ public final class DryRun {
          // P1: only a trigger already on the current recursion path is a real cycle. Two sibling calls that converge on
          // the same trigger (a diamond) are traced twice, not mistaken for a loop.
          String key = triggerKey(target.name());
+         if (this.onPath.contains(key) && this.pressed > 0) {
+            this.lines.add(new Line(depth, State.INFO, Text.of("preview.dry.again", "target", targetName))); // somebody has to press something first: no loop
+            return PathOutcome.CONTINUE;
+         }
+
          if (this.onPath.contains(key)) {
             this.lines.add(new Line(depth, State.UNKNOWN,
                Text.of("preview.dry.cycle", "target", targetName)));
@@ -775,6 +802,18 @@ public final class DryRun {
          case UNKNOWN -> State.UNKNOWN;
          case NOT_SIMULATED -> State.NOT_SIMULATED;
       };
+   }
+
+   /** M43f: what has to be pressed for a list of a menu or a dialog to run. */
+   static Text pressedText(FlowAction.Part part, Map<String, Object> piece) {
+      if (part.number() == 0) {
+         return Text.of("preview.dry.branch.closed");
+      }
+
+      Object name = part.key().equals("items") ? piece.get("name") == null ? piece.get("item") : piece.get("name") : piece.get("button");
+      String plain = name == null ? "" : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(
+         com.bachcter.velocityconduit.util.Usefuls.serializeColours(name instanceof List<?> list ? String.valueOf(list.isEmpty() ? "" : list.get(0)) : String.valueOf(name))).trim();
+      return Text.of(part.key().equals("items") ? "preview.dry.branch.item" : "preview.dry.branch.button", "number", part.number(), "name", plain);
    }
 
    /** M43d: what a list inside an action is. @param shape the conditions of a branch, as text */

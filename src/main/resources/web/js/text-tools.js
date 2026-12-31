@@ -72,7 +72,8 @@ function textSigns(pick) {
 
 // place(): what the text can say about the run it belongs to: {player: whether there is one, own: [{id, typed}] in the order
 // they are shown, run: whether a trigger's own values belong here}.
-function textTools(field, place) {
+// plain: the field holds no text players see (a command, a value to store): only its placeholders are offered.
+function textTools(field, place, plain) {
   if (field.disabled || field.readOnly) return null;
   var range = [0, 0], buttons = Object.create(null), untouched = true;
   function resume() {
@@ -222,7 +223,7 @@ function textTools(field, place) {
     function draw() {
       var typed = foldText(find.value.trim());
       list.textContent = "";
-      if (!typed) { list.appendChild(el("strong", { text: t("ui.text.sign") })); list.appendChild(textSigns(function (sign) { choose(function (text, a, b) { return textInsert(text, a, b, sign); }); })); }
+      if (!typed && !plain) { list.appendChild(el("strong", { text: t("ui.text.sign") })); list.appendChild(textSigns(function (sign) { choose(function (text, a, b) { return textInsert(text, a, b, sign); }); })); }
       groups.forEach(function (group) {
         var found = group.values.filter(function (one) { return foldText(one.label + " " + one.token).indexOf(typed) >= 0; });
         if (!found.length) return;
@@ -253,6 +254,14 @@ function textTools(field, place) {
       if (window.matchMedia("(pointer: coarse)").matches && popover && popover.anchor === button && rows()[0]) rows()[0].focus({ preventScroll: true }); // a phone's keyboard would cover the list
     }).catch(function (error) { if (popover && popover.anchor === button) popover.close(); fail(error); });
     panel(button, t("ui.text.insert"), [find, list], find);
+  }
+
+  field.addEventListener("focus", function () { untouched = false; });
+  field.addEventListener("blur", function () { textLeft = { field: textFieldKey(field), text: field.value, a: field.selectionStart, b: field.selectionEnd }; });
+  if (plain) {
+    var only = tool("insert", t("ui.text.insert"), explorerActionIcon("plus"), inserts, true);
+    only.tabIndex = 0;
+    return only;
   }
 
   var tools = el("div", { class: "text-tools", role: "toolbar", "aria-label": t("ui.text.bar") }, [
@@ -287,13 +296,12 @@ function textTools(field, place) {
   note.lastChild.addEventListener("mousedown", function (event) { event.preventDefault(); }); // or the field is saved, drawn anew, and has nothing to undo
   var root = el("div", { class: "text-bar" }, [tools, note]);
   function sync() {
+    if (plain) return;
     var codes = textUsesCodes(field.value), now = codes ? {} : textStylesOf(field.value, field.selectionStart, field.selectionEnd);
     root.classList.toggle("has-codes", codes);
     TEXT_STYLE_TOOLS.forEach(function (style) { buttons[style[0]].setAttribute("aria-pressed", String(!!now[style[0]])); });
   }
   ["input", "select", "keyup", "mouseup", "focus"].forEach(function (name) { field.addEventListener(name, sync); });
-  field.addEventListener("focus", function () { untouched = false; });
-  field.addEventListener("blur", function () { textLeft = { field: textFieldKey(field), text: field.value, a: field.selectionStart, b: field.selectionEnd }; });
   field.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || root.classList.contains("has-codes")) return;
     var style = TEXT_STYLE_TOOLS.filter(function (one) { return one[0] !== "strikethrough" && one[1].toLowerCase() === String(event.key).toLowerCase(); })[0];
@@ -304,6 +312,17 @@ function textTools(field, place) {
   });
   sync();
   return root;
+}
+
+// A field with what helps to fill it: the text tools above a text players see, "Insert" at the end of the line of any other
+// whose placeholders are filled when it runs (the server says which is which).
+function withTextTools(spec, field, place) {
+  if (spec.formatted) return [textTools(field, place), field];
+  return [spec.placeholders ? fillable(field, place) : field];
+}
+function fillable(field, place) {
+  var insert = field.tagName === "SELECT" ? null : textTools(field, place, true);
+  return insert ? el("div", { class: "fillable" }, [field, insert]) : field;
 }
 
 // ---- what can be inserted ------------------------------------------------------------------------------------------------
@@ -317,7 +336,13 @@ function textTyped(id) {
 
 // For the texts of a command's own form and of its actions, and for those of a trigger's action list.
 function textPlaceHere(place) {
-  var slot = place && place.slot, failed = slot && slot !== "actions" ? (((wiki.reference || {}).values) || []).filter(function (value) { return value.group === "failure"; }).map(function (value) { return { id: value.id }; }) : [];
+  if (tree.local && tree.local.values) { // inside an item of a menu or a button of a dialog: what the click or the fields give stands first
+    var mine = tree, inside; tree = mine.local.outer;
+    try { inside = textPlaceHere(tree.sendTo); } finally { tree = mine; }
+    inside.own = mine.local.values.map(function (one) { return { id: one.id, typed: true, label: one.id === "click" ? t("ui.text.clicked") : "" }; }).concat(inside.own);
+    return inside;
+  }
+  var slot = place && place.slot && slotOuter(place.slot), failed = slot && slot !== "actions" ? (((wiki.reference || {}).values) || []).filter(function (value) { return value.group === "failure"; }).map(function (value) { return { id: value.id }; }) : [];
   if (state.kind === "commands") {
     var row = place && place.part && treePart(place.part);
     return { player: true, own: failed.concat(row ? row.arguments.map(function (one) { return { id: one.name, typed: true }; }) : textTyped("field-command")) };
@@ -338,7 +363,7 @@ function textValues(reference, place) {
   function entry(one, token) { return { id: one.id, token: token || "%" + one.id + "%", label: tx(one.label) || firstSentence(tx(one.description)) || one.id, sample: one.sample || "", description: tx(one.description) || "" }; }
   (reference.values || []).forEach(function (value) { known[value.id] = value; });
   place.own.forEach(function (own) {
-    groups.own.push(own.typed ? { id: own.id, token: "%" + own.id + "%", label: t("ui.text.typed", { name: own.id }), sample: "", description: "" } : entry(known[own.id] || { id: own.id }));
+    groups.own.push(own.typed ? { id: own.id, token: "%" + own.id + "%", label: own.label || t("ui.text.typed", { name: own.id }), sample: "", description: "" } : entry(known[own.id] || { id: own.id }));
   });
   var names = place.own.map(function (own) { return own.id; });
   (reference.placeholders || []).forEach(function (one) {

@@ -939,6 +939,7 @@ function decorateSelect(select, size, labels) {
   var optionButtons = [];
 
   function isLong() { return (select._later ? select._later.count : select.options.length) >= SEARCH_FROM; }
+  // select._opens(trigger, typed): somebody else shows what there is to choose (the search of pick.js).
   // select._later: { count, fill } of a select that holds only its chosen option until its list is opened.
   function fillOptions() {
     var later = select._later;
@@ -1060,6 +1061,7 @@ function decorateSelect(select, size, labels) {
 
   function openMenu() {
     if (select.disabled) return;
+    if (select._opens) { select._opens(trigger); return; }
     if (search) { search.close(true); return; }
     if (menu) { closeMenu(false); return; }
     if (isLong()) { openSearch(""); return; }
@@ -1111,6 +1113,7 @@ function decorateSelect(select, size, labels) {
       else focusOption(event.key === "ArrowUp" ? optionButtons.length - 1 : Math.max(0, select.selectedIndex));
     } else if (event.key.length === 1 && isLong() && !select.disabled && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault(); // typing on the closed control searches at once
+      if (select._opens) { select._opens(trigger, event.key); return; }
       openSearch(event.key);
     }
   });
@@ -1167,7 +1170,7 @@ function closeOpenList() {
 var waitingRedraws = Object.create(null); // by part of the page; a newer one takes the place of an older one
 var writesUnderway = 0;
 
-function holdsRedraw() { return !!openSelectList || !!popover || !!document.querySelector("#detail .action-menu.open, #detail .type-chip.is-picking"); }
+function holdsRedraw() { return !!openSelectList || !!popover || !!document.querySelector("#detail .action-menu.open, #detail .type-panel > .pick, #trigger-events > .pick:not(.is-fixed), #detail .trigger-condition-editor .pick"); }
 
 function drawAgain(part, draw) {
   delete waitingRedraws[part];

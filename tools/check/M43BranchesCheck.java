@@ -330,6 +330,20 @@ public class M43BranchesCheck {
          HttpResponse<String> branch = ask.apply("/api/commands/gift/actions", "{\"op\":\"branch\",\"slot\":\"actions\",\"index\":1,\"change\":\"set\",\"branch\":0,\"values\":{\"if\":[{\"server\":\"x\"}]}}");
          check(branch.statusCode() == 200 && yaml(env, "gift").contains("server: x"), "a branch is set", branch.body());
          check(ask.apply("/api/commands/gift/actions", "{\"op\":\"add\",\"slot\":\"actions.9.else\",\"type\":\"message\",\"fields\":{\"message\":\"n\"}}").statusCode() / 100 == 4, "a list that is not there");
+         // a trigger answers with all of its lists, and one that follows a failure can be taken away as a whole
+         String hourly = "/api/triggers/hourly/actions";
+         JsonObject whole = json(ask.apply(hourly, null).body()).getAsJsonObject().getAsJsonObject("handlers");
+         check(whole.keySet().equals(java.util.Set.of("on_failure", "on_error")) && whole.getAsJsonObject("on_failure").getAsJsonArray("items").isEmpty() && !whole.getAsJsonObject("on_failure").has("schemas")
+            && whole.getAsJsonObject("on_failure").has("types"), "the lists that follow a failure come with the first one, without saying again what is the same", whole.keySet().toString());
+         for (int round = 0; round < 2; round++) {
+            ask.apply(hourly, "{\"op\":\"add\",\"slot\":\"on_failure\",\"type\":\"broadcast\",\"fields\":{\"message\":\"n\"}}");
+         }
+         int held = json(ask.apply(hourly, null).body()).getAsJsonObject().getAsJsonObject("handlers").getAsJsonObject("on_failure").getAsJsonArray("items").size();
+         HttpResponse<String> cleared = ask.apply(hourly, "{\"op\":\"clear\",\"slot\":\"on_failure\"}");
+         String written = json(ask.apply("/api/triggers/hourly/yaml", null).body()).toString();
+         check(held == 2 && cleared.statusCode() == 200 && json(cleared.body()).getAsJsonObject().getAsJsonObject("actions").getAsJsonArray("items").isEmpty() && !written.contains("on_failure"),
+            "two actions after a failure, taken away with one press: nothing of the list stays in the file", held + " " + cleared.body());
+         check(ask.apply(hourly, "{\"op\":\"clear\",\"slot\":\"actions\"}").statusCode() / 100 == 4, "what it does cannot be taken away like that", "");
          JsonObject proxy = json(ask.apply("/api/triggers/hourly/actions", null).body()).getAsJsonObject().getAsJsonObject("actions");
          check(proxy.has("typesInside") && proxy.getAsJsonObject("schemas").has("run_trigger"), "what may stand below 'for_each', with its fields");
       } finally {

@@ -45,7 +45,11 @@ Các lệnh để thử trong game. Chỉ người gõ lệnh nhìn thấy:
 | `/liftoff` | Số lớn đếm ngược, bên dưới là các hình tự vẽ từng khung |
 | `/fortune` | Một số ngẫu nhiên hiện dần ra từ các ký tự lạ, và thời gian chờ giữa hai lần dùng |
 | `/chest` | Một chiếc rương mở ra sau năm nhịp, bên trong là một trong ba phần thưởng rút ngẫu nhiên |
-| `/network` | Một bảng chọn để nhấn, có lệnh con và ping đo trực tiếp |
+| `/menu` | Một [rương](menus) có các món để bấm: đầu của chính bạn, số người trực tuyến, một chiếc chuông kêu được |
+| `/handbook` | Một [cuốn sách](menus#sach) hai trang |
+| `/feedback` | Một [hộp thoại](menus#hop-thoai) có các ô để điền, từ Minecraft 1.21.6 trở lên |
+| `/panel` | Một [bảng bên phải](menus#bang-ben-phai) luôn cập nhật, và `/panel off` |
+| `/network` | Một bảng chọn trong chat, có lệnh con và ping đo trực tiếp |
 | `/note` | Ghi chú của riêng bạn: một lệnh có nhiều cách gõ, và `/note clear` hỏi lại trước khi xoá |
 | `/online` | Ai đang trực tuyến, theo từng trang |
 
@@ -62,7 +66,11 @@ Các [trigger](trigger-events) đều đang tắt. Nhấn **Xem trong game** đ�
 | `visit-counter`, `tenth-visit` | Đếm số lần ghé của từng người chơi và chúc mừng lần thứ mười |
 | `friday-event` | Đếm ngược cho mọi người vào mỗi tối thứ Sáu |
 | `lucky-evening` | Bất ngờ cho một trong mười người, chỉ vào buổi tối |
+| `team-call` | Kết hợp điều kiện: thuộc đúng một trong hai đội, và đang là buổi tối hoặc có đội trưởng trực tuyến |
+| `fell-asleep`, `woke-up` | Nhận ra ai không làm gì suốt mười phút, và khi nào họ quay lại |
 | `hide-plugins` | Chỉ cho nhân viên dùng `/plugins` |
+| `our-line` | Dòng của bạn trong danh sách máy chủ, dịp Giáng sinh có dòng khác |
+| `how-to-join` | Trả lời người hỏi địa chỉ trong chat |
 
 Weditor hỏi **Bạn muốn làm gì?** Hãy chọn một trong sáu việc, hoặc **Tất cả các mẫu**. Trả lời hai, ba câu hỏi rồi nhấn **Lưu**. Sau đó một khung nhỏ cho biết điều gì sẽ xảy ra, ví dụ ai sẽ nhận được lời chào. **Chỉnh thêm** mở mục bạn vừa tạo.
 
@@ -102,7 +110,7 @@ Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện tri
 - [Các loại lệnh](command-types): mọi loại lệnh và các trường của chúng.
 - [Các loại hành động](action-types): mọi hành động, các trường và tác dụng của chúng.
 - [Sự kiện Trigger](trigger-events): mọi sự kiện khởi động, phạm vi và những giá trị mà sự kiện cung cấp.
-- [Điều kiện](conditions): các điều kiện và các nhóm `all`, `any`, `not`.
+- [Điều kiện](conditions): các điều kiện và các nhóm `all`, `any`, `one`, `not`.
 - [Chuỗi Trigger](chains): `then`, `run_trigger`, `on: chain`, giới hạn và cơ chế thử lại.
 - [Placeholder và giới hạn](placeholders): mọi placeholder và các giới hạn khi chạy.
 - [Ví dụ chi tiết](examples): các file hoàn chỉnh để sao chép.

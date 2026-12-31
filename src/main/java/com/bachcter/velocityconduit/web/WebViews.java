@@ -816,6 +816,10 @@ public final class WebViews {
          out.put("conditions", row.conditions());
       }
 
+      if (!row.pieces().isEmpty()) { // the items of a menu and the parts of a dialog, as they are written
+         out.put("pieces", row.pieces());
+      }
+
       if (!row.parts().isEmpty()) {
          List<Map<String, Object>> parts = new ArrayList<>();
          for (EditorBrowser.RowPart part : row.parts()) {

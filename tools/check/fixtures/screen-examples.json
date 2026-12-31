@@ -1,0 +1,815 @@
+[
+ {
+  "name": "menu: Choose a server",
+  "type": "menu",
+  "fields": {
+   "title": "Where to?",
+   "items": [
+    {
+     "slot": 11,
+     "item": "nether_star",
+     "name": "<b><aqua>Lobby",
+     "lines": [
+      "<gray>%proxy_server_online:lobby% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "lobby"
+      }
+     ]
+    },
+    {
+     "slot": 14,
+     "item": "diamond_sword",
+     "name": "<b><green>Survival",
+     "lines": [
+      "<gray>%proxy_server_online:survival% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "survival"
+      }
+     ]
+    },
+    {
+     "slot": 17,
+     "item": "grass_block",
+     "name": "<b><red>Skyblock",
+     "lines": [
+      "<gray>%proxy_server_online:skyblock% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "skyblock"
+      }
+     ]
+    },
+    {
+     "slot": "border",
+     "item": "gray_stained_glass_pane",
+     "name": " "
+    }
+   ]
+  }
+ },
+ {
+  "name": "menu: Help",
+  "type": "menu",
+  "fields": {
+   "title": "Help",
+   "items": [
+    {
+     "slot": 11,
+     "item": "book",
+     "name": "<gold>Rules",
+     "lines": "<gray>Read them first",
+     "actions": [
+      {
+       "type": "message",
+       "message": "<gold>1. <white>No cheating\n<gold>2. <white>Respect the others\n<gold>3. <white>No advertising"
+      }
+     ]
+    },
+    {
+     "slot": 13,
+     "item": "player_head",
+     "name": "<aqua>Your profile",
+     "lines": [
+      "<gray>%player_name%",
+      "<gray>Ping: %player_ping% ms"
+     ],
+     "head": "%player_name%"
+    },
+    {
+     "slot": 15,
+     "item": "paper",
+     "name": "<blue>Discord",
+     "lines": "<gray>Sends the link to chat",
+     "actions": [
+      {
+       "type": "message",
+       "message": "<blue>Discord: <white><click:open_url:'https://discord.gg/example'>discord.gg/example"
+      }
+     ]
+    },
+    {
+     "slot": 17,
+     "item": "bell, gold_ingot",
+     "name": "<yellow>Call the staff",
+     "lines": "<gray>They see it at once",
+     "actions": [
+      {
+       "type": "message",
+       "to": "permission:network.staff",
+       "message": "<gold>%player_name% on %server_name% needs help"
+      },
+      {
+       "type": "message",
+       "message": "<green>The staff has been told."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "menu: Ask to be sure",
+  "type": "menu",
+  "fields": {
+   "title": "Are you sure?",
+   "items": [
+    {
+     "slot": 12,
+     "item": "lime_concrete, lime_wool",
+     "name": "<green><b>Yes",
+     "actions": [
+      {
+       "type": "player_command",
+       "command": "warp pvp"
+      }
+     ]
+    },
+    {
+     "slot": 14,
+     "item": "paper",
+     "name": "<white>Enter the PvP area",
+     "lines": "<gray>You drop your things there"
+    },
+    {
+     "slot": 16,
+     "item": "red_concrete, red_wool",
+     "name": "<red><b>No",
+     "actions": [
+      {
+       "type": "message",
+       "message": "<gray>You stay here."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "menu: Ranks",
+  "type": "menu",
+  "fields": {
+   "title": "Ranks",
+   "rows": "4",
+   "items": [
+    {
+     "slot": 11,
+     "item": "iron_ingot",
+     "name": "<white><b>Member",
+     "lines": "<gray>/hub",
+     "actions": [
+      {
+       "type": "message",
+       "message": "<white>Member <gray>store.example.com"
+      }
+     ]
+    },
+    {
+     "slot": 13,
+     "item": "gold_ingot",
+     "name": "<gold><b>VIP",
+     "lines": [
+      "<gray>/hub",
+      "<gray>/fly"
+     ],
+     "actions": [
+      {
+       "type": "message",
+       "message": "<gold>VIP <gray>store.example.com"
+      }
+     ]
+    },
+    {
+     "slot": 15,
+     "item": "diamond",
+     "name": "<aqua><b>MVP",
+     "lines": [
+      "<gray>/hub",
+      "<gray>/fly"
+     ],
+     "actions": [
+      {
+       "type": "message",
+       "message": "<aqua>MVP <gray>store.example.com"
+      }
+     ]
+    },
+    {
+     "slot": 17,
+     "item": "nether_star",
+     "name": "<light_purple><b>Legend",
+     "lines": [
+      "<gray>/hub",
+      "<gray>/fly"
+     ],
+     "glint": true,
+     "actions": [
+      {
+       "type": "message",
+       "message": "<light_purple>Legend <gray>store.example.com"
+      }
+     ]
+    },
+    {
+     "slot": "border",
+     "item": "black_stained_glass_pane",
+     "name": " "
+    }
+   ]
+  }
+ },
+ {
+  "name": "menu: Daily reward",
+  "type": "menu",
+  "fields": {
+   "title": "Daily reward",
+   "rows": "1",
+   "items": [
+    {
+     "slot": 5,
+     "item": "chest",
+     "name": "<gold><b>Take it",
+     "lines": "<gray>Once a day",
+     "glint": true,
+     "actions": [
+      {
+       "type": "player_command",
+       "command": "daily"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: Report a problem",
+  "type": "dialog",
+  "fields": {
+   "title": "<gold><b>Report a problem",
+   "parts": [
+    {
+     "text": "Tell the staff what happened. You are on %server_name%."
+    },
+    {
+     "field": "what",
+     "label": "What is it?",
+     "long": 100
+    },
+    {
+     "range": "urgent",
+     "label": "How urgent",
+     "from": 1,
+     "to": 5,
+     "start": 3
+    },
+    {
+     "switch": "tell",
+     "label": "Tell me when it is done",
+     "on": true
+    },
+    {
+     "button": "<green>Send",
+     "actions": [
+      {
+       "type": "message",
+       "to": "permission:network.staff",
+       "message": "<gold>%player_name%<gray> (%server_name%, %urgent%/5): <white>%what%"
+      },
+      {
+       "type": "message",
+       "message": "<green>Thank you!"
+      }
+     ]
+    },
+    {
+     "button": "Cancel"
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: Rules",
+  "type": "dialog",
+  "fields": {
+   "title": "<gold><b>Rules",
+   "esc": "false",
+   "parts": [
+    {
+     "text": "Hi %player_name%! Read these three before you play."
+    },
+    {
+     "text": "<yellow>1. <white>No cheating"
+    },
+    {
+     "text": "<yellow>2. <white>Respect the others"
+    },
+    {
+     "text": "<yellow>3. <white>No advertising"
+    },
+    {
+     "button": "<green>I agree",
+     "actions": [
+      {
+       "type": "message",
+       "message": "<green>Have fun!"
+      }
+     ]
+    },
+    {
+     "button": "<red>Leave",
+     "actions": [
+      {
+       "type": "kick",
+       "message": "You have to agree to the rules to play here."
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: Ask to be sure",
+  "type": "dialog",
+  "fields": {
+   "title": "<b>Are you sure?",
+   "parts": [
+    {
+     "text": "In the PvP area you drop everything when you die."
+    },
+    {
+     "button": "<green>Enter",
+     "actions": [
+      {
+       "type": "player_command",
+       "command": "warp pvp"
+      }
+     ]
+    },
+    {
+     "button": "Stay"
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: Choose a server",
+  "type": "dialog",
+  "fields": {
+   "title": "<green><b>Where to?",
+   "parts": [
+    {
+     "text": "%proxy_total_players% players online"
+    },
+    {
+     "button": "<aqua>Lobby",
+     "actions": [
+      {
+       "type": "connect",
+       "server": "lobby"
+      }
+     ]
+    },
+    {
+     "button": "<green>Survival",
+     "actions": [
+      {
+       "type": "connect",
+       "server": "survival"
+      }
+     ]
+    },
+    {
+     "button": "<red>Skyblock",
+     "actions": [
+      {
+       "type": "connect",
+       "server": "skyblock"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: What is new",
+  "type": "dialog",
+  "fields": {
+   "title": "<aqua><b>What is new",
+   "parts": [
+    {
+     "text": "<gold>A new season"
+    },
+    {
+     "text": "New islands, a new shop and a dragon that waits."
+    },
+    {
+     "button": "<aqua>Show me",
+     "actions": [
+      {
+       "type": "connect",
+       "server": "lobby"
+      }
+     ]
+    },
+    {
+     "button": "Later"
+    }
+   ]
+  }
+ },
+ {
+  "name": "dialog: Empty",
+  "type": "dialog",
+  "fields": {
+   "title": "New dialog",
+   "parts": [
+    {
+     "text": "A new text"
+    },
+    {
+     "button": "Done"
+    }
+   ]
+  }
+ },
+ {
+  "name": "sidebar: Facts",
+  "type": "sidebar",
+  "fields": {
+   "title": "<gradient:#ffd54a:#ff7a18><b>MY NETWORK",
+   "lines": "\n<gray>Hi <white>%player_name%\n\n<gray>You are on: <green>%server_name%\n<gray>Network: <aqua>%proxy_total_players%\n<gray>Ping: <yellow>%player_ping% ms\n\n<gold>play.example.com"
+  }
+ },
+ {
+  "name": "sidebar: Servers",
+  "type": "sidebar",
+  "fields": {
+   "title": "<aqua><b>SERVER",
+   "lines": "<gray>Lobby <white>%proxy_server_online:lobby%\n<gray>Survival <white>%proxy_server_online:survival%\n<gray>Skyblock <white>%proxy_server_online:skyblock%"
+  }
+ },
+ {
+  "name": "sidebar: Event",
+  "type": "sidebar",
+  "fields": {
+   "title": "<gradient:#ff5f6d:#ffc371><b>EVENT",
+   "lines": "\n<white>Tournament tonight\n<gray>Starts at <yellow>21:00\n<gray>It is now <white>%time%\n\n<gold>play.example.com"
+  }
+ },
+ {
+  "name": "sidebar: Small",
+  "type": "sidebar",
+  "fields": {
+   "title": "<white><b>%server_name%",
+   "lines": "<gray>%proxy_total_players% online\n<gray>%player_ping% ms"
+  }
+ },
+ {
+  "name": "menu: many servers",
+  "type": "menu",
+  "fields": {
+   "title": "Where to?",
+   "rows": "5",
+   "items": [
+    {
+     "slot": 11,
+     "item": "emerald",
+     "name": "<b><aqua>Server-1",
+     "lines": [
+      "<gray>%proxy_server_online:server-1% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-1"
+      }
+     ]
+    },
+    {
+     "slot": 12,
+     "item": "ender_eye",
+     "name": "<b><green>Server-2",
+     "lines": [
+      "<gray>%proxy_server_online:server-2% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-2"
+      }
+     ]
+    },
+    {
+     "slot": 13,
+     "item": "compass",
+     "name": "<b><red>Server-3",
+     "lines": [
+      "<gray>%proxy_server_online:server-3% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-3"
+      }
+     ]
+    },
+    {
+     "slot": 14,
+     "item": "gold_ingot",
+     "name": "<b><gold>Server-4",
+     "lines": [
+      "<gray>%proxy_server_online:server-4% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-4"
+      }
+     ]
+    },
+    {
+     "slot": 15,
+     "item": "lapis_lazuli",
+     "name": "<b><light_purple>Server-5",
+     "lines": [
+      "<gray>%proxy_server_online:server-5% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-5"
+      }
+     ]
+    },
+    {
+     "slot": 16,
+     "item": "redstone",
+     "name": "<b><yellow>Server-6",
+     "lines": [
+      "<gray>%proxy_server_online:server-6% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-6"
+      }
+     ]
+    },
+    {
+     "slot": 17,
+     "item": "book",
+     "name": "<b><aqua>Server-7",
+     "lines": [
+      "<gray>%proxy_server_online:server-7% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-7"
+      }
+     ]
+    },
+    {
+     "slot": 20,
+     "item": "apple",
+     "name": "<b><green>Server-8",
+     "lines": [
+      "<gray>%proxy_server_online:server-8% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-8"
+      }
+     ]
+    },
+    {
+     "slot": 21,
+     "item": "emerald",
+     "name": "<b><red>Server-9",
+     "lines": [
+      "<gray>%proxy_server_online:server-9% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-9"
+      }
+     ]
+    },
+    {
+     "slot": 22,
+     "item": "ender_eye",
+     "name": "<b><gold>Server-10",
+     "lines": [
+      "<gray>%proxy_server_online:server-10% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-10"
+      }
+     ]
+    },
+    {
+     "slot": 23,
+     "item": "compass",
+     "name": "<b><light_purple>Server-11",
+     "lines": [
+      "<gray>%proxy_server_online:server-11% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-11"
+      }
+     ]
+    },
+    {
+     "slot": 24,
+     "item": "gold_ingot",
+     "name": "<b><yellow>Server-12",
+     "lines": [
+      "<gray>%proxy_server_online:server-12% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-12"
+      }
+     ]
+    },
+    {
+     "slot": 25,
+     "item": "lapis_lazuli",
+     "name": "<b><aqua>Server-13",
+     "lines": [
+      "<gray>%proxy_server_online:server-13% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-13"
+      }
+     ]
+    },
+    {
+     "slot": 26,
+     "item": "redstone",
+     "name": "<b><green>Server-14",
+     "lines": [
+      "<gray>%proxy_server_online:server-14% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-14"
+      }
+     ]
+    },
+    {
+     "slot": 30,
+     "item": "book",
+     "name": "<b><red>Server-15",
+     "lines": [
+      "<gray>%proxy_server_online:server-15% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-15"
+      }
+     ]
+    },
+    {
+     "slot": 31,
+     "item": "apple",
+     "name": "<b><gold>Server-16",
+     "lines": [
+      "<gray>%proxy_server_online:server-16% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-16"
+      }
+     ]
+    },
+    {
+     "slot": 32,
+     "item": "emerald",
+     "name": "<b><light_purple>Server-17",
+     "lines": [
+      "<gray>%proxy_server_online:server-17% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-17"
+      }
+     ]
+    },
+    {
+     "slot": 33,
+     "item": "ender_eye",
+     "name": "<b><yellow>Server-18",
+     "lines": [
+      "<gray>%proxy_server_online:server-18% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-18"
+      }
+     ]
+    },
+    {
+     "slot": 34,
+     "item": "compass",
+     "name": "<b><aqua>Server-19",
+     "lines": [
+      "<gray>%proxy_server_online:server-19% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-19"
+      }
+     ]
+    },
+    {
+     "slot": 35,
+     "item": "gold_ingot",
+     "name": "<b><green>Server-20",
+     "lines": [
+      "<gray>%proxy_server_online:server-20% playing",
+      "",
+      "<yellow>Click to join"
+     ],
+     "actions": [
+      {
+       "type": "connect",
+       "server": "server-20"
+      }
+     ]
+    },
+    {
+     "slot": "border",
+     "item": "gray_stained_glass_pane",
+     "name": " "
+    }
+   ]
+  }
+ }
+]

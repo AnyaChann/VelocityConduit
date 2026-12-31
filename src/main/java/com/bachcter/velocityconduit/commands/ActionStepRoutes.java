@@ -1121,7 +1121,7 @@ final class ActionStepRoutes {
       ActionTypeRegistry.Type registered = this.owner.browser.registries().actions().find(type);
       List<ActionTypeRegistry.Field> fields = new ArrayList<>(this.actionFields(type));
       fields.addAll(registered == null ? List.of(ActionTypeRegistry.IF_FIELD) : registered.commonFields());
-      fields.removeIf(field -> field.kind() == FieldKind.ACTIONS || field.kind() == FieldKind.BRANCHES); // they stand below, each with its button
+      fields.removeIf(field -> field.kind() == FieldKind.ACTIONS || field.kind() == FieldKind.BRANCHES || field.kind() == FieldKind.PIECES); // they stand below, each with its button
       return fields;
    }
 
@@ -1132,7 +1132,7 @@ final class ActionStepRoutes {
 
    /** The action a list inside it belongs to, as the command that shows it; null for a slot. */
    private static String around(DraftTarget.Kind kind, String name, String key) {
-      java.util.regex.Matcher last = java.util.regex.Pattern.compile("(.*)\\.(\\d+)\\.(?:branches\\.\\d+\\.)?[a-z_-]+").matcher(key);
+      java.util.regex.Matcher last = java.util.regex.Pattern.compile("(.*)\\.(\\d+)\\.(?:(?:branches|items|parts)\\.\\d+\\.)?[a-z_-]+").matcher(key);
       return last.matches() ? EditorCommand.ROOT + " action show " + actionKindText(kind, last.group(1)) + " " + name + " " + (Integer.parseInt(last.group(2)) - 1) : null;
    }
 

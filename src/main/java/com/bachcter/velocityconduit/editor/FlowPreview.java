@@ -359,9 +359,11 @@ public final class FlowPreview {
 
          if (action instanceof FlowAction flow) {
             for (FlowAction.Part part : flow.parts()) {
-               Object raw = part.key().equals("branches") && entry != null ? ActionLists.branch(entry, part.number()).get("if") : null;
+               Object raw = part.number() > 0 && entry != null ? ActionLists.branch(entry, part.key(), part.number()).get("if") : null;
                List<ConditionTree> shape = raw == null ? null : ConditionTree.fromList(raw);
-               lines.add(new Line(depth + 1, DryRun.partText(flow, part, shape == null ? "" : ConditionTree.describe(shape))));
+               lines.add(new Line(depth + 1, flow.runsWhenPressed()
+                  ? DryRun.pressedText(part, part.number() > 0 && entry != null ? ActionLists.branch(entry, part.key(), part.number()) : Map.of())
+                  : DryRun.partText(flow, part, shape == null ? "" : ConditionTree.describe(shape))));
                addSteps(lines, depth + 2, part.list(), entry == null ? List.of() : ActionLists.inside(entry, part.key(), part.number()), warnings);
             }
          }
@@ -464,7 +466,7 @@ public final class FlowPreview {
    }
 
    private static List<RunTriggerAction> calls(Trigger trigger) {
-      return trigger.actions() == null ? List.of() : trigger.actions().calls();
+      return trigger.actions() == null ? List.of() : trigger.actions().callsByItself();
    }
 
    // ---- helpers --------------------------------------------------------------------------------------

@@ -85,8 +85,8 @@ async function run(id, port) {
       if (box.left < -1 || box.right > innerWidth + 1) out.push("beside the screen");
       document.querySelectorAll(where + " *").forEach(function (e) {
         var r = e.getBoundingClientRect(), style = getComputedStyle(e);
-        if (r.width < 3 /* read aloud only */ || style.visibility === "hidden" || e.closest("svg, .offscreen")) return;
-        if (r.right > box.right + 1 || r.left < box.left - 1) out.push("outside: " + (e.className || e.tagName));
+        if (r.width < 3 /* read aloud only */ || style.visibility === "hidden" || e.closest("svg, .offscreen, .more-plus") /* on the line beside the page */ || e.closest(".pick-say") /* one line, whole when it is pointed at */) return;
+        if (r.right > box.right + 1 || r.left < box.left - 11) /* a flat button's text is in line with the page, not its frame */ out.push("outside: " + (e.className || e.tagName));
         if (!e.children.length && e.textContent && style.display !== "inline" && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push("cut: " + e.textContent.slice(0, 40));
       });
       return Array.from(new Set(out)).slice(0, 6);
@@ -120,10 +120,11 @@ async function run(id, port) {
       var groups = {};
       document.querySelectorAll("#trigger-settings .trigger-settings-advanced").forEach(function (fold) { groups[fold.dataset.flowGroup] = fold.getClientRects().length > 0; });
       return {
-        away: Array.from(document.querySelectorAll(".more-part")).map(function (b) { return b.id.replace("more-part-", ""); }).join(),
-        why: Array.from(document.querySelectorAll(".more-part-why")).every(function (w) { return w.textContent.length > 10; }),
+        away: Array.from(document.querySelectorAll("#stage-more .pick-item")).map(function (b) { return b.dataset.id; }).join(),
+        why: Array.from(document.querySelectorAll("#stage-more .pick-say")).every(function (w) { return w.textContent.length > 10; }),
         when: !!groups["Only when"], limits: !!groups["Per-player limits"], after: seen("stage-after"), subs: seen("sub-fold"),
-        tabs: Array.from(document.querySelectorAll(".slot-tab")).filter(function (tab) { return tab.getClientRects().length; }).map(function (tab) { return tab.id.replace("action-slot-tab-", ""); }).join(),
+        ways: Array.from(document.querySelectorAll("#action-editor .ways.is-main > .way")).map(function (way) { return way.id.replace("way-", ""); }).join(),
+        adds: Array.from(document.querySelectorAll("#part-adds .way-add, #action-editor .ways.is-main > .ways-foot .way-add")).filter(function (add) { return add.getClientRects().length; }).length,
         fields: Array.from(document.querySelectorAll("#form-fields .field-control")).filter(function (box) { return box.getClientRects().length; })
           .map(function (box) { var field = box.querySelector("[id^=field-]"); return field ? field.id.slice(6).replace(/-control$/, "") : box.firstElementChild.id.replace("trigger-field-", ""); }).join(),
         last: Array.from(document.querySelectorAll("#stages > .stage")).pop().dataset.stage, more: seen("stage-more")
@@ -148,7 +149,7 @@ async function run(id, port) {
     // ---- a trigger ----
     await open("triggers", "on-join");
     var got = await until(function (p) { return p.away === "conditions,once,while-running,on_failure,on_error"; }, "the empty parts of a trigger are under More options");
-    say(got.after && !got.when && !got.limits && !got.tabs && got.last === "more" && got.why, "what it uses is shown, and one list of actions needs no tabs", got);
+    say(got.after && !got.when && !got.limits && !got.ways && !got.adds && got.last === "more" && got.why, "what it uses is shown, and nothing else", got);
     say(await page.getAttribute("#stage-more .stage-head", "aria-expanded") === "false", "More options starts folded");
     var named = await page.locator("#stage-more .stage-detail").textContent();
     say(named.split(" \u00b7 ").length === 5 && named.indexOf(vi ? "Khi th\u1ea5t b\u1ea1i" : "On failure") > 0, "its line names what is in it", named);
@@ -168,39 +169,41 @@ async function run(id, port) {
     await page.locator("#stage-more").scrollIntoViewIfNeeded();
     bad = await faults("#stage-more", true);
     say(!bad.length, "More options has no fault", bad);
-    var edges = await page.evaluate(function () { return ["#stage-more .stage-kicker", ".more-part-name", "#more-all .switch-track"].map(function (one) { return Math.round(document.querySelector(one).getBoundingClientRect().left); }); });
-    say(edges[1] === edges[2] && edges[1] > edges[0] && edges[1] - edges[0] <= 16, "its lines start on one edge, a step in from its title", edges);
+    var edges = await page.evaluate(function () { return ["#stage-more .stage-kicker", "#stage-more .pick-input", "#stage-more .pick-icon", "#more-all .switch-track"].map(function (one) { return Math.round(document.querySelector(one).getBoundingClientRect().left); }); });
+    say(edges.every(function (edge) { return Math.abs(edge - edges[0]) <= 1; }), "its search, what it offers and the switch start under its title", edges);
     await picture("more");
-    await press("#more-part-conditions");
+    await press('#stage-more .pick-item[data-id="conditions"]');
     got = await until(function (p) { return p.when && p.away === "once,while-running,on_failure,on_error"; }, "a press brings a part out");
     var at = await page.evaluate(function () { var fold = document.querySelector("#trigger-settings .trigger-settings-advanced:not(.in-more)"); return { open: fold.open, focus: fold.contains(document.activeElement) }; });
     say(at.open && at.focus && await inView("#trigger-settings .trigger-settings-advanced:not(.in-more)"), "it is open, on the screen and has the focus", at);
     bad = await faults("#stage-when");
     say(!bad.length, "it fits where it is", bad);
     await picture("conditions");
-    await page.locator("#more-part-on_failure").focus();
+    say(await page.locator("#stage-more .pick").isVisible(), "the search stays open for the next one");
+    await page.locator("#stage-more .pick-input").focus();
+    await page.keyboard.type(vi ? "that bai" : "failure");
     await page.keyboard.press("Enter");
-    got = await until(function (p) { return p.tabs === "actions,on_failure" && p.away === "once,while-running,on_error"; }, "a second list of actions comes with its tab, by keyboard too");
-    say(await page.getAttribute("#action-slot-tab-on_failure", "aria-pressed") === "true" && await focus() === "action-slot-tab-on_failure", "it is the list that is open", await focus());
+    got = await until(function (p) { return p.ways === "on-failure" && p.away === "once,while-running,on_error"; }, "what follows a failure comes as a branch, by keyboard too");
+    say(await page.evaluate(function () { return !!document.querySelector("#way-on-failure .pick") && document.getElementById("way-on-failure").contains(document.activeElement); }), "it asks what is done then", await focus());
     await page.waitForTimeout(150);
     bad = await faults("#stage-run");
-    say(!bad.length, "the tabs fit", bad);
-    await press("#action-slot-tab-actions");
-    await until(function (p) { return p.tabs === "actions,on_failure"; }, "it stays when the other list is opened");
+    say(!bad.length, "the branch fits", bad);
+    await page.keyboard.press("Escape");
+    await until(function (p) { return p.ways === "on-failure"; }, "it stays when the search is closed");
     await press("#enabled-toggle"); // the page is drawn again
     await page.waitForTimeout(500);
-    await until(function (p) { return p.when && p.tabs === "actions,on_failure"; }, "and when the page is drawn again");
+    await until(function (p) { return p.when && p.ways === "on-failure"; }, "and when the page is drawn again");
     await press("#enabled-toggle");
     await page.waitForTimeout(400);
 
     // ---- every part ----
     await unfold(true);
     await press("#more-all");
-    got = await until(function (p) { return p.when && p.limits && p.after && p.tabs === "actions,on_failure,on_error" && !p.away; }, "every part is shown on request");
+    got = await until(function (p) { return p.when && !p.limits && p.after && p.ways === "on-failure" && p.adds === 3 && !p.away; }, "every part is shown on request, what holds nothing as a word to press");
     say(await focus() === "more-all" && await page.getAttribute("#more-all", "aria-checked") === "true", "the switch keeps the focus", await focus());
     await page.reload();
     await page.waitForSelector("#stage-more");
-    got = await until(function (p) { return p.when && p.limits && p.tabs === "actions,on_failure,on_error"; }, "the browser remembers it");
+    got = await until(function (p) { return !p.when && !p.limits && !p.ways && p.adds === 5; }, "the browser remembers it");
     say(await page.getAttribute("#stage-more .stage-head", "aria-expanded") === "true", "and that More options was open");
     await open("commands", "spawn");
     await until(function (p) { return p.fields === "command,aliases,permission,cooldown,conditions,refused,missing,once,max_times,confirm,warmup,sound,server,message" && p.subs && !p.away; }, "for commands as well");
@@ -212,7 +215,7 @@ async function run(id, port) {
     bad = await faults("#stages", true);
     say(!bad.length, "a command has no fault", bad);
     await picture("command");
-    await press("#more-part-aliases");
+    await press('#stage-more .pick-item[data-id="aliases"]');
     say(await focus() === "field-aliases" && await inView("#field-aliases"), "a field that was brought out has the focus", await focus());
     await page.keyboard.type("hub");
     await page.keyboard.press("Enter");
@@ -227,7 +230,7 @@ async function run(id, port) {
     got = await until(function (p) { return p.subs && p.away === "aliases,permission,cooldown,conditions,refused,missing,once,max_times,confirm,warmup,sound,usages"; }, "subcommands that exist are shown");
     await open("commands", "spawn");
     await until(function (p) { return p.fields === "command,server"; }, "opened again, the empty field is away");
-    await press("#more-part-subcommands");
+    await press('#stage-more .pick-item[data-id="subcommands"]');
     await until(function (p) { return p.subs; }, "subcommands come out");
     say(await page.evaluate(function () { return document.getElementById("sub-fold").contains(document.activeElement); }), "with the focus in them", await focus());
 
@@ -235,7 +238,7 @@ async function run(id, port) {
     await page.evaluate(function () { markValidationTarget(document.getElementById("field-cooldown"), "ERROR", "cooldown"); });
     await until(function (p) { return p.fields === "command,cooldown,server"; }, "a field with an error is shown");
     await page.evaluate(function () { clearValidationMark(document.getElementById("field-cooldown")); });
-    await press("#more-part-permission");
+    await press('#stage-more .pick-item[data-id="permission"]');
     await page.keyboard.type("vip.sp");
     await page.waitForFunction(function () { return Object.keys(localStorage).concat(Object.keys(sessionStorage)).some(function (key) { return ((localStorage.getItem(key) || "") + (sessionStorage.getItem(key) || "")).indexOf("vip.sp") >= 0; }); }).catch(function () { });
     await page.reload();
@@ -253,10 +256,10 @@ async function run(id, port) {
     say(!got.after && !got.limits, "what cannot be used there is not on the page", got);
     await open("triggers", "after-welcome");
     await until(function (p) { return p.away === "conditions,once,while-running,on_failure,on_error,then" && !p.after; }, "the triggers that follow are an option too");
-    await press("#more-part-then");
+    await press('#stage-more .pick-item[data-id="then"]');
     say(await focus() === "trigger-field-then" && await inView("#trigger-field-then"), "they come out with the focus in the field", await focus());
-    await page.evaluate(function () { flowJump("#action-editor", "on_error"); });
-    await until(function (p) { return p.tabs === "actions,on_error"; }, "a jump to a list brings it out");
+    await press('#stage-more .pick-item[data-id="on_error"]');
+    await until(function (p) { return p.ways === "on-error"; }, "and what follows an error as a branch");
 
     // ---- when it starts again before it is over (M43b) ----
     await discard();
@@ -271,7 +274,7 @@ async function run(id, port) {
     await open("triggers", "on-interval");
     say(await choose("trigger-field-start", "join") === "join,,true", "a choice that is saved is not marked as unsaved");
     if (await page.getAttribute("#stage-more .stage-head", "aria-expanded") !== "true") await unfold(true);
-    await press("#more-part-while-running");
+    await press('#stage-more .pick-item[data-id="while-running"]');
     say(await inView("#trigger-field-while-running-control"), "a trigger: what happens when it starts again comes out");
     say(await choose("trigger-field-while-running", "restart") === "restart,,true", "it is saved as chosen");
     say(await page.evaluate(async function () { return (await api("/api/triggers/on-interval/yaml")).yaml.indexOf("while-running: restart") > 0; }), "in the file's own words");
@@ -284,7 +287,7 @@ async function run(id, port) {
     await discard(); // the draft of the command from further up, which would ask first
     await open("commands", "welcome");
     if (await page.getAttribute("#stage-more .stage-head", "aria-expanded") !== "true") await unfold(true);
-    await press("#more-part-while-running");
+    await press('#stage-more .pick-item[data-id="while-running"]');
     var chosen = await choose("field-while-running", "queue");
     say(chosen === "queue,,true", "a command has it too", chosen);
     await discard();

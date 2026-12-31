@@ -9,7 +9,7 @@ function drawStageWire(rail, moving) {
   if (!sheet) { sheet = rail.wire = lineSheet(rail, "wire-stages"); watchWire(rail, function () { drawStageWire(rail); }); }
   if (!rail.offsetHeight) return;
   placeWire(sheet);
-  var x = wireLane(sheet, rail), away = wireLen(13), round = wireRing(24), cut = wirePx.cut, lines = [], lastSet = -1;
+  var x = wireLane(sheet, rail), away = wireLen(13), round = wireRing(24), cut = wirePx.cut, lines = [], lastSet = -1, slides = false;
   function middle(node) { var own = wireBox(node); return wireOn((own.top + own.bottom) / 2 - sheet.y); }
   function shown(nodes) { return Array.prototype.filter.call(nodes, function (node) { return node.offsetHeight; }); }
   function own(node, name) { // what stands right in it, when it is seen
@@ -56,11 +56,15 @@ function drawStageWire(rail, moving) {
   }
   function plusOf(add) { return add.querySelector(":scope > .act-plus > .btn-icon") || add; }
   function searchIn(node) { return own(node, "pick"); }
-  // The line under what is typed in a search leaves it, to a small ring below the cross that closes it
+  // The line under what is typed in a search leaves it, to a small ring below the cross that closes it. In one that was just opened it
+  // runs there (slidePick, pick.js)
   function under(one, search, x) {
     var head = wireBox(search.firstElementChild), cross = wireBox(search.querySelector(".pick-close")), low = wireOn(head.bottom - sheet.y - wirePx.half), end = wireOn((cross.left + cross.right) / 2 - sheet.x), from = one.way[one.way.length - 1], side = stroke(one.at + one.long);
-    side.go(from[0], from[1], true); side.go(x, low - cut, true); side.go(x + cut, low, true); side.go(end, low, true);
-    side.ring("is-end", end, low, wireRing(10));
+    var way = [from, [x, low - cut], [x + cut, low], [end, low]], come = search.slide ? search.slide() : 1, run = come < 1 ? wireRun(way, Math.max(1, wireLong(way) * come)) : { way: way, ring: end };
+    run.way.forEach(function (place) { side.go(place[0], place[1], true); });
+    if (run.ring !== null) side.ring("is-end", run.ring, low, wireRing(10));
+    search.classList.add("on-line");
+    if (come < 1) slides = true;
   }
   // The line goes straight on, and each branch leaves it: to the ring at its head, down along what it does and what hangs below that, and
   // to the plus where the next one goes
@@ -74,9 +78,34 @@ function drawStageWire(rail, moving) {
       one.ring("is-plain", at, y, size);
     });
   }
+  // Conditions are a part of the line (gates.js): it leaves for each of them, and what comes out of their last gate is where it goes on. Where a
+  // try found that they do not hold it is dark from there. Returns the line that goes on
+  function through(one, editor, x, on) {
+    var c = editor._circuit, box = wireBox(editor), left = box.left - sheet.x, top = box.top - sheet.y, finds = shown(editor.querySelectorAll(".pick"));
+    if (!c) { finds.forEach(function (search) { under(one, search, x); }); return one; }
+    var page = pageWire(), start = one.way[one.way.length - 1][1], begin = one.at + one.long;
+    editor.classList.toggle("is-dark", !on || !lineLit(page, page.far + begin));
+    function far(place) { return begin + top + place[1] - start + (place[0] - c.x) / 4; } // the light comes down in all of them at once
+    c.taps.forEach(function (tap) {
+      var y = top + tap[0];
+      finds = finds.filter(function (search) { if (wireBox(search).top - sheet.y > y) return true; under(one, search, x); return false; });
+      leave(one, x, y, left + tap[1], on, on);
+    });
+    finds.forEach(function (search) { under(one, search, x); });
+    c.wires.forEach(function (wire) {
+      var part = stroke(far(wire.way[0]));
+      wire.way.forEach(function (place) { part.go(left + place[0], top + place[1], on && wire.on); });
+    });
+    var out = stroke(far([c.x, c.out]));
+    out.go(x, top + c.out, on && c.runs);
+    if (c.test) leave(out, x, top + c.test[1], left + c.test[0], on && c.runs, false);
+    return out;
+  }
   function branch(one, way, x, on) {
     var dot = way.querySelector(":scope > .way-head > .way-dot"), y = middle(dot), inner = wireBox(dot).left - sheet.x + round / 2, side = leave(one, x, y, inner, on, on), body = own(way, "way-body"), add = own(body, "act-add"), ways = own(body, "ways");
     side.ring(on ? "is-end" : "is-plain", inner, y, wireRing(10));
+    var only = shown(way.querySelectorAll(":scope > .way-set .trigger-condition-editor, :scope > .way-body > .way-set .trigger-condition-editor"))[0];
+    if (only) { side = through(side, only, inner, on); if (only._circuit && !only._circuit.runs) on = false; }
     var rows = rowsOf(own(body, "blocks")), last = rows.length ? middle(rows[rows.length - 1].querySelector(":scope > .card-head")) : 0;
     rows.forEach(function (row) { // on its line are only a search that stands open in it, and the branches of an action
       if (searchIn(row)) under(side, searchIn(row), inner);
@@ -92,15 +121,23 @@ function drawStageWire(rail, moving) {
   }
   function rowsOf(list) { return list ? shown(list.children).filter(function (row) { return row.querySelector(":scope > .card-head > .step"); }) : []; }
 
-  var into = wireInto(sheet, x), main = stroke(0), low = -Infinity;
+  var into = wireInto(sheet, x), main = stroke(0), first = main, low = -Infinity;
+  rail.style.setProperty("--lane-ring", (x - round / 2 + sheet.x - wireBox(rail).left) / wirePx.scale + "px"); // where a ring on it begins (.more-plus)
   into.forEach(function (one) { main.go(one[0], one[1]); });
   if (into.length) main.ring("is-end", x, into[1][1], nodeStop(x, 0).size);
   var stages = shown(rail.children).filter(function (node) { return node.classList.contains("stage"); });
-  stages.forEach(function (stage, at) { if (stage.classList.contains("is-set") || stage.classList.contains("is-warn")) lastSet = at; });
+  stages.forEach(function (stage, at) { if (stage.classList.contains("is-set") || stage.classList.contains("is-warn") || stage.classList.contains("stage-more") && shown(stage.querySelectorAll(".pick")).length) lastSet = at; });
   stages.forEach(function (stage, at) {
-    var y = middle(stage.querySelector(".stage-kicker")), set = stage.classList.contains("is-set"), wrong = stage.classList.contains("is-warn"), on = at <= lastSet, after = at < lastSet;
+    var plus = shown(stage.querySelectorAll(".more-plus"))[0], y = middle(plus || stage.querySelector(".stage-kicker")), set = stage.classList.contains("is-set"), wrong = stage.classList.contains("is-warn"), on = at <= lastSet, after = at < lastSet;
     main.go(x, y, on);
-    main.ring(wrong ? "is-warn" : set ? "is-end" : "is-plain", x, y, wireRing(set || wrong ? 12 : 10));
+    main.ring(wrong ? "is-warn" : set && on ? "is-end" : "is-plain", x, y, plus ? round : wireRing(set || wrong ? 12 : 10));
+    // one that stands in the part itself: for an event, the type of a command, a condition
+    shown(stage.querySelectorAll(".stage-body .pick")).forEach(function (search) { if (!search.closest(".act-tree, .trigger-condition-editor")) under(main, search, x); });
+    shown(stage.querySelectorAll(".stage-body .trigger-condition-editor")).forEach(function (editor) {
+      if (editor.closest(".act-tree")) return;
+      main = through(main, editor, x, on);
+      if (editor._circuit && !editor._circuit.runs) { lastSet = Math.min(lastSet, at); on = after = false; }
+    });
     // the console steps of a command come before the other ways to type it
     var steps = shown(stage.querySelectorAll("#nested-steps > .block-editor"))[0], tree = shown(stage.querySelectorAll(":is(#action-editor, #nested-subcommands) > .act-tree"))[0], ways = own(tree, "ways");
     if (steps) list(rowsOf(own(steps, "blocks")), shown(steps.querySelectorAll(".add-fold :is(.add-fold-summary > .btn-icon, .add-form > .form-title)"))[0], ways);
@@ -117,9 +154,10 @@ function drawStageWire(rail, moving) {
     }
   });
   lines.forEach(function (one) { for (var i = 0; i < one.lit; i++) low = Math.max(low, one.way[i][1]); });
-  sheet.way = main.way; sheet.last = low;
+  sheet.way = first.way; sheet.last = low;
   shadeDoes();
   lightTree(sheet, lines, moving);
+  if (slides && !sheet.slides) sheet.slides = requestAnimationFrame(function () { sheet.slides = null; drawStageWire(rail); });
 }
 
 // As lightDoes (shell-wire.js), for a line with branches: each comes out as the light gets to where it leaves the one before

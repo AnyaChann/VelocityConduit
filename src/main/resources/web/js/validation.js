@@ -167,8 +167,8 @@ function actionTarget(place, rest) {
     row = document.getElementById(placeId(place, Number(match[1]) - 1));
     if (!row) return node;
     node = row;
-    var index = Number(match[1]) - 1, inside = /^((?:branches\.\d+\.)?[a-z_-]+)\.(\d.*)$/.exec(match[2] || ""), branch = /^branches\.(\d+)(?:\.|$)/.exec(match[2] || "");
-    if (inside && !/^branches$/.test(inside[1])) { place = innerPlace(place, index, inside[1]); rest = inside[2]; continue; }
+    var index = Number(match[1]) - 1, inside = /^((?:(?:branches|items|parts)\.\d+\.)?[a-z_-]+)\.(\d.*)$/.exec(match[2] || ""), branch = /^branches\.(\d+)(?:\.|$)/.exec(match[2] || "");
+    if (inside && !/^(?:branches|items|parts)$/.test(inside[1])) { place = innerPlace(place, index, inside[1]); rest = inside[2]; continue; }
     if (branch) return document.getElementById(branchId(place, index, "branches." + branch[1] + ".actions")) || row;
     var open = formState.select && samePlace(formState.place, place) && formState.editIndex === index;
     return open && match[2] && actionControl(fieldLeafKey(match[2])) || row;
@@ -211,18 +211,12 @@ function findValidationTarget(row, context) {
   var nestedPath = structuredFieldPath(row);
   if (nestedPath && /^(to-run|subcommands|usages)\./.test(nestedPath)) return null;
 
-  // 1. A per-action diagnostic targets its action block directly, in the list it belongs to. When another action
-  //    list is showing (a trigger's on_failure while the diagnostic is about actions), it targets that list's tab, so
-  //    a block of the wrong list is never marked.
+  // 1. A per-action diagnostic targets its action block directly, in the list it belongs to, or the branch of that list.
   if (rowActionIndex !== null) {
-    var rowList = diagnosticListKey(row);
-    if (rowList !== currentActionSlot()) {
-      var listTab = document.getElementById("action-slot-tab-" + rowList);
-      if (listTab) return listTab;
-    }
+    var rowList = diagnosticListKey(row), rowPlace = { part: "", slot: rowList };
     var inList = /^[a-z_]+\.(\d.*)$/.exec(structuredFieldPath(row) || "");
-    var actionBlock = inList && inList[1].indexOf(".") > 0 && /\.\d/.test(inList[1]) ? actionTarget(mainPlace(), inList[1]) : document.getElementById(placeId(mainPlace(), rowActionIndex - 1));
-    if (actionBlock) return actionBlock;
+    var actionBlock = inList && inList[1].indexOf(".") > 0 && /\.\d/.test(inList[1]) ? actionTarget(rowPlace, inList[1]) : document.getElementById(placeId(rowPlace, rowActionIndex - 1));
+    if (actionBlock || rowList !== "actions") return actionBlock || document.getElementById(handlerId("", rowList));
   }
 
   // 2. Trigger controls that are not plain inputs: the events group and the scope select.
@@ -275,8 +269,6 @@ function findValidationTarget(row, context) {
 function focusValidationTarget(target, context) {
   if (!target) target = findValidationTarget(null, context);
   if (!target || !document.body.contains(target)) return;
-  // A diagnostic about another action list opens that list first.
-  if (target.classList && target.classList.contains("slot-tab") && target.getAttribute("aria-pressed") !== "true") target.click();
   if (typeof revealDetailNode === "function") revealDetailNode(target);
   if (target.scrollIntoView) target.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
   target.classList.add("validation-target");

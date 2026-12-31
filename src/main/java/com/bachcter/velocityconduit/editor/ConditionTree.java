@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * The reusable, recursive condition model behind the M8d trigger editor: a flat list of leaf conditions combined with
- * the {@code all} / {@code any} / {@code not} groups, nested up to the parser's own depth limit.
+ * the {@code all} / {@code any} / {@code one} / {@code not} groups, nested up to the parser's own depth limit.
  *
  * <p>This is a pure data model with a YAML round-trip. It adds no validation rules of its own: the editor builds a
  * tree, serialises it back into the draft's {@code conditions}/{@code proxy_conditions} list, and the existing
@@ -21,7 +21,7 @@ public sealed interface ConditionTree permits ConditionTree.Leaf, ConditionTree.
    record Leaf(String type, Object value) implements ConditionTree {
    }
 
-   /** A group of conditions: {@code op} is {@code all}, {@code any} or {@code not}. */
+   /** A group of conditions: {@code op} is {@code all}, {@code any}, {@code one} (exactly one) or {@code not}. */
    record Group(String op, List<ConditionTree> children) implements ConditionTree {
       public Group {
          children = List.copyOf(children);
@@ -29,7 +29,7 @@ public sealed interface ConditionTree permits ConditionTree.Leaf, ConditionTree.
    }
 
    /** The group operators, in the order the editor offers them. */
-   List<String> OPS = List.of("all", "any", "not");
+   List<String> OPS = List.of("all", "any", "one", "not");
 
    static ConditionTree leaf(String type, Object value) {
       return new Leaf(type, value);

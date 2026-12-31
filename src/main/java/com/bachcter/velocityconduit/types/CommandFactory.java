@@ -420,7 +420,7 @@ public final class CommandFactory {
          .withExample("hub:\n  type: console_command\n  command: /hub\n  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: send %player_name% lobby"));
       builder.add(new CommandTypeRegistry.Type("server", CommandType.SERVER,
          List.of(
-            FieldSpec.required("server", "the backend server to send the player to, or several, separated by commas").of(FieldKind.STRING_LIST).offering(FieldOffer.SERVERS),
+            FieldSpec.required("server", "the backend server to send the player to, or several, separated by commas").withPlaceholders().of(FieldKind.STRING_LIST).offering(FieldOffer.SERVERS),
             FieldSpec.optional(ServerChoice.PICK, "which of several servers comes first: first, fewest or random").offering(FieldOffer.PICK),
             FieldSpec.optional("message", "text shown after the player arrives").of(FieldKind.MULTILINE_TEXT).playerText()
          ),
@@ -449,7 +449,7 @@ public final class CommandFactory {
          .shown("Server shortcut", "Sends the player to a backend server, or to one of several, such as /lobby. If the move fails, the player is told why.")
          .withExample("lobby:\n  type: server\n  command: /lobby\n  aliases: [hub]\n  server: lobby\n  message: \"<green>Welcome back to the lobby\""));
       builder.add(new CommandTypeRegistry.Type("alias", CommandType.ALIAS,
-         List.of(FieldSpec.required("runs", "the command it stands for, without '/'; %parameters% pass the arguments on")),
+         List.of(FieldSpec.required("runs", "the command it stands for, without '/'; %parameters% pass the arguments on").withPlaceholders()),
          (name, section, base, registries, where, problems) -> {
             String runs = CommandValidator.text(section, "runs", false, where, problems);
             if (runs == null) {
@@ -485,7 +485,7 @@ public final class CommandFactory {
             FieldSpec.required("line", "one player on the list; the placeholders in it are that player's").of(FieldKind.MULTILINE_TEXT).playerText(),
             FieldSpec.optional("header", "stands above the names; %list_count%, %list_page% and %list_pages% count them").of(FieldKind.MULTILINE_TEXT).playerText(),
             FieldSpec.optional("empty", "what is said when nobody is on the list").of(FieldKind.MULTILINE_TEXT).playerText(),
-            FieldSpec.optional("server", "only players on this server, or on one of several; without it, the whole network").of(FieldKind.STRING_LIST).offering(FieldOffer.SERVERS),
+            FieldSpec.optional("server", "only players on this server, or on one of several; without it, the whole network").withPlaceholders().of(FieldKind.STRING_LIST).offering(FieldOffer.SERVERS),
             FieldSpec.optional("with_permission", "only players with this permission, such as staff.member"),
             FieldSpec.optional("per_page", "how many names a page has (default 10)").of(FieldKind.NUMBER)
          ),

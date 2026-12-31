@@ -1,0 +1,48 @@
+preset:
+  format: 1
+  name: Server menu
+  description: A command that opens a chest with your servers. The numbers of players in it stay up to date.
+  inputs:
+    title:
+      type: text
+      label: At the top of the menu
+      default: "<dark_aqua><bold>Where to?"
+    first:
+      type: server
+      label: First server
+      default: lobby
+    second:
+      type: server
+      label: Second server
+      default: survival
+    online:
+      type: text
+      label: Under each name
+      help: The number of players there comes after it.
+      default: "<gray>Playing now:"
+
+commands:
+  servers:
+    command: /servers
+    actions:
+      - type: menu
+        title: ${title}
+        rows: 3
+        items:
+          - slot: 12
+            item: compass
+            name: <yellow>${first}
+            lines: ${online} <white>%proxy_server_online:${first}%
+            actions:
+              - type: connect
+                server: ${first}
+          - slot: 16
+            item: diamond_sword
+            name: <aqua>${second}
+            lines: ${online} <white>%proxy_server_online:${second}%
+            actions:
+              - type: connect
+                server: ${second}
+          - slot: border
+            item: black_stained_glass_pane
+            name: " "

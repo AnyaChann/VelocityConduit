@@ -13,6 +13,14 @@ function partAbove(part) { return part.indexOf("#") >= 0 ? part.slice(0, part.in
 function partNode(part) { return document.getElementById(partId(part)); }
 function partId(part) { return part && !/[\/#]/.test(part) ? "sub-row-" + part : "way-" + (part ? partSlug(part) : "own"); }
 function commandSlots() { return ((state.detail && state.detail.form && state.detail.form.actionSlots) || []).filter(function (slot) { return !slot.required; }); }
+// The lists that follow a failure: of a trigger, or of a part of a command that can fail
+function handlerSlots() { return state.kind === "commands" ? commandSlots() : ((state.detail && state.detail.trigger && state.detail.trigger.actionSlots) || []).filter(function (slot) { return !slot.required; }); }
+function handlerHeld(part, slot) {
+  if (state.kind !== "commands") return itemsAt({ part: "", slot: slot }).length > 0;
+  var row = treePart(part);
+  return !!row && !!row.handlers[slot];
+}
+function handlerId(part, slot) { return (part ? partId(part) : "way") + "-" + slot.replace(/_/g, "-"); }
 function ownWay() { return !!(tree.parts && tree.parts.own && tree.parts.own.list); }
 // Not every kind of command has something to do when its actions fail
 function readsSlot(form, slot) { return form.fields.some(function (spec) { return spec.key === slot.key; }); }
@@ -49,9 +57,23 @@ function partChips(row, open) {
 // ---- the branches
 function commandWays() {
   var row = tree.parts && tree.parts.own, usages = tree.parts ? partUsages("") : [], own = ownWay(), handlers = tree.parts ? partHandlers("") : [], place = { part: "", slot: "actions" };
-  if (!usages.length) return (own ? actList(place) : []).concat(handlers.length ? el("div", { class: "ways is-main" }, handlers) : null);
+  if (!usages.length) return (own ? actList(place) : []).concat(afterWays());
   var ways = own ? [wayNode({ id: partId(""), words: partWords(row, true), inside: itemsAt(place), body: actList(place) })] : [];
-  return [el("div", { class: "ways is-main" }, ways.concat(usages.map(partWay), usageFoot(""), handlers))];
+  return [el("div", { class: "ways is-main" }, ways.concat(usages.map(partWay), usageFoot(""), handlers, handlerFoot()))];
+}
+// What follows a failure of the whole, under its actions
+function afterWays() {
+  var ways = state.kind === "commands" && !tree.parts ? [] : partHandlers("").concat(handlerFoot() || []);
+  return ways.length ? [el("div", { class: "ways is-main" }, ways)] : [];
+}
+// Where somebody wants to see every part, those that are not there yet stand in one line, each a word to press
+function handlerFoot() {
+  var slots = !shownParts().all ? [] : handlerSlots().filter(function (slot) { return (state.kind !== "commands" || readsSlot(state.detail.form, slot)) && !handlerHeld("", slot.key) && !tree.shown["|" + slot.key]; });
+  return slots.length ? el("div", { class: "ways-foot" }, slots.map(function (slot) {
+    var add = wayAdd(tx(slot.label), function () { showHandler("", slot.key); });
+    add.title = partWhy(slot.key, slot.help);
+    return add;
+  })) : null;
 }
 function usageFoot(part) { return el("div", { class: "ways-foot" }, [wayAdd(t("ui.way.addUsage"), function () { addUsage(part); })]); }
 
@@ -122,15 +144,18 @@ function partWay(row) {
 
 // "If it fails", "If it breaks": there when they hold something, or were asked for
 function partHandlers(part) {
-  var row = treePart(part);
-  return commandSlots().filter(function (slot) { return row && (row.handlers[slot.key] || tree.shown[part + "|" + slot.key]); }).map(function (slot) {
+  return handlerSlots().filter(function (slot) { return handlerHeld(part, slot.key) || tree.shown[part + "|" + slot.key]; }).map(function (slot) {
     var place = { part: part, slot: slot.key }, items = itemsAt(place);
     return wayNode({
-      id: (part ? partId(part) : "way") + "-" + slot.key.replace(/_/g, "-"), words: [el("span", { class: "way-key", title: tx(slot.help) || "", text: tx(slot.label) })], inside: items, body: actList(place),
+      id: handlerId(part, slot.key), words: [el("span", { class: "way-key", title: tx(slot.help) || "", text: tx(slot.label) })], inside: items, body: actList(place),
       tools: rowTools("way-tools-" + partSlug(part) + slot.key, tx(slot.label), [{ icon: "trash", label: t("ui.way.remove", { line: tx(slot.label) }), run: function () {
         delete tree.shown[part + "|" + slot.key];
-        if (!row.handlers[slot.key]) { drawTree(); return; }
-        confirmDraftRemoval(t("ui.way.removeTitle", { line: tx(slot.label) }), function () { savePart(part, slot.key, null, null, drawTree); });
+        delete shownParts().ids[slot.key];
+        if (!handlerHeld(part, slot.key)) { drawTree(); return; }
+        confirmDraftRemoval(t("ui.way.removeTitle", { line: tx(slot.label) }), function () {
+          if (tree.at && tree.at.place.part === part && slotOuter(tree.at.place.slot) === slot.key) closeAct();
+          if (state.kind === "commands") savePart(part, slot.key, null, null, drawTree); else mutate({ op: "clear", slot: slot.key });
+        });
       } }])
     });
   });
@@ -267,7 +292,7 @@ function drawPanel(panel) {
     input.setAttribute("data-no-recovery", "true");
     input.addEventListener("input", function () { clearValidationForInput(input); });
     onCommit(input, function () { savePart(part, spec.key, input.value, input); });
-    add(spec.key, fieldLabel(spec), orOwnWords(spec, input, [spec.formatted ? textTools(input, function () { return textPlaceHere({ part: part, slot: "actions" }); }) : null, input, fieldOffers(spec, input), fieldHint(spec)]), input, null, spec.required);
+    add(spec.key, fieldLabel(spec), orOwnWords(spec, input, withTextTools(spec, input, function () { return textPlaceHere({ part: part, slot: "actions" }); }).concat(fieldOffers(spec, input), fieldHint(spec))), input, null, spec.required);
     scheduleAutoGrow(input);
   });
   (form.inactiveFields || []).forEach(function (field) { // it stays in the file; this kind of command does not read it

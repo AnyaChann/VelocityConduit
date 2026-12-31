@@ -198,12 +198,6 @@ function wireSeen(sheet, way) {
   return x === null ? wireLong(way) : wireFar(way, [x, low]);
 }
 
-// The part of a way that lies above a height, or null when nothing of it goes on below
-function wireAbove(way, y) {
-  var x = wireAt(way, y);
-  return x === null ? null : way.filter(function (one) { return one[1] < y; }).concat([[x, y]]);
-}
-
 // Down from one place to another. Where they do not stand under each other it goes over at 45°, half way between them.
 function wireDown(from, to) {
   var far = to[0] - from[0], side = far < 0 ? -1 : 1, step = Math.min(wirePx.cut, Math.abs(far) / 2), y = wireOn((from[1] + to[1]) / 2);

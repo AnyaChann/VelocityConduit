@@ -10,7 +10,7 @@
 # 4b. web-validation-runtime.cjs: the real page script (web/js) in jsdom                        (optional: node + jsdom)
 #     text-tools-runtime.cjs: what the text tools write; M40TextCheck reads it with the server's parser (optional: node)
 #     animation-runtime.cjs: what Weditor draws of an animation; M41AnimationCheck holds the plugin to the same (optional: node)
-# 4c. web-browser-acceptance.cjs, web-line-, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-text- and
+# 4c. web-browser-acceptance.cjs, web-line-, web-m15-, web-m16-, web-m38-, web-m40-, web-overview-, web-start-, web-show-, web-animation-, web-screens-, web-text- and
 #     web-simple-, web-jobs-, web-parts-, web-branches-, web-events- and web-long-acceptance.cjs: the real Weditor page in Chromium against the dev mock server, with axe-core (optional: node + playwright + axe-core)
 #     web-relay-acceptance.cjs (M26): the real page through the local relay against the plugin's web server with no
 #     listener (optional: node + playwright + ws)
@@ -18,7 +18,7 @@
 #     (not run here: real-proxy-acceptance.cjs, the example plugin on a real Velocity; see CONTRIBUTING.md)
 # 5.  M1Runtime .. M7Runtime on Adventure 4.26.1
 # 6.  M1Runtime .. M7Runtime on Adventure 5.2.0
-# 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
+# 7.  the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.4.2):
 #     every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead
 #     of pom.xml's; the sources are also compiled against the newest. Velocity 4.x's API is Java 25 bytecode, so that
 #     half needs JDK 25: on an older JDK it prints SKIP (CI sets VC_REQUIRE_NEWEST_VELOCITY=1 to fail instead)
@@ -41,7 +41,7 @@ fi
 work="${TMPDIR:-/tmp}/vcfork-check"
 # Step 7. Velocity 3.3.0 was only ever published as a snapshot.
 velocity_oldest="3.3.0-SNAPSHOT"
-velocity_newest="4.3.1"
+velocity_newest="4.4.2"
 # The Java version velocity_newest's API is compiled for (Velocity 4.x: 25); the plugin itself stays on Java 17.
 velocity_newest_java=25
 adv="$work/adventure-5.2.0"
@@ -154,7 +154,7 @@ pure_checks=(
    M13F4WebCheck M13F5Check M13F6Check M13F7Check M13F8Check M13F9Check M14FlowMapCheck M15dCheck M15aCheck
    M15bCheck M15cCheck M15d6Check M15c5Check M16aCheck M16bCheck M16cGoldenCheck M16cCheck M16dCheck
    M16DependencyCheck M16VocabularyCheck M17ReferenceCheck M17FCheck M17GCheck M17ICheck M18LimitsCheck M20HistoryCheck M30ParityCheck M31CommandDryRunCheck M32ApiCheck M32bCheck M32cCheck M32dCheck M32eCheck M33aCheck M33bCheck M33cCheck M33dCheck M33eCheck M33fCheck M33gCheck M34aHelpCheck M34aMistakesCheck M34aLogCheck M34bGlossaryCheck M34bReloadCheck M34cFailureCheck ApiBoundaryCheck
-   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ChecksMapCheck LinkCheck WarningsCheck ReleaseVersionCheck M35aReferencesCheck M37BlankEventCheck M38aDefaultsCheck M38dCheck M38cCheck M38bPresetCheck M39bPagesCheck M40StateCheck M40NotesCheck M40PlayersCheck M40OverviewCheck M40StartCheck M40ShowCheck M40TextCheck M40SimpleCheck M40JobsCheck M41AnimationCheck M43EngineCheck M43CommandsCheck M43CommandPartsCheck M43ActionsCheck M43PlainCheck M43ChatCheck M43ConditionsCheck M43EventsCheck M43BranchesCheck GuardsCheck ConfigMigrationCheck InjectionGuardCheck
+   DefaultsFormatCheck ConnectAnywhereCheck ToggleBackupCheck RelayTunnelCheck ChecksMapCheck LinkCheck WarningsCheck ReleaseVersionCheck M35aReferencesCheck M37BlankEventCheck M38aDefaultsCheck M38dCheck M38cCheck M38bPresetCheck M39bPagesCheck M40StateCheck M40NotesCheck M40PlayersCheck M40OverviewCheck M40StartCheck M40ShowCheck M40TextCheck M40SimpleCheck M40JobsCheck M41AnimationCheck M43EngineCheck M43CommandsCheck M43CommandPartsCheck M43ActionsCheck M43PlainCheck M43ChatCheck M43ConditionsCheck M43EventsCheck M43ScreensCheck M43BranchesCheck GuardsCheck ConfigMigrationCheck InjectionGuardCheck
 )
 for file in "$project"/tools/check/*Check.java; do
    name="$(basename "$file" .java)"
@@ -217,6 +217,7 @@ elif command -v node >/dev/null 2>&1; then
       node_check "Events browser acceptance" "$project/tools/check/web-events-acceptance.cjs"
       node_check "Show me browser acceptance" "$project/tools/check/web-show-acceptance.cjs"
       node_check "Animation creator browser acceptance" "$project/tools/check/web-animation-acceptance.cjs"
+      node_check "Menu creator browser acceptance" "$project/tools/check/web-screens-acceptance.cjs"
       node_check "Text tools browser acceptance" "$project/tools/check/web-text-acceptance.cjs"
       node_check "Simple first browser acceptance" "$project/tools/check/web-simple-acceptance.cjs"
       node_check "Everyday jobs browser acceptance" "$project/tools/check/web-jobs-acceptance.cjs"

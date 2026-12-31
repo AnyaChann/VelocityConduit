@@ -27,7 +27,7 @@ public final class NotYetIn {
          || action instanceof BossBarAction || action instanceof ClearBossbarAction || action instanceof SoundAction || action instanceof StopSoundAction
          || action instanceof ClearChatAction || action instanceof TablistAction || action instanceof SuggestionsAction || action instanceof ServerLinksAction
          || action instanceof ResourcePackAction || action instanceof SetCookieAction || action instanceof TransferAction || action instanceof ConnectAction
-         || action instanceof AnimationAction || action instanceof CommandAction command && command.mode() != CommandAction.Mode.CONSOLE;
+         || action instanceof AnimationAction || action instanceof MenuAction || action instanceof DialogAction || action instanceof SidebarAction || action instanceof BookAction || action instanceof CommandAction command && command.mode() != CommandAction.Mode.CONSOLE;
    }
 
    /** The types of the actions that would be left out, for a warning when the trigger is loaded. What follows a pause is not among them. */
@@ -44,7 +44,7 @@ public final class NotYetIn {
             return;
          }
 
-         if (step.action() instanceof FlowAction flow) {
+         if (step.action() instanceof FlowAction flow && !flow.runsWhenPressed()) {
             for (ActionSequence inside : flow.lists()) {
                collect(inside.steps(), types);
             }

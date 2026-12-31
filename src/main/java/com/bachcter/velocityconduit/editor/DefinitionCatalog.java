@@ -140,7 +140,7 @@ public final class DefinitionCatalog {
    }
 
    /** The commands of default-commands.yaml that are switched on: having them says nothing about what a server does with the plugin. */
-   private static final java.util.Set<String> EXAMPLES = java.util.Set.of("showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online");
+   private static final java.util.Set<String> EXAMPLES = java.util.Set.of("showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online", "menu", "handbook", "feedback", "panel");
 
    /** Whether there is nothing here but what a new server has; see {@link EditorBrowser#fresh}. */
    boolean fresh() {

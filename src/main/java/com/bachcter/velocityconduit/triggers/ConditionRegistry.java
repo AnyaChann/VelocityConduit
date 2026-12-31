@@ -102,6 +102,8 @@ public final class ConditionRegistry {
       GLOBALS(1),
       /** M43e: who else is online */
       OTHERS(2),
+      /** M43f: what goes on in their game: whether they do something, the world, the game mode, their health */
+      GAME(1),
       /** M32c: what another plugin answers through the API; a dry run never asks it */
       PLUGIN(9),
       /** No fact declared: a preview cannot evaluate it. */
@@ -283,9 +285,10 @@ public final class ConditionRegistry {
 
       /** The conditions that read facts the proxy has; no integration's conditions. */
       public Builder addCore() {
-         this.groups(List.of("all", "any", "not"));
+         this.groups(List.of("all", "any", "one", "not"));
          this.groupLabel("all", "All of these", "Every condition inside must be true.");
          this.groupLabel("any", "Any of these", "At least one condition inside must be true.");
+         this.groupLabel("one", "One of these", "Exactly one condition inside must be true, not more.");
          // 'not' negates the AND of its children: with one child it means "this is false".
          this.groupLabel("not", "Not all of these", "True unless every condition inside is true. With one condition inside: that condition must be false.");
          this.maxDepth(Scope.PLAYER, ConditionParser.MAX_DEPTH);
@@ -365,6 +368,19 @@ public final class ConditionRegistry {
          this.add(new Leaf("online_with", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "somebody with this permission is on the network now, or with one of a list; hidden players do not count", List.of())
             .checkedBy((PlayerHandler)MoreConditions::onlineWithForPlayer, Fact.OTHERS)
             .withExample("conditions:\n  - online_with: network.staff"));
+         // M43f
+         this.add(new Leaf("afk", Scope.PLAYER, ValueKind.TEXT, "> 5m", "for how long the player has done nothing at all: > 5m, < 1m (>= and <= too), or true for longer than 5m", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::afk, Fact.GAME)
+            .withExample("conditions:\n  - afk: \"> 10m\""));
+         this.add(new Leaf("world", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "the world the player is in, as their server calls it: overworld, the_nether, the_end, or the name of another; one or a list", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::world, Fact.GAME)
+            .withExample("conditions:\n  - world: the_nether"));
+         this.add(new Leaf("game_mode", Scope.PLAYER, ValueKind.TEXT_OR_LIST, "", "how the player plays: survival, creative, adventure or spectator; one or a list", com.bachcter.velocityconduit.game.Screens.MODES)
+            .checkedBy((PlayerHandler)MoreConditions::gameMode, Fact.GAME)
+            .withExample("conditions:\n  - game_mode: [survival, adventure]"));
+         this.add(new Leaf("health", Scope.PLAYER, ValueKind.TEXT, "< 6", "the player's health, two for each heart, so 20 is full: < 6, >= 20 (> and <= too)", List.of())
+            .checkedBy((PlayerHandler)MoreConditions::health, Fact.GAME)
+            .withExample("conditions:\n  - health: \"< 6\""));
          this.add(new Leaf("online_players", Scope.PROXY, ValueKind.COUNT_OR_RANGE, 0, "players online: an exact number, or min and/or max", List.of())
             .checkedBy((ProxyHandler)ProxyConditionParser::onlinePlayers, Fact.ONLINE_PLAYERS)
             .withExample("proxy_conditions:\n  - online_players:\n      min: 5"));
@@ -414,6 +430,10 @@ public final class ConditionRegistry {
          this.leafLabel("compare", "it is true that", "it is not true that");
          this.leafLabel("online_for", "has been online for", "has not been online for");
          this.leafLabel("playtime", "has played for", "has not played for");
+         this.leafLabel("afk", "has done nothing for", "has not done nothing for");
+         this.leafLabel("world", "is in the world", "is not in the world");
+         this.leafLabel("game_mode", "plays in the mode", "does not play in the mode");
+         this.leafLabel("health", "has a health", "does not have a health");
          this.leafLabel("ping", "has a ping", "does not have a ping");
          this.leafLabel("hostname", "uses the address", "does not use the address");
          this.leafLabel("online_mode", "has a bought account", "does not have a bought account");

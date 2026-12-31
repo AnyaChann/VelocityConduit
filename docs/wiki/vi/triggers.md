@@ -194,3 +194,31 @@ triggers:
 | `online_with: network.staff` | có người mang quyền này đang ở trong mạng |
 
 Trừ những điều kiện nói về một người chơi, tất cả đều dùng được trong `proxy_conditions`. Người chơi đang ẩn không tính ở hai điều kiện cuối.
+
+## Kết hợp nhiều điều kiện
+
+Các điều kiện trong cùng một danh sách đều phải đúng. Bốn từ sau kết hợp chúng theo cách khác, và có thể lồng vào nhau:
+
+| Từ | Đúng khi |
+|---|---|
+| `all` | mọi điều kiện bên trong đều đúng |
+| `any` | có ít nhất một điều kiện đúng |
+| `one` | có đúng một điều kiện đúng, không hơn |
+| `not` | không phải tất cả đều đúng; nếu bên trong chỉ có một điều kiện: điều kiện đó sai |
+
+```yaml
+triggers:
+  one-arena-open:
+    on: join
+    conditions:
+      - one:
+          - server_up: arena-1
+          - server_up: arena-2
+      - not:
+          - permission: network.staff
+    actions:
+      - type: message
+        message: "<yellow>Hôm nay có một đấu trường đang mở. Vào chơi nhé!"
+```
+
+Trong Weditor, bốn từ này là các cổng VÀ, HOẶC, XOR và KHÔNG ở mục [Chỉ khi](editor#chi-khi).

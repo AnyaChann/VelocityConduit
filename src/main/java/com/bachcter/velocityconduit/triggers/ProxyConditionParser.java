@@ -23,7 +23,7 @@ public final class ProxyConditionParser {
       // M43e
       "compare", "hostname", "date", "global", "online", "online_with",
       // M33e: Maintenance's
-      "maintenance", "maintenance_server", "all", "any", "not");
+      "maintenance", "maintenance_server", "all", "any", "one", "not");
    /** The nesting limit for proxy conditions; public so the editor's tree builder uses the same one (M8d). */
    public static final int MAX_DEPTH = 8;
 
@@ -188,7 +188,8 @@ public final class ProxyConditionParser {
          return null;
       }
 
-      if (kind.equals("any")) {
+      if (kind.equals("any") || kind.equals("one")) {
+         boolean alone = kind.equals("one"); // exactly one of them has to hold, not more
          int errorsBefore = problems.errors();
          List<ProxyCondition> parts = new ArrayList<>();
          for (int index = 0; index < entries.size(); index++) {
@@ -203,12 +204,19 @@ public final class ProxyConditionParser {
 
          List<ProxyCondition> any = List.copyOf(parts);
          return context -> {
+            boolean found = false;
             for (ProxyCondition condition : any) {
                if (condition.test(context)) {
-                  return true;
+                  if (!alone) {
+                     return true;
+                  }
+                  if (found) {
+                     return false; // a second one
+                  }
+                  found = true;
                }
             }
-            return false;
+            return found;
          };
       }
 

@@ -73,7 +73,10 @@ async function run(id, port) {
       detail.querySelectorAll(".act-tree *, .dryrun-card *, .try-host *").forEach(function (e) {
         var style = getComputedStyle(e), r = e.getBoundingClientRect();
         if (r.width < 2 || style.visibility === "hidden" || style.opacity === "0" || e.closest("svg, .offscreen, [hidden]")) return;
-        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && style.display !== "inline" && style.textOverflow !== "ellipsis" && !e.matches("input, textarea, pre, .btn-label") && !e.querySelector(".pick-items, .btn-label")) out.push("cut: " + e.tagName + "." + e.className + " " + e.scrollWidth + ">" + e.clientWidth);
+        if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && style.display !== "inline" && style.textOverflow !== "ellipsis" && !e.matches("input, textarea, pre, .btn-label") && !e.closest(".trigger-condition-editor .gate-level") && !e.querySelector(".pick-items, .btn-label")) out.push("cut: " + e.tagName + "." + e.className + " " + e.scrollWidth + ">" + e.clientWidth);
+        var builder = e.closest(".trigger-condition-editor"), block = e.closest(".trigger-condition-node-head");
+        if (block && r.right > block.getBoundingClientRect().right + 1) out.push("out of its block: " + e.tagName + "." + e.className + " " + Math.round(r.right) + ">" + Math.round(block.getBoundingClientRect().right));
+        if (builder && r.right > builder.getBoundingClientRect().right + (e.closest(".is-down") ? 7 : 12)) out.push("out of the builder: " + e.tagName + "." + e.className + " " + Math.round(r.right) + ">" + Math.round(builder.getBoundingClientRect().right));
         if (r.right > box.right + 1) out.push("outside: " + e.tagName + "." + e.className + " " + Math.round(r.right) + ">" + Math.round(box.right));
       });
       var key = /\b(ui|diag|registry|preview)\.[a-z]+\.[A-Za-z.]+/.exec(detail.textContent);
@@ -161,9 +164,9 @@ async function run(id, port) {
     await page.waitForSelector(third + " .way-set");
     await quiet();
     say((await heads(pick)).length === 4, "a new branch stands before the rest, with its conditions open", await heads(pick));
-    var asks = await page.evaluate(function () { return !!document.querySelector(".way-set .select-trigger, .way-set select"); });
+    var asks = await page.evaluate(function () { return document.activeElement === document.querySelector(".way-set .pick-input"); });
     say(asks, "the way to its first condition is open");
-    await page.evaluate(function () { var s = document.querySelector(".way-set select"); s.value = "server:yes"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.locator(third + ' .way-set .pick-item[data-id="server:yes"]').click();
     var value = page.locator(third + " .way-set input:not([type=hidden])").first();
     await value.fill("hub"); await value.blur();
     await quiet();
@@ -221,6 +224,14 @@ async function run(id, port) {
     await page.waitForSelector("#action-field-to", { state: "attached" });
     await choose("action-field-to-who", "server:");
     await page.fill("#action-field-to-name", "survival");
+    await page.locator(sound + " .trigger-condition-tools > .gate-turn").first().click();
+    say(await page.evaluate(function (row) { // the sign of a NOT is drawn in the block of what is turned round, before its words
+      var head = document.querySelector(row + " .trigger-condition-node-head"), block = head.getBoundingClientRect(), words = head.querySelector(".not-sign + .select-control"), sign = document.querySelector(row + " .gate-sheet path.gate-not");
+      if (!words || !sign) return false;
+      var at = sign.getBoundingClientRect();
+      return at.left > block.left && at.right < words.getBoundingClientRect().left && at.top > block.top && at.bottom < block.bottom;
+    }, sound), "a condition of an action can be turned round, which shows in its block");
+    await look("only if not", true);
     await page.locator(sound + " .act-if-label + .field-control > .act-off").click();
     await page.waitForSelector(sound + " [data-more='if']");
     await look("for whom", true);
@@ -245,8 +256,8 @@ async function run(id, port) {
 
     // ---- a repeat that ends itself
     await page.locator("#action-editor > .blocks + .act-add, #action-editor .act-plus").last().click();
-    await page.waitForSelector(".pick-input");
-    await page.locator(".pick-input").fill(vi ? "lặp lại" : "repeat"); await page.keyboard.press("Enter");
+    await page.waitForSelector(".act-add .pick-input");
+    await page.locator(".act-add .pick-input").fill(vi ? "lặp lại" : "repeat"); await page.keyboard.press("Enter");
     await page.waitForSelector("#action-field-times");
     await page.fill("#action-field-every", "2s");
     await page.locator(".action-submit").click(); await quiet();

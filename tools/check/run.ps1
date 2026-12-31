@@ -17,7 +17,7 @@
 # 5. M1Runtime / M2Runtime / M3Runtime / M4Runtime / M5Runtime / M6Runtime / M6bRuntime / M7Runtime : the real actions and the real trigger dispatch against recording fake players, a fake
 #                            scheduler with a virtual clock and a real state file, run on Adventure 4.26.1 AND 5.2.0
 #                            with the same compiled classes
-# 7. the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.3.1):
+# 7. the plugin as built, with the checks of step 3, on the oldest and the newest Velocity it supports (3.3.0, 4.4.2):
 #    every pure and runtime check again with that Velocity's API and what it brings (Adventure, Guava ...) instead of
 #    pom.xml's; the sources are also compiled against the newest. Velocity 4.x's API is Java 25 bytecode, so that half
 #    needs JDK 25: on an older JDK it prints SKIP (VC_REQUIRE_NEWEST_VELOCITY=1 fails instead)
@@ -34,7 +34,7 @@ if (-not (Test-Path (Join-Path $project 'pom.xml'))) {
 $work = Join-Path $env:TEMP 'vcfork-check'
 # Step 7. Velocity 3.3.0 was only ever published as a snapshot.
 $velocityOldest = '3.3.0-SNAPSHOT'
-$velocityNewest = '4.3.1'
+$velocityNewest = '4.4.2'
 # The Java version $velocityNewest's API is compiled for (Velocity 4.x: 25); the plugin itself stays on Java 17.
 $velocityNewestJava = 25
 $adv = Join-Path $work 'adventure-5.2.0'
@@ -149,7 +149,7 @@ try {
    }
 
    Step '4. pure logic checks'
-   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'M30ParityCheck', 'M31CommandDryRunCheck', 'M32ApiCheck', 'M32bCheck', 'M32cCheck', 'M32dCheck', 'M32eCheck', 'M33aCheck', 'M33bCheck', 'M33cCheck', 'M33dCheck', 'M33eCheck', 'M33fCheck', 'M33gCheck', 'M34aHelpCheck', 'M34aMistakesCheck', 'M34aLogCheck', 'M34bGlossaryCheck', 'M34bReloadCheck', 'M34cFailureCheck', 'ApiBoundaryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck', 'RelayTunnelCheck', 'ChecksMapCheck', 'LinkCheck', 'WarningsCheck', 'ReleaseVersionCheck', 'M35aReferencesCheck', 'M37BlankEventCheck', 'M38aDefaultsCheck', 'M38dCheck', 'M38cCheck', 'M38bPresetCheck', 'M39bPagesCheck', 'M40StateCheck', 'M40NotesCheck', 'M40PlayersCheck', 'M40OverviewCheck', 'M40StartCheck', 'M40ShowCheck', 'M40TextCheck', 'M40SimpleCheck', 'M40JobsCheck', 'M41AnimationCheck', 'M43EngineCheck', 'M43CommandsCheck', 'M43CommandPartsCheck', 'M43ActionsCheck', 'M43PlainCheck', 'M43ChatCheck', 'M43ConditionsCheck', 'M43EventsCheck', 'M43BranchesCheck', 'GuardsCheck', 'ConfigMigrationCheck', 'InjectionGuardCheck')
+   $pureChecks = @('M1Check', 'M2Check', 'M3Check', 'M4Check', 'M5Check', 'M6Check', 'M6bCheck', 'M7Check', 'DebugLogCheck', 'StartupConsoleCheck', 'M8aCheck', 'M8a2Check', 'M8aQaCheck', 'M8bCheck', 'M8cCheck', 'M8dCheck', 'M8eCheck', 'M8fCheck', 'M8gCheck', 'M8hCheck', 'M9aCheck', 'M9bCheck', 'M9cCheck', 'M9dCheck', 'YamlSourcePatcherCheck', 'M10aCheck', 'M10bCheck', 'M10cCheck', 'M10dCheck', 'M10eCheck', 'M10fCheck', 'M10gCheck', 'M10hCheck', 'M10iCheck', 'M11aCheck', 'M11bCheck', 'M11cCheck', 'M12aCheck', 'M12bCheck', 'M12cCheck', 'M12dCheck', 'M13FormatDetectionCheck', 'M13ConfigsCheck', 'M13I18nWikiCheck', 'M13GateBCheck', 'M13F2Check', 'M13F3Check', 'M13F4Check', 'M13F4StepCheck', 'M13F4SubCheck', 'M13F4WebCheck', 'M13F5Check', 'M13F6Check', 'M13F7Check', 'M13F8Check', 'M13F9Check', 'M14FlowMapCheck', 'M15dCheck', 'M15aCheck', 'M15bCheck', 'M15cCheck', 'M15d6Check', 'M15c5Check', 'M16aCheck', 'M16bCheck', 'M16cGoldenCheck', 'M16cCheck', 'M16dCheck', 'M16DependencyCheck', 'M16VocabularyCheck', 'M17ReferenceCheck', 'M17FCheck', 'M17GCheck', 'M17ICheck', 'M18LimitsCheck', 'M20HistoryCheck', 'M30ParityCheck', 'M31CommandDryRunCheck', 'M32ApiCheck', 'M32bCheck', 'M32cCheck', 'M32dCheck', 'M32eCheck', 'M33aCheck', 'M33bCheck', 'M33cCheck', 'M33dCheck', 'M33eCheck', 'M33fCheck', 'M33gCheck', 'M34aHelpCheck', 'M34aMistakesCheck', 'M34aLogCheck', 'M34bGlossaryCheck', 'M34bReloadCheck', 'M34cFailureCheck', 'ApiBoundaryCheck', 'DefaultsFormatCheck', 'ConnectAnywhereCheck', 'ToggleBackupCheck', 'RelayTunnelCheck', 'ChecksMapCheck', 'LinkCheck', 'WarningsCheck', 'ReleaseVersionCheck', 'M35aReferencesCheck', 'M37BlankEventCheck', 'M38aDefaultsCheck', 'M38dCheck', 'M38cCheck', 'M38bPresetCheck', 'M39bPagesCheck', 'M40StateCheck', 'M40NotesCheck', 'M40PlayersCheck', 'M40OverviewCheck', 'M40StartCheck', 'M40ShowCheck', 'M40TextCheck', 'M40SimpleCheck', 'M40JobsCheck', 'M41AnimationCheck', 'M43EngineCheck', 'M43CommandsCheck', 'M43CommandPartsCheck', 'M43ActionsCheck', 'M43PlainCheck', 'M43ChatCheck', 'M43ConditionsCheck', 'M43EventsCheck', 'M43ScreensCheck', 'M43BranchesCheck', 'GuardsCheck', 'ConfigMigrationCheck', 'InjectionGuardCheck')
    foreach ($file in Get-ChildItem (Join-Path $PSScriptRoot '*Check.java')) {
       if ($pureChecks -notcontains $file.BaseName) { Fail "$($file.BaseName) is not in the check list of run.ps1 (and run.sh)" }
    }
@@ -204,6 +204,8 @@ try {
       if ($LASTEXITCODE -ne 0) { Keep-Going 'Show me browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-animation-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'Animation creator browser acceptance' }
+      & node (Join-Path $PSScriptRoot 'web-screens-acceptance.cjs')
+      if ($LASTEXITCODE -ne 0) { Keep-Going 'Menu creator browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-text-acceptance.cjs')
       if ($LASTEXITCODE -ne 0) { Keep-Going 'Text tools browser acceptance' }
       & node (Join-Path $PSScriptRoot 'web-simple-acceptance.cjs')

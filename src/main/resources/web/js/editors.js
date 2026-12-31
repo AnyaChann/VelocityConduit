@@ -270,7 +270,7 @@ function stepEditor(data, name) {
     el("div", { class: "field-inputs" },
       nestedField("executes-on", "step-executes-on", executes)
         .concat(nestedField("runs-on", "step-runs-on", runs))
-        .concat(nestedField("command", "step-command", command, true)))
+        .concat(nestedField("command", "step-command", fillable(command, textPlaceHere), true)))
   ]);
   var save = withIcon(el("button", { type: "button", class: "primary", text: (editing ? t("ui.stepEditor.saveStep") : t("ui.stepEditor.addStep")) }), editing ? "check" : "plus");
   save.addEventListener("click", function () {
@@ -287,165 +287,59 @@ function stepEditor(data, name) {
   return wrap;
 }
 
-// M13F F7: a definition can hold several action lists (Action List Slots): a trigger has actions, on_failure and
-// on_error. They share one block editor; the slot decides which list it edits and the server decides what that list
-// may contain, so the editor never offers an action the parser would refuse in that list.
-function currentActionSlot() {
-  var key = state.detail ? state.detail.name : "";
-  if (state.actionSlotFor !== state.kind + ":" + key) {
-    state.actionSlotFor = state.kind + ":" + key;
-    state.actionSlot = "actions";
-  }
-  // A slot restored from the saved route must still exist on this definition (a trigger has all three, a command none).
-  if (state.detail && state.detail.trigger && Array.isArray(state.detail.trigger.actionSlots) && state.actionSlot && !actionSlotInfo(state.actionSlot)) state.actionSlot = "actions";
-  return state.actionSlot || "actions";
-}
-
+// M13F F7: a definition can hold several action lists (Action List Slots): a trigger has actions, on_failure and on_error.
 function actionSlotInfo(slotKey) {
-  var slots = (state.detail && state.detail.trigger && state.detail.trigger.actionSlots) || [];
-  for (var i = 0; i < slots.length; i++) if (slots[i].key === slotKey) return slots[i];
-  return null;
+  return ((state.detail && state.detail.trigger && state.detail.trigger.actionSlots) || []).filter(function (slot) { return slot.key === slotKey; })[0] || null;
 }
 
-// One plain sentence under the tabs: when the selected list runs, so the three lists read as a path, not as peers.
-function actionSlotHelp(slotKey) {
-  var slot = actionSlotInfo(slotKey);
-  var help = tx(String((slot && slot.help) || "")).replace(/^optional:\s*/i, "").trim();
-  if (!help) return "";
-  return t("ui.slot.helpLine", { help: capitalFirst(help) });
-}
-
-// A list's name on its tab. "(optional)" is a part of its own, so a narrow page can take it out of sight and keep the
-// tabs on one line; read aloud, the name stays whole.
-function actionSlotName(slot) {
-  if (slot.required) return [tx(slot.label)];
-  var around = t("ui.common.optionalLabel", { label: "\n" }).split("\n");
-  var note = function (text) { return text ? el("span", { class: "slot-tab-note", text: text }) : null; };
-  return [note(around[0]), tx(slot.label), note(around[1])];
-}
-
-function actionSlotTabs() {
-  var slots = (state.detail && state.detail.trigger && state.detail.trigger.actionSlots) || [];
-  if (state.kind !== "triggers" || slots.length < 2) return null;
-  var active = currentActionSlot();
-  var bar = el("div", { id: "action-slot-tabs", class: "slot-tabs", role: "group", "aria-label": t("ui.actionSlotTabs.actionLists") });
-  slots.forEach(function (slot) {
-    var tab = el("button", {
-      id: "action-slot-tab-" + slot.key, type: "button", class: "link slot-tab" + (slot.key === active ? " active" : ""),
-      title: tx(slot.help) || "", "aria-pressed": String(slot.key === active)
-    }, actionSlotName(slot));
-    tab.addEventListener("click", function () {
-      if (state.actionSlot === slot.key) return;
-      state.actionSlot = slot.key;
-      var slotHelp = document.getElementById("action-slot-help");
-      if (slotHelp) slotHelp.textContent = actionSlotHelp(slot.key);
-      Array.prototype.forEach.call(bar.querySelectorAll("button"), function (other) {
-        var on = other === tab;
-        other.classList.toggle("active", on);
-        other.setAttribute("aria-pressed", String(on));
-      });
-      arrangeParts();
-      var list = document.getElementById("action-editor");
-      if (list) list.inert = true; // it is still the list of the tab before: what is opened in it would be lost
-      loadActions();
-    });
-    bar.appendChild(tab);
-  });
-  return bar;
-}
-
-// The command's type, chosen the way a trigger's events are: a chip names the type (icon, name, id) and opens a
-// floating list of every type with what it does and its Wiki entry, built with the event picker's own pieces. A command
-// has exactly one type, so a pick closes the list and saves at once. Each card is a button: as radios, the arrow keys
-// would have changed (and saved) the type on every press. The names and sentences come from GET /api/reference, as on
-// the Wiki's command type page; until it answers the cards show the ids.
-var commandTypeDismiss = null;
-document.addEventListener("pointerdown", function (event) { if (commandTypeDismiss) commandTypeDismiss(event); }, true);
-document.addEventListener("keydown", function (event) { if (event.key === "Escape" && commandTypeDismiss) commandTypeDismiss(event); });
-
+// The command's type, chosen the way a trigger's events are: a chip names it (icon, name, id) and opens the search of every type with what
+// it does. A command has exactly one, so a pick closes the search and saves at once. The names and sentences come from GET /api/reference,
+// as on the Wiki's page of the types; until it answers the ids stand there. Returns the chip; the search stands under it.
 function commandTypePicker(select, onPick) {
   var types = Array.prototype.map.call(select.options, function (option) { return option.value; });
-  var info = Object.create(null);
-  var nameOf = function (id) { return (info[id] && info[id].label) || id; };
+  var info = Object.create(null), search = null;
+  var chipIcon = el("span", { class: "event-card-icon", "aria-hidden": "true" });
   var chipName = el("strong");
   var chipId = el("code", { class: "event-card-id" });
-  var chip = el("button", { type: "button", id: "form-type-toggle", class: "event-chip-pick", "aria-haspopup": "true", "aria-controls": "form-type-picker", "aria-expanded": "false" }, [
-    el("span", { class: "event-card-icon", "aria-hidden": "true" }), chipName, chipId, el("span", { class: "event-chip-caret", "aria-hidden": "true" })
+  var chip = el("button", { type: "button", id: "form-type-toggle", class: "event-chip-pick", "aria-expanded": "false" }, [
+    chipIcon, chipName, chipId, el("span", { class: "event-chip-caret", "aria-hidden": "true" })
   ]);
-  var chipWrap = el("div", { class: "event-chip type-chip" }, [chip]);
-  var done = el("button", { type: "button", class: "event-picker-done", text: t("ui.events.done") });
-  var cards = el("div", { class: "event-cards", role: "group", "aria-label": t("ui.commandType.list") });
-  var panel = el("div", { id: "form-type-picker", class: "event-picker type-picker hidden" }, [
-    el("div", { class: "event-picker-head" }, [el("p", { class: "event-picker-title", text: t("ui.commandType.choose") }), done]),
-    el("div", { class: "event-picker-scroll" }, [el("div", { class: "event-list" }, [cards])])
-  ]);
-  var root = el("div", { class: "type-picker-wrap" }, [chipWrap, panel]);
-  var open = false;
+  var root = el("div", { class: "event-chip type-chip" }, [chip]);
 
   function syncChip() {
-    var id = select.value;
-    chipWrap.dataset.commandType = id;
-    chipName.textContent = nameOf(id);
+    var id = select.value, name = (info[id] && info[id].label) || id;
+    root.dataset.commandType = id;
+    chipIcon.textContent = "";
+    chipIcon.appendChild(actIcon(commandIcon(id)));
+    chipName.textContent = name;
     chipId.textContent = id;
-    chip.title = t("ui.commandType.change", { type: nameOf(id) });
+    chip.title = t("ui.commandType.change", { type: name });
+    if (search) search.redraw(typeChoices(types, info, id));
   }
-  function drawCards() {
-    cards.textContent = "";
-    types.forEach(function (id) {
-      var current = id === select.value;
-      var description = info[id] && info[id].description;
-      var pick = el("button", { type: "button", class: "type-card-pick", "aria-current": current ? "true" : null }, [
-        el("span", { class: "event-card-icon", "aria-hidden": "true" }),
-        el("span", { class: "event-card-text" }, [
-          el("span", { class: "event-card-label" }, [el("strong", { text: nameOf(id) }), el("code", { class: "event-card-id", text: id })]),
-          description ? el("span", { class: "event-card-desc" }, codeChips(firstSentence(description))) : null
-        ])
-      ]);
-      pick.addEventListener("click", function () { choose(id); });
-      cards.appendChild(el("div", { class: "event-card event-row type-card" + (current ? " is-current" : ""), title: description || "", dataset: { commandType: id } }, [
-        pick, wikiReferenceLink("command-types", id)
-      ]));
-    });
+  function setOpen(open, back) {
+    if (search) search.remove();
+    search = open ? pickSearch({ label: t("ui.commandType.choose"), groups: [], items: typeChoices(types, info, select.value), pick: choose, close: function () { setOpen(false, true); }, drawn: drawBranches }) : null;
+    chip.setAttribute("aria-expanded", String(open));
+    root.classList.toggle("is-picking", open);
+    if (search) { search.id = "form-type-picker"; root.closest(".type-control").insertAdjacentElement("afterend", search); search.start(); }
+    else drawWaiting();
+    drawBranches();
+    if (back) chip.focus({ preventScroll: true });
   }
-  function setOpen(next, focusChip) {
-    open = next;
-    panel.classList.toggle("hidden", !open);
-    chip.setAttribute("aria-expanded", open ? "true" : "false");
-    chipWrap.classList.toggle("is-picking", open);
-    if (open) {
-      commandTypeDismiss = dismiss;
-      var current = cards.querySelector(".type-card-pick[aria-current='true']") || cards.querySelector(".type-card-pick");
-      if (current) current.focus({ preventScroll: true });
-    } else {
-      if (commandTypeDismiss === dismiss) commandTypeDismiss = null;
-      drawWaiting();
-      if (focusChip) chip.focus();
-    }
-  }
-  function dismiss(event) {
-    if (!open || !document.body.contains(panel)) { commandTypeDismiss = null; return; }
-    if (event.type === "keydown") { event.preventDefault(); setOpen(false, true); }
-    else if (!root.contains(event.target)) setOpen(false, false);
-  }
-  function choose(id) {
+  function choose(item) {
     setOpen(false, true);
-    if (select.value === id) return;
-    select.value = id;
+    if (select.value === item.id) return;
+    select.value = item.id;
     syncChip();
-    drawCards();
     onPick();
   }
-  chip.addEventListener("click", function () { setOpen(!open, open); });
-  done.addEventListener("click", function () { setOpen(false, true); });
+  chip.addEventListener("click", function () { setOpen(!search, !!search); });
   syncChip();
-  drawCards();
   loadReference().then(function (reference) {
     (Array.isArray(reference.commandTypes) ? reference.commandTypes : []).forEach(function (type) {
       if (type && typeof type.id === "string") info[type.id] = { label: tx(type.label), description: tx(type.description) };
     });
     syncChip();
-    drawCards();
-    if (open) setOpen(true); // the cards were drawn again: focus goes back to the current one
   }).catch(function () { /* no reference: the ids stand in for the names */ });
   return root;
 }
@@ -510,7 +404,7 @@ function renderCommandForm(form, name, sequenceInvocationOnly) {
     fieldHost.appendChild(el("label", {
       text: fieldLabel(spec), for: "field-" + spec.key, title: spec.key, class: spec.required ? "required" : null
     }));
-    fieldHost.appendChild(el("div", { class: "field-control" }, orOwnWords(spec, input, [spec.formatted ? textTools(input, textPlaceHere) : null, input, fieldOffers(spec, input), spec.key === "command" && form.type !== "block" ? commandArguments(input, name) : null])));
+    fieldHost.appendChild(el("div", { class: "field-control" }, orOwnWords(spec, input, withTextTools(spec, input, textPlaceHere).concat(fieldOffers(spec, input), spec.key === "command" && form.type !== "block" ? commandArguments(input, name) : null))));
   });
   wrap.appendChild(fieldHost);
 
@@ -708,7 +602,7 @@ function renderFieldInputs(specs, stored) {
       updateActionFormValidity(formState.currentSpecs);
     });
     host.appendChild(el("label", { text: fieldLabel(spec), for: actionFieldId(spec.key), title: spec.key, class: spec.required ? "required" : null }));
-    host.appendChild(el("div", { class: "field-control" }, [spec.formatted ? textTools(input, function () { return textPlaceHere(formState.place); }) : null, input, fieldOffers(spec, input), fieldHint(spec)]));
+    host.appendChild(el("div", { class: "field-control" }, withTextTools(spec, input, function () { return textPlaceHere(formState.place); }).concat(fieldOffers(spec, input), fieldHint(spec))));
     scheduleAutoGrow(input);
   });
   watchSeveral(formState.currentSpecs, actionFieldId(""));

@@ -1,5 +1,7 @@
 [
   { "file": "docs/images/weditor-trigger.png", "title": "A welcome for new players, step by step", "description": "Weditor: when it runs, for whom, and what happens in which order.", "featured": true },
+  { "file": "docs/images/weditor-menu.png", "title": "A menu to click", "description": "Built on a picture of the game: every item has its name, its lines and what a click does. Players install nothing." },
+  { "file": "docs/images/weditor-conditions.png", "title": "Conditions as a circuit", "description": "The line runs through every condition and gate, and shows for a player of your choice where it stops." },
   { "file": "docs/images/weditor-runs.png", "title": "What ran, what was skipped and why", "description": "Every run of a command or trigger, with the reason when something did not happen." },
   { "file": "docs/images/weditor-review.png", "title": "The exact change, before it is saved", "description": "What will be different in your YAML file, line by line. Every save keeps a backup." },
   { "file": "docs/images/weditor-animation.png", "title": "A title that moves", "description": "The animation creator, with a game screen that shows what players will see." },

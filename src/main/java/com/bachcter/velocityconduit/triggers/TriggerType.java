@@ -52,6 +52,10 @@ public enum TriggerType {
    LOCALE_CHANGE("locale_change"),
    /** M17i: a player's client reported its brand (vanilla, fabric …), which happens after the join. */
    BRAND_RECEIVED("brand_received"),
+   /** M43f: a player has neither moved nor looked around for a time. */
+   AFK("afk"),
+   /** M43f: a player who had been away like that does something again. */
+   BACK("back"),
    /** M43e: a plugin on a server behind sent a message on a channel. */
    PLUGIN_MESSAGE("plugin_message"),
    /** M17F.2: a backend server was added to the proxy (runs for the proxy). */

@@ -711,23 +711,20 @@ public class M10eCheck {
                && css.replace("\r\n", "\n").contains(".detail { min-height: 0;"),
             "the stylesheet covers integrated editors, contextual Explorer icons and document-scrolling detail");
          check(css.contains(".type-panel") && css.contains(".select-control > .select-trigger")
-               && css.contains("#trigger-settings .select-control")
                && css.contains(".trigger-settings-group")
                && css.contains(".trigger-setting-field")
                && css.contains(".trigger-setting-json")
                && css.contains(".trigger-condition-editor")
                && css.contains(".trigger-condition-node")
-               && css.contains(".trigger-condition-list.nested")
-               && css.contains("@media (max-width: 680px)")
-               && css.contains("background: var(--bg);")
-               && css.contains("border: 1px solid var(--line-strong);"),
+               && css.contains(".trigger-condition-group")
+               // M43: a field has no frame, a line stands under it, the same one for a typed and a chosen value
+               && css.replace("\r\n", "\n").split("border: solid var\\(--field-line\\);\n  border-width: 0 0 1px;", -1).length > 3,
             "command Type and trigger settings dropdowns share the custom form-control styling");
          check(css.contains("input[aria-invalid=\"true\"]")
                && css.contains("border-color: var(--err) !important")
-               // M21: the danger tint is a theme token now (rgba(248, 81, 73, .18) in the dark theme)
-               && css.contains("box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .18) !important")
+               && css.contains("box-shadow: 0 1px 0 var(--err) !important")
                && css.contains("outline: none !important"),
-            "validation states use the shared bordered error treatment");
+            "validation states use the shared error treatment, a red line");
          check(css.contains(".primary {")
                && css.contains(".switch.on .switch-track")
                && css.contains(".switch.on .switch-thumb")
@@ -812,7 +809,7 @@ public class M10eCheck {
                && app.contains("kind === \"condition-tree\"")
                && app.contains("value = JSON.parse(control._conditionValue !== undefined ? JSON.stringify(control._conditionValue) : control.value || \"[]\");")
                && app.contains("(schema.leaves || []).forEach(function (leaf) {")
-               && app.contains("groups.forEach(function (option) {")
+               && app.contains("function gateButton(gate, path)")
                && app.contains("function triggerConditionSchema(trigger, key)")
                && app.contains("function ensureGroup(spec)")
                && app.contains("function submitTriggerField(name, key, control, kind, clear, required, quiet)")

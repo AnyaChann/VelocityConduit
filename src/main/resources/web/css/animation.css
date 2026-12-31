@@ -153,16 +153,15 @@
 .anim-bars .anim-blend { width: 24px; }
 .anim-blend:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* they go on in a second row where their words need it; the lines between them lie under the edge of the box there */
-.anim-seg { display: flex; flex-wrap: wrap; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
+/* they go on in a second row where their words need it */
+.anim-seg { display: flex; flex-wrap: wrap; gap: 2px; }
 .anim-seg > button {
   flex: 1 1 auto;
   min-width: 32px;
-  min-height: 31px;
-  margin: -1px 0 0 -1px;
+  min-height: 30px;
   padding: 0 6px;
-  border: solid var(--line);
-  border-width: 1px 0 0 1px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 12.5px;

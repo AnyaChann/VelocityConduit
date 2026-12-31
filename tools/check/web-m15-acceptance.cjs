@@ -342,15 +342,13 @@ waitForServer(function () { (async function () {
 
   // ---- 15. route v2: action list, edited action, folds ----
   await openDefinition("triggers", "on-join");
-  await page.waitForSelector("#action-slot-tabs");
-  await page.click("#action-slot-tab-on_failure");
-  await page.waitForTimeout(400);
-  await reloadTo("on-join", "#action-slot-tabs");
-  check((await page.getAttribute("#action-slot-tab-on_failure", "aria-pressed")) === "true", "the trigger's action list in view survives a reload");
+  await page.waitForSelector("#action-editor .act-plus");
+  await page.evaluate(function () { stageSetOpen(document.getElementById("stage-after"), false); saveWorkspace(); });
+  await reloadTo("on-join", "#stage-after");
+  check(await page.evaluate(function () { return document.getElementById("stage-after").classList.contains("is-collapsed"); }), "a part that was folded away stays so after a reload");
   var snapshot = await page.evaluate(function () { return JSON.parse(sessionStorage.getItem("velocityconduit:m10-workspace:v1")); });
-  check(snapshot && snapshot.version === 2 && snapshot.detail && snapshot.detail.slot === "on_failure", "the snapshot is version 2 and records the list in view");
-  await page.click("#action-slot-tab-actions");
-  await page.waitForTimeout(300);
+  check(snapshot && snapshot.version === 2 && snapshot.detail && snapshot.detail.folds["stage-after"] === false, "the snapshot is version 2 and records it");
+  await page.evaluate(function () { stageSetOpen(document.getElementById("stage-after"), true); });
 
   await openDefinition("commands", "welcome");
   await page.waitForSelector("#action-block-1");

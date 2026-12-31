@@ -206,8 +206,17 @@ public final class ActionSequence implements Action {
 
    /** M43d: every trigger it may call, also from inside its other actions, in the order they are written. */
    public List<RunTriggerAction> calls() {
+      return this.calls(true);
+   }
+
+   /** M43f: the same without those behind a click ({@link FlowAction#runsWhenPressed}): two menus may well open each other. */
+   public List<RunTriggerAction> callsByItself() {
+      return this.calls(false);
+   }
+
+   private List<RunTriggerAction> calls(boolean pressed) {
       List<RunTriggerAction> calls = new java.util.ArrayList<>();
-      for (Step step : this.everyStep()) {
+      for (Step step : this.everyStep(pressed)) {
          if (step.action() instanceof RunTriggerAction call) {
             calls.add(call);
          } else if (step.action() instanceof RunRandomAction random) {
@@ -220,12 +229,16 @@ public final class ActionSequence implements Action {
 
    /** M43d: every step, those inside others too, in the order they are written. */
    public List<Step> everyStep() {
+      return this.everyStep(true);
+   }
+
+   private List<Step> everyStep(boolean pressed) {
       List<Step> all = new java.util.ArrayList<>();
       java.util.ArrayDeque<Step> open = new java.util.ArrayDeque<>(this.steps);
       while (!open.isEmpty()) {
          Step step = open.pop();
          all.add(step);
-         if (step.action() instanceof FlowAction flow) {
+         if (step.action() instanceof FlowAction flow && (pressed || !flow.runsWhenPressed())) {
             List<Step> inside = flow.lists().stream().flatMap(list -> list.steps().stream()).toList();
             for (int at = inside.size() - 1; at >= 0; at--) {
                open.push(inside.get(at));

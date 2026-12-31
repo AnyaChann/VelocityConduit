@@ -39,7 +39,11 @@ Commands to try in game. Only the player who types them sees anything:
 | `/liftoff` | Big numbers that count down, with pictures drawn by hand below them |
 | `/fortune` | A random number that decodes, and a cooldown |
 | `/chest` | A chest that opens after five turns, with one of three prizes drawn by chance |
-| `/network` | A menu to click, with subcommands and a ping that is measured live |
+| `/menu` | A [chest](menus) with items to click: your own head, how many are online, a bell that rings |
+| `/handbook` | A [book](menus#a-book) with two pages |
+| `/feedback` | A [window](menus#a-dialog) with fields to fill in, from Minecraft 1.21.6 on |
+| `/panel` | A [sidebar](menus#a-sidebar) that stays up to date, and `/panel off` |
+| `/network` | A menu in chat, with subcommands and a ping that is measured live |
 | `/note` | A note of your own: several ways to type one command, and `/note clear` asks first |
 | `/online` | Who is online, in pages |
 
@@ -56,7 +60,11 @@ The [triggers](trigger-events) are all switched off. Press **Show me** to see on
 | `visit-counter`, `tenth-visit` | Counts the visits of each player and celebrates the tenth |
 | `friday-event` | Counts down for everyone every Friday evening |
 | `lucky-evening` | A surprise for one in ten, in the evening only |
+| `team-call` | Conditions put together: exactly one of two teams, and either the evening or a captain who is online |
+| `fell-asleep`, `woke-up` | Notices who has done nothing for ten minutes, and when they are back |
 | `hide-plugins` | Keeps `/plugins` for your staff |
+| `our-line` | Your line in the server list, with another one at Christmas |
+| `how-to-join` | Answers whoever asks for the address in the chat |
 
 Weditor asks **What do you want to do?** Choose one of the six jobs, or **All presets**. Answer two or three questions and press **Save**. A panel then says what happens from now on, for example who gets the welcome. **Change more** opens what you made.
 
@@ -96,7 +104,7 @@ The reference covers every command type, action, trigger event, condition and pl
 - [Command types](command-types) — every command type and its fields.
 - [Action types](action-types) — every action, its fields and what it does.
 - [Trigger events](trigger-events) — every starting event, its scope and the values it fills.
-- [Conditions](conditions) — the conditions and the `all`, `any` and `not` groups.
+- [Conditions](conditions) — the conditions and the `all`, `any`, `one` and `not` groups.
 - [Trigger chains](chains) — `then`, `run_trigger`, `on: chain`, limits and retries.
 - [Placeholders and limits](placeholders) — every placeholder and runtime limit.
 - [Worked examples](examples) — complete files you can copy.

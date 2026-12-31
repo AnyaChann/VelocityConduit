@@ -7,20 +7,20 @@
 // the draft, and the tree is drawn again from the answer; what stands open stays open, with what was typed in it.
 
 var tree = freshTree("");
-function freshTree(of) { return { of: of, alist: null, parts: null, at: null, panel: null, shown: Object.create(null), opening: null, sendTo: null, saving: Promise.resolve() }; }
+function freshTree(of) { return { of: of, alist: null, handlers: null, parts: null, at: null, panel: null, shown: Object.create(null), opening: null, sendTo: null, saving: Promise.resolve() }; }
 function treeKey() { return state.detail ? state.kind + ":" + state.detail.name : ""; }
 function treeHere() { return tree.of === treeKey() && !!tree.alist; } // whether what is open now has been drawn
 
-function mainPlace() { return { part: "", slot: currentActionSlot() }; }
+function mainPlace() { return { part: "", slot: "actions" }; }
 function samePlace(a, b) { return !!a && !!b && a.part === b.part && a.slot === b.slot; }
 function partSlug(part) { return part.replace(/\//g, "--").replace("#", "-u"); }
 function placeId(place, index) {
   var outer = slotOuter(place.slot), main = outer === "actions";
   var whose = place.part ? partSlug(place.part) + "-" : "";
   if (!main) whose += outer.replace(/_/g, "-") + "-";
-  if (state.kind !== "commands" || !place.part && main) whose = "";
+  if (!place.part && main) whose = "";
   var inner = place.slot.replace(/^[^.]*\.?/, "").replace(/[._]/g, "-").replace(/(.)$/, "$1-");
-  return "action-block-" + whose + inner + (index + 1);
+  return (tree.local ? "loose" + looseDepth() + "-" : "") + "action-block-" + whose + inner + (index + 1); // a creator lies over the page, and both have rows
 }
 function treePart(part) {
   if (!tree.parts) return null;
@@ -29,10 +29,13 @@ function treePart(part) {
 function itemsAt(place) {
   var outer = slotOuter(place.slot), first = !place.part && outer === "actions";
   if (outer !== place.slot) return innerItems(itemsAt({ part: place.part, slot: outer }), place.slot);
-  if (first || state.kind !== "commands") return (tree.alist && tree.alist.items) || [];
+  if (first || state.kind !== "commands") return listAt(place).items || [];
   var row = treePart(place.part);
   return (row && (place.slot === "actions" ? row.items : row.handlers[place.slot])) || [];
 }
+// What the server says of a list of actions. A trigger has one for each way it can end; a command says in one what all of its lists may hold
+function listAt(place) { return (tree.handlers && tree.handlers[slotOuter(place.slot)]) || tree.alist || {}; }
+function actionSpecs(place) { return listAt(place).schemas || tree.alist.schemas || {}; }
 function actionInfo(type) { return ((tree.alist && tree.alist.typeInfo) || {})[type]; }
 function typeIcon(type) { return el("span", { class: "block-icon is-drawn", "aria-hidden": "true" }, [actIcon(actTypeIcon(type))]); }
 
@@ -46,16 +49,16 @@ function rowWords(type, line) {
 }
 
 function actionEditor(alist) {
-  var wrap = el("div", { class: "block-editor act-tree" }), items = alist.items || [], slot = actionSlotInfo(currentActionSlot());
-  wrap.appendChild(el("h3", { text: t("ui.actions.heading", { label: slot ? tx(slot.label) : t("ui.actions.title"), count: items.length }) }));
+  var wrap = el("div", { class: "block-editor act-tree" }), items = alist.items || [];
+  wrap.appendChild(el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) }));
   wrap.appendChild(el("p", { id: "validation", class: "validation" }));
-  (state.kind === "commands" ? commandWays() : actList(mainPlace())).forEach(function (node) { if (node) wrap.appendChild(node); });
+  (state.kind === "commands" ? commandWays() : actList(mainPlace()).concat(afterWays())).forEach(function (node) { if (node) wrap.appendChild(node); });
   return wrap;
 }
 
 // The actions of one place, and where the next one goes
 function actList(place) {
-  var items = itemsAt(place), lines = animListed(items), most = Number(tree.alist.maxActions) || 0, full = most > 0 && items.length >= most;
+  var items = itemsAt(place), lines = animListed(items), most = Number(listAt(place).maxActions) || 0, full = most > 0 && items.length >= most;
   var list = numberColumn(el("ol", { class: "blocks" }), items.length);
   items.forEach(function (item, i) { list.appendChild(actRow(items, i, place, lines[i], full)); });
   return [
@@ -67,16 +70,20 @@ function actList(place) {
   ];
 }
 
+// What moves, and what is a window of the game, is made in a creator of its own
+function hasMaker(type) { return type === "animation" || isScreen(type); }
+function openMaker(type, items, at, place, focus) { if (type === "animation") animOpen(items, at, null, place); else screenOpen(type, items, at, place, focus); }
+
 function actRow(items, i, place, line, full) {
-  var item = items[i], type = actionTypeWords(item.type, actionInfo(item.type)), moves = item.type === "animation"; // it is made in a creator of its own
-  var says = rowSays(item, place), only = moves && ((tree.alist.schemas || {}).animation || []).some(function (spec) { return spec.key === "if"; });
+  var item = items[i], type = actionTypeWords(item.type, actionInfo(item.type)), moves = hasMaker(item.type);
+  var says = rowSays(item, place), only = moves && (actionSpecs(place)[item.type] || []).some(function (spec) { return spec.key === "if"; });
   var row = el("li", { id: placeId(place, i), class: "block card effect-" + (item.effect || "other"), "data-action-type": item.type, tabindex: "-1" });
   function send(op, more) { mutate(Object.assign({ op: op, part: place.part, slot: place.slot, index: i }, more)); }
   row.appendChild(el("div", { class: "card-head" }, [stepBadge(i + 1, {}), el("button", {
     type: "button", class: "block-open", "aria-label": t("ui.actionEditor.editAction", { i: i + 1 }) + ": " + type, title: says ? type + ": " + says : actionHover(item, line),
     "aria-description": otherKeysWords(item.foreignFields), "aria-haspopup": moves ? "dialog" : null, "aria-expanded": moves ? null : "false",
     onclick: function () {
-      if (moves) animOpen(items, i, null, place);
+      if (moves) openMaker(item.type, items, i, place);
       else if (tree.at && samePlace(tree.at.place, place) && tree.at.index === i) closeAct(true);
       else openAction(place, i);
     }
@@ -115,7 +122,7 @@ function wayNode(one) {
   node.appendChild(el("div", { class: "way-head card-head" }, [el("span", { class: "way-dot", "aria-hidden": "true" }), words, fold,
     el("span", { class: "way-mini", "aria-hidden": "true" }, mini.length ? mini : [t("ui.way.nothing")]), one.chips || null].concat(one.tools || [])));
   node.appendChild(el("div", { class: "way-body", id: one.id + "-body" }, one.body.filter(Boolean)));
-  waySetOpen(node, wayIsOpen(one.id));
+  waySetOpen(node, one.shut ? (state.openFolds || {})[wayFold(one.id)] === true : wayIsOpen(one.id));
   return node;
 }
 function wayAdd(words, run) { return withIcon(el("button", { type: "button", class: "link way-add", text: words, onclick: run }), "plus"); }
@@ -130,7 +137,7 @@ function actAdd(place, full) {
   return host;
 }
 function addHost(place) {
-  return Array.prototype.filter.call(document.querySelectorAll("#stages .act-add"), function (one) { return samePlace(one._place, place); })[0] || null;
+  return Array.prototype.filter.call(treeRoot().querySelectorAll(".act-add"), function (one) { return samePlace(one._place, place); })[0] || null;
 }
 function hostOf(at) { return at.branch !== undefined ? branchHost(at) : at.index === null ? addHost(at.place) : document.getElementById(placeId(at.place, at.index)); }
 
@@ -140,8 +147,8 @@ function openAdd(place) {
   closeAct();
   tree.at = { place: place, index: null };
   lodge(actionPick(place, function (type) {
-    var specs = (tree.alist.schemas || {})[type] || [], next = itemsAt(place).length;
-    if (type === "animation") { closeAct(); animOpen(itemsAt(place), null, null, place); }
+    var specs = actionSpecs(place)[type] || [], next = itemsAt(place).length;
+    if (hasMaker(type)) { closeAct(); openMaker(type, itemsAt(place), null, place); }
     else if (specs.some(function (spec) { return !isActionLists(spec) && (!spec.common || spec.key === "to" && placeAlone(place)); })) openForm(place, null, type);
     else { // there is nothing to fill in
       if (type === "choose") tree.opening = function () { openBranch(place, next, 0); };
@@ -152,7 +159,7 @@ function openAdd(place) {
 }
 function actionPick(place, pick) {
   var all = actChoices(placeTypes(place), tree.alist.typeInfo || {});
-  return pickSearch({ label: t("ui.pick.action"), groups: all.groups, items: all.items, often: actOften(all.items), drawn: drawBranches, close: function () { closeAct(true); }, pick: function (item) { actNoteChosen(item.id); pick(item.id); } });
+  return pickSearch({ label: t("ui.pick.action"), groups: all.groups, items: all.items, often: pickOften("actions", all.items), drawn: drawBranches, close: function () { closeAct(true); }, pick: function (item) { pickNote("actions", item.id); pick(item.id); } });
 }
 
 // Puts what is open where it belongs: under the plus, or in the row of the action.
@@ -199,7 +206,7 @@ var formState = { editIndex: null, editType: null, select: null, currentSpecs: [
 function openAction(place, index, quiet, field) {
   var item = itemsAt(place)[index];
   if (!item || !document.getElementById(placeId(place, index))) return false;
-  if (item.type === "animation" && !field) return false;
+  if (hasMaker(item.type) && !field) return false;
   closeAct();
   tree.at = { place: place, index: index };
   return openForm(place, index, item.type, item, null, quiet, field);
@@ -207,12 +214,12 @@ function openAction(place, index, quiet, field) {
 
 // stored: the action as it is now; typed: what was typed for another kind and goes over to this one
 function openForm(place, index, type, stored, typed, quiet, field) {
-  var schemas = tree.alist.schemas || {}, info = actionInfo(type), adding = index === null, words = actionTypeWords(type, info), specs = schemas[type], moves = type === "animation";
+  var schemas = actionSpecs(place), info = actionInfo(type), adding = index === null, words = actionTypeWords(type, info), specs = schemas[type], moves = hasMaker(type);
   if (!specs) {
     if (!quiet) toast(t("ui.fillForm.unknownActionTypeShowing", { type: type }), "error");
     specs = Object.keys((stored || {}).fields || {}).map(function (key) { return { key: key }; });
   }
-  if (moves) specs = specs.filter(function (spec) { return spec.key === "if"; }); // the rest is set in the creator
+  if (moves) specs = specs.filter(function (spec) { return spec.key === "if" || spec.key === "to" && isScreen(type); }); // the rest is set in the creator
   var submit = withIcon(el("button", { type: "button", class: "primary action-submit", text: adding ? t("ui.actionForm.addAction") : t("ui.fillForm.saveAction", { index: index + 1 }) }), adding ? "plus" : "check");
   submit.addEventListener("click", function () {
     if (!updateActionFormValidity(formState.currentSpecs)) return;
@@ -259,7 +266,8 @@ function pickAgain(place) {
       var from = ANIM_FROM[before] || (typed.message ? ANIM_FROM.actionbar : null); // what was typed already moves then
       closeAct();
       animOpen(itemsAt(place), index, from && Object.keys(typed).length ? from(typed) : null, place);
-    } else openForm(place, index, type, index !== null && itemsAt(place)[index].type === type ? itemsAt(place)[index] : null, typed);
+    } else if (isScreen(type)) { closeAct(); openMaker(type, itemsAt(place), index, place); }
+    else openForm(place, index, type, index !== null && itemsAt(place)[index].type === type ? itemsAt(place)[index] : null, typed);
   }))) return;
   formState.select = null;
   tree.at.inner.start();
@@ -291,7 +299,7 @@ function restoreActionForm(carried) {
   if (!carried) return;
   var open = false;
   if (carried.index !== null) {
-    open = openAction(carried.place, carried.index, true, carried.type === "animation" ? "if" : null);
+    open = openAction(carried.place, carried.index, true, hasMaker(carried.type) ? "if" : null);
     if (open && formState.select.value !== carried.type) openForm(carried.place, carried.index, carried.type, null, null, true);
   } else if (addHost(carried.place)) {
     tree.at = { place: carried.place, index: null };
@@ -303,16 +311,17 @@ function restoreActionForm(carried) {
 // ---- loading and drawing
 function loadActions() {
   if (!state.detail) return;
+  if (tree.local) { for (var page = tree; page.local; page = page.local.outer) page.local.late = true; return; } // the page is drawn again when the creator is closed
   var kind = state.kind, name = state.detail.name, detailSeq = state.detailSeq, actionSeq = ++state.actionSeq;
   function isCurrentDetail() {
     return actionSeq === state.actionSeq && detailSeq === state.detailSeq && kind === state.kind && state.selected === name && state.detail && state.detail.name === name;
   }
   if (tree.of !== treeKey()) tree = freshTree(treeKey());
-  var base = "/api/" + kind + "/" + encodeURIComponent(name), slot = currentActionSlot(), lists = kind !== "commands" || commandHas(state.detail, "action_list");
-  var actions = apiOrPrefetched(base + "/actions" + (slot === "actions" ? "" : "?slot=" + encodeURIComponent(slot)));
-  Promise.all([actions, kind === "commands" ? apiOrPrefetched(base + "/parts") : null]).then(function (both) {
+  var base = "/api/" + kind + "/" + encodeURIComponent(name), lists = kind !== "commands" || commandHas(state.detail, "action_list");
+  Promise.all([apiOrPrefetched(base + "/actions"), kind === "commands" ? apiOrPrefetched(base + "/parts") : null]).then(function (both) {
     if (!isCurrentDetail()) return; // a tab or definition can change while it is on its way
     tree.alist = both[0].actions || { items: [] };
+    tree.handlers = both[0].handlers || null;
     if (!lists) tree.alist.items = []; // it says only what may stand in the lists of its parts
     tree.parts = both[1] && both[1].parts;
     // A redraw of the same definition (a language switch, a reload) hands over what was typed in the action form.
@@ -335,17 +344,26 @@ function loadActions() {
 
 // Draws every list again. What stands open is taken out before and put back after, so what was typed in it and the caret stay.
 function drawTree() {
-  var held = document.activeElement, inner = tree.at && tree.at.inner, panel = tree.panel && tree.panel.node, host = document.getElementById("action-editor");
+  var held = document.activeElement, inner = tree.at && tree.at.inner, panel = tree.panel && tree.panel.node, host = tree.local ? tree.local.host : document.getElementById("action-editor");
   if (inner) inner.remove();
   if (panel) panel.remove();
+  if (tree.local) {
+    host.replaceChildren(el("div", { class: "act-tree" }, actList(mainPlace()).filter(Boolean)));
+    if (inner) lodge(inner);
+    if (held && held !== document.activeElement && inner && inner.contains(held)) held.focus({ preventScroll: true });
+    var next = tree.opening;
+    tree.opening = null;
+    if (next) next();
+    return;
+  }
   if (host) { host.textContent = ""; host.appendChild(actionEditor(tree.alist)); host.inert = false; }
   if (state.kind === "commands") drawSubcommands();
   if (inner) lodge(inner);
   if (panel) lodgePanel();
   if (held && held !== document.activeElement && (inner && inner.contains(held) || panel && panel.contains(held))) held.focus({ preventScroll: true });
   drawActionPreview();
-  if (state.detail && currentActionSlot() === "actions" && Array.isArray(tree.alist.items)) state.detail.actions = tree.alist.items;
-  actionsCounted(currentActionSlot(), tree.alist.items || []);
+  if (state.detail && Array.isArray(tree.alist.items)) state.detail.actions = tree.alist.items;
+  actionsCounted(tree.alist.items || []);
   var opening = tree.opening;
   tree.opening = null;
   if (opening) opening();
@@ -358,10 +376,10 @@ function drawActionPreview() {
 }
 
 // The headings above a list say how many there are.
-function actionsCounted(slot, items) {
+function actionsCounted(items) {
   var fold = document.querySelector("#preview-fold > summary"), ways = state.kind === "commands" ? waysCount() : 0;
   if (fold) fold.textContent = ways > 1 ? t("ui.preview.title") + " · " + tn("ui.way.count", ways) : items.length ? t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) : t("ui.preview.title");
-  flowStore().actions[slot] = items;
+  flowStore().actions = Object.keys(tree.handlers || {}).reduce(function (all, slot) { all[slot] = tree.handlers[slot].items; return all; }, { actions: items });
   renderFlow();
 }
 
@@ -391,13 +409,14 @@ function focusAfterMutation(body, place) {
 // One change to a list of actions: { op, part, slot, index, … }. asker: { kept(), failed(error) } for a dialog that asked for it
 // and stays open until the draft has it
 function mutate(body, asker) {
+  if (tree.local) { looseMutate(body, asker); return; }
   if (!state.detail) { toast(t("ui.nestedMutate.selectDefinitionFirst"), "error"); return; }
   if (state.busy) { if (asker) asker.failed(null); return; }
   flushDraftWrites(); // conditions that were chosen a moment ago go first
   state.busy = true;
   state.actionSeq++;
   setBusy(true);
-  var kind = state.kind, name = state.detail.name, detailSeq = state.detailSeq, place = { part: body.part || "", slot: body.slot || currentActionSlot() };
+  var kind = state.kind, name = state.detail.name, detailSeq = state.detailSeq, place = { part: body.part || "", slot: body.slot || "actions" };
   if (!body.part) delete body.part;
   body.slot = place.slot;
   function isCurrent() { return detailSeq === state.detailSeq && state.kind === kind && state.selected === name && state.detail && state.detail.name === name; }

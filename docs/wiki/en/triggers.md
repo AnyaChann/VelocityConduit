@@ -194,3 +194,31 @@ The condition `date` reads the same, and is true for the whole day.
 | `online_with: network.staff` | somebody with this permission is on the network |
 
 All but the ones about a player also work in `proxy_conditions`. Hidden players do not count for the last two.
+
+## Several conditions together
+
+Conditions in one list all have to be true. Four words put them together in another way, and they can stand inside each other:
+
+| Word | True when |
+|---|---|
+| `all` | every one of them is true |
+| `any` | at least one of them is true |
+| `one` | exactly one of them is true, not more |
+| `not` | not all of them are true; with a single condition in it: that one is false |
+
+```yaml
+triggers:
+  one-arena-open:
+    on: join
+    conditions:
+      - one:
+          - server_up: arena-1
+          - server_up: arena-2
+      - not:
+          - permission: network.staff
+    actions:
+      - type: message
+        message: "<yellow>One arena is open today. Come and play!"
+```
+
+In Weditor these four are the gates AND, OR, XOR and NOT under [Only when](editor#only-when).

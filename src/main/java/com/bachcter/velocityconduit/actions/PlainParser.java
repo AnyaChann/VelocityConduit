@@ -45,7 +45,7 @@ final class PlainParser {
          .withExample("- type: clear_bossbar").addressed());
       builder.add(new ActionTypeRegistry.Type("suggestions", EVERYWHERE,
          List.of(
-            ActionTypeRegistry.Field.required("words", "words the chat offers with Tab (placeholders allowed)").of(FieldKind.STRING_LIST).inSummary(),
+            ActionTypeRegistry.Field.required("words", "words the chat offers with Tab (placeholders allowed)").withPlaceholders().of(FieldKind.STRING_LIST).inSummary(),
             ActionTypeRegistry.Field.optional("op", "set (default), add or remove").offering(FieldOffer.SET_ADD_REMOVE)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> suggestions(fields, parameters, at, problems))
@@ -59,7 +59,7 @@ final class PlainParser {
       builder.add(new ActionTypeRegistry.Type("set_cookie", EVERYWHERE,
          List.of(
             ActionTypeRegistry.Field.required("key", "the cookie's name, e.g. mynetwork:origin").inSummary(),
-            ActionTypeRegistry.Field.required("value", "the text to store (placeholders allowed)").inSummary("= ")
+            ActionTypeRegistry.Field.required("value", "the text to store (placeholders allowed)").withPlaceholders().inSummary("= ")
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> setCookie(fields, parameters, at, problems))
          .shown("Set a cookie", "Stores a short text in the player's game until they close it. After a transfer the other network can read it (Minecraft 1.20.5 and newer).")
@@ -67,7 +67,7 @@ final class PlainParser {
       builder.add(new ActionTypeRegistry.Type("set_global", EVERYWHERE,
          List.of(
             ActionTypeRegistry.Field.required("name", "the variable: lower case letters, digits and _").inSummary(),
-            ActionTypeRegistry.Field.optional("value", "the value to store, or the number to add (placeholders allowed)").inSummary("= "),
+            ActionTypeRegistry.Field.optional("value", "the value to store, or the number to add (placeholders allowed)").withPlaceholders().inSummary("= "),
             ActionTypeRegistry.Field.optional("op", "set (default), add or remove").offering(FieldOffer.SET_ADD_REMOVE)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> setGlobal(fields, parameters, proxyWide, at, problems))
@@ -75,7 +75,7 @@ final class PlainParser {
          .withExample("- type: set_global\n  name: total_votes\n  op: add\n  value: 1"));
       builder.add(new ActionTypeRegistry.Type("log", EVERYWHERE,
          List.of(
-            ActionTypeRegistry.Field.required("message", "the line to write (placeholders allowed)").of(FieldKind.MULTILINE_TEXT).inSummary(),
+            ActionTypeRegistry.Field.required("message", "the line to write (placeholders allowed)").withPlaceholders().of(FieldKind.MULTILINE_TEXT).inSummary(),
             ActionTypeRegistry.Field.optional("file", "a file of its own, logs/NAME.log in the plugin's folder; without it, the console")
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> log(fields, parameters, proxyWide, at, problems))
@@ -83,8 +83,8 @@ final class PlainParser {
          .withExample("- type: log\n  message: \"%player_name% asked for help on %server_name%\"\n  file: help"));
       builder.add(new ActionTypeRegistry.Type("server_command", EVERYWHERE,
          List.of(
-            ActionTypeRegistry.Field.required("command", "console command text (no leading '/')").inSummary(),
-            ActionTypeRegistry.Field.optional("server", "the server that runs it (placeholders allowed); without it, the one the player is on").inSummary("-> ").offering(FieldOffer.SERVERS)
+            ActionTypeRegistry.Field.required("command", "console command text (no leading '/')").withPlaceholders().inSummary(),
+            ActionTypeRegistry.Field.optional("server", "the server that runs it (placeholders allowed); without it, the one the player is on").withPlaceholders().inSummary("-> ").offering(FieldOffer.SERVERS)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> serverCommand(fields, parameters, proxyWide, at, problems))
          .shown("Command on a server", "Runs a command on the console of a server behind the proxy. VelocityConduit has to be in that server's plugins folder too (Paper, Folia, Spigot and their forks).")
@@ -92,8 +92,8 @@ final class PlainParser {
       builder.add(new ActionTypeRegistry.Type("plugin_message", EVERYWHERE,
          List.of(
             ActionTypeRegistry.Field.required("channel", "the channel the other plugin listens to, e.g. myplugin:main").inSummary(),
-            ActionTypeRegistry.Field.required("data", "what is sent: each line is one text (placeholders allowed)").of(FieldKind.MULTILINE_TEXT),
-            ActionTypeRegistry.Field.optional("server", "the server it goes to; somebody has to be there. Without it, the one the player is on").inSummary("-> ").offering(FieldOffer.SERVERS),
+            ActionTypeRegistry.Field.required("data", "what is sent: each line is one text (placeholders allowed)").withPlaceholders().of(FieldKind.MULTILINE_TEXT),
+            ActionTypeRegistry.Field.optional("server", "the server it goes to; somebody has to be there. Without it, the one the player is on").withPlaceholders().inSummary("-> ").offering(FieldOffer.SERVERS),
             ActionTypeRegistry.Field.optional("format", "texts (default): each line as a plugin reads it with readUTF; raw: the text as it is").offering(FieldOffer.of("texts", "One text for each line", "raw", "The text as it is"))
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> pluginMessage(fields, parameters, proxyWide, at, problems))
@@ -101,22 +101,22 @@ final class PlainParser {
          .withExample("- type: plugin_message\n  channel: \"myplugin:main\"\n  data:\n    - open-menu\n    - \"%player_name%\""));
       builder.add(new ActionTypeRegistry.Type("add_server", EVERYWHERE,
          List.of(
-            ActionTypeRegistry.Field.required("name", "the server's name on the proxy (placeholders allowed)").inSummary(),
-            ActionTypeRegistry.Field.required("address", "its address and port, e.g. 10.0.0.5:25566").inSummary("= ")
+            ActionTypeRegistry.Field.required("name", "the server's name on the proxy (placeholders allowed)").withPlaceholders().inSummary(),
+            ActionTypeRegistry.Field.required("address", "its address and port, e.g. 10.0.0.5:25566").withPlaceholders().inSummary("= ")
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> serverList(fields, parameters, proxyWide, true, at, problems))
          .shown("Add a server", "Makes a server known to the proxy until it restarts. velocity.toml stays as it is.")
          .withExample("- type: add_server\n  name: event\n  address: \"10.0.0.5:25566\""));
       builder.add(new ActionTypeRegistry.Type("remove_server", EVERYWHERE,
-         List.of(ActionTypeRegistry.Field.required("name", "the server's name on the proxy (placeholders allowed)").inSummary()),
+         List.of(ActionTypeRegistry.Field.required("name", "the server's name on the proxy (placeholders allowed)").withPlaceholders().inSummary()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> serverList(fields, parameters, proxyWide, false, at, problems))
          .shown("Remove a server", "Makes the proxy forget a server until it restarts. Players who are on it stay there. velocity.toml stays as it is.")
          .withExample("- type: remove_server\n  name: event"));
       builder.add(new ActionTypeRegistry.Type("motd", EnumSet.of(ActionTypeRegistry.Scope.PROXY_TRIGGER),
          List.of(
             ActionTypeRegistry.Field.optional("text", "the two lines under the network's name (placeholders of the network allowed)").of(FieldKind.MULTILINE_TEXT).playerText().inSummary(),
-            ActionTypeRegistry.Field.optional("players", "the number of players shown: a number, +5 for five more than there are, or hidden").inSummary("players "),
-            ActionTypeRegistry.Field.optional("max", "the number behind it: a number, or +1 for one more than the players shown").inSummary("of "),
+            ActionTypeRegistry.Field.optional("players", "the number of players shown: a number, +5 for five more than there are, or hidden").withPlaceholders().inSummary("players "),
+            ActionTypeRegistry.Field.optional("max", "the number behind it: a number, or +1 for one more than the players shown").withPlaceholders().inSummary("of "),
             ActionTypeRegistry.Field.optional("hover", "the lines shown when the mouse is over the number").of(FieldKind.MULTILINE_TEXT).playerText(),
             ActionTypeRegistry.Field.optional("version", "a short text where the number would be; the game marks the network as another version then, but players can still join").playerText().inSummary()
          ),

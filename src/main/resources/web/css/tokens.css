@@ -24,6 +24,7 @@
   --panel-hover: #263040;
   --line: #2e3745;
   --line-strong: #445166;
+  --field-line: #616f86; /* under what is written in a field: 3:1 on the page, so that one can be seen to be there */
   --text: #eef1f6;
   --muted: #bec5cf;
   --faint: #b6bec8; /* APCA Lc >= 60 on every dark surface (was #98a2b1, #8f99a7, #6b7482) */
@@ -173,6 +174,7 @@
     --panel-hover: #e4e8ed;
     --line: #c5ced8;
     --line-strong: #98a3af;
+    --field-line: #858e99;
     --text: #1f2328;
     --muted: #424a53;
     --faint: #57606a;
@@ -242,6 +244,7 @@
   --panel-hover: #e4e8ed;
   --line: #c5ced8;
   --line-strong: #98a3af;
+  --field-line: #858e99;
   --text: #1f2328;
   --muted: #424a53;
   --faint: #57606a;

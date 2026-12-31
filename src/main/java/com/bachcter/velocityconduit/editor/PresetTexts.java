@@ -39,6 +39,8 @@ public final class PresetTexts {
       }
    }
 
+   /** M43f: what players read of an item of a menu and of a part of a dialog. */
+   private static final Set<String> PIECE_TEXTS = Set.of("name", "lines", "text", "button", "tip", "label");
    private final RegistrySet registries;
    private final Map<String, Place> places = new LinkedHashMap<>();
    private final Set<String> refused = new LinkedHashSet<>();
@@ -135,11 +137,11 @@ public final class PresetTexts {
                FieldKind kind = ActionSchema.kindOf(this.registries.actions(), type, string(key));
                if (kind == FieldKind.ACTIONS) {
                   this.actions(field, inside);
-               } else if (kind == FieldKind.BRANCHES && field instanceof List<?> branches) {
+               } else if ((kind == FieldKind.BRANCHES || kind == FieldKind.PIECES) && field instanceof List<?> branches) {
                   for (Object branch : branches) {
                      if (branch instanceof Map<?, ?> one) {
                         one.forEach((name, held) -> {
-                           if (name.equals("actions")) this.actions(held, inside); else this.use(held, false, place);
+                           if (name.equals("actions")) this.actions(held, inside); else this.use(held, kind == FieldKind.PIECES && PIECE_TEXTS.contains(name), place);
                         });
                      } else {
                         this.use(branch, false, place);

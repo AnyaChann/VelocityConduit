@@ -56,6 +56,7 @@ public final class TriggerSchema {
       WORDS,
       CHANNEL,
       COOKIE,
+      AFTER,
       PACK_STATUS,
       EXTERNAL,
       ONCE,
@@ -297,6 +298,9 @@ public final class TriggerSchema {
          case COOKIE -> view(key, "Cookie", "text", "mynetwork:origin",
             "The name of the cookie to read, such as mynetwork:origin.",
             "Event details", false, true, when);
+         case AFTER -> view(key, "Away after", "text", "5m",
+            "How long the player does nothing at all before it counts as away, such as 90s or 10m. Empty: 5 minutes.",
+            "Event details", false, false, when);
          case EXTERNAL -> view(key, "Other plugins may start it", "boolean", null,
             "Another plugin on the proxy may start this trigger for a player through VelocityConduit's API. Its conditions and limits still apply. Off: only other triggers start it.",
             "Event details", false, false, when);

@@ -83,6 +83,10 @@ function screenPlay(steps) {
       if (fresh > 0) lines.forEach(function (line) { scene.chat.unshift({ letters: line, alpha: fresh * fresh }); });
     });
   }
+  function open(f, step) { // a window: one takes the place of the other. In the game it stays until somebody closes it
+    var draw = step.type === "menu" ? gwMenu(screenFrom("menu", step)) : step.type === "dialog" ? gwOpenDialog(screenFrom("dialog", step)) : gwBook(screenText(f.text));
+    add(Math.max(4000, step.shown), function (scene) { scene.over = draw; });
+  }
   var does = {
     delay: function (f, step) { now += step.wait; last = Math.max(last, now); },
     message: chat,
@@ -108,6 +112,13 @@ function screenPlay(steps) {
       var bar = Object.assign({ color: animWord(f.color) || "white", overlay: animWord(f.overlay), progress: number(f.progress, 1) }, row(f.message));
       add(step.shown, function (scene, time, there) { if (there) scene.bars.push(bar); });
     },
+    menu: open, dialog: open, book: open,
+    close_menu: function () { add(0, function (scene) { scene.over = null; }); },
+    sidebar: function (f, step) { // it stays until something takes it away, or its time is over
+      var bar = screenFrom("sidebar", step), least = Math.max(4000, step.shown);
+      add(least, function (scene, time, there) { scene.side = there || !step.shown ? function (pen) { gwSidebar(pen, bar); } : null; });
+    },
+    clear_sidebar: function () { add(0, function (scene) { scene.side = null; }); },
     animation: function (f, step, at) {
       together.push(at);
       if (step.joins) return; // the last one of those that play together starts them all
@@ -156,7 +167,7 @@ function showTurn(step) {
   Object.keys(step.fields).forEach(function (key) {
     fields[key] = String(step.fields[key]).replace(/%([a-z0-9_]+)%/gi, function (all, id) { return step.values[id] === undefined ? all : step.values[id]; });
   });
-  return Object.assign({}, step, { fields: fields });
+  return Object.assign({}, step, { fields: fields }); // what stands in a window of the repeat is filled in as an example
 }
 
 // ---- the dialog ------------------------------------------------------------------------------------------------------------
@@ -311,9 +322,9 @@ function openShow(kind, name, who, got) {
     return group(t("ui.show.steps"), [rows.length ? list : hint(t("ui.show.nothing"))]);
   }
   function leftGroup() {
-    var left = got.leftOut.filter(function (one) { return !one.branches || one.type === "wait_for"; }); // ids: looks only. The other branches are in the fields above
+    var left = got.leftOut.filter(function (one) { return !one.branches || one.pressed || one.type === "wait_for"; }); // ids: looks only. The other branches are in the fields above
     return !left.length ? null : group(t("ui.show.leftOut"), [hint(t("ui.show.leftOutWhy")), el("ul", { class: "show-left-list" }, left.map(function (one) {
-      return el("li", null, [el("span", { text: actionTypeWords(one.type) + (one.branches ? ": " + t("ui.branch.late") : "") }), one.line ? el("code", { text: one.line }) : null]);
+      return el("li", null, [el("span", { text: actionTypeWords(one.type) + (one.pressed ? ": " + t("ui.show.pressed") : one.branches ? ": " + t("ui.branch.late") : "") }), one.line ? el("code", { text: one.line }) : null]);
     }))]);
   }
   function noteGroup() {

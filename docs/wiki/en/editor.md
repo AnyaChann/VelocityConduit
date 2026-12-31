@@ -78,7 +78,7 @@ A line leads from the clock of your session to what is open, and on through its 
 
 ### More options
 
-A page shows the parts that a definition uses. Those that are optional and empty are in the last part, **More options**, each with a line that says when you would want it. Press one to add it to the page.
+A page shows the parts that a definition uses. Those that are optional and empty are in the last part, **More options**. Press it, and a search slides out, as for an action: each part has a line that says when you would want it. Choose one to add it to the page.
 
 - A part that holds something is always shown.
 - One that you added and left empty is back under **More options** the next time you open the definition.
@@ -109,14 +109,25 @@ A page shows the parts that a definition uses. Those that are optional and empty
 ## A trigger
 
 1. **When it runs**: under **Starts when**, choose one or more events, and set the details and the timing of those that have them. **Only when** and the per-player limits are under [More options](#more-options) until you use them.
-2. **Actions**: what the trigger does, from top to bottom. **On failure** and **On error** under **More options** (`on_failure` and `on_error` in the YAML) add a list of their own, on a tab above the actions: what to do when an action fails or breaks with an error.
+2. **Actions**: what the trigger does, from top to bottom. **On failure** and **On error** under **More options** (`on_failure` and `on_error` in the YAML) add a branch under the actions, with a list of its own: what to do when an action fails or breaks with an error.
 3. **After it runs**: the triggers to start once every action has finished; also under **More options** until you use it.
 
 ### Only when
 
-The conditions of a trigger read as one sentence that begins with *Runs only if*. **+ Condition** adds a condition, **+ Group of alternatives** a group in which one is enough, and **+ Group that must all hold** a group in which all must hold. Groups can stand inside groups.
+What starts a trigger, a condition and the type of a command are chosen as an action is: a search opens right there, with what is often used first and the rest in groups. Type what you mean, for example `kick` or `rank`, or take one from a group. **Esc** closes it.
 
-Under them, **Would it run for** checks the conditions for a player who is online now. Nothing runs; each condition shows whether it holds.
+The conditions are drawn as a circuit on the line of the page. The line goes into every condition at its left and comes out at its right. From there it runs through the gates and back to the lamp, and on to the actions.
+
+- **+ Condition** adds one. As soon as there are two, their lines run together in a gate.
+- Press a gate to choose what it does. **AND**: every one has to be true. **OR**: one is enough. **XOR**: exactly one, not more.
+- **+ or** beside a condition gives it a gate of its own, for something else that can stand in for it. In a list with an OR gate the same button is **+ and**. When only one condition is left at such a gate, the gate goes.
+- **+ not** beside a condition turns it round. Its words say so, as in *is not on server*, and the line enters it through a small triangle with a circle, the sign of a NOT. Beside a gate it turns the whole list round, so that the trigger runs when the list does not hold. **− not** in the same place takes it away.
+
+The sentence at the lamp says the same in words: *Runs only if the player is on server lobby and has permission vip*.
+
+While it is folded away, **Only when** says beside its name what has to be true.
+
+Under that sentence, choose a player who is online now and press **Would it run?**. Nothing runs. Whatever holds lights up, and where the answer is no, the line is dark from there on. While nobody is online there is nobody to choose.
 
 > Conditions are a gate. While they do not hold nothing runs, not even **On failure**.
 
@@ -137,13 +148,15 @@ Every field that holds a text players see has a row of tools above it. Select so
 - **Colour**: the 16 colours of the game, four blends from one colour to another, or your own.
 - **B**, *I*, U and S: bold, italic, underlined, strikethrough. On a phone they are under **Style**.
 - **Link**: open a web page, run a command, put a command in the chat box, or show a text on hover. Click into a link to change or remove it.
-- **Insert**: what the text can say about this run, such as the player's name or their server, by what it means and with an example.
+- **Insert**: what the text can say about this run, such as the player's name or their server, by what it means and with an example. A command, a value to store and every other field that takes placeholders has **Insert** too, at the end of its line.
 
 The tools write tags such as `<gold>`, which you can edit by hand as well. **Ctrl+Z** takes a change back. A text that uses `&` codes shows **Change to tags** instead: it rewrites the codes, and the text looks the same.
 
 A placeholder in the address or the command of a link is not filled in, so Weditor refuses it there.
 
 **Make it move**, below a title, an action bar or a boss bar, opens its text in the creator of [animations](animations).
+
+**Menu**, **Dialog** and **Sidebar** are made on a game screen of their own: see [Menus, dialogs and sidebars](menus#make-one).
 
 ## Preview
 

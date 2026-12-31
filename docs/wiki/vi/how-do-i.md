@@ -8,6 +8,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Lệnh về sảnh](preset:lobby) tạo lệnh `/lobby`. Ghi tên một sảnh, hoặc nhiều sảnh cách nhau bằng dấu phẩy, rồi chọn thử sảnh nào trước: ít người nhất, phản hồi đầu tiên, hay sảnh bất kỳ. Sảnh nào không nhận người chơi thì được bỏ qua. **Làm thêm:** đặt thêm tên khác, chẳng hạn `hub`, ở ô **Bí danh**.
 
+### Mở menu có các server của bạn
+
+[Menu server](preset:server-menu) tạo lệnh `/servers`: một chiếc rương, mỗi server là một món kèm số người chơi ở đó. **Làm thêm:** thêm một món cho mỗi server khác; xem [Menu](menus#menu).
+
 ### Giữ người chơi ở lại khi một server dừng
 
 [Khi một server dừng](preset:server-stops) chuyển người chơi sang server khác thay vì để họ bị ngắt kết nối, và nói cho họ biết vì sao. Người bị đuổi hay bị cấm thì không được chuyển. **Làm thêm:** muốn áp dụng cho vài server thôi, hãy thêm điều kiện [server](conditions#server) với tên của chúng; xem thêm [sự kiện này](trigger-events#server-stopped).
@@ -62,6 +66,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Cảm ơn VIP](preset:vip-thanks) dựa vào một quyền, [Cảm ơn người bình chọn](preset:vote-thanks) cần NuVotifier, còn [Chúc mừng lên hạng](preset:rank-up) cần LuckPerms. **Làm thêm:** thêm một hành động nữa, chẳng hạn [sound](action-types#sound).
 
+### Đưa người mới một quyển sách
+
+[Sách hướng dẫn](preset:guide-book) tự mở cho người mới, và mở bằng `/guide` cho mọi người. **Làm thêm:** dòng chỉ có `---` bắt đầu một trang mới; xem [Sách](menus#sach).
+
 ### Nhắn riêng cho người chơi Bedrock
 
 [Mẹo cho người chơi Bedrock](preset:bedrock-tip) gửi tin nhắn mà chỉ họ nhận được. **Làm thêm:** điều kiện đó dùng được cho mọi trigger khác.
@@ -71,6 +79,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 ### Nhắc lại một tin nhắn sau mỗi vài phút
 
 [Thông báo định kỳ](preset:announcement) gửi tới toàn mạng khi có đủ người chơi, còn [Lời nhắc ở một server](preset:server-reminder) chỉ gửi tới một server. **Làm thêm:** muốn luân phiên nhiều tin nhắn, hãy bắt đầu một trong nhiều trigger bằng [run_random](action-types#run-random).
+
+### Giữ vài dòng ở bên phải màn hình
+
+[Bảng bên phải cho cả mạng](preset:network-sidebar) hiện server, số người chơi và ping, và vẫn ở đó khi người chơi đổi server. **Làm thêm:** một bảng khác cho riêng một server, hoặc không hiện ở đó; xem [Bảng bên phải](menus#bang-ben-phai).
 
 ### Nói điều gì đó bằng chữ lớn
 
@@ -144,9 +156,17 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Gọi nhân viên](preset:call-staff) tạo `/helpme`: nhân viên đọc lý do, nghe tiếng chuông, và `logs/helpme.log` giữ lại. **Làm thêm:** thêm vào [tin nhắn](action-types#message) một liên kết để nhân viên bấm là tới server đó.
 
+### Cho người chơi báo cáo bằng đơn
+
+[Đơn báo cáo](preset:report-form) tạo `/report`: một cửa sổ có hai ô để điền. Nhân viên đọc được ngay, và `logs/reports.log` giữ lại. **Làm thêm:** thêm một mục chọn hay một công tắc; xem [Hộp thoại](menus#hop-thoai).
+
 ### Cho người chơi nhắn nhau giữa các server
 
 [Tin nhắn riêng](preset:private-message) dùng được ở mọi server trong mạng, và `/r` trả lời tin gần nhất. **Làm thêm:** đặt **Thời gian chờ** để hạn chế nhắn liên tục.
+
+### Chuyển người đang vắng đi nơi khác
+
+[Khi người chơi vắng](preset:away) đưa người không làm gì suốt mười phút sang server khác, và báo cho họ khi trở lại. **Làm thêm:** thay việc chuyển đi bằng [kick](action-types#kick), hoặc chỉ một tin nhắn; xem [Vắng và trở lại](menus#vang-va-tro-lai).
 
 ### Hỏi một người chơi đang ở đâu
 

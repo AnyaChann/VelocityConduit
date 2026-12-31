@@ -41,6 +41,12 @@ public enum FieldKind {
    /** M43d: several lists of actions inside an action, each with what it takes to run: {@code choose}, {@code random}. Never edited as text. */
    BRANCHES,
 
+   /**
+    * M43f: several things inside an action, each with fields of its own and maybe a list of actions that runs when it is pressed: the
+    * items of a menu, the parts of a dialog. Never edited as text.
+    */
+   PIECES,
+
    /** A node the editor cannot model safely. Preserved read-only. */
    RAW;
 

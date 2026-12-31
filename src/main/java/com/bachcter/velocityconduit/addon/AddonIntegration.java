@@ -258,7 +258,8 @@ public final class AddonIntegration implements Integration {
 
          List<ActionTypeRegistry.Field> fields = new ArrayList<>();
          for (FieldDecl field : decl.fields()) {
-            fields.add(field.required() ? ActionTypeRegistry.Field.required(field.key(), field.help()) : ActionTypeRegistry.Field.optional(field.key(), field.help()));
+            // all of them are templates (actionHandler), so the page offers placeholders for them
+            fields.add((field.required() ? ActionTypeRegistry.Field.required(field.key(), field.help()) : ActionTypeRegistry.Field.optional(field.key(), field.help())).withPlaceholders());
          }
 
          java.util.Set<ActionTypeRegistry.Scope> scopes = decl.withoutPlayer()

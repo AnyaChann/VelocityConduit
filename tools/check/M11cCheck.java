@@ -33,14 +33,14 @@ public class M11cCheck {
    private static int passed;
    private static int failed;
 
-   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound, M41 animation before it. M43d added those from stop_sound on, and gave run_trigger to commands
+   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound, M41 animation before it. M43d added those from stop_sound on, M43f those from menu on, and gave run_trigger to commands
    // and the actions for a player ('to') to triggers that run for the proxy.
    private static final List<String> TRIGGER_TYPES = List.of(
       "message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command",
-      "stop_sound", "clear_chat", "clear_bossbar", "suggestions", "server_links", "set_cookie", "set_global", "log", "server_command", "plugin_message", "add_server", "remove_server", "choose", "random", "repeat", "for_each", "wait_for", "stop", "delay"
+      "stop_sound", "clear_chat", "clear_bossbar", "suggestions", "server_links", "set_cookie", "set_global", "log", "server_command", "plugin_message", "add_server", "remove_server", "choose", "random", "repeat", "for_each", "wait_for", "stop", "menu", "close_menu", "dialog", "sidebar", "clear_sidebar", "book", "delay"
    );
    private static final List<String> COMMAND_TYPES = TRIGGER_TYPES;
-   private static final List<String> PROXY_TYPES = TRIGGER_TYPES.stream().filter(type -> !type.equals("run_trigger") && !type.equals("run_random"))
+   private static final List<String> PROXY_TYPES = TRIGGER_TYPES.stream().filter(type -> !type.equals("run_trigger") && !type.equals("run_random") && !type.equals("menu") && !type.equals("dialog"))
       .flatMap(type -> type.equals("choose") ? java.util.stream.Stream.of("motd", type) : java.util.stream.Stream.of(type)).toList();
 
    /** The one test-only type registered for the proof. */
@@ -89,7 +89,7 @@ public class M11cCheck {
    private static void backwardsCompatible() throws Exception {
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers every built-in action and delay");
       check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.TRIGGER).equals(TRIGGER_TYPES), "a trigger offers the same");
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers all but those that start a trigger for the player, and motd (M43e)");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers all but those that start a trigger for the player or open a window for them, and motd (M43e)");
 
       // Representative YAML: several existing types plus a bare delay parse identically through the registry dispatch.
       Problems problems = parseSequence("""

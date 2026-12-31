@@ -154,7 +154,8 @@
           "kind": "string_list",
           "help": "the backend server to send the player to, or several, separated by commas",
           "formatted": false,
-          "suggest": "servers"
+          "suggest": "servers",
+          "placeholders": true
         },
         {
           "key": "pick",
@@ -200,7 +201,8 @@
           "required": true,
           "kind": "string",
           "help": "the command it stands for, without '/'; %parameters% pass the arguments on",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         }
       ],
       "capabilities": [],
@@ -239,7 +241,8 @@
           "kind": "string_list",
           "help": "only players on this server, or on one of several; without it, the whole network",
           "formatted": false,
-          "suggest": "servers"
+          "suggest": "servers",
+          "placeholders": true
         },
         {
           "key": "with_permission",
@@ -1115,7 +1118,8 @@
           "required": false,
           "kind": "string",
           "help": "the value to store, or the number to add (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "op",
@@ -1162,7 +1166,8 @@
           "kind": "string_list",
           "help": "the backend server to send the player to (placeholders allowed), or several, separated by commas",
           "formatted": false,
-          "suggest": "servers"
+          "suggest": "servers",
+          "placeholders": true
         },
         {
           "key": "pick",
@@ -1345,7 +1350,8 @@
           "required": true,
           "kind": "string",
           "help": "the address of the other server (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "port",
@@ -1430,7 +1436,8 @@
           "required": true,
           "kind": "string",
           "help": "console command text (no leading '/')",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         }
       ],
       "common": [
@@ -1455,7 +1462,8 @@
           "required": true,
           "kind": "string",
           "help": "command the player runs",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "runs-on",
@@ -1555,7 +1563,8 @@
           "required": true,
           "kind": "string_list",
           "help": "words the chat offers with Tab (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "op",
@@ -1633,7 +1642,8 @@
           "required": true,
           "kind": "string",
           "help": "the text to store (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         }
       ],
       "common": [
@@ -1665,7 +1675,8 @@
           "required": false,
           "kind": "string",
           "help": "the value to store, or the number to add (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "op",
@@ -1710,7 +1721,8 @@
           "required": true,
           "kind": "multiline_text",
           "help": "the line to write (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "file",
@@ -1741,7 +1753,8 @@
           "required": true,
           "kind": "string",
           "help": "console command text (no leading '/')",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "server",
@@ -1749,7 +1762,8 @@
           "kind": "string",
           "help": "the server that runs it (placeholders allowed); without it, the one the player is on",
           "formatted": false,
-          "suggest": "servers"
+          "suggest": "servers",
+          "placeholders": true
         }
       ],
       "common": [
@@ -1781,7 +1795,8 @@
           "required": true,
           "kind": "multiline_text",
           "help": "what is sent: each line is one text (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "server",
@@ -1789,7 +1804,8 @@
           "kind": "string",
           "help": "the server it goes to; somebody has to be there. Without it, the one the player is on",
           "formatted": false,
-          "suggest": "servers"
+          "suggest": "servers",
+          "placeholders": true
         },
         {
           "key": "format",
@@ -1830,14 +1846,16 @@
           "required": true,
           "kind": "string",
           "help": "the server's name on the proxy (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "address",
           "required": true,
           "kind": "string",
           "help": "its address and port, e.g. 10.0.0.5:25566",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         }
       ],
       "common": [
@@ -1861,7 +1879,8 @@
           "required": true,
           "kind": "string",
           "help": "the server's name on the proxy (placeholders allowed)",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         }
       ],
       "common": [
@@ -1940,7 +1959,8 @@
           "required": false,
           "kind": "number",
           "help": "how often: a number, or an argument that holds one; without it, for good",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "while",
@@ -2103,6 +2123,240 @@
       "example": "- type: stop"
     },
     {
+      "id": "menu",
+      "label": "Menu",
+      "description": "Opens a chest with items to click. Each item can have actions, and conditions that say who sees it.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "title",
+          "required": true,
+          "kind": "string",
+          "help": "the text at the top",
+          "formatted": true
+        },
+        {
+          "key": "rows",
+          "required": false,
+          "kind": "number",
+          "help": "how many rows of nine slots, 1 to 6 (default 3)",
+          "formatted": false
+        },
+        {
+          "key": "items",
+          "required": true,
+          "kind": "pieces",
+          "help": "each with slot, item, name, lines and actions; also amount, glint, head, if, click and close",
+          "formatted": false
+        },
+        {
+          "key": "refresh",
+          "required": false,
+          "kind": "string",
+          "help": "how often the values in it are read again, e.g. 5s, or never (default 1s)",
+          "formatted": false
+        },
+        {
+          "key": "if-busy",
+          "required": false,
+          "kind": "string",
+          "help": "when the server has a menu open there: replace (default) or skip",
+          "formatted": false,
+          "options": [
+            {
+              "value": "replace",
+              "label": "This one is shown"
+            },
+            {
+              "value": "skip",
+              "label": "The server's stays"
+            }
+          ]
+        },
+        {
+          "key": "wait",
+          "required": false,
+          "kind": "boolean",
+          "help": "the next action waits until the menu is closed (true or false; default false)",
+          "formatted": false
+        },
+        {
+          "key": "on_close",
+          "required": false,
+          "kind": "actions",
+          "help": "actions that run when the player closes it without a click",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: menu\n  title: \"<gold>Where to?\"\n  rows: 3\n  items:\n    - slot: 12\n      item: diamond_sword\n      name: \"<aqua>Survival\"\n      lines: \"<gray>%proxy_server_online:survival% online\"\n      actions:\n        - type: connect\n          server: survival"
+    },
+    {
+      "id": "close_menu",
+      "label": "Close the menu",
+      "description": "Closes the menu, dialog or book the player has open, also one of the server.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: close_menu"
+    },
+    {
+      "id": "dialog",
+      "label": "Dialog",
+      "description": "Opens a window with texts, fields to fill in and buttons (Minecraft 1.21.6 and newer; older games get the texts and buttons in chat).",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "title",
+          "required": true,
+          "kind": "string",
+          "help": "the text at the top",
+          "formatted": true
+        },
+        {
+          "key": "parts",
+          "required": true,
+          "kind": "pieces",
+          "help": "each one of text, field, switch, range, choice or button; a button has actions, which know what is in the fields",
+          "formatted": false
+        },
+        {
+          "key": "esc",
+          "required": false,
+          "kind": "boolean",
+          "help": "whether the Esc key closes it (true or false; default true)",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: dialog\n  title: \"<gold>Report a problem\"\n  parts:\n    - text: \"What happened on %server_name%?\"\n    - field: what\n      label: \"What is it?\"\n    - button: \"<green>Send\"\n      actions:\n        - type: message\n          message: \"<green>Thank you! We read: <white>%what%\""
+    },
+    {
+      "id": "sidebar",
+      "label": "Sidebar",
+      "description": "Shows lines at the right side of the player's screen. They stay when the player changes servers.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "title",
+          "required": true,
+          "kind": "string",
+          "help": "the text above the lines",
+          "formatted": true
+        },
+        {
+          "key": "lines",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "the lines, at most 15 (placeholders allowed: they stay up to date)",
+          "formatted": true
+        },
+        {
+          "key": "refresh",
+          "required": false,
+          "kind": "string",
+          "help": "how often the values in it are read again, e.g. 5s, or never (default 1s)",
+          "formatted": false
+        },
+        {
+          "key": "duration",
+          "required": false,
+          "kind": "string",
+          "help": "how long it stays, e.g. 30s (default: until clear_sidebar or the player leaves)",
+          "formatted": false
+        },
+        {
+          "key": "if-busy",
+          "required": false,
+          "kind": "string",
+          "help": "when the server shows a sidebar there: replace (default) or skip",
+          "formatted": false,
+          "options": [
+            {
+              "value": "replace",
+              "label": "This one is shown"
+            },
+            {
+              "value": "skip",
+              "label": "The server's stays"
+            }
+          ]
+        }
+      ],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: sidebar\n  title: \"<gold><bold>MY NETWORK\"\n  lines:\n    - \"\"\n    - \"<gray>You are on: <green>%server_name%\"\n    - \"<gray>Online: <aqua>%proxy_total_players%\"\n    - \"\"\n    - \"<gold>play.example.com\""
+    },
+    {
+      "id": "clear_sidebar",
+      "label": "Take the sidebar away",
+      "description": "Removes the sidebar of VelocityConduit. The one of the server comes back.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: clear_sidebar"
+    },
+    {
+      "id": "book",
+      "label": "Book",
+      "description": "Opens a book on the player's screen. Nobody gets it: it is only shown.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "text",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "what stands in it; a line with only --- begins a new page",
+          "formatted": true
+        }
+      ],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: book\n  text:\n    - \"<dark_blue><bold>Rules\"\n    - \"\"\n    - \"1. Be kind.\"\n    - \"---\"\n    - \"2. No cheating.\""
+    },
+    {
       "id": "motd",
       "label": "Entry in the server list",
       "description": "Says what a game shows for the network in its server list. Only in a trigger with 'on: server_list'; what you leave out stays as the proxy has it.",
@@ -2122,14 +2376,16 @@
           "required": false,
           "kind": "string",
           "help": "the number of players shown: a number, +5 for five more than there are, or hidden",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "max",
           "required": false,
           "kind": "string",
           "help": "the number behind it: a number, or +1 for one more than the players shown",
-          "formatted": false
+          "formatted": false,
+          "placeholders": true
         },
         {
           "key": "hover",
@@ -2669,6 +2925,56 @@
       "provides": [],
       "requires": "",
       "example": "fabric-hint:\n  on: brand_received\n  conditions:\n    - client_brand: fabric\n  actions:\n    - type: message\n      message: \"<gray>Fabric detected: %proxy_client_brand%\""
+    },
+    {
+      "id": "afk",
+      "label": "A player is away",
+      "description": "When a player has neither moved nor looked around for a time, nor clicked, written or typed a command. 'after' says for how long (5m unless it is set).",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "after",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "afk_for"
+      ],
+      "requires": "",
+      "example": "away:\n  on: afk\n  after: 10m\n  conditions:\n    - not:\n        - server: lobby\n  actions:\n    - type: message\n      message: \"<gray>You were away, so we took you to the lobby.\"\n    - type: connect\n      server: lobby"
+    },
+    {
+      "id": "back",
+      "label": "A player is back",
+      "description": "When a player who had been away does something again. 'after' says for how long they must have been away (5m unless it is set), %afk_for% how long it was.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "context": "player",
+      "settings": [
+        "after",
+        "once",
+        "max_times",
+        "cooldown",
+        "while-running",
+        "conditions",
+        "then",
+        "on_failure",
+        "on_error"
+      ],
+      "provides": [
+        "afk_for"
+      ],
+      "requires": "",
+      "example": "welcome-back:\n  on: back\n  after: 10m\n  actions:\n    - type: actionbar\n      message: \"<green>Welcome back! You were away for %afk_for%.\""
     },
     {
       "id": "plugin_message",
@@ -3592,6 +3898,59 @@
         "example": "conditions:\n  - online_with: network.staff"
       },
       {
+        "id": "afk",
+        "scope": "player",
+        "label": "has done nothing for",
+        "negLabel": "has not done nothing for",
+        "help": "for how long the player has done nothing at all: > 5m, < 1m (>= and <= too), or true for longer than 5m",
+        "kind": "text",
+        "default": "> 5m",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - afk: \"> 10m\""
+      },
+      {
+        "id": "world",
+        "scope": "player",
+        "label": "is in the world",
+        "negLabel": "is not in the world",
+        "help": "the world the player is in, as their server calls it: overworld, the_nether, the_end, or the name of another; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - world: the_nether"
+      },
+      {
+        "id": "game_mode",
+        "scope": "player",
+        "label": "plays in the mode",
+        "negLabel": "does not play in the mode",
+        "help": "how the player plays: survival, creative, adventure or spectator; one or a list",
+        "kind": "text_or_list",
+        "default": "",
+        "options": [
+          "survival",
+          "creative",
+          "adventure",
+          "spectator"
+        ],
+        "requires": "",
+        "example": "conditions:\n  - game_mode: [survival, adventure]"
+      },
+      {
+        "id": "health",
+        "scope": "player",
+        "label": "has a health",
+        "negLabel": "does not have a health",
+        "help": "the player's health, two for each heart, so 20 is full: < 6, >= 20 (> and <= too)",
+        "kind": "text",
+        "default": "< 6",
+        "options": [],
+        "requires": "",
+        "example": "conditions:\n  - health: \"< 6\""
+      },
+      {
         "id": "luckperms_group",
         "scope": "player",
         "label": "is in LuckPerms group",
@@ -3885,6 +4244,11 @@
         "id": "any",
         "label": "Any of these",
         "help": "At least one condition inside must be true."
+      },
+      {
+        "id": "one",
+        "label": "One of these",
+        "help": "Exactly one condition inside must be true, not more."
       },
       {
         "id": "not",
@@ -4828,6 +5192,20 @@
         "chat"
       ],
       "example": "message: \"You asked: %chat_message%\""
+    },
+    {
+      "id": "afk_for",
+      "token": "%afk_for%",
+      "group": "event",
+      "label": "How long they were away",
+      "sample": "12m",
+      "withoutPlayer": false,
+      "description": "how long the player has done nothing, or had done nothing before they came back, 12m or 1h 5m (afk, back)",
+      "events": [
+        "afk",
+        "back"
+      ],
+      "example": "message: \"You were away for %afk_for%\""
     },
     {
       "id": "plugin_data",

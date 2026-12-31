@@ -224,6 +224,9 @@ final class ShowRoutes {
          if (!step.values().isEmpty()) {
             row.put("values", step.values());
          }
+         if (!step.pieces().isEmpty()) {
+            row.put("pieces", step.pieces());
+         }
          steps.add(row);
       }
       out.put("steps", steps);
@@ -234,6 +237,9 @@ final class ShowRoutes {
          row.put("line", one.line());
          if (one.branches() > 0) {
             row.put("branches", one.branches());
+         }
+         if (one.pressed()) {
+            row.put("pressed", true);
          }
          leftOut.add(row);
       }

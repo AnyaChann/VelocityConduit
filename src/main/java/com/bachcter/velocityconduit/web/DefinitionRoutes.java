@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.web;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
 import com.bachcter.velocityconduit.editor.ActionLists;
 import com.bachcter.velocityconduit.editor.DefinitionEntry;
 import com.bachcter.velocityconduit.editor.DefinitionFileManager;
@@ -719,8 +720,31 @@ final class DefinitionRoutes {
 
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("draft", this.owner.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
-      out.put("actions", WebViews.actionList(list, this.owner.browser.registries().actions()));
+      Map<String, Object> main = WebViews.actionList(list, this.owner.browser.registries().actions());
+      out.put("actions", main);
+      if (kind == DraftTarget.Kind.TRIGGER && (slot == null || slot.isBlank())) {
+         out.put("handlers", this.handlers(actor, name, main));
+      }
+
       this.owner.send(exchange, 200, out, null);
+   }
+
+   /** M43f: the lists of a trigger that follow a failure. What a list may hold is said again only where it is not as in the first. */
+   private Map<String, Object> handlers(EditorActor actor, String name, Map<String, Object> main) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      for (ActionSlotRegistry.Slot slot : this.owner.browser.slotsOf(DraftTarget.Kind.TRIGGER)) {
+         if (!slot.required() && this.owner.browser.actionList(actor, DraftTarget.Kind.TRIGGER, name, slot.key()) instanceof EditorBrowser.ActionList list) {
+            Map<String, Object> own = WebViews.actionList(list, this.owner.browser.registries().actions());
+            for (String same : List.of("schemas", "typeInfo")) {
+               if (own.get(same).equals(main.get(same))) {
+                  own.remove(same);
+               }
+            }
+            out.put(slot.key(), own);
+         }
+      }
+
+      return out;
    }
 
    /** M43c: which part of a command it is about ({@code home}, {@code #2}); empty for the command itself. */
@@ -751,9 +775,8 @@ final class DefinitionRoutes {
          case "edit" -> this.owner.browser.editAction(
             actor, kind, name, part, slot, intField(body, "index"), WebServer.string(body.get("type")), fields(body.get("fields"))
          );
-         case "branch" -> this.owner.browser.changeBranch(actor, kind, name, part, slot, intField(body, "index"), new ActionLists.BranchChange(
-            String.valueOf(body.get("change")), body.get("branch") == null ? -1 : intField(body, "branch"), body.get("delta") == null ? 0 : intField(body, "delta"), fields(body.get("values"))
-         ));
+         case "clear" -> this.owner.browser.clearActions(actor, kind, name, part, slot);
+         case "branch" -> this.owner.browser.changeBranch(actor, kind, name, part, slot, intField(body, "index"), branchChange(body));
          case "replace" -> this.owner.browser.replaceActions(actor, kind, name, part, slot, intField(body, "index"), intField(body, "count"), entries(body.get("list")));
          default -> null;
       };
@@ -763,6 +786,44 @@ final class DefinitionRoutes {
       }
 
       this.sendMutation(exchange, actor, operation.validation(), operation.session().target().kind(), operation.session().target().name(), part, slot);
+   }
+
+   static final String LOOSE = "/api/actions/loose";
+
+   /**
+    * M43f: {@code POST /api/actions/loose} (body {@code kind}, {@code list} and what {@code /actions} takes): the actions of an
+    * item or a button in a creator that is still open. Without {@code op} they are only read. Nothing is saved.
+    */
+   void handleLooseActions(HttpExchange exchange, EditorActor actor) throws IOException {
+      Map<String, Object> body = this.owner.objectBody(exchange);
+      String op = WebServer.string(body.get("op")), slot = WebServer.string(body.get("slot")), type = WebServer.string(body.get("type"));
+      EditorBrowser.LooseChange change = switch (op == null ? "" : op) {
+         case "add" -> (registry, document, route, scope) -> ActionLists.add(registry, document, route, type, fields(body.get("fields")), scope);
+         case "copy" -> (registry, document, route, scope) -> ActionLists.duplicate(document, route, intField(body, "index"));
+         case "remove" -> (registry, document, route, scope) -> ActionLists.remove(document, route, intField(body, "index"));
+         case "move" -> (registry, document, route, scope) -> ActionLists.move(document, route, intField(body, "index"), intField(body, "delta"));
+         case "edit" -> (registry, document, route, scope) -> ActionLists.update(registry, document, route, intField(body, "index"), type, fields(body.get("fields")), scope);
+         case "branch" -> (registry, document, route, scope) -> ActionLists.branch(registry, document, route, intField(body, "index"), branchChange(body));
+         case "replace" -> (registry, document, route, scope) -> ActionLists.replace(registry, document, route, intField(body, "index"), intField(body, "count"), entries(body.get("list")), scope);
+         default -> null;
+      };
+      if (op != null && change == null) {
+         this.owner.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownActionOp", "op", op));
+         return;
+      }
+
+      DraftTarget.Kind kind = "commands".equals(WebServer.string(body.get("kind"))) ? DraftTarget.Kind.COMMAND : DraftTarget.Kind.TRIGGER;
+      EditorBrowser.Loose loose = this.owner.browser.looseActions(actor, kind, body.get("list"), slot, change);
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("list", loose.written());
+      out.put("actions", WebViews.actionList(loose.list(), this.owner.browser.registries().actions()));
+      this.owner.send(exchange, 200, out, null);
+   }
+
+   private static ActionLists.BranchChange branchChange(Map<String, Object> body) {
+      return new ActionLists.BranchChange(
+         String.valueOf(body.get("change")), body.get("branch") == null ? -1 : intField(body, "branch"), body.get("delta") == null ? 0 : intField(body, "delta"), fields(body.get("values"))
+      );
    }
 
    /** M13F F4.2/F4.3: the console_command step list or the subcommand list of a command. */

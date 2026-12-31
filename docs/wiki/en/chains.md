@@ -33,7 +33,7 @@ triggers:
 ## When a link does not carry a run
 
 - **The target is missing, disabled, discarded because of an error, or does not listen to `chain`:** the whole chain stops and the console says why. Loading warns about it already, and the editor's flow view marks the link.
-- **The target refuses because of a condition or its cooldown:** it is tried again `chain.retries` times, `chain.retry-delay` apart. When the retries run out, the chain stops.
+- **The target refuses because of a condition or its cooldown:** it is tried again `chain.retries` times, `chain.retry-delay` apart. When the retries run out, the chain stops. The console says so once after each load; the **Recent runs** tab has every time.
 - **The target has used up `once` or `max_times`:** the chain stops at once, without retries. Put `once` and `max_times` on the first trigger of a chain, not on one in the middle.
 
 ## Started by another plugin

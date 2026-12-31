@@ -370,13 +370,38 @@ async function run(id, port) {
     await picture("subcommand");
     await discard();
 
+    // ---- a field that holds no text for players: a command, with only its placeholders ----
+    await open("commands", "reload_all");
+    await press("#nested-steps .block-open");
+    field = "#step-command";
+    await page.waitForSelector(field);
+    await page.locator(field).fill("give  " + "diamond ".repeat(20));
+    await page.evaluate(function (ask) { var input = document.querySelector(ask); input.focus(); input.setSelectionRange(5, 5); }, field);
+    seen = await page.evaluate(function (ask) {
+      var input = document.querySelector(ask), button = input.nextElementSibling, a = input.getBoundingClientRect(), b = button.getBoundingClientRect(), style = getComputedStyle(input);
+      return { tools: document.querySelectorAll("#nested-steps .text-tool").length, room: b.left - (a.right - parseFloat(style.paddingRight)), inside: b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom, tab: button.tabIndex, tall: b.height };
+    }, field);
+    say(seen.tools === 1 && seen.room >= 0 && seen.inside && seen.tab === 0 && seen.tall >= 28, "a command has Insert at the end of its line, and the text keeps clear of it", seen);
+    await press(field + " + .text-tool");
+    await page.waitForSelector(".text-values button");
+    offered = await groups();
+    bad = await faults(".popover", true);
+    say(!bad.length && offered[about].indexOf("player_name") === 0 && !await page.locator(".text-signs").count(), "it offers the values and no signs of the game", [bad, offered]);
+    await picture("command");
+    await press('.text-values [data-value="player_name"]');
+    say(/^give %player_name% diamond /.test(await value()) && await page.evaluate(function (ask) { return document.activeElement === document.querySelector(ask); }, field), "what is chosen stands where the cursor was", await value());
+    await discard();
+
     // ---- an action of a trigger, and what it can say ----
     field = "#action-field-message";
     async function action(name, slot) {
       await open("triggers", name);
-      if (slot) await press("#action-slot-tab-" + slot);
       await page.waitForFunction(function () { var list = document.getElementById("action-editor"); return list && !list.inert && document.querySelector("#action-add > .act-plus"); });
-      await page.evaluate(function () { document.querySelector("#action-add > .act-plus").click(); var find = document.querySelector("#action-add .pick-input"); find.value = "message"; find.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#action-add .pick-item[data-id='" + "message" + "']").click(); });
+      await page.evaluate(function (slot) {
+        if (slot) showHandler("", slot); else document.querySelector("#action-add > .act-plus").click();
+        var host = document.getElementById("action-add" + (slot ? "-" + slot.replace("_", "-") : "")), find = host.querySelector(".pick-input");
+        find.value = "message"; find.dispatchEvent(new Event("input", { bubbles: true })); host.querySelector(".pick-item[data-id='message']").click();
+      }, slot);
       await page.waitForSelector(field);
       await page.locator(field).fill("Hi ");
       await mark("");

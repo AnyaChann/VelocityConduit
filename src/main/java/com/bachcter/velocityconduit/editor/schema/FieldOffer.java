@@ -10,8 +10,10 @@ import java.util.Map;
  * @param live    which of the proxy's own lists is offered ({@code servers}), or {@code recipients}; empty for none
  * @param options the choices, value to words, the one that applies when the field is absent first; empty for none
  * @param several the key of a list field: this one only means something once that list holds more than one; empty for always
+ * @param placeholders M43: whether placeholders in it are filled when it runs, so the page offers them for a field that is
+ *                no text players see, such as a command (one that is has them among its text tools)
  */
-public record FieldOffer(String live, Map<String, String> options, String several) {
+public record FieldOffer(String live, Map<String, String> options, String several, boolean placeholders) {
    public static final FieldOffer NONE = new FieldOffer("", Map.of(), "");
    public static final FieldOffer SERVERS = new FieldOffer("servers", Map.of(), "");
    /** Which of several servers comes first. */
@@ -25,6 +27,15 @@ public record FieldOffer(String live, Map<String, String> options, String severa
 
    /** M43d: what an action does with the value it names. */
    public static final FieldOffer SET_ADD_REMOVE = of("set", "Set", "add", "Add", "remove", "Remove");
+
+   public FieldOffer(String live, Map<String, String> options, String several) {
+      this(live, options, several, false);
+   }
+
+   /** The same offer for a field whose placeholders are filled when it runs. */
+   public FieldOffer withPlaceholders() {
+      return new FieldOffer(this.live, this.options, this.several, true);
+   }
 
    /** M43b: what happens when a command or trigger starts again before it is over. */
    public static final FieldOffer WHILE_RUNNING = of(
@@ -53,6 +64,9 @@ public record FieldOffer(String live, Map<String, String> options, String severa
       }
       if (!this.several.isEmpty()) {
          field.put("several", this.several);
+      }
+      if (this.placeholders) {
+         field.put("placeholders", true);
       }
    }
 }

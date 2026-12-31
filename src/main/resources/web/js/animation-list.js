@@ -6,7 +6,7 @@ function animWayName(id, going) { return t("registry.option." + (going ? "out" :
 function animLookName(id) { return t("registry.option.while." + id); }
 function animPlaceName(id) { return t("registry.option.show." + id); }
 function animSeenBy(v) { return v.to === "everyone" || v.to === "server" ? t("ui.animation.seenBy." + v.to) : ""; } // who sees it besides the player it runs for
-function animAlone() { return state.kind !== "commands" && !!((state.detail || {}).trigger || {}).proxyWide; } // the trigger runs for no player in particular
+function animAlone() { return !tree.local && state.kind !== "commands" && !!((state.detail || {}).trigger || {}).proxyWide; } // the trigger runs for no player in particular
 
 // ---- in words ------------------------------------------------------------------------------------------------------------
 function animLower(words) { return words.charAt(0).toLowerCase() + words.slice(1); }

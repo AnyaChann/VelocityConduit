@@ -235,6 +235,57 @@ permission `velocityconduit.server`.
 - A value typed by a player may not add words to it, as in `console_command`.
 - Commands for the same server that come at the same time go together, up to 1,000 in one ping; one is at most 16,000 bytes long.
 
+### On the player's screen: `menu`, `dialog`, `sidebar`, `book` (M43f)
+
+Shown by the proxy itself, on any server, with nothing installed there. The Wiki page *Menus, dialogs and sidebars* has examples of all of them.
+
+```yaml
+- type: menu
+  title: "Where to?"
+  rows: 3                       # 1 to 6; default 3
+  refresh: 1s                   # how often values are read again; or never
+  if-busy: replace              # when the server has a menu open: replace (default) or skip
+  wait: false                   # true: the next action waits until it is closed
+  items:
+    - slot: 12                  # 1 (top left) to 54, "10-17", "1, 3", a list, border or rest
+      item: copper_golem_statue, lightning_rod   # the first one the player's game knows
+      amount: 1                 # 1 to 99, or a value such as %proxy_total_players%
+      name: "<aqua>Survival"
+      lines: ["<gray>%proxy_server_online:survival% playing"]
+      glint: true
+      head: "%player_name%"     # a player's name, or the text of a skin
+      model: 7                  # for a resource pack
+      if: [{permission: network.vip}]
+      click: any                # any, left, right or shift
+      close: true               # whether a click closes the menu
+      actions: [{type: connect, server: survival}]    # %click% is left, right, shift or other
+  on_close: []                  # when the player closes it without a click
+```
+
+| `type` | Fields | |
+|---|---|---|
+| `menu` | above | Minecraft 1.8 and newer; needs a player who runs the list |
+| `close_menu` | | closes a menu, dialog or book, also one of the server |
+| `dialog` | `title`, `parts`, `esc` | Minecraft 1.21.6 and newer; older games get the texts and buttons in chat |
+| `sidebar` | `title`, `lines` (at most 15), `refresh`, `duration`, `if-busy` | stays over a change of server |
+| `clear_sidebar` | | the sidebar of the server comes back |
+| `book` | `text`; a line with only `---` begins a page | at most 100 pages; nobody gets an item |
+
+The parts of a dialog:
+
+| Part | Its other fields | `%name%` in the actions of a button |
+|---|---|---|
+| `text: "…"` | | |
+| `field: name` | `label`, `start`, `long` (256; at most 10,000), `lines` (at most 55) | what was written |
+| `switch: name` | `label`, `on` | `true` or `false` |
+| `range: name` | `label`, `from` (0), `to` (10), `step` (1), `start` | the number |
+| `choice: name` | `label`, `options` (a list of texts, or `value: text`), `start` | the value |
+| `button: "…"` | `tip`, `actions` | |
+
+- Which items and packets a version of the game has comes from a table in the jar. For a game newer than the table nothing is shown, and the console says so once.
+- The game is only read along for a player from the moment something is shown there. `sidebar`, `afk`, `back`, the conditions `afk`, `world`, `game_mode` and `health`, and `if-busy: skip` have to know from the start: a configuration that uses one of them reads along for everybody. Whoever may open Weditor is read along in any case, so that **Show me** can put back what the server shows there.
+- A sidebar or a menu can belong to the server behind or to another plugin on the proxy. Both are seen, also when that plugin has Velocity read these packets itself, as TAB's scoreboard and protocolize do.
+
 ### Animations: `animation` (M41)
 
 ```yaml
@@ -385,7 +436,7 @@ A list, with exactly one key per entry; a list used as a value means "any of the
 - `first_join: true|false`
 - `username: "^Admin_.*"`: regex matching the **entire** name, case-sensitive
 - `auth_method: [login, session]`: authentication method (case-insensitive)
-- `all: [...]`, `any: [...]`, `not: [...]`: combine conditions, nested up to 8 levels
+- `all: [...]`, `any: [...]`, `one: [...]`, `not: [...]`: combine conditions, nested up to 8 levels. `one` asks for exactly one of them, not more
 
 More of them: [time, chance, version, runs](#time-chance-client-version-run-count-conditions-m17f), `locale`, `client_brand`, `server_online` and `last_seen` (further below), [values, time played, address, days, the network](#conditions-of-m43e).
 
@@ -419,7 +470,7 @@ triggers:
 
 - The target trigger must still satisfy its own conditions and limits, evaluated against the original event; `from` / `to` only apply to real events. Variables such as `%trigger%`, `%first_join%`, etc. belong to the original event.
 - **If the target does not exist, is disabled, was discarded because of an error, or does not include `chain` in `on`**: the entire chain stops and a warning is written to the console (also warned about during load).
-- **If the target is rejected** because of a condition or cooldown: retry it `chain.retries` times, waiting `chain.retry-delay` between attempts; when retries are exhausted, the chain stops. If the target has already exhausted `once` / `max_times`, stop immediately without retrying. Therefore, place `once` / `max_times` on the root trigger or on the first trigger of a loop, not on a target in the middle of a chain.
+- **If the target is rejected** because of a condition or cooldown: retry it `chain.retries` times, waiting `chain.retry-delay` between attempts; when retries are exhausted, the chain stops. The console says so once after each load, because it may happen with every player; `/velocityconduit history` has every time. If the target has already exhausted `once` / `max_times`, stop immediately without retrying. Therefore, place `once` / `max_times` on the root trigger or on the first trigger of a loop, not on a target in the middle of a chain.
 - **Loops are allowed** (a trigger may call itself or create a cycle). When a trigger in the loop is fully rejected, the loop returns to the first trigger; when that first trigger refuses to run again (for example, because `max_times` is exhausted), the loop ends silently. A loop with nothing to stop it runs until `chain.max-runs`, or for good with `chain.max-runs: 0`; add a `delay` inside the loop if you want a slower pace.
 - Size limits, fixed in the plugin (not configurable), far above what a definition needs: 1,000 conditions and groups per `conditions` / `proxy_conditions` tree, 1,000 values per list-valued condition, 1,000 characters per condition value, 8 levels of condition nesting, 10,000 actions per action list, 1,000 steps per `to-run`, 3 MB per file. A definition over a limit is a load error that names the limit.
 - Limits in `config.yaml`, under `chain`: `max-depth` (1-1000, default 100; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (0-100000, default 100; `0` = no limit, see below), `retries` (0-100, default 3), `retry-delay` (100ms-1h, default 1s). A `config.yaml` written by a version before 1.11.1 keeps the values it has (8 and 32).
@@ -569,7 +620,7 @@ triggers:
 ```
 
 - `days`: `mon`..`sun`, full names (`monday`), `weekdays`, `weekend`, case-insensitive, and can be combined. `dates` (M43e): `12-25` every year, `2026-12-25` once, `15` or `last` every month, or a span with both ends, `12-24 - 12-26`; one or a list. With both, a day has to match both. Dates that are all over are a warning. `timezone` uses an IANA time zone name. An invalid name or invalid `at` format (`24:00`, `9:5`, `21:30:00`) is a **load-time error**.
-- **`proxy_conditions`** is optional on proxy-wide `schedule` and `interval` triggers and evaluates proxy-wide facts without a player context. `online_players` is an exact value or `min` / `max`; `time`, `date`, `chance`, `server_online`, `server_up`, `compare`, `global`, `online`, `online_with` and `hostname` work here too; nested `all`, `any`, and `not` groups are supported up to 8 levels. A failed proxy condition skips that occurrence; interval timers still advance and schedule occurrences are not backfilled.
+- **`proxy_conditions`** is optional on proxy-wide `schedule` and `interval` triggers and evaluates proxy-wide facts without a player context. `online_players` is an exact value or `min` / `max`; `time`, `date`, `chance`, `server_online`, `server_up`, `compare`, `global`, `online`, `online_with` and `hostname` work here too; nested `all`, `any`, `one`, and `not` groups are supported up to 8 levels. A failed proxy condition skips that occurrence; interval timers still advance and schedule occurrences are not backfilled.
 - There is no player here. An action that is for a player needs a [`to`](#for-whom-only-if-and-wait-to-if-wait-m43d) that names somebody (`everyone`, `server:lobby`, `permission:…`); without it, it is an error, and so are `run_trigger` and `then`. `%player_*%` and `%server_*%` placeholders are also errors, while `%proxy_total_players%`, `%proxy_server_count%`, `%proxy_server_online:<server>%` and `%trigger%` are allowed. The following are also errors: `conditions`, `once`, `max_times`, `cooldown`, `then`, and multiple `on` values. Proxy-wide triggers therefore do not use player-based limits.
 - `start` only applies to player-scoped `interval`; `every` only applies to `interval`; `at`, `days`, and `timezone` only apply to `schedule`. Putting them in the wrong place only produces a warning.
 - **`schedule`** runs when the clock **enters** a minute matching `at` (and `days` in the selected `timezone`); it checks every second, so it may be delayed by about one second, and a delayed tick that still occurs within the matching minute runs once. When the proxy was too busy to check during that minute, the trigger runs once as soon as it can, up to five minutes late (M40f). A trigger loaded during the matching minute **does not** run for that minute; a minute completely missed while the proxy was offline is not backfilled. During a daylight-saving transition that skips a local time, the trigger does not run that day; when the clock moves backward and repeats an hour, the trigger runs **only once**.
@@ -590,6 +641,7 @@ triggers:
 | `plugin_message` | A plugin on a backend server sent something | `channel`, `%plugin_data%`, `%plugin_data_1%` to `%plugin_data_5%` |
 | `server_started`, `server_down` | A server answers again; it did not answer twice in a row. Once for the whole proxy | `%server%` |
 | `server_list` | A game asks for the entry in the server list. Once for the whole proxy | `motd`, `%hostname%` |
+| `afk`, `back` | M43f: a player has done nothing for the time in `after` (default `5m`, at least `1s`), or does something again after it. Being moved by a server does not count as doing something | `after`, `%afk_for%` |
 
 ```yaml
 triggers:
@@ -631,6 +683,10 @@ conditions:
   - global: "event = open"             # a variable of the network; a name alone: it is set
   - online: [Alex, Steve]              # one of them is on the network
   - online_with: network.staff         # somebody with this permission is
+  - afk: "> 10m"                       # has done nothing for so long; true means 5m (M43f)
+  - world: nether                      # as the server calls it; one or several (M43f)
+  - game_mode: [creative, spectator]   # one or several (M43f)
+  - health: "< 6"                      # two for each heart, 20 is full (M43f)
 ```
 
 `compare`, `hostname`, `date`, `global`, `online` and `online_with` also work in `proxy_conditions`. Hidden players do not count for `online` and `online_with`. `%online_for%` and `%playtime%` show the two times.

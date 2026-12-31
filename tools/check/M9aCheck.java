@@ -233,6 +233,11 @@ public class M9aCheck {
    }
 
    private static void always() {
+      // M43: exactly one; two that hold settle it, one that nobody knows leaves it open
+      Object yes = Map.of("server", "lobby"), no = Map.of("server", "hub"), open = Map.of("username", "x");
+      DryRunContext there = ctx().server("lobby").build();
+      check(DryRunConditions.evaluate(List.of(Map.of("one", List.of(yes, no))), there) == PASS && DryRunConditions.evaluate(List.of(Map.of("one", List.of(no, no))), there) == FAIL, "'one' passes with exactly one");
+      check(DryRunConditions.evaluate(List.of(Map.of("one", List.of(yes, yes, open))), there) == FAIL && DryRunConditions.evaluate(List.of(Map.of("one", List.of(yes, open))), there) == UNKNOWN, "'one' with two of them fails whatever the third is, and with one and an unknown one it stays open");
       check(DryRunConditions.evaluate((Object)null, ctx().build()) == PASS, "null conditions always PASS");
       check(DryRunConditions.evaluate(List.of(), ctx().build()) == PASS, "empty conditions list always PASS");
    }

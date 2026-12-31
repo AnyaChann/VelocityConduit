@@ -1,0 +1,46 @@
+preset:
+  format: 1
+  name: Away from the keyboard
+  description: Who does nothing for a while goes to another server, and hears it when they come back.
+  inputs:
+    after:
+      type: duration
+      label: After how long?
+      default: 10m
+    server:
+      type: server
+      label: To which server?
+      default: lobby
+    permission:
+      type: permission
+      label: Who may stay?
+      help: Players with this permission are left alone.
+      default: network.afk
+    message:
+      type: text
+      label: What they read when they are back
+      default: "<gray>You were away for <white>%afk_for%</white>, so we brought you here."
+
+triggers:
+  away:
+    on: afk
+    after: ${after}
+    conditions:
+      - not:
+          - permission: ${permission}
+      - not:
+          - server: ${server}
+    actions:
+      - type: close_menu
+      - type: connect
+        server: ${server}
+  away-back:
+    on: back
+    after: ${after}
+    conditions:
+      - server: ${server}
+      - not:
+          - permission: ${permission}
+    actions:
+      - type: message
+        message: ${message}

@@ -165,6 +165,56 @@ triggers:
       stay: 4s
     enabled: false
   
+  # Conditions put together: all of a list have to be true, 'any' is enough with one of those in it, 'one' wants exactly one and
+  # 'not' none of it. Here: whoever is in one of the two teams, in the evening or while a captain is online. Staff with every
+  # permission would be in both teams, so 'one' leaves them out. In Weditor this is a circuit of gates under 'Only when'.
+  team-call:
+    on: join
+    cooldown: 1h
+    conditions:
+    - one:
+      - permission: team.red
+      - permission: team.blue
+    - any:
+      - time: 18:00-23:00
+      - online_with: team.captain
+    actions:
+    - type: message
+      message: <gold>Your team is gathering. <gray>Good that you are here!
+    enabled: false
+  
+  # Who has done nothing for ten minutes: their menu closes, big letters stay on their screen, and the others hear it. It
+  # counts as doing something to move, look around, click, write or type a command.
+  fell-asleep:
+    on: afk
+    after: 10m
+    actions:
+    - type: close_menu
+    - type: animation
+      show: title
+      text: <gray><bold>z Z z</bold>
+      in: words
+      while: wave
+      stay: 10m
+      wait: false
+    - type: message
+      to: server
+      message: <gray>%player_name% has fallen asleep.
+    enabled: false
+  
+  # And when they are back: %afk_for% is how long it was. Use the same time here as above.
+  woke-up:
+    on: back
+    after: 10m
+    actions:
+    - type: clear_title
+    - type: message
+      message: <gray>You were away for <white>%afk_for%</white>.
+    - type: message
+      to: server
+      message: <gray>%player_name% is awake again.
+    enabled: false
+  
   # Stops commands before they reach a server: only staff may see the list of plugins.
   hide-plugins:
     on: command

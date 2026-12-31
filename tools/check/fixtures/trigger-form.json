@@ -20,6 +20,8 @@
     "resource_pack",
     "locale_change",
     "brand_received",
+    "afk",
+    "back",
     "plugin_message",
     "server_registered",
     "server_unregistered",
@@ -69,6 +71,8 @@
     "resource_pack": "player",
     "locale_change": "player",
     "brand_received": "player",
+    "afk": "player",
+    "back": "player",
     "plugin_message": "player",
     "server_registered": "proxy",
     "server_unregistered": "proxy",
@@ -172,6 +176,14 @@
     ],
     "brand_received": [
       "event_source"
+    ],
+    "afk": [
+      "event_source",
+      "afk"
+    ],
+    "back": [
+      "event_source",
+      "afk"
     ],
     "plugin_message": [
       "event_source",
@@ -561,6 +573,55 @@
           "alone": true
         },
         {
+          "id": "afk",
+          "kind": "text",
+          "default": "> 5m",
+          "help": "for how long the player has done nothing at all: > 5m, < 1m (>= and <= too), or true for longer than 5m",
+          "options": [],
+          "label": "has done nothing for",
+          "negLabel": "has not done nothing for",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "world",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "the world the player is in, as their server calls it: overworld, the_nether, the_end, or the name of another; one or a list",
+          "options": [],
+          "label": "is in the world",
+          "negLabel": "is not in the world",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "game_mode",
+          "kind": "text_or_list",
+          "default": "",
+          "help": "how the player plays: survival, creative, adventure or spectator; one or a list",
+          "options": [
+            "survival",
+            "creative",
+            "adventure",
+            "spectator"
+          ],
+          "label": "plays in the mode",
+          "negLabel": "does not play in the mode",
+          "suggest": "",
+          "requires": ""
+        },
+        {
+          "id": "health",
+          "kind": "text",
+          "default": "< 6",
+          "help": "the player's health, two for each heart, so 20 is full: < 6, >= 20 (> and <= too)",
+          "options": [],
+          "label": "has a health",
+          "negLabel": "does not have a health",
+          "suggest": "",
+          "requires": ""
+        },
+        {
           "id": "luckperms_group",
           "kind": "text_or_list",
           "default": "",
@@ -654,6 +715,7 @@
       "groups": [
         "all",
         "any",
+        "one",
         "not"
       ],
       "groupInfo": {
@@ -665,6 +727,10 @@
           "help": "At least one condition inside must be true.",
           "label": "Any of these"
         },
+        "one": {
+          "help": "Exactly one condition inside must be true, not more.",
+          "label": "One of these"
+        },
         "not": {
           "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",
           "label": "Not all of these"
@@ -673,8 +739,8 @@
       "subject": "the player",
       "maxDepth": 8,
       "limits": {
-        "maxNodes": 1000,
         "maxTextLength": 1000,
+        "maxNodes": 1000,
         "maxValues": 1000
       }
     },
@@ -838,6 +904,7 @@
       "groups": [
         "all",
         "any",
+        "one",
         "not"
       ],
       "groupInfo": {
@@ -849,6 +916,10 @@
           "help": "At least one condition inside must be true.",
           "label": "Any of these"
         },
+        "one": {
+          "help": "Exactly one condition inside must be true, not more.",
+          "label": "One of these"
+        },
         "not": {
           "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",
           "label": "Not all of these"
@@ -857,8 +928,8 @@
       "subject": "",
       "maxDepth": 8,
       "limits": {
-        "maxNodes": 1000,
         "maxTextLength": 1000,
+        "maxNodes": 1000,
         "maxValues": 1000
       }
     }
@@ -1043,6 +1114,24 @@
       "note": "",
       "requires": "",
       "provides": ""
+    },
+    "afk": {
+      "label": "A player is away",
+      "description": "When a player has neither moved nor looked around for a time, nor clicked, written or typed a command. 'after' says for how long (5m unless it is set).",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "afk_for"
+    },
+    "back": {
+      "label": "A player is back",
+      "description": "When a player who had been away does something again. 'after' says for how long they must have been away (5m unless it is set), %afk_for% how long it was.",
+      "group": "While playing",
+      "source": "Velocity proxy",
+      "note": "",
+      "requires": "",
+      "provides": "afk_for"
     },
     "plugin_message": {
       "label": "A plugin on a server sends a message",
@@ -1390,6 +1479,20 @@
       "advanced": false,
       "required": true,
       "when": "capability:cookie",
+      "options": []
+    },
+    {
+      "key": "after",
+      "label": "Away after",
+      "kind": "text",
+      "placeholder": "5m",
+      "help": "How long the player does nothing at all before it counts as away, such as 90s or 10m. Empty: 5 minutes.",
+      "group": "Event details",
+      "placement": "event",
+      "groupHelp": "What the chosen event is about: the servers, commands, words or answers it is limited to.",
+      "advanced": false,
+      "required": false,
+      "when": "capability:afk",
       "options": []
     },
     {

@@ -111,6 +111,15 @@ public class M13F7Check {
          }
       }
 
+      // M43f: what a menu and a dialog are made of
+      if (type.id().equals("menu")) {
+         entry.put("items", List.of(Map.of("slot", 1, "item", "stone")));
+      }
+
+      if (type.id().equals("dialog")) {
+         entry.put("parts", List.of(Map.of("text", "hi")));
+      }
+
       // M43e: at least one of its fields, whichever
       if (type.id().equals("motd")) {
          entry.put("text", "hi");

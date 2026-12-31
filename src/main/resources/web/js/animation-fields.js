@@ -82,17 +82,18 @@ function animationFields(m) {
     return unit ? bare + unit[0] : text;
   }
   // How often: one more, one less, or typed.
-  function stepper(id, label, low, high, value, words, set) {
+  function stepper(id, label, low, high, value, words, set, free) { // free: a value such as %proxy_total_players% may stand there instead
+    function here() { return typeof value === "number" ? value : low; }
     var says = el("input", { type: "text", id: id, class: "anim-value", value: words(value), inputmode: "numeric", "aria-label": label, autocomplete: "off", spellcheck: "false" });
     function to(next) { value = Math.max(low, Math.min(high, next)); says.value = words(value); less.disabled = value <= low; more_.disabled = value >= high; set(value); }
-    var less = el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.animation.less") + ": " + label, disabled: value <= low, onclick: function () { to(value - 1); } }, [explorerActionIcon("minimize")]);
-    var more_ = el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.animation.more") + ": " + label, disabled: value >= high, onclick: function () { to(value + 1); } }, [explorerActionIcon("plus")]);
+    var less = el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.animation.less") + ": " + label, disabled: value <= low, onclick: function () { to(here() - 1); } }, [explorerActionIcon("minimize")]);
+    var more_ = el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.animation.more") + ": " + label, disabled: value >= high, onclick: function () { to(here() + 1); } }, [explorerActionIcon("plus")]);
     says.addEventListener("focus", function () { says.select(); });
     says.addEventListener("keydown", function (event) {
       if (event.key === "Enter") { event.preventDefault(); says.blur(); }
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); to(value + (event.key === "ArrowUp" ? 1 : -1)); }
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); to(here() + (event.key === "ArrowUp" ? 1 : -1)); }
     });
-    says.addEventListener("change", function () { var typed = parseInt(says.value.replace(/\D+/g, ""), 10); if (typed) to(typed); else says.value = words(value); });
+    says.addEventListener("change", function () { if (free && /%[^%\s]+%/.test(says.value)) { value = says.value.trim(); less.disabled = more_.disabled = false; set(value); return; } var typed = parseInt(says.value.replace(/\D+/g, ""), 10); if (typed) to(typed); else says.value = words(value); });
     return el("div", { class: "anim-row" }, [el("label", { for: id, text: label }), el("div", { class: "anim-stepper" }, [less, says, more_])]);
   }
   function swatch(colour, label, pick) {

@@ -1,7 +1,7 @@
 "use strict";
 
 // M40d: More options. The form of a definition shows what the definition uses. A part that is optional and empty waits under
-// one last stage, "More options", with a line that says when someone would want it; a press brings it out. Which parts are
+// one last stage, "More options": the same search as for an action, where each stands with a line that says when someone would want it; a press brings it out. Which parts are
 // optional comes from the server's field specs and action lists, never from a list in this file.
 //
 // A part is never put away while it holds something: a value in the draft, text that was typed and not saved, an error or
@@ -56,15 +56,7 @@ function optionalTriggerParts(trigger) {
     // what limits a run comes first, then how often it may happen
     if (here.kind === "condition-tree") settings.unshift(part); else settings.push(part);
   });
-  var lists = (Array.isArray(trigger.actionSlots) ? trigger.actionSlots : []).slice(1).filter(function (slot) { return !slot.required; }).map(function (slot) {
-    var tab = document.getElementById("action-slot-tab-" + slot.key);
-    var drawn = flowStore().actions[slot.key];
-    return tab && {
-      id: slot.key, name: tx(slot.label), why: partWhy(slot.key, slot.help), nodes: [tab],
-      used: (drawn ? drawn.length > 0 : holdsValue(triggerFieldValue(trigger, slot.key))) || currentActionSlot() === slot.key,
-      open: function () { tab.click(); }
-    };
-  }).filter(Boolean);
+  var lists = handlerParts();
   var stage = document.getElementById("stage-after");
   if (stage) {
     var following = specs.filter(function (spec) { return spec.placement === "after-actions"; });
@@ -77,6 +69,15 @@ function optionalTriggerParts(trigger) {
   return settings.concat(lists, after || []);
 }
 
+// The lists that follow a failure stand under the actions, as branches (parts.js)
+function handlerParts() {
+  var here = treeHere() && (state.kind !== "commands" || tree.parts);
+  return handlerSlots().filter(function (slot) { return state.kind !== "commands" || readsSlot(state.detail.form, slot); }).map(function (slot) {
+    var node = document.getElementById(handlerId("", slot.key));
+    return { id: slot.key, name: tx(slot.label), why: partWhy(slot.key, slot.help), nodes: node ? [node] : [], waiting: !here, used: !!node, open: function () { showHandler("", slot.key); } };
+  });
+}
+
 function optionalCommandParts(form) {
   var parts = [];
   (form.fields || []).forEach(function (spec) {
@@ -86,12 +87,9 @@ function optionalCommandParts(form) {
     parts.push({ id: spec.key, name: fieldLabel(spec), why: partWhy(spec.key, spec.help), nodes: [box, box.previousElementSibling], used: holdsValue(spec.value) || !!control.value,
       open: function () { var add = spec.kind === "CONDITION_TREE" && !holdsValue(spec.tree) && box.querySelector(".trigger-condition-actions .add-link"); if (add) add.click(); } });
   });
-  var here = treeHere() && tree.parts, slots = commandSlots().filter(function (slot) { return readsSlot(state.detail.form, slot); });
+  var here = treeHere() && tree.parts;
   if (!here || here.ways) parts.push({ id: "usages", name: t("ui.way.others"), why: partWhy("usages", ""), nodes: [], waiting: !here, used: !!here && partHasUsages(""), open: function () { addUsage(""); } });
-  slots.forEach(function (slot) {
-    var node = document.getElementById("way-" + slot.key.replace(/_/g, "-"));
-    parts.push({ id: slot.key, name: tx(slot.label), why: partWhy(slot.key, slot.help), nodes: node ? [node] : [], waiting: !here, used: !!node, open: function () { showHandler("", slot.key); } });
-  });
+  parts = parts.concat(handlerParts());
   var stage = document.getElementById("sub-fold");
   if (stage && here && !here.ways && !partChildren("").length) stage.hidden = true; // a command that only blocks another has nothing below it
   else if (stage) {
@@ -124,14 +122,31 @@ function arrangeParts() {
     part.nodes.forEach(function (node) { node.classList.toggle("in-more", hide); });
     if (hide && part.id) away.push(part);
   });
-  var tabs = document.getElementById("action-slot-tabs");
-  if (tabs) {
-    // One list of actions needs no tab to choose it by.
-    var alone = tabs.querySelectorAll(".slot-tab:not(.in-more)").length < 2;
-    tabs.classList.toggle("in-more", alone);
-    document.getElementById("action-slot-help").classList.toggle("in-more", alone);
-  }
+  drawPartAdds(shown.all);
   drawMoreStage(rail, away, shown.all);
+}
+
+// Where every part is to be seen, the groups of settings that hold nothing do not take a row each: they stand in one line, as words to press
+function drawPartAdds(all) {
+  var settings = document.querySelector("#trigger-settings > .trigger-settings-editor"), line = document.getElementById("part-adds"), empty = [];
+  if (!settings) return;
+  if (all) optionalParts(state.detail).forEach(function (part) {
+    var fold = part.nodes[0];
+    if (!fold || !fold.matches(".trigger-settings-advanced")) return;
+    var quiet = !shownParts().ids[part.id];
+    fold.classList.toggle("in-more", quiet);
+    if (quiet) empty.push(part);
+  });
+  var signature = I18N.locale + empty.map(function (part) { return part.id; }).join("|");
+  if (!empty.length) { if (line) line.remove(); return; }
+  if (line && line.getAttribute("data-parts") === signature) return;
+  var made = el("div", { id: "part-adds", class: "part-adds", "data-parts": signature }, empty.map(function (part) {
+    var add = wayAdd(part.name, function () { bringOut(part.id); });
+    add.id = "part-add-" + part.id;
+    add.title = part.why;
+    return add;
+  }));
+  if (line) line.replaceWith(made); else settings.appendChild(made);
 }
 
 function drawMoreStage(rail, away, all) {
@@ -143,28 +158,35 @@ function drawMoreStage(rail, away, all) {
     var made = stageEl("more", { id: "stage-more" });
     stage = made.root;
     stageSetOpen(stage, readChoice(MORE_OPEN_STORE));
-    made.head.addEventListener("click", function () { storeChoice(MORE_OPEN_STORE, !stage.classList.contains("is-collapsed")); });
+    made.head.appendChild(el("span", { class: "more-plus", "aria-hidden": "true" }));
+    made.head.addEventListener("click", function () {
+      var open = !stage.classList.contains("is-collapsed"), search = made.body.querySelector(".pick");
+      storeChoice(MORE_OPEN_STORE, open);
+      if (open && search) search.start();
+      drawBranches();
+    });
     rail.appendChild(stage);
   }
   if (stage.getAttribute("data-parts") === signature) return;
   stage.setAttribute("data-parts", signature);
   stageFill(stage, { detail: all ? t("ui.more.allShown") : away.map(function (part) { return part.name; }).join(" · ") });
-  var body = stageParts(stage).body, held = body.contains(document.activeElement) ? document.activeElement.id : "";
+  var parts = stageParts(stage), body = parts.body, inSearch = body.contains(document.activeElement) && document.activeElement.classList.contains("pick-input"), held = body.contains(document.activeElement) ? document.activeElement.id : "";
   body.textContent = "";
-  if (away.length) body.appendChild(el("ul", { class: "more-parts" }, away.map(function (part) {
-    return el("li", null, [el("button", { type: "button", class: "more-part", id: "more-part-" + part.id, onclick: function () { bringOut(part.id); } }, [
-      el("span", { class: "more-part-text" }, [el("span", { class: "more-part-name", text: part.name }), el("span", { class: "more-part-why", text: part.why })]),
-      el("span", { class: "more-part-add" }, [explorerActionIcon("plus"), el("span", { text: t("ui.more.add") })])
-    ])]);
-  })));
+  if (away.length) body.appendChild(pickSearch({
+    label: t("ui.pick.option"), groups: [], drawn: drawBranches,
+    items: away.map(function (part) { return { id: part.id, icon: optionIcon(part.id), name: part.name, say: part.why, find: part.id.replace(/[-_]/g, " ") }; }),
+    pick: function (item) { bringOut(item.id); },
+    close: function () { stageSetOpen(stage, false); storeChoice(MORE_OPEN_STORE, false); parts.head.focus({ preventScroll: true }); drawBranches(); }
+  }));
   body.appendChild(el("div", { class: "more-all" }, [el("button", {
     type: "button", role: "switch", id: "more-all", class: "switch" + (all ? " on" : ""), "aria-checked": String(all), onclick: function () {
       storeChoice(ALL_PARTS_STORE, !all);
       shownParts().all = !all;
+      if (tree.alist) drawTree(); // the words under the actions
       renderFlow();
     }
   }, [el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })]), el("span", { class: "switch-label", text: t("ui.more.all") })])]));
-  var again = held && document.getElementById(held);
+  var again = inSearch ? body.querySelector(".pick-input") : held && document.getElementById(held);
   if (again) again.focus({ preventScroll: true });
 }
 
@@ -179,8 +201,7 @@ function bringOut(id) {
   renderFlow();
   var place = part.nodes[0];
   if (!place) return; // it is drawn by now, with the focus in it
-  // a list of actions is brought out by its tab, which is what says where the page is now
-  var control = place.matches("button") ? place : Array.prototype.filter.call(place.querySelectorAll("input, textarea, button:not(.stage-head), summary"), function (one) {
+  var control = Array.prototype.filter.call(place.querySelectorAll("input, textarea, button:not(.stage-head), summary"), function (one) {
     return !one.disabled && !(one.matches("summary") && one.parentNode === place) && one.getClientRects().length > 0;
   })[0];
   place.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
@@ -196,9 +217,4 @@ function bringOutPartOf(node) {
     if (part.nodes.indexOf(away) >= 0) shownParts().ids[part.id] = true;
   });
   renderFlow();
-}
-
-function partIsAway(slotKey) {
-  var tab = document.getElementById("action-slot-tab-" + slotKey);
-  return !!tab && tab.classList.contains("in-more");
 }

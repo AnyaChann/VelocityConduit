@@ -273,41 +273,32 @@
   #definition-show .btn-label { display: none; }
   #definition-show { width: 36px; min-height: 36px; padding: 0; justify-content: center; }
 }
-.stage-more > .stage-card { border-style: dashed; }
+/* the last stop: the ring with the plus, and the search for what a definition can also have */
 .stage-more > .stage-card > .stage-head { flex-wrap: nowrap; }
-.stage-more .stage-title { display: none; }
+.stage-more :is(.stage-title, .stage-chevron) { display: none; }
 .stage-more .stage-detail { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage-more:not(.is-collapsed) .stage-detail { display: none; }
-.stage-more > .stage-card > .stage-body { padding: 0; }
-.more-parts { margin: 0; padding: 0; list-style: none; }
-.more-part {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 60px;
-  padding: 10px 16px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+.stage-more .pick-items { max-height: none; }
+.more-plus {
+  position: absolute;
+  left: calc(var(--lane-ring, -5px) - var(--gutter));
+  top: calc(50% - var(--ring) / 2);
+  box-sizing: border-box;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  color: var(--accent-fg);
+  background-image: linear-gradient(var(--plus-ink), var(--plus-ink)), linear-gradient(var(--plus-ink), var(--plus-ink));
+  background-position: center;
+  background-size: var(--plus) var(--wire-w), var(--wire-w) var(--plus);
+  background-repeat: no-repeat;
 }
-.more-part:hover { background: var(--panel-3); }
-.more-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.more-part-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.more-part-name { font-size: 13.5px; font-weight: 600; line-height: 20px; }
-.more-part-why { color: var(--muted); font-size: 13px; line-height: 19px; }
-.more-part-add { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--accent-fg); font-size: 13px; font-weight: 600; }
-.more-part-add svg { width: var(--icon); height: var(--icon); }
-.more-all { padding: 12px 16px; }
-@media (max-width: 640px) {
-  .more-part { gap: 12px; }
-  .more-part, .more-all { padding-left: 12px; } /* in line with the card's title */
-}
+.stage-more > .stage-card > .stage-head:hover > .more-plus { border: var(--wire-w) solid var(--accent); }
+.stage-more:not(.is-collapsed) > .stage-card > .stage-head > .more-plus { border: 0; background-color: var(--accent); --plus-ink: var(--on-accent); }
+.stage-more:not(:has(.pick)) .more-plus { display: none; } /* nothing is left to add */
+.stage-more:not(:has(.pick)) .stage-chevron { display: block; }
+.more-all { padding-top: 6px; }
+.pick + .more-all { padding-top: 8px; }
 
 /* M40d: a definition as YAML (in place of its form, and the result of a preset) */
 .yaml-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }

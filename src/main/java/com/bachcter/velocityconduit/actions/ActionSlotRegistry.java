@@ -42,6 +42,8 @@ public final class ActionSlotRegistry {
       new CommandParameter("stopped_server", "string"),
       // M33b
       new CommandParameter("luckperms_changed_group", "string"),
+      // M43f
+      new CommandParameter("afk_for", "string"),
       // M43e
       new CommandParameter("cookie_value", "string"), new CommandParameter("command_result", "string"), new CommandParameter("chat_message", "string"),
       new CommandParameter("plugin_data", "string"), new CommandParameter("plugin_data_1", "string"), new CommandParameter("plugin_data_2", "string"),

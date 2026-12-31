@@ -65,7 +65,7 @@ public final class DryRunConditions {
       return and(parts);
    }
 
-   /** Evaluates one condition node (a leaf or an {@code all}/{@code any}/{@code not} group). */
+   /** Evaluates one condition node (a leaf or an {@code all}/{@code any}/{@code one}/{@code not} group). */
    static FlowPreview.Result evaluateNode(ConditionTree node, DryRunContext context) {
       return evaluateNode(node, context, ConditionRegistry.builtIn());
    }
@@ -80,6 +80,7 @@ public final class DryRunConditions {
          return switch (group.op()) {
             case "all" -> and(parts);
             case "any" -> or(parts);
+            case "one" -> one(parts);
             case "not" -> not(and(parts));
             default -> FlowPreview.Result.NOT_SIMULATED;
          };
@@ -204,6 +205,19 @@ public final class DryRunConditions {
       }
 
       return unknown ? FlowPreview.Result.UNKNOWN : FlowPreview.Result.FAIL;
+   }
+
+   /** Exactly one: a second one that holds settles it, whatever the others would say. */
+   static FlowPreview.Result one(List<FlowPreview.Result> parts) {
+      if (parts.stream().filter(part -> part == FlowPreview.Result.PASS).count() > 1) {
+         return FlowPreview.Result.FAIL;
+      }
+
+      if (parts.contains(FlowPreview.Result.NOT_SIMULATED)) {
+         return FlowPreview.Result.NOT_SIMULATED;
+      }
+
+      return parts.contains(FlowPreview.Result.UNKNOWN) ? FlowPreview.Result.UNKNOWN : or(parts);
    }
 
    static FlowPreview.Result not(FlowPreview.Result result) {

@@ -49,7 +49,6 @@ public final class M38aDefaultsCheck {
 
    /** What the default files, the presets and the Wiki's worked examples do not show, and why. New vocabulary goes into one of them, or here. */
    private static final Map<String, String> NOT_SHOWN = new TreeMap<>(Map.ofEntries(
-      Map.entry("action player_command", "the alias type does the same for a command, and it depends on the backend's commands"),
       Map.entry("event brand_received", "for finding out about clients; there is nothing to show the player"),
       Map.entry("event locale_change", "for servers with their own translations"),
       Map.entry("event proxy_reload", "fires on Velocity's own reload, which few networks use"),
@@ -57,7 +56,8 @@ public final class M38aDefaultsCheck {
    ));
 
    /** Command types and actions that only the player who sets them off notices. */
-   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "list", "set_var", "delay", "message", "title", "actionbar", "bossbar", "sound", "animation", "repeat", "random");
+   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "list", "set_var", "delay", "message", "title", "actionbar", "bossbar", "sound", "animation", "repeat", "random",
+      "menu", "close_menu", "dialog", "sidebar", "clear_sidebar", "book", "player_command");
 
    private static final Set<String> USED = new TreeSet<>();
 
@@ -68,15 +68,24 @@ public final class M38aDefaultsCheck {
       Set<String> triggerNames = names(triggers);
 
       System.out.println("-- the default files");
-      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate")) && triggerNames.size() == 12, "a new server has ten commands and twelve triggers to look at " + commandNames + " " + triggerNames);
-      check(enabled(commands).size() == 8 && !enabled(commands).contains("celebrate") && !enabled(commands).contains("callstaff") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the ones that reach others and the triggers are not " + enabled(commands) + " " + enabled(triggers));
+      check(commandNames.equals(Set.of("menu", "handbook", "feedback", "panel", "showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate")) && triggerNames.size() == 15, "a new server has fourteen commands and fifteen triggers to look at " + commandNames + " " + triggerNames);
+      check(enabled(commands).size() == 12 && !enabled(commands).contains("celebrate") && !enabled(commands).contains("callstaff") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the ones that reach others and the triggers are not " + enabled(commands) + " " + enabled(triggers));
       List<String> reaching = new ArrayList<>();
       for (String name : enabled(commands)) {
          Map<String, Object> body = plain(commands.getSection(name));
          Set<String> inside = new TreeSet<>();
          collect(body, "type", inside);
+         Set<String> runs = new TreeSet<>(), where = new TreeSet<>();
+         if (inside.contains("player_command")) { // only those of this file, on the proxy: what a menu opens
+            collect(body, "command", runs);
+            collect(body, "runs-on", where);
+            runs.removeIf(run -> run.startsWith("/") || commandNames.contains(run));
+            runs.forEach(run -> inside.add("runs " + run));
+            where.stream().filter(place -> !place.equals("velocity")).forEach(inside::add);
+         }
          inside.removeAll(SELF_ONLY);
          collect(body, "to", inside); // an animation is for the player alone unless it says something else
+         inside.removeIf(end -> end.matches("\\d+")); // the end of a range
          if (!inside.isEmpty()) reaching.add(name + " " + inside);
       }
       check(reaching.isEmpty(), "nothing that is switched on can reach another player, run a command or change anything " + reaching);

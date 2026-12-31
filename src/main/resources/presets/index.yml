@@ -4,6 +4,9 @@ commands:
   - lobby
   - link
   - rules
+  - server-menu
+  - guide-book
+  - report-form
   - staff-alert
   - headline
   - big-countdown
@@ -24,6 +27,7 @@ welcome:
   - after-login
   - journey
 daily:
+  - network-sidebar
   - join-leave
   - switch-notice
   - server-reminder
@@ -33,6 +37,7 @@ daily:
   - player-count
   - chat-answer
   - milestone
+  - away
 upkeep:
   - restart
   - server-stops

@@ -58,7 +58,7 @@ public final class ConditionLimits {
 
          Object value = map.values().iterator().next();
          String key = String.valueOf(map.keySet().iterator().next()).trim().toLowerCase(java.util.Locale.ROOT);
-         if (key.equals("all") || key.equals("any") || key.equals("not")) {
+         if (key.equals("all") || key.equals("any") || key.equals("one") || key.equals("not")) {
             if (depth < WALK_DEPTH) {
                Text inner = walk(value, nodes, depth + 1);
                if (inner != null) {

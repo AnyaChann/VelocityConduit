@@ -684,7 +684,7 @@ module.exports = function (mock) {
     function look(value, key) {
       if (Array.isArray(value)) value.forEach(function (item) { look(item, key); });
       else if (isMap(value)) Object.keys(value).forEach(function (name) {
-        if (["conditions", "proxy_conditions", "any", "all", "not"].indexOf(key) >= 0) byId(mock.catalogue.conditions.leaves, normalise(name)).forEach(add);
+        if (["conditions", "proxy_conditions", "any", "one", "all", "not"].indexOf(key) >= 0) byId(mock.catalogue.conditions.leaves, normalise(name)).forEach(add);
         look(value[name], name);
       });
       else if (typeof value === "string") {

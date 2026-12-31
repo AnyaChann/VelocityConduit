@@ -1,0 +1,42 @@
+preset:
+  format: 1
+  name: Report form
+  description: Players fill in a form with /report. Staff who are online read it at once, and it is written to a file.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    title:
+      type: text
+      label: At the top of the form
+      default: "<gold>What is wrong?"
+    thanks:
+      type: text
+      label: What the player reads then
+      default: "<green>Thank you. Our staff will look at it."
+
+commands:
+  report:
+    command: /report
+    cooldown: 1m
+    actions:
+      - type: dialog
+        title: ${title}
+        parts:
+          - field: who
+            label: Who is it about?
+          - field: reason
+            label: What happened?
+            lines: 4
+          - button: <green>Send
+            actions:
+              - type: message
+                to: permission:${permission}
+                message: "<yellow>%player_name% on %server_name% reports <white>%who%</white>: <white>%reason%"
+              - type: log
+                file: reports
+                message: "%player_name% on %server_name% reports %who%: %reason%"
+              - type: message
+                message: ${thanks}
+          - button: <gray>Cancel

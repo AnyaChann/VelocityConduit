@@ -2,7 +2,7 @@
 
 **Status:** Approved on 2026-12-29, with all recommendations of section 10; `webhook` comes later. M43a is done: the load is
 measured, everything that was uncertain has been tried, and the look of the branches was chosen on 2026-12-30. M43b to M43d
-went out with 1.14.0 and M43e with 1.15.0 (both 2027-01-01); M43f is next.
+went out with 1.14.0, M43e with 1.15.0, M43f and M43g with 1.16.0, all on 2027-01-01.
 **Milestone:** M43.
 **Audience:** Project owner, contributors.
 **Primary outcome:** Whatever a proxy can do for a player, a command or a trigger can do, without code. It stays easy to
@@ -373,15 +373,45 @@ commands:
                 server: survival
 ```
 
-- **Tried so far** with games from 1.21.4 to 26.1 (section 2). The older ones, `world` and `game_mode` come with M43f.
+- **Tried** with games from 1.8.8 to 26.1, on Velocity 3.4, 3.5 and 4.4, and beside a menu, a sidebar and a move of a server of
+  its own.
 - **One table for each version of the game,** made and checked by a script. In a version it does not know, these actions do
   nothing and say so in the console and in the run history; all else goes on.
-- **It costs nothing where it is not used.** The plugin reads along only while a loaded definition needs it.
+- **It costs nothing where it is not used.** The plugin reads along only while a loaded definition needs it, and for those who
+  may open Weditor, so that *Show me* can put back what the server shows. Where it does, a packet takes about 15 ns longer: with
+  1,000 players some hundredth of one processor core.
 - **Velocity's inside is touched in one place.** What is needed there is looked for at the start; if it is not there, these
   actions are off, with the reason.
-- **It gives way.** The server behind may have a sidebar or a menu of its own; `if-busy` decides, as for animations. When a menu
-  is closed, the player's own items are shown again as the server behind last said.
+- **It gives way.** The server behind, or another plugin on the proxy such as TAB, may have a sidebar or a menu of its own;
+  `if-busy` decides, as for animations. When a menu is closed, the player's own items are shown again as the server behind last
+  said, and when a sidebar goes, the other one comes back.
 - **Written by ourselves**, without a library: the plugin stays small and under its own licence.
+
+**In Weditor, also 2026-12-31:** what starts a trigger, a condition and the type of a command are chosen with the search that actions
+have (`web/js/pick.js`, `web/js/pick-lists.js`), and the line under a search that is opened runs to its cross. **More options** opens the same search, on the page's own line. Every
+field lost its frame: a line under it, which lights up from the left when the field is used, red or yellow when something is wrong,
+dashed while it is not saved. A field that is no text players see but whose placeholders are filled when it runs (a command, a value
+to store, a server's name) has **Insert** at the end of its line; the server says which (`FieldOffer.placeholders`,
+`Field.withPlaceholders()`), and `M17ReferenceCheck` finds one that was forgotten.
+
+**Only when** is a circuit (`web/js/gates.js`) on the line of the page (`through` in `tree-wire.js`). Every condition is a block that the
+line goes into at the left and comes out of at the right. A ring stands where it goes in. A condition that is turned round has the sign of
+a NOT there, a small triangle with a circle, inside its block and before its words, which say no themselves; a gate has it under its tip.
+From there it goes down into the gate of the list, and what comes out runs back under the list to the lamp, where the conditions stand in
+words; the try hangs below it as a small branch. The last condition goes down nearest to the words and those above it further to the
+right, so no line crosses another, however deep the groups go. A try lights what holds (`held` in the answer of `/api/conditions/test`, by
+the place of a condition), and where it says no, the line is dark from there. It is the same on a phone, where a branch has conditions,
+and in the creator of a menu. Three versions before it did not last: with the gates at the left on the line one had to search for them,
+with the line under each condition it seemed to pass below it instead of through it, and a NOT as a plate with its name in it was plain
+to read but ugly.
+
+**The gates** are AND (`all`), OR (`any`) and, new, XOR (`one`: exactly one, also of three or more). "+ not" beside a condition or
+a gate turns that round, the last gate too, which makes NAND, NOR and XNOR; "− not" in the same place takes it away. An arrow in the gate shows that it can be chosen, and its menu says in words what each
+does. `one` is new in the file as well; `any`, `all` and `not` are as before.
+
+**On failure** and **On error** of a trigger are no tabs any more: they hang from the line under the actions, as they do at a command
+(`GET .../actions` answers with all three lists, `op: clear` takes one away). Where somebody wants to see every part, settings and lists
+that hold nothing stand in one line as words to press.
 
 ## 8. In Weditor and in chat
 

@@ -54,7 +54,8 @@ public final class ActionNames {
       }
 
       if (action instanceof SetGlobalAction || action instanceof StopSoundAction || action instanceof ClearChatAction || action instanceof ClearBossbarAction
-         || action instanceof PluginMessageAction || action instanceof ServerLinksAction || action instanceof SetCookieAction || action instanceof ServerCommandAction) {
+         || action instanceof PluginMessageAction || action instanceof ServerLinksAction || action instanceof SetCookieAction || action instanceof ServerCommandAction
+         || action instanceof CloseMenuAction || action instanceof ClearSidebarAction) {
          String words = action.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
          return words.substring(0, words.length() - "_action".length());
       }

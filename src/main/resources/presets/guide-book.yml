@@ -1,0 +1,42 @@
+preset:
+  format: 1
+  name: Guide book
+  description: A book that opens by itself for new players, and for everybody with /guide.
+  inputs:
+    network:
+      type: text
+      label: Name of your network
+      default: My Network
+    first:
+      type: text
+      label: First page
+      default: Everything begins in the lobby.<br><br>Type /servers to look around.
+    second:
+      type: text
+      label: Second page
+      default: 1. Be kind.<br>2. No griefing.<br>3. Have fun.
+
+commands:
+  guide:
+    command: /guide
+    actions:
+      - type: book
+        text:
+          - <dark_blue><bold>${network}</bold></dark_blue>
+          - ""
+          - ${first}
+          - "---"
+          - ${second}
+
+triggers:
+  guide-for-new:
+    on: first_join
+    actions:
+      - delay: 2s
+      - type: book
+        text:
+          - <dark_blue><bold>${network}</bold></dark_blue>
+          - ""
+          - ${first}
+          - "---"
+          - ${second}

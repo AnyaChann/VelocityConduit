@@ -67,7 +67,9 @@ public final class TriggerEventRegistry {
       /** M43e: a player's cookie; 'cookie' applies. */
       COOKIE,
       /** M43e: an entry of a game's server list; only the action 'motd' does something. */
-      SERVER_LIST
+      SERVER_LIST,
+      /** M43f: a player who is away from the keyboard; 'after' applies. */
+      AFK
    }
 
    /**
@@ -366,6 +368,12 @@ public final class TriggerEventRegistry {
          this.add(Event.of("brand_received", TriggerType.BRAND_RECEIVED, player, Capability.EVENT_SOURCE)
             .shown("A player's client says what it is", "When the player's client reports its brand (vanilla, fabric, forge …), usually just after the join. Use it with the client_brand condition, which may still be empty at join.", playing)
             .withExample("fabric-hint:\n  on: brand_received\n  conditions:\n    - client_brand: fabric\n  actions:\n    - type: message\n      message: \"<gray>Fabric detected: %proxy_client_brand%\""));
+         this.add(Event.of("afk", TriggerType.AFK, player, Capability.AFK, Capability.EVENT_SOURCE)
+            .shown("A player is away", "When a player has neither moved nor looked around for a time, nor clicked, written or typed a command. 'after' says for how long (5m unless it is set).", playing)
+            .withExample("away:\n  on: afk\n  after: 10m\n  conditions:\n    - not:\n        - server: lobby\n  actions:\n    - type: message\n      message: \"<gray>You were away, so we took you to the lobby.\"\n    - type: connect\n      server: lobby").providing("afk_for"));
+         this.add(Event.of("back", TriggerType.BACK, player, Capability.AFK, Capability.EVENT_SOURCE)
+            .shown("A player is back", "When a player who had been away does something again. 'after' says for how long they must have been away (5m unless it is set), %afk_for% how long it was.", playing)
+            .withExample("welcome-back:\n  on: back\n  after: 10m\n  actions:\n    - type: actionbar\n      message: \"<green>Welcome back! You were away for %afk_for%.\"").providing("afk_for"));
          this.add(Event.of("plugin_message", TriggerType.PLUGIN_MESSAGE, player, Capability.PLUGIN_MESSAGE, Capability.EVENT_SOURCE)
             .shown("A plugin on a server sends a message", "When a plugin on a server behind the proxy sends something on the channel named in 'channel', through one of its players. %plugin_data% is all of it as text, %plugin_data_1% to %plugin_data_5% are the first texts in it. What a player's own game sends does not count.", playing)
             .withExample("arena-won:\n  on: plugin_message\n  channel: \"myplugin:events\"\n  conditions:\n    - compare: \"%plugin_data_1% = arena_won\"\n  actions:\n    - type: broadcast\n      message: \"<gold>%player_name% has won on %plugin_data_2%!\"").providing("plugin_data", "plugin_data_1", "plugin_data_2", "plugin_data_3", "plugin_data_4", "plugin_data_5"));

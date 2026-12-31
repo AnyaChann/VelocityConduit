@@ -68,6 +68,7 @@ async function run(id, port) {
   page.on("console", function (m) { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) errors.push(m.text()); });
   function say(ok, name, extra) { check(ok, id + ": " + name, extra === undefined ? "" : typeof extra === "string" ? extra : JSON.stringify(extra).slice(0, 700)); }
   async function picture(name) { if (pictures) await page.screenshot({ path: path.join(pictures, id + "-" + String(++step).padStart(2, "0") + "-" + name.replace(/[^a-z0-9]+/gi, "-") + ".png") }); }
+  function limits() { return page.evaluate(function () { var fold = document.getElementById("trigger-field-cooldown").closest("details"); bringOutPartOf(fold); fold.open = true; }); }
   async function press(selector) { if (how.touch) await page.tap(selector); else await page.click(selector); }
 
   // The open list: what it says and holds, and where it is.
@@ -101,6 +102,14 @@ async function run(id, port) {
     });
   }
   async function gone() { await page.waitForSelector(".select-menu.is-search", { state: "detached", timeout: 3000 }); }
+  // the search for a condition: what it offers, null when none is open
+  function found(host) {
+    return page.evaluate(function (host) {
+      var node = document.querySelector((host || "#trigger-field-conditions") + " .pick"), rows = node ? Array.from(node.querySelectorAll(".pick-item")) : [];
+      return node && { ids: rows.map(function (row) { return row.dataset.id; }), names: rows.map(function (row) { return row.querySelector(".pick-name").textContent; }), on: rows.filter(function (row) { return row.classList.contains("is-on"); }).length, typed: node.querySelector("input").value, focus: document.activeElement === node.querySelector("input") };
+    }, host);
+  }
+  async function shut(host) { await page.waitForSelector((host || "#trigger-field-conditions") + " .pick", { state: "detached", timeout: 3000 }); }
   function value(selector) { return page.evaluate(function (s) { return document.querySelector(s).value; }, selector); }
   function focused() { return page.evaluate(function () { return document.activeElement.id || document.activeElement.className || document.activeElement.tagName; }); }
   // the trigger with these conditions, everything open, and a count of how often it is drawn again
@@ -236,13 +245,11 @@ async function run(id, port) {
     await page.locator(".condition-test-run").first().click();
     await page.waitForFunction(function (who) { var said = document.querySelector(".trigger-condition-test-result"); return said && said.textContent.indexOf(who) >= 0; }, name, { timeout: 4000 });
     say(true, "the test runs for the player who was chosen");
-    var mark = await page.evaluate(function () {
-      function middle(node) { var box = node.getBoundingClientRect(); return box.top + box.height / 2; }
-      var icon = document.querySelector(".trigger-condition-node-head > .test-mark svg"), words = document.createRange();
-      words.selectNodeContents(document.querySelector(".trigger-condition-subject"));
-      return Math.round((middle(icon) - middle(words)) * 10) / 10;
+    var lit = await page.evaluate(function () {
+      var root = document.querySelector(".trigger-condition-editor:not(.is-inner)"), passed = !!root.querySelector(".trigger-condition-test-result.test-pass"), kind = passed ? ".is-live" : ".is-dead";
+      return { passed: passed, lamp: root.querySelectorAll(".gate-lamp" + kind).length, goesOn: root._circuit.runs === passed };
     });
-    say(Math.abs(mark) <= 1.5, "its mark stands on the line of the words", mark);
+    say(lit.lamp === 1 && lit.goesOn, "the lamp of the circuit says it too, and the line goes on from there only when it runs", JSON.stringify(lit));
 
     // the window changes while the list is open
     if (!how.scaled) {
@@ -284,15 +291,22 @@ async function run(id, port) {
     // ---- the kinds of a condition: searched without accents
     await page.locator(kind).scrollIntoViewIfNeeded();
     await press(kind);
-    open = await list();
+    open = await found();
     await picture("conditions");
-    say(open.rows.length > 13 && open.rest === "" && open.chosen.length === 1 && open.seen, "a condition's kinds can be searched too, all of them in the list", open);
-    if (how.touch) await page.tap(".select-menu.is-search input");
+    say(open && open.focus && open.on === 1 && open.ids.indexOf("server:yes") >= 0, "a condition's kinds are searched too, and the one it is now is marked", open);
     await page.keyboard.type(vi ? "quyen" : "PERMISSION");
-    typed = await list();
-    say(typed.rows.length > 0 && typed.rows.length < 12 && /quyền|permission/i.test(typed.rows[0]), "capitals and accents make no difference", typed.rows);
+    typed = await found();
+    say(typed.ids.length > 0 && typed.ids.length < 12 && typed.ids[0] === "permission:yes", "capitals and accents make no difference", typed);
     await page.keyboard.press("Escape");
-    await gone();
+    say((await found()).typed === "", "Escape empties the search first", await found());
+    await page.keyboard.press("Escape");
+    await shut();
+    say(await focused() === kind.slice(1), "and then closes it, back to where it was opened", await focused());
+    await page.keyboard.press("p");
+    typed = await found();
+    say(typed && typed.typed === "p" && typed.focus, "typing on the closed control searches at once here too", typed);
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await shut();
 
     // ---- drawn again after a save, while someone has already gone on
     var second = "#condition-conditions-1-value", mine = [{ server: ["lobby"] }, { permission: "vc.one" }];
@@ -300,16 +314,15 @@ async function run(id, port) {
     await page.fill(field, "lobby-3");
     await press(kind);
     await page.waitForTimeout(700); // the draft is saved meanwhile
-    say(!!await list() && await drawn() === 0, "a list opened straight from a changed text stays, and nothing is drawn again under it", await drawn());
-    if (how.touch) await page.tap(".select-menu.is-search input");
+    say(!!await found() && await drawn() === 0, "a search opened straight from a changed text stays, and nothing is drawn again under it", await drawn());
     await page.keyboard.type(vi ? "quyen" : "permission");
-    typed = await list();
+    typed = await found();
     await page.keyboard.press("Enter");
-    await gone();
+    await shut();
     await quiet();
     var now = await conditions();
-    say(now.kinds[0] === typed.rows[0] && now.tree[0].permission === "" && now.waits && await drawn() === 1, "what is chosen in it counts, and the page is drawn again once", [now, typed.rows[0], await drawn()]);
-    say(await focused() === kind.slice(1), "the control keeps the focus", await focused());
+    say(now.kinds[0].toLowerCase() === typed.names[0].toLowerCase() && now.tree[0].permission === "" && now.waits && await drawn() === 1, "what is chosen in it counts, and the page is drawn again once", [now, typed.names[0], await drawn()]);
+    say(await focused() === field.slice(1), "the value of what was chosen has the focus", await focused());
     say(JSON.stringify((await saved("conditions"))[0]) === '{"server":["lobby-3"]}', "the draft has the text from before", await saved("conditions"));
     await picture("after a choice");
 
@@ -336,12 +349,11 @@ async function run(id, port) {
 
     await start(mine);
     await press("#condition-conditions-add");
-    say(await focused() === "condition-conditions-2-kind-control", "a new condition has the focus", await focused());
-    await press("#condition-conditions-2-kind-control");
-    if (how.touch) await page.tap(".select-menu.is-search input");
+    say(await page.evaluate(function () { return document.activeElement === document.querySelector("#trigger-field-conditions .pick-input"); }), "the search for a new condition has the focus", await focused());
     await page.keyboard.type(vi ? "quyen" : "permission");
     await page.keyboard.press("Enter");
-    await gone();
+    say(await focused() === "condition-conditions-2-value", "and then its value has it", await focused());
+    await limits();
     await page.fill("#trigger-field-cooldown", "30");
     await page.keyboard.press("Enter");
     await quiet();
@@ -417,7 +429,7 @@ async function run(id, port) {
     var end = await away(function () { return page.fill(field, "lobby-4"); });
     say(end === "gone" && JSON.stringify((await saved("conditions"))[0]) === '{"server":["lobby-4"]}', "a condition typed just before leaving is saved, and nothing is asked", [end, await saved("conditions")]);
     await back();
-    end = await away(async function () { await page.evaluate(function () { document.getElementById("trigger-field-cooldown").closest("details").open = true; }); await page.fill("#trigger-field-cooldown", "71"); });
+    end = await away(async function () { await limits(); await page.fill("#trigger-field-cooldown", "71"); });
     say(end === "gone" && String(await saved("cooldown")) === "71", "so is a setting", [end, await saved("cooldown")]);
     await back();
     end = await away(async function () { await press("#action-block-1 .block-open"); await page.waitForSelector("#action-field-message"); await page.fill("#action-field-message", "typed, not sent"); });
@@ -425,7 +437,7 @@ async function run(id, port) {
     await page.locator("#confirm-overlay-host button.link").click();
     say(await value("#action-field-message") === "typed, not sent", "and is still there for someone who stays", await value("#action-field-message"));
     await page.evaluate(function () { closeAct(); });
-    end = await away(function () { return page.fill("#trigger-field-cooldown", "72"); }, 422);
+    end = await away(async function () { await limits(); await page.fill("#trigger-field-cooldown", "72"); }, 422);
     say(end === "asked", "so is what the server refused", end);
     await page.locator("#confirm-overlay-host button.link").click();
     say(await value("#trigger-field-cooldown") === "72" && await page.evaluate(function () { return state.selected; }) === "on-interval", "and that stays too", await value("#trigger-field-cooldown"));
@@ -478,20 +490,19 @@ async function run(id, port) {
     await page.waitForSelector("#add-event-control");
     var event = await page.evaluate(function () { var all = document.getElementById("add-event").options, option = all[all.length - 3]; return [option.value, option.textContent, all.length]; });
     await press("#add-event-control");
-    open = await list();
+    open = await found(".add-dialog");
     await picture("events");
-    say(event[2] > 12 && open.rows.length === event[2] && open.inside && !open.covers && !open.cut && open.focus === (how.touch ? "rows" : "field"), "a new trigger's event is searched in the dialog as well", open);
-    say(await page.evaluate(function () { var row = document.querySelector(".select-options .select-option:nth-child(3)"), box = row.getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + 8).closest(".select-option") === row; }), "its list lies over the dialog");
+    say(event[2] > 12 && open && open.focus && open.ids.length > 1, "a new trigger's event is searched in the dialog as well", open);
+    say(await page.evaluate(function () { var row = document.querySelectorAll(".add-dialog .pick-item")[1], box = row.getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + 8).closest(".pick-item") === row; }), "and what it offers can be reached");
     faults = await axeFaults();
     say(!faults.length, "no WCAG violation with the events open", faults);
     await page.keyboard.press("Escape");
-    await gone();
-    say(await page.locator("#add-event").count() === 1 && await focused() === "add-event-control", "Escape closes the list and not the dialog", await focused());
+    await shut(".add-dialog");
+    say(await page.locator("#add-event").count() === 1 && await focused() === "add-event-control", "Escape closes the search and not the dialog", await focused());
     await press("#add-event-control");
-    if (how.touch) await page.tap(".select-menu.is-search input");
-    await page.keyboard.type(event[1]);
+    await page.keyboard.type(event[0]);
     await page.keyboard.press("Enter");
-    await gone();
+    await shut(".add-dialog");
     say(await value("#add-event") === event[0], "and the event that was looked for is taken", [await value("#add-event"), event]);
     await page.keyboard.press("Escape");
     await page.waitForSelector("#add-event", { state: "detached", timeout: 3000 });

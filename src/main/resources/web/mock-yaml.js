@@ -73,6 +73,7 @@ function dump(value, pad) {
   }).join("");
 }
 
+exports.rawAction = rawAction;
 exports.show = function (kind, name, entry, fromDraft, editor) {
   var one = {}, all = {}, now = "";
   one[name] = rawOf(kind, entry);

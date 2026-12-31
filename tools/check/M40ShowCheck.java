@@ -100,7 +100,7 @@ public final class M40ShowCheck {
             if (VisibleAction.class.isAssignableFrom(type) && !type.isInterface()) visible.add(type.getSimpleName());
          }
       }
-      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "AnimationAction", "BossBarAction", "BroadcastAction", "ClearBossbarAction", "ClearChatAction", "ClearTitleAction", "FindPlayerAction", "ListPlayersAction", "MessageOtherPlayerAction", "MessageSelfAction", "ReplyAction", "SoundAction", "StopSoundAction", "TitleAction", "ToggleAction"))), "the visible ones are " + visible);
+      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "AnimationAction", "BookAction", "BossBarAction", "BroadcastAction", "ClearBossbarAction", "ClearChatAction", "ClearSidebarAction", "ClearTitleAction", "DialogAction", "FindPlayerAction", "ListPlayersAction", "MenuAction", "MessageOtherPlayerAction", "MessageSelfAction", "ReplyAction", "SidebarAction", "SoundAction", "StopSoundAction", "TitleAction", "ToggleAction"))), "the visible ones are " + visible);
    }
 
    private static void everyAction() throws Exception {
@@ -124,10 +124,11 @@ public final class M40ShowCheck {
          if (plan.leftOut().stream().anyMatch(one -> one.type().equals(type.id()))) left.add(type.id());
          if (plan.steps().stream().anyMatch(one -> one.type().equals(type.id()))) shown.add(type.id());
       }
-      check(shown.equals(new TreeSet<>(Set.of("actionbar", "animation", "bossbar", "broadcast", "clear_bossbar", "clear_chat", "clear_title", "message", "sound", "stop_sound", "title"))), "shown: " + shown);
+      check(shown.equals(new TreeSet<>(Set.of("actionbar", "animation", "book", "bossbar", "broadcast", "clear_bossbar", "clear_chat", "clear_sidebar", "clear_title", "dialog", "menu", "message", "sidebar", "sound", "stop_sound", "title"))), "shown: " + shown);
       Set<String> all = actionTypes().stream().map(ActionTypeRegistry.Type::id).collect(Collectors.toCollection(TreeSet::new));
       all.removeAll(shown);
       all.removeAll(Set.of("for_each", "repeat", "stop")); // M43d: of these the steps are what is in them
+      all.addAll(Set.of("menu", "dialog")); // M43f: they are shown, and what a click in them does is left out
       check(left.equals(all), "left out: everything else " + left);
 
       ShowPlan chain = plan(DraftTarget.Kind.TRIGGER, "all:\n  on: join\n  actions: [{type: message, message: hi}]\n  then: [other]\n  on_failure: [{type: message, message: no}]\nother:\n  on: chain\n  actions: [{type: message, message: other}]\n", "all", "");

@@ -95,7 +95,7 @@ final class ShowChatRoutes {
       if (!plan.leftOut().isEmpty()) {
          source.sendMessage(Component.text("  " + EditorCommand.tr(source, "chat.show.leftOut"), NamedTextColor.GRAY));
          for (ShowPlan.LeftOut one : plan.leftOut()) {
-            source.sendMessage(Component.text("    " + this.typeWords(source, one.type()) + (one.line().isEmpty() ? "" : ": " + one.line()), NamedTextColor.DARK_GRAY));
+            source.sendMessage(Component.text("    " + this.typeWords(source, one.type()) + (one.pressed() ? ": " + EditorCommand.tr(source, "chat.show.clicks") : one.line().isEmpty() ? "" : ": " + one.line()), NamedTextColor.DARK_GRAY));
          }
       }
       if (plan.steps().isEmpty()) {

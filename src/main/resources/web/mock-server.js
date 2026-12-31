@@ -37,7 +37,7 @@ var mockShortFailures = 0;
 // server sends (WebViews, ActionSchema, CommandSchema), so a form that looks right here looks right there.
 var CATALOGUE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "reference-catalog.json"), "utf8"));
 var GUIDE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "fixtures", "help.json"), "utf8"));
-function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined, suggest: field.suggest, options: field.options, several: field.several }; }
+function fieldSpec(field) { return { key: field.key, required: field.required === true, help: field.help || "", kind: String(field.kind || "string").toUpperCase(), formatted: field.formatted === true || undefined, suggest: field.suggest, options: field.options, several: field.several, placeholders: field.placeholders }; }
 function isStructured(field) { return field.kind === "ordered_list" || field.kind === "keyed_step_map"; }
 var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay", animation: "animation", actionbar: "actionbar", bossbar: "bossbar", broadcast: "broadcast", motd: "motd",
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };
@@ -46,7 +46,7 @@ var SCHEMAS = {};
 function sharedSpec(key) { return Object.assign(fieldSpec(CATALOGUE.commonActionFields.filter(function (field) { return field.key === key; })[0]), { common: true }); }
 CATALOGUE.actionTypes.forEach(function (type) { SCHEMAS[type.id] = type.fields.map(fieldSpec).concat(type.common.map(sharedSpec)); });
 SCHEMAS.delay = [{ key: "delay", required: true, help: "a pause, e.g. 3s (units: ms, s, m, h)", kind: "STRING" }, sharedSpec("if")];
-var branches = require(path.join(__dirname, "mock-branches.js"))({ schemas: SCHEMAS, act: act, isBlank: isBlank });
+var branches = require(path.join(__dirname, "mock-branches.js"))({ schemas: SCHEMAS, act: act, isBlank: isBlank, action: function (raw) { return exampleAction(raw); } });
 function actionTypes(scope) {
   return CATALOGUE.actionTypes.filter(function (type) { return type.scopes.indexOf(scope) >= 0; }).map(function (type) { return type.id; }).concat(["delay"]);
 }
@@ -328,6 +328,50 @@ function alist(entry, slot) {
     items: list.map(itemView)
   };
 }
+// One change to a list of actions; what is wrong with it, or null
+function changeList(list, b) {
+  var i = b.index, built = null;
+  if ((b.op === "add" || b.op === "copy") && list.length >= MAX_ACTIONS) return { message: "this action list has " + (list.length + 1) + " actions, more than the limit of " + MAX_ACTIONS,
+    text: { key: "diag.actionParser.tooManyActions", params: { count: list.length + 1, max: MAX_ACTIONS } } };
+  if (b.op === "add" || (b.op === "edit" && list[i])) {
+    var builtType = b.type || (list[i] && list[i].type);
+    var specs = SCHEMAS[builtType];
+    if (!specs) return { message: "'" + builtType + "' is not a valid action type here" };
+    var allowedKeys = specs.map(function (spec) { return spec.key; });
+    var unknownKey = Object.keys(b.fields || {}).filter(function (key) { return allowedKeys.indexOf(key) < 0; })[0];
+    if (unknownKey) return { message: "field '" + unknownKey + "' is not valid for a " + builtType + " action" };
+    var kept = {};
+    if (b.op === "edit") Object.keys(list[i].fields).forEach(function (key) { if (allowedKeys.indexOf(key) >= 0) kept[key] = list[i].fields[key]; });
+    built = Object.assign(act(builtType, applyFields(kept, branches.plain(specs), branches.texts(builtType, b.fields)), b.op === "edit" ? list[i].foreign : []), branches.built(builtType, b.fields, b.op === "edit" ? list[i] : null));
+    var missing = missingRequired(builtType, built.fields);
+    if (missing.length) return { message: "Required field(s) must not be blank: " + missing.join(", ") + "." };
+  }
+  if (b.op === "add") list.push(built);
+  else if (b.op === "copy" && list[i]) list.splice(i + 1, 0, JSON.parse(JSON.stringify(list[i])));
+  else if (b.op === "remove" && list[i]) list.splice(i, 1);
+  else if (b.op === "move" && list[i] && list[i + b.delta]) { var t = list[i]; list[i] = list[i + b.delta]; list[i + b.delta] = t; }
+  else if (b.op === "edit" && list[i]) list[i] = built;
+  else if (b.op === "branch" && list[i]) { var wrong = branches.change(list[i], b); if (wrong) return { message: wrong }; }
+  else if (b.op === "replace" && Array.isArray(b.list) && b.list.length && i >= 0 && i + b.count <= list.length) { // M41: actions that belong together, in one edit
+    var strange = b.list.filter(function (one) { return !SCHEMAS[one.type]; })[0], silent = b.list.filter(function (one) { return SCHEMAS[one.type] && (missingRequired(one.type, one.fields).length || (one.type === "animation" && isBlank(one.fields.text) && isBlank(one.fields.frames))); })[0];
+    if (strange) return { message: "'" + strange.type + "' is not a valid action type here" };
+    if (silent) return { message: "an animation needs a 'text' that moves, or 'frames' drawn by hand", text: { key: "diag.animation.needsText", params: {} } };
+    list.splice.apply(list, [i, b.count].concat(b.list.map(function (one) { // what the editor does not know of stays with the entry it came from
+      return act(one.type, applyFields({}, SCHEMAS[one.type], one.fields), one.was >= i && one.was < i + b.count ? list[one.was].foreign : []);
+    })));
+  }
+  else return { message: "Invalid operation '" + b.op + "'." };
+  return null;
+}
+// M43f: the same for the actions of an item or a button that is only being made (POST /api/actions/loose)
+function looseActions(res, body) {
+  var list = (body.list || []).map(exampleAction), held = body.kind === "commands" ? { type: "sequence", actions: list } : { on: ["join"], actions: list };
+  if (body.op) {
+    var at = branches.find(list, body.slot || "actions"), refused = at ? changeList(at, body) : { message: "that place is no longer there" };
+    if (refused) return send(res, 400, refused);
+  }
+  return send(res, 200, { list: list.map(require("./mock-yaml.js").rawAction), actions: alist(held) });
+}
 function itemView(a, i) {
   var effect = EFFECT[a.type] || "other";
   var renderable = ["message", "title", "sound", "delay", "motd"].indexOf(effect) >= 0 || a.type === "animation";
@@ -424,7 +468,7 @@ function isFresh() {
   return Object.keys(store).every(function (kind) {
     return Object.keys(store[kind]).every(function (name) {
       var e = store[kind][name];
-      return e.origin === "default" && (e.enabled === false || (kind === "commands" && ["showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online"].indexOf(name.toLowerCase()) >= 0));
+      return e.origin === "default" && (e.enabled === false || (kind === "commands" && ["showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online", "menu", "handbook", "feedback", "panel"].indexOf(name.toLowerCase()) >= 0));
     });
   });
 }
@@ -558,6 +602,7 @@ function mockTest(node, facts) {
   var list = Array.isArray(value) ? value : [value];
   if (type === "all") return list.every(function (n) { return mockTest(n, facts); });
   if (type === "any") return list.some(function (n) { return mockTest(n, facts); });
+  if (type === "one") return list.filter(function (n) { return mockTest(n, facts); }).length === 1;
   if (type === "not") return !list.every(function (n) { return mockTest(n, facts); });
   if (type === "server") return list.map(String).map(function (v) { return v.toLowerCase(); }).indexOf(facts.server) >= 0;
   if (type === "permission") return list.some(function (v) { return facts.permissions.indexOf(String(v)) >= 0; });
@@ -570,9 +615,14 @@ function mockTest(node, facts) {
   }
   return false;
 }
+function mockRows(tree) { // as ConditionProbe.rows
+  var kind = tree.length === 1 && Object.keys(tree[0])[0], list = kind && Array.isArray(tree[0][kind]) ? tree[0][kind] : [], inner = kind === "not" && list.length === 1 && Object.keys(list[0])[0];
+  if (["all", "any", "one"].indexOf(inner) >= 0) list = list[0][inner];
+  return kind === "any" && list.length || (kind === "one" || kind === "not") && list.length > 1 ? list : tree;
+}
 function mockConditionTest(res, body) {
   var tree = Array.isArray(body.value) ? body.value : [];
-  var rows = tree.length === 1 && tree[0].any && Array.isArray(tree[0].any) ? tree[0].any : tree;
+  var rows = mockRows(tree);
   var facts;
   if (body.field === "proxy_conditions") facts = { online: Object.keys(LIVE_PLAYERS).length };
   else {
@@ -580,7 +630,15 @@ function mockConditionTest(res, body) {
     if (!who) return send(res, 404, { message: body.player ? "'" + body.player + "' is not online" : "choose an online player to test with" });
     facts = { username: body.player, server: who.server, permissions: who.permissions, firstJoin: body.firstJoin === true, authMethod: body.authMethod || "" };
   }
-  var out = { pass: tree.every(function (n) { return mockTest(n, facts); }), rows: rows.map(function (n) { return mockTest(n, facts); }) };
+  var held = {};
+  (function look(list, above) {
+    list.forEach(function (n, i) {
+      var inner = n[Object.keys(n)[0]];
+      held[above + i] = mockTest(n, facts);
+      if (Array.isArray(inner) && inner.every(function (one) { return one && typeof one === "object"; })) look(inner, above + i + "-");
+    });
+  })(rows, "");
+  var out = { pass: tree.every(function (n) { return mockTest(n, facts); }), rows: rows.map(function (n, i) { return held[i]; }), held: held };
   if (facts.online !== undefined) out.onlinePlayers = facts.online; else { out.player = body.player; out.server = facts.server; }
   return send(res, 200, out);
 }
@@ -868,7 +926,7 @@ var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
 var overview = require(path.join(__dirname, "mock-overview.js"))({
   store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, isFresh: isFresh, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
 });
-var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line, catalogue: CATALOGUE, proxyWide: proxyWide });
+var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line, catalogue: CATALOGUE, proxyWide: proxyWide, pieces: function (action) { return branches.view(action, itemView).pieces; } });
 function mockHistory(res, name, player) {
   if (player) return mockPlayerHistory(res, player);
   if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
@@ -1240,39 +1298,10 @@ function api(req, res, url, session, body) {
     if (method === "POST" && !held.actions) held.actions = [];
     var list = branches.find(listOf(held, slot), whole);
     if (!list) return send(res, 400, { message: "that place is no longer there" });
-    if (method === "GET") return send(res, 200, { actions: alist(held, slot) });
-    var b = body, i = b.index;
-    var built = null;
-    if ((b.op === "add" || b.op === "copy") && list.length >= MAX_ACTIONS) return send(res, 400, { message: "this action list has " + (list.length + 1) + " actions, more than the limit of " + MAX_ACTIONS,
-      text: { key: "diag.actionParser.tooManyActions", params: { count: list.length + 1, max: MAX_ACTIONS } } });
-    if (b.op === "add" || (b.op === "edit" && list[i])) {
-      var builtType = b.type || (list[i] && list[i].type);
-      var specs = SCHEMAS[builtType];
-      if (!specs) return send(res, 400, { message: "'" + builtType + "' is not a valid action type here" });
-      var allowedKeys = specs.map(function (spec) { return spec.key; });
-      var unknownKey = Object.keys(b.fields || {}).filter(function (key) { return allowedKeys.indexOf(key) < 0; })[0];
-      if (unknownKey) return send(res, 400, { message: "field '" + unknownKey + "' is not valid for a " + builtType + " action" });
-      var kept = {};
-      if (b.op === "edit") Object.keys(list[i].fields).forEach(function (key) { if (allowedKeys.indexOf(key) >= 0) kept[key] = list[i].fields[key]; });
-      built = Object.assign(act(builtType, applyFields(kept, branches.plain(specs), branches.texts(builtType, b.fields)), b.op === "edit" ? list[i].foreign : []), branches.built(builtType, b.fields, b.op === "edit" ? list[i] : null));
-      var missing = missingRequired(builtType, built.fields);
-      if (missing.length) return send(res, 400, { message: "Required field(s) must not be blank: " + missing.join(", ") + "." });
-    }
-    if (b.op === "add") list.push(built);
-    else if (b.op === "copy" && list[i]) list.splice(i + 1, 0, JSON.parse(JSON.stringify(list[i])));
-    else if (b.op === "remove" && list[i]) list.splice(i, 1);
-    else if (b.op === "move" && list[i] && list[i + b.delta]) { var t = list[i]; list[i] = list[i + b.delta]; list[i + b.delta] = t; }
-    else if (b.op === "edit" && list[i]) list[i] = built;
-    else if (b.op === "branch" && list[i]) { var wrong = branches.change(list[i], b); if (wrong) return send(res, 400, { message: wrong }); }
-    else if (b.op === "replace" && Array.isArray(b.list) && b.list.length && i >= 0 && i + b.count <= list.length) { // M41: actions that belong together, in one edit
-      var strange = b.list.filter(function (one) { return !SCHEMAS[one.type]; })[0], silent = b.list.filter(function (one) { return SCHEMAS[one.type] && (missingRequired(one.type, one.fields).length || (one.type === "animation" && isBlank(one.fields.text) && isBlank(one.fields.frames))); })[0];
-      if (strange) return send(res, 400, { message: "'" + strange.type + "' is not a valid action type here" });
-      if (silent) return send(res, 400, { message: "an animation needs a 'text' that moves, or 'frames' drawn by hand", text: { key: "diag.animation.needsText", params: {} } });
-      list.splice.apply(list, [i, b.count].concat(b.list.map(function (one) { // what the editor does not know of stays with the entry it came from
-        return act(one.type, applyFields({}, SCHEMAS[one.type], one.fields), one.was >= i && one.was < i + b.count ? list[one.was].foreign : []);
-      })));
-    }
-    else return send(res, 400, { message: "Invalid operation '" + b.op + "'." });
+    if (method === "GET") return send(res, 200, { actions: alist(held, slot), handlers: kind === "triggers" && !slot ? SLOT_KEYS.slice(1).reduce(function (all, key) { all[key] = alist(held, key); delete all[key].schemas; delete all[key].typeInfo; return all; }, {}) : undefined });
+    if (body.op === "clear" && slot !== "actions") { list.length = 0; touch(kind, name); return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(held, slot) }); }
+    var refused = changeList(list, body);
+    if (refused) return send(res, 400, refused);
     touch(kind, name);
     return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(held, slot), parts: kind === "commands" ? parted.view(name, e, true) : undefined });
   }
@@ -1605,6 +1634,8 @@ http.createServer(function (req, res) {
           ] });
       }
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
+      if (p === "/api/game/items") return send(res, 200, JSON.parse(fs.readFileSync(path.join(FIXTURES, "game-items.json"), "utf8")));
+      if (p === "/api/actions/loose" && req.method === "POST") return session.role === "editor" ? looseActions(res, body) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/show" && req.method === "GET") return session.role === "editor" ? show.who(res) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/show/stop" && req.method === "POST") return show.stop(res, body);
       if (p === "/api/show/try" && req.method === "POST") return session.role === "editor" ? show.tryOut(res, body) : send(res, 403, { message: "Read-only session." });

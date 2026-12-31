@@ -282,6 +282,11 @@ public record Trigger(
       return this.cooldownMillis > 0 || this.maxTimes > 0;
    }
 
+   /** M43f: its lists of actions, those that are there. */
+   public List<ActionSequence> lists() {
+      return java.util.stream.Stream.of(this.actions, this.onFailure, this.onError).filter(java.util.Objects::nonNull).toList();
+   }
+
    /** The key under which the runs of this trigger are counted in the state store. */
    public String stateKey() {
       return this.name.toLowerCase(Locale.ROOT);

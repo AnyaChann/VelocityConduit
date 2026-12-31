@@ -313,6 +313,11 @@ public final class ExecutionContext {
    /** Every trigger value the trigger manager supplies, so a command's own parameters can be told from them. */
    private static final java.util.Set<String> TRIGGER_VALUE_NAMES = triggerValueNames();
 
+   /** M43f: a value that is always the proxy's own, never what a player wrote; nothing else may have its name. */
+   static boolean isProxyValue(String name) {
+      return TRIGGER_VALUE_NAMES.contains(name) && !PLAYER_TRIGGER_VALUES.contains(name);
+   }
+
    private static java.util.Set<String> triggerValueNames() {
       java.util.Set<String> names = new java.util.HashSet<>();
       for (List<CommandParameter> list : List.of(ActionSlotRegistry.TRIGGER_VARIABLES, ActionSlotRegistry.PROXY_TRIGGER_VARIABLES, ActionSlotRegistry.FAILURE_VARIABLES)) {

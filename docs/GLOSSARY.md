@@ -45,6 +45,12 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | Show me | Xem trong game | plays what can be seen of a definition for one player; `editor play` in chat. It is not a dry run, which only tells | |
 | animation | hoạt ảnh | the action `animation`: a text that moves. Its parts are *Appears*, *Stays*, *Leaves* (*Xuất hiện*, *Đang hiện*, *Biến mất*) | |
 | example | mẫu | a finished animation in the creator, to begin with. In a file or the Wiki it is a *ví dụ* | |
+| menu | menu | the action `menu`: a chest with items to click. What lies in a slot is an item, *món* | |
+| dialog | hộp thoại | the action `dialog`: a window of the game with texts, fields and buttons, which are its parts, *phần*. Weditor's own windows have no name in a text | |
+| sidebar | bảng bên phải | the action `sidebar`: the lines at the right side of the game | scoreboard |
+| away | vắng | the events `afk` and `back`, the condition `afk` | |
+| gate | cổng | what joins conditions under *Only when*: *AND* (*VÀ*), *OR* (*HOẶC*), *XOR* in both languages. In the file they are `all`, `any` and `one` | |
+| not | không | turns a condition or a gate round. Weditor draws it as a small triangle with a circle and does not write it out as a label | |
 | Overview | Tổng quan | Weditor's first page. The Wiki's first page is *First steps* (*Những bước đầu tiên*) | dashboard, bảng điều khiển |
 | start page | trang bắt đầu | *What do you want to do?*, on the Overview of a new server and beside the list while nothing is open. A word for the documents; the page itself only asks | welcome page |
 | check-up | kiểm tra | `/vc check`; in Weditor what it finds is on the Overview | |

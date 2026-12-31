@@ -29,7 +29,7 @@ public class M13F5Check {
    private static int passed;
    private static int failed;
 
-   private static final List<String> EVENT_IDS = List.of("join", "first_join", "login", "first_server", "transferred", "cookie", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "command_done", "chat", "resource_pack", "locale_change", "brand_received", "plugin_message", "server_registered", "server_unregistered", "server_started", "server_down", "server_list", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
+   private static final List<String> EVENT_IDS = List.of("join", "first_join", "login", "first_server", "transferred", "cookie", "server_switch", "server_connect", "disconnect", "veloauth_auth_success", "online_mode_auth_success", "external_auth_success", "kicked", "server_stopped", "command", "command_done", "chat", "resource_pack", "locale_change", "brand_received", "afk", "back", "plugin_message", "server_registered", "server_unregistered", "server_started", "server_down", "server_list", "proxy_start", "proxy_reload", "proxy_shutdown", "interval", "schedule", "conditions_met", "chain",
       // M33b: LuckPerms' events, after the core ones
       "luckperms_group_added", "luckperms_group_removed", "maintenance_changed", "maintenance_server_changed",
       "limboauth_auth_success", "authmevelocity_auth_success", "libertybans_punished", "libertybans_pardoned",
@@ -42,7 +42,7 @@ public class M13F5Check {
     * server_stopped too, which the registry describes exactly as kicked (checked below), and kicked is in every combination.
     * M43e: its ten events too, alone and in pairs.
     */
-   private static final Set<String> IN_PAIRS = Set.of("conditions_met", "server_stopped", "login", "first_server", "transferred", "cookie", "command_done", "chat", "plugin_message",
+   private static final Set<String> IN_PAIRS = Set.of("afk", "back", "conditions_met", "server_stopped", "login", "first_server", "transferred", "cookie", "command_done", "chat", "plugin_message",
       "server_started", "server_down", "server_list");
    private static final List<String> CORE_EVENT_IDS = EVENT_IDS.subList(0, EVENT_IDS.indexOf("chain") + 1).stream()
       .filter(id -> !IN_PAIRS.contains(id)).toList();
@@ -96,6 +96,7 @@ public class M13F5Check {
       SAMPLES.put("timezone", "UTC");
       SAMPLES.put("dates", "[12-25]");
       SAMPLES.put("words", "[ip]");
+      SAMPLES.put("after", "10m");
       SAMPLES.put("channel", "\"a:b\"");
       SAMPLES.put("cookie", "\"a:b\"");
    }
@@ -229,7 +230,7 @@ public class M13F5Check {
    private static void fields() throws Exception {
       TriggerFieldRegistry registry = TriggerFieldRegistry.builtIn();
       check(registry.keys().equals(new LinkedHashSet<>(List.of(
-            "on", "enabled", "scope", "every", "start", "at", "days", "dates", "timezone", "from", "to", "commands", "cancel", "arguments", "words", "channel", "cookie", "pack_status", "external", "once", "max_times", "cooldown", "while-running",
+            "on", "enabled", "scope", "every", "start", "at", "days", "dates", "timezone", "from", "to", "commands", "cancel", "arguments", "words", "channel", "cookie", "after", "pack_status", "external", "once", "max_times", "cooldown", "while-running",
             "conditions", "proxy_conditions", "then", "on_failure", "on_error", "actions"))),
          "the registry lists every top-level trigger field");
       check(registry.find("on").required() && registry.find("actions").required() && !registry.find("every").required(), "required fields are marked");

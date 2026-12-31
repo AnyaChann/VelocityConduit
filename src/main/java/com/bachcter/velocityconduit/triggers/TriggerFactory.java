@@ -752,10 +752,31 @@ public final class TriggerFactory {
       only(section, "words", chat, "chat", where, problems);
       only(section, "channel", message, "plugin_message", where, problems);
       only(section, "cookie", cookie, "cookie", where, problems);
+      boolean away = events.hasCapabilityOf(on, TriggerEventRegistry.Capability.AFK);
+      only(section, "after", away, "afk", where, problems);
+      if (away) {
+         problems.readsGame(true);
+      }
       boolean byHost = events.hasCapabilityOf(on, TriggerEventRegistry.Capability.SERVER_LIST)
          && (names(section.get("proxy_conditions"), "hostname") || names(section.get("actions"), "hostname"));
       return new Wants(chat ? readWords(section.get("words"), where, problems) : List.of(), message ? readChannel(section.get("channel"), where, problems) : null,
-         cookie ? readCookie(section.get("cookie"), where, problems) : null, byHost);
+         cookie ? readCookie(section.get("cookie"), where, problems) : null, byHost, away ? readAfter(section.get("after"), where, problems) : Wants.AWAY_AFTER);
+   }
+
+   /** M43f: a look comes once a second, so less than that cannot be told. */
+   private static long readAfter(Object raw, String where, Problems problems) {
+      if (raw == null) {
+         return Wants.AWAY_AFTER;
+      }
+
+      String text = scalar(raw);
+      Duration duration = text == null ? null : DurationParser.parse(text);
+      if (duration == null || duration.toMillis() < 1_000L) {
+         problems.error(where, Text.of("diag.triggerFactory.badAfter", "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_VALUE, "after"));
+         return Wants.AWAY_AFTER;
+      }
+
+      return duration.toMillis();
    }
 
    private static void only(Section section, String field, boolean applies, String event, String where, Problems problems) {
